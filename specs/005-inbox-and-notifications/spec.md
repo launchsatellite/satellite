@@ -9,7 +9,7 @@ With agents in many workspaces, the cost is not knowing which one is blocked. Ne
 ## Scope
 
 - Needs you near the top of the sidebar, under the command menu row and above the repos, with a count that always shows. Its rows show only while something waits. It lists every workspace with a session that needs the user across all repos, or whose pull request does (spec 008), newest first by when the workspace started needing them, each with one sentence saying why. Two repos whose names read the same once cleaned show their parent folder. The user's home folder reads your home folder, as a repo or as a parent, so no account name shows.
-- Selecting a Needs you row opens that workspace on the session that has waited longest and puts focus in its terminal without typing anything. The terminal drops a key held from before it took focus until the next fresh press.
+- Selecting a Needs you row opens that workspace on the session that has waited longest and puts focus in its terminal without typing anything, or on Ready when its pull request is why it is listed (spec 008). The terminal drops a key held from before it took focus until the next fresh press.
 - Go to what needs you, on Cmd+J or Ctrl+Shift+J on Windows and Linux, works from anywhere and opens the next workspace in the Needs you order after the selected one the way its row does, wrapping to the top after the last.
 - A workspace leaves Needs you by itself when nothing there needs the user. Nothing about it is stored.
 - A needs you that arrives while the Settings page covers the sidebar shows as a toast, "A workspace needs you. Back to work shows it under Needs you." Pages in the centre leave the sidebar in view, so they need none.
