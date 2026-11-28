@@ -12,6 +12,7 @@ import {
   lineMarks,
   plainModel,
   selectedLines,
+  stepTo,
   type DiffHandle,
   type DiffSide,
 } from "./read-only-editor.tsx";
@@ -41,6 +42,7 @@ export function DiffView({ original, modified, path, inline, labels, handle }: D
   const host = useRef<HTMLDivElement>(null);
   const diffEditor = useRef<editor.IStandaloneDiffEditor>(null);
   const shownPath = useRef<string>(null);
+  const stepped = useRef(false);
   const focusedSide = useRef<DiffSide>("modified");
   const pendingView = useRef<editor.IDiffEditorViewState>(null);
   const revealed = useRef<Record<DiffSide, RevealedRange[]>>({ original: [], modified: [] });
@@ -57,6 +59,17 @@ export function DiffView({ original, modified, path, inline, labels, handle }: D
           side === "original" ? created.getOriginalEditor() : created.getModifiedEditor(),
           side,
         );
+      },
+      step: (direction) => {
+        const created = diffEditor.current;
+        if (created === null) return null;
+        const changes = (created.getLineChanges() ?? []).map((change) => ({
+          start: change.modifiedStartLineNumber,
+          end: change.modifiedEndLineNumber,
+        }));
+        const moved = stepped.current;
+        stepped.current = true;
+        return stepTo(created.getModifiedEditor(), changes, moved, direction);
       },
     }),
     [inline],
@@ -139,6 +152,7 @@ export function DiffView({ original, modified, path, inline, labels, handle }: D
     if (created === null) return;
     const previous = created.getModel();
     pendingView.current = shownPath.current === path ? created.saveViewState() : null;
+    if (shownPath.current !== path) stepped.current = false;
     const language = diffLanguage(path);
     const shown = {
       original: plainModel(original, language),

@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type RefObject,
+} from "react";
 import type {
   ChangesList,
   ChangesView as View,
@@ -7,14 +15,16 @@ import type {
 import type { DiffHandle } from "../diff/read-only-editor.tsx";
 import { CommandButton } from "../commands/commands-context.tsx";
 import { visibleText } from "../../shared/visible-text.ts";
+import { KeyHint } from "../ui/key-hint.tsx";
 import { Segmented } from "../ui/segmented.tsx";
 import { Tooltip } from "../ui/tooltip.tsx";
 import { VisibleName } from "../ui/visible-name.tsx";
 import { railPanelId, railTabId } from "../rail/rail.tsx";
 import { ChangeList } from "./change-list.tsx";
 import { ConflictBanner } from "./conflict-banner.tsx";
-import { emptySentence, unavailableSentence } from "./change-words.ts";
+import { emptySentence, rowName, unavailableSentence } from "./change-words.ts";
 import { FileDiff, sideOnly, type ShownText } from "./file-diff.tsx";
+import { reviewStep } from "./review-keys.ts";
 import { changesPlace } from "./use-changes.ts";
 
 interface ChangesViewProps {
@@ -58,6 +68,17 @@ function Sentence({ testId, text }: { testId: string; text: string }) {
 }
 
 const splitMinWidth = 700;
+const noDiffSentence = "No diff of this file is on screen to move through.";
+const reviewKeysSentence = "J and K move between files, N and P between changes.";
+
+function typesText(target: EventTarget): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.closest(".find-widget") !== null || target.isContentEditable) return true;
+  return (
+    (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) &&
+    !target.readOnly
+  );
+}
 
 function isLost(): boolean {
   const focused = document.activeElement;
@@ -85,8 +106,15 @@ export function ChangesView({
   const inside = useRef(false);
   const panel = useRef<HTMLDivElement>(null);
   const listHost = useRef<HTMLDivElement>(null);
+  const [said, setSaid] = useState({ text: "", count: 0 });
+  const [reached, setReached] = useState<{ path: string; place: string; at: string } | null>(null);
+  const say = (text: string) => {
+    setSaid((last) => ({ text, count: last.count + 1 }));
+  };
+  const shownPath = useRef<string | null>(null);
   const show = useCallback(
     (shown: ShownText | null) => {
+      shownPath.current = shown?.path ?? null;
       setLayoutShown(shown !== null && sideOnly(shown.letter) === null);
       onShown(shown);
     },
@@ -118,8 +146,51 @@ export function ChangesView({
   }
   const select = (path: string) => {
     setPicked({ place, path, index: files.findIndex((listed) => listed.path === path) });
+    setReached(null);
   };
   const selectedPath = file?.path;
+  const review = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step = reviewStep({
+      key: event.key,
+      code: event.code,
+      metaKey: event.metaKey,
+      ctrlKey: event.ctrlKey,
+      altKey: event.altKey,
+      shiftKey: event.shiftKey,
+      isComposing: event.nativeEvent.isComposing,
+    });
+    if (step === undefined || typesText(event.target) || file === undefined) return;
+    event.preventDefault();
+    if (step.unit === "change") {
+      const moved =
+        shownPath.current === file.path ? (diffHandle.current?.step(step.direction) ?? null) : null;
+      setReached(
+        moved === null
+          ? null
+          : { path: file.path, place, at: `${String(moved.index + 1)}/${String(moved.count)}` },
+      );
+      say(
+        moved === null
+          ? noDiffSentence
+          : `Change ${String(moved.index + 1)} of ${String(moved.count)}`,
+      );
+      return;
+    }
+    const target = Math.max(0, Math.min(index + step.direction, files.length - 1));
+    const next = files[target] ?? file;
+    const row = listHost.current?.querySelector<HTMLElement>(
+      `[data-path="${CSS.escape(next.path)}"]`,
+    );
+    const inList =
+      event.target instanceof Node && listHost.current?.contains(event.target) === true;
+    if (next !== file) select(next.path);
+    if (inList) {
+      row?.focus();
+      return;
+    }
+    row?.scrollIntoView({ block: "nearest" });
+    say(`${rowName(next)}, file ${String(target + 1)} of ${String(files.length)}`);
+  };
   useEffect(() => {
     if (!inside.current || !isLost()) return;
     const row = listHost.current?.querySelector<HTMLElement>("[aria-selected='true']");
@@ -147,7 +218,7 @@ export function ChangesView({
       return <Sentence testId="changes-empty" text={emptySentence(view, list.base)} />;
     }
     return (
-      <div className="@container flex h-full min-h-0">
+      <div className="@container flex h-full min-h-0" onKeyDown={review}>
         <div className="flex h-full min-h-0 w-full flex-col @min-[640px]:flex-row">
           <div
             ref={listHost}
@@ -238,7 +309,7 @@ export function ChangesView({
       >
         {body()}
       </div>
-      <div className="flex flex-none items-center border-t border-line p-2">
+      <div className="flex flex-none items-center gap-3 border-t border-line p-2">
         <CommandButton
           command="changes.send-lines"
           variant="secondary"
@@ -247,6 +318,25 @@ export function ChangesView({
         >
           Send lines
         </CommandButton>
+        {selectedPath !== undefined && (
+          <p
+            data-testid="changes-keys"
+            className="ml-auto flex min-w-0 items-center gap-[6px] truncate text-[12px] text-dim"
+          >
+            <span aria-hidden className="flex items-center gap-[6px]">
+              <KeyHint keys="j k" /> files <KeyHint keys="n p" /> changes
+              {reached?.path === selectedPath && reached.place === place && (
+                <span data-testid="changes-reached" className="font-pixel text-[11px] text-dim">
+                  {reached.at}
+                </span>
+              )}
+            </span>
+            <span className="sr-only">{reviewKeysSentence}</span>
+          </p>
+        )}
+        <span role="status" data-testid="changes-moved" className="sr-only">
+          <span key={said.count}>{said.text}</span>
+        </span>
       </div>
     </div>
   );
