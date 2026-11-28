@@ -9,7 +9,7 @@ import { StatusPixel, type PixelState } from "../ui/status-pixel.tsx";
 import { VisibleName } from "../ui/visible-name.tsx";
 import { porcelainLetter } from "./porcelain-letter.ts";
 
-type Inspected = BridgeResponse<"workspaces.inspect">;
+export type Inspected = BridgeResponse<"workspaces.inspect">;
 type Phase =
   | { kind: "checking" }
   | { kind: "unreadable"; message: string; failure: string | null }
@@ -24,10 +24,6 @@ interface ArchiveDialogProps {
 }
 
 const list = "max-h-[160px] overflow-y-auto pl-4 font-mono text-[12px] text-fg2";
-
-function changedSentence(name: string): string {
-  return `Something changed in ${name} since you looked. Here is the latest.`;
-}
 
 function Row({
   pixel,
@@ -142,17 +138,6 @@ function Commits({ view }: { view: Inspected }) {
   );
 }
 
-function losesWork(view: Inspected): boolean {
-  const { commits } = view;
-  return (
-    view.files.length + view.moreFiles > 0 ||
-    view.repositories > 0 ||
-    view.hidden !== 0 ||
-    commits.kind === "unknown" ||
-    (commits.kind === "lost" && commits.count > 0)
-  );
-}
-
 function hiddenSentence(hidden: number | null): string {
   if (hidden === null) {
     return "Satellite couldn't check for files git leaves out of its status, so it can't rule out losing changes there.";
@@ -192,8 +177,82 @@ function boundarySentence(name: string, boundary: Inspected["boundary"]): string
   }
 }
 
-function blocked(view: Inspected): boolean {
+function changedSentence(name: string): string {
+  return `Something changed in ${name} since you looked. Here is the latest.`;
+}
+
+export function losesWork(view: Inspected): boolean {
+  const { commits } = view;
+  return (
+    view.files.length + view.moreFiles > 0 ||
+    view.repositories > 0 ||
+    view.hidden !== 0 ||
+    commits.kind === "unknown" ||
+    (commits.kind === "lost" && commits.count > 0)
+  );
+}
+
+export function blocked(view: Inspected): boolean {
   return view.locked || view.submodules !== "none" || view.boundary.kind !== "clear";
+}
+
+export function ArchiveLosses({ view }: { view: Inspected }) {
+  return (
+    <>
+      <Files view={view} />
+      {view.repositories > 0 && (
+        <Row pixel="needs-you" testId="archive-repositories">
+          {repositoriesSentence(view.repositories)}
+        </Row>
+      )}
+      {view.hidden !== 0 && (
+        <Row pixel="needs-you" testId="archive-hidden">
+          {hiddenSentence(view.hidden)}
+        </Row>
+      )}
+      <Commits view={view} />
+      {view.sessions > 0 && (
+        <Row pixel="idle" testId="archive-sessions">
+          {view.sessions === 1
+            ? "1 Claude Code session running here stops first."
+            : `${String(view.sessions)} Claude Code sessions running here stop first.`}
+        </Row>
+      )}
+    </>
+  );
+}
+
+export function IgnoredRow() {
+  return (
+    <Row pixel="idle">
+      Files git ignores, like dependencies and build output, are deleted with the folder. Links to
+      other folders are removed, and what they point to stays.
+    </Row>
+  );
+}
+
+export function ArchiveBlockers({ name, view }: { name: string; view: Inspected }) {
+  return (
+    <>
+      {view.submodules !== "none" && (
+        <Row pixel="needs-you" testId="archive-submodules">
+          {visibleText(submodulesSentence(name, view.submodules))}
+        </Row>
+      )}
+      {view.boundary.kind !== "clear" && (
+        <Row pixel="needs-you" testId="archive-boundary">
+          {visibleText(boundarySentence(name, view.boundary))}
+        </Row>
+      )}
+      {view.locked && (
+        <Row pixel="needs-you" testId="archive-locked">
+          {visibleText(
+            `${name} is locked in git, so Satellite won't archive it. Run git worktree unlock on it first.`,
+          )}
+        </Row>
+      )}
+    </>
+  );
 }
 
 export function ArchiveDialog({ project, workspace, onClose, onArchived }: ArchiveDialogProps) {
@@ -281,45 +340,9 @@ export function ArchiveDialog({ project, workspace, onClose, onArchived }: Archi
           </p>
         )}
         <div className="flex flex-col gap-1">
-          <Files view={view} />
-          {view.repositories > 0 && (
-            <Row pixel="needs-you" testId="archive-repositories">
-              {repositoriesSentence(view.repositories)}
-            </Row>
-          )}
-          {view.hidden !== 0 && (
-            <Row pixel="needs-you" testId="archive-hidden">
-              {hiddenSentence(view.hidden)}
-            </Row>
-          )}
-          <Commits view={view} />
-          {view.sessions > 0 && (
-            <Row pixel="idle" testId="archive-sessions">
-              {view.sessions === 1
-                ? "1 Claude Code session running here stops first."
-                : `${String(view.sessions)} Claude Code sessions running here stop first.`}
-            </Row>
-          )}
-          <Row pixel="idle">
-            Files git ignores, like dependencies and build output, are deleted with the folder.
-            Links to other folders are removed, and what they point to stays.
-          </Row>
-          {view.submodules !== "none" && (
-            <Row pixel="needs-you" testId="archive-submodules">
-              {submodulesSentence(name, view.submodules)}
-            </Row>
-          )}
-          {view.boundary.kind !== "clear" && (
-            <Row pixel="needs-you" testId="archive-boundary">
-              {visibleText(boundarySentence(name, view.boundary))}
-            </Row>
-          )}
-          {view.locked && (
-            <Row pixel="needs-you" testId="archive-locked">
-              {name} is locked in git, so Satellite won&apos;t archive it. Run git worktree unlock
-              on it first.
-            </Row>
-          )}
+          <ArchiveLosses view={view} />
+          <IgnoredRow />
+          <ArchiveBlockers name={name} view={view} />
         </div>
         {phase.kind === "ready" && phase.failure !== null && (
           <p role="alert" data-testid="archive-failure" className="text-[13px] text-danger">

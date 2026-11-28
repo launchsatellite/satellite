@@ -36,6 +36,7 @@ const ghAnswerSchema = z.union([
   z.strictObject({
     call: z.enum(["pull-request", "threads", "failed-log"]),
     number: z.int().min(1).optional(),
+    branch: z.string().min(1).optional(),
     json: z.unknown().optional(),
     after: z
       .string()

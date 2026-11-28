@@ -16,7 +16,7 @@ import {
   type ReviewFact,
 } from "./pull-request-needs.ts";
 
-type Found = Omit<PullRequestFound, "detail">;
+type Found = Omit<PullRequestFound, "detail" | "branch">;
 type ReadDetail = Extract<PullRequestDetail, { kind: "read" }>;
 type Commit = Found["commits"][number];
 

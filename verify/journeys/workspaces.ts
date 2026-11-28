@@ -322,4 +322,77 @@ async function run(session: AppSession): Promise<void> {
   );
 }
 
-export const workspacesJourney: Journey = { name: "workspaces", scenario: "fresh-repo", run };
+async function checkedState(session: AppSession, name: string): Promise<boolean> {
+  const box = session.page.getByTestId(`archive-merged-repo-${name}-check`);
+  return (await box.getAttribute("aria-checked")) === "true";
+}
+
+async function archiveMerged(session: AppSession): Promise<void> {
+  const { page } = session;
+  const clean = worktreeFolder(session, "login-fix");
+  const dirty = worktreeFolder(session, "docs-pass");
+  for (const name of ["login-fix", "docs-pass"]) {
+    await waitUntil(
+      async () =>
+        (await page.getByTestId(`workspace-repo-${name}-pull-request`).count()) > 0 &&
+        (await textOf(session, `workspace-repo-${name}-pull-request`)).toLowerCase() === "merged",
+      promptTimeoutMs,
+      `${name} never read as merged in the sidebar`,
+    );
+  }
+  await page.keyboard.press(`${commandModifier}+K`);
+  await page.getByTestId("palette-input").fill("archive merged");
+  await visible(session, "command-workspace-archive-merged", "in the command menu");
+  await page.keyboard.press("Enter");
+  await visible(session, "archive-merged-confirm", "once the dialog opened");
+  await waitUntil(
+    () => page.getByTestId("archive-merged-confirm").isEnabled(),
+    promptTimeoutMs,
+    "the dialog never finished inspecting the merged workspaces",
+  );
+  assert.equal(
+    await page.getByTestId("archive-merged-repo-search-bar").count(),
+    0,
+    "the dialog listed search-bar, whose pull request is open",
+  );
+  assert.ok(await checkedState(session, "login-fix"), "login-fix did not start checked");
+  assert.ok(
+    !(await checkedState(session, "docs-pass")),
+    "docs-pass started checked while it holds an uncommitted file",
+  );
+  const dirtyFiles = await page
+    .getByTestId("archive-merged-repo-docs-pass")
+    .getByTestId("archive-files")
+    .innerText();
+  assert.ok(
+    dirtyFiles.includes("A docs/draft.md"),
+    `docs-pass listed "${dirtyFiles}" without its uncommitted file`,
+  );
+  await page.getByTestId("archive-merged-confirm").click();
+  await toastReads(
+    session,
+    "Satellite archived login-fix. The branch login-fix stays.",
+    "after archiving the merged workspaces",
+  );
+  await gone(session, "archive-merged-dialog", "after archiving the checked workspace");
+  await gone(session, "workspace-repo-login-fix", "after archiving it");
+  assert.ok(!(await exists(clean)), "login-fix's folder is still there after archive");
+  assert.ok(!(await isListed(session, "login-fix")), "git still lists login-fix after archive");
+  const kept = await git(session, session.repo, ["branch", "--list", "login-fix"]);
+  assert.ok(kept.includes("login-fix"), "the branch login-fix is gone after archive");
+  const draft = await readFile(inside(dirty, "docs/draft.md"), "utf8").catch(() => undefined);
+  assert.equal(draft, "Not done yet.\n", "docs-pass lost its uncommitted file while unchecked");
+  assert.ok(await isListed(session, "docs-pass"), "git no longer lists docs-pass");
+  assert.equal(
+    session.consoleErrors.length,
+    0,
+    `the window logged ${String(session.consoleErrors.length)} console errors, the first is ${JSON.stringify(session.consoleErrors[0])}`,
+  );
+}
+
+export const workspacesJourney: Journey = {
+  name: "workspaces",
+  scenario: "fresh-repo",
+  run,
+  then: [{ name: "workspaces", scenario: "merged-workspaces", run: archiveMerged }],
+};

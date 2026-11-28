@@ -1,0 +1,281 @@
+{
+  "description": "A clone of a local upstream with three pushed workspaces and a stand-in gh that answers per branch. login-fix and docs-pass have merged pull requests 21 and 22, docs-pass also holds an uncommitted file, and search-bar has the open pull request 23. Satellite is set to the light theme.",
+  "folders": [
+    {
+      "name": "upstream",
+      "steps": [
+        {
+          "write": {
+            "path": "README.md",
+            "content": "# Verify repo\n"
+          }
+        },
+        {
+          "write": {
+            "path": ".gitignore",
+            "content": "node_modules/\n"
+          }
+        },
+        {
+          "git": ["init", "-b", "main"]
+        },
+        {
+          "git": ["add", "."]
+        },
+        {
+          "git": ["commit", "-m", "first commit"]
+        }
+      ]
+    }
+  ],
+  "repo": [
+    {
+      "git": ["clone", "../folders/upstream", "."]
+    }
+  ],
+  "workspaces": [
+    {
+      "name": "login-fix",
+      "steps": [
+        {
+          "write": {
+            "path": "src/login.ts",
+            "content": "export const redirect = \"/home\";\n"
+          }
+        },
+        {
+          "git": ["add", "-A"]
+        },
+        {
+          "git": ["commit", "-m", "work on login-fix"]
+        },
+        {
+          "git": ["push", "-u", "origin", "HEAD"]
+        }
+      ]
+    },
+    {
+      "name": "docs-pass",
+      "steps": [
+        {
+          "write": {
+            "path": "docs/guide.md",
+            "content": "# Guide\n"
+          }
+        },
+        {
+          "git": ["add", "-A"]
+        },
+        {
+          "git": ["commit", "-m", "work on docs-pass"]
+        },
+        {
+          "git": ["push", "-u", "origin", "HEAD"]
+        },
+        {
+          "write": {
+            "path": "docs/draft.md",
+            "content": "Not done yet.\n"
+          }
+        }
+      ]
+    },
+    {
+      "name": "search-bar",
+      "steps": [
+        {
+          "write": {
+            "path": "src/search.ts",
+            "content": "export const search = true;\n"
+          }
+        },
+        {
+          "git": ["add", "-A"]
+        },
+        {
+          "git": ["commit", "-m", "work on search-bar"]
+        },
+        {
+          "git": ["push", "-u", "origin", "HEAD"]
+        }
+      ]
+    }
+  ],
+  "home": [
+    {
+      "path": "interface.json",
+      "content": "{\"version\":1,\"selected\":null,\"columns\":{\"left\":248,\"right\":440},\"theme\":\"light\"}"
+    }
+  ],
+  "gh": [
+    {
+      "args": ["--version"],
+      "stdout": "gh version 2.99.0 (stand-in)\n"
+    },
+    {
+      "args": ["auth", "status", "--active"],
+      "stdout": "github.com\n  \u2713 Logged in to github.com account octo-verify (keyring)\n  - Active account: true\n"
+    },
+    {
+      "call": "pull-request",
+      "branch": "login-fix",
+      "json": {
+        "number": 21,
+        "url": "https://github.com/example-org/verify-repo/pull/21",
+        "state": "MERGED",
+        "isDraft": false,
+        "baseRefName": "main",
+        "headRefName": "login-fix",
+        "headRefOid": "@head",
+        "isCrossRepository": false,
+        "mergeable": "UNKNOWN",
+        "mergeStateStatus": "UNKNOWN",
+        "reviewDecision": "APPROVED",
+        "reviews": [],
+        "checks": [],
+        "commits": [
+          {
+            "oid": "1111111111111111111111111111111111111111",
+            "headline": "Work on login-fix"
+          }
+        ]
+      }
+    },
+    {
+      "call": "threads",
+      "branch": "login-fix",
+      "json": {
+        "data": {
+          "repository": {
+            "pullRequests": {
+              "nodes": [
+                {
+                  "number": 21,
+                  "state": "MERGED",
+                  "authorAssociation": "OWNER"
+                }
+              ]
+            },
+            "pullRequest": {
+              "reviewThreads": {
+                "totalCount": 0,
+                "nodes": []
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "call": "pull-request",
+      "branch": "docs-pass",
+      "json": {
+        "number": 22,
+        "url": "https://github.com/example-org/verify-repo/pull/22",
+        "state": "MERGED",
+        "isDraft": false,
+        "baseRefName": "main",
+        "headRefName": "docs-pass",
+        "headRefOid": "@head",
+        "isCrossRepository": false,
+        "mergeable": "UNKNOWN",
+        "mergeStateStatus": "UNKNOWN",
+        "reviewDecision": "APPROVED",
+        "reviews": [],
+        "checks": [],
+        "commits": [
+          {
+            "oid": "1111111111111111111111111111111111111111",
+            "headline": "Work on docs-pass"
+          }
+        ]
+      }
+    },
+    {
+      "call": "threads",
+      "branch": "docs-pass",
+      "json": {
+        "data": {
+          "repository": {
+            "pullRequests": {
+              "nodes": [
+                {
+                  "number": 22,
+                  "state": "MERGED",
+                  "authorAssociation": "OWNER"
+                }
+              ]
+            },
+            "pullRequest": {
+              "reviewThreads": {
+                "totalCount": 0,
+                "nodes": []
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "call": "pull-request",
+      "branch": "search-bar",
+      "json": {
+        "number": 23,
+        "url": "https://github.com/example-org/verify-repo/pull/23",
+        "state": "OPEN",
+        "isDraft": false,
+        "baseRefName": "main",
+        "headRefName": "search-bar",
+        "headRefOid": "@head",
+        "isCrossRepository": false,
+        "mergeable": "MERGEABLE",
+        "mergeStateStatus": "CLEAN",
+        "reviewDecision": "APPROVED",
+        "reviews": [],
+        "checks": [],
+        "commits": [
+          {
+            "oid": "1111111111111111111111111111111111111111",
+            "headline": "Work on search-bar"
+          }
+        ]
+      }
+    },
+    {
+      "call": "threads",
+      "branch": "search-bar",
+      "json": {
+        "data": {
+          "repository": {
+            "pullRequests": {
+              "nodes": [
+                {
+                  "number": 23,
+                  "state": "OPEN",
+                  "authorAssociation": "OWNER"
+                }
+              ]
+            },
+            "pullRequest": {
+              "reviewThreads": {
+                "totalCount": 0,
+                "nodes": []
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "claude": {
+    "version": "2.1.78 (Claude Code stand-in)",
+    "script": [
+      {
+        "print": "Claude Code stand-in\r\n"
+      },
+      {
+        "print": "> "
+      }
+    ]
+  }
+}

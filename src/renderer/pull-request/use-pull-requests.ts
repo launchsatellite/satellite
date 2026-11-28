@@ -52,11 +52,14 @@ function keeps(answer: PullRequestAnswer): boolean {
 function settled(
   previous: PullRequestEntry | undefined,
   answer: PullRequestAnswer,
-  branch: string | null,
 ): PullRequestEntry {
   const found = answer.kind === "found";
   const last = found ? answer : keeps(answer) ? (previous?.last ?? null) : null;
-  const next = { answer, last, branch: found ? branch : (previous?.branch ?? null) };
+  const next = {
+    answer,
+    last,
+    branch: answer.kind === "found" ? answer.branch : (previous?.branch ?? null),
+  };
   return previous !== undefined && JSON.stringify(previous) === JSON.stringify(next)
     ? previous
     : next;
@@ -81,7 +84,6 @@ export function usePullRequests({
 }: PullRequestsInput): PullRequests {
   const [entries, setEntries] = useState<ReadonlyMap<string, PullRequestEntry>>(new Map());
   const [told, setTold] = useState<ReadonlyMap<string, PullRequestNeeding>>(new Map());
-  const branchesNow = useRef(branches);
   const refreshShown = useRef<() => void>(() => undefined);
   const askOther = useRef<(place: string, fresh?: boolean) => void>(() => undefined);
   const freshNext = useRef(false);
@@ -96,7 +98,7 @@ export function usePullRequests({
     setEntries((current) => {
       const place = placeOf(ref);
       const previous = current.get(place);
-      const next = settled(previous, answer, branchesNow.current.get(place) ?? null);
+      const next = settled(previous, answer);
       if (next === previous) return current;
       return new Map(current).set(place, next);
     });
@@ -124,7 +126,6 @@ export function usePullRequests({
   );
 
   useEffect(() => {
-    branchesNow.current = branches;
     detailNow.current = detail;
     listedNow.current = listed;
     shownNow.current = shownPlace;

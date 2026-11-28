@@ -50,8 +50,12 @@ import { DropOverlay, useFolderDrop } from "../projects/drop-overlay.tsx";
 import { Sidebar } from "../projects/sidebar.tsx";
 import { linkSentence } from "../pull-request/pull-request-words.ts";
 import { ReadyView } from "../pull-request/ready-view.tsx";
-import { foundOf, usePullRequests } from "../pull-request/use-pull-requests.ts";
-import { repeatedNames, shownParent } from "../../shared/project-names.ts";
+import {
+  foundOf,
+  usePullRequests,
+  type PullRequestEntry,
+} from "../pull-request/use-pull-requests.ts";
+import { repeatedNames, shownParent, shownProject } from "../../shared/project-names.ts";
 import { curatedThemes } from "../../shared/themes/curated-themes.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { useProjects, workspaceLabel } from "../projects/use-projects.ts";
@@ -70,6 +74,11 @@ import { showTheme } from "../ui/shown-theme.ts";
 import { Toast, type Notify } from "../ui/toast.tsx";
 import { afterDismiss, withToast, type QueuedToast } from "./toast-queue.ts";
 import { ArchiveDialog } from "../workspaces/archive-dialog.tsx";
+import {
+  ArchiveMergedDialog,
+  type ArchivedWorkspace,
+  type MergedWorkspace,
+} from "../workspaces/archive-merged-dialog.tsx";
 import { NewWorkspacePage } from "../workspaces/new-workspace-page.tsx";
 import { Rail, type RailView } from "../rail/rail.tsx";
 import {
@@ -156,6 +165,26 @@ function archivedSentence(name: string, branch: string | null, leftover: string 
     : `Satellite archived ${name}. The branch ${branch} stays.`;
 }
 
+function mergedOn(entry: PullRequestEntry | undefined, workspace: WorkspaceView): boolean {
+  return foundOf(entry)?.state === "merged" && entry?.branch === workspace.branch;
+}
+
+function archivedMergedSentence(archived: readonly ArchivedWorkspace[], failed: number): string {
+  const [only] = archived;
+  if (only !== undefined && archived.length === 1 && failed === 0) {
+    return archivedSentence(String(only.workspace.name), only.workspace.branch, only.leftover);
+  }
+  const leftovers = archived.flatMap(({ leftover }) => (leftover === null ? [] : [leftover]));
+  const counted =
+    failed === 0
+      ? `${String(archived.length)} workspaces`
+      : `${String(archived.length)} of ${String(archived.length + failed)} workspaces`;
+  const rest = failed === 0 ? "" : ", the dialog says why the rest stayed";
+  return leftovers.length > 0
+    ? `Satellite archived ${counted}${rest}, but some files couldn't be deleted and stayed in ${leftovers.join(", ")} in the Satellite home.`
+    : `Satellite archived ${counted}${rest}, and their branches stay.`;
+}
+
 function guarded(
   specs: readonly CommandSpec[],
   notify: Notify,
@@ -210,6 +239,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     project: ProjectView;
     workspace: WorkspaceView;
   } | null>(null);
+  const [archivingMerged, setArchivingMerged] = useState<readonly MergedWorkspace[] | null>(null);
   const [removing, setRemoving] = useState<{
     projectId: string;
     name: string;
@@ -575,6 +605,23 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     (ref: WorkspaceRef) => foundOf(pullRequests.of(ref)),
     [pullRequests],
   );
+  const merged = useMemo(() => {
+    const repeated = repeatedNames(projects ?? []);
+    return (projects ?? []).flatMap((project) =>
+      project.missing === null
+        ? project.workspaces.flatMap((workspace) =>
+            workspace.key !== "main" &&
+            !workspace.outside &&
+            mergedOn(
+              pullRequests.of({ projectId: project.id, workspace: workspace.key }),
+              workspace,
+            )
+              ? [{ project, workspace, repo: shownProject(project, repeated) }]
+              : [],
+          )
+        : [],
+    );
+  }, [projects, pullRequests]);
   const changes = useChanges(
     changesHere,
     filesShown ? "uncommitted" : changesView,
@@ -683,7 +730,12 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   const previousSession = neighbour(-1);
   const showingProcesses = processesOpen && changesHere !== null && page === null;
   const settingsShown = page?.kind === "settings";
-  const modal = archiving !== null || removing !== null || asking !== null || creating;
+  const modal =
+    archiving !== null ||
+    archivingMerged !== null ||
+    removing !== null ||
+    asking !== null ||
+    creating;
   const liveTerminals = allSessions
     .filter((tab) => tab.status !== "stopped")
     .map((tab) => tab.terminalId)
@@ -883,10 +935,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   const closeRemoving = useCallback(() => {
     setRemoving(null);
   }, []);
-  const archived = (leftover: string | null) => {
-    if (archiving === null) return;
-    const projectId = archiving.project.id;
-    const { key, name, branch } = archiving.workspace;
+  const leaveArchived = (projectId: string, key: string) => {
     dropWorkspace(projectId, key);
     forgetWorkspace({ projectId, workspace: key });
     update(
@@ -896,8 +945,25 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
           : current,
       true,
     );
+  };
+  const archived = (leftover: string | null) => {
+    if (archiving === null) return;
+    const { key, name, branch } = archiving.workspace;
+    leaveArchived(archiving.project.id, key);
     notify(archivedSentence(String(name), branch, leftover), leftover === null ? "info" : "error");
     setArchiving(null);
+    focusSidebarIfLost();
+  };
+  const closeArchiveMerged = useCallback(() => {
+    setArchivingMerged(null);
+  }, []);
+  const archivedMerged = (archived: readonly ArchivedWorkspace[], failed: number) => {
+    if (archived.length > 0) {
+      const lost = failed > 0 || archived.some(({ leftover }) => leftover !== null);
+      notify(archivedMergedSentence(archived, failed), lost ? "error" : "info");
+    }
+    if (failed > 0) return;
+    setArchivingMerged(null);
     focusSidebarIfLost();
   };
   const registry = useMemo(() => {
@@ -971,6 +1037,14 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
             run: () => {
               if (archivable === undefined || archivableWorkspace === undefined) return;
               setArchiving({ project: archivable, workspace: archivableWorkspace });
+            },
+          },
+          {
+            id: "workspace.archive-merged",
+            title: "Archive merged workspaces",
+            available: merged.length > 0,
+            run: () => {
+              setArchivingMerged(merged);
             },
           },
           {
@@ -1338,6 +1412,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     newWorkspaceIn,
     archivable,
     archivableWorkspace,
+    merged,
     update,
     add,
     open,
@@ -1750,6 +1825,16 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
             workspace={archiving.workspace}
             onClose={closeArchive}
             onArchived={archived}
+          />
+        )}
+        {archivingMerged !== null && (
+          <ArchiveMergedDialog
+            merged={archivingMerged}
+            onClose={closeArchiveMerged}
+            onArchived={({ project, workspace }) => {
+              leaveArchived(project.id, workspace.key);
+            }}
+            onFinished={archivedMerged}
           />
         )}
         {removing !== null && (

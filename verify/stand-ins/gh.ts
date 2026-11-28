@@ -34,10 +34,22 @@ function askedNumber(): number | undefined {
   return call === "pull-request" && args[2] !== "--json" ? Number(args[2]) : undefined;
 }
 
+function branchOfFolder(): string {
+  try {
+    return execFileSync("git", ["branch", "--show-current"], { encoding: "utf8" }).trim();
+  } catch {
+    return "";
+  }
+}
+
 function callAnswer(): CallEntry | undefined {
-  const entries = scenario.gh
+  const asked = scenario.gh
     .filter(isCallEntry)
     .filter((entry) => entry.call === call && entry.number === askedNumber());
+  const branch = asked.some((entry) => entry.branch !== undefined) ? branchOfFolder() : "";
+  const onBranch = asked.filter((entry) => entry.branch === branch);
+  const entries =
+    onBranch.length > 0 ? onBranch : asked.filter((entry) => entry.branch === undefined);
   const reached = entries.filter((entry) => entry.after !== undefined && marked(entry.after));
   return reached.at(-1) ?? entries.find((entry) => entry.after === undefined);
 }

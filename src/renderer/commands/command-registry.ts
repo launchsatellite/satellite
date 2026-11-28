@@ -23,6 +23,7 @@ export type CommandId =
   | "project.down"
   | "workspace.new"
   | "workspace.archive"
+  | "workspace.archive-merged"
   | "session.new"
   | "session.close"
   | "session.next"
