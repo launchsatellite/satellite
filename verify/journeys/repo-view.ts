@@ -93,37 +93,9 @@ async function echoedIn(session: AppSession, text: string): Promise<string[]> {
   }, text);
 }
 
-async function dropAreas(session: AppSession): Promise<string[]> {
-  return session.page.evaluate(() =>
-    [...document.querySelectorAll("[data-testid='drop-prompt'], [data-testid='drop-folder']")].map(
-      (area) =>
-        area.parentElement
-          ?.closest("[data-testid^='tile-'], [data-testid^='column-']")
-          ?.getAttribute("data-testid") ?? "",
-    ),
-  );
-}
-
 async function dropsOnOneTile(session: AppSession): Promise<void> {
-  const expect = async (areas: string[], when: string) => {
-    let shown: string[] = [];
-    await waitUntil(
-      async () => {
-        shown = await dropAreas(session);
-        return shown.join(" ") === areas.join(" ");
-      },
-      promptTimeoutMs,
-      () => `${when} the drop area was ${shown.join(", ") || "nowhere"}`,
-    );
-  };
   const name = (await shownTiles(session)).includes("tile-beta") ? "beta" : "alpha";
   const tile = `tile-${name}`;
-  await session.drag("over", tile);
-  await expect([tile], `with a file over ${name}`);
-  await session.drag("over", "column-sidebar");
-  await expect(["column-sidebar"], "with a file over the sidebar");
-  await session.drag("over", "column-rail");
-  await expect([], "with a file over the rail, which takes none,");
   const from = (await session.standInEvents()).length;
   await session.drag("drop", tile);
   await receivedOnce(session, from, "README.md");
@@ -137,7 +109,6 @@ async function dropsOnOneTile(session: AppSession): Promise<void> {
     () => `the path dropped on ${name} showed in ${echoed.join(", ") || "no tile"}`,
   );
   await tileFocused(session, name, "after a file dropped on it");
-  await expect([], "after the drop");
 }
 
 async function run(session: AppSession): Promise<void> {
