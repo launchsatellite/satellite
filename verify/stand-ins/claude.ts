@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -23,6 +24,7 @@ const ignoresHangup = "process.on('SIGHUP', () => {}); setInterval(() => {}, 100
 const unreadLimit = 65536;
 const hookTimeoutMs = 5000;
 const spinFrameMs = 100;
+const markPollMs = 100;
 const spinFrames = "|/-\\";
 const trustQuestion = "Do you trust the files in this folder? Press Enter to trust it.\r\n";
 const settingsSchema = z.object({
@@ -115,6 +117,11 @@ function meetWaiter(): void {
   met.resolve();
 }
 
+async function awaitMark(name: string): Promise<void> {
+  const file = join(process.env["SATELLITE_HOME"] ?? "", name);
+  while (!existsSync(file)) await delay(markPollMs);
+}
+
 function awaitInput(text: string): Promise<void> {
   return new Promise((resolve) => {
     waiter = { text, resolve };
@@ -152,6 +159,7 @@ async function play(step: ClaudeStep, settings: Settings | undefined): Promise<v
   else if ("flood" in step) await flood(step.flood);
   else if ("spin" in step) await spin(step.spin);
   else if ("await" in step) await awaitInput(step.await);
+  else if ("until" in step) await awaitMark(step.until);
   else if ("exit" in step) process.exit(step.exit);
   else if ("trust" in step) {
     process.stdout.write(trustQuestion);

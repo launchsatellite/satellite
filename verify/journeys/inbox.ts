@@ -194,6 +194,8 @@ async function openAndAnswer(session: AppSession): Promise<void> {
   await session.page.keyboard.press("y");
   await terminalShows(session, "Allowed.", "after allowing in alpha");
   await select(session, "beta");
+  await attributeIs(session, "workspace-repo-beta", "aria-current", "before alpha finishes");
+  await session.mark("beta-shown");
   await gone(session, "inbox-repo-alpha", "after alpha was answered");
   await textIs(session, "inbox-count", "0", "after alpha was answered");
   await recorded(session, [alphaNotice, closed], "after alpha was answered,");
