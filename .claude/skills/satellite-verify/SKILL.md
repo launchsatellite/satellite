@@ -174,6 +174,7 @@ Before trusting a new check, turn its guard off for one run and see the journey 
 | 004 Claude Code sessions, two workspaces and two tabs at once, status, send, a text paste, links, resume and endings | `needs-permission` | `sessions` |
 | 004 Claude Code sessions, image paste, dropped files and focus kept on the row while a workspace resumes | `needs-permission` | |
 | 004 Claude Code sessions, interrupts and declines read from the keys, and a session without hooks told apart | `interrupts`, `hooks-off` | `sessions` |
+| 004 Claude Code sessions, a turn ending on a usage limit through `StopFailure` and an exit with code 1, each in its own words in the tab, under the terminal and on the Agents page, with the hook's own error text never shown | `stop-reasons` | |
 | 002 Shell and projects, a Claude Code older than Satellite needs, shown as too old and never started | `claude-outdated` | `missing` |
 | 004 Claude Code sessions, Claude Code missing at a start, with no tab and beside another, and the sentence gone once a start works | `claude-missing` | `missing` |
 | 004 Claude Code sessions, the user's Claude Code settings and the repo untouched by a session | `settings-files` | `claude-settings` |
