@@ -273,7 +273,7 @@ function WorkspaceRow({
           onClick={onSelect}
           className={`flex h-7 w-full items-center gap-2 pr-2 whitespace-nowrap ${nested ? "pl-10 text-[12.5px]" : "pl-[26px] text-[13px]"} ${archivable ? "group-hover:pr-8 group-has-[:focus-visible]:pr-8" : ""} ${current ? "text-fg" : tone} ${rowLook(current)} ${rowRing}`}
         >
-          {nested && !session ? (
+          {nested && !session && pixel === "idle" ? (
             <span className="w-[6px] flex-none" />
           ) : (
             <StatusPixel
@@ -550,7 +550,7 @@ function ProjectRows({
                 workspace: each,
                 testId: workspaceTestIds[project.workspaces.indexOf(each)],
                 current: selected?.projectId === project.id && selected.workspace === each.key,
-                focus,
+                focus: focus && each.key === "main",
                 pixel: pixelFor(project.id, each.key),
                 pullRequest: pullRequestFor(ref),
                 processes: processesFor(ref),

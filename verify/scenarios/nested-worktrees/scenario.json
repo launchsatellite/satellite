@@ -1,5 +1,5 @@
 {
-  "description": "A clone of a local upstream with worktrees in four places. login-fix, docs-pass and search-bar sit in the repository's .claude/worktrees as an agent makes them, with merged pull requests 21 and 22 and the open pull request 23 that nothing blocks. by-hand sits beside the repository, and the workspace feature holds feature-part in its own .claude/worktrees. A stand-in Claude Code asks to run Bash after a prompt. Satellite is set to the light theme.",
+  "description": "A clone of a local upstream with worktrees in four places. login-fix, docs-pass and search-bar sit in the repository's .claude/worktrees as an agent makes them, with the open pull request 21 that conflicts with main, the merged 22 and the open 23 that nothing blocks. by-hand sits beside the repository, and the workspace feature holds feature-part in its own .claude/worktrees. A stand-in Claude Code asks to run Bash after a prompt. Satellite is set to the light theme.",
   "folders": [
     {
       "name": "upstream",
@@ -121,14 +121,14 @@
       "json": {
         "number": 21,
         "url": "https://github.com/example-org/verify-repo/pull/21",
-        "state": "MERGED",
+        "state": "OPEN",
         "isDraft": false,
         "baseRefName": "main",
         "headRefName": "login-fix",
         "headRefOid": "@head",
         "isCrossRepository": false,
-        "mergeable": "UNKNOWN",
-        "mergeStateStatus": "UNKNOWN",
+        "mergeable": "CONFLICTING",
+        "mergeStateStatus": "DIRTY",
         "reviewDecision": "APPROVED",
         "reviews": [],
         "checks": [],
@@ -150,7 +150,7 @@
               "nodes": [
                 {
                   "number": 21,
-                  "state": "MERGED",
+                  "state": "OPEN",
                   "authorAssociation": "OWNER"
                 }
               ]
