@@ -439,7 +439,7 @@ footer .wrap{display:flex;align-items:center;gap:16px}
 .k-btn.ds{opacity:.38}
 .k-btn .k-kbd{margin-left:4px}
 .k-kbd{display:inline-flex;align-items:center;font:500 11px var(--code);color:var(--dim);line-height:14px}
-.k-btn.pri .k-kbd{color:inherit;border-color:currentColor;opacity:.55}
+.k-btn.pri .k-kbd{color:inherit;opacity:.55}
 .k-in{display:flex;align-items:center;gap:8px;height:32px;padding:0 10px;border:1px solid var(--ctl);border-radius:8px;background:var(--side);color:var(--fg);font-size:13px;width:100%;min-width:0}
 .k-in .icon{color:var(--dim);width:14px;height:14px}.k-in .ph{color:var(--dim)}.k-in .k-kbd{margin-left:auto}
 .k-in.fc{border-color:#6A4BFF;box-shadow:0 0 0 3px rgba(106,75,255,.22)}
@@ -1435,7 +1435,7 @@ certs/localhost.pem</pre>
     <div class="kx-sz">
       <div><b>Spacing</b><div class="kx-bars" id="kx-space"></div><p>A 4px grid. Gaps inside a control use 4 to 8, between controls 8 to 12, between groups 16 to 24, between sections 32 and up.</p></div>
       <div><b>Control heights</b><div class="kx-ctl"><i style="height:24px">24</i><i style="height:28px">28</i><i style="height:32px">32</i><i style="height:36px">36</i></div><p>24 for dense rows and small buttons, 28 is the default control, 32 for inputs, 36 for the main action of a dialog.</p></div>
-      <div><b>Depth</b><div class="kx-ctl"><i style="height:44px;background:#0C0C0E">win</i><i style="height:44px;background:#08080A">bg</i><i style="height:44px;background:#161618">raised</i></div><p>Depth comes from three surfaces and hairlines, the centre raised on the window ground. Only floating things, menus, the palette and dialogs, cast a shadow.</p></div>
+      <div><b>Depth</b><div class="kx-ctl"><i style="height:44px;background:#0C0C0E">win</i><i style="height:44px;background:#08080A">bg</i><i style="height:44px;background:#161618">raised</i></div><p>Depth comes from three surfaces and hairlines, the centre raised on the window ground. Only floating things, menus, the palette, dialogs, popovers, toasts and the guide card, cast a shadow.</p></div>
       <div><b>Motion</b><div class="kx-ctl" style="align-items:center;height:44px"><span class="k-pix uv blink" style="width:12px;height:12px"></span><span class="ro" style="font-size:13px;color:var(--g5)">steps · 120ms · 200ms</span></div><p>Pixels move in steps, never glide. Hover and press take 120ms, panels and menus 200ms. With reduced motion everything stands still.</p></div>
     </div>
   </div>
@@ -1498,7 +1498,7 @@ certs/localhost.pem</pre>
   </div>
 
   <div class="kx-b">
-    <div class="kx-h"><span class="lbl">Organisms</span><div><h3>Whole moments</h3><p>The command menu, a dialog and the Ready card, assembled only from the parts above. Floating surfaces are raised, rounded at 12 and the only things with a shadow.</p></div></div>
+    <div class="kx-h"><span class="lbl">Organisms</span><div><h3>Whole moments</h3><p>The command menu, a dialog and the Ready card, assembled only from the parts above. Floating surfaces are raised, rounded at 12 for dialogs and the palette and 10 for popovers, and the only things with a shadow.</p></div></div>
     <div class="kx-pair"><div class="kx-p"><span class="kx-t">Dark</span>
       <div class="k-pal">
         <div class="k-in fc" style="box-shadow:none"><svg class="icon"><use href="#i-search"/></svg>wor<span class="car"></span><span class="k-kbd" style="margin-left:auto">Esc</span></div>

@@ -4,7 +4,7 @@ Status **Done** · Depends on **004, 005**
 
 ## Why
 
-With agents running in several projects at once, the sidebar shows each workspace's most urgent pixel and Needs you shows only what needs you. Nothing answered the simple question of what every agent is doing right now. Agents lists every Claude Code session in every project in one place, and one key opens the one you pick.
+With agents running in several repos at once, the sidebar shows each workspace's most urgent pixel and Needs you shows only what needs you. Nothing answered the simple question of what every agent is doing right now. Agents lists every Claude Code session in every repo in one place, and one key opens the one you pick.
 
 ## Scope
 

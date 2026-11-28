@@ -44,6 +44,6 @@ A Satellite feature is accepted on macOS, Windows and Linux.
 - [x] The tools section shows each tool's version, and Check again checks again. Proof, journey `settings`, which reads git's and Claude Code's versions and the gh account, and sees Check again run gh again.
 - [x] The shortcut list holds exactly the commands with a shortcut, with the keys for this system.
 - [x] About opens the repository and the security policy only through the link dialog. Proof, journey `settings` for the security policy.
-- [x] Settings holds inside the window at 960 by 600 in light and dark, and Open settings stays in the sidebar's footer.
+- [x] Settings holds inside the window at 960 by 600 in light and dark. Proof, scenario `settings` at 960 by 600 in light and dark.
 - [x] Ctrl+Comma without Shift and the comma's physical key on another layout match on Windows and Linux. Proof, `src/renderer/commands/shortcuts.test.ts`.
 - [ ] The macOS app menu's Settings… item opens Settings, and the button sits clear of the window controls on Windows and Linux. Proof, a person on each system, since a quiet window shows no menu or frame.
