@@ -5,6 +5,7 @@ import { StatusPixel } from "../ui/status-pixel.tsx";
 import { Tab, Tabs } from "../ui/tabs.tsx";
 import { hooksOffNote } from "./send-to-claude-code.ts";
 import { pixelLabel, pixelOf } from "./session-pixel.ts";
+import { stopSentence, stopState } from "./stop-reasons.ts";
 import type { SessionTab } from "./use-sessions.ts";
 
 export interface CentreFiles {
@@ -65,6 +66,7 @@ export function SessionTabs({ tabs, active, files, onActivate, onClose }: Sessio
         {tabs.map((tab) => {
           const pixel = pixelOf(tab.status);
           const name = `Session ${String(tab.number)}`;
+          const note = stopSentence(tab) ?? (tab.hooksOff ? hooksOffNote : undefined);
           return (
             <Tab
               key={tab.key}
@@ -72,7 +74,7 @@ export function SessionTabs({ tabs, active, files, onActivate, onClose }: Sessio
               id={sessionTabId(tab.key)}
               panel={sessionPanelId(tab.key)}
               testId={`session-tab-${String(tab.number)}`}
-              tooltip={tab.hooksOff ? hooksOffNote : undefined}
+              tooltip={note}
               description={tab.hooksOff ? hooksOffNote : undefined}
               close={{
                 label: `Close ${name}`,
@@ -84,7 +86,7 @@ export function SessionTabs({ tabs, active, files, onActivate, onClose }: Sessio
               data-state={tab.status}
               data-hooks-off={tab.hooksOff ? "" : undefined}
             >
-              <StatusPixel state={pixel} size={6} label={pixelLabel(pixel)} />
+              <StatusPixel state={pixel} size={6} label={stopState(tab) ?? pixelLabel(pixel)} />
               {name}
             </Tab>
           );

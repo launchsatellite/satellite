@@ -29,6 +29,7 @@ interface TerminalViewProps {
   workspace: WorkspaceRef;
   resume: boolean;
   firstMessage: string | undefined;
+  note: string | undefined;
   shown: boolean;
   focused: boolean;
   onRestart: () => void;
@@ -67,6 +68,7 @@ export function TerminalView({
   workspace,
   resume,
   firstMessage,
+  note,
   shown,
   focused,
   onRestart,
@@ -333,14 +335,14 @@ export function TerminalView({
     >
       <div ref={host} className="min-h-0 flex-1" />
       {shown && (
-        <div className={`flex flex-col gap-2 px-1 ${noticed ? "pt-2" : ""}`}>
+        <div className={`flex flex-col gap-2 px-1 ${noticed || note !== undefined ? "pt-2" : ""}`}>
           <div className="flex flex-wrap items-center gap-3">
             <p
               role="status"
               data-testid={focused ? "terminal-notice" : undefined}
               className="text-[13px] text-fg2"
             >
-              {notice}
+              {notice ?? note}
             </p>
             {noticed && focused && (
               <Button
