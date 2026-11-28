@@ -116,6 +116,11 @@ async function run(session: AppSession): Promise<void> {
   await page.keyboard.press("Enter");
   await receivedOnce(session, before, "one");
   await stateIs(session, "tile-alpha", "working", "after a prompt in a tile");
+  await waitUntil(
+    async () => (await echoedIn(session, "> one")).includes("tile-alpha"),
+    promptTimeoutMs,
+    "alpha's tile never showed the prompt",
+  );
   assert.deepEqual(
     await echoedIn(session, "> one"),
     ["tile-alpha"],
