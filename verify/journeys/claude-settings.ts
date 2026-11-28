@@ -101,7 +101,7 @@ async function promptToDone(session: AppSession, row: string, count: number): Pr
   const pid = await startClaude(session, count);
   await session.page.keyboard.type("go");
   await session.page.keyboard.press("Enter");
-  await stateIs(session, `${row}-status`, "done", `after the prompt in ${row}`);
+  await stateIs(session, "session-tab-1", "done", `after the prompt in ${row}`);
   return pid;
 }
 

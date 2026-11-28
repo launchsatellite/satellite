@@ -30,6 +30,8 @@ function tab(
     workspace,
     resume: false,
     status,
+    failure: null,
+    ending: null,
     ready: true,
     hooksOff: false,
     needsSince,

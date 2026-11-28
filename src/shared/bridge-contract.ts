@@ -17,6 +17,7 @@ export type TitleBarFrame = z.output<typeof titleBarFrame>;
 export type WindowFrame = z.output<typeof windowFrame>;
 export type SessionStatus = z.output<typeof sessionStatus>;
 export type SessionEnding = z.output<typeof sessionEnding>;
+export type TurnFailure = z.output<typeof turnFailure>;
 export type WorkspaceKey = z.output<typeof workspaceKey>;
 export type WorkspaceRef = z.output<typeof workspaceRef>;
 export type InterfaceState = z.output<typeof interfaceState>;
@@ -106,6 +107,7 @@ const titleBarFrame = z.enum(["inset", "overlay", "native"]);
 const windowFrame = z.strictObject({ frame: titleBarFrame, fullScreen: z.boolean() });
 const sessionStatus = z.enum(["idle", "working", "needs-you", "done", "stopped"]);
 const sessionEnding = z.enum(["ended", "unexpected", "resume-failed"]);
+const turnFailure = z.enum(["limit", "sign-in", "account", "server", "error"]);
 export const workspaceKey = z.union([z.literal("main"), z.uuid()]);
 export const changeLetter = z.enum(["A", "M", "D", "R", "C", "T", "U"]);
 const workspaceRef = z.strictObject({ projectId: z.uuid(), workspace: workspaceKey });
@@ -720,6 +722,7 @@ export const bridgeEvents = {
   "sessions.status": z.strictObject({
     id: terminalId,
     status: sessionStatus,
+    failure: turnFailure.nullable(),
     ready: z.boolean(),
     hooksOff: z.boolean(),
   }),

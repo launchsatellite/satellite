@@ -22,6 +22,7 @@ import { mostUrgentPixel, pixelLabel } from "../sessions/session-pixel.ts";
 import { repeatedNames, shownParent } from "../../shared/project-names.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { checksState, readoutLabel, readoutPixel } from "../pull-request/pull-request-words.ts";
+import { readsReady, rowReadout } from "./row-readout.ts";
 import { countLabel } from "../processes/process-words.ts";
 import { workspaceLabel } from "./use-projects.ts";
 
@@ -103,6 +104,7 @@ function uncommittedLabel(count: string): string {
 function readoutParts(
   workspace: WorkspaceView,
   pullRequest: PullRequestFound | null,
+  pixel: PixelState,
   processes: number,
 ): string[] {
   const ahead = counted(workspace.ahead);
@@ -113,6 +115,7 @@ function readoutParts(
     behind === undefined ? undefined : `${behind} behind`,
     changed === undefined ? undefined : uncommittedLabel(changed),
     pullRequest === null ? undefined : readoutLabel(pullRequest),
+    readsReady(pullRequest, pixel) ? "nothing blocks the merge" : undefined,
     processes > 0 ? countLabel(processes) : undefined,
   ].filter((part) => part !== undefined);
 }
@@ -120,21 +123,34 @@ function readoutParts(
 function Readout({
   workspace,
   pullRequest,
+  pixel,
   processes,
   testId,
   givesWay,
 }: {
   workspace: WorkspaceView;
   pullRequest: PullRequestFound | null;
+  pixel: PixelState;
   processes: number;
   testId: string | undefined;
   givesWay: boolean;
 }) {
   const ahead = counted(workspace.ahead);
+  const kind = rowReadout(pullRequest, pixel, processes, ahead !== undefined);
   const shown =
-    pullRequest?.state === "merged" ? (
+    kind === "merged" ? (
       <span data-testid={testId === undefined ? undefined : `${testId}-pull-request`}>merged</span>
-    ) : pullRequest !== null ? (
+    ) : kind === "ready" && pullRequest !== null ? (
+      <span
+        data-testid={testId === undefined ? undefined : `${testId}-pull-request`}
+        data-number={pullRequest.number}
+        data-state="ready"
+        className="flex items-center gap-[5px]"
+      >
+        <StatusPixel state="ready" size={6} />
+        Ready
+      </span>
+    ) : kind === "number" && pullRequest !== null ? (
       <span
         data-testid={testId === undefined ? undefined : `${testId}-pull-request`}
         data-number={pullRequest.number}
@@ -143,7 +159,7 @@ function Readout({
       >
         <StatusPixel state={readoutPixel(pullRequest)} size={6} />#{pullRequest.number}
       </span>
-    ) : processes > 0 ? (
+    ) : kind === "processes" ? (
       <span
         data-testid={testId === undefined ? undefined : `${testId}-processes`}
         className="flex items-center gap-[3px]"
@@ -151,9 +167,9 @@ function Readout({
         <Icon name="running" size={11} />
         {processes}
       </span>
-    ) : ahead === undefined ? null : (
+    ) : kind === "ahead" ? (
       <span>↑{ahead}</span>
-    );
+    ) : null;
   if (shown === null) return null;
   return (
     <span
@@ -289,7 +305,12 @@ function ProjectRows({
           {folded && (
             <span className="ml-auto flex flex-none">
               <FoldedReadout
-                pixel={mostUrgentPixel(refs.map((ref) => pixelFor(ref.projectId, ref.workspace)))}
+                pixel={mostUrgentPixel(
+                  refs.map((ref) => {
+                    const pixel = pixelFor(ref.projectId, ref.workspace);
+                    return readsReady(pullRequestFor(ref), pixel) ? "ready" : pixel;
+                  }),
+                )}
                 sessions={refs.filter(hasSession).length}
               />
             </span>
@@ -341,7 +362,7 @@ function ProjectRows({
             workspace.key !== "main" && !workspace.outside && project.missing === null;
           const pullRequest = pullRequestFor(ref);
           const processes = processesFor(ref);
-          const summary = readoutParts(workspace, pullRequest, processes).join(", ");
+          const summary = readoutParts(workspace, pullRequest, pixel, processes).join(", ");
           return (
             <li key={workspace.key} className="group relative">
               <Tooltip text={summary === "" ? undefined : summary}>
@@ -378,6 +399,7 @@ function ProjectRows({
                   <Readout
                     workspace={workspace}
                     pullRequest={pullRequest}
+                    pixel={pixel}
                     processes={processes}
                     testId={testId}
                     givesWay={archivable}

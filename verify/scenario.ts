@@ -57,6 +57,7 @@ const claudeStepSchema = z.union([
     fields: z.record(z.string(), z.string()).optional(),
   }),
   z.strictObject({ await: z.string().min(1) }),
+  z.strictObject({ until: z.string().regex(/^[a-z][a-z0-9-]{0,40}$/) }),
   z.strictObject({ trust: z.literal(true) }),
   z.strictObject({ exit: z.int().min(0).max(255) }),
 ]);

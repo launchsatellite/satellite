@@ -3,6 +3,7 @@ import type { SessionStatus } from "../../shared/bridge-contract.ts";
 import {
   answersQuestion,
   declinesQuestion,
+  failureOf,
   interruptsTurn,
   mainThread,
   nextState,
@@ -47,7 +48,8 @@ const columns: readonly { label: string; events: readonly SessionEvent[] }[] = [
     label: "other",
     events: ["auth_success", "agent_completed", "", "PERMISSION_PROMPT", null].map(notification),
   },
-  { label: "Stop, StopFailure", events: [{ name: "Stop" }, { name: "StopFailure" }] },
+  { label: "Stop", events: [{ name: "Stop" }] },
+  { label: "StopFailure", events: [{ name: "StopFailure", failure: "limit" }] },
   { label: "Exit", events: [{ name: "Exit" }] },
 ];
 
@@ -65,6 +67,7 @@ const table: Record<SessionStatus, readonly SessionStatus[]> = {
     "idle",
     "idle",
     "done",
+    "idle",
     "stopped",
   ],
   working: [
@@ -80,6 +83,7 @@ const table: Record<SessionStatus, readonly SessionStatus[]> = {
     "idle",
     "working",
     "done",
+    "idle",
     "stopped",
   ],
   "needs-you": [
@@ -95,6 +99,7 @@ const table: Record<SessionStatus, readonly SessionStatus[]> = {
     "needs-you",
     "needs-you",
     "done",
+    "idle",
     "stopped",
   ],
   done: [
@@ -110,9 +115,11 @@ const table: Record<SessionStatus, readonly SessionStatus[]> = {
     "done",
     "done",
     "done",
+    "idle",
     "stopped",
   ],
   stopped: [
+    "stopped",
     "stopped",
     "stopped",
     "stopped",
@@ -307,5 +314,64 @@ describe("nextState", () => {
     expect(run("working", [{ name: "Exit" }, ...every])).toEqual(
       Array.from({ length: every.length + 1 }, () => "stopped"),
     );
+  });
+
+  it("rests on a failed turn with its reason, until the next turn or tool clears it", () => {
+    const failed = nextState(
+      { status: "working", askers: [] },
+      { name: "StopFailure", failure: "limit" },
+    );
+    expect(failed).toEqual({ status: "idle", askers: [], failure: "limit" });
+    expect(nextState(failed, notification("idle_prompt"))).toBe(failed);
+    expect(nextState(failed, notification("quota_auto_resume_fired"))).toEqual({
+      status: "working",
+      askers: [],
+    });
+    expect(nextState(failed, { name: "UserPromptSubmit" })).toEqual({
+      status: "working",
+      askers: [],
+    });
+    expect(nextState(failed, notification("quota_auto_resume_stale")).failure).toBeUndefined();
+    expect(nextState(failed, { name: "Exit" })).toEqual({ status: "stopped", askers: [] });
+  });
+});
+
+describe("failureOf", () => {
+  it("reads every documented StopFailure error type as one of five reasons", () => {
+    expect(
+      [
+        "rate_limit",
+        "authentication_failed",
+        "cloud_credential_error",
+        "oauth_org_not_allowed",
+        "account_on_hold",
+        "billing_error",
+        "server_error",
+        "invalid_request",
+        "model_not_found",
+        "max_output_tokens",
+        "unknown",
+      ].map(failureOf),
+    ).toEqual([
+      "limit",
+      "sign-in",
+      "sign-in",
+      "account",
+      "account",
+      "account",
+      "server",
+      "error",
+      "error",
+      "error",
+      "error",
+    ]);
+  });
+
+  it("reads a missing, new, cased or non-string error as a plain error", () => {
+    expect(
+      [undefined, null, "", "quota_exceeded", "RATE_LIMIT", 429, { type: "rate_limit" }].map(
+        failureOf,
+      ),
+    ).toEqual(["error", "error", "error", "error", "error", "error", "error"]);
   });
 });

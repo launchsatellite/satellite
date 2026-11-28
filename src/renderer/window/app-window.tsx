@@ -67,7 +67,7 @@ import { AgentsPage } from "../sessions/agents-page.tsx";
 import { focusSession } from "../sessions/focus-session.ts";
 import { LinkDialog } from "../sessions/link-dialog.tsx";
 import { SessionsPane } from "../sessions/sessions-pane.tsx";
-import { tabLimit, tabLimitSentence, useSessions } from "../sessions/use-sessions.ts";
+import { tabLimit, tabLimitSentence, turnEnded, useSessions } from "../sessions/use-sessions.ts";
 import { SettingsPage } from "../settings/settings-page.tsx";
 import { ToolCheckCard } from "../setup/tool-check.tsx";
 import { showTheme } from "../ui/shown-theme.ts";
@@ -541,8 +541,21 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     changesShown && !diffNarrow && shownText !== null && sideOnly(shownText.letter) === null;
   const activeSession = sessionHere === undefined ? undefined : sessions.activeOf(sessionHere);
   const tabsHere = sessionHere === undefined ? [] : sessions.tabsOf(sessionHere);
-  const finishedHere = tabsHere
+  const sessionsShown =
+    !checking &&
+    (repoProject !== undefined ||
+      (sessionHere !== undefined && (folderHere || tabsHere.length > 0)));
+  const seenHere = sessionsShown && page === null ? sessionHere : undefined;
+  const doneHere = tabsHere
     .filter((tab) => tab.status === "done")
+    .map((tab) => `${tab.key}:${String(tab.since)}`)
+    .join(" ");
+  const see = sessions.see;
+  useLayoutEffect(() => {
+    if (seenHere !== undefined && doneHere !== "") see(seenHere);
+  }, [seenHere, doneHere, see]);
+  const finishedHere = tabsHere
+    .filter(turnEnded)
     .map((tab) => tab.key)
     .join(" ");
   const listedBranches = useMemo(
@@ -572,7 +585,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   const finishedElsewhere = useMemo(() => {
     const done = new Map<string, string[]>();
     for (const tab of allSessions) {
-      if (tab.status !== "done") continue;
+      if (!turnEnded(tab)) continue;
       const place = `${tab.workspace.projectId}/${tab.workspace.workspace}`;
       done.set(place, [...(done.get(place) ?? []), tab.key]);
     }
@@ -728,7 +741,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     .map((tab) => tab.terminalId)
     .join(" ");
   const finishedTabs = allSessions
-    .filter((tab) => tab.status === "done")
+    .filter(turnEnded)
     .map((tab) => tab.key)
     .join(" ");
   const processes = useProcesses({ live: liveTerminals, finished: finishedTabs, notify });
@@ -831,8 +844,8 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
       );
   }, [pixelFor, projects]);
   const agents = useMemo(
-    () => agentList(allSessions, projects ?? [], pullRequestFor, pullRequests.needing),
-    [allSessions, projects, pullRequestFor, pullRequests.needing],
+    () => agentList(sessions.listed, projects ?? [], pullRequestFor, pullRequests.needing),
+    [sessions.listed, projects, pullRequestFor, pullRequests.needing],
   );
   const openAgent = useCallback(
     (agent: AgentItem) => {
@@ -1467,10 +1480,6 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   const setColumn = (side: "sidebar" | "rail", persist: boolean) => (value: number) => {
     update((current) => ({ ...current, columns: { ...current.columns, [side]: value } }), persist);
   };
-  const sessionsShown =
-    !checking &&
-    (repoProject !== undefined ||
-      (sessionHere !== undefined && (folderHere || tabsHere.length > 0)));
   const repoShown: RepoTiles | null =
     repoView === null || repoProject === undefined
       ? null

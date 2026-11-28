@@ -27,6 +27,7 @@ export interface ShownText {
   letter: ChangeLetter;
   view: ChangesView;
   base: string | null;
+  current: boolean;
 }
 
 interface FileDiffProps {
@@ -234,13 +235,14 @@ export function FileDiff({ workspace, view, file, base, inline, handle, onShown 
   const drawn: Answer | null =
     ready === undefined ? answer : { key, file, sides: ready, failure: null };
   const shown = drawn?.sides?.kind === "text" ? drawn.file : null;
+  const current = drawn?.key === key;
   useEffect(() => {
     onShown(
       shown === null
         ? null
-        : { path: shown.path, from: shown.from, letter: shown.letter, view, base },
+        : { path: shown.path, from: shown.from, letter: shown.letter, view, base, current },
     );
-  }, [shown, view, base, onShown]);
+  }, [shown, view, base, current, onShown]);
   useEffect(
     () => () => {
       onShown(null);

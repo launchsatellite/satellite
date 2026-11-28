@@ -232,6 +232,28 @@ describe("startHookListener", () => {
     ]);
   });
 
+  it("reads a failed turn's error type and never its text, nor a tool failure's long error", async () => {
+    const post = (name: string, body: unknown) =>
+      send({ path: `/hook/${launchId}/${name}`, body: JSON.stringify(body) });
+    const answers = [
+      await post("StopFailure", {
+        error: "rate_limit",
+        error_details: "429 Too Many Requests",
+        last_assistant_message: "API Error: Rate limit reached",
+      }),
+      await post("StopFailure", { error: "something_new" }),
+      await post("StopFailure", { error: { type: "rate_limit" } }),
+      await post("PostToolUseFailure", { error: "x".repeat(10_000) }),
+    ];
+    expect(answers.map((answer) => answer.status)).toEqual([204, 204, 204, 204]);
+    expect(events.map((entry) => entry.event)).toEqual([
+      { name: "StopFailure", failure: "limit" },
+      { name: "StopFailure", failure: "error" },
+      { name: "StopFailure", failure: "error" },
+      { name: "PostToolUseFailure", agent: mainThread },
+    ]);
+  });
+
   it("takes a prompt or stop too large to read without its session id", async () => {
     const body = JSON.stringify({ session_id: randomUUID(), prompt: "x".repeat(2 * 1024 * 1024) });
     expect((await send({ path: `/hook/${launchId}/UserPromptSubmit`, body })).status).toBe(204);

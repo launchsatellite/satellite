@@ -7,9 +7,10 @@ import type {
 import { repeatedNames, shownParent } from "../../shared/project-names.ts";
 import type { PullRequestNeeding } from "../inbox/inbox.ts";
 import { workspaceLabel } from "../projects/use-projects.ts";
-import { readyCard } from "../pull-request/ready-rows.ts";
+import { nothingBlocks } from "../pull-request/ready-rows.ts";
 import type { PixelState } from "../ui/status-pixel.tsx";
 import { pixelOf } from "./session-pixel.ts";
+import { stopState } from "./stop-reasons.ts";
 import type { SessionTab } from "./use-sessions.ts";
 
 export type AgentGroup = "needs-you" | "nothing-blocks" | "working" | "done" | "resting";
@@ -71,8 +72,7 @@ function placed(
       order: needing.since,
     };
   }
-  const clear = found?.state === "open" && readyCard(found).look === "clear";
-  if (clear && tab.status !== "needs-you" && tab.status !== "working") {
+  if (nothingBlocks(found) && tab.status !== "needs-you" && tab.status !== "working") {
     return {
       group: "nothing-blocks",
       state: "Nothing blocks the merge",
@@ -83,7 +83,7 @@ function placed(
   }
   return {
     group: groupOf[tab.status],
-    state: words[tab.status],
+    state: stopState(tab) ?? words[tab.status],
     pixel: pixelOf(tab.status),
     since: tab.since,
     order: tab.status === "needs-you" ? (tab.needsSince ?? tab.since) : tab.since,

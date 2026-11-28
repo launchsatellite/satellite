@@ -39,6 +39,7 @@ const branchRows: [string, string][] = [
   ["old.txt", "D"],
   ["report\u{202e}txt.md", "A"],
   ["src/app.ts", "M"],
+  ["src/steps.ts", "M"],
 ];
 const uncommittedRows = [
   "-dash.txt",
@@ -175,6 +176,49 @@ async function showsDiffReadOnly(session: AppSession): Promise<void> {
   assert.deepEqual(violations, [], "the diff broke the content security policy");
 }
 
+async function announces(session: AppSession, text: string, when: string): Promise<void> {
+  let said = "";
+  await waitUntil(
+    async () => {
+      said = await session.page.getByTestId("changes-moved").innerText();
+      return said === text;
+    },
+    waitMs,
+    () => `Changes said ${JSON.stringify(said)} ${when}, not ${JSON.stringify(text)}`,
+  );
+}
+
+async function selected(session: AppSession, path: string, when: string): Promise<void> {
+  await waitUntil(
+    async () => (await rowOf(session, path, when, false)).current,
+    waitMs,
+    `${path} was not the selected row ${when}`,
+  );
+}
+
+async function reviewsByKeyboard(session: AppSession): Promise<void> {
+  const { page } = session;
+  await select(session, "src/app.ts");
+  await page.keyboard.press("j");
+  await selected(session, "src/steps.ts", "after j in the list");
+  await modifiedShows(session, "step3 = 30;", "after j opened src/steps.ts");
+  await page.keyboard.press("n");
+  await announces(session, "Change 1 of 6", "after the first n");
+  for (let press = 0; press < 6; press += 1) await page.keyboard.press("n");
+  await announces(session, "Change 6 of 6", "after n past the last change");
+  await modifiedShows(session, "step88 = 880;", "at the last change");
+  await page.keyboard.press("p");
+  await announces(session, "Change 5 of 6", "after p");
+  await modifiedShows(session, "step71 = 710;", "at the fifth change");
+  await page
+    .locator('[data-testid="diff"] .editor.modified .view-line')
+    .filter({ hasText: "step71 = 710;" })
+    .click();
+  await page.keyboard.press("k");
+  await selected(session, "src/app.ts", "after k in the diff");
+  await page.waitForFunction(() => document.activeElement?.closest("[data-testid='diff']"));
+}
+
 async function listsUncommitted(session: AppSession): Promise<void> {
   const { page } = session;
   await page.getByTestId("changes-view-uncommitted").click();
@@ -298,6 +342,7 @@ export const changesJourney: Journey = {
     });
     await listsBranch(session);
     await showsDiffReadOnly(session);
+    await reviewsByKeyboard(session);
     await listsUncommitted(session);
     await followsTheDisk(session, folder);
     await refreshesWhenATurnEnds(session, folder);
