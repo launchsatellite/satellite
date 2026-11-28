@@ -91,6 +91,7 @@ interface Session {
   hooksOff: boolean;
   typed: boolean;
   submittedAt?: number;
+  prompted?: boolean;
   outputAt: number;
   writesFreeAt: number;
   writeWaiting: boolean;
@@ -221,11 +222,16 @@ export function createTerminalSessions({
 
   const heardOutput = (session: Session) => {
     const now = performance.now();
+    if (session.prompted === true && !session.hooked && session.submittedAt === undefined) {
+      session.submittedAt = now;
+      session.outputAt = now;
+    }
     const since = session.submittedAt;
     if (since !== undefined && !session.hooked) {
       if (now - session.outputAt > outputGapMs) session.submittedAt = undefined;
       else if (now - since >= hooksOffAfterMs) {
         session.submittedAt = undefined;
+        session.prompted = false;
         session.hooksOff = true;
         showStatus(session);
       }
@@ -424,10 +430,7 @@ export function createTerminalSessions({
       throw new BridgeFailure("failed", spawnFailed);
     }
     session.spawnedAt = Date.now();
-    if (start.kind === "new" && start.firstMessage !== undefined && !session.hooked) {
-      session.submittedAt = performance.now();
-      session.outputAt = session.submittedAt;
-    }
+    session.prompted = start.kind === "new" && start.firstMessage !== undefined;
     const output = createOutputFlow({
       emit(data) {
         session.owner.emit("terminal.data", { id: session.id, data });
