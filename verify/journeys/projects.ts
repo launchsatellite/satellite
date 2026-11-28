@@ -223,6 +223,24 @@ async function run(session: AppSession): Promise<void> {
     "the worktree an agent made offered Archive",
   );
   await session.page.getByTestId("workspace-beta-agent-one").click();
+  await visible(session, "start-claude", "in the worktree an agent made");
+  await session.page.getByTestId("go-to-holder").click();
+  await waitUntil(
+    async () =>
+      (await session.page.getByTestId("workspace-beta-main").getAttribute("aria-current")) ===
+      "true",
+    waitMs,
+    "the worktree an agent made never led back to the workspace that holds it",
+  );
+  await session.page.getByTestId("fold-workspace-beta-main").click();
+  await gone(session, "workspace-beta-agent-one", "once the worktrees inside beta were folded");
+  assert.match(
+    await session.page.getByTestId("workspace-beta-main-folded").innerText(),
+    /^\+1/,
+    "the folded row never counted the worktree it hides",
+  );
+  await session.page.getByTestId("fold-workspace-beta-main").click();
+  await session.page.getByTestId("workspace-beta-agent-one").click();
   await session.page.getByTestId("rail-tab-files").click();
   await waitUntil(
     async () =>

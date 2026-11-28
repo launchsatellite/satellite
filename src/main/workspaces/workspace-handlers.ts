@@ -171,6 +171,7 @@ export function workspaceHandlers({ home, store, sessions }: WorkspaceOptions): 
         behind: null,
         changed: null,
         outside: false,
+        inside: null,
       },
     };
   };

@@ -388,6 +388,7 @@ describe("createProjects", () => {
         behind: null,
         changed: 0,
         outside: false,
+        inside: null,
       },
       {
         key: workspace.id,
@@ -397,6 +398,7 @@ describe("createProjects", () => {
         behind: null,
         changed: 1,
         outside: false,
+        inside: null,
       },
     ]);
   });
@@ -657,11 +659,16 @@ describe("createProjects", () => {
     const first = await projects.handlers["projects.list"]({}, owner);
     const project = first.projects[0];
     expect(
-      project?.workspaces.map(({ name, branch, outside }) => ({ name, branch, outside })),
+      project?.workspaces.map(({ name, branch, outside, inside }) => ({
+        name,
+        branch,
+        outside,
+        inside,
+      })),
     ).toEqual([
-      { name: null, branch: "main", outside: false },
-      { name: "fix-login", branch: "fix-login", outside: false },
-      { name: "agent-one", branch: "agent-one", outside: true },
+      { name: null, branch: "main", outside: false, inside: null },
+      { name: "fix-login", branch: "fix-login", outside: false, inside: null },
+      { name: "agent-one", branch: "agent-one", outside: true, inside: "main" },
     ]);
     await gitIn(repo, ["worktree", "remove", "-f", agent]);
     const after = await projects.handlers["projects.list"]({}, owner);
@@ -677,10 +684,12 @@ describe("createProjects", () => {
     const nested = join(workspace.path, ".claude", "worktrees", "nested");
     await gitIn(repo, ["worktree", "add", "-q", "-b", "nested", nested]);
     const first = await projects.handlers["projects.list"]({}, owner);
-    expect(first.projects[0]?.workspaces.map(({ name, outside }) => ({ name, outside }))).toEqual([
-      { name: null, outside: false },
-      { name: "fix-login", outside: false },
-      { name: "nested", outside: true },
+    expect(
+      first.projects[0]?.workspaces.map(({ name, outside, inside }) => ({ name, outside, inside })),
+    ).toEqual([
+      { name: null, outside: false, inside: null },
+      { name: "fix-login", outside: false, inside: null },
+      { name: "nested", outside: true, inside: workspace.id },
     ]);
     await rm(join(repo, ".git", "worktrees", "nested"), { recursive: true, force: true });
     const after = await projects.handlers["projects.list"]({}, owner);

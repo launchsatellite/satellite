@@ -37,9 +37,14 @@ import { stopSentence } from "./stop-reasons.ts";
 import { SessionTabs, sessionPanelId, sessionTabId, type CentreFiles } from "./session-tabs.tsx";
 import { tabLimit, tabLimitSentence, type Sessions } from "./use-sessions.ts";
 
+export interface Holder {
+  label: string;
+  onGo: () => void;
+}
 interface SessionsPaneProps {
   sessions: Sessions;
   selected: WorkspaceRef | null;
+  holder: Holder | null;
   repo: RepoTiles | null;
   files: CentreFiles;
   fileHost: (host: HTMLDivElement | null) => void;
@@ -100,12 +105,14 @@ function InstallStep() {
 
 function EmptyWorkspace({
   workspace,
+  holder,
   missing,
   atLimit,
   onOpen,
   onResumeQuietly,
 }: {
   workspace: WorkspaceRef;
+  holder: Holder | null;
   missing: string | undefined;
   atLimit: boolean;
   onOpen: (resume: boolean) => boolean;
@@ -147,13 +154,15 @@ function EmptyWorkspace({
       <p
         role={missing === undefined && !limited ? undefined : "status"}
         data-testid="sessions-empty"
-        className="text-[13px] text-fg2"
+        className="max-w-[440px] text-[13px] text-balance [overflow-wrap:anywhere] text-fg2"
       >
         {missing ??
           (limited ? tabLimitSentence : undefined) ??
           (resumable
             ? "Your last session here can pick up where it left off."
-            : "No Claude Code session here yet.")}
+            : holder === null
+              ? "No Claude Code session here yet."
+              : `This worktree is inside ${visibleText(holder.label)}, so a session there may already be working on it.`)}
       </p>
       {missing !== undefined && <InstallStep />}
       <div
@@ -182,14 +191,22 @@ function EmptyWorkspace({
             </Button>
           </>
         ) : (
-          <Button
-            testId="start-claude"
-            onClick={() => {
-              start(false);
-            }}
-          >
-            Start Claude Code
-          </Button>
+          <>
+            {holder !== null && (
+              <Button testId="go-to-holder" onClick={holder.onGo}>
+                <span className="max-w-[32ch] truncate">Go to {visibleText(holder.label)}</span>
+              </Button>
+            )}
+            <Button
+              variant={holder === null ? "primary" : "secondary"}
+              testId="start-claude"
+              onClick={() => {
+                start(false);
+              }}
+            >
+              {holder === null ? "Start Claude Code" : "Start Claude Code here"}
+            </Button>
+          </>
         )}
       </div>
     </div>
@@ -199,6 +216,7 @@ function EmptyWorkspace({
 export function SessionsPane({
   sessions,
   selected,
+  holder,
   repo,
   files,
   fileHost,
@@ -331,6 +349,7 @@ export function SessionsPane({
         <EmptyWorkspace
           key={`${selected.projectId}/${selected.workspace}`}
           workspace={selected}
+          holder={holder}
           missing={missing}
           atLimit={sessions.all.length >= tabLimit}
           onOpen={(resume) => sessions.open(selected, resume)}
