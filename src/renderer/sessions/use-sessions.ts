@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   bridgeLimits,
+  type SessionEnding,
   type SessionStatus,
+  type TurnFailure,
   type WorkspaceKey,
   type WorkspaceRef,
 } from "../../shared/bridge-contract.ts";
@@ -19,6 +21,8 @@ export interface SessionTab {
   workspace: WorkspaceRef;
   resume: boolean;
   status: SessionStatus;
+  failure: TurnFailure | null;
+  ending: SessionEnding | null;
   ready: boolean;
   hooksOff: boolean;
   needsSince: number | null;
@@ -57,6 +61,10 @@ function stoppedSentence(names: readonly string[]): string {
       ? `${String(names.length)} workspaces`
       : `${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""}`;
   return `Claude Code stopped in ${named}, since their folders are gone.`;
+}
+
+export function turnEnded(tab: SessionTab): boolean {
+  return tab.status === "done" || tab.failure !== null;
 }
 
 function placeOf(ref: WorkspaceRef): string {
@@ -98,12 +106,15 @@ export function useSessions(notify: Notify): Sessions {
   }, [state.tabs.length]);
   useEffect(
     () =>
-      subscribe("sessions.status", ({ id, status, ready, hooksOff }) => {
+      subscribe("sessions.status", ({ id, status, failure, ready, hooksOff }) => {
         setState((current) =>
           current.tabs.some(
             (tab) =>
               tab.terminalId === id &&
-              (tab.status !== status || tab.ready !== ready || tab.hooksOff !== hooksOff),
+              (tab.status !== status ||
+                tab.failure !== failure ||
+                tab.ready !== ready ||
+                tab.hooksOff !== hooksOff),
           )
             ? {
                 ...current,
@@ -112,6 +123,7 @@ export function useSessions(notify: Notify): Sessions {
                     ? {
                         ...tab,
                         status,
+                        failure,
                         ready,
                         hooksOff,
                         needsSince: needsSince(tab, status, nextNeed),
@@ -119,6 +131,20 @@ export function useSessions(notify: Notify): Sessions {
                       }
                     : tab,
                 ),
+              }
+            : current,
+        );
+      }),
+    [],
+  );
+  useEffect(
+    () =>
+      subscribe("terminal.exit", ({ id, ending }) => {
+        setState((current) =>
+          current.tabs.some((tab) => tab.terminalId === id && tab.ending !== ending)
+            ? {
+                ...current,
+                tabs: current.tabs.map((tab) => (tab.terminalId === id ? { ...tab, ending } : tab)),
               }
             : current,
         );
@@ -139,6 +165,8 @@ export function useSessions(notify: Notify): Sessions {
       workspace: { projectId: ref.projectId, workspace: ref.workspace },
       resume,
       status: "idle",
+      failure: null,
+      ending: null,
       ready: false,
       hooksOff: false,
       needsSince: null,
@@ -173,6 +201,8 @@ export function useSessions(notify: Notify): Sessions {
               terminalId,
               resume: false,
               status: "idle",
+              failure: null,
+              ending: null,
               ready: false,
               hooksOff: false,
               needsSince: null,
