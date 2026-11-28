@@ -211,8 +211,8 @@ async function reviewsByKeyboard(session: AppSession): Promise<void> {
   await announces(session, "Change 5 of 6", "after p");
   await modifiedShows(session, "step71 = 710;", "at the fifth change");
   await page
-    .locator('[data-testid="diff"] .editor.modified .lines-content > .view-lines')
-    .first()
+    .locator('[data-testid="diff"] .editor.modified .view-line')
+    .filter({ hasText: "step71 = 710;" })
     .click();
   await page.keyboard.press("k");
   await selected(session, "src/app.ts", "after k in the diff");
