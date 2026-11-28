@@ -26,7 +26,7 @@ Reviewing what an agent did is the user's main job. Changes shows the work of a 
 | Review only | Stage, commit, discard, push and pull controls | Agents write. One prepared request replaces each of those controls. |
 | J and K for files, N and P for changes, plain keys heard only inside the list and the diff | Window shortcuts with Cmd or Ctrl+Shift, Alt keys, brackets | J and K are the list motion developers already use for down and up, and N and P the next and previous chunk of code review tools and diff modes. A plain key in a read-only list or diff types nothing, never reaches Claude Code, which holds the terminal, and collides with no window shortcut, which always holds Cmd or Ctrl. Brackets and Alt need AltGr on many layouts. |
 | Stop at the first and last file and change | Wrap around | The list's arrow keys already stop at its ends, and a wrap jumps back to the top unseen, so a held key would hide that the review reached its end. The readout and the spoken position say 6 of 6. |
-| Move from the caret, and from the top in a diff not yet stepped through | Remember the last change reached | A click in the diff moves where N and P start, as a reviewer expects. |
+| Move from the caret on the side that holds it, and from the top in a diff not yet clicked or stepped through | Remember the last change reached | A click in the diff moves where N and P start, as a reviewer expects. |
 | A short hint and a readout in the footer beside Send lines | A row in the header, tooltips only | The header already holds the view switch and the base, and a tooltip shows only on hover or focus, while the footer has room and already holds a key hint. |
 
 ## Not in scope

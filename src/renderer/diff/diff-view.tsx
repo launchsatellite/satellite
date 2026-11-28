@@ -63,13 +63,20 @@ export function DiffView({ original, modified, path, inline, labels, handle }: D
       step: (direction) => {
         const created = diffEditor.current;
         if (created === null) return null;
-        const changes = (created.getLineChanges() ?? []).map((change) => ({
-          start: change.modifiedStartLineNumber,
-          end: change.modifiedEndLineNumber,
-        }));
+        const side = inline ? "modified" : focusedSide.current;
+        const changes = (created.getLineChanges() ?? []).map((change) =>
+          side === "original"
+            ? { start: change.originalStartLineNumber, end: change.originalEndLineNumber }
+            : { start: change.modifiedStartLineNumber, end: change.modifiedEndLineNumber },
+        );
         const moved = stepped.current;
         stepped.current = true;
-        return stepTo(created.getModifiedEditor(), changes, moved, direction);
+        return stepTo(
+          side === "original" ? created.getOriginalEditor() : created.getModifiedEditor(),
+          changes,
+          moved,
+          direction,
+        );
       },
     }),
     [inline],
@@ -103,6 +110,11 @@ export function DiffView({ original, modified, path, inline, labels, handle }: D
     created.getModifiedEditor().onDidFocusEditorText(() => {
       focusedSide.current = "modified";
     });
+    for (const sideEditor of [created.getOriginalEditor(), created.getModifiedEditor()]) {
+      sideEditor.onMouseDown(() => {
+        stepped.current = true;
+      });
+    }
     const sides = {
       original: created.getOriginalEditor(),
       modified: created.getModifiedEditor(),

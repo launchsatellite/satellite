@@ -16,6 +16,18 @@ describe("changeAnchors", () => {
       ),
     ).toEqual([1, 5, 12]);
   });
+
+  it("keeps a change reachable when a removal lands on the line the next change starts", () => {
+    expect(
+      changeAnchors(
+        [
+          { start: 4, end: 0 },
+          { start: 5, end: 6 },
+        ],
+        9,
+      ),
+    ).toEqual([5, 6]);
+  });
 });
 
 describe("stepChange", () => {

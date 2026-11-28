@@ -74,6 +74,9 @@ export function SideView({ text, side, path, label, handle }: SideViewProps) {
     applyMonacoTheme();
     const made = editor.create(element, { ...readOnlyOptions, lineDecorationsWidth: 20 });
     created.current = made;
+    made.onMouseDown(() => {
+      stepped.current = true;
+    });
     const stopTheme = onThemeChange(applyMonacoTheme);
     return () => {
       stopTheme();

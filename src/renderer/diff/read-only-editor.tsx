@@ -100,9 +100,12 @@ export function stepTo(
   const line = moved ? (sideEditor.getPosition()?.lineNumber ?? 0) : 0;
   const step = stepChange(changeAnchors(changes, lastLine), line, direction);
   if (step === null) return null;
-  const end = Math.max(step.line, Math.min(changes[step.index]?.end ?? 0, lastLine));
+  const change = changes[step.index];
+  const removal = change?.end === 0;
+  const first = removal ? Math.max(1, change.start) : step.line;
+  const last = removal ? step.line : Math.max(step.line, Math.min(change?.end ?? 0, lastLine));
   sideEditor.setPosition({ lineNumber: step.line, column: 1 });
-  sideEditor.revealLinesInCenterIfOutsideViewport(step.line, end);
+  sideEditor.revealLinesInCenterIfOutsideViewport(first, last);
   return step;
 }
 

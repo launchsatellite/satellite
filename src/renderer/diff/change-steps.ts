@@ -10,9 +10,12 @@ export interface ChangeStep {
 }
 
 export function changeAnchors(changes: readonly SideChange[], lastLine: number): number[] {
-  return changes.map(({ start, end }) =>
-    Math.max(1, Math.min(end === 0 ? start + 1 : start, lastLine)),
-  );
+  const anchors: number[] = [];
+  for (const { start, end } of changes) {
+    const line = Math.max(1, Math.min(end === 0 ? start + 1 : start, lastLine));
+    anchors.push(Math.max(line, (anchors.at(-1) ?? 0) + 1));
+  }
+  return anchors;
 }
 
 export function stepChange(

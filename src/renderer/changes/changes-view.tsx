@@ -107,14 +107,19 @@ export function ChangesView({
   const panel = useRef<HTMLDivElement>(null);
   const listHost = useRef<HTMLDivElement>(null);
   const [said, setSaid] = useState({ text: "", count: 0 });
-  const [reached, setReached] = useState<{ path: string; place: string; at: string } | null>(null);
   const say = (text: string) => {
     setSaid((last) => ({ text, count: last.count + 1 }));
   };
-  const shownPath = useRef<string | null>(null);
+  const shownDiff = useRef<ShownText | null>(null);
+  const [reached, setReached] = useState<{
+    path: string;
+    stamp: string;
+    place: string;
+    at: string;
+  } | null>(null);
   const show = useCallback(
     (shown: ShownText | null) => {
-      shownPath.current = shown?.path ?? null;
+      shownDiff.current = shown;
       setLayoutShown(shown !== null && sideOnly(shown.letter) === null);
       onShown(shown);
     },
@@ -163,11 +168,18 @@ export function ChangesView({
     event.preventDefault();
     if (step.unit === "change") {
       const moved =
-        shownPath.current === file.path ? (diffHandle.current?.step(step.direction) ?? null) : null;
+        shownDiff.current?.path === file.path && shownDiff.current.view === view
+          ? (diffHandle.current?.step(step.direction) ?? null)
+          : null;
       setReached(
         moved === null
           ? null
-          : { path: file.path, place, at: `${String(moved.index + 1)}/${String(moved.count)}` },
+          : {
+              path: file.path,
+              stamp: file.stamp,
+              place,
+              at: `${String(moved.index + 1)}/${String(moved.count)}`,
+            },
       );
       say(
         moved === null
@@ -184,12 +196,14 @@ export function ChangesView({
     const inList =
       event.target instanceof Node && listHost.current?.contains(event.target) === true;
     if (next !== file) select(next.path);
+    const position = `${rowName(next)}, file ${String(target + 1)} of ${String(files.length)}`;
     if (inList) {
       row?.focus();
+      if (next === file) say(position);
       return;
     }
     row?.scrollIntoView({ block: "nearest" });
-    say(`${rowName(next)}, file ${String(target + 1)} of ${String(files.length)}`);
+    say(position);
   };
   useEffect(() => {
     if (!inside.current || !isLost()) return;
@@ -238,7 +252,13 @@ export function ChangesView({
               </p>
             )}
           </div>
-          <div ref={setPane} className="min-h-0 min-w-0 flex-1">
+          <div
+            ref={setPane}
+            className="min-h-0 min-w-0 flex-1"
+            onPointerDown={() => {
+              setReached(null);
+            }}
+          >
             {file !== undefined && (
               <FileDiff
                 workspace={workspace}
@@ -325,11 +345,13 @@ export function ChangesView({
           >
             <span aria-hidden className="flex items-center gap-[6px]">
               <KeyHint keys="j k" /> files <KeyHint keys="n p" /> changes
-              {reached?.path === selectedPath && reached.place === place && (
-                <span data-testid="changes-reached" className="font-pixel text-[11px] text-dim">
-                  {reached.at}
-                </span>
-              )}
+              {reached?.path === selectedPath &&
+                reached.stamp === file?.stamp &&
+                reached.place === place && (
+                  <span data-testid="changes-reached" className="font-pixel text-[11px] text-dim">
+                    {reached.at}
+                  </span>
+                )}
             </span>
             <span className="sr-only">{reviewKeysSentence}</span>
           </p>
