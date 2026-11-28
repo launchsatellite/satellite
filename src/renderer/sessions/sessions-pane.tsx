@@ -9,6 +9,7 @@ import {
   TileStrip,
   measuredCell,
   tileChrome,
+  tileName,
   useSettledSize,
   type RepoTile,
   type RepoTiles,
@@ -391,7 +392,7 @@ export function SessionsPane({
               role={tile === undefined ? "tabpanel" : "group"}
               id={sessionPanelId(tab.key)}
               aria-labelledby={tile === undefined ? sessionTabId(tab.key) : undefined}
-              aria-label={tile === undefined ? undefined : visibleText(tile.label)}
+              aria-label={tile === undefined ? undefined : tileName(tile)}
               aria-current={tile !== undefined && focused ? "true" : undefined}
               data-testid={tile === undefined ? undefined : `tile-${tile.testKey}`}
               data-state={tile?.tab.status}

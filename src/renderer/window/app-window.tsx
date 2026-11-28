@@ -85,8 +85,11 @@ import { NewWorkspacePage } from "../workspaces/new-workspace-page.tsx";
 import { Rail, type RailView } from "../rail/rail.tsx";
 import {
   RepoHeader,
+  focusedTile,
   repoTiles,
+  sameRef,
   tileCommand,
+  tileName,
   type RepoTile,
   type RepoTiles,
 } from "../repo-view/repo-view.tsx";
@@ -131,10 +134,6 @@ const keepPage = new Set<string>([
   ...curatedThemes.map(({ id }) => `theme.${id}`),
 ]);
 const needsYouBehind = "A workspace needs you. Back to work shows it under Needs you.";
-
-function sameRef(a: WorkspaceRef | null, b: WorkspaceRef): boolean {
-  return a?.projectId === b.projectId && a.workspace === b.workspace;
-}
 
 function firstVisible(selectors: readonly string[]): HTMLElement | undefined {
   for (const selector of selectors) {
@@ -295,9 +294,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     };
   }, []);
   const tiles = useMemo(() => repoTiles(repoProject, sessions), [repoProject, sessions]);
-  const tileHere =
-    tiles.find((tile) => sameRef(state.selected, tile.ref)) ??
-    (repoProject === undefined ? undefined : tiles[0]);
+  const tileHere = focusedTile(tiles, sessions, state.selected);
   const selection = repoProject === undefined ? state.selected : (tileHere?.ref ?? null);
   useEffect(() => {
     if (tileHere === undefined || sameRef(state.selected, tileHere.ref)) return;
@@ -417,15 +414,17 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   const chooseTile = useCallback(
     (tile: RepoTile) => {
       choose(tile.ref);
+      activateSession(tile.tab.key);
     },
-    [choose],
+    [choose, activateSession],
   );
   const focusTile = useCallback(
     (tile: RepoTile) => {
-      choose(tile.ref);
+      setPalette(null);
+      chooseTile(tile);
       focusSession(tile.tab.terminalId);
     },
-    [choose],
+    [chooseTile],
   );
   const open = useCallback(
     (ref: WorkspaceRef | undefined) => {
@@ -459,7 +458,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
         projects?.find((project) => project.id === projectId),
         sessions,
       );
-      const kept = shown.find((tile) => sameRef(state.selected, tile.ref)) ?? shown[0];
+      const kept = focusedTile(shown, sessions, state.selected);
       if (kept === undefined) {
         setChecking(false);
         setProcessesOpen(false);
@@ -866,6 +865,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   const openFromInbox = useCallback(
     (target: InboxTarget) => {
       if (modal) return;
+      setPalette(null);
       if (tiles.some((tile) => sameRef(target.workspace, tile.ref))) choose(target.workspace);
       else select(target.workspace);
       if (target.kind === "pull-request") {
@@ -1060,9 +1060,9 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
             shortcut: { key: "t" },
             available: sessionHere !== undefined && folderHere,
             run: () => {
-              if (sessionHere !== undefined && !openSession(sessionHere, false)) {
-                notify(tabLimitSentence, "error");
-              }
+              if (sessionHere === undefined) return;
+              if (openSession(sessionHere, false)) setPalette(null);
+              else notify(tabLimitSentence, "error");
             },
           },
           {
@@ -1378,7 +1378,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
               : [
                   {
                     id,
-                    title: `Focus ${visibleText(tile.label)}`,
+                    title: `Focus ${tileName(tile)}`,
                     shortcut: { key: String(index + 1) },
                     available: true,
                     run: () => {
