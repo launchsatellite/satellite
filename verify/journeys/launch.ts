@@ -94,6 +94,14 @@ async function run(session: AppSession): Promise<void> {
   await page.getByTestId("add-first-project").click();
   await page.getByTestId("start-claude").waitFor({ timeout: promptTimeoutMs });
   const firstPid = await startClaude(session, 1);
+  const widths = await page.evaluate(() => ({
+    page: document.documentElement.scrollWidth,
+    window: window.innerWidth,
+  }));
+  assert.ok(
+    widths.page <= widths.window,
+    `the page was ${String(widths.page)}px wide in a ${String(widths.window)}px window, so it scrolls sideways`,
+  );
   await checkDrawn(session);
   await checkInput(session);
 

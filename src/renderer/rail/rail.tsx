@@ -63,7 +63,7 @@ export function Rail({
   const numberOf = (of: RailView) => (of === "ready" ? (pullRequest ?? undefined) : undefined);
   const needsYouOn = (of: RailView) => of === "ready" && readyNeedsYou;
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden">
       {!shown || folded ? (
         <TopRow frame={frame} left={frameLeft} right={0} className="h-11" />
       ) : null}
