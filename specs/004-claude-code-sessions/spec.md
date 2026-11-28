@@ -24,7 +24,7 @@ The agent pane is the reason Satellite exists. It runs the user's real Claude Co
 - Terminal behaviour matches what Claude Code expects. Shift+Enter, image paste, dropped files as paths, links that always ask before they open in the system browser, colours that follow the theme, and scrollback with a limit.
 - Files dragged over a session light up that session's whole pane, its terminal and the line under it, with Drop to add to Claude Code's prompt, and only that pane. In the repo view that is the pane below the header of the tile under the pointer, focused or not, and the drop focuses that tile. A drop types the paths and never submits, and a session that has ended lights up nothing and takes no drop.
 - The moments around Claude Code are drawn by Satellite. Not installed, session ended, stopped unexpectedly.
-- In the repo view a workspace's selected session shows as a tile, the same terminal moved by CSS alone so it never restarts, and only the terminals on screen draw with WebGL. The focused tile takes typing and Send to Claude Code, and Escape, plain Ctrl keys and Alt reach Claude Code there as in the single view.
+- In the repo view every open session shows as a tile, the same terminal moved by CSS alone so it never restarts, and only the terminals on screen draw with WebGL. The focused tile takes typing and Send to Claude Code, and Escape, plain Ctrl keys and Alt reach Claude Code there as in the single view.
 - Sessions sit in the centre of the window, in one tab strip that also holds the files opened from the rail, and a file in front hides the terminal without ending its session.
 
 ## Decisions

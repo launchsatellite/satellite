@@ -48,17 +48,35 @@ export function tileCommand(index: number): CommandId | undefined {
   return tileCommands[index];
 }
 
+export function sameRef(a: WorkspaceRef | null, b: WorkspaceRef): boolean {
+  return a?.projectId === b.projectId && a.workspace === b.workspace;
+}
+
 export function repoTiles(project: ProjectView | undefined, sessions: Sessions): RepoTile[] {
   if (project === undefined) return [];
   return project.workspaces.flatMap((workspace) => {
     const ref = { projectId: project.id, workspace: workspace.key };
-    const active = sessions.activeOf(ref);
-    const tab = sessions.tabsOf(ref).find((listed) => listed.key === active);
-    if (tab === undefined) return [];
-    return [
-      { ref, tab, label: workspaceLabel(project, workspace), testKey: workspace.name ?? "main" },
-    ];
+    const label = workspaceLabel(project, workspace);
+    return sessions.tabsOf(ref).map((tab) => ({
+      ref,
+      tab,
+      label,
+      testKey: `${workspace.name ?? "main"}-${String(tab.number)}`,
+    }));
   });
+}
+
+export function focusedTile(
+  tiles: readonly RepoTile[],
+  sessions: Sessions,
+  selected: WorkspaceRef | null,
+): RepoTile | undefined {
+  const active = tiles.filter((tile) => tile.tab.key === sessions.activeOf(tile.ref));
+  return active.find((tile) => sameRef(selected, tile.ref)) ?? active[0];
+}
+
+export function tileName(tile: RepoTile): string {
+  return `${visibleText(tile.label)}, Session ${String(tile.tab.number)}`;
 }
 
 export function measuredCell(): Size {
@@ -144,7 +162,7 @@ export function TileStrip({
   return (
     <div
       data-testid="tile-strip"
-      aria-label="Other workspaces"
+      aria-label="Other sessions"
       role="group"
       style={{ gridColumn: 2, gridRow: 1 }}
       className="flex min-h-0 flex-col gap-[6px] overflow-y-auto"
@@ -213,7 +231,7 @@ export function RepoHeader({
         <VisibleName text={name} />
         <span className="font-normal text-dim">
           {" · "}
-          {count === 1 ? "1 workspace" : `${String(count)} workspaces`}
+          {count === 1 ? "1 session" : `${String(count)} sessions`}
         </span>
       </h1>
       <span className="flex-1" />
