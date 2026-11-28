@@ -29,6 +29,7 @@ interface TerminalViewProps {
   workspace: WorkspaceRef;
   resume: boolean;
   shown: boolean;
+  focused: boolean;
   onRestart: () => void;
   onStarted: () => void;
   onMissing: (sentence: string) => void;
@@ -38,6 +39,7 @@ interface TerminalViewProps {
 }
 
 const dropLimit = 20;
+const resizeSettleMs = 100;
 const dropPathChars = 4096;
 const tooManyFiles = "Drop up to 20 files at a time.";
 const unreadableFile = "Satellite couldn't read where that file came from.";
@@ -64,6 +66,7 @@ export function TerminalView({
   workspace,
   resume,
   shown,
+  focused,
   onRestart,
   onStarted,
   onMissing,
@@ -232,10 +235,10 @@ export function TerminalView({
       return false;
     });
 
-    let frame = 0;
+    let settle = 0;
     const refit = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(sendSize);
+      window.clearTimeout(settle);
+      settle = window.setTimeout(sendSize, resizeSettleMs);
     };
     const observer = new ResizeObserver(refit);
     observer.observe(element);
@@ -285,7 +288,7 @@ export function TerminalView({
       observer.disconnect();
       sight.disconnect();
       scale.removeEventListener("change", rescaled);
-      cancelAnimationFrame(frame);
+      window.clearTimeout(settle);
       input.dispose();
       stopData();
       stopExit();
@@ -313,22 +316,26 @@ export function TerminalView({
   }, [shown]);
 
   useEffect(() => {
-    if (shown) show.current?.();
-  }, [shown]);
+    if (shown && focused) show.current?.();
+  }, [shown, focused]);
 
   return (
     <div
-      data-testid={shown ? "terminal" : undefined}
-      className="flex h-full min-h-0 flex-col bg-bg p-2"
+      data-testid={shown ? (focused ? "terminal" : "terminal-tile") : undefined}
+      className="flex min-h-0 flex-1 flex-col bg-bg p-2"
     >
       <div ref={host} className="min-h-0 flex-1" />
       {shown && (
         <div className={`flex flex-col gap-2 px-1 ${noticed ? "pt-2" : ""}`}>
           <div className="flex flex-wrap items-center gap-3">
-            <p role="status" data-testid="terminal-notice" className="text-[13px] text-fg2">
+            <p
+              role="status"
+              data-testid={focused ? "terminal-notice" : undefined}
+              className="text-[13px] text-fg2"
+            >
               {notice}
             </p>
-            {noticed && (
+            {noticed && focused && (
               <Button
                 testId="start-claude"
                 onClick={onRestart}

@@ -16,11 +16,12 @@ export interface KeyPress {
 }
 
 const latinKey = /^[a-z0-9]$/i;
+const digit = /^\d$/;
 const otherScript = /^\p{L}$/u;
 
 function physicalCode(key: string): string {
   if (key === ",") return "Comma";
-  return /^\d$/.test(key) ? `Digit${key}` : `Key${key.toUpperCase()}`;
+  return digit.test(key) ? `Digit${key}` : `Key${key.toUpperCase()}`;
 }
 
 export function keyboardPlatform(): KeyboardPlatform {
@@ -39,6 +40,7 @@ export function matchesShortcut(
       ? press.metaKey && !press.ctrlKey && !press.shiftKey
       : press.ctrlKey && press.shiftKey !== (shortcut.ctrlAlone === true) && !press.metaKey;
   if (!held || press.altKey) return false;
+  if (digit.test(key)) return press.code === physicalCode(key);
   if (press.key.toLowerCase() === key) return true;
   return (
     otherScript.test(press.key) && !latinKey.test(press.key) && press.code === physicalCode(key)
@@ -46,7 +48,7 @@ export function matchesShortcut(
 }
 
 export function shortcutLabel(shortcut: Shortcut, platform: KeyboardPlatform): string {
-  const key = shortcut.key.toUpperCase();
+  const key = shortcut.key.length === 1 ? shortcut.key.toUpperCase() : shortcut.key;
   if (platform === "mac") return `⌘${key}`;
   return shortcut.ctrlAlone === true ? `Ctrl+${key}` : `Ctrl+Shift+${key}`;
 }
