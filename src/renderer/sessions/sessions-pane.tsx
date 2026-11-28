@@ -33,6 +33,7 @@ import {
   type PromptTarget,
 } from "./send-to-claude-code.ts";
 import { fileTabId, fileTabPanelId } from "../files/file-tabs.tsx";
+import { stopSentence } from "./stop-reasons.ts";
 import { SessionTabs, sessionPanelId, sessionTabId, type CentreFiles } from "./session-tabs.tsx";
 import { tabLimit, tabLimitSentence, type Sessions } from "./use-sessions.ts";
 
@@ -394,6 +395,7 @@ export function SessionsPane({
                 workspace={tab.workspace}
                 resume={tab.resume}
                 firstMessage={tab.firstMessage}
+                note={stopSentence(tab)}
                 shown={shown}
                 focused={focused}
                 onRestart={() => {
