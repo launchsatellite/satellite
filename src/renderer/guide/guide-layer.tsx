@@ -28,7 +28,6 @@ const fallbackFocus =
 const tailStyles: Record<GuideSide, (tail: number) => CSSProperties> = {
   right: (tail) => ({ left: -25, top: tail - 3 }),
   left: (tail) => ({ right: -25, top: tail - 3 }),
-  below: (tail) => ({ top: -25, left: tail - 3 }),
 };
 
 function samePlacement(a: Placement | null, b: Placement | null): boolean {
@@ -285,7 +284,7 @@ export function GuideLayer({
               <span
                 aria-hidden="true"
                 data-testid="guide-tail"
-                className={`pointer-events-none absolute flex gap-1 ${guideSteps[step].side === "below" ? "flex-col" : "flex-row"}`}
+                className="pointer-events-none absolute flex flex-row gap-1"
                 style={tailStyles[guideSteps[step].side](placement.tail)}
               >
                 <span className="size-1 bg-fg2" />

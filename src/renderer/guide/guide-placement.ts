@@ -58,19 +58,10 @@ export function placeGuide(
 ): Placement | null {
   if (anchor.width <= 0 || anchor.height <= 0 || !isInside(anchor, viewport)) return null;
   const { ring, gap, margin } = guideGeometry;
-  const across = side === "below";
-  const along = across
-    ? alongControl(anchor.left + anchor.width / 2, card.width, viewport.width)
-    : alongControl(anchor.top + anchor.height / 2, card.height, viewport.height);
+  const along = alongControl(anchor.top + anchor.height / 2, card.height, viewport.height);
   if (along === null) return null;
-  const main = {
-    right: anchor.left + anchor.width + gap,
-    left: anchor.left - gap - card.width,
-    below: anchor.top + anchor.height + gap,
-  }[side];
-  const mainEnd = main + (across ? card.height : card.width);
-  const mainLimit = across ? viewport.height : viewport.width;
-  if (main < margin || mainEnd > mainLimit - margin) return null;
+  const main = side === "right" ? anchor.left + anchor.width + gap : anchor.left - gap - card.width;
+  if (main < margin || main + card.width > viewport.width - margin) return null;
   return {
     ring: {
       left: Math.round(anchor.left - ring),
@@ -78,9 +69,7 @@ export function placeGuide(
       width: Math.round(anchor.width + ring * 2),
       height: Math.round(anchor.height + ring * 2),
     },
-    card: across
-      ? { left: Math.round(along.start), top: Math.round(main) }
-      : { left: Math.round(main), top: Math.round(along.start) },
+    card: { left: Math.round(main), top: Math.round(along.start) },
     tail: Math.round(along.tail),
   };
 }

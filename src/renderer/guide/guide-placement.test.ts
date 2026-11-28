@@ -25,13 +25,9 @@ describe("placeGuide", () => {
     });
   });
 
-  it("puts the card to the left of Start Claude Code and under the tabs as the mock draws them", () => {
+  it("puts the card to the left of Start Claude Code as the mock draws it", () => {
     const session = { left: 1023, top: 323.4, width: 132.9, height: 28 };
     expect(placeGuide(session, card, wide, "left")?.card).toEqual({ left: 691, top: 309 });
-    const tabs = { left: 259, top: 51.5, width: 195.1, height: 26 };
-    const placed = placeGuide(tabs, card, wide, "below");
-    expect(placed?.card).toEqual({ left: 329, top: 110 });
-    expect(placed?.tail).toBe(28);
   });
 
   it("takes a 28 pixel band that ends 2 under the inbox header", () => {
@@ -81,7 +77,6 @@ describe("placeGuide", () => {
     const cases: [Box, GuideSide][] = [
       [{ left: 210, top: 163.8, width: 24, height: 24 }, "right"],
       [{ left: 1023, top: 323.4, width: 132.9, height: 28 }, "left"],
-      [{ left: 259, top: 51.5, width: 195.1, height: 26 }, "below"],
     ];
     for (const [anchor, side] of cases) {
       const placed = placeGuide(anchor, card, wide, side);
