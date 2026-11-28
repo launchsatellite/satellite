@@ -218,6 +218,7 @@ export function NewWorkspacePage({
   const wordy = trimmed === "" || firstMessage.safeParse(trimmed).success;
   const problem = workspaceNameProblem(name);
   const canCreate =
+    project !== undefined &&
     phase.kind === "form" &&
     problem === null &&
     wordy &&
@@ -225,7 +226,7 @@ export function NewWorkspacePage({
     phase.prepared.start.kind !== "empty";
 
   const create = () => {
-    if (!canCreate || submitting.current || project === undefined) return;
+    if (!canCreate || submitting.current) return;
     submitting.current = true;
     stopping.current = false;
     const operationId = crypto.randomUUID();
