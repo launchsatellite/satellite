@@ -3,9 +3,9 @@ import { visibleText } from "../../shared/visible-text.ts";
 import { conflictRequest } from "../changes/prompt-requests.ts";
 import { reviewRequest, threadsRequest } from "./pull-request-requests.ts";
 
-export type RowLook = "clear" | "signal" | "blocks" | "open";
+export type RowLook = "clear" | "signal" | "blocks" | "open" | "reading";
 export type CardLook = "clear" | "signal" | "blocks" | "merged" | "closed";
-export type RowKey = "draft" | "checks" | "reviews" | "conflicts" | "threads" | "rule";
+type RowKey = "draft" | "checks" | "reviews" | "conflicts" | "threads" | "rule";
 
 export interface ReadyRow {
   key: RowKey;
@@ -117,7 +117,7 @@ function conflictsRow(found: PullRequestFound): ReadyRow {
 
 function threadsRow(found: PullRequestFound): ReadyRow {
   const { detail } = found;
-  if (detail === null) return row("threads", "open", "Reading the review threads");
+  if (detail === null) return row("threads", "reading", "Reading the review threads");
   if (detail.kind === "unavailable") {
     return row("threads", "open", "The review threads could not be read");
   }
