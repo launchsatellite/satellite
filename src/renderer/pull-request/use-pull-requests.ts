@@ -92,15 +92,22 @@ export function usePullRequests({
   const shownNow = useRef(shownPlace);
   const listedKey = listed.map(placeOf).sort().join("\n");
 
-  const store = useCallback((ref: WorkspaceRef, answer: PullRequestAnswer) => {
-    setEntries((current) => {
-      const place = placeOf(ref);
-      const previous = current.get(place);
-      const next = settled(previous, answer, branchesNow.current.get(place) ?? null);
-      if (next === previous) return current;
-      return new Map(current).set(place, next);
-    });
-  }, []);
+  const branchOf = useCallback(
+    (ref: WorkspaceRef) => branchesNow.current.get(placeOf(ref)) ?? null,
+    [],
+  );
+  const store = useCallback(
+    (ref: WorkspaceRef, answer: PullRequestAnswer, branch: string | null) => {
+      setEntries((current) => {
+        const place = placeOf(ref);
+        const previous = current.get(place);
+        const next = settled(previous, answer, branch);
+        if (next === previous) return current;
+        return new Map(current).set(place, next);
+      });
+    },
+    [],
+  );
 
   useEffect(
     () =>
@@ -154,8 +161,9 @@ export function usePullRequests({
         read: async () => {
           const fresh = freshNext.current;
           freshNext.current = false;
+          const branch = branchOf(shown);
           const answer = await read(shown, detailNow.current, fresh);
-          if (!stopped) store(shown, answer);
+          if (!stopped) store(shown, answer, branch);
           return { files: answer.kind !== "unavailable", key: JSON.stringify(answer) };
         },
       },
@@ -180,7 +188,7 @@ export function usePullRequests({
       window.removeEventListener("focus", refreshNow);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [shown, store]);
+  }, [shown, store, branchOf]);
 
   useEffect(() => {
     const everyone = listedNow.current;
@@ -198,8 +206,9 @@ export function usePullRequests({
       for (let next = waiting.shift(); next !== undefined; next = waiting.shift()) {
         if (!live() || !isVisible()) break;
         const { ref, fresh } = next;
+        const branch = branchOf(ref);
         const answer = await read(ref, false, fresh);
-        if (live()) store(ref, answer);
+        if (live()) store(ref, answer, branch);
       }
       draining = false;
     };
@@ -231,7 +240,7 @@ export function usePullRequests({
       askOther.current = () => undefined;
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [listedKey, store]);
+  }, [listedKey, store, branchOf]);
 
   const seenShown = useRef(shownPlace);
   useEffect(() => {
