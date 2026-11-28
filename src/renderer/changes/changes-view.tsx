@@ -168,7 +168,7 @@ export function ChangesView({
     event.preventDefault();
     if (step.unit === "change") {
       const moved =
-        shownDiff.current?.path === file.path && shownDiff.current.view === view
+        shownDiff.current?.current === true && shownDiff.current.path === file.path
           ? (diffHandle.current?.step(step.direction) ?? null)
           : null;
       setReached(

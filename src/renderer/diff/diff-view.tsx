@@ -69,14 +69,14 @@ export function DiffView({ original, modified, path, inline, labels, handle }: D
             ? { start: change.originalStartLineNumber, end: change.originalEndLineNumber }
             : { start: change.modifiedStartLineNumber, end: change.modifiedEndLineNumber },
         );
-        const moved = stepped.current;
-        stepped.current = true;
-        return stepTo(
+        const step = stepTo(
           side === "original" ? created.getOriginalEditor() : created.getModifiedEditor(),
           changes,
-          moved,
+          stepped.current,
           direction,
         );
+        if (step !== null) stepped.current = true;
+        return step;
       },
     }),
     [inline],

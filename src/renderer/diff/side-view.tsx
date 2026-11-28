@@ -59,10 +59,15 @@ export function SideView({ text, side, path, label, handle }: SideViewProps) {
         const made = created.current;
         const model = made?.getModel() ?? null;
         if (made === null || model === null) return null;
-        const moved = stepped.current;
-        stepped.current = true;
         const last = gitLineCount(model);
-        return stepTo(made, last === 0 ? [] : [{ start: 1, end: last }], moved, direction);
+        const step = stepTo(
+          made,
+          last === 0 ? [] : [{ start: 1, end: last }],
+          stepped.current,
+          direction,
+        );
+        if (step !== null) stepped.current = true;
+        return step;
       },
     }),
     [side],
