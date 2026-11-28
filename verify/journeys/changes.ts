@@ -202,6 +202,10 @@ async function reviewsByKeyboard(session: AppSession): Promise<void> {
   await page.keyboard.press("j");
   await selected(session, "src/steps.ts", "after j in the list");
   await modifiedShows(session, "step3 = 30;", "after j opened src/steps.ts");
+  await page
+    .locator('[data-testid="diff"] .editor.modified .line-insert')
+    .first()
+    .waitFor({ state: "attached", timeout: waitMs });
   await page.keyboard.press("n");
   await announces(session, "Change 1 of 6", "after the first n");
   for (let press = 0; press < 6; press += 1) await page.keyboard.press("n");
