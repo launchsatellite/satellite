@@ -121,14 +121,14 @@ async function run(session: AppSession): Promise<void> {
     promptTimeoutMs,
     "alpha's tile never showed the prompt",
   );
+  await page.keyboard.press("Escape");
+  await terminalShows(session, "Interrupted.", "after Escape in a tile");
+  await stateIs(session, "tile-alpha", "idle", "once Escape stopped the turn in a tile");
   assert.deepEqual(
     await echoedIn(session, "> one"),
     ["tile-alpha"],
     "the prompt showed in another tile than alpha",
   );
-  await page.keyboard.press("Escape");
-  await terminalShows(session, "Interrupted.", "after Escape in a tile");
-  await stateIs(session, "tile-alpha", "idle", "once Escape stopped the turn in a tile");
   const keysFrom = (await session.standInEvents()).length;
   await page.keyboard.press("Control+U");
   await receivedOnce(session, keysFrom, "\u0015");
