@@ -327,7 +327,9 @@ export function TerminalView({
       className="relative flex min-h-0 flex-1 flex-col bg-bg p-2 focus:outline-none"
     >
       <div ref={host} className="min-h-0 flex-1" />
-      {filesOver && <DropTarget label="Drop to add to Claude Code's prompt" testId="drop-prompt" />}
+      {filesOver && !noticed && (
+        <DropTarget label="Drop to add to Claude Code's prompt" testId="drop-prompt" />
+      )}
       {shown && (
         <div className={`flex flex-col gap-2 px-1 ${noticed || note !== undefined ? "pt-2" : ""}`}>
           <div className="flex flex-wrap items-center gap-3">

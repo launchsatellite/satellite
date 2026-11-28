@@ -87,8 +87,8 @@ async function echoedIn(session: AppSession, text: string): Promise<string[]> {
       const buffer = tile.querySelector<Host>("[data-renderer]")?.terminal?.buffer.active;
       if (buffer === undefined) return [];
       const rows = Array.from({ length: buffer.length }, (_, row) => buffer.getLine(row));
-      const holds = rows.some((line) => line?.translateToString().includes(wanted) === true);
-      return holds ? [tile.getAttribute("data-testid") ?? ""] : [];
+      const shown = rows.map((line) => line?.translateToString() ?? "").join("");
+      return shown.includes(wanted) ? [tile.getAttribute("data-testid") ?? ""] : [];
     });
   }, text);
 }
@@ -127,6 +127,15 @@ async function dropsOnOneTile(session: AppSession): Promise<void> {
   const from = (await session.standInEvents()).length;
   await session.drag("drop", tile);
   await receivedOnce(session, from, "README.md");
+  let echoed: string[] = [];
+  await waitUntil(
+    async () => {
+      echoed = await echoedIn(session, "README.md");
+      return echoed.join(" ") === tile;
+    },
+    promptTimeoutMs,
+    () => `the path dropped on ${name} showed in ${echoed.join(", ") || "no tile"}`,
+  );
   await tileFocused(session, name, "after a file dropped on it");
   await expect([], "after the drop");
 }
