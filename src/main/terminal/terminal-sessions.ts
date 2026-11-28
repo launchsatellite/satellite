@@ -69,6 +69,7 @@ interface Session {
   readonly owner: BridgeOwner;
   readonly workspace: WorkspaceRef;
   readonly resumed: boolean;
+  readonly firstMessage: string | undefined;
   readonly finished: PromiseWithResolvers<void>;
   cwd?: string;
   sessionId?: string;
@@ -90,6 +91,7 @@ interface Session {
   hooksOff: boolean;
   typed: boolean;
   submittedAt?: number;
+  prompted?: boolean;
   outputAt: number;
   writesFreeAt: number;
   writeWaiting: boolean;
@@ -220,11 +222,16 @@ export function createTerminalSessions({
 
   const heardOutput = (session: Session) => {
     const now = performance.now();
+    if (session.prompted === true && !session.hooked && session.submittedAt === undefined) {
+      session.submittedAt = now;
+      session.outputAt = now;
+    }
     const since = session.submittedAt;
     if (since !== undefined && !session.hooked) {
       if (now - session.outputAt > outputGapMs) session.submittedAt = undefined;
       else if (now - since >= hooksOffAfterMs) {
         session.submittedAt = undefined;
+        session.prompted = false;
         session.hooksOff = true;
         showStatus(session);
       }
@@ -336,7 +343,7 @@ export function createTerminalSessions({
   const startOf = async (session: Session): Promise<ClaudeStart> => {
     if (!session.resumed) {
       session.sessionId = randomUUID();
-      return { kind: "new", sessionId: session.sessionId };
+      return { kind: "new", sessionId: session.sessionId, firstMessage: session.firstMessage };
     }
     const recorded = await last.get(session.workspace);
     if (recorded === undefined) {
@@ -423,6 +430,7 @@ export function createTerminalSessions({
       throw new BridgeFailure("failed", spawnFailed);
     }
     session.spawnedAt = Date.now();
+    session.prompted = start.kind === "new" && start.firstMessage !== undefined;
     const output = createOutputFlow({
       emit(data) {
         session.owner.emit("terminal.data", { id: session.id, data });
@@ -447,7 +455,10 @@ export function createTerminalSessions({
   };
 
   const start = async (request: StartRequest, owner: BridgeOwner) => {
-    const { id, workspace, resume, cols, rows } = request;
+    const { id, workspace, resume, firstMessage, cols, rows } = request;
+    if (resume && firstMessage !== undefined) {
+      throw new BridgeFailure("invalid-request", "A resumed session takes no first message.");
+    }
     if (unsettled.size >= bridgeLimits.terminals) await settled([...unsettled].filter(isEnded));
     if (closed) throw new BridgeFailure("failed", "Satellite is quitting.");
     if (goneOwners.has(owner)) throw new BridgeFailure("failed", "That window is gone.");
@@ -465,6 +476,7 @@ export function createTerminalSessions({
       owner,
       workspace,
       resumed: resume,
+      firstMessage,
       finished: Promise.withResolvers(),
       state: { status: "idle", askers: [] },
       shown: "idle",

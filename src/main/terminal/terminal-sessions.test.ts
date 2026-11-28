@@ -451,12 +451,12 @@ describe("createTerminalSessions", () => {
   });
 
   describe("keys and quiet", () => {
-    const started = async () => {
+    const started = async (firstMessage?: string) => {
       const listener = fakeListener();
       const sessions = create({ listener });
       const { mine, sent } = owners();
       const id = terminalId(1);
-      await sessions.handlers["terminal.start"]({ id, ...size }, mine);
+      await sessions.handlers["terminal.start"]({ id, ...size, firstMessage }, mine);
       const launchId = listener.open.mock.calls[0]?.[0] ?? "";
       const latest = () =>
         sent.mock.calls
@@ -552,6 +552,18 @@ describe("createTerminalSessions", () => {
       const { mine } = owners();
       await sessions.handlers["terminal.start"]({ id: terminalId(1), ...size }, mine);
       expect(sessions.quitStates()).toEqual({ sessions: 1, midTask: 0, unseen: 1 });
+    });
+
+    it("says hooks are off when Claude Code works on a first message without any hook", async () => {
+      const { id, latest } = await started("fix the greeting");
+      await vi.advanceTimersByTimeAsync(outputGapMs * 2);
+      ptys[0]?.print("Do you trust this folder");
+      await vi.advanceTimersByTimeAsync(outputGapMs + 1);
+      for (let tick = 0; tick <= hooksOffAfterMs / 500 + 1; tick += 1) {
+        ptys[0]?.print("spinning");
+        await vi.advanceTimersByTimeAsync(500);
+      }
+      expect(latest()).toEqual({ id, status: "idle", ready: false, hooksOff: true });
     });
 
     it("says hooks are off once Claude Code works on after Enter without any hook", async () => {

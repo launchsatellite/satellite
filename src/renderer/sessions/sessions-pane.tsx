@@ -393,6 +393,7 @@ export function SessionsPane({
                 terminalId={tab.terminalId}
                 workspace={tab.workspace}
                 resume={tab.resume}
+                firstMessage={tab.firstMessage}
                 shown={shown}
                 focused={focused}
                 onRestart={() => {
