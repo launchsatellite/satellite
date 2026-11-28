@@ -346,17 +346,47 @@ describe("createTerminalSessions", () => {
     expect(last.set).toHaveBeenCalledWith(main, started);
     sessions.hookEvent("4f5a6b7c-8d9e-4f0a-9b1c-2d3e4f5a6b7c", { name: "Stop" }, null);
     await vi.waitFor(() => {
-      expect(statuses()).toEqual([{ id, status: "working", ready: true, hooksOff: false }]);
+      expect(statuses()).toEqual([
+        { id, status: "working", failure: null, ready: true, hooksOff: false },
+      ]);
     });
     sessions.hookEvent(launchId, { name: "PermissionRequest", agent: "" }, null);
     await vi.waitFor(() => {
-      expect(statuses().at(-1)).toEqual({ id, status: "needs-you", ready: true, hooksOff: false });
+      expect(statuses().at(-1)).toEqual({
+        id,
+        status: "needs-you",
+        failure: null,
+        ready: true,
+        hooksOff: false,
+      });
     });
     expect(statuses()).toHaveLength(2);
+    sessions.hookEvent(launchId, { name: "StopFailure", failure: "limit" }, null);
+    await vi.waitFor(() => {
+      expect(statuses().at(-1)).toEqual({
+        id,
+        status: "idle",
+        failure: "limit",
+        ready: true,
+        hooksOff: false,
+      });
+    });
     ptys[0]?.exit(0);
-    expect(statuses().at(-1)).toEqual({ id, status: "stopped", ready: true, hooksOff: false });
+    expect(statuses().at(-1)).toEqual({
+      id,
+      status: "stopped",
+      failure: null,
+      ready: true,
+      hooksOff: false,
+    });
     sessions.hookEvent(launchId, { name: "UserPromptSubmit" }, null);
-    expect(statuses().at(-1)).toEqual({ id, status: "stopped", ready: true, hooksOff: false });
+    expect(statuses().at(-1)).toEqual({
+      id,
+      status: "stopped",
+      failure: null,
+      ready: true,
+      hooksOff: false,
+    });
     expect(last.set).toHaveBeenCalledTimes(1);
   });
 
@@ -416,10 +446,18 @@ describe("createTerminalSessions", () => {
     sessions.hookEvent("4f5a6b7c-8d9e-4f0a-9b1c-2d3e4f5a6b7c", { name: "Stop" }, null);
     expect(statuses()).toEqual([]);
     sessions.hookEvent(launchId, { name: "Notification", type: "idle_prompt", agent: null }, null);
-    expect(statuses()).toEqual([{ id, status: "idle", ready: true, hooksOff: false }]);
+    expect(statuses()).toEqual([
+      { id, status: "idle", failure: null, ready: true, hooksOff: false },
+    ]);
     sessions.hookEvent(launchId, { name: "UserPromptSubmit" }, null);
     await vi.waitFor(() => {
-      expect(statuses().at(-1)).toEqual({ id, status: "working", ready: true, hooksOff: false });
+      expect(statuses().at(-1)).toEqual({
+        id,
+        status: "working",
+        failure: null,
+        ready: true,
+        hooksOff: false,
+      });
     });
   });
 
@@ -443,6 +481,7 @@ describe("createTerminalSessions", () => {
       expect(statuses().at(-1)).toEqual({
         id: terminalId(1),
         status: "done",
+        failure: null,
         ready: true,
         hooksOff: false,
       });
@@ -481,11 +520,17 @@ describe("createTerminalSessions", () => {
       hook({ name: "PermissionRequest", agent: "" });
       await write("1");
       await vi.advanceTimersByTimeAsync(200);
-      expect(latest()).toEqual({ id, status: "working", ready: true, hooksOff: false });
+      expect(latest()).toEqual({
+        id,
+        status: "working",
+        failure: null,
+        ready: true,
+        hooksOff: false,
+      });
       hook({ name: "PermissionRequest", agent: "" });
       await write("\u001b");
       await vi.advanceTimersByTimeAsync(200);
-      expect(latest()).toEqual({ id, status: "idle", ready: true, hooksOff: false });
+      expect(latest()).toEqual({ id, status: "idle", failure: null, ready: true, hooksOff: false });
       expect(ptys[0]?.write.mock.calls).toEqual([["1"], ["\u001b"]]);
     });
 
@@ -496,9 +541,15 @@ describe("createTerminalSessions", () => {
       await vi.advanceTimersByTimeAsync(interruptQuietMs - 1000);
       hook({ name: "PostToolUse", agent: "" });
       await vi.advanceTimersByTimeAsync(interruptQuietMs - 1000);
-      expect(latest()).toEqual({ id, status: "working", ready: true, hooksOff: false });
+      expect(latest()).toEqual({
+        id,
+        status: "working",
+        failure: null,
+        ready: true,
+        hooksOff: false,
+      });
       await vi.advanceTimersByTimeAsync(1000);
-      expect(latest()).toEqual({ id, status: "idle", ready: true, hooksOff: false });
+      expect(latest()).toEqual({ id, status: "idle", failure: null, ready: true, hooksOff: false });
     });
 
     it("keeps working through an Escape while Claude Code keeps drawing, and rests once it stops", async () => {
@@ -509,9 +560,15 @@ describe("createTerminalSessions", () => {
         ptys[0]?.print("spinning");
         await vi.advanceTimersByTimeAsync(250);
       }
-      expect(latest()).toEqual({ id, status: "working", ready: true, hooksOff: false });
+      expect(latest()).toEqual({
+        id,
+        status: "working",
+        failure: null,
+        ready: true,
+        hooksOff: false,
+      });
       await vi.advanceTimersByTimeAsync(interruptQuietMs * 2);
-      expect(latest()).toEqual({ id, status: "idle", ready: true, hooksOff: false });
+      expect(latest()).toEqual({ id, status: "idle", failure: null, ready: true, hooksOff: false });
     });
 
     it("keeps working when a hook follows the interrupt", async () => {
@@ -520,7 +577,13 @@ describe("createTerminalSessions", () => {
       await write("\u001b");
       hook({ name: "UserPromptSubmit" });
       await vi.advanceTimersByTimeAsync(interruptQuietMs * 2);
-      expect(latest()).toEqual({ id, status: "working", ready: true, hooksOff: false });
+      expect(latest()).toEqual({
+        id,
+        status: "working",
+        failure: null,
+        ready: true,
+        hooksOff: false,
+      });
     });
 
     it("counts for quitting the sessions mid-task and those whose hooks are off, never idle or done ones", async () => {
@@ -563,7 +626,7 @@ describe("createTerminalSessions", () => {
         ptys[0]?.print("spinning");
         await vi.advanceTimersByTimeAsync(500);
       }
-      expect(latest()).toEqual({ id, status: "idle", ready: false, hooksOff: true });
+      expect(latest()).toEqual({ id, status: "idle", failure: null, ready: false, hooksOff: true });
     });
 
     it("says hooks are off once Claude Code works on after Enter without any hook", async () => {
@@ -589,10 +652,16 @@ describe("createTerminalSessions", () => {
         ptys[0]?.print("spinning");
         await vi.advanceTimersByTimeAsync(500);
       }
-      expect(latest()).toEqual({ id, status: "idle", ready: false, hooksOff: true });
+      expect(latest()).toEqual({ id, status: "idle", failure: null, ready: false, hooksOff: true });
       hook({ name: "UserPromptSubmit" });
       await vi.advanceTimersByTimeAsync(200);
-      expect(latest()).toEqual({ id, status: "working", ready: true, hooksOff: false });
+      expect(latest()).toEqual({
+        id,
+        status: "working",
+        failure: null,
+        ready: true,
+        hooksOff: false,
+      });
     });
 
     it("paces a flood of input and refuses a write while another one waits", async () => {

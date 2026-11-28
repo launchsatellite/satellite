@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import type { AddressInfo } from "node:net";
 import { z } from "zod";
 import { hookEvents, type HookEventName } from "./claude-launch.ts";
-import { mainThread, type Agent, type SessionEvent } from "./session-status.ts";
+import { failureOf, mainThread, type Agent, type SessionEvent } from "./session-status.ts";
 
 export interface HookListener {
   readonly port: number;
@@ -32,6 +32,7 @@ const hookBody = z.object({
   session_id: z.string().max(100).optional(),
   agent_id: z.unknown().optional(),
   notification_type: z.string().max(64).optional(),
+  error: z.unknown().optional(),
 });
 const sessionIdSchema = z.uuid();
 const agentIdSchema = z.string().min(1).max(128).optional();
@@ -118,6 +119,7 @@ function eventOf(name: HookEventName, body: HookBody | undefined): SessionEvent 
   if (name === "PermissionRequest" || name === "PostToolUse" || name === "PostToolUseFailure") {
     return { name, agent: agentOf(body) };
   }
+  if (name === "StopFailure") return { name, failure: failureOf(body?.error) };
   return { name };
 }
 

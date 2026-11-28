@@ -4,6 +4,7 @@ import {
   bridgeLimits,
   type SessionEnding,
   type SessionStatus,
+  type TurnFailure,
   type WorkspaceRef,
 } from "../../shared/bridge-contract.ts";
 import { needsYou } from "../../shared/needs-you.ts";
@@ -83,6 +84,7 @@ interface Session {
   output?: OutputFlow;
   state: SessionState;
   shown: SessionStatus;
+  shownFailure: TurnFailure | null;
   shownReady: boolean;
   shownHooksOff: boolean;
   statusTimer?: NodeJS.Timeout;
@@ -162,19 +164,23 @@ export function createTerminalSessions({
 
   const showStatus = (session: Session) => {
     if (session.closedByPage || session.statusTimer !== undefined) return;
+    const failure = session.state.failure ?? null;
     if (
       session.shown === session.state.status &&
+      session.shownFailure === failure &&
       session.shownReady === session.hooked &&
       session.shownHooksOff === session.hooksOff
     ) {
       return;
     }
     session.shown = session.state.status;
+    session.shownFailure = failure;
     session.shownReady = session.hooked;
     session.shownHooksOff = session.hooksOff;
     session.owner.emit("sessions.status", {
       id: session.id,
       status: session.shown,
+      failure,
       ready: session.shownReady,
       hooksOff: session.shownHooksOff,
     });
@@ -480,6 +486,7 @@ export function createTerminalSessions({
       finished: Promise.withResolvers(),
       state: { status: "idle", askers: [] },
       shown: "idle",
+      shownFailure: null,
       shownReady: false,
       shownHooksOff: false,
       hooked: false,

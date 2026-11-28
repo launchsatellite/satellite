@@ -1,15 +1,18 @@
-import type { SessionStatus } from "../../shared/bridge-contract.ts";
+import { z } from "zod";
+import type { SessionStatus, TurnFailure } from "../../shared/bridge-contract.ts";
 import type { HookEventName } from "./claude-launch.ts";
 
 export type Agent = string | null;
 export interface SessionState {
   readonly status: SessionStatus;
   readonly askers: readonly Agent[];
+  readonly failure?: TurnFailure;
 }
 export type SessionEvent =
   | { name: "Notification"; type: string | null; agent: Agent }
   | { name: AgentEventName; agent: Agent }
-  | { name: Exclude<HookEventName, "Notification" | AgentEventName> }
+  | { name: "StopFailure"; failure: TurnFailure }
+  | { name: Exclude<HookEventName, "Notification" | AgentEventName | "StopFailure"> }
   | { name: "Exit" }
   | { name: "AnswerKey" }
   | { name: "DeclineKey" }
@@ -26,6 +29,32 @@ const asks = new Set([
   "agent_needs_input",
   "quota_auto_resume_stale",
 ]);
+const stopErrors = z.enum([
+  "rate_limit",
+  "authentication_failed",
+  "oauth_org_not_allowed",
+  "account_on_hold",
+  "billing_error",
+  "invalid_request",
+  "model_not_found",
+  "server_error",
+  "max_output_tokens",
+  "cloud_credential_error",
+  "unknown",
+]);
+const failures: Record<z.output<typeof stopErrors>, TurnFailure> = {
+  rate_limit: "limit",
+  authentication_failed: "sign-in",
+  cloud_credential_error: "sign-in",
+  oauth_org_not_allowed: "account",
+  account_on_hold: "account",
+  billing_error: "account",
+  server_error: "server",
+  invalid_request: "error",
+  model_not_found: "error",
+  max_output_tokens: "error",
+  unknown: "error",
+};
 const answers = new Set(["elicitation_complete", "elicitation_response"]);
 const escape = "\u001b";
 const ctrlC = "\u0003";
@@ -57,6 +86,11 @@ function afterTool(current: SessionState, agent: Agent): SessionState {
   const answered = known === -1 ? current.askers.indexOf(null) : known;
   const askers = current.askers.filter((_, index) => index !== answered);
   return askers.length === 0 ? { status: "working", askers } : { ...current, askers };
+}
+
+export function failureOf(error: unknown): TurnFailure {
+  const known = stopErrors.safeParse(error);
+  return known.success ? failures[known.data] : "error";
 }
 
 export function answersQuestion(data: string): boolean {
@@ -92,7 +126,8 @@ export function nextState(current: SessionState, event: SessionEvent): SessionSt
     case "UserPromptSubmit":
       return { status: "working", askers: [] };
     case "Stop":
-    case "StopFailure":
       return { status: "done", askers: [] };
+    case "StopFailure":
+      return { status: "idle", askers: [], failure: event.failure };
   }
 }
