@@ -21,6 +21,7 @@ The agent pane is the reason Satellite exists. It runs the user's real Claude Co
 - Send to Claude Code. A command that types a prepared request into the selected session's prompt as one line of plain text and never submits it. Line breaks become spaces, control and hidden characters are stripped, and the request holds at most 800 characters, the most Claude Code shows before folding a paste into a placeholder. It works once Claude Code has reported the user's first request in that session, and never while the session needs the user.
 - Terminal behaviour matches what Claude Code expects. Shift+Enter, image paste, dropped files as paths, links that always ask before they open in the system browser, colours that follow the theme, and scrollback with a limit.
 - The moments around Claude Code are drawn by Satellite. Not installed, session ended, stopped unexpectedly.
+- In the repo view a workspace's selected session shows as a tile, the same terminal moved by CSS alone so it never restarts, and only the terminals on screen draw with WebGL. The focused tile takes typing and Send to Claude Code, and Escape, plain Ctrl keys and Alt reach Claude Code there as in the single view.
 - Sessions sit in the centre of the window, in one tab strip that also holds the files opened from the rail, and a file in front hides the terminal without ending its session.
 
 ## Decisions
@@ -56,9 +57,10 @@ The inbox and notifications belong to spec 005.
 - [ ] The same quit rule reaches the question through the window's close button on Windows. Proof, a run on Windows.
 - [x] Send to Claude Code places the text in the prompt and does not submit it. Proof, the driver.
 - [x] With `claude` missing the pane says so and names the fix. Proof, scenario `claude-missing`.
+- [x] In the repo view typing reaches only the focused tile, Escape stops a turn there, Ctrl+U and Alt+Left reach Claude Code, and leaving the view keeps every session running. Proof, the `repo-view` journey on macOS.
+- [x] Six sessions in the repo view keep typing as quick as one, and only the tile on screen draws with WebGL. Proof, scenario `flood` with a timing check on macOS.
 - [x] The user's Claude Code settings files are byte for byte unchanged after a session. Proof, a journey that compares them.
 
 ## Next
 
 - A session started from the New workspace page receives the typed request as its first message, sent through its terminal once Claude Code is ready, never as a launch argument.
-- In the repo view a workspace's selected session shows as a tile, and only tiles on screen draw a terminal.

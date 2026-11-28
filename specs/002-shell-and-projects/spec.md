@@ -12,7 +12,7 @@ Work is spread over several repositories, each in its own editor window. Satelli
 - Add a project by choosing a folder or dropping one on the window. The folder must be a git repository. Satellite records its path and writes nothing into it.
 - Projects are called Repos in every word the interface shows, the sidebar group, Add a repo, Remove this repo, the first-run sentence, dialogs, notifications and accessible names. Code names and test ids stay.
 - The sidebar opens with Satellite's lockup at 17px, the Twin mark beside the wordmark, then New workspace as the primary button, one row that opens the command menu, Needs you, then every repo by name with its main workspace, which is the repo's own folder on its current branch, and Agents and Settings in its footer. Labels are sentence case.
-- A repo's chevron folds its workspaces for the rest of the run. A folded repo shows its most urgent pixel and how many of its workspaces have a session.
+- A repo's chevron folds its workspaces for the rest of the run, and its name opens the repo view from [015 Layout](../015-layout/spec.md). A folded repo shows its most urgent pixel and how many of its workspaces have a session.
 - A workspace row shows one readout, merged, its pull request number, running processes or commits ahead, in that order of precedence, with the rest in its tooltip and accessible name.
 - Remove a project from the command menu, the workspace header or the remove button its sidebar row shows under the pointer or keyboard focus, always after a question. It is only forgotten, the folder is untouched.
 - Drag a project's row to put it anywhere in the list, or use Move this repo up and Move this repo down. The order is saved.
@@ -47,6 +47,7 @@ Worktree workspaces belong to spec 003. The agent pane belongs to spec 004.
 - [x] The sidebar opens with the lockup, its mark on the rows' icon edge, then New workspace, the command menu row, Needs you and Repos, with Agents and Settings at the foot. Proof, the agent looking at the real window in light, dark and Dracula at 1100 and 1600 wide.
 - [x] Every word a person sees or hears says repo, never project. Proof, the strings in `src/renderer` and `src/main` and their tests.
 - [x] A workspace row reads one readout and keeps the rest in its summary. Proof, the `workspaces` journey, which reads an uncommitted file in the row's summary after a restart.
+- [x] Clicking a repo's name opens the repo view, and selecting a workspace leaves it. Proof, scenario `repo-view` and the `repo-view` journey.
 - [x] A folded repo shows its most urgent pixel and its count of workspaces with a session. Proof, scenario `title-bar` with main asking for permission and its repo folded.
 - [x] Every command in the registry appears in the command menu and runs from it. Proof for one command only, the `projects` journey runs Remove this project from the menu.
 - [x] The quick switcher reaches a workspace in another project. Proof, the driver, and the `projects` journey selecting alpha from the switcher after beta was added.
@@ -56,4 +57,3 @@ Worktree workspaces belong to spec 003. The agent pane belongs to spec 004.
 ## Next
 
 - A workspace row whose pull request has nothing blocking it reads Ready. Part of [015 Layout](../015-layout/spec.md).
-- Clicking a repo row opens the repo view from 015.

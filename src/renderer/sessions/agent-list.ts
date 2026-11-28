@@ -20,7 +20,7 @@ export interface AgentItem {
 }
 
 const order: readonly SessionStatus[] = ["needs-you", "working", "done", "idle", "stopped"];
-const words: Record<SessionStatus, string> = {
+export const statusWords: Record<SessionStatus, string> = {
   "needs-you": "Needs you",
   working: "Working",
   done: "Done",
@@ -52,7 +52,7 @@ export function agentList(
           project: project.name,
           parent: shownParent(project, repeated),
           pixel: pixelOf(tab.status),
-          state: words[tab.status],
+          state: statusWords[tab.status],
           testKey: `${workspace.name ?? "main"}-${String(tab.number)}`,
         },
       }));

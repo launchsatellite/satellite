@@ -28,7 +28,9 @@ import { workspaceLabel } from "./use-projects.ts";
 interface SidebarProps {
   projects: readonly ProjectView[] | undefined;
   selected: WorkspaceRef | null;
+  repoShown: string | undefined;
   onSelect: (ref: WorkspaceRef) => void;
+  onOpenRepo: (projectId: string) => void;
   onNewWorkspace: (projectId: string) => void;
   onRemoveProject: (project: ProjectView) => void;
   onArchive: (project: ProjectView, workspace: WorkspaceView) => void;
@@ -210,6 +212,8 @@ function ProjectRows({
   row: { project, testId, newWorkspaceTestId, workspaceTestIds, showParent },
   folded,
   onFold,
+  shown,
+  onOpen,
   selected,
   onSelect,
   onNewWorkspace,
@@ -224,6 +228,8 @@ function ProjectRows({
   row: ProjectRow;
   folded: boolean;
   onFold: (folded: boolean) => void;
+  shown: boolean;
+  onOpen: () => void;
   selected: WorkspaceRef | null;
   onSelect: (ref: WorkspaceRef) => void;
   onNewWorkspace: (projectId: string) => void;
@@ -255,16 +261,23 @@ function ProjectRows({
         <button
           type="button"
           data-testid={`fold-${testId}`}
+          aria-label={folded ? `Show the workspaces of ${name}` : `Fold the workspaces of ${name}`}
           aria-expanded={!folded}
           aria-controls={listId}
           onClick={() => {
             onFold(!folded);
           }}
-          className={`flex h-7 min-w-0 flex-1 items-center gap-[6px] pl-2 text-left ${rowLook(false)} ${rowRing}`}
+          className={`flex h-7 w-6 flex-none items-center justify-center text-dim ${rowLook(false)} ${rowRing}`}
         >
-          <span className="flex-none text-dim">
-            <Icon name={folded ? "chevron-right" : "chevron-down"} size={12} />
-          </span>
+          <Icon name={folded ? "chevron-right" : "chevron-down"} size={12} />
+        </button>
+        <button
+          type="button"
+          data-testid={`open-${testId}`}
+          aria-current={shown ? "true" : undefined}
+          onClick={onOpen}
+          className={`flex h-7 min-w-0 flex-1 items-center gap-[6px] pl-1 text-left ${rowLook(shown)} ${rowRing}`}
+        >
           <span className="min-w-0 truncate">
             <VisibleName text={project.name} />
           </span>
@@ -411,7 +424,9 @@ function dropBefore(
 export function Sidebar({
   projects,
   selected,
+  repoShown,
   onSelect,
+  onOpenRepo,
   onNewWorkspace,
   onRemoveProject,
   onArchive,
@@ -538,6 +553,10 @@ export function Sidebar({
                   folded={folded.has(row.project.id)}
                   onFold={(shut) => {
                     fold(row.project.id, shut);
+                  }}
+                  shown={row.project.id === repoShown}
+                  onOpen={() => {
+                    onOpenRepo(row.project.id);
                   }}
                   selected={selected}
                   onSelect={onSelect}
