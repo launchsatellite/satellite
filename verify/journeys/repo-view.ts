@@ -93,21 +93,32 @@ async function echoedIn(session: AppSession, text: string): Promise<string[]> {
   }, text);
 }
 
-async function dropsOnOneTile(session: AppSession): Promise<void> {
-  const name = (await shownTiles(session)).includes("tile-beta-1") ? "beta-1" : "alpha-1";
-  const tile = `tile-${name}`;
-  const from = (await session.standInEvents()).length;
-  await session.drag("drop", tile);
-  await receivedOnce(session, from, "README.md");
+async function showsOnlyIn(session: AppSession, tile: string, text: string): Promise<void> {
   let echoed: string[] = [];
   await waitUntil(
     async () => {
-      echoed = await echoedIn(session, "README.md");
+      echoed = await echoedIn(session, text);
       return echoed.join(" ") === tile;
     },
     promptTimeoutMs,
-    () => `the path dropped on ${name} showed in ${echoed.join(", ") || "no tile"}`,
+    () => `${text}, meant for ${tile}, showed in ${echoed.join(", ") || "no tile"}`,
   );
+}
+
+async function typesOnlyInto(session: AppSession, tile: string, text: string): Promise<void> {
+  const from = (await session.standInEvents()).length;
+  await session.page.keyboard.type(text);
+  await receivedOnce(session, from, text);
+  await showsOnlyIn(session, tile, text);
+}
+
+async function dropsOnOneTile(session: AppSession): Promise<void> {
+  const shown = await shownTiles(session);
+  const tile = shown.includes("tile-beta-1") ? "tile-beta-1" : "tile-alpha-1";
+  const from = (await session.standInEvents()).length;
+  await session.drag("drop", tile);
+  await receivedOnce(session, from, "README.md");
+  await showsOnlyIn(session, tile, "README.md");
 }
 
 async function run(session: AppSession): Promise<void> {
@@ -195,15 +206,13 @@ async function run(session: AppSession): Promise<void> {
   await page.keyboard.press("Enter");
   await receivedOnce(session, second, "two");
   await stateIs(session, "tile-alpha-2", "working", "after a prompt in alpha's second session");
-  await waitUntil(
-    async () => (await echoedIn(session, "> two")).join(" ") === "tile-alpha-2",
-    promptTimeoutMs,
-    "the prompt for alpha's second session never showed in its tile alone",
-  );
+  await showsOnlyIn(session, "tile-alpha-2", "> two");
   await page.keyboard.press(`${modifier}+1`);
   await tileFocused(session, "alpha-1", "after going back to alpha's first session");
+  await typesOnlyInto(session, "tile-alpha-1", "back");
   await page.keyboard.press(`${modifier}+2`);
   await tileFocused(session, "alpha-2", "after the second tile's shortcut");
+  await typesOnlyInto(session, "tile-alpha-2", "again");
 
   await page.getByTestId("workspace-repo-gamma").click();
   await page.getByTestId("session-tabs").waitFor();
