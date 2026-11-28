@@ -308,13 +308,13 @@ describe("pull request reads", { timeout: 30_000 }, () => {
     expect(await read(first)).toEqual({ kind: "absent", reason: "none" });
   });
 
-  it("shows a pull request whose head is the branch its upstream names", async () => {
+  it("shows a pull request whose head is the branch its upstream names, labelled with the branch it read", async () => {
     const { answer, read, repo } = await setup();
     await inRepo(repo, "checkout", "-q", "-b", "fix");
     await inRepo(repo, "config", "branch.fix.remote", "origin");
     await inRepo(repo, "config", "branch.fix.merge", "refs/heads/topic");
     await answer("view", { stdout: viewJson([], "topic") });
-    expect(await read(first)).toMatchObject({ kind: "found", number: 12 });
+    expect(await read(first)).toMatchObject({ kind: "found", number: 12, branch: "fix" });
   });
 
   it("shows no pull request from another repository's same-named branch", async () => {

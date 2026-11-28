@@ -85,7 +85,9 @@ describe("parseView", () => {
         { name: "build", workflow: "ci", result: "passed", url: job, run: "1001", job: "2001" },
       ],
     });
-    expect(pullRequestAnswer.safeParse({ ...answer?.found, detail: null }).success).toBe(true);
+    expect(
+      pullRequestAnswer.safeParse({ ...answer?.found, detail: null, branch: "alpha" }).success,
+    ).toBe(true);
   });
 
   it("reads each state", () => {
@@ -105,9 +107,10 @@ describe("parseView", () => {
         continue;
       }
       expect(answer?.found.kind, key).toBe("found");
-      expect(pullRequestAnswer.safeParse({ ...answer?.found, detail: null }).success, key).toBe(
-        true,
-      );
+      expect(
+        pullRequestAnswer.safeParse({ ...answer?.found, detail: null, branch: "alpha" }).success,
+        key,
+      ).toBe(true);
     }
     const bare = read({ number: 12, url: address });
     expect(bare?.found).toMatchObject({
@@ -280,7 +283,10 @@ describe("check addresses", () => {
           view({ checks: [{ name: "lint", status: "COMPLETED", conclusion: "SUCCESS", url }] }),
         ),
       )?.found;
-      expect(pullRequestAnswer.safeParse({ ...found, detail: null }).success, url).toBe(true);
+      expect(
+        pullRequestAnswer.safeParse({ ...found, detail: null, branch: "alpha" }).success,
+        url,
+      ).toBe(true);
       expect(found?.checks[0]?.url, url).toMatch(/^https:\/\/ci\.example\.com\//);
     }
     const credentials = parseView(
@@ -397,7 +403,9 @@ describe("parseThreads", () => {
   it("counts the open threads", () => {
     const detail = parseThreads(threadsAnswer(full()));
     expect(detail).toEqual({ kind: "read", openThreads: 2, moreThreads: 0 });
-    expect(pullRequestAnswer.safeParse({ ...read(view())?.found, detail }).success).toBe(true);
+    expect(
+      pullRequestAnswer.safeParse({ ...read(view())?.found, detail, branch: "alpha" }).success,
+    ).toBe(true);
   });
 
   it("counts a thread with no resolved flag as open and the ones past the first page as more", () => {

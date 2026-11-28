@@ -318,6 +318,7 @@ export const pullRequestAnswer = z.discriminatedUnion("kind", [
     moreCommits: count,
     checks: z.array(pullRequestCheck).max(pullRequestLimits.checks),
     detail: pullRequestDetail.nullable(),
+    branch: z.string().min(1).max(255).nullable(),
   }),
   z.strictObject({ kind: z.literal("absent"), reason: z.enum(["none", "not-pushed", "target"]) }),
   z.strictObject({ kind: z.literal("unavailable"), reason: pullRequestTrouble }),

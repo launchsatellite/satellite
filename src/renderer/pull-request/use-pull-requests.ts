@@ -52,11 +52,14 @@ function keeps(answer: PullRequestAnswer): boolean {
 function settled(
   previous: PullRequestEntry | undefined,
   answer: PullRequestAnswer,
-  branch: string | null,
 ): PullRequestEntry {
   const found = answer.kind === "found";
   const last = found ? answer : keeps(answer) ? (previous?.last ?? null) : null;
-  const next = { answer, last, branch: found ? branch : (previous?.branch ?? null) };
+  const next = {
+    answer,
+    last,
+    branch: answer.kind === "found" ? answer.branch : (previous?.branch ?? null),
+  };
   return previous !== undefined && JSON.stringify(previous) === JSON.stringify(next)
     ? previous
     : next;
@@ -81,7 +84,6 @@ export function usePullRequests({
 }: PullRequestsInput): PullRequests {
   const [entries, setEntries] = useState<ReadonlyMap<string, PullRequestEntry>>(new Map());
   const [told, setTold] = useState<ReadonlyMap<string, PullRequestNeeding>>(new Map());
-  const branchesNow = useRef(branches);
   const refreshShown = useRef<() => void>(() => undefined);
   const askOther = useRef<(place: string, fresh?: boolean) => void>(() => undefined);
   const freshNext = useRef(false);
@@ -92,22 +94,15 @@ export function usePullRequests({
   const shownNow = useRef(shownPlace);
   const listedKey = listed.map(placeOf).sort().join("\n");
 
-  const branchOf = useCallback(
-    (ref: WorkspaceRef) => branchesNow.current.get(placeOf(ref)) ?? null,
-    [],
-  );
-  const store = useCallback(
-    (ref: WorkspaceRef, answer: PullRequestAnswer, branch: string | null) => {
-      setEntries((current) => {
-        const place = placeOf(ref);
-        const previous = current.get(place);
-        const next = settled(previous, answer, branch);
-        if (next === previous) return current;
-        return new Map(current).set(place, next);
-      });
-    },
-    [],
-  );
+  const store = useCallback((ref: WorkspaceRef, answer: PullRequestAnswer) => {
+    setEntries((current) => {
+      const place = placeOf(ref);
+      const previous = current.get(place);
+      const next = settled(previous, answer);
+      if (next === previous) return current;
+      return new Map(current).set(place, next);
+    });
+  }, []);
 
   useEffect(
     () =>
@@ -131,7 +126,6 @@ export function usePullRequests({
   );
 
   useEffect(() => {
-    branchesNow.current = branches;
     detailNow.current = detail;
     listedNow.current = listed;
     shownNow.current = shownPlace;
@@ -161,9 +155,8 @@ export function usePullRequests({
         read: async () => {
           const fresh = freshNext.current;
           freshNext.current = false;
-          const branch = branchOf(shown);
           const answer = await read(shown, detailNow.current, fresh);
-          if (!stopped) store(shown, answer, branch);
+          if (!stopped) store(shown, answer);
           return { files: answer.kind !== "unavailable", key: JSON.stringify(answer) };
         },
       },
@@ -188,7 +181,7 @@ export function usePullRequests({
       window.removeEventListener("focus", refreshNow);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [shown, store, branchOf]);
+  }, [shown, store]);
 
   useEffect(() => {
     const everyone = listedNow.current;
@@ -206,9 +199,8 @@ export function usePullRequests({
       for (let next = waiting.shift(); next !== undefined; next = waiting.shift()) {
         if (!live() || !isVisible()) break;
         const { ref, fresh } = next;
-        const branch = branchOf(ref);
         const answer = await read(ref, false, fresh);
-        if (live()) store(ref, answer, branch);
+        if (live()) store(ref, answer);
       }
       draining = false;
     };
@@ -240,7 +232,7 @@ export function usePullRequests({
       askOther.current = () => undefined;
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [listedKey, store, branchOf]);
+  }, [listedKey, store]);
 
   const seenShown = useRef(shownPlace);
   useEffect(() => {

@@ -399,13 +399,13 @@ export function createPullRequests({
     const found = commits === null ? parsed.found : { ...parsed.found, ...commits };
     const verified = addressKey(parsed.place);
     if (!detail) {
-      return { answer: { ...found, detail: null }, place: parsed.place, verified, branch };
+      return { answer: { ...found, detail: null, branch }, place: parsed.place, verified, branch };
     }
     const read: PullRequestDetail = conversation?.detail ?? {
       kind: "unavailable",
       reason: "failed",
     };
-    return { answer: { ...found, detail: read }, place: parsed.place, verified, branch };
+    return { answer: { ...found, detail: read, branch }, place: parsed.place, verified, branch };
   };
 
   const answerFrom = (
