@@ -1,5 +1,5 @@
 {
-  "description": "A repo with four workspaces alpha, beta, gamma and delta, a stand-in gh, and a stand-in Claude Code that takes a prompt and stops on Escape with no hook, then asks to run Bash and takes Escape as a decline, so each workspace can hold one live session for the repo view, with Satellite set to the light theme.",
+  "description": "A repo with four workspaces alpha, beta, gamma and delta, a stand-in gh, and a stand-in Claude Code that takes a prompt and stops on Escape with no hook, then asks to run Bash and takes Escape as a decline, so each workspace can hold live sessions for the repo view, with Satellite set to the light theme.",
   "repo": [
     {
       "write": {

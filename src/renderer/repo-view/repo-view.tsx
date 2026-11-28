@@ -4,6 +4,7 @@ import { visibleText } from "../../shared/visible-text.ts";
 import type { CommandId } from "../commands/command-registry.ts";
 import { CommandButton, commandShortcut, useCommands } from "../commands/commands-context.tsx";
 import { workspaceLabel } from "../projects/use-projects.ts";
+import { workspaceGroups } from "../projects/workspace-groups.ts";
 import { statusWords } from "../sessions/agent-list.ts";
 import { pixelOf } from "../sessions/session-pixel.ts";
 import type { SessionTab, Sessions } from "../sessions/use-sessions.ts";
@@ -54,7 +55,11 @@ export function sameRef(a: WorkspaceRef | null, b: WorkspaceRef): boolean {
 
 export function repoTiles(project: ProjectView | undefined, sessions: Sessions): RepoTile[] {
   if (project === undefined) return [];
-  return project.workspaces.flatMap((workspace) => {
+  const listed = workspaceGroups(project.workspaces).flatMap(({ workspace, nested }) => [
+    workspace,
+    ...nested,
+  ]);
+  return listed.flatMap((workspace) => {
     const ref = { projectId: project.id, workspace: workspace.key };
     const label = workspaceLabel(project, workspace);
     return sessions.tabsOf(ref).map((tab) => ({

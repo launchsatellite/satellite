@@ -420,6 +420,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   );
   const focusTile = useCallback(
     (tile: RepoTile) => {
+      setPalette(null);
       chooseTile(tile);
       focusSession(tile.tab.terminalId);
     },
@@ -864,6 +865,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   const openFromInbox = useCallback(
     (target: InboxTarget) => {
       if (modal) return;
+      setPalette(null);
       if (tiles.some((tile) => sameRef(target.workspace, tile.ref))) choose(target.workspace);
       else select(target.workspace);
       if (target.kind === "pull-request") {
@@ -1058,9 +1060,9 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
             shortcut: { key: "t" },
             available: sessionHere !== undefined && folderHere,
             run: () => {
-              if (sessionHere !== undefined && !openSession(sessionHere, false)) {
-                notify(tabLimitSentence, "error");
-              }
+              if (sessionHere === undefined) return;
+              if (openSession(sessionHere, false)) setPalette(null);
+              else notify(tabLimitSentence, "error");
             },
           },
           {
