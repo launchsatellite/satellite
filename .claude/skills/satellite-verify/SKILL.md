@@ -170,7 +170,7 @@ Before trusting a new check, turn its guard off for one run and see the journey 
 | 004 Claude Code sessions, a plain address, one with a concealed tail and a hyperlink escape sequence in the output, underlined on hover | `needs-permission` | |
 | 004 Claude Code sessions, a session that crashes, one that ends and a resume Claude Code cannot find, each with its sentence, and the record forgotten after that failed resume | `session-endings` | `sessions` |
 | 004 Claude Code sessions, resuming by itself when a workspace is first shown, once per load of the window, and the quit question asked only while work or a process Claude Code started would stop | `needs-permission`, `session-endings`, `dev-server` | `sessions`, `quit` |
-| 004 Claude Code sessions, the tab pixel going working, needs you, working and done, a second workspace's session leaving the first one's screen as it was, and the resume offer once a resumed tab closes | `needs-permission` | |
+| 004 Claude Code sessions, the row pixel going working, needs you and working, the tab's done, a second workspace's session leaving the first one's screen as it was, and the resume offer once a resumed tab closes | `needs-permission` | |
 | 004 Claude Code sessions, two workspaces and two tabs at once, status, send, a text paste, links, resume and endings | `needs-permission` | `sessions` |
 | 004 Claude Code sessions, image paste, dropped files and focus kept on the row while a workspace resumes | `needs-permission` | |
 | 004 Claude Code sessions, interrupts and declines read from the keys, and a session without hooks told apart | `interrupts`, `hooks-off` | `sessions` |
