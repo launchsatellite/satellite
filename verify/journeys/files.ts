@@ -5,14 +5,7 @@ import { crc32 } from "node:zlib";
 import type { Page } from "playwright-core";
 import type { AppSession } from "../driver.ts";
 import type { Journey } from "../journeys.ts";
-import {
-  promptTimeoutMs,
-  standInInput,
-  startClaude,
-  stateIs,
-  toastReads,
-  waitUntil,
-} from "./conditions.ts";
+import { startClaude, stateIs, waitUntil } from "./conditions.ts";
 
 interface Row {
   path: string;
@@ -23,10 +16,6 @@ interface Row {
   text: string;
 }
 
-const linesShortcut = process.platform === "darwin" ? "Meta+L" : "Control+Shift+L";
-const bracketed = (text: string) => `\u001b[200~${text}\u001b[201~`;
-const hiddenNameSentence =
-  "This file's name holds hidden characters, so Satellite can't point Claude Code at it. Ask in your own words.";
 const findShortcut = process.platform === "darwin" ? "Meta+F" : "Control+Shift+F";
 const waitMs = 15_000;
 const followMs = 45_000;
@@ -285,40 +274,21 @@ async function findsByName(session: AppSession): Promise<void> {
   await editorShows(session, "needle", "after opening it by name");
 }
 
-async function sendsLines(session: AppSession): Promise<void> {
+async function opensBesideASession(session: AppSession): Promise<void> {
   const { page } = session;
   await page.getByTestId("session-tab-start").click();
   await startClaude(session, 1);
   await page.keyboard.type("look at the files");
   await page.keyboard.press("Enter");
-  await stateIs(session, "session-tab-1", "done", "before the lines were sent");
+  await stateIs(session, "session-tab-1", "done", "before a file was opened");
   await openByName(session, "src/app", "src/app.ts");
   await editorShows(session, "greet", "after opening src/app.ts");
-  let from = (await session.standInEvents()).length;
-  await session.selectFileLines(2, 3);
-  await page.keyboard.press(linesShortcut);
-  const expected = bracketed("Lines 2 to 3 of src/app.ts in this workspace. ");
-  let typed = "";
-  await waitUntil(
-    async () => {
-      typed = await standInInput(session, from);
-      return typed.length >= expected.length;
-    },
-    promptTimeoutMs,
-    () => `the prompt received ${JSON.stringify(typed)}`,
-  );
-  assert.equal(typed, expected, `the prompt received ${JSON.stringify(typed)}`);
 
   await page.getByTestId("rail-tab-files").click();
   const hostile = (await rows(page)).find((row) => row.path.includes("report"));
   assert.ok(hostile !== undefined, "the hostile name was not listed");
-  from = (await session.standInEvents()).length;
   await rowLocator(page, hostile.path).click();
-  await editorShows(session, "", "after opening the hostile name");
-  await session.selectFileLines(1, 1);
-  await page.keyboard.press(linesShortcut);
-  await toastReads(session, hiddenNameSentence, "after sending lines of a hidden name");
-  assert.equal(await standInInput(session, from), "", "a hidden name reached the prompt");
+  await editorShows(session, "direction", "after opening the hostile name");
 }
 
 function chunk(kind: string, body: Buffer): Buffer {
@@ -395,7 +365,7 @@ export const filesJourney: Journey = {
     await followsTheDisk(session, folder);
     await remembersTabs(session);
     await findsByName(session);
-    await sendsLines(session);
+    await opensBesideASession(session);
     await showsSentences(session, folder);
     assert.deepEqual(session.consoleErrors, [], "the window logged errors");
   },

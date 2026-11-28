@@ -14,9 +14,8 @@ import {
 import { subscribe } from "../bridge/bridge-client.ts";
 import { ChangesView, type Picked } from "../changes/changes-view.tsx";
 import { sideOnly, type ShownText } from "../changes/file-diff.tsx";
-import { conflictRequest, lineReference, noLinesSentence } from "../changes/prompt-requests.ts";
+import { conflictRequest } from "../changes/prompt-requests.ts";
 import { useChanges } from "../changes/use-changes.ts";
-import { useDiffSelection } from "../changes/use-diff-selection.ts";
 import { FilesView } from "../files/files-view.tsx";
 import { sendToClaudeCode } from "../sessions/send-to-claude-code.ts";
 import { createCommandRegistry, type Command } from "../commands/command-registry.ts";
@@ -36,8 +35,6 @@ import {
   noticeTarget,
   type InboxTarget,
 } from "../inbox/inbox.ts";
-import { fileLinesRequest } from "../files/file-lines.ts";
-import { notTextSentence } from "../files/file-words.ts";
 import type { ShownFile } from "../files/files-view.tsx";
 import { useFileSearch } from "../files/use-file-search.ts";
 import { useFileTabs } from "../files/use-file-tabs.ts";
@@ -516,8 +513,6 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   const [diffInline, setDiffInline] = useState(false);
   const [diffNarrow, setDiffNarrow] = useState(true);
   const [shownText, setShownText] = useState<ShownText | null>(null);
-  const { handle: diffHandle, read: diffSelection } = useDiffSelection();
-  const { handle: fileHandle, read: fileSelection } = useDiffSelection();
   const [fileHost, setFileHost] = useState<HTMLDivElement | null>(null);
   const [fileFrontIn, setFileFrontIn] = useState<string | null>(null);
   const [fileShown, setFileShown] = useState<ShownFile | null>(null);
@@ -1331,46 +1326,6 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
               sendToClaudeCode(conflictRequest(conflictBase));
             },
           },
-          {
-            id: "changes.send-lines",
-            title: "Send the selected lines to Claude Code",
-            shortcut: { key: "l" },
-            whenFocusIn: "[data-testid='diff'], [data-testid='file-text']",
-            available:
-              (changesShown && shownText !== null) ||
-              (fileFront && fileShown !== null && fileShown.kind !== "link"),
-            run: () => {
-              const inChanges = document.activeElement?.closest("[data-testid='changes']") != null;
-              if (fileFront && fileShown !== null && !inChanges) {
-                if (fileShown.kind !== "text") {
-                  notify(notTextSentence, "error");
-                  return;
-                }
-                const request = fileLinesRequest(fileShown.path, fileSelection());
-                if (request.ok) sendToClaudeCode(request.text);
-                else {
-                  notify(request.sentence, "error");
-                }
-                return;
-              }
-              const selection = diffSelection();
-              if (shownText === null || selection === null) {
-                notify(noLinesSentence, "error");
-                return;
-              }
-              const side = sideOnly(shownText.letter) ?? selection.side;
-              const reference = lineReference({
-                path: side === "original" ? (shownText.from ?? shownText.path) : shownText.path,
-                side,
-                view: shownText.view,
-                base: shownText.base,
-                start: selection.start,
-                end: selection.end,
-              });
-              if (reference.ok) sendToClaudeCode(reference.text);
-              else notify(reference.sentence, "error");
-            },
-          },
           ...tiles.slice(0, 9).flatMap((tile, index) => {
             const id = tileCommand(index);
             return id === undefined
@@ -1441,8 +1396,6 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     nextNeed,
     openFromInbox,
     changesShown,
-    fileFront,
-    fileSelection,
     shownHere,
     railView,
     railOpen,
@@ -1454,9 +1407,6 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     diffInline,
     conflicting,
     conflictBase,
-    shownText,
-    fileShown,
-    diffSelection,
     shownPullRequestUrl,
     askPullRequestLink,
     guideListed,
@@ -1610,7 +1560,6 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
             onInline={setDiffInline}
             list={changes.list}
             error={changes.error}
-            diffHandle={diffHandle}
             onShown={setShownText}
             onNarrow={setDiffNarrow}
             picked={picked}
@@ -1633,7 +1582,6 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
               tabs={{ ...fileTabs, open: openFile }}
               list={filesShown ? changes.list : undefined}
               finished={finishedHere}
-              handle={fileHandle}
               paneHost={fileHost}
               onShown={setFileShown}
             />

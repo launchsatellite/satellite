@@ -11,7 +11,6 @@ import {
   CutShort,
   lineMarks,
   plainModel,
-  selectedLines,
   stepTo,
   type DiffHandle,
   type DiffSide,
@@ -51,15 +50,6 @@ export function DiffView({ original, modified, path, inline, labels, handle }: D
   useImperativeHandle(
     handle,
     () => ({
-      selection: () => {
-        const created = diffEditor.current;
-        if (created === null) return null;
-        const side = inline ? "modified" : focusedSide.current;
-        return selectedLines(
-          side === "original" ? created.getOriginalEditor() : created.getModifiedEditor(),
-          side,
-        );
-      },
       step: (direction) => {
         const created = diffEditor.current;
         if (created === null) return null;
