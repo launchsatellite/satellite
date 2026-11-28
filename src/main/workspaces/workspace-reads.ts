@@ -29,6 +29,7 @@ import {
   projectSegment,
   worktreesRoot,
 } from "./worktree-folders.ts";
+import { nestedIn } from "./worktree-nesting.ts";
 import { listWorktrees, sharesRepository, type ListedWorktree } from "./worktree-list.ts";
 
 export interface Drop {
@@ -154,6 +155,7 @@ function view(
     behind: track?.behind ?? null,
     changed: status === undefined ? null : Math.min(status.entries.length, changedCap),
     outside: false,
+    inside: null,
   };
 }
 
@@ -326,7 +328,16 @@ export function blankWorkspace(
   name: string | null,
   outside: boolean,
 ): WorkspaceView {
-  return { key, name, branch: null, ahead: null, behind: null, changed: null, outside };
+  return {
+    key,
+    name,
+    branch: null,
+    ahead: null,
+    behind: null,
+    changed: null,
+    outside,
+    inside: null,
+  };
 }
 
 export async function readWorkspaces(
@@ -405,17 +416,29 @@ export async function readWorkspaces(
   );
   const unpushed = await readUnpushed(project.path, withoutUpstream, inStatusSlot);
   const statusOf = new Map(live.map((entry, index) => [entry.record.id, statuses[index]]));
+  const folderOf = (record: StoredWorkspace) => ({
+    key: record.id,
+    path: realPaths.get(record.id) ?? record.path,
+  });
+  const records = reads.map((entry) => entry.record);
+  const mainFolder = (await realpathOrUndefined(project.path)) ?? project.path;
+  const nested = nestedIn(
+    [
+      { key: "main", path: mainFolder },
+      ...records.filter((record) => !isOutside(record)).map(folderOf),
+    ],
+    records.filter(isOutside).map(folderOf),
+  );
   return {
     workspaces: [
       view("main", null, mainBranch, tracking, unpushed, mainStatus),
-      ...reads.map(({ record, branch, listed: isListed }) =>
-        isListed
-          ? {
-              ...view(record.id, record.name, branch, tracking, unpushed, statusOf.get(record.id)),
-              outside: isOutside(record),
-            }
-          : blankWorkspace(record.id, record.name, isOutside(record)),
-      ),
+      ...reads.map(({ record, branch, listed: isListed }) => ({
+        ...(isListed
+          ? view(record.id, record.name, branch, tracking, unpushed, statusOf.get(record.id))
+          : blankWorkspace(record.id, record.name, isOutside(record))),
+        outside: isOutside(record),
+        inside: nested.get(record.id) ?? null,
+      })),
     ],
     drops,
     adoptions: adopted.map((workspace) => ({ projectId: project.id, workspace })),

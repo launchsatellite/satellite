@@ -59,6 +59,7 @@ import { repeatedNames, shownParent, shownProject } from "../../shared/project-n
 import { curatedThemes } from "../../shared/themes/curated-themes.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { useProjects, workspaceLabel } from "../projects/use-projects.ts";
+import { holderOf } from "../projects/workspace-groups.ts";
 import { RemoveProjectDialog } from "../projects/remove-project-dialog.tsx";
 import { runningHere } from "../projects/running-here.ts";
 import { WorkspaceHeader } from "../projects/workspace-header.tsx";
@@ -493,6 +494,13 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
       ? selectedProject
       : undefined;
   const archivableWorkspace = archivable === undefined ? undefined : selectedWorkspace;
+  const holderHere = useMemo(
+    () =>
+      selectedProject === undefined || selectedWorkspace === undefined
+        ? undefined
+        : holderOf(selectedProject.workspaces, selectedWorkspace),
+    [selectedProject, selectedWorkspace],
+  );
   const hereId = selectedProject?.id;
   const hereKey = selectedWorkspace?.key;
   const sessionHere = useMemo<WorkspaceRef | undefined>(
@@ -1748,6 +1756,16 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
               <SessionsPane
                 sessions={sessions}
                 selected={sessionsShown ? (sessionHere ?? null) : null}
+                holder={
+                  selectedProject === undefined || holderHere === undefined
+                    ? null
+                    : {
+                        label: workspaceLabel(selectedProject, holderHere),
+                        onGo: () => {
+                          select({ projectId: selectedProject.id, workspace: holderHere.key });
+                        },
+                      }
+                }
                 repo={sessionsShown ? repoShown : null}
                 files={centreFiles}
                 fileHost={setFileHost}

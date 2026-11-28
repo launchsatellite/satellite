@@ -25,6 +25,7 @@ import { checksState, readoutLabel, readoutPixel } from "../pull-request/pull-re
 import { readsReady, rowReadout } from "./row-readout.ts";
 import { countLabel } from "../processes/process-words.ts";
 import { workspaceLabel } from "./use-projects.ts";
+import { workspaceGroups } from "./workspace-groups.ts";
 
 interface SidebarProps {
   projects: readonly ProjectView[] | undefined;
@@ -44,6 +45,19 @@ interface SidebarProps {
   inbox: ReactNode;
   frameRight: number;
   frame: Frame;
+}
+interface RowProps {
+  project: ProjectView;
+  workspace: WorkspaceView;
+  testId: string | undefined;
+  current: boolean;
+  focus: boolean;
+  pixel: PixelState;
+  pullRequest: PullRequestFound | null;
+  processes: number;
+  session: boolean;
+  onSelect: () => void;
+  onArchive: () => void;
 }
 interface ProjectRow {
   project: ProjectView;
@@ -224,6 +238,177 @@ function FoldedReadout({ pixel, sessions }: { pixel: PixelState; sessions: numbe
   );
 }
 
+function WorkspaceRow({
+  project,
+  workspace,
+  testId,
+  current,
+  focus,
+  pixel,
+  pullRequest,
+  processes,
+  session,
+  onSelect,
+  onArchive,
+  holder,
+  lead,
+  hiddenRows,
+}: RowProps & { holder?: string; lead?: ReactNode; hiddenRows?: ReactNode }) {
+  const nested = holder !== undefined;
+  const archivable = workspace.key !== "main" && !workspace.outside && project.missing === null;
+  const summary = [
+    ...(nested ? [`Inside ${visibleText(holder)}`] : []),
+    ...readoutParts(workspace, pullRequest, pixel, processes),
+  ].join(", ");
+  const tone = nested || workspace.key === "main" ? "text-dim" : "text-fg2";
+  return (
+    <div className="group relative">
+      {lead}
+      <Tooltip text={summary === "" ? undefined : summary}>
+        <button
+          type="button"
+          data-testid={testId}
+          autoFocus={focus}
+          aria-current={current ? "true" : undefined}
+          onClick={onSelect}
+          className={`flex h-7 w-full items-center gap-2 pr-2 whitespace-nowrap ${nested ? "pl-10 text-[12.5px]" : "pl-[26px] text-[13px]"} ${archivable ? "group-hover:pr-8 group-has-[:focus-visible]:pr-8" : ""} ${current ? "text-fg" : tone} ${rowLook(current)} ${rowRing}`}
+        >
+          {nested && !session && pixel === "idle" ? (
+            <span className="w-[6px] flex-none" />
+          ) : (
+            <StatusPixel
+              state={pixel}
+              size={6}
+              testId={testId === undefined ? undefined : `${testId}-status`}
+              label={pixelLabel(pixel)}
+            />
+          )}
+          <span
+            dir="ltr"
+            className={`min-w-0 truncate [unicode-bidi:isolate] ${current ? "font-medium" : ""}`}
+          >
+            <VisibleName text={workspaceLabel(project, workspace)} />
+          </span>
+          {hiddenRows}
+          {summary !== "" && (
+            <span
+              data-testid={testId === undefined ? undefined : `${testId}-summary`}
+              className="sr-only"
+            >
+              {summary}
+            </span>
+          )}
+          <Readout
+            workspace={workspace}
+            pullRequest={pullRequest}
+            pixel={pixel}
+            processes={processes}
+            testId={testId}
+            givesWay={archivable}
+          />
+        </button>
+      </Tooltip>
+      {archivable && (
+        <span className={`absolute inset-y-0 right-[2px] flex items-center ${hoverAction}`}>
+          <Button
+            variant="ghost"
+            size="small"
+            icon="archive"
+            label={`Archive ${workspaceLabel(project, workspace)}`}
+            tooltip="Archive this workspace"
+            testId={testId === undefined ? undefined : `archive-${testId}`}
+            onClick={onArchive}
+          />
+        </span>
+      )}
+    </div>
+  );
+}
+
+function GroupRows({
+  workspace,
+  nested,
+  selected,
+  rowFor,
+}: {
+  workspace: WorkspaceView;
+  nested: readonly WorkspaceView[];
+  selected: WorkspaceKey | undefined;
+  rowFor: (workspace: WorkspaceView) => RowProps;
+}) {
+  const listId = useId();
+  const [folded, setFolded] = useState(false);
+  const row = rowFor(workspace);
+  const label = workspaceLabel(row.project, workspace);
+  const name = visibleText(label);
+  const rows = nested.map(rowFor);
+  const shown = folded ? rows.filter((each) => each.workspace.key === selected) : rows;
+  const hidden = folded ? rows.filter((each) => each.workspace.key !== selected) : [];
+  if (rows.length === 0) {
+    return (
+      <li>
+        <WorkspaceRow {...row} />
+      </li>
+    );
+  }
+  const pixel = mostUrgentPixel(
+    hidden.map((each) => (readsReady(each.pullRequest, each.pixel) ? "ready" : each.pixel)),
+  );
+  return (
+    <li>
+      <WorkspaceRow
+        {...row}
+        lead={
+          <button
+            type="button"
+            data-testid={row.testId === undefined ? undefined : `fold-${row.testId}`}
+            aria-label={
+              folded ? `Show the worktrees inside ${name}` : `Fold the worktrees inside ${name}`
+            }
+            aria-expanded={!folded}
+            aria-controls={listId}
+            onClick={() => {
+              setFolded(!folded);
+            }}
+            className={`absolute inset-y-0 left-0 z-10 flex w-6 items-center justify-center text-dim hover:text-fg ${rowRing} rounded-[6px]`}
+          >
+            <Icon name={folded ? "chevron-right" : "chevron-down"} size={12} />
+          </button>
+        }
+        hiddenRows={
+          hidden.length > 0 && (
+            <span
+              data-testid={row.testId === undefined ? undefined : `${row.testId}-folded`}
+              data-state={pixel}
+              className="flex flex-none items-center gap-[5px] font-pixel text-[11px] text-dim"
+            >
+              {pixel !== "idle" && <StatusPixel state={pixel} size={6} label={pixelLabel(pixel)} />}
+              <span aria-hidden="true">+{hidden.length}</span>
+              <span className="sr-only">
+                {hidden.length === 1
+                  ? "1 worktree folded"
+                  : `${String(hidden.length)} worktrees folded`}
+              </span>
+            </span>
+          )
+        }
+      />
+      <ul
+        id={listId}
+        hidden={shown.length === 0}
+        aria-label={`Inside ${name}`}
+        className="relative mt-px flex flex-col gap-px after:pointer-events-none after:absolute after:inset-y-1 after:left-[28px] after:w-px after:bg-line after:content-['']"
+      >
+        {shown.map((each) => (
+          <li key={each.workspace.key}>
+            <WorkspaceRow {...each} holder={label} />
+          </li>
+        ))}
+      </ul>
+    </li>
+  );
+}
+
 function ProjectRows({
   row: { project, testId, newWorkspaceTestId, workspaceTestIds, showParent },
   folded,
@@ -352,78 +537,34 @@ function ProjectRows({
         </span>
       </div>
       <ul id={listId} hidden={folded} aria-label={name} className="flex flex-col gap-px">
-        {project.workspaces.map((workspace, index) => {
-          const ref = { projectId: project.id, workspace: workspace.key };
-          const current =
-            selected?.projectId === project.id && selected.workspace === workspace.key;
-          const pixel = pixelFor(project.id, workspace.key);
-          const testId = workspaceTestIds[index];
-          const archivable =
-            workspace.key !== "main" && !workspace.outside && project.missing === null;
-          const pullRequest = pullRequestFor(ref);
-          const processes = processesFor(ref);
-          const summary = readoutParts(workspace, pullRequest, pixel, processes).join(", ");
-          return (
-            <li key={workspace.key} className="group relative">
-              <Tooltip text={summary === "" ? undefined : summary}>
-                <button
-                  type="button"
-                  data-testid={testId}
-                  autoFocus={focus}
-                  aria-current={current ? "true" : undefined}
-                  onClick={() => {
-                    onSelect(ref);
-                  }}
-                  className={`flex h-7 w-full items-center gap-2 pr-2 pl-[26px] text-[13px] whitespace-nowrap ${archivable ? "group-hover:pr-8 group-has-[:focus-visible]:pr-8" : ""} ${current ? "text-fg" : workspace.key === "main" ? "text-dim" : "text-fg2"} ${rowLook(current)} ${rowRing}`}
-                >
-                  <StatusPixel
-                    state={pixel}
-                    size={6}
-                    testId={testId === undefined ? undefined : `${testId}-status`}
-                    label={pixelLabel(pixel)}
-                  />
-                  <span
-                    dir="ltr"
-                    className={`min-w-0 truncate [unicode-bidi:isolate] ${current ? "font-medium" : ""}`}
-                  >
-                    <VisibleName text={workspaceLabel(project, workspace)} />
-                  </span>
-                  {summary !== "" && (
-                    <span
-                      data-testid={testId === undefined ? undefined : `${testId}-summary`}
-                      className="sr-only"
-                    >
-                      {summary}
-                    </span>
-                  )}
-                  <Readout
-                    workspace={workspace}
-                    pullRequest={pullRequest}
-                    pixel={pixel}
-                    processes={processes}
-                    testId={testId}
-                    givesWay={archivable}
-                  />
-                </button>
-              </Tooltip>
-              {archivable && (
-                <span className={`absolute inset-y-0 right-[2px] flex items-center ${hoverAction}`}>
-                  <Button
-                    variant="ghost"
-                    size="small"
-                    icon="archive"
-                    label={`Archive ${workspaceLabel(project, workspace)}`}
-                    tooltip="Archive this workspace"
-                    testId={testId === undefined ? undefined : `archive-${testId}`}
-                    onClick={() => {
-                      onArchive(project, workspace);
-                    }}
-                  />
-                </span>
-              )}
-            </li>
-          );
-        })}
+        {workspaceGroups(project.workspaces).map(({ workspace, nested }) => (
+          <GroupRows
+            key={workspace.key}
+            workspace={workspace}
+            nested={nested}
+            selected={selected?.projectId === project.id ? selected.workspace : undefined}
+            rowFor={(each) => {
+              const ref = { projectId: project.id, workspace: each.key };
+              return {
+                project,
+                workspace: each,
+                testId: workspaceTestIds[project.workspaces.indexOf(each)],
+                current: selected?.projectId === project.id && selected.workspace === each.key,
+                focus: focus && each.key === "main",
+                pixel: pixelFor(project.id, each.key),
+                pullRequest: pullRequestFor(ref),
+                processes: processesFor(ref),
+                session: hasSession(ref),
+                onSelect: () => {
+                  onSelect(ref);
+                },
+                onArchive: () => {
+                  onArchive(project, each);
+                },
+              };
+            }}
+          />
+        ))}
       </ul>
     </>
   );

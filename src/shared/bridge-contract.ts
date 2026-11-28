@@ -188,6 +188,7 @@ const workspaceView = z.strictObject({
   behind: count.nullable(),
   changed: count.nullable(),
   outside: z.boolean(),
+  inside: workspaceKey.nullable(),
 });
 const projectView = z.strictObject({
   id: z.uuid(),

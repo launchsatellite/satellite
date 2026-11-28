@@ -223,6 +223,16 @@ async function run(session: AppSession): Promise<void> {
     "the worktree an agent made offered Archive",
   );
   await session.page.getByTestId("workspace-beta-agent-one").click();
+  await visible(session, "start-claude", "in the worktree an agent made");
+  await session.page.getByTestId("go-to-holder").click();
+  await waitUntil(
+    async () =>
+      (await session.page.getByTestId("workspace-beta-main").getAttribute("aria-current")) ===
+      "true",
+    waitMs,
+    "the worktree an agent made never led back to the workspace that holds it",
+  );
+  await session.page.getByTestId("workspace-beta-agent-one").click();
   await session.page.getByTestId("rail-tab-files").click();
   await waitUntil(
     async () =>

@@ -12,6 +12,7 @@ const workspace = (key: string): WorkspaceView => ({
   behind: null,
   changed: null,
   outside: false,
+  inside: null,
 });
 const project = { id: projectId, workspaces: [workspace("main"), workspace(alpha)] };
 
