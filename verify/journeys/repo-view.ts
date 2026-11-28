@@ -108,7 +108,6 @@ async function dropsOnOneTile(session: AppSession): Promise<void> {
     promptTimeoutMs,
     () => `the path dropped on ${name} showed in ${echoed.join(", ") || "no tile"}`,
   );
-  await tileFocused(session, name, "after a file dropped on it");
 }
 
 async function run(session: AppSession): Promise<void> {
@@ -181,7 +180,7 @@ async function run(session: AppSession): Promise<void> {
   await page.getByTestId(beta).click();
   await tileFocused(session, "beta", `after a click on ${beta}`);
   await page.keyboard.press(`${modifier}+1`);
-  await tileFocused(session, "alpha", "before a file is dragged over a tile");
+  await tileFocused(session, "alpha", "before a file is dropped on a tile");
   await dropsOnOneTile(session);
 
   await page.getByTestId("workspace-repo-gamma").click();

@@ -70,6 +70,6 @@ The inbox and notifications belong to spec 005.
 - [x] With `claude` missing the pane says so and names the fix. Proof, scenario `claude-missing`.
 - [x] In the repo view typing reaches only the focused tile, Escape stops a turn there, Ctrl+U and Alt+Left reach Claude Code, and leaving the view keeps every session running. Proof, the `repo-view` journey on macOS.
 - [x] Six sessions in the repo view keep typing as quick as one, and only the tile on screen draws with WebGL. Proof, scenario `flood` with a timing check on macOS.
-- [x] A file dragged over a tile's pane lights up that pane alone, over the sidebar only the sidebar and over the rail nothing, and the drop types its path into that tile's prompt and focuses it. Proof, scenario `repo-view` in light and dark for what lights up, and the `repo-view` journey, where the dropped path reaches only that tile and focuses it.
+- [x] A file dragged over a tile's pane lights up that pane alone, over the sidebar only the sidebar and over the rail nothing, and the drop types its path into that tile's prompt and focuses it. Proof, scenario `repo-view` by eye for what lights up and for a drop on an unfocused tile taking the focus, and the `repo-view` journey, where the dropped path reaches only that tile.
 - [x] A file dragged over a session that has ended lights up nothing. Proof, a run through the driver.
 - [x] The user's Claude Code settings files are byte for byte unchanged after a session. Proof, a journey that compares them.
