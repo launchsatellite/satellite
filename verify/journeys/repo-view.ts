@@ -93,6 +93,44 @@ async function echoedIn(session: AppSession, text: string): Promise<string[]> {
   }, text);
 }
 
+async function dropAreas(session: AppSession): Promise<string[]> {
+  return session.page.evaluate(() =>
+    [...document.querySelectorAll("[data-testid='drop-prompt'], [data-testid='drop-folder']")].map(
+      (area) =>
+        area.parentElement
+          ?.closest("[data-testid^='tile-'], [data-testid^='column-']")
+          ?.getAttribute("data-testid") ?? "",
+    ),
+  );
+}
+
+async function dropsOnOneTile(session: AppSession): Promise<void> {
+  const expect = async (areas: string[], when: string) => {
+    let shown: string[] = [];
+    await waitUntil(
+      async () => {
+        shown = await dropAreas(session);
+        return shown.join(" ") === areas.join(" ");
+      },
+      promptTimeoutMs,
+      () => `${when} the drop area was ${shown.join(", ") || "nowhere"}`,
+    );
+  };
+  const name = (await shownTiles(session)).includes("tile-beta") ? "beta" : "alpha";
+  const tile = `tile-${name}`;
+  await session.drag("over", tile);
+  await expect([tile], `with a file over ${name}`);
+  await session.drag("over", "column-sidebar");
+  await expect(["column-sidebar"], "with a file over the sidebar");
+  await session.drag("over", "column-rail");
+  await expect([], "with a file over the rail, which takes none,");
+  const from = (await session.standInEvents()).length;
+  await session.drag("drop", tile);
+  await receivedOnce(session, from, "README.md");
+  await tileFocused(session, name, "after a file dropped on it");
+  await expect([], "after the drop");
+}
+
 async function run(session: AppSession): Promise<void> {
   const { page } = session;
   for (const [index, name] of workspaces.entries()) {
@@ -162,6 +200,9 @@ async function run(session: AppSession): Promise<void> {
   const beta = (await shownTiles(session)).includes("strip-beta") ? "strip-beta" : "tile-beta";
   await page.getByTestId(beta).click();
   await tileFocused(session, "beta", `after a click on ${beta}`);
+  await page.keyboard.press(`${modifier}+1`);
+  await tileFocused(session, "alpha", "before a file is dragged over a tile");
+  await dropsOnOneTile(session);
 
   await page.getByTestId("workspace-repo-gamma").click();
   await page.getByTestId("session-tabs").waitFor();

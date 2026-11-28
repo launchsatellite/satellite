@@ -111,6 +111,7 @@ A new tool joins the `Tool` union. Its override variable, a JSON array of string
 - `Icon`, the line icons by `IconName`.
 - `KeyHint`, a key hint such as `⌘K` in plain Geist Mono, never boxed.
 - `chipLook(state)` in `chip.ts`, the classes of a chip whose edge carries a pixel state, which the header's pull request chip and the Agents page's rows wear.
+- `DropTarget` and `useFileDrop` in `file-drop.tsx`, the highlight over an area that takes dropped files and the hook that says when it is under the pointer. A new drop area uses both, its parent is `relative`, and it never overlaps another one.
 - `Lockup`, Satellite's mark beside its wordmark, at the top of the sidebar.
 - `VisibleName` and `visibleLabel` in `visible-name.tsx`, a name drawn with its hidden characters written out, or as plain text that says when it holds look-alike letters.
 - `StatusPixel`, the square status pixel in the state colours of `DESIGN.md`, `idle` grey, `working` ultraviolet, `ready` volt, `done` lilac or `needs-you` signal.

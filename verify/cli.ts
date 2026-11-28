@@ -308,6 +308,11 @@ function parseStep(raw: string): Step {
         session.dropFolder(target === "repo" ? session.repo : session.folder(target)),
       );
     }
+    case "drag-over":
+    case "drag-drop": {
+      const testId = needsValue();
+      return step(({ session }) => session.drag(name === "drag-over" ? "over" : "drop", testId));
+    }
     case "diff-lines": {
       const match = /^(original|modified):(\d+)-(\d+)$/.exec(needsValue());
       const [, side, first, last] = match ?? [];

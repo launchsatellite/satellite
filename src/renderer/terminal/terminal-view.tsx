@@ -3,7 +3,7 @@ import { Unicode11Addon } from "@xterm/addon-unicode11";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   bridgeLimits,
   type SessionEnding,
@@ -14,6 +14,7 @@ import { invoke, subscribe } from "../bridge/bridge-client.ts";
 import type { PromptTarget } from "../sessions/send-to-claude-code.ts";
 import { Button } from "../ui/button.tsx";
 import { codeType } from "../ui/code-type.ts";
+import { DropTarget, useFileDrop } from "../ui/file-drop.tsx";
 import { onThemeChange } from "../ui/shown-theme.ts";
 import type { Notify } from "../ui/toast.tsx";
 import { droppedPaths } from "./dropped-paths.ts";
@@ -53,10 +54,6 @@ const endings: Record<SessionEnding, string> = {
   "resume-failed":
     "Claude Code couldn't resume that session, so Satellite let it go. Start a new one.",
 };
-
-function carriesFiles(event: DragEvent): boolean {
-  return event.dataTransfer?.types.includes("Files") === true;
-}
 
 function holdsOnlyFiles(data: DataTransfer | null): boolean {
   if (data === null || data.types.includes("text/plain")) return false;
@@ -195,37 +192,7 @@ export function TerminalView({
       if (holdsOnlyFiles(data)) send(imagePasteSequence());
       else paste(data.getData("text/plain"));
     };
-    const dragOver = (event: DragEvent) => {
-      if (!carriesFiles(event)) return;
-      event.preventDefault();
-      if (event.dataTransfer !== null) event.dataTransfer.dropEffect = "copy";
-    };
-    const drop = (event: DragEvent) => {
-      if (!carriesFiles(event)) return;
-      event.preventDefault();
-      const files = [...(event.dataTransfer?.files ?? [])];
-      if (files.length === 0) return;
-      const { notify: tell } = outward.current;
-      if (files.length > dropLimit) {
-        tell(tooManyFiles, "error");
-        return;
-      }
-      const paths = files.map((file) => window.satellite.pathForFile(file));
-      if (paths.some((path) => path === "" || path.length > dropPathChars)) {
-        tell(unreadableFile, "error");
-        return;
-      }
-      const typed = droppedPaths(paths);
-      if (typed === null) {
-        tell(unsafePath, "error");
-        return;
-      }
-      paste(typed);
-      terminal.focus();
-    };
     element.addEventListener("paste", pasteClipboard, true);
-    element.addEventListener("dragover", dragOver);
-    element.addEventListener("drop", drop);
     const held = createHeldKeyGate();
     const tookFocus = () => {
       held.focused();
@@ -288,8 +255,6 @@ export function TerminalView({
       hide.current = undefined;
       prompt.current = undefined;
       element.removeEventListener("paste", pasteClipboard, true);
-      element.removeEventListener("dragover", dragOver);
-      element.removeEventListener("drop", drop);
       element.removeEventListener("focusin", tookFocus);
       stopTheme();
       observer.disconnect();
@@ -303,6 +268,34 @@ export function TerminalView({
       void invoke("terminal.close", { id: terminalId });
     };
   }, [terminalId, projectId, key, resume, firstMessage]);
+
+  const dropZone = useCallback(
+    (target: Node) => (!noticed && pane.current?.contains(target) === true ? "prompt" : null),
+    [noticed],
+  );
+  const dropFiles = useCallback(
+    (files: File[]) => {
+      if (files.length === 0) return;
+      if (files.length > dropLimit) {
+        notify(tooManyFiles, "error");
+        return;
+      }
+      const paths = files.map((file) => window.satellite.pathForFile(file));
+      if (paths.some((path) => path === "" || path.length > dropPathChars)) {
+        notify(unreadableFile, "error");
+        return;
+      }
+      const typed = droppedPaths(paths);
+      if (typed === null) {
+        notify(unsafePath, "error");
+        return;
+      }
+      prompt.current?.paste(typed);
+      prompt.current?.focus();
+    },
+    [notify],
+  );
+  const filesOver = useFileDrop(dropZone, dropFiles) !== null;
 
   useEffect(() => {
     noticedNow.current = noticed;
@@ -331,9 +324,10 @@ export function TerminalView({
       ref={pane}
       tabIndex={-1}
       data-testid={shown ? (focused ? "terminal" : "terminal-tile") : undefined}
-      className="flex min-h-0 flex-1 flex-col bg-bg p-2 focus:outline-none"
+      className="relative flex min-h-0 flex-1 flex-col bg-bg p-2 focus:outline-none"
     >
       <div ref={host} className="min-h-0 flex-1" />
+      {filesOver && <DropTarget label="Drop to add to Claude Code's prompt" testId="drop-prompt" />}
       {shown && (
         <div className={`flex flex-col gap-2 px-1 ${noticed || note !== undefined ? "pt-2" : ""}`}>
           <div className="flex flex-wrap items-center gap-3">
