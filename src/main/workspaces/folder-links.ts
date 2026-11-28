@@ -8,7 +8,7 @@ export interface LinkBounds {
   depth: number;
   deadline: number;
 }
-export type Unchecked = "unreadable" | "limits";
+type Unchecked = "unreadable" | "limits";
 export interface FoundLinks {
   links: string[];
   mount: string | null;

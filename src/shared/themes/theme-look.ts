@@ -53,10 +53,10 @@ export const textTokens = ["fg", "fg2", "dim", "sigfg", "addfg", "delfg", "dange
 export const pixelTokens = ["working", "idle", "signal", "volt", "lilac"] as const;
 export const contrastFloors = { text: 4.5, edge: 3, control: 1.3 };
 
-export type AppToken = (typeof appTokens)[number];
-export type PairedGround = (typeof pairedGrounds)[number];
-export type PairedToken = (typeof textTokens)[number] | (typeof pixelTokens)[number];
-export type ThemeType = "light" | "dark";
+type AppToken = (typeof appTokens)[number];
+type PairedGround = (typeof pairedGrounds)[number];
+type PairedToken = (typeof textTokens)[number] | (typeof pixelTokens)[number];
+type ThemeType = "light" | "dark";
 export interface StateKeys {
   working: string;
   needsYou: string;
@@ -65,7 +65,7 @@ export interface StateKeys {
   idle: string;
   danger: string;
 }
-export interface TokenColour {
+interface TokenColour {
   scope: string[];
   settings: { foreground?: string; fontStyle?: string };
 }
@@ -75,7 +75,7 @@ export interface EditorTheme {
   colors: Record<string, string>;
   tokenColors: TokenColour[];
 }
-export type TerminalColours = Record<
+type TerminalColours = Record<
   "background" | "foreground" | "cursor" | "cursorAccent" | "selectionBackground",
   string
 > &

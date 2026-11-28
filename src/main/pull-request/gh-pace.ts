@@ -1,8 +1,8 @@
 import { BridgeFailure } from "../bridge/registry.ts";
 
-export type Lane = "read" | "log";
+type Lane = "read" | "log";
 
-export interface RunOptions {
+interface RunOptions {
   signal?: AbortSignal;
   lane?: Lane;
   asked?: boolean;

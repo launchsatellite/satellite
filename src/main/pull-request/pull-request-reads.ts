@@ -72,8 +72,8 @@ type Failure = PullRequestTrouble | "none" | "not-pushed" | "target";
 const viewMs = 20_000;
 const threadsMs = 20_000;
 const logMs = 30_000;
-export const reuseMs = 10_000;
-export const staleMs = 360_000;
+const reuseMs = 10_000;
+const staleMs = 360_000;
 const settledTroubles = new Set<PullRequestTrouble>([
   "signed-out",
   "gh-missing",

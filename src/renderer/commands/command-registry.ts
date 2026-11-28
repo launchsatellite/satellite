@@ -36,7 +36,6 @@ export type CommandId =
   | `theme.${CuratedThemeId}`
   | "notifications.off"
   | "notifications.on"
-  | "inbox.newest"
   | "inbox.next"
   | "files.show"
   | "files.open"

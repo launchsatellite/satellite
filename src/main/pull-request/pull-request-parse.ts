@@ -215,12 +215,11 @@ export function parseView(stdout: string): {
     commits: commits.slice(0, pullRequestLimits.commits),
     moreCommits: restOf(commits.length, pullRequestLimits.commits),
     checks: checks.slice(0, pullRequestLimits.checks),
-    moreChecks: restOf(checks.length, pullRequestLimits.checks),
   };
   return { place, found, headOid, commitsCut };
 }
 
-export interface Candidate {
+interface Candidate {
   number: number;
   open: boolean;
   trusted: boolean;

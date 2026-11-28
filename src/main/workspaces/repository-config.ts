@@ -5,7 +5,7 @@ import { BridgeFailure } from "../bridge/registry.ts";
 import { isMissing } from "../platform/file-system.ts";
 import { AbandonedRun, resolveTool, runTool, type ToolRun } from "../platform/tools.ts";
 
-export type ConfigPair = readonly [key: string, value: string];
+type ConfigPair = readonly [key: string, value: string];
 export interface ConfigEntry {
   scope: string;
   key: string;
@@ -153,7 +153,7 @@ async function probeLazyFetch(): Promise<LazyFetch> {
   }
 }
 
-export async function lazyFetchSupport(): Promise<LazyFetch> {
+async function lazyFetchSupport(): Promise<LazyFetch> {
   const command = await resolveTool("git");
   if (command === undefined) return "honoured";
   const key = JSON.stringify(command);

@@ -12,7 +12,7 @@ export interface FolderSentences {
   archiving: string;
 }
 
-export const sessionSentences: FolderSentences = {
+const sessionSentences: FolderSentences = {
   gone: "That folder is gone, so Claude Code can't start there.",
   archiving: "Satellite is archiving that workspace, so Claude Code can't start there.",
 };

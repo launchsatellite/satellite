@@ -15,7 +15,7 @@ export interface StoredProject {
   path: string;
   workspaces: StoredWorkspace[];
 }
-export interface LoadedProjects {
+interface LoadedProjects {
   projects: StoredProject[];
   notice: string | null;
   writable: boolean;

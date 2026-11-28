@@ -21,7 +21,6 @@ function found(change: Partial<PullRequestFound> = {}): PullRequestFound {
     commits: [],
     moreCommits: 0,
     checks: [],
-    moreChecks: 0,
     detail: { kind: "read", openThreads: 0, moreThreads: 0 },
     ...change,
   };

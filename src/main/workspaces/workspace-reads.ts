@@ -247,7 +247,7 @@ function shownName(worktree: ListedWorktree, input: AdoptionInput): string | und
   return shownWorktreeName(basename(worktree.path));
 }
 
-export function stoppedHalfway(input: AdoptionInput): string[] {
+function stoppedHalfway(input: AdoptionInput): string[] {
   const { listed, blocked } = input;
   if (blocked || listed?.separator !== "\0") return [];
   return listed.worktrees

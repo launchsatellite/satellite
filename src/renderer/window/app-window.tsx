@@ -734,7 +734,6 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
       ),
     [allSessions, pullRequests.needing, projects],
   );
-  const newest = inbox[0]?.reasons[0];
   const needing = useMemo(
     () => inbox.map(({ workspace }) => `${workspace.projectId}/${workspace.workspace}`).join("\n"),
     [inbox],
@@ -1003,14 +1002,6 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
             available: nextNeed !== undefined,
             run: () => {
               if (nextNeed !== undefined) openFromInbox(nextNeed);
-            },
-          },
-          {
-            id: "inbox.newest",
-            title: "Go to the newest workspace that needs you",
-            available: newest !== undefined,
-            run: () => {
-              if (newest !== undefined) openFromInbox(newest);
             },
           },
           {
@@ -1352,7 +1343,6 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     openSession,
     closeSession,
     activateSession,
-    newest,
     nextNeed,
     openFromInbox,
     changesShown,
