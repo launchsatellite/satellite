@@ -8,7 +8,6 @@ Reviewing what an agent did is the user's main job. Changes shows the work of a 
 
 ## Scope
 
-- The Changes tab in the centre column, the second tab of a workspace after Files.
 - Two views. Uncommitted shows what differs from the last commit, including untracked files. Branch shows everything the workspace changed against its base branch.
 - A file list with Git letters and added and removed line counts, and the diff of the selected file beside it.
 - Diffs are read-only, side by side or inline, with syntax highlighting.
@@ -17,7 +16,7 @@ Reviewing what an agent did is the user's main job. Changes shows the work of a 
 - When the base branch has moved and files conflict, a banner says so and offers Send to Claude Code with a request to update from the base branch.
 - Selecting lines in a diff and pressing one key sends a reference to those lines into the Claude Code prompt.
 - Large and binary files show a sentence instead of a diff.
-- Changes sits in the rail with the list above the selected file's diff, drawn inline. Send lines keeps Cmd+L, and the conflict banner sits at the top of the list.
+- Changes is the first tab of the rail, the list above the selected file's diff, drawn inline. Send lines keeps Cmd+L, and the conflict banner sits at the top of the list.
 
 ## Decisions
 
