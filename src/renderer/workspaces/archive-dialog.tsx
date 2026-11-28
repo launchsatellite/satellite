@@ -236,7 +236,7 @@ export function ArchiveBlockers({ name, view }: { name: string; view: Inspected 
     <>
       {view.submodules !== "none" && (
         <Row pixel="needs-you" testId="archive-submodules">
-          {submodulesSentence(name, view.submodules)}
+          {visibleText(submodulesSentence(name, view.submodules))}
         </Row>
       )}
       {view.boundary.kind !== "clear" && (
@@ -246,8 +246,9 @@ export function ArchiveBlockers({ name, view }: { name: string; view: Inspected 
       )}
       {view.locked && (
         <Row pixel="needs-you" testId="archive-locked">
-          {name} is locked in git, so Satellite won&apos;t archive it. Run git worktree unlock on it
-          first.
+          {visibleText(
+            `${name} is locked in git, so Satellite won't archive it. Run git worktree unlock on it first.`,
+          )}
         </Row>
       )}
     </>

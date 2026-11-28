@@ -50,7 +50,11 @@ import { DropOverlay, useFolderDrop } from "../projects/drop-overlay.tsx";
 import { Sidebar } from "../projects/sidebar.tsx";
 import { linkSentence } from "../pull-request/pull-request-words.ts";
 import { ReadyView } from "../pull-request/ready-view.tsx";
-import { foundOf, usePullRequests } from "../pull-request/use-pull-requests.ts";
+import {
+  foundOf,
+  usePullRequests,
+  type PullRequestEntry,
+} from "../pull-request/use-pull-requests.ts";
 import { repeatedNames, shownParent, shownProject } from "../../shared/project-names.ts";
 import { curatedThemes } from "../../shared/themes/curated-themes.ts";
 import { visibleText } from "../../shared/visible-text.ts";
@@ -159,6 +163,10 @@ function archivedSentence(name: string, branch: string | null, leftover: string 
   return branch === null
     ? `Satellite archived ${name}.`
     : `Satellite archived ${name}. The branch ${branch} stays.`;
+}
+
+function mergedOn(entry: PullRequestEntry | undefined, workspace: WorkspaceView): boolean {
+  return foundOf(entry)?.state === "merged" && entry?.branch === workspace.branch;
 }
 
 function archivedMergedSentence(archived: readonly ArchivedWorkspace[], failed: number): string {
@@ -591,13 +599,16 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
         ? project.workspaces.flatMap((workspace) =>
             workspace.key !== "main" &&
             !workspace.outside &&
-            pullRequestFor({ projectId: project.id, workspace: workspace.key })?.state === "merged"
+            mergedOn(
+              pullRequests.of({ projectId: project.id, workspace: workspace.key }),
+              workspace,
+            )
               ? [{ project, workspace, repo: shownProject(project, repeated) }]
               : [],
           )
         : [],
     );
-  }, [projects, pullRequestFor]);
+  }, [projects, pullRequests]);
   const changes = useChanges(
     changesHere,
     filesShown ? "uncommitted" : changesView,

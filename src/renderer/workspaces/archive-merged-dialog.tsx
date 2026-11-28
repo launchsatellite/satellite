@@ -48,7 +48,12 @@ function keyOf({ project, workspace }: MergedWorkspace): string {
 }
 
 function keepsWork(view: Inspected): boolean {
-  return losesWork(view) || (view.commits.kind === "unpushed" && view.commits.count > 0);
+  const { commits } = view;
+  return (
+    losesWork(view) ||
+    commits.kind === "no-remote" ||
+    (commits.kind === "unpushed" && commits.count > 0)
+  );
 }
 
 function readyLook(view: Inspected, failure: string | null): Look {
@@ -88,6 +93,14 @@ function Body({
   const { look, project, workspace, repo } = entry;
   const name = workspaceLabel(project, workspace);
   const open = look.kind === "ready" && !blocked(look.view);
+  const failure =
+    look.kind === "unreadable"
+      ? look.failure === null
+        ? look.message
+        : `${look.failure} ${look.message}`
+      : look.kind === "ready"
+        ? look.failure
+        : null;
   return (
     <section data-testid={entry.testId} className="flex flex-col gap-1">
       <label className="flex min-h-8 items-center gap-[10px] text-[13px] font-semibold text-fg">
@@ -113,20 +126,26 @@ function Body({
       <div className="pl-[26px]">
         {look.kind === "checking" && (
           <p role="status" className="py-[6px] text-[13px] text-dim">
-            Checking {name}…
+            {visibleText(`Checking ${name}…`)}
           </p>
         )}
-        {look.kind === "unreadable" && (
+        {look.kind === "ready" && (
+          <>
+            <ArchiveLosses view={look.view} />
+            <ArchiveBlockers name={name} view={look.view} />
+          </>
+        )}
+        {(failure !== null || (look.kind === "ready" && blocked(look.view))) && (
           <div className="flex flex-col items-start gap-2 py-[6px]">
-            <p
-              role="alert"
-              data-testid={`${entry.testId}-failure`}
-              className="text-[13px] text-danger"
-            >
-              {visibleText(
-                look.failure === null ? look.message : `${look.failure} ${look.message}`,
-              )}
-            </p>
+            {failure !== null && (
+              <p
+                role="alert"
+                data-testid={`${entry.testId}-failure`}
+                className="text-[13px] text-danger"
+              >
+                {visibleText(failure)}
+              </p>
+            )}
             <Button
               variant="secondary"
               size="small"
@@ -137,21 +156,6 @@ function Body({
               Try again
             </Button>
           </div>
-        )}
-        {look.kind === "ready" && (
-          <>
-            <ArchiveLosses view={look.view} />
-            <ArchiveBlockers name={name} view={look.view} />
-            {look.failure !== null && (
-              <p
-                role="alert"
-                data-testid={`${entry.testId}-failure`}
-                className="py-[6px] text-[13px] text-danger"
-              >
-                {visibleText(look.failure)}
-              </p>
-            )}
-          </>
         )}
       </div>
     </section>
