@@ -23,7 +23,7 @@ export interface LaunchOptions {
   realClaude?: boolean;
   keep?: boolean;
 }
-export interface CloseResult {
+interface CloseResult {
   exitedOnItsOwn: boolean;
   leftover?: string;
 }
@@ -118,7 +118,7 @@ const lockFile = join(outputFolder, "run.lock");
 const pasteAlphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
 let lockHeld = false;
 
-export const outputDir = outputFolder;
+const outputDir = outputFolder;
 export const folderTarget = /^[a-z0-9-]+(?:\/[a-z0-9.-]+)*$/;
 
 async function stopForSignal(signal: NodeJS.Signals): Promise<void> {

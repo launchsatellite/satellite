@@ -84,7 +84,6 @@ describe("parseView", () => {
         },
         { name: "build", workflow: "ci", result: "passed", url: job, run: "1001", job: "2001" },
       ],
-      moreChecks: 0,
     });
     expect(pullRequestAnswer.safeParse({ ...answer?.found, detail: null }).success).toBe(true);
   });
@@ -177,7 +176,6 @@ describe("parseView", () => {
     }));
     const found = read(view({ checks, commits }))?.found;
     expect(found?.checks).toHaveLength(100);
-    expect(found?.moreChecks).toBe(30);
     expect(found?.counts).toEqual({ failed: 1, pending: 0, passed: 129, total: 130 });
     expect(found?.needs).toEqual(["checks"]);
     expect(found?.commits).toHaveLength(100);

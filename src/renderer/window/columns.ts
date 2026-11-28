@@ -8,7 +8,7 @@ interface Columns {
 export type RailShape = "open" | "folded" | "hidden";
 
 export const railFoldsBelow = 1100;
-export const foldedRailWidth = 44;
+const foldedRailWidth = 44;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));

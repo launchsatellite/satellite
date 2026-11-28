@@ -766,7 +766,7 @@ function leftSentence(context: CreationContext, kept: Kept): string {
   }
 }
 
-export function branchTakenSentence(name: string, project: string): string {
+function branchTakenSentence(name: string, project: string): string {
   return `A branch named ${name} already exists in ${project}. Pick another name.`;
 }
 

@@ -26,9 +26,9 @@ export interface Pace {
 }
 
 const defaultPace: Pace = { firstMs: 2000, maxMs: 30_000, factor: 4 };
-export const unfocusedMaxMs = 120_000;
-export const watchedMaxMs = 120_000;
-export const watchedUnfocusedMaxMs = 300_000;
+const unfocusedMaxMs = 120_000;
+const watchedMaxMs = 120_000;
+const watchedUnfocusedMaxMs = 300_000;
 
 export function pollDelay(elapsedMs: number, steps: number, pace: Pace = defaultPace): number {
   const backoff = pace.firstMs * 2 ** steps;

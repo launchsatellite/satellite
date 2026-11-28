@@ -37,6 +37,7 @@ const rowMarks: Record<RowLook, string> = {
   signal: "text-sigfg",
   blocks: "text-dim",
   open: "text-dim",
+  reading: "size-[14px]",
 };
 
 function isHttps(address: string): boolean {
@@ -100,7 +101,7 @@ function Row({
     >
       <div className="flex min-h-8 items-center gap-[10px] rounded-[6px] px-[6px] py-[6px]">
         <span className={`flex-none ${rowMarks[look]}`}>
-          <Icon name={look === "clear" ? "check" : "close"} />
+          {look !== "reading" && <Icon name={look === "clear" ? "check" : "close"} />}
         </span>
         <span className="min-w-0 flex-1">
           <span

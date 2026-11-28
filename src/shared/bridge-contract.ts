@@ -102,25 +102,25 @@ export const interfaceLimits = {
 };
 
 export const themeChoice = z.enum(["system", "light", "dark", ...curatedThemeIds]);
-export const titleBarFrame = z.enum(["inset", "overlay", "native"]);
-export const windowFrame = z.strictObject({ frame: titleBarFrame, fullScreen: z.boolean() });
-export const sessionStatus = z.enum(["idle", "working", "needs-you", "done", "stopped"]);
-export const sessionEnding = z.enum(["ended", "unexpected", "resume-failed"]);
+const titleBarFrame = z.enum(["inset", "overlay", "native"]);
+const windowFrame = z.strictObject({ frame: titleBarFrame, fullScreen: z.boolean() });
+const sessionStatus = z.enum(["idle", "working", "needs-you", "done", "stopped"]);
+const sessionEnding = z.enum(["ended", "unexpected", "resume-failed"]);
 export const workspaceKey = z.union([z.literal("main"), z.uuid()]);
 export const changeLetter = z.enum(["A", "M", "D", "R", "C", "T", "U"]);
-export const workspaceRef = z.strictObject({ projectId: z.uuid(), workspace: workspaceKey });
+const workspaceRef = z.strictObject({ projectId: z.uuid(), workspace: workspaceKey });
 export const workspaceName = z
   .string()
   .min(1)
   .max(workspaceNameLimit)
   .refine((name) => workspaceNameProblem(name) === null);
-export const refName = z.string().min(6).max(300).refine(isStartRef);
+const refName = z.string().min(6).max(300).refine(isStartRef);
 const count = z.int().min(0).max(1_000_000);
-export const changesView = z.enum(["branch", "uncommitted"]);
+const changesView = z.enum(["branch", "uncommitted"]);
 const changePath = z.string().min(1).max(changesLimits.pathChars);
 const shortOid = z.string().regex(/^[0-9a-f]{7}$/);
 const sideText = z.string().max(changesLimits.sideBytes);
-export const changedFile = z.strictObject({
+const changedFile = z.strictObject({
   path: changePath,
   from: changePath.nullable(),
   letter: changeLetter,
@@ -133,12 +133,12 @@ export const changedFile = z.strictObject({
 const filePath = z.string().min(1).max(changesLimits.pathChars);
 const folderPath = z.string().max(changesLimits.pathChars);
 const fileStamp = z.string().min(1).max(changesLimits.stampChars);
-export const fileEntry = z.strictObject({
+const fileEntry = z.strictObject({
   name: z.string().min(1).max(filesLimits.nameChars),
   kind: z.enum(["file", "folder", "repository", "link"]),
   ignored: z.boolean(),
 });
-export const folderListing = z.discriminatedUnion("state", [
+const folderListing = z.discriminatedUnion("state", [
   z.strictObject({
     state: z.literal("listed"),
     entries: z.array(fileEntry).max(filesLimits.folderEntries),
@@ -146,8 +146,8 @@ export const folderListing = z.discriminatedUnion("state", [
   }),
   z.strictObject({ state: z.enum(["missing", "unreadable", "too-many", "hung", "failed"]) }),
 ]);
-export const imageType = z.enum(["image/png", "image/jpeg", "image/gif", "image/webp"]);
-export const fileTabs = z
+const imageType = z.enum(["image/png", "image/jpeg", "image/gif", "image/webp"]);
+const fileTabs = z
   .strictObject({
     projectId: z.uuid(),
     workspace: workspaceKey,
@@ -178,7 +178,7 @@ export const interfaceState = z.strictObject({
         tabs.length,
     ),
 });
-export const workspaceView = z.strictObject({
+const workspaceView = z.strictObject({
   key: workspaceKey,
   name: workspaceName.nullable(),
   branch: z.string().min(1).max(255).nullable(),
@@ -187,7 +187,7 @@ export const workspaceView = z.strictObject({
   changed: count.nullable(),
   outside: z.boolean(),
 });
-export const projectView = z.strictObject({
+const projectView = z.strictObject({
   id: z.uuid(),
   name: z.string().min(1).max(255),
   parent: z.string().max(255),
@@ -198,7 +198,7 @@ export const projectView = z.strictObject({
     .min(1)
     .max(bridgeLimits.workspacesPerProject + bridgeLimits.outsideWorktreesPerProject + 1),
 });
-export const startView = z.discriminatedUnion("kind", [
+const startView = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("remote"),
     remote: z.string().min(1).max(100),
@@ -207,13 +207,13 @@ export const startView = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("local"), branch: z.string().min(1).max(255).nullable() }),
   z.strictObject({ kind: z.literal("empty") }),
 ]);
-export const startChoice = z.discriminatedUnion("kind", [
+const startChoice = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("default") }),
   z.strictObject({ kind: z.literal("ref"), ref: refName }),
 ]);
-export const creationStep = z.enum(["start", "branch", "worktree", "files", "save"]);
+const creationStep = z.enum(["start", "branch", "worktree", "files", "save"]);
 const subjects = z.array(z.string().max(200)).max(5);
-export const lossView = z.discriminatedUnion("kind", [
+const lossView = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("unpushed"), count, subjects }),
   z.strictObject({ kind: z.literal("lost"), count, subjects }),
   z.strictObject({ kind: z.literal("no-remote") }),
@@ -255,16 +255,9 @@ const pullRequestAddress = z
 const shortName = z.string().max(pullRequestLimits.nameChars);
 const digits = z.string().regex(/^[0-9]{1,20}$/);
 export const reviewId = /^PRR_[A-Za-z0-9_-]{1,96}$/;
-export const checkResult = z.enum([
-  "failed",
-  "pending",
-  "passed",
-  "skipped",
-  "cancelled",
-  "unknown",
-]);
-export const pullRequestNeed = z.enum(["checks", "review", "conflicts"]);
-export const pullRequestTrouble = z.enum([
+const checkResult = z.enum(["failed", "pending", "passed", "skipped", "cancelled", "unknown"]);
+const pullRequestNeed = z.enum(["checks", "review", "conflicts"]);
+const pullRequestTrouble = z.enum([
   "signed-out",
   "gh-missing",
   "gh-old",
@@ -324,7 +317,6 @@ export const pullRequestAnswer = z.discriminatedUnion("kind", [
       .max(pullRequestLimits.commits),
     moreCommits: count,
     checks: z.array(pullRequestCheck).max(pullRequestLimits.checks),
-    moreChecks: count,
     detail: pullRequestDetail.nullable(),
   }),
   z.strictObject({ kind: z.literal("absent"), reason: z.enum(["none", "not-pushed", "target"]) }),
@@ -338,14 +330,14 @@ export type PullRequestDetail = z.output<typeof pullRequestDetail>;
 export type PullRequestReviewer = z.output<typeof pullRequestReviewer>;
 export type PullRequestAnswer = z.output<typeof pullRequestAnswer>;
 export type PullRequestFound = Extract<PullRequestAnswer, { kind: "found" }>;
-export const installFix = z.strictObject({
+const installFix = z.strictObject({
   kind: z.enum(["command", "address"]),
   text: z.string().min(1).max(200),
 });
 const toolMissing = z.strictObject({ state: z.literal("missing"), fix: installFix });
 const toolBroken = z.strictObject({ state: z.literal("broken") });
-export const toolState = z.discriminatedUnion("state", [toolReady, toolMissing, toolBroken]);
-export const ghState = z.discriminatedUnion("state", [
+const toolState = z.discriminatedUnion("state", [toolReady, toolMissing, toolBroken]);
+const ghState = z.discriminatedUnion("state", [
   toolReady.extend({
     account: z.string().regex(ghLogin).nullable(),
     host: z.string().regex(ghHost).nullable(),
@@ -355,13 +347,13 @@ export const ghState = z.discriminatedUnion("state", [
   z.strictObject({ state: z.literal("signed-out"), reason: z.enum(["none", "failed"]) }),
   z.strictObject({ state: z.literal("token-refused"), variable: ghTokenVariable }),
 ]);
-export const claudeState = z.discriminatedUnion("state", [
+const claudeState = z.discriminatedUnion("state", [
   toolReady,
   toolMissing,
   toolBroken,
   toolReady.extend({ state: z.literal("too-old"), minimum: z.string().min(1).max(20) }),
 ]);
-export const toolCheck = z.strictObject({ git: toolState, gh: ghState, claude: claudeState });
+const toolCheck = z.strictObject({ git: toolState, gh: ghState, claude: claudeState });
 export const defaultInterfaceState: InterfaceState = {
   selected: null,
   columns: { sidebar: interfaceLimits.sidebar.initial, rail: interfaceLimits.rail.initial },

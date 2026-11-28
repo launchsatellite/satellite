@@ -12,7 +12,7 @@ interface WatchedProject {
   workspaces: readonly { path: string }[];
 }
 
-export const ignoredInRoot = [".git/objects", ".git/lfs", "node_modules"];
+const ignoredInRoot = [".git/objects", ".git/lfs", "node_modules"];
 
 const ignoreLimit = 200;
 const patternLike = /[*?[\]{}()!+@]/;

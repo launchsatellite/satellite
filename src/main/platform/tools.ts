@@ -36,7 +36,7 @@ export class ToolStopped extends Error {
   }
 }
 
-export const toolOverrideVariables: Readonly<Partial<Record<Tool, string>>> = {
+const toolOverrideVariables: Readonly<Partial<Record<Tool, string>>> = {
   git: "SATELLITE_GIT",
   gh: "SATELLITE_GH",
   claude: "SATELLITE_CLAUDE",

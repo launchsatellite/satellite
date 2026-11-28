@@ -1,7 +1,7 @@
 import type { PixelState } from "../ui/status-pixel.tsx";
 
 export type GuideStep = 1 | 2 | 3 | 4;
-export type GuideSide = "right" | "left" | "below";
+export type GuideSide = "right" | "left";
 export interface GuideFacts {
   workspaces: number;
   sessions: number;
@@ -19,7 +19,7 @@ export const guideSteps: Record<GuideStep, GuideStepDetail> = {
     anchor: "workspace",
     side: "right",
     title: "make a workspace",
-    text: "A workspace is a git worktree and a branch made in one step, so agents work side by side and never in each other's files.",
+    text: "A workspace is a git worktree and a branch made in one step with Claude Code started in it, so agents work side by side and never in each other's files.",
   },
   2: {
     anchor: "session",
@@ -31,7 +31,7 @@ export const guideSteps: Record<GuideStep, GuideStepDetail> = {
     anchor: "views",
     side: "left",
     title: "read what it did",
-    text: "Changes, Files and Pull request show the work in this workspace, read only, because your agent does the writing.",
+    text: "Changes, Files and Ready show the work in this workspace, read only, because your agent does the writing.",
   },
   4: {
     anchor: "inbox",

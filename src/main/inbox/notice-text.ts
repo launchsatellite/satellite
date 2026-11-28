@@ -11,7 +11,7 @@ export interface NoticeText {
   body: string;
 }
 
-export const noticeParentLimit = 16;
+const noticeParentLimit = 16;
 
 export function noticeText(
   subjects: readonly [NoticeSubject, ...NoticeSubject[]],
