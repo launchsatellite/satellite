@@ -46,7 +46,7 @@ import { portLinkSentence } from "../processes/process-words.ts";
 import { useProcesses } from "../processes/use-processes.ts";
 import { Palette, type PaletteMode, type SwitcherItem } from "../palette/palette.tsx";
 import { focusColumn } from "./focus-column.ts";
-import { DropOverlay, useFolderDrop } from "../projects/drop-overlay.tsx";
+import { folderDropLabel, useFolderDrop } from "../projects/folder-drop.ts";
 import { Sidebar } from "../projects/sidebar.tsx";
 import { linkSentence } from "../pull-request/pull-request-words.ts";
 import { ReadyView } from "../pull-request/ready-view.tsx";
@@ -70,6 +70,7 @@ import { SessionsPane } from "../sessions/sessions-pane.tsx";
 import { tabLimit, tabLimitSentence, turnEnded, useSessions } from "../sessions/use-sessions.ts";
 import { SettingsPage } from "../settings/settings-page.tsx";
 import { ToolCheckCard } from "../setup/tool-check.tsx";
+import { DropTarget } from "../ui/file-drop.tsx";
 import { showTheme } from "../ui/shown-theme.ts";
 import { Toast, type Notify } from "../ui/toast.tsx";
 import { afterDismiss, withToast, type QueuedToast } from "./toast-queue.ts";
@@ -433,15 +434,13 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     },
     [select],
   );
-  const acceptsDrop = useCallback(
-    (target: EventTarget | null) =>
-      target instanceof Node &&
-      [sidebarRef, centreRef].some((column) => column.current?.contains(target) === true) &&
-      (target instanceof Element ? target : target.parentElement)?.closest(
-        "[id^='session-panel-']",
-      ) == null,
-    [],
-  );
+  const folderZone = useCallback((target: Node) => {
+    if (sidebarRef.current?.contains(target) === true) return "sidebar";
+    const centreColumn = centreRef.current;
+    if (centreColumn?.contains(target) !== true) return null;
+    const panels = [...centreColumn.querySelectorAll("[id^='session-panel-']")];
+    return panels.some((panel) => panel.checkVisibility()) ? null : "centre";
+  }, []);
   const dropFolder = useCallback(
     (path: string) => {
       dismissToast();
@@ -450,7 +449,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     },
     [dismissToast, showSidebar, drop, open],
   );
-  const dragging = useFolderDrop({ accepts: acceptsDrop, onFolder: dropFolder, notify });
+  const folderOver = useFolderDrop({ zoneOf: folderZone, onFolder: dropFolder, notify });
   const openRepo = useCallback(
     (projectId: string) => {
       setRailUnfolded(false);
@@ -1709,6 +1708,9 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
               onCommit={setColumn("sidebar", true)}
               testId="divider-sidebar"
             />
+            {folderOver === "sidebar" && (
+              <DropTarget label={folderDropLabel} testId="drop-folder" />
+            )}
           </section>
           <main
             ref={centreRef}
@@ -1771,6 +1773,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
                   onClose={closeProcesses}
                 />
               )}
+            {folderOver === "centre" && <DropTarget label={folderDropLabel} testId="drop-folder" />}
           </main>
           <section
             data-testid="column-rail"
@@ -1804,7 +1807,6 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
             )}
           </section>
         </div>
-        {dragging && <DropOverlay />}
         {palette !== null && (
           <Palette
             mode={palette}
