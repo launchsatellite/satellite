@@ -23,6 +23,7 @@ export interface LaunchOptions {
   realClaude?: boolean;
   keep?: boolean;
 }
+export type DragStep = "over" | "drop";
 interface CloseResult {
   exitedOnItsOwn: boolean;
   leftover?: string;
@@ -37,6 +38,7 @@ export interface AppSession {
   folder(name: string): string;
   answerFolderDialog(path: string | undefined): Promise<void>;
   dropFolder(path: string): Promise<void>;
+  drag(step: DragStep, testId: string): Promise<void>;
   selectDiffLines(side: "original" | "modified", start: number, end: number): Promise<void>;
   selectFileLines(start: number, end: number): Promise<void>;
   openedLinks(): Promise<string[]>;
@@ -475,7 +477,12 @@ async function stopApp(running: RunningApp): Promise<boolean> {
   return exitedOnItsOwn;
 }
 
-async function dropOn(page: Page, testId: string, files: string[]): Promise<void> {
+const dragEvents = {
+  over: ["dragEnter", "dragOver"],
+  drop: ["dragEnter", "dragOver", "drop"],
+} as const;
+
+async function dragOn(page: Page, step: DragStep, testId: string, files: string[]): Promise<void> {
   const box = await page.getByTestId(testId).boundingBox();
   if (box === null) throw new Error(`${testId} is not on screen to drop on`);
   const x = Math.round(box.x + box.width / 2);
@@ -483,7 +490,7 @@ async function dropOn(page: Page, testId: string, files: string[]): Promise<void
   const data = { items: [], files, dragOperationsMask: 1 };
   const protocol = await page.context().newCDPSession(page);
   try {
-    for (const type of ["dragEnter", "dragOver", "drop"] as const) {
+    for (const type of dragEvents[step]) {
       await protocol.send("Input.dispatchDragEvent", { type, x, y, data });
     }
   } finally {
@@ -674,7 +681,8 @@ export async function launchApp(options: LaunchOptions): Promise<AppSession> {
       return join(temp, "folders", ...segments);
     },
     answerFolderDialog: (path) => writeFile(dialog, path ?? ""),
-    dropFolder: (path) => dropOn(page, "column-centre", [path]),
+    dropFolder: (path) => dragOn(page, "drop", "column-centre", [path]),
+    drag: (step, testId) => dragOn(page, step, testId, [join(repo, "README.md")]),
     async selectDiffLines(side, start, end) {
       const number = (line: number) =>
         page

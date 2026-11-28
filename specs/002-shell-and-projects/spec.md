@@ -9,7 +9,7 @@ Work is spread over several repositories, each in its own editor window. Satelli
 ## Scope
 
 - The three columns from `SATELLITE.md`, with the left and right columns resizable within limits and remembered.
-- Add a project by choosing a folder or dropping one on the window. The folder must be a git repository. Satellite records its path and writes nothing into it.
+- Add a project by choosing a folder or dropping one on the sidebar, or on the centre while no session shows there. The column that takes it lights up with Drop a folder to add it as a repo. The folder must be a git repository. Satellite records its path and writes nothing into it.
 - Projects are called Repos in every word the interface shows, the sidebar group, Add a repo, Remove this repo, the first-run sentence, dialogs, notifications and accessible names. Code names and test ids stay.
 - The sidebar opens with Satellite's lockup at 17px, the Twin mark beside the wordmark, then New workspace as the primary button, one row that opens the command menu, Needs you, then every repo by name with its main workspace, which is the repo's own folder on its current branch, and Agents and Settings in its footer. Labels are sentence case.
 - A repo's chevron folds its workspaces for the rest of the run, and its name opens the repo view from [015 Layout](../015-layout/spec.md). A folded repo shows its most urgent pixel, needs you, then nothing blocks, working and done, and how many of its workspaces have a session.
@@ -30,6 +30,7 @@ Work is spread over several repositories, each in its own editor window. Satelli
 | Chosen | Rejected | Why |
 | --- | --- | --- |
 | Adding an existing folder as the one way in | Clone and create forms | Each is one line in any terminal and happens once per repository. |
+| The centre takes a folder only while no session shows | The header and the gaps around a session taking one | A drop that just misses a session would add a repo instead of reaching the prompt. |
 | Plain JSON files in `~/.satellite`, validated on read | A database | Readable, small and enough for a list of paths and a few preferences. |
 | A repo's row shows its name alone | A generated pixel avatar beside it | The avatar told projects apart by noise, and the name already does. |
 | Removing always asks first | Asking only while something runs | One click on a row's small button should never forget a project by surprise. |
