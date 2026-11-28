@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { setTimeout as delay } from "node:timers/promises";
 import type { AppSession } from "../driver.ts";
 import type { Journey } from "../journeys.ts";
 import { terminalText } from "../terminal-screen.ts";
@@ -14,6 +15,7 @@ import {
 } from "./conditions.ts";
 
 const workspaces = ["alpha", "beta", "gamma", "delta"];
+const settleMs = 1_000;
 const modifier = process.platform === "darwin" ? "Meta" : "Control+Shift";
 
 async function shownTiles(session: AppSession): Promise<string[]> {
@@ -124,6 +126,9 @@ async function run(session: AppSession): Promise<void> {
   await page.keyboard.press("Escape");
   await terminalShows(session, "Interrupted.", "after Escape in a tile");
   await stateIs(session, "tile-alpha", "idle", "once Escape stopped the turn in a tile");
+  await delay(settleMs);
+  const input = await standInInput(session, before);
+  assert.equal(input.split("one").length - 1, 1, "the prompt reached more than one tile");
   assert.deepEqual(
     await echoedIn(session, "> one"),
     ["tile-alpha"],
