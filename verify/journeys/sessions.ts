@@ -241,7 +241,8 @@ async function firstPrompt(session: AppSession): Promise<number> {
   );
   await stateIs(session, pixel("alpha"), "working", "after the approval");
   await page.keyboard.press("Enter");
-  await stateIs(session, pixel("alpha"), "done", "after the turn ended");
+  await stateIs(session, "session-tab-1", "done", "after the turn ended");
+  await stateIs(session, pixel("alpha"), "idle", "after the turn ended on screen");
   return pid;
 }
 
@@ -251,7 +252,7 @@ async function secondWorkspace(session: AppSession, alphaPid: number): Promise<n
   const pid = await startClaude(session, 2);
   await promptWith(session, "two", "in beta's first prompt");
   await stateIs(session, pixel("beta"), "working", "after beta's prompt");
-  await stateIs(session, pixel("alpha"), "done", "while beta worked");
+  await stateIs(session, pixel("alpha"), "idle", "while beta worked, its turn seen");
   assert.ok(!processGone(alphaPid), "alpha's stand-in ended when beta started");
   assert.ok(!processGone(pid), "beta's stand-in is gone");
   return pid;

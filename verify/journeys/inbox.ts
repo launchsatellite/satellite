@@ -28,6 +28,7 @@ const alphaNotice: Shown = {
   body: "Claude Code is waiting for you in repo.",
 };
 const closed: Shown = { kind: "close" };
+const alphaPixel = "workspace-repo-alpha-status";
 const nextNeedKeys = process.platform === "darwin" ? "Meta+J" : "Control+Shift+J";
 const cleared: RecordedNotice = { kind: "badge", count: 0 };
 
@@ -192,9 +193,22 @@ async function openAndAnswer(session: AppSession): Promise<void> {
   await terminalFocused(session);
   await session.page.keyboard.press("y");
   await terminalShows(session, "Allowed.", "after allowing in alpha");
+  await select(session, "beta");
   await gone(session, "inbox-repo-alpha", "after alpha was answered");
   await textIs(session, "inbox-count", "0", "after alpha was answered");
   await recorded(session, [alphaNotice, closed], "after alpha was answered,");
+}
+
+async function doneUntilSeen(session: AppSession): Promise<void> {
+  await stateIs(session, alphaPixel, "done", "after alpha finished while beta was shown");
+  await textIs(session, "inbox-count", "0", "with alpha done");
+  await session.page.getByTestId("open-agents").click();
+  await textHolds(session, "agent-repo-alpha-1", "alpha\nrepo · Session 1\nDone");
+  await stateIs(session, alphaPixel, "done", "with Agents covering the centre");
+  await session.page.keyboard.press("Enter");
+  await attributeIs(session, "workspace-repo-alpha", "aria-current", "after opening alpha done");
+  await stateIs(session, alphaPixel, "idle", "once alpha was opened");
+  await terminalFocused(session);
 }
 
 async function keptAfterRestart(session: AppSession): Promise<void> {
@@ -240,6 +254,7 @@ export const inboxJourney: Journey = {
     await openFromAgents(session);
     await goToWhatNeedsYou(session);
     await openAndAnswer(session);
+    await doneUntilSeen(session);
     await keptAfterRestart(session);
   },
 };
