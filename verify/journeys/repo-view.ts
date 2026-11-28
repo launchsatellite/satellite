@@ -71,6 +71,26 @@ async function receivedOnce(session: AppSession, from: number, text: string): Pr
   );
 }
 
+async function echoedIn(session: AppSession, text: string): Promise<string[]> {
+  return session.page.evaluate((wanted) => {
+    interface Line {
+      translateToString: () => string;
+    }
+    interface Host extends HTMLElement {
+      terminal?: {
+        buffer: { active: { length: number; getLine: (row: number) => Line | undefined } };
+      };
+    }
+    return [...document.querySelectorAll<HTMLElement>("[data-testid^='tile-']")].flatMap((tile) => {
+      const buffer = tile.querySelector<Host>("[data-renderer]")?.terminal?.buffer.active;
+      if (buffer === undefined) return [];
+      const rows = Array.from({ length: buffer.length }, (_, row) => buffer.getLine(row));
+      const holds = rows.some((line) => line?.translateToString().includes(wanted) === true);
+      return holds ? [tile.getAttribute("data-testid") ?? ""] : [];
+    });
+  }, text);
+}
+
 async function run(session: AppSession): Promise<void> {
   const { page } = session;
   for (const [index, name] of workspaces.entries()) {
@@ -96,6 +116,11 @@ async function run(session: AppSession): Promise<void> {
   await page.keyboard.press("Enter");
   await receivedOnce(session, before, "one");
   await stateIs(session, "tile-alpha", "working", "after a prompt in a tile");
+  assert.deepEqual(
+    await echoedIn(session, "> one"),
+    ["tile-alpha"],
+    "the prompt showed in another tile than alpha",
+  );
   await page.keyboard.press("Escape");
   await terminalShows(session, "Interrupted.", "after Escape in a tile");
   await stateIs(session, "tile-alpha", "idle", "once Escape stopped the turn in a tile");

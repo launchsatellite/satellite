@@ -240,6 +240,10 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     tiles.find((tile) => sameRef(state.selected, tile.ref)) ??
     (repoProject === undefined ? undefined : tiles[0]);
   const selection = repoProject === undefined ? state.selected : (tileHere?.ref ?? null);
+  useEffect(() => {
+    if (tileHere === undefined || sameRef(state.selected, tileHere.ref)) return;
+    update((current) => ({ ...current, selected: tileHere.ref }), true);
+  }, [tileHere, state.selected, update]);
   const selectedId = selection?.projectId;
   const selectedKey = selection?.workspace;
   useEffect(() => {
@@ -418,9 +422,10 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     removableAt === -1 || projects?.[removableAt + 1] === undefined
       ? undefined
       : (projects[removableAt + 2]?.id ?? null);
+  const workspaceHome = selectedProject ?? repoProject;
   const newWorkspaceIn = (
-    selectedProject?.missing === null
-      ? selectedProject
+    workspaceHome?.missing === null
+      ? workspaceHome
       : projects?.find((project) => project.missing === null)
   )?.id;
   const archivable =
@@ -574,12 +579,11 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   }
   const openFile = useCallback(
     (path: string) => {
-      if (tileHere !== undefined) choose(tileHere.ref);
       setRepoView(null);
       openFileTab(path);
       setFileFrontIn(hereText);
     },
-    [tileHere, choose, openFileTab, hereText],
+    [openFileTab, hereText],
   );
   const showSessions = useCallback(() => {
     setFileFrontIn(null);

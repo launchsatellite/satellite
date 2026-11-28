@@ -76,6 +76,7 @@ export function TerminalView({
 }: TerminalViewProps) {
   const { projectId, workspace: key } = workspace;
   const host = useRef<HTMLDivElement>(null);
+  const pane = useRef<HTMLDivElement>(null);
   const show = useRef<() => void>(undefined);
   const hide = useRef<() => void>(undefined);
   const prompt = useRef<PromptTarget>(undefined);
@@ -258,6 +259,7 @@ export function TerminalView({
     sight.observe(element);
     show.current = () => {
       if (!noticedNow.current) terminal.focus();
+      else if (pane.current?.contains(document.activeElement) === false) pane.current.focus();
     };
     hide.current = () => {
       gpu.release();
@@ -321,8 +323,10 @@ export function TerminalView({
 
   return (
     <div
+      ref={pane}
+      tabIndex={-1}
       data-testid={shown ? (focused ? "terminal" : "terminal-tile") : undefined}
-      className="flex min-h-0 flex-1 flex-col bg-bg p-2"
+      className="flex min-h-0 flex-1 flex-col bg-bg p-2 focus:outline-none"
     >
       <div ref={host} className="min-h-0 flex-1" />
       {shown && (
