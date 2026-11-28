@@ -63,7 +63,7 @@ import { AgentsPage } from "../sessions/agents-page.tsx";
 import { focusSession } from "../sessions/focus-session.ts";
 import { LinkDialog } from "../sessions/link-dialog.tsx";
 import { SessionsPane } from "../sessions/sessions-pane.tsx";
-import { tabLimitSentence, useSessions } from "../sessions/use-sessions.ts";
+import { tabLimit, tabLimitSentence, useSessions } from "../sessions/use-sessions.ts";
 import { SettingsPage } from "../settings/settings-page.tsx";
 import { ToolCheckCard } from "../setup/tool-check.tsx";
 import { showTheme } from "../ui/shown-theme.ts";
@@ -102,7 +102,6 @@ const keepPage = new Set<string>([
   "settings.show",
   "workspace.new",
   "project.add",
-  "tools.check",
   "focus.sidebar",
   "sidebar.toggle",
   "rail.toggle",
@@ -676,11 +675,16 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     [allSessions, pullRequests.needing, projects],
   );
   const newest = inbox[0]?.reasons[0];
-  const needing = inbox.length;
-  const seenNeeding = useRef(needing);
+  const needing = useMemo(
+    () => inbox.map(({ workspace }) => `${workspace.projectId}/${workspace.workspace}`).join("\n"),
+    [inbox],
+  );
+  const seenNeeding = useRef(new Set(needing.split("\n")));
   useEffect(() => {
-    if (settingsShown && needing > seenNeeding.current) notify(needsYouBehind, "info");
-    seenNeeding.current = needing;
+    const now = needing.split("\n");
+    if (settingsShown && now.some((place) => place !== "" && !seenNeeding.current.has(place)))
+      notify(needsYouBehind, "info");
+    seenNeeding.current = new Set(now);
   }, [needing, settingsShown, notify]);
   const nextNeed = nextInboxTarget(inbox, state.selected);
   const readyNeedsYou =
@@ -753,11 +757,15 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
       }),
     [],
   );
-  const newWorkspace = useCallback((projectId: string) => {
-    setPalette(null);
-    setProcessesOpen(false);
-    setPage({ kind: "new-workspace", projectId });
-  }, []);
+  const newWorkspace = useCallback(
+    (projectId: string) => {
+      if (creating) return;
+      setPalette(null);
+      setProcessesOpen(false);
+      setPage({ kind: "new-workspace", projectId });
+    },
+    [creating],
+  );
   const created = (project: ProjectView, workspace: WorkspaceView, request: string | undefined) => {
     const ref = { projectId: project.id, workspace: workspace.key };
     upsertWorkspace(project.id, workspace);
@@ -1531,6 +1539,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
                 first={page.projectId}
                 onBack={closePage}
                 onCreated={created}
+                full={allSessions.length >= tabLimit ? tabLimitSentence : null}
                 frame={frameLook}
                 edges={centreEdges}
               />

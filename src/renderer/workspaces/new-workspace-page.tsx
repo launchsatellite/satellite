@@ -37,6 +37,7 @@ interface NewWorkspacePageProps {
   onBack: () => void;
   onBusy: (busy: boolean) => void;
   onCreated: (project: ProjectView, workspace: WorkspaceView, request: string | undefined) => void;
+  full: string | null;
   frame: Frame;
   edges: { left: number; right: number };
 }
@@ -160,6 +161,7 @@ export function NewWorkspacePage({
   onBack,
   onBusy,
   onCreated,
+  full,
   frame,
   edges,
 }: NewWorkspacePageProps) {
@@ -177,7 +179,7 @@ export function NewWorkspacePage({
   const [start, setStart] = useState(defaultStart);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [steps, setSteps] = useState<Steps>(pendingSteps);
-  const project = projects.find((listed) => listed.id === projectId) ?? projects[0];
+  const project = projects.find((listed) => listed.id === projectId);
   const projectName = visibleText(project?.name ?? "");
   const platform = keyboardPlatform();
 
@@ -216,7 +218,11 @@ export function NewWorkspacePage({
   const wordy = trimmed === "" || firstMessage.safeParse(trimmed).success;
   const problem = workspaceNameProblem(name);
   const canCreate =
-    phase.kind === "form" && problem === null && wordy && phase.prepared.start.kind !== "empty";
+    phase.kind === "form" &&
+    problem === null &&
+    wordy &&
+    full === null &&
+    phase.prepared.start.kind !== "empty";
 
   const create = () => {
     if (!canCreate || submitting.current || project === undefined) return;
@@ -449,10 +455,11 @@ export function NewWorkspacePage({
         id={problemId}
         data-testid="workspace-name-problem"
         role={refusal === null ? undefined : "alert"}
-        className={`text-[12px] ${shownProblem === null && wordy ? "text-dim" : "text-danger"}`}
+        className={`text-[12px] ${shownProblem === null && wordy && full === null ? "text-dim" : "text-danger"}`}
       >
         {visibleText(
           shownProblem ??
+            full ??
             (wordy
               ? `The branch takes the name too. Claude Code starts in it${trimmed === "" ? "" : " with your words as its first message"}.`
               : oneWord),

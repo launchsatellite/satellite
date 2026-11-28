@@ -27,6 +27,7 @@ export interface AgentItem {
   state: string;
   pullRequest: number | null;
   since: number;
+  order: number;
   testKey: string;
 }
 
@@ -56,13 +57,14 @@ function placed(
   tab: SessionTab,
   found: PullRequestFound | null,
   needing: PullRequestNeeding | undefined,
-): Pick<AgentItem, "group" | "state" | "pixel" | "since"> {
+): Pick<AgentItem, "group" | "state" | "pixel" | "since" | "order"> {
   if (tab.status !== "needs-you" && needing !== undefined) {
     return {
       group: "needs-you",
       state: "The pull request needs you",
       pixel: "needs-you",
-      since: needing.since,
+      since: needing.at,
+      order: needing.since,
     };
   }
   const clear = found?.state === "open" && readyCard(found).look === "clear";
@@ -72,13 +74,15 @@ function placed(
       state: "Nothing blocks the merge",
       pixel: "ready",
       since: tab.since,
+      order: tab.since,
     };
   }
   return {
     group: groupOf[tab.status],
     state: words[tab.status],
     pixel: pixelOf(tab.status),
-    since: tab.status === "needs-you" ? (tab.needsSince ?? tab.since) : tab.since,
+    since: tab.since,
+    order: tab.status === "needs-you" ? (tab.needsSince ?? tab.since) : tab.since,
   };
 }
 
@@ -123,7 +127,7 @@ export function agentList(
     .sort(
       (a, b) =>
         order.indexOf(a.item.group) - order.indexOf(b.item.group) ||
-        (a.item.group === "needs-you" ? a.item.since - b.item.since : 0) ||
+        (a.item.group === "needs-you" ? a.item.order - b.item.order : 0) ||
         a.place - b.place,
     )
     .map(({ item }) => item);

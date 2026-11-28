@@ -22,6 +22,7 @@ export interface PullRequestNeeding {
   workspace: WorkspaceRef;
   needs: readonly PullRequestNeed[];
   since: number;
+  at: number;
 }
 export type InboxReason = SessionReason | PullRequestReason;
 export type InboxTarget =

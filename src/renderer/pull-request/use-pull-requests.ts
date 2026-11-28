@@ -109,7 +109,13 @@ export function usePullRequests({
           const next = new Map<string, PullRequestNeeding>();
           for (const { workspace, needs } of needing) {
             const place = placeOf(workspace);
-            next.set(place, { workspace, needs, since: current.get(place)?.since ?? nextNeed() });
+            const before = current.get(place);
+            next.set(place, {
+              workspace,
+              needs,
+              since: before?.since ?? nextNeed(),
+              at: before?.at ?? Date.now(),
+            });
           }
           return next;
         });

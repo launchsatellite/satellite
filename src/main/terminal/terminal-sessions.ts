@@ -424,6 +424,10 @@ export function createTerminalSessions({
       throw new BridgeFailure("failed", spawnFailed);
     }
     session.spawnedAt = Date.now();
+    if (start.kind === "new" && start.firstMessage !== undefined && !session.hooked) {
+      session.submittedAt = performance.now();
+      session.outputAt = session.submittedAt;
+    }
     const output = createOutputFlow({
       emit(data) {
         session.owner.emit("terminal.data", { id: session.id, data });

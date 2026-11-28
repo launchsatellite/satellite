@@ -173,7 +173,10 @@ describe("inbox", () => {
   it("a pull request that needs you is a row with its sentence", () => {
     const sentence = (needs: readonly ("checks" | "review" | "conflicts")[]) =>
       reasonSentence(
-        inboxRows(inboxReasons([], [{ workspace: alpha, needs, since: 1 }]), everywhere)[0] ?? {
+        inboxRows(
+          inboxReasons([], [{ workspace: alpha, needs, since: 1, at: 0 }]),
+          everywhere,
+        )[0] ?? {
           workspace: alpha,
           since: 0,
           reasons: [],
@@ -189,7 +192,7 @@ describe("inbox", () => {
     const rows = inboxRows(
       inboxReasons(
         [tab(alpha, 1, "needs-you", 5)],
-        [{ workspace: alpha, needs: ["checks"], since: 2 }],
+        [{ workspace: alpha, needs: ["checks"], since: 2, at: 0 }],
       ),
       everywhere,
     );
@@ -202,14 +205,14 @@ describe("inbox", () => {
 
   it("the target of a pull request row is its tab", () => {
     const rows = inboxRows(
-      inboxReasons([], [{ workspace: alpha, needs: ["review"], since: 1 }]),
+      inboxReasons([], [{ workspace: alpha, needs: ["review"], since: 1, at: 0 }]),
       everywhere,
     );
     expect(noticeTarget(rows, alpha)).toMatchObject({ kind: "pull-request", workspace: alpha });
   });
 
   it("a pull request reason leaves when its needs clear", () => {
-    expect(inboxReasons([], [{ workspace: alpha, needs: [], since: 1 }])).toEqual([]);
+    expect(inboxReasons([], [{ workspace: alpha, needs: [], since: 1, at: 0 }])).toEqual([]);
   });
 });
 
@@ -218,7 +221,7 @@ describe("nextInboxTarget", () => {
   const rows = inboxRows(
     inboxReasons(
       [tab(alpha, 1, "needs-you", 3), tab(beta, 1, "needs-you", 2)],
-      [{ workspace: gamma, needs: ["checks"], since: 1 }],
+      [{ workspace: gamma, needs: ["checks"], since: 1, at: 0 }],
     ),
     everywhere,
   );
