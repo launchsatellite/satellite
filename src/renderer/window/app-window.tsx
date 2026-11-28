@@ -51,7 +51,7 @@ import { Sidebar } from "../projects/sidebar.tsx";
 import { linkSentence } from "../pull-request/pull-request-words.ts";
 import { ReadyView } from "../pull-request/ready-view.tsx";
 import { foundOf, usePullRequests } from "../pull-request/use-pull-requests.ts";
-import { repeatedNames, shownParent } from "../../shared/project-names.ts";
+import { repeatedNames, shownParent, shownProject } from "../../shared/project-names.ts";
 import { curatedThemes } from "../../shared/themes/curated-themes.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { useProjects, workspaceLabel } from "../projects/use-projects.ts";
@@ -584,22 +584,20 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     (ref: WorkspaceRef) => foundOf(pullRequests.of(ref)),
     [pullRequests],
   );
-  const merged = useMemo(
-    () =>
-      (projects ?? []).flatMap((project) =>
-        project.missing === null
-          ? project.workspaces.flatMap((workspace) =>
-              workspace.key !== "main" &&
-              !workspace.outside &&
-              pullRequestFor({ projectId: project.id, workspace: workspace.key })?.state ===
-                "merged"
-                ? [{ project, workspace }]
-                : [],
-            )
-          : [],
-      ),
-    [projects, pullRequestFor],
-  );
+  const merged = useMemo(() => {
+    const repeated = repeatedNames(projects ?? []);
+    return (projects ?? []).flatMap((project) =>
+      project.missing === null
+        ? project.workspaces.flatMap((workspace) =>
+            workspace.key !== "main" &&
+            !workspace.outside &&
+            pullRequestFor({ projectId: project.id, workspace: workspace.key })?.state === "merged"
+              ? [{ project, workspace, repo: shownProject(project, repeated) }]
+              : [],
+          )
+        : [],
+    );
+  }, [projects, pullRequestFor]);
   const changes = useChanges(
     changesHere,
     filesShown ? "uncommitted" : changesView,
@@ -940,7 +938,8 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
       const lost = failed > 0 || archived.some(({ leftover }) => leftover !== null);
       notify(archivedMergedSentence(archived, failed), lost ? "error" : "info");
     }
-    if (failed === 0) setArchivingMerged(null);
+    if (failed > 0) return;
+    setArchivingMerged(null);
     focusSidebarIfLost();
   };
   const registry = useMemo(() => {

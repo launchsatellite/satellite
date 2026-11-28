@@ -21,13 +21,14 @@ import {
 export interface MergedWorkspace {
   project: ProjectView;
   workspace: WorkspaceView;
+  repo: string;
 }
 export interface ArchivedWorkspace extends MergedWorkspace {
   leftover: string | null;
 }
 type Look =
   | { kind: "checking" }
-  | { kind: "unreadable"; message: string }
+  | { kind: "unreadable"; message: string; failure: string | null }
   | { kind: "ready"; view: Inspected; checked: boolean; failure: string | null };
 interface Entry extends MergedWorkspace {
   key: string;
@@ -66,7 +67,7 @@ async function inspect({ project, workspace }: MergedWorkspace, failure: string 
   });
   return result.ok
     ? readyLook(result.value, failure)
-    : ({ kind: "unreadable", message: result.error.message } satisfies Look);
+    : ({ kind: "unreadable", message: result.error.message, failure } satisfies Look);
 }
 
 function chosen(entry: Entry): entry is Entry & { look: Extract<Look, { kind: "ready" }> } {
@@ -76,14 +77,16 @@ function chosen(entry: Entry): entry is Entry & { look: Extract<Look, { kind: "r
 function Body({
   entry,
   onCheck,
+  onRetry,
   disabled,
 }: {
   entry: Entry;
   onCheck: (on: boolean) => void;
+  onRetry: () => void;
   disabled: boolean;
 }) {
-  const { look, project, workspace } = entry;
-  const name = workspace.name ?? project.name;
+  const { look, project, workspace, repo } = entry;
+  const name = workspaceLabel(project, workspace);
   const open = look.kind === "ready" && !blocked(look.view);
   return (
     <section data-testid={entry.testId} className="flex flex-col gap-1">
@@ -100,10 +103,10 @@ function Body({
           </Checkbox.Indicator>
         </Checkbox.Root>
         <span className="min-w-0 break-words">
-          <VisibleName text={workspaceLabel(project, workspace)} />
+          <VisibleName text={name} />
           <span className="font-normal text-dim">
             {" in "}
-            <VisibleName text={project.name} />
+            <VisibleName text={repo} />
           </span>
         </span>
       </label>
@@ -114,9 +117,26 @@ function Body({
           </p>
         )}
         {look.kind === "unreadable" && (
-          <p role="alert" className="py-[6px] text-[13px] text-danger">
-            {visibleText(look.message)}
-          </p>
+          <div className="flex flex-col items-start gap-2 py-[6px]">
+            <p
+              role="alert"
+              data-testid={`${entry.testId}-failure`}
+              className="text-[13px] text-danger"
+            >
+              {visibleText(
+                look.failure === null ? look.message : `${look.failure} ${look.message}`,
+              )}
+            </p>
+            <Button
+              variant="secondary"
+              size="small"
+              onClick={onRetry}
+              disabled={disabled}
+              testId={`${entry.testId}-retry`}
+            >
+              Try again
+            </Button>
+          </div>
         )}
         {look.kind === "ready" && (
           <>
@@ -165,14 +185,16 @@ export function ArchiveMergedDialog({
 
   useEffect(() => {
     alive.current = true;
+    const run = { stopped: false };
     void (async () => {
       for (const one of merged) {
         const look = await inspect(one, null);
-        if (!alive.current) return;
+        if (run.stopped) return;
         setLook(keyOf(one), () => look);
       }
     })();
     return () => {
+      run.stopped = true;
       alive.current = false;
     };
   }, [merged]);
@@ -181,9 +203,18 @@ export function ArchiveMergedDialog({
   const picked = entries.filter(chosen);
 
   useLayoutEffect(() => {
-    if (document.activeElement?.closest("[role='dialog']") != null) return;
+    const active = document.activeElement;
+    if (active instanceof HTMLButtonElement && active.closest("[role='dialog']") !== null) return;
+    if (archiving) return;
     document.querySelector<HTMLElement>("[data-testid='archive-merged-cancel']")?.focus();
-  }, [checking]);
+  }, [checking, archiving]);
+
+  const retry = (entry: Entry) => {
+    setLook(entry.key, () => ({ kind: "checking" }));
+    void inspect(entry, null).then((look) => {
+      if (live()) setLook(entry.key, () => look);
+    });
+  };
 
   const archive = async () => {
     if (archiving || checking || picked.length === 0) return;
@@ -201,6 +232,7 @@ export function ArchiveMergedDialog({
         const done = {
           project: entry.project,
           workspace: entry.workspace,
+          repo: entry.repo,
           leftover: result.value.leftover,
         };
         archived.push(done);
@@ -258,6 +290,9 @@ export function ArchiveMergedDialog({
           key={entry.key}
           entry={entry}
           disabled={archiving}
+          onRetry={() => {
+            retry(entry);
+          }}
           onCheck={(on) => {
             setLook(entry.key, (current) =>
               current.look.kind === "ready" ? { ...current.look, checked: on } : current.look,

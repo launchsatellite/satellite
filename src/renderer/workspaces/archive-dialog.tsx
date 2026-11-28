@@ -177,7 +177,7 @@ function boundarySentence(name: string, boundary: Inspected["boundary"]): string
   }
 }
 
-export function changedSentence(name: string): string {
+function changedSentence(name: string): string {
   return `Something changed in ${name} since you looked. Here is the latest.`;
 }
 
