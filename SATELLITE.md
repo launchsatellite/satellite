@@ -101,6 +101,8 @@ Each row shows the file's Git letter, its name and how many lines it added and r
 
 The view refreshes by itself while Satellite is visible, and at once when a session in the workspace finishes a turn, so nothing needs a button. When the base has moved and files conflict with the branch, a calm grey banner names them and offers Send to Claude Code with a request to update from the base and resolve the conflicts. Conflicts do not enter Needs you. The check is a trial merge that touches nothing in the repository and needs git 2.38 or newer, and on an older git the banner says so instead of claiming there is no conflict. Selecting lines in a diff and pressing Send lines, or Cmd+L, or Ctrl+Shift+L on Windows and Linux with focus in the diff, types a reference to those lines into the Claude Code prompt in plain words, such as Lines 12 to 18 of src/app.ts in this workspace, and never presses enter.
 
+Reviewing needs no mouse. While the keyboard is in the list or the diff, J and K select the next and previous file and N and P move the diff to the next and previous change, scrolled into view. They stop at the ends rather than wrap, the footer shows the keys and which change of how many is in view, and a screen reader hears each one. They are plain keys only Changes hears, so they never reach Claude Code and leave every window shortcut free.
+
 ## Files
 
 Files is the second tab of a workspace. It shows its folder as it is on disk, read only. The tree reads like a code editor's explorer. Every file and folder has an icon for its kind, ignored entries are dimmed and never hidden, and a changed file carries its Git letter. Only `.git` stays out. Folders load when opened, so a large repository opens as fast as a small one, and every folder starts closed.

@@ -16,6 +16,7 @@ Reviewing what an agent did is the user's main job. Changes shows the work of a 
 - When the base branch has moved and files conflict, a banner says so and offers Send to Claude Code with a request to update from the base branch.
 - Selecting lines in a diff and pressing one key sends a reference to those lines into the Claude Code prompt.
 - Large and binary files show a sentence instead of a diff.
+- Review by keyboard. While the keyboard is in the file list or the diff, J and K select the next and previous file and N and P move the diff to the next and previous change, in Branch and Uncommitted alike. The footer shows the four keys and which change of how many the diff stands on, and a screen reader hears where each press landed.
 - Changes is the first tab of the rail, the list above the selected file's diff. Send lines keeps Cmd+L, and the conflict banner sits at the top of the list.
 
 ## Decisions
@@ -23,6 +24,10 @@ Reviewing what an agent did is the user's main job. Changes shows the work of a 
 | Chosen | Rejected | Why |
 | --- | --- | --- |
 | Review only | Stage, commit, discard, push and pull controls | Agents write. One prepared request replaces each of those controls. |
+| J and K for files, N and P for changes, plain keys heard only inside the list and the diff | Window shortcuts with Cmd or Ctrl+Shift, Alt keys, brackets | J and K are the list motion developers already use for down and up, and N and P the next and previous chunk of code review tools and diff modes. A plain key in a read-only list or diff types nothing, never reaches Claude Code, which holds the terminal, and collides with no window shortcut, which always holds Cmd or Ctrl. Brackets and Alt need AltGr on many layouts. |
+| Stop at the first and last file and change | Wrap around | The list's arrow keys already stop at its ends, and a wrap jumps back to the top unseen, so a held key would hide that the review reached its end. The readout and the spoken position say 6 of 6. |
+| Move from the caret on the side that holds it, and from the top in a diff not yet clicked or stepped through | Remember the last change reached | A click in the diff moves where N and P start, as a reviewer expects. |
+| A short hint and a readout in the footer beside Send lines | A row in the header, tooltips only | The header already holds the view switch and the base, and a tooltip shows only on hover or focus, while the footer has room and already holds a key hint. |
 
 ## Not in scope
 
@@ -36,6 +41,7 @@ Review threads on diff lines, which GitHub shows. Conflicts show only as the ban
 - [x] A base branch that conflicts shows the banner and the request lands in the prompt. Proof, scenario `conflict-with-base`.
 - [x] Selected lines arrive in the prompt as a reference to the file and lines. Proof, the driver.
 - [x] A file name with spaces, quotes or unicode is listed and opened correctly. Proof, unit tests.
+- [x] J, K, N and P select the next and previous file, step through a file's six changes and stop at the last, scroll the change into view, and work from the list and the diff alike. Proof, journey `changes` and unit tests on finding the next change and reading the keys.
 - [x] A binary file and a very large file show a sentence and never freeze the window. Proof, `src/main/changes/file-sides.test.ts` for telling them apart, large past the byte or the line limit and binary for a NUL in the first 8000 bytes. The `files` journey shows the too large and binary sentences in the Files viewer, not in the diff.
 
 ## Next

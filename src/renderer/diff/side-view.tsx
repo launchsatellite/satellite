@@ -12,6 +12,7 @@ import {
   plainModel,
   gitLineCount,
   selectedLines,
+  stepTo,
   type DiffHandle,
   type DiffSide,
 } from "./read-only-editor.tsx";
@@ -46,6 +47,7 @@ export function SideView({ text, side, path, label, handle }: SideViewProps) {
   const host = useRef<HTMLDivElement>(null);
   const created = useRef<editor.IStandaloneCodeEditor>(null);
   const shownPath = useRef<string>(null);
+  const stepped = useRef(false);
   const [cutShort, setCutShort] = useState(false);
 
   useImperativeHandle(
@@ -53,6 +55,20 @@ export function SideView({ text, side, path, label, handle }: SideViewProps) {
     () => ({
       selection: () =>
         created.current === null ? null : selectedLines(created.current, side ?? "modified"),
+      step: (direction) => {
+        const made = created.current;
+        const model = made?.getModel() ?? null;
+        if (made === null || model === null) return null;
+        const last = gitLineCount(model);
+        const step = stepTo(
+          made,
+          last === 0 ? [] : [{ start: 1, end: last }],
+          stepped.current,
+          direction,
+        );
+        if (step !== null) stepped.current = true;
+        return step;
+      },
     }),
     [side],
   );
@@ -63,6 +79,9 @@ export function SideView({ text, side, path, label, handle }: SideViewProps) {
     applyMonacoTheme();
     const made = editor.create(element, { ...readOnlyOptions, lineDecorationsWidth: 20 });
     created.current = made;
+    made.onMouseDown(() => {
+      stepped.current = true;
+    });
     const stopTheme = onThemeChange(applyMonacoTheme);
     return () => {
       stopTheme();
@@ -83,6 +102,7 @@ export function SideView({ text, side, path, label, handle }: SideViewProps) {
     if (made === null) return;
     const previous = made.getModel();
     const viewState = shownPath.current === path ? made.saveViewState() : null;
+    if (shownPath.current !== path) stepped.current = false;
     const { model, revealed } = plainModel(text, diffLanguage(path));
     made.setModel(model);
     if (viewState !== null) made.restoreViewState(viewState);

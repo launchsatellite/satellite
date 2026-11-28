@@ -3,6 +3,7 @@ import { revealLines, type RevealedRange } from "../../shared/visible-text.ts";
 import { AmbiguousCharacters } from "monaco-editor/base/common/strings";
 import { drawnColumns } from "./read-only-options.ts";
 import { lineRange } from "./line-range.ts";
+import { changeAnchors, stepChange, type ChangeStep, type SideChange } from "./change-steps.ts";
 import { confusableColumns, lookAlikeColumns, type ColumnRange } from "./look-alikes.ts";
 
 export interface DiffSelection {
@@ -13,6 +14,7 @@ export interface DiffSelection {
 
 export interface DiffHandle {
   selection(): DiffSelection | null;
+  step(direction: 1 | -1): ChangeStep | null;
 }
 
 export type DiffSide = DiffSelection["side"];
@@ -84,6 +86,27 @@ export function selectedLines(sideEditor: editor.ICodeEditor, side: DiffSide) {
     gitLineCount(model),
   );
   return range === null ? null : { side, ...range };
+}
+
+export function stepTo(
+  sideEditor: editor.ICodeEditor,
+  changes: readonly SideChange[],
+  moved: boolean,
+  direction: 1 | -1,
+): ChangeStep | null {
+  const model = sideEditor.getModel();
+  if (model === null) return null;
+  const lastLine = model.getLineCount();
+  const line = moved ? (sideEditor.getPosition()?.lineNumber ?? 0) : 0;
+  const step = stepChange(changeAnchors(changes, lastLine), line, direction);
+  if (step === null) return null;
+  const change = changes[step.index];
+  const removal = change?.end === 0;
+  const first = removal ? Math.max(1, change.start) : step.line;
+  const last = removal ? step.line : Math.max(step.line, Math.min(change?.end ?? 0, lastLine));
+  sideEditor.setPosition({ lineNumber: step.line, column: 1 });
+  sideEditor.revealLinesInCenterIfOutsideViewport(first, last);
+  return step;
 }
 
 export function CutShort({ shown, plain = false }: { shown: boolean; plain?: boolean }) {

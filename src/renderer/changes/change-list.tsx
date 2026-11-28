@@ -60,6 +60,7 @@ export function ChangeList({
         data-testid="changes-list"
         role="listbox"
         aria-label="Changed files"
+        aria-keyshortcuts="j k n p"
         onKeyDown={move}
         {...tips.events}
       >
