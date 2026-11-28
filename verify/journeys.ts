@@ -22,6 +22,7 @@ import { processesJourney } from "./journeys/processes.ts";
 import { projectsJourney } from "./journeys/projects.ts";
 import { pullRequestJourney } from "./journeys/pull-request.ts";
 import { quitJourney } from "./journeys/quit.ts";
+import { repoViewJourney } from "./journeys/repo-view.ts";
 import { sessionsJourney } from "./journeys/sessions.ts";
 import { settingsJourney } from "./journeys/settings.ts";
 import { workspacesJourney } from "./journeys/workspaces.ts";
@@ -58,6 +59,7 @@ const journeys: Journey[] = [
   missingJourney,
   claudeSettingsJourney,
   processesJourney,
+  repoViewJourney,
 ];
 const journeyTimeoutMs = 180_000;
 const stepTimeoutMs = 15_000;
