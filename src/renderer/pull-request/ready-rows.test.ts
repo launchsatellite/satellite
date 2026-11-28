@@ -116,6 +116,11 @@ describe("readyCard", () => {
     expect(threads?.title).toBe("4 more threads on GitHub");
   });
 
+  it("keeps the threads row unmarked and never blocking while the threads are read", () => {
+    expect(looks({ detail: null })["threads"]).toBe("reading");
+    expect(readyCard(found({ detail: null })).title).toBe("Nothing blocks the merge");
+  });
+
   it("never lets an open thread block or a stale request raise signal", () => {
     expect(looks({ detail: { kind: "read", openThreads: 1, moreThreads: 0 } })["threads"]).toBe(
       "open",
