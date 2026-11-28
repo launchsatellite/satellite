@@ -162,3 +162,7 @@ export function readyCard(found: PullRequestFound): ReadyCard {
       : plural(blocking, "1 thing blocks the merge", "<n> things block the merge");
   return { look, title, rows };
 }
+
+export function nothingBlocks(found: PullRequestFound | null): boolean {
+  return found?.state === "open" && readyCard(found).look === "clear";
+}

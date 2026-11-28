@@ -12,8 +12,9 @@ Work is spread over several repositories, each in its own editor window. Satelli
 - Add a project by choosing a folder or dropping one on the window. The folder must be a git repository. Satellite records its path and writes nothing into it.
 - Projects are called Repos in every word the interface shows, the sidebar group, Add a repo, Remove this repo, the first-run sentence, dialogs, notifications and accessible names. Code names and test ids stay.
 - The sidebar opens with Satellite's lockup at 17px, the Twin mark beside the wordmark, then New workspace as the primary button, one row that opens the command menu, Needs you, then every repo by name with its main workspace, which is the repo's own folder on its current branch, and Agents and Settings in its footer. Labels are sentence case.
-- A repo's chevron folds its workspaces for the rest of the run, and its name opens the repo view from [015 Layout](../015-layout/spec.md). A folded repo shows its most urgent pixel and how many of its workspaces have a session.
-- A workspace row shows one readout, merged, its pull request number, running processes or commits ahead, in that order of precedence, with the rest in its tooltip and accessible name.
+- A repo's chevron folds its workspaces for the rest of the run, and its name opens the repo view from [015 Layout](../015-layout/spec.md). A folded repo shows its most urgent pixel, needs you, then nothing blocks, working and done, and how many of its workspaces have a session.
+- A workspace row shows one readout, merged, Ready, its pull request number, running processes or commits ahead, in that order of precedence, with the rest in its tooltip and accessible name. Ready is a volt pixel and the word, shown while the workspace's open pull request has nothing blocking its merge by the rule of the Ready card ([008](../008-pull-request/spec.md)) and no session there needs you, and its tooltip adds nothing blocks the merge.
+- A workspace row's pixel keeps a finished turn's done look until the user sees it, by opening that workspace or focusing its tile in the repo view, and then reads idle. A turn that finishes while its workspace is on screen, selected in the centre or its tile focused, is seen at once, and a page over the centre, Agents, Settings or New workspace, hides it. Seen turns live in the interface only, so a restart starts with none and no file changes.
 - Remove a project from the command menu, the workspace header or the remove button its sidebar row shows under the pointer or keyboard focus, always after a question. It is only forgotten, the folder is untouched.
 - Drag a project's row to put it anywhere in the list, or use Move this repo up and Move this repo down. The order is saved.
 - Projects, the selected workspace and the column widths are restored on restart from `~/.satellite`.
@@ -32,6 +33,14 @@ Work is spread over several repositories, each in its own editor window. Satelli
 | A repo's row shows its name alone | A generated pixel avatar beside it | The avatar told projects apart by noise, and the name already does. |
 | Removing always asks first | Asking only while something runs | One click on a row's small button should never forget a project by surprise. |
 | The order is the order of `projects.json` | A separate order field | The list is already ordered, so moving a project changes no data format. |
+| Ready as the row's readout, over the number | A volt workspace pixel, or a readout of its own beside the number | The pixel belongs to the sessions and a row has one readout, and the number stays in the tooltip, so Ready replaces it rather than adding a second. |
+| Ready gives way to a session that needs you, not to one that works | Hiding Ready while a session works, as Agents files a working session under Working | Needs you is the one thing that outranks a mergeable pull request, while a working pixel beside Ready still tells the truth about both. |
+| The word Ready in `dim` beside the volt pixel | Volt text | Volt text fails contrast on light grounds, and Ready is already the rail tab's name, so the row points at what it opens. |
+| A folded repo ranks nothing blocks below needs you and above working | Counting ready pull requests in its readout | The folded readout already shows one pixel and one count, so a ready pull request lights the pixel without a second number. |
+| Done until seen, by opening the workspace or focusing its tile | Done until the next prompt, or a separate unread marker | A finished turn is news only until someone looks, and the lilac pixel already says done, so seen turns go quiet with no new colour. |
+| On screen means selected in the centre, or the focused tile in the repo view, whether or not the window is in front | Waiting for the window to take focus, or counting every tile the repo view shows | Satellite already notifies only for needs you, the workspace is right there when the user returns, and the focused tile is the one the user works in. |
+| Seen turns in memory | A stored list | Sessions end with the app, so what was seen of them has nothing to outlive, and no file format changes. |
+| Tabs and tiles keep the session's own done look | Turning them idle once seen | They are what the user is looking at, so the session's real state is the honest thing to show there. |
 
 ## Not in scope
 
@@ -48,7 +57,9 @@ Worktree workspaces belong to spec 003. The agent pane belongs to spec 004.
 - [x] Every word a person sees or hears says repo, never project. Proof, the strings in `src/renderer` and `src/main` and their tests.
 - [x] A workspace row reads one readout and keeps the rest in its summary. Proof, the `workspaces` journey, which reads an uncommitted file in the row's summary after a restart.
 - [x] Clicking a repo's name opens the repo view, and selecting a workspace leaves it. Proof, scenario `repo-view` and the `repo-view` journey.
-- [x] A folded repo shows its most urgent pixel and its count of workspaces with a session. Proof, scenario `title-bar` with main asking for permission and its repo folded.
+- [x] A folded repo shows its most urgent pixel and its count of workspaces with a session. Proof, scenario `title-bar` with main asking for permission and its repo folded, and scenario `pr-open` folded with alpha's pull request clear reading the volt pixel.
+- [x] A workspace whose open pull request has nothing blocking reads Ready in volt, never while its session needs you. Proof, scenario `pr-open` in light, dark and Dracula, and `row-readout.test.ts` on the precedence.
+- [x] A turn that finishes in a workspace not on screen keeps its row done, in Agents too, until the workspace is opened, and a turn finishing on screen reads idle at once. Proof, the `inbox` journey, where alpha finishes while beta is shown, reads Done under Agents and turns idle once opened from there, the `sessions` journey, where alpha's row reads idle as its tab reads done, and `session-pixel.test.ts` on the seen rule.
 - [x] Every command in the registry appears in the command menu and runs from it. Proof for one command only, the `projects` journey runs Remove this project from the menu.
 - [x] The quick switcher reaches a workspace in another project. Proof, the driver, and the `projects` journey selecting alpha from the switcher after beta was added.
 - [x] With `claude` missing or `gh` signed out, the first run check names the problem and the next step that fixes it. Proof, scenarios `claude-missing` and `not-signed-in`, and `gh-auth.test.ts`.
@@ -56,4 +67,4 @@ Worktree workspaces belong to spec 003. The agent pane belongs to spec 004.
 
 ## Next
 
-- A workspace row whose pull request has nothing blocking it reads Ready. Part of [015 Layout](../015-layout/spec.md).
+- One key to step through the workspaces that read Ready, as Go to what needs you does for Needs you. Every window shortcut takes a letter on Cmd, or Ctrl+Shift, that the terminal and the diff must also leave alone, so the key is out of scope until a free one is chosen.

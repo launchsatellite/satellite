@@ -12,7 +12,7 @@ import { needsSince } from "../inbox/inbox.ts";
 import { nextNeed } from "../inbox/need-order.ts";
 import type { PixelState } from "../ui/status-pixel.tsx";
 import type { Notify } from "../ui/toast.tsx";
-import { mostUrgent } from "./session-pixel.ts";
+import { mostUrgent, shownStatus, type SeenTurns } from "./session-pixel.ts";
 
 export interface SessionTab {
   key: string;
@@ -32,6 +32,7 @@ export interface SessionTab {
 export interface Sessions {
   tabsOf: (ref: WorkspaceRef) => SessionTab[];
   all: SessionTab[];
+  listed: SessionTab[];
   activeOf: (ref: WorkspaceRef) => string | undefined;
   open: (ref: WorkspaceRef, resume: boolean, firstMessage?: string) => boolean;
   resumesQuietly: (ref: WorkspaceRef) => boolean;
@@ -42,12 +43,14 @@ export interface Sessions {
   forgetWorkspace: (ref: WorkspaceRef) => void;
   forgetGone: (gone: readonly { ref: WorkspaceRef; name: string | null }[]) => void;
   forgetProject: (projectId: string) => void;
+  see: (ref: WorkspaceRef) => void;
   pixelFor: (projectId: string, workspace: WorkspaceKey) => PixelState;
 }
 interface State {
   tabs: SessionTab[];
   active: ReadonlyMap<string, string>;
   quiet: ReadonlySet<string>;
+  seen: SeenTurns;
 }
 
 export const tabLimit = bridgeLimits.terminals;
@@ -97,7 +100,12 @@ function withoutTabs(state: State, dropped: (tab: SessionTab) => boolean): State
 }
 
 export function useSessions(notify: Notify): Sessions {
-  const [state, setState] = useState<State>({ tabs: [], active: new Map(), quiet: new Set() });
+  const [state, setState] = useState<State>({
+    tabs: [],
+    active: new Map(),
+    quiet: new Set(),
+    seen: new Map(),
+  });
   const numbers = useRef(new Map<string, number>());
   const quietTried = useRef(new Set<string>());
   const count = useRef(0);
@@ -242,11 +250,31 @@ export function useSessions(notify: Notify): Sessions {
     }
     setState((current) => withoutTabs(current, (tab) => tab.workspace.projectId === projectId));
   }, []);
+  const see = useCallback((ref: WorkspaceRef) => {
+    setState((current) => {
+      const unseen = current.tabs.filter(
+        (tab) =>
+          inPlace(tab, placeOf(ref)) &&
+          tab.status === "done" &&
+          current.seen.get(tab.key) !== tab.since,
+      );
+      if (unseen.length === 0) return current;
+      const seen = new Map(
+        current.tabs.flatMap((tab): [string, number][] => {
+          const since = current.seen.get(tab.key);
+          return since === undefined ? [] : [[tab.key, since]];
+        }),
+      );
+      for (const tab of unseen) seen.set(tab.key, tab.since);
+      return { ...current, seen };
+    });
+  }, []);
   return useMemo(() => {
     const tabsOf = (ref: WorkspaceRef) => state.tabs.filter((tab) => inPlace(tab, placeOf(ref)));
     return {
       tabsOf,
       all: state.tabs,
+      listed: state.tabs.map((tab) => ({ ...tab, status: shownStatus(tab, state.seen) })),
       activeOf: (ref) => state.active.get(placeOf(ref)),
       open,
       resumesQuietly: (ref) => !state.quiet.has(placeOf(ref)),
@@ -257,8 +285,9 @@ export function useSessions(notify: Notify): Sessions {
       forgetWorkspace,
       forgetGone,
       forgetProject,
+      see,
       pixelFor: (projectId, workspace) =>
-        mostUrgent(tabsOf({ projectId, workspace }).map((tab) => tab.status)),
+        mostUrgent(tabsOf({ projectId, workspace }).map((tab) => shownStatus(tab, state.seen))),
     };
   }, [
     state,
@@ -270,5 +299,6 @@ export function useSessions(notify: Notify): Sessions {
     forgetWorkspace,
     forgetGone,
     forgetProject,
+    see,
   ]);
 }

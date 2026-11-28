@@ -22,6 +22,7 @@ With agents in many workspaces, the cost is not knowing which one is blocked. Ne
 | Chosen | Rejected | Why |
 | --- | --- | --- |
 | Notifications only for needs you | Notifications when work finishes | Signal stays rare, so it always means the user is the blocker. |
+| A finished turn stays out of Needs you, its row keeping the done pixel until seen ([002](../002-shell-and-projects/spec.md)) | Listing finished turns under Needs you | A finished turn waits on nothing, so it is news to glance at, never a blocker. |
 | Needs you in the sidebar | A view in the centre | The centre belongs to the agent, and Needs you stays in sight whatever is selected. |
 | Needs you derived from session statuses in both processes | A stored list | Every reason ends with its session and every session ends with its page load, so nothing is worth keeping. |
 | One notification per workspace entering Needs you, at most one every 5 seconds, a burst gathered into one | One per session or per request | A burst across many workspaces never floods the system. A need may be announced up to 5 seconds late. |
