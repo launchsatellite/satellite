@@ -6,6 +6,8 @@ import {
   type Shortcut,
 } from "./shortcuts.ts";
 
+type TileNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+
 export type CommandId =
   | "palette.commands"
   | "agents.show"
@@ -47,7 +49,9 @@ export type CommandId =
   | "changes.send-lines"
   | "pull-request.show"
   | "pull-request.open"
-  | "processes.show";
+  | "processes.show"
+  | `tile.focus-${TileNumber}`
+  | "tile.fill";
 
 export interface Command {
   id: CommandId;

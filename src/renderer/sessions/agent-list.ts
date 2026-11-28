@@ -38,12 +38,16 @@ export const agentGroups: readonly { group: AgentGroup; title: string; pixel: Pi
   { group: "done", title: "Done", pixel: "done" },
   { group: "resting", title: "Idle or stopped", pixel: "idle" },
 ];
-const words: Record<SessionStatus, string> = {
-  "needs-you": "Claude Code needs you",
+export const statusWords: Record<SessionStatus, string> = {
+  "needs-you": "Needs you",
   working: "Working",
   done: "Done",
   idle: "Idle",
   stopped: "Stopped",
+};
+const words: Record<SessionStatus, string> = {
+  ...statusWords,
+  "needs-you": "Claude Code needs you",
 };
 const groupOf: Record<SessionStatus, AgentGroup> = {
   "needs-you": "needs-you",

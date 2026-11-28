@@ -68,6 +68,40 @@ describe("matchesShortcut", () => {
   });
 });
 
+describe("a tile shortcut", () => {
+  const tile = { key: "2" };
+
+  it("takes the digit key even where Shift or the layout turns it into a sign", () => {
+    expect(matchesShortcut(press({ key: "2", code: "Digit2", metaKey: true }), tile, "mac")).toBe(
+      true,
+    );
+    expect(
+      matchesShortcut(
+        press({ key: "@", code: "Digit2", ctrlKey: true, shiftKey: true }),
+        tile,
+        "other",
+      ),
+    ).toBe(true);
+    expect(matchesShortcut(press({ key: "é", code: "Digit2", metaKey: true }), tile, "mac")).toBe(
+      true,
+    );
+  });
+
+  it("leaves a 2 typed on another physical key and plain Ctrl+2 to the terminal", () => {
+    expect(matchesShortcut(press({ key: "2", code: "KeyW", metaKey: true }), tile, "mac")).toBe(
+      false,
+    );
+    expect(matchesShortcut(press({ key: "2", code: "Digit2", ctrlKey: true }), tile, "other")).toBe(
+      false,
+    );
+  });
+
+  it("labels Enter as a word", () => {
+    expect(shortcutLabel({ key: "Enter" }, "mac")).toBe("⌘Enter");
+    expect(shortcutLabel({ key: "Enter" }, "other")).toBe("Ctrl+Shift+Enter");
+  });
+});
+
 describe("a Ctrl alone shortcut", () => {
   const settings = { key: ",", ctrlAlone: true };
 

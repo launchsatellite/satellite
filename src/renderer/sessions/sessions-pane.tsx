@@ -1,7 +1,26 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { InstallFix, WorkspaceRef } from "../../shared/bridge-contract.ts";
 import { promptText } from "../../shared/prompt-text.ts";
+import { visibleText } from "../../shared/visible-text.ts";
 import { invoke } from "../bridge/bridge-client.ts";
+import {
+  NoTiles,
+  TileHeader,
+  TileStrip,
+  measuredCell,
+  tileChrome,
+  useSettledSize,
+  type RepoTile,
+  type RepoTiles,
+} from "../repo-view/repo-view.tsx";
+import {
+  gridTracks,
+  stripOrder,
+  tileGap,
+  tileLayout,
+  tilePlace,
+  type TileLayout,
+} from "../repo-view/tile-layout.ts";
 import { TerminalView } from "../terminal/terminal-view.tsx";
 import { Button } from "../ui/button.tsx";
 import type { Notify } from "../ui/toast.tsx";
@@ -20,6 +39,7 @@ import { tabLimit, tabLimitSentence, type Sessions } from "./use-sessions.ts";
 interface SessionsPaneProps {
   sessions: Sessions;
   selected: WorkspaceRef | null;
+  repo: RepoTiles | null;
   files: CentreFiles;
   fileHost: (host: HTMLDivElement | null) => void;
   onSessionsFront: () => void;
@@ -178,6 +198,7 @@ function EmptyWorkspace({
 export function SessionsPane({
   sessions,
   selected,
+  repo,
   files,
   fileHost,
   onSessionsFront,
@@ -185,7 +206,7 @@ export function SessionsPane({
   onAskLink,
   notify,
 }: SessionsPaneProps) {
-  const fileFront = files.front && files.active !== null;
+  const fileFront = repo === null && files.front && files.active !== null;
   const tabs = selected === null ? [] : sessions.tabsOf(selected);
   const active = selected === null ? undefined : sessions.activeOf(selected);
   const shownTab = tabs.find((tab) => tab.key === active);
@@ -266,9 +287,33 @@ export function SessionsPane({
       if (targets.current.get(id) === target) targets.current.delete(id);
     };
   }, []);
-  const stripShown = tabs.length > 0 || files.paths.length > 0;
+  const stripShown = repo === null && (tabs.length > 0 || files.paths.length > 0);
+  const [stage, setStage] = useState<HTMLDivElement | null>(null);
+  const area = useSettledSize(repo === null ? null : stage);
+  const tiles = repo?.tiles ?? [];
+  const focusedAt = tiles.findIndex((tile) => tile.tab.key === active);
+  const filled = repo?.filled === true;
+  const layout = useMemo<TileLayout>(
+    () =>
+      area === undefined
+        ? { kind: "fill" }
+        : tileLayout(
+            tiles.length,
+            { width: area.width - 2 * tileGap, height: area.height - 2 * tileGap },
+            measuredCell(),
+            tileChrome,
+            filled,
+          ),
+    [area, tiles.length, filled],
+  );
+  const tracks = gridTracks(layout);
+  const tileAt = new Map(tiles.map((tile, index) => [tile.tab.key, index]));
+  const chooseTile = (tile: RepoTile) => () => {
+    repo?.onChoose(tile);
+  };
   return (
     <div ref={pane} className="flex h-full min-h-0 flex-col">
+      {repo !== null && tiles.length === 0 && <NoTiles name={repo.name} />}
       {selected !== null && stripShown && (
         <SessionTabs
           tabs={tabs}
@@ -281,7 +326,7 @@ export function SessionsPane({
           onClose={sessions.close}
         />
       )}
-      {selected !== null && tabs.length === 0 && !fileFront && (
+      {repo === null && selected !== null && tabs.length === 0 && !fileFront && (
         <EmptyWorkspace
           key={`${selected.projectId}/${selected.workspace}`}
           workspace={selected}
@@ -303,18 +348,46 @@ export function SessionsPane({
         hidden={!fileFront}
         className="flex min-h-0 flex-1 flex-col"
       />
-      <div hidden={tabs.length === 0 || fileFront} className="min-h-0 flex-1">
+      <div
+        ref={setStage}
+        hidden={repo === null ? tabs.length === 0 || fileFront : tiles.length === 0}
+        className={repo === null ? "min-h-0 flex-1" : "grid min-h-0 flex-1 p-[6px]"}
+        style={
+          repo === null
+            ? undefined
+            : { gap: tileGap, gridTemplateColumns: tracks.columns, gridTemplateRows: tracks.rows }
+        }
+      >
         {sessions.all.map((tab) => {
-          const shown = tab.key === active && !fileFront;
+          const index = tileAt.get(tab.key);
+          const tile = index === undefined ? undefined : tiles[index];
+          const place =
+            repo === null || index === undefined ? null : tilePlace(layout, index, focusedAt);
+          const shown = repo === null ? tab.key === active && !fileFront : place !== null;
+          const focused = tab.key === active && shown;
           return (
             <div
               key={tab.key}
-              role="tabpanel"
+              role={tile === undefined ? "tabpanel" : "group"}
               id={sessionPanelId(tab.key)}
-              aria-labelledby={sessionTabId(tab.key)}
+              aria-labelledby={tile === undefined ? sessionTabId(tab.key) : undefined}
+              aria-label={tile === undefined ? undefined : visibleText(tile.label)}
+              aria-current={tile !== undefined && focused ? "true" : undefined}
+              data-testid={tile === undefined ? undefined : `tile-${tile.testKey}`}
+              data-state={tile?.tab.status}
               hidden={!shown}
-              className="h-full"
+              onPointerDownCapture={tile === undefined || focused ? undefined : chooseTile(tile)}
+              onFocusCapture={tile === undefined || focused ? undefined : chooseTile(tile)}
+              style={place === null ? undefined : { gridColumn: place.column, gridRow: place.row }}
+              className={
+                tile === undefined
+                  ? "flex h-full flex-col"
+                  : `flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[8px] border ${focused ? "border-accent shadow-[0_0_0_1px_var(--accent)]" : tab.status === "needs-you" ? "border-signal" : "border-line"}`
+              }
             >
+              {tile !== undefined && index !== undefined && (
+                <TileHeader tile={tile} index={index} />
+              )}
               <TerminalView
                 key={tab.terminalId}
                 terminalId={tab.terminalId}
@@ -322,6 +395,7 @@ export function SessionsPane({
                 resume={tab.resume}
                 firstMessage={tab.firstMessage}
                 shown={shown}
+                focused={focused}
                 onRestart={() => {
                   sessions.restart(tab.key);
                 }}
@@ -340,6 +414,13 @@ export function SessionsPane({
             </div>
           );
         })}
+        {repo !== null && layout.kind === "focus" && (
+          <TileStrip
+            tiles={tiles}
+            order={stripOrder(tiles, tiles[focusedAt], (tile) => tile.tab.needsSince)}
+            onFocus={repo.onFocus}
+          />
+        )}
       </div>
     </div>
   );

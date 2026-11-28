@@ -72,6 +72,13 @@ import { afterDismiss, withToast, type QueuedToast } from "./toast-queue.ts";
 import { ArchiveDialog } from "../workspaces/archive-dialog.tsx";
 import { NewWorkspacePage } from "../workspaces/new-workspace-page.tsx";
 import { Rail, type RailView } from "../rail/rail.tsx";
+import {
+  RepoHeader,
+  repoTiles,
+  tileCommand,
+  type RepoTile,
+  type RepoTiles,
+} from "../repo-view/repo-view.tsx";
 import type { CentreFiles } from "../sessions/session-tabs.tsx";
 import { ColumnDivider } from "./column-divider.tsx";
 import { fitColumns, railFoldsBelow, reachableColumns, type RailShape } from "./columns.ts";
@@ -113,6 +120,10 @@ const keepPage = new Set<string>([
   ...curatedThemes.map(({ id }) => `theme.${id}`),
 ]);
 const needsYouBehind = "A workspace needs you. Back to work shows it under Needs you.";
+
+function sameRef(a: WorkspaceRef | null, b: WorkspaceRef): boolean {
+  return a?.projectId === b.projectId && a.workspace === b.workspace;
+}
 
 function firstVisible(selectors: readonly string[]): HTMLElement | undefined {
   for (const selector of selectors) {
@@ -232,6 +243,9 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   const centreRef = useRef<HTMLElement>(null);
   const [width, setWidth] = useState(() => window.innerWidth);
   const [railUnfolded, setRailUnfolded] = useState(false);
+  const [repoView, setRepoView] = useState<{ projectId: string; filled: boolean } | null>(null);
+  const repoProject =
+    repoView === null ? undefined : projects?.find((project) => project.id === repoView.projectId);
   useLayoutEffect(() => {
     showTheme(state.theme);
   }, [state.theme]);
@@ -248,8 +262,17 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
       observer.disconnect();
     };
   }, []);
-  const selectedId = state.selected?.projectId;
-  const selectedKey = state.selected?.workspace;
+  const tiles = useMemo(() => repoTiles(repoProject, sessions), [repoProject, sessions]);
+  const tileHere =
+    tiles.find((tile) => sameRef(state.selected, tile.ref)) ??
+    (repoProject === undefined ? undefined : tiles[0]);
+  const selection = repoProject === undefined ? state.selected : (tileHere?.ref ?? null);
+  useEffect(() => {
+    if (tileHere === undefined || sameRef(state.selected, tileHere.ref)) return;
+    update((current) => ({ ...current, selected: tileHere.ref }), true);
+  }, [tileHere, state.selected, update]);
+  const selectedId = selection?.projectId;
+  const selectedKey = selection?.workspace;
   useEffect(() => {
     if (projects === undefined || selectedId === undefined) return;
     const project = projects.find((listed) => listed.id === selectedId);
@@ -319,24 +342,21 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   const showSidebar = useCallback(() => {
     if (!sidebarShown) update((current) => ({ ...current, sidebar: "shown" }), true);
   }, [sidebarShown, update]);
-  const railShape: RailShape =
-    state.rail === "hidden"
-      ? "hidden"
-      : width < railFoldsBelow && !railUnfolded
-        ? "folded"
-        : "open";
-  const railOpen = railShape === "open";
   const narrow = width < railFoldsBelow;
+  const railFolds = narrow || repoProject !== undefined;
+  const railShape: RailShape =
+    state.rail === "hidden" ? "hidden" : railFolds && !railUnfolded ? "folded" : "open";
+  const railOpen = railShape === "open";
   const columns = fitColumns(state.columns, width, sidebarShown, railShape);
   const reachable = reachableColumns(columns, width, railShape);
   const [railView, setRailView] = useState<RailView>("changes");
   const openRail = useCallback(
     (view: RailView) => {
       setRailView(view);
-      if (railShape !== "open" && narrow) setRailUnfolded(true);
+      if (railShape !== "open" && railFolds) setRailUnfolded(true);
       if (railShape === "hidden") update((current) => ({ ...current, rail: "shown" }), true);
     },
-    [railShape, narrow, update],
+    [railShape, railFolds, update],
   );
   const [palette, setPalette] = useState<PaletteMode | null>(null);
   const [checking, setChecking] = useState(false);
@@ -346,7 +366,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   const closeCheck = useCallback(() => {
     setChecking(false);
   }, []);
-  const select = useCallback(
+  const choose = useCallback(
     (ref: WorkspaceRef) => {
       setChecking(false);
       setProcessesOpen(false);
@@ -354,6 +374,26 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
       update((current) => ({ ...current, selected: ref }), true);
     },
     [update, creating],
+  );
+  const select = useCallback(
+    (ref: WorkspaceRef) => {
+      setRepoView(null);
+      choose(ref);
+    },
+    [choose],
+  );
+  const chooseTile = useCallback(
+    (tile: RepoTile) => {
+      choose(tile.ref);
+    },
+    [choose],
+  );
+  const focusTile = useCallback(
+    (tile: RepoTile) => {
+      choose(tile.ref);
+      focusSession(tile.tab.terminalId);
+    },
+    [choose],
   );
   const open = useCallback(
     (ref: WorkspaceRef | undefined) => {
@@ -381,9 +421,27 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     [dismissToast, showSidebar, drop, open],
   );
   const dragging = useFolderDrop({ accepts: acceptsDrop, onFolder: dropFolder, notify });
+  const openRepo = useCallback(
+    (projectId: string) => {
+      setRailUnfolded(false);
+      setRepoView({ projectId, filled: false });
+      const shown = repoTiles(
+        projects?.find((project) => project.id === projectId),
+        sessions,
+      );
+      const kept = shown.find((tile) => sameRef(state.selected, tile.ref)) ?? shown[0];
+      if (kept === undefined) {
+        setChecking(false);
+        setProcessesOpen(false);
+        return;
+      }
+      focusTile(kept);
+    },
+    [projects, sessions, state.selected, focusTile],
+  );
   const selectedProject = projects?.find((project) => project.id === selectedId);
   const selectedWorkspace = selectedProject?.workspaces.find(
-    (workspace) => workspace.key === state.selected?.workspace,
+    (workspace) => workspace.key === selectedKey,
   );
   const removable = selectedWorkspace === undefined ? undefined : selectedProject;
   const removableAt = removable === undefined ? -1 : (projects?.indexOf(removable) ?? -1);
@@ -392,9 +450,10 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     removableAt === -1 || projects?.[removableAt + 1] === undefined
       ? undefined
       : (projects[removableAt + 2]?.id ?? null);
+  const workspaceHome = selectedProject ?? repoProject;
   const newWorkspaceIn = (
-    selectedProject?.missing === null
-      ? selectedProject
+    workspaceHome?.missing === null
+      ? workspaceHome
       : projects?.find((project) => project.missing === null)
   )?.id;
   const archivable =
@@ -548,6 +607,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   }
   const openFile = useCallback(
     (path: string) => {
+      setRepoView(null);
       openFileTab(path);
       setFileFrontIn(hereText);
     },
@@ -686,7 +746,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
       notify(needsYouBehind, "info");
     seenNeeding.current = new Set(now);
   }, [needing, settingsShown, notify]);
-  const nextNeed = nextInboxTarget(inbox, state.selected);
+  const nextNeed = nextInboxTarget(inbox, selection);
   const readyNeedsYou =
     changesHere !== null &&
     pullRequests.needing.some(
@@ -725,16 +785,18 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   );
   const openAgent = useCallback(
     (agent: AgentItem) => {
-      select(agent.ref);
+      if (tiles.some((tile) => sameRef(agent.ref, tile.ref))) choose(agent.ref);
+      else select(agent.ref);
       activateSession(agent.tab);
       focusSession(agent.terminalId);
     },
-    [select, activateSession],
+    [tiles, choose, select, activateSession],
   );
   const openFromInbox = useCallback(
     (target: InboxTarget) => {
       if (modal) return;
-      select(target.workspace);
+      if (tiles.some((tile) => sameRef(target.workspace, tile.ref))) choose(target.workspace);
+      else select(target.workspace);
       if (target.kind === "pull-request") {
         openRail("ready");
         return;
@@ -742,7 +804,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
       activateSession(target.tab);
       focusSession(target.terminalId);
     },
-    [modal, select, activateSession, openRail],
+    [modal, tiles, choose, select, activateSession, openRail],
   );
   const fromNotice = useRef({ inbox, openFromInbox });
   useEffect(() => {
@@ -1224,6 +1286,33 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
               else notify(reference.sentence, "error");
             },
           },
+          ...tiles.slice(0, 9).flatMap((tile, index) => {
+            const id = tileCommand(index);
+            return id === undefined
+              ? []
+              : [
+                  {
+                    id,
+                    title: `Focus ${visibleText(tile.label)}`,
+                    shortcut: { key: String(index + 1) },
+                    available: true,
+                    run: () => {
+                      focusTile(tile);
+                    },
+                  },
+                ];
+          }),
+          {
+            id: "tile.fill",
+            title: repoView?.filled === true ? "Show every tile" : "Fill the centre with this tile",
+            shortcut: { key: "Enter" },
+            available: tileHere !== undefined && tiles.length > 1,
+            run: () => {
+              setRepoView((current) =>
+                current === null ? null : { ...current, filled: !current.filled },
+              );
+            },
+          },
           {
             id: "changes.side-by-side",
             title: "Show the diff side by side",
@@ -1290,6 +1379,10 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     sidebarShown,
     showSidebar,
     newWorkspace,
+    tiles,
+    tileHere,
+    repoView,
+    focusTile,
   ]);
   const latestRegistry = useRef(registry);
   useEffect(() => {
@@ -1310,7 +1403,19 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     update((current) => ({ ...current, columns: { ...current.columns, [side]: value } }), persist);
   };
   const sessionsShown =
-    !checking && sessionHere !== undefined && (folderHere || tabsHere.length > 0);
+    !checking &&
+    (repoProject !== undefined ||
+      (sessionHere !== undefined && (folderHere || tabsHere.length > 0)));
+  const repoShown: RepoTiles | null =
+    repoView === null || repoProject === undefined
+      ? null
+      : {
+          name: repoProject.name,
+          tiles,
+          filled: repoView.filled,
+          onFocus: focusTile,
+          onChoose: chooseTile,
+        };
   const centreEdges = {
     left: sidebarShown ? columns.sidebar + 1 : 9,
     right: railShape === "hidden" ? 9 : columns.rail + 1,
@@ -1337,6 +1442,18 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     return <NothingSelected />;
   };
   const centre = () => {
+    if (!checking && repoProject !== undefined) {
+      return (
+        <RepoHeader
+          name={repoProject.name}
+          count={tiles.length}
+          railHidden={railShape === "hidden"}
+          frame={frameLook}
+          edges={centreEdges}
+          lead={sidebarLead}
+        />
+      );
+    }
     if (
       checking ||
       projects === undefined ||
@@ -1483,8 +1600,10 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
           >
             <Sidebar
               projects={projects}
-              selected={state.selected}
+              selected={repoProject === undefined ? state.selected : null}
+              repoShown={repoProject?.id}
               onSelect={select}
+              onOpenRepo={openRepo}
               onNewWorkspace={newWorkspace}
               onRemoveProject={askRemove}
               onArchive={askArchive}
@@ -1552,7 +1671,8 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
             >
               <SessionsPane
                 sessions={sessions}
-                selected={sessionsShown ? sessionHere : null}
+                selected={sessionsShown ? (sessionHere ?? null) : null}
+                repo={sessionsShown ? repoShown : null}
                 files={centreFiles}
                 fileHost={setFileHost}
                 onSessionsFront={showSessions}
