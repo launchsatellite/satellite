@@ -65,14 +65,25 @@ function readyLook(view: Inspected, failure: string | null): Look {
   };
 }
 
+function movedSentence(merged: string | null, now: string | null): string {
+  const was = merged === null ? "no branch" : `the branch ${merged}`;
+  const is = now ?? "no branch";
+  return `Its pull request merged from ${was}, but the worktree is on ${is} now, so Satellite leaves it.`;
+}
+
 async function inspect({ project, workspace }: MergedWorkspace, failure: string | null) {
   const result = await invoke("workspaces.inspect", {
     projectId: project.id,
     workspaceId: workspace.key,
   });
-  return result.ok
-    ? readyLook(result.value, failure)
-    : ({ kind: "unreadable", message: result.error.message, failure } satisfies Look);
+  if (!result.ok) {
+    return { kind: "unreadable", message: result.error.message, failure } satisfies Look;
+  }
+  if (result.value.branch !== workspace.branch) {
+    const message = movedSentence(workspace.branch, result.value.branch);
+    return { kind: "unreadable", message, failure } satisfies Look;
+  }
+  return readyLook(result.value, failure);
 }
 
 function chosen(entry: Entry): entry is Entry & { look: Extract<Look, { kind: "ready" }> } {
