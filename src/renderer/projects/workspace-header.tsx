@@ -107,7 +107,7 @@ export function WorkspaceHeader({
           dir="ltr"
           className="flex min-w-0 text-[14px] font-semibold whitespace-pre [unicode-bidi:isolate]"
         >
-          <span className="min-w-[4ch] shrink-[1000] truncate font-normal text-dim">
+          <span className="min-w-[2ch] shrink-[1000] truncate font-normal text-dim">
             <VisibleName text={project.name} />
           </span>
           <span className="flex-none font-normal text-dim"> / </span>
