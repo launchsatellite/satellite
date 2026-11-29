@@ -506,6 +506,17 @@ describe("readChangeList", { timeout: 60_000 }, () => {
     }
   });
 
+  it("leaves out a worktree git does not ignore and keeps an unrelated repository", async () => {
+    const { repo, git } = await repository();
+    await writeFile(join(repo, "tracked.txt"), "one\n");
+    await git("add", ".");
+    await git("commit", "-q", "-m", "one");
+    await git("worktree", "add", "-q", "-b", "fix", join(repo, "trees", "fix"));
+    await run("git", ["init", "-q", join(repo, "vendor")]);
+    const list = await listed(repo, await git("rev-parse", "HEAD"));
+    expect(list.records.map((record) => record.path)).toEqual(["vendor"]);
+  });
+
   it("counts untracked lines only within its budget", async () => {
     const { repo, git } = await repository();
     await writeFile(join(repo, "tracked.txt"), "one\n");

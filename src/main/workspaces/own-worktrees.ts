@@ -1,5 +1,5 @@
 import { lstat, realpath } from "node:fs/promises";
-import { join, posix, win32 } from "node:path";
+import { join } from "node:path";
 import { bridgeLimits } from "../../shared/bridge-contract.ts";
 import {
   confinedFolder,
@@ -10,7 +10,7 @@ import {
   withinTime,
 } from "../changes/file-sides.ts";
 import { isSafeFileName, isShortName } from "../platform/file-system.ts";
-import { comparablePath, samePath } from "../platform/paths.ts";
+import { pathsOf, plainPath, spelledPath } from "../platform/paths.ts";
 import { gitReadMs } from "./git-command.ts";
 import { commonFolderPath, type WorktreeList } from "./worktree-list.ts";
 
@@ -24,11 +24,7 @@ const checkedEntries = bridgeLimits.outsideWorktreesPerProject;
 const linkBytes = 8192n;
 const pointerLine = /^gitdir: ([^\r\n]+)\r?\n?$/;
 const recordLine = /^([^\r\n]+)\r?\n?$/;
-const utf8 = new TextDecoder("utf-8", { fatal: true });
-
-function pathsOf(platform: NodeJS.Platform) {
-  return platform === "win32" ? win32 : posix;
-}
+const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 export function recordName(
   worktree: string,
@@ -37,12 +33,12 @@ export function recordName(
   platform: NodeJS.Platform = process.platform,
 ): string | undefined {
   const paths = pathsOf(platform);
-  const named = paths.resolve(worktree, text);
+  const named = plainPath(worktree, text, platform);
+  if (named === undefined) return undefined;
   const name = paths.basename(named);
   if (!isSafeFileName(name, platform) || isShortName(name, platform)) return undefined;
-  return aliases.some((alias) => samePath(alias, paths.dirname(named), platform))
-    ? name
-    : undefined;
+  const folder = spelledPath(paths.dirname(named), platform);
+  return aliases.some((alias) => spelledPath(alias, platform) === folder) ? name : undefined;
 }
 
 export function namesLink(
@@ -51,8 +47,10 @@ export function namesLink(
   aliases: readonly string[],
   platform: NodeJS.Platform = process.platform,
 ): boolean {
-  const named = pathsOf(platform).resolve(record, text);
-  return aliases.some((alias) => samePath(alias, named, platform));
+  const named = plainPath(record, text, platform);
+  if (named === undefined) return false;
+  const link = spelledPath(named, platform);
+  return aliases.some((alias) => spelledPath(alias, platform) === link);
 }
 
 async function lineIn(file: string, shape: RegExp, stopped: Stopped): Promise<string | undefined> {
@@ -87,20 +85,23 @@ async function provenEntries(
   nested: readonly string[],
   listed: WorktreeList,
   stopped: Stopped,
-  signal: AbortSignal | undefined,
+  pass: { inGit: boolean },
+  signal: AbortSignal,
 ): Promise<ReadonlySet<string>> {
   const own = new Set<string>();
   const root = await realpath(folder);
   const paths = new Set(
     listed.worktrees
       .filter((worktree) => !worktree.prunable)
-      .map((worktree) => comparablePath(worktree.path)),
+      .map((worktree) => spelledPath(worktree.path)),
   );
   const candidates = nested
-    .filter((entry) => paths.has(comparablePath(join(root, entry))))
+    .filter((entry) => paths.has(spelledPath(join(root, entry))))
     .slice(0, checkedEntries);
   if (candidates.length === 0 || stopped()) return own;
+  pass.inGit = true;
   const common = await commonFolderPath(root, signal);
+  pass.inGit = false;
   if (common === undefined || stopped()) return own;
   const named = join(common, "worktrees");
   const real = await realpath(named);
@@ -123,13 +124,20 @@ export async function ownWorktreeEntries(
   const nested = entries.filter((entry) => entry.endsWith("/") && isChangePath(entry.slice(0, -1)));
   if (nested.length === 0 || listed?.separator !== "\0") return none;
   if (rootsWithStuckReads.has(folder)) return none;
-  const pass = { late: false };
-  const stopped = () => pass.late || signal?.aborted === true;
-  const work = provenEntries(folder, nested, listed, stopped, signal).catch(() => none);
+  const late = new AbortController();
+  const stop = signal === undefined ? late.signal : AbortSignal.any([signal, late.signal]);
+  const pass = { inGit: false };
+  const stopped = () => stop.aborted;
+  const work = provenEntries(folder, nested, listed, stopped, pass, stop).catch(() => none);
   const own = await withinTime(work, gitReadMs);
   if (own === undefined) {
-    pass.late = true;
-    markStuck(folder, work);
+    late.abort();
+    if (!pass.inGit) markStuck(folder, work);
+    else {
+      void withinTime(work, gitReadMs).then((ended) => {
+        if (ended === undefined) markStuck(folder, work);
+      });
+    }
   }
   return own === undefined || stopped() ? none : own;
 }
