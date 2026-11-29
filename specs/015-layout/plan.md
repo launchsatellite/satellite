@@ -26,7 +26,7 @@
 These win over the tasks below where they differ. The specs hold the rules for what people see.
 
 - **Stage 1.** The stamp state becomes explicit in the contract, so an unreadable stamp never reads as a change. Dots need a signal of their own for "final answer on screen", since `onShown` reports text only. `OpenDiff` keeps its view. A kept list never drives `changes.file` before that view's first fresh answer, and the path check and cache limits in the background process stay. The contract tells `main-workspace` apart from the other reasons there is no base.
-- **Stage 1.** Untracked entries that are worktrees git lists for this repo are left out of `changes.list` and of the display count only, once `ownWorktreeEntries` has proven they belong to it. The status that Archive reads is untouched. Real git tests use a nested worktree that is not ignored, an unrelated nested repository, and Archive's check seeing both.
+- **Stage 1.** Untracked entries that are worktrees git lists for this repo are left out of `changes.list` and of the display count only, once `ownWorktreeEntries` has proven they belong to it from file reads under one time limit, with every path those files name compared only as text. The status that Archive reads is untouched. Real git tests use a nested worktree that is not ignored, an unrelated nested repository, and Archive's check seeing both.
 - **Stage 2.** The default branch is checked before `isPushed`. With no remote, the main folder's current branch is the target. With a remote whose default is unknown, Ready stays and makes no offer to open a pull request from the main workspace. Commits follow the branch, not the workspace.
 - **Stage 2.** A plain background read keeps the last review threads of the same host, repository, number and branch. Kept folds, scroll positions and folder names are dropped when a workspace leaves the list, and the cached folder contents stay bounded on their own. `readTracking` covers every workspace a repo can list, with a test past 21.
 - **Stage 3.** `facts` gains whether the pull request answer is current, whether the list is whole, whether a stamp is unreadable, the uncommitted and unpushed counts, and whether a worktree is nested inside. Each has a unit test. Copy branch name uses a new channel, `workspaces.copy-branch`, that takes only a workspace reference, so the stage also needs a security review.
@@ -38,8 +38,8 @@ These win over the tasks below where they differ. The specs hold the rules for w
 - Today's fallback to Uncommitted when there is no base keeps working. Proof, the `changes` and `files` journeys.
 
 **2. Dots, new `src/renderer/changes/opened-files.ts`, its test and `change-list.tsx`**
-- `type OpenedFiles = ReadonlyMap<string, ReadonlyMap<string, string>>`, place to path to stamp, where the place is `changesPlace(workspace, view)`.
-- `markOpened(opened, place, file): OpenedFiles` returns the same map when nothing changed. `isUnopened(opened, place, file, seenInFront): boolean`.
+- `type OpenedFiles = ReadonlyMap<string, ReadonlyMap<string, Mark>>`, place to path to the stamp and whether the file was shown as binary without line counts, where the place is `changesPlace(workspace, view)`.
+- `markOpened(opened, place, file, binary): OpenedFiles` returns the same map when nothing changed. `isUnopened(opened, place, file, seenInFront): boolean`.
 - A file is marked when its diff is in front and drawn with the listed stamp, which sentence answers such as binary count as. Places whose workspace is gone are dropped.
 - The row gains a 5px square in `fg`, and its accessible name ends with "not opened since it last changed".
 
