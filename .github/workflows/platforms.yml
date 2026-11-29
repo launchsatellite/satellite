@@ -67,6 +67,48 @@ jobs:
             installers: --win --x64
             app: release/win-unpacked/Satellite.exe
             fused: release/win-unpacked/Satellite.exe
+          - label: windows-2
+            os: windows-2025
+            unpacked: --win --x64 --dir
+            installers: --win --x64
+            app: release/win-unpacked/Satellite.exe
+            fused: release/win-unpacked/Satellite.exe
+          - label: windows-3
+            os: windows-2025
+            unpacked: --win --x64 --dir
+            installers: --win --x64
+            app: release/win-unpacked/Satellite.exe
+            fused: release/win-unpacked/Satellite.exe
+          - label: windows-4
+            os: windows-2025
+            unpacked: --win --x64 --dir
+            installers: --win --x64
+            app: release/win-unpacked/Satellite.exe
+            fused: release/win-unpacked/Satellite.exe
+          - label: windows-5
+            os: windows-2025
+            unpacked: --win --x64 --dir
+            installers: --win --x64
+            app: release/win-unpacked/Satellite.exe
+            fused: release/win-unpacked/Satellite.exe
+          - label: windows-6
+            os: windows-2025
+            unpacked: --win --x64 --dir
+            installers: --win --x64
+            app: release/win-unpacked/Satellite.exe
+            fused: release/win-unpacked/Satellite.exe
+          - label: windows-7
+            os: windows-2025
+            unpacked: --win --x64 --dir
+            installers: --win --x64
+            app: release/win-unpacked/Satellite.exe
+            fused: release/win-unpacked/Satellite.exe
+          - label: windows-8
+            os: windows-2025
+            unpacked: --win --x64 --dir
+            installers: --win --x64
+            app: release/win-unpacked/Satellite.exe
+            fused: release/win-unpacked/Satellite.exe
           - label: linux
             os: ubuntu-24.04
             unpacked: --linux --x64 --dir
@@ -79,12 +121,11 @@ jobs:
       run:
         shell: bash
     env:
-      JOURNEYS: ${{ inputs.smoke && 'launch boundary quit' || '' }}
+      JOURNEYS: ${{ inputs.smoke && 'launch boundary projects sessions quit' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
@@ -125,21 +166,6 @@ jobs:
           APP: ${{ matrix.app }}
       - if: runner.os != 'Linux'
         run: npm run journeys -- --app "$APP" $JOURNEYS
-        env:
-          APP: ${{ matrix.app }}
-          SATELLITE_VERIFY_FOREGROUND: "1"
-      - if: always() && runner.os == 'Windows'
-        run: |
-          for i in 1 2 3 4 5 6; do echo "== new $i"; npm run --silent journeys -- --app "$APP" sessions || true; done
-        env:
-          APP: ${{ matrix.app }}
-          SATELLITE_VERIFY_FOREGROUND: "1"
-      - if: always() && runner.os == 'Windows'
-        run: |
-          git checkout -q -f 8f1c37e315f59eb0f129e7da0aa153af15d94616
-          rm -rf out release
-          npm ci && npm run build && npx electron-builder --win --x64 --dir --publish never
-          for i in 1 2 3 4 5 6; do echo "== old $i"; npm run --silent journeys -- --app "$APP" sessions || true; done
         env:
           APP: ${{ matrix.app }}
           SATELLITE_VERIFY_FOREGROUND: "1"
