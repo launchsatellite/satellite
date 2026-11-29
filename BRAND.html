@@ -574,6 +574,10 @@ footer .wrap{display:flex;align-items:center;gap:16px}
 /* Phones. Grids stack, and wide drawings scroll inside their own frame */
 @media (max-width:640px){
   .sf-table>div>*+*{border-left:0}
+  .ex-tpl{width:min(300px,100%);height:auto;aspect-ratio:1}.ex-tpl::after{inset:9.77%}.ex-tpl canvas{width:80.47%;height:auto;aspect-ratio:1}
+  .sf-table>.h{display:none}
+  .sf-table>div>span::before{display:block;margin-bottom:4px;font:12px "Geist Pixel",monospace;color:var(--g5)}
+  .sf-table>div>span:nth-child(2)::before{content:"Broadcast"}.sf-table>div>span:nth-child(3)::before{content:"Instrument"}
   .wrap{padding:0 20px}
   .top{grid-template-columns:auto minmax(0,1fr)}.top nav{overflow-x:auto}
   .s-head h2{font-size:clamp(36px,10vw,48px);overflow-wrap:anywhere}.s-head>div,.kx-h>div{min-width:0}
@@ -798,7 +802,7 @@ footer .wrap{display:flex;align-items:center;gap:16px}
       <section class="w-band">
         <div><span class="ro">01</span><p>Window for every repo and every agent</p></div>
         <div><span class="ro">00</span><p>Satellite accounts, servers or telemetry</p></div>
-        <div><span class="ro">00</span><p>Files written into your repository</p></div>
+        <div><span class="ro">00</span><p>Files Satellite writes into your checkout</p></div>
         <div><span class="ro">03</span><p>Systems, macOS, Windows and Linux</p></div>
       </section>
       <div class="w-cells w-lab"><span>Features</span><span class="ro">06 Views</span></div>
@@ -808,16 +812,16 @@ footer .wrap{display:flex;align-items:center;gap:16px}
           <div><span class="w-no"><svg class="icon"><use href="#i-ws"/></svg><span class="ro">01</span></span><b>Workspaces</b><p>One worktree and branch per piece of work, made in one step and archived only after showing what would be lost.</p></div>
           <div><span class="w-no"><svg class="icon"><use href="#i-term"/></svg><span class="ro">02</span></span><b>Your Claude Code</b><p>The real Claude Code at the centre of the window, with your own sign-in, settings, hooks and skills, untouched.</p></div>
           <div><span class="w-no"><svg class="icon"><use href="#i-bell"/></svg><span class="ro">03</span></span><b>Needs you</b><p>Every workspace that needs you, across all repos, at the top of the sidebar, each with one sentence that says why.</p></div>
-          <div><span class="w-no"><svg class="icon"><use href="#i-diff"/></svg><span class="ro">04</span></span><b>Changes</b><p>Every diff and every file on disk in the rail beside the agent, live and read only.</p></div>
+          <div><span class="w-no"><svg class="icon"><use href="#i-diff"/></svg><span class="ro">04</span></span><b>Changes</b><p>What changed and the files on disk in the rail beside the agent, live and read only.</p></div>
           <div><span class="w-no"><svg class="icon"><use href="#i-pr"/></svg><span class="ro">05</span></span><b>Ready</b><p>What still blocks the merge of the pull request, from failed checks to open threads, straight from gh.</p></div>
-          <div><span class="w-no"><svg class="icon" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.75"/><path d="M6.75 5.75 10.25 8l-3.5 2.25z"/></svg><span class="ro">06</span></span><b>Running processes</b><p>The dev servers and watchers your agents started, on which port, with a way to stop each one.</p></div>
+          <div><span class="w-no"><svg class="icon" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.75"/><path d="M6.75 5.75 10.25 8l-3.5 2.25z"/></svg><span class="ro">06</span></span><b>Running processes</b><p>The dev servers and watchers Satellite can trace to your agents, on which port, with a way to stop each one.</p></div>
         </div>
       </section>
       <div class="w-cells w-lab"><span>Principles</span><span class="ro">Reads · Embeds · Local</span></div>
       <section class="w-steps">
         <div><div class="px"><i style="background:var(--uv)"></i><i style="background:#DCDCD6"></i><i style="background:var(--uv)"></i><i style="background:#DCDCD6"></i><i style="background:var(--uv)"></i><i style="background:#DCDCD6"></i><i style="background:#DCDCD6"></i><i style="background:var(--uv)"></i><i style="background:#DCDCD6"></i><i style="background:var(--uv)"></i><i style="background:#DCDCD6"></i><i style="background:var(--uv)"></i></div><div class="w-h2">agents write</div><p>Code, commits, pushes and pull requests are made by your agent. Satellite shows the result and hands your decision back to it.</p></div>
         <div><div class="px"><i style="background:var(--void)"></i><i style="background:var(--g4)"></i><i style="background:var(--void)"></i><i style="background:var(--g4)"></i><i style="background:var(--void)"></i><i style="background:var(--g4)"></i><i style="background:var(--g4)"></i><i style="background:var(--void)"></i><i style="background:var(--g4)"></i><i style="background:var(--void)"></i><i style="background:var(--g4)"></i><i style="background:var(--void)"></i></div><div class="w-h2">real tools</div><p>Claude Code is your own claude, git is git and GitHub is gh. Every feature they ship works the day it ships.</p></div>
-        <div><div class="px"><i style="background:var(--void)"></i><i style="background:var(--void)"></i><i style="background:#DCDCD6"></i><i style="background:#DCDCD6"></i><i style="background:#DCDCD6"></i><i style="background:#DCDCD6"></i><i style="background:var(--void)"></i><i style="background:var(--void)"></i><i style="background:#DCDCD6"></i><i style="background:#DCDCD6"></i><i style="background:#DCDCD6"></i><i style="background:#DCDCD6"></i></div><div class="w-h2">stays local</div><p>Everything runs on your machine. Satellite holds no tokens, writes nothing into your repository and sends no telemetry.</p></div>
+        <div><div class="px"><i style="background:var(--void)"></i><i style="background:var(--void)"></i><i style="background:#DCDCD6"></i><i style="background:#DCDCD6"></i><i style="background:#DCDCD6"></i><i style="background:#DCDCD6"></i><i style="background:var(--void)"></i><i style="background:var(--void)"></i><i style="background:#DCDCD6"></i><i style="background:#DCDCD6"></i><i style="background:#DCDCD6"></i><i style="background:#DCDCD6"></i></div><div class="w-h2">stays local</div><p>Everything runs on your machine. Satellite holds no tokens, writes no files into your checkout and sends no telemetry.</p></div>
       </section>
       <section class="w-cta"><canvas data-mz="dark" data-cell="16"></canvas>
         <div class="mz-in"><svg height="48" width="59" style="color:var(--paper)"><use href="#mk-twin"/></svg><div class="w-h1" style="color:var(--paper)">launch your <span style="white-space:nowrap">first agent</span></div><div class="hv-b"><span class="btn pri">Download Satellite</span><span class="btn">View on GitHub</span></div><span class="ro" style="font-size:13px;color:var(--g4)">macOS · Windows · Linux</span></div>
