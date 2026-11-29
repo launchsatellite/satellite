@@ -1,0 +1,5 @@
+{
+  "name": "terminal-spike",
+  "main": "main.cjs",
+  "private": true
+}
