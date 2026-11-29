@@ -39,12 +39,12 @@ These win over the tasks below where they differ. The specs hold the rules for w
 
 **2. Dots, new `src/renderer/changes/opened-files.ts`, its test and `change-list.tsx`**
 - `type OpenedFiles = ReadonlyMap<string, ReadonlyMap<string, string>>`, place to path to stamp, where the place is `changesPlace(workspace, view)`.
-- `markOpened(opened, place, file): OpenedFiles` returns the same map when nothing changed. `isUnopened(opened, place, file): boolean`.
+- `markOpened(opened, place, file): OpenedFiles` returns the same map when nothing changed. `isUnopened(opened, place, file, seenInFront): boolean`.
 - A file is marked when its diff is in front and drawn with the listed stamp, which sentence answers such as binary count as. Places whose workspace is gone are dropped.
 - The row gains a 5px square in `fg`, and its accessible name ends with "not opened since it last changed".
 
 **3. The diff tab, new `src/renderer/changes/diff-pane.tsx`, `changes-view.tsx`, `session-tabs.tsx`, `sessions-pane.tsx` and `app-window.tsx`**
-- `interface OpenDiff { workspace: WorkspaceRef; view: ChangesView; path: string; index: number }`, one per workspace, in memory.
+- `interface OpenDiff { workspace: WorkspaceRef; view: ChangesView; path: string }`, one per workspace, in memory. `useReview` remembers the open file's place in its list.
 - `CentreFiles` gains `diff: { path: string; front: boolean; onActivate: () => void; onClose: () => void } | null`. The tab follows the file tabs, with test ids `diff-tab` and `diff-tab-close`, and its panel is `diff-tab-panel`. What is in front is a session, a file or the diff, never two of them.
 - The header holds the path, the counts, Side by side and Inline where both fit, the key hints and the readout. A caret move that is not N or P, such as an arrow key or a click, clears the readout.
 - A row press opens the file and keeps focus on its row. J and K open the next or previous file from the list or the diff, and stop at the ends. N and P still step from both.
