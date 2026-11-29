@@ -36,7 +36,7 @@ const unnamedCheck = "Unnamed check";
 const unreadable: LogAnswer = { kind: "unavailable", reason: "failed" };
 
 function headOf(found: PullRequestFound): string {
-  return `${String(found.number)}/${found.commits.at(-1)?.oid ?? ""}/${String(found.moreCommits)}`;
+  return `${String(found.number)}/${found.headOid ?? ""}`;
 }
 
 function LogBody({ state, testId }: { state: LogState; testId: string }) {

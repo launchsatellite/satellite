@@ -69,13 +69,13 @@ interface RecordRead {
 }
 interface Changed {
   changed: number | null;
-  late: boolean;
+  changedAt: number | null;
 }
 type Tracking = Awaited<ReturnType<typeof readTracking>>;
 type Listed = Awaited<ReturnType<typeof listWorktrees>>;
 
 const branchLimit = 255;
-const unread: Changed = { changed: null, late: false };
+const unread: Changed = { changed: null, changedAt: null };
 const sentenceLimit = 300;
 
 async function whenGitRuns<T>(read: Promise<T>): Promise<T | undefined> {
@@ -146,7 +146,7 @@ function view(
   branch: string | null,
   tracking: Tracking | undefined,
   unpushed: ReadonlyMap<string, number | null>,
-  { changed, late }: Changed,
+  { changed, changedAt }: Changed,
 ): WorkspaceView {
   const track = branch === null ? undefined : tracking?.get(branch);
   const ahead = track === null && branch !== null ? (unpushed.get(branch) ?? null) : null;
@@ -157,7 +157,7 @@ function view(
     ahead: track?.ahead ?? ahead,
     behind: track?.behind ?? null,
     changed,
-    changedLate: late,
+    changedAt,
     outside: false,
     inside: null,
   };
@@ -339,7 +339,7 @@ export function blankWorkspace(
     ahead: null,
     behind: null,
     changed: null,
-    changedLate: false,
+    changedAt: null,
     outside,
     inside: null,
   };
@@ -416,7 +416,7 @@ export async function readWorkspaces(
           whenGitRuns(
             pacedStatus(path).then(async (status) => ({
               changed: await changedCount(path, status, listed),
-              late: status?.late === true,
+              changedAt: status?.startedAt ?? null,
             })),
           ),
         ),

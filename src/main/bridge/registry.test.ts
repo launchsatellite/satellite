@@ -38,11 +38,13 @@ function spies() {
             {
               key: "main",
               name: null,
+              head: null,
+              readAt: 0,
               branch: "main",
               ahead: 0,
               behind: 0,
               changed: 0,
-              changedLate: false,
+              changedAt: null,
               outside: false,
               inside: null,
             },
@@ -66,11 +68,13 @@ function spies() {
         workspace: {
           key: terminalId,
           name: "swift-comet",
+          head: null,
+          readAt: 0,
           branch: "swift-comet",
           ahead: null,
           behind: null,
           changed: null,
-          changedLate: false,
+          changedAt: null,
           outside: false,
           inside: null,
         },
@@ -103,6 +107,8 @@ function spies() {
     "changes.list": vi.fn<BridgeHandler<"changes.list">>(() =>
       Promise.resolve({
         branch: "main",
+        head: null,
+        readAt: 0,
         base: null,
         ahead: null,
         behind: null,

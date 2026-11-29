@@ -50,7 +50,8 @@ interface PageReads {
   cache: Map<string, CachedList>;
 }
 type Unavailable = Extract<ChangesList["changes"], { kind: "unavailable" }>["reason"];
-type Header = Omit<ChangesList, "changes">;
+type ListAnswer = Omit<ChangesList, "readAt">;
+type Header = Omit<ListAnswer, "changes">;
 
 function conflictOf(found: ConflictCheck | null): ChangesList["conflict"] {
   if (found === null || found.kind === "none") return null;
@@ -266,7 +267,7 @@ export function createChanges({ home, store }: { home: string; store: ProjectSto
     view: ChangesView,
     signal: AbortSignal,
     read: ActiveRead,
-  ): Promise<{ answer: ChangesList; cached?: CachedList; trial?: Trial }> => {
+  ): Promise<{ answer: ListAnswer; cached?: CachedList; trial?: Trial }> => {
     const folder = await sessionFolder(home, store, ref, changesSentences);
     read.folder = folder;
     signal.throwIfAborted();
@@ -284,12 +285,13 @@ export function createChanges({ home, store }: { home: string; store: ProjectSto
     const base = lookup.kind === "base" ? lookup.base : null;
     const header: Header = {
       branch: shortName(branch),
+      head: head ?? null,
       base: shortName(base?.name),
       ...(await tracking(project.path, branch ?? null, remotes, signal)),
       conflict: null,
       commits: null,
     };
-    const unavailable = (reason: Unavailable): { answer: ChangesList } => ({
+    const unavailable = (reason: Unavailable): { answer: ListAnswer } => ({
       answer: { ...header, changes: { kind: "unavailable", reason } },
     });
     if (head === undefined) return unavailable("failed");
@@ -355,7 +357,7 @@ export function createChanges({ home, store }: { home: string; store: ProjectSto
           controller.signal.throwIfAborted();
           if (cached === undefined) page.cache.delete(key);
           else remember(page, key, cached);
-          return { listed, trial };
+          return { listed: { ...listed, readAt: performance.now() }, trial };
         })
           .then(({ listed, trial }) => {
             if (trial === undefined) return listed;

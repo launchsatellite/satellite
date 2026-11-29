@@ -55,7 +55,6 @@ describe("parseView", () => {
   it("reads a full answer", () => {
     const answer = read(view());
     expect(answer?.place).toEqual(place);
-    expect(answer?.headOid).toBe(head);
     expect(answer?.found).toEqual({
       kind: "found",
       number: 12,
@@ -71,8 +70,7 @@ describe("parseView", () => {
       reviewers: [{ login: "grace-example", state: "approved", onHead: true, id: "PRR_kwDOgrace" }],
       counts: { failed: 0, pending: 1, passed: 1, total: 2 },
       needs: [],
-      commits: [{ oid: "bbbbbbb" }],
-      moreCommits: 0,
+      headOid: head,
       checks: [
         {
           name: "ci/lint",
@@ -121,7 +119,7 @@ describe("parseView", () => {
       mergeState: "unknown",
       review: "none",
       reviewers: [],
-      commits: [],
+      headOid: null,
       checks: [],
       needs: [],
     });
@@ -132,7 +130,6 @@ describe("parseView", () => {
       view({
         isDraft: "yes",
         checks: "x",
-        commits: { a: 1 },
         reviews: 7,
       }),
     );
@@ -140,7 +137,6 @@ describe("parseView", () => {
       state: "open",
       reviewers: [],
       checks: [],
-      commits: [],
     });
   });
 
@@ -173,15 +169,16 @@ describe("parseView", () => {
       status: "COMPLETED",
       conclusion: index === 129 ? "FAILURE" : "SUCCESS",
     }));
-    const commits = Array.from({ length: 105 }, (_, index) => ({
-      oid: String(index % 10).repeat(40),
-    }));
-    const found = read(view({ checks, commits }))?.found;
+    const found = read(view({ checks }))?.found;
     expect(found?.checks).toHaveLength(100);
     expect(found?.counts).toEqual({ failed: 1, pending: 0, passed: 129, total: 130 });
     expect(found?.needs).toEqual(["checks"]);
-    expect(found?.commits).toHaveLength(100);
-    expect(found?.moreCommits).toBe(5);
+  });
+
+  it("reads a head that is not an object name as none", () => {
+    for (const headRefOid of [null, "", "xyz", "B".repeat(40), "b".repeat(41)]) {
+      expect(read(view({ headRefOid }))?.found.headOid).toBeNull();
+    }
   });
 
   it("an empty review decision and an unknown merge state are none and unknown", () => {
@@ -195,20 +192,6 @@ describe("parseView", () => {
       "changes-requested",
     );
     expect(read(view({ mergeable: "CONFLICTING" }))?.found.mergeable).toBe("conflicting");
-  });
-
-  it("drops a commit with a bad oid", () => {
-    const found = read(
-      view({
-        commits: [
-          { oid: "xyz" },
-          { oid: "B".repeat(40) },
-          { other: "none" },
-          { oid: "c".repeat(40) },
-        ],
-      }),
-    )?.found;
-    expect(found?.commits).toEqual([{ oid: "ccccccc" }]);
   });
 
   it("reads a branch name that is not one as null", () => {
@@ -351,32 +334,6 @@ describe("parseConversation", () => {
       false,
     );
     expect(answer?.candidates.map(({ trusted }) => trusted)).toEqual([false, false]);
-  });
-
-  it("reads the newest commits and GitHub's count, and none when they are absent", () => {
-    const nodes = [
-      { commit: { oid: "c".repeat(40) } },
-      { commit: { oid: "bad" } },
-      { commit: { oid: head } },
-    ];
-    const text = JSON.stringify({
-      data: { repository: { pullRequest: { commits: { totalCount: 161, nodes } } } },
-    });
-    expect(parseConversation(text, false)?.commits).toEqual({
-      commits: [{ oid: "ccccccc" }, { oid: "aaaaaaa" }],
-      moreCommits: 158,
-    });
-    expect(parseConversation(candidates([]), false)?.commits).toBeNull();
-  });
-
-  it("says when gh's list of commits stops before the head", () => {
-    const listed = (count: number, last: string) =>
-      Array.from({ length: count }, (_, index) => ({
-        oid: index === count - 1 ? last : "b".repeat(40),
-      }));
-    expect(read(view({ commits: listed(100, "c".repeat(40)) }))?.commitsCut).toBe(true);
-    expect(read(view({ commits: listed(100, head) }))?.commitsCut).toBe(false);
-    expect(read(view({ commits: listed(99, "c".repeat(40)) }))?.commitsCut).toBe(false);
   });
 
   it("reads the detail only when it was asked for", () => {

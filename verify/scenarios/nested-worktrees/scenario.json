@@ -131,12 +131,7 @@
         "mergeStateStatus": "DIRTY",
         "reviewDecision": "APPROVED",
         "reviews": [],
-        "checks": [],
-        "commits": [
-          {
-            "oid": "1111111111111111111111111111111111111111"
-          }
-        ]
+        "checks": []
       }
     },
     {
@@ -180,12 +175,7 @@
         "mergeStateStatus": "UNKNOWN",
         "reviewDecision": "APPROVED",
         "reviews": [],
-        "checks": [],
-        "commits": [
-          {
-            "oid": "1111111111111111111111111111111111111111"
-          }
-        ]
+        "checks": []
       }
     },
     {
@@ -229,12 +219,7 @@
         "mergeStateStatus": "CLEAN",
         "reviewDecision": "APPROVED",
         "reviews": [],
-        "checks": [],
-        "commits": [
-          {
-            "oid": "1111111111111111111111111111111111111111"
-          }
-        ]
+        "checks": []
       }
     },
     {

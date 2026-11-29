@@ -68,7 +68,12 @@ import { useProjects, workspaceLabel } from "../projects/use-projects.ts";
 import { holderOf, workspaceGroups } from "../projects/workspace-groups.ts";
 import { uncommittedWords } from "../projects/worktree-words.ts";
 import { WorktreesPanel, WorktreesSummary } from "../projects/worktrees-panel.tsx";
-import { nextStep, pullRequestFacts, type NextStepKind } from "../projects/next-step.ts";
+import {
+  countSince,
+  nextStep,
+  pullRequestFacts,
+  type NextStepKind,
+} from "../projects/next-step.ts";
 import { RemoveProjectDialog } from "../projects/remove-project-dialog.tsx";
 import { runningHere } from "../projects/running-here.ts";
 import { WorkspaceHeader } from "../projects/workspace-header.tsx";
@@ -238,6 +243,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   const {
     projects,
     fresh: projectsFresh,
+    countedAt,
     add,
     drop,
     remove,
@@ -270,7 +276,11 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     processes: number;
   } | null>(null);
   const [added, setAdded] = useState<string>();
-  const [asking, setAsking] = useState<{ address: string; description: string } | null>(null);
+  const [asking, setAsking] = useState<{
+    address: string;
+    description: string;
+    returnFocusTo?: string;
+  } | null>(null);
   const askTerminalLink = useCallback((address: string) => {
     setAsking({ address, description: terminalLinkSentence });
   }, []);
@@ -795,7 +805,8 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     changesHere === null || selectedWorkspace === undefined
       ? null
       : nextStep({
-          ...pullRequestFacts(shownEntry, sameBranch ? branchHere : null),
+          ...pullRequestFacts(shownEntry, branchHere),
+          agreed: sameBranch,
           sessions: tabsHere,
           nestedAlone:
             holderHere !== undefined && tabsHere.every(({ status }) => status === "stopped"),
@@ -806,8 +817,14 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
           unopened: unopenedFiles === null ? null : toReview !== undefined,
           unreadable: barFiles?.some(({ stamped }) => !stamped) === true,
           whole: listHere !== undefined && isWhole(listHere),
-          uncommitted:
-            projectsFresh && !selectedWorkspace.changedLate ? selectedWorkspace.changed : null,
+          head: listHere?.head ?? null,
+          uncommitted: projectsFresh
+            ? countSince(
+                selectedWorkspace.changed,
+                countedAt.get(workspacePlace(changesHere)),
+                listHere?.readAt,
+              )
+            : null,
           unpushed: listHere?.ahead ?? null,
         });
   const layoutShown =
@@ -1592,7 +1609,13 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     else if (taken === "review") {
       if (toReview !== undefined) openDiff(barView, toReview.path);
     } else if (taken === "merge") {
-      if (shownPullRequestUrl !== null) askPullRequestLink(shownPullRequestUrl);
+      if (shownPullRequestUrl !== null) {
+        setAsking({
+          address: shownPullRequestUrl,
+          description: linkSentence,
+          returnFocusTo: "workspace-menu",
+        });
+      }
     } else showPanel("ready", changesHere);
   };
   const copyBranch = () => {
@@ -1692,7 +1715,9 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
           onCopyBranch={copyBranch}
           ahead={header === undefined ? selectedWorkspace.ahead : header.ahead}
           behind={header === undefined ? selectedWorkspace.behind : header.behind}
-          pullRequest={shownPullRequest}
+          pullRequest={
+            branchHere !== null && shownEntry?.branch === branchHere ? shownPullRequest : null
+          }
           processes={processesHere.length}
           onShowProcesses={() => {
             showPanel("running", changesHere);
@@ -2066,6 +2091,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
             key={asking.address}
             address={asking.address}
             description={asking.description}
+            returnFocusTo={asking.returnFocusTo}
             onClose={closeLink}
             notify={notify}
           />

@@ -38,7 +38,7 @@ export async function readStatus(
 }
 
 type StatusRead = Awaited<ReturnType<typeof readStatus>>;
-type PacedStatus = (NonNullable<StatusRead> & { late: boolean }) | undefined;
+type PacedStatus = (NonNullable<StatusRead> & { startedAt: number | null }) | undefined;
 interface PacedRead {
   answer: PacedStatus;
   at: number;
@@ -66,13 +66,13 @@ export async function pacedStatus(folder: string): Promise<PacedStatus> {
   const now = performance.now();
   const ran = { at: now, cost: now - started };
   if (run === "time" || run === "stuck") {
-    const kept = last?.answer === undefined ? undefined : { ...last.answer, late: true };
+    const kept = last?.answer === undefined ? undefined : { ...last.answer, startedAt: null };
     remember(folder, { answer: kept, ...ran });
     return kept;
   }
   const answer =
     typeof run === "object" && run.exitCode === 0
-      ? { entries: parseStatus(run.stdout), raw: run.stdout, late: false }
+      ? { entries: parseStatus(run.stdout), raw: run.stdout, startedAt: started }
       : undefined;
   remember(folder, { answer, ...ran });
   return answer;

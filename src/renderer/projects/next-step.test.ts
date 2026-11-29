@@ -1,21 +1,26 @@
 import { describe, expect, it } from "vitest";
 import type { PullRequestFound } from "../../shared/bridge-contract.ts";
 import type { PullRequestEntry } from "../pull-request/use-pull-requests.ts";
-import { nextStep, pullRequestFacts, type NextStepFacts } from "./next-step.ts";
+import { countSince, nextStep, pullRequestFacts, type NextStepFacts } from "./next-step.ts";
+
+const head = "a".repeat(40);
 
 const clear: NextStepFacts = {
   sessions: [{ status: "done", hooksOff: false }],
+  agreed: true,
   nestedAlone: false,
   archivable: true,
   holds: false,
   answered: true,
   current: true,
   merged: false,
+  headOid: head,
   needs: [],
   clear: true,
   unopened: false,
   unreadable: false,
   whole: true,
+  head,
   uncommitted: 0,
   unpushed: 0,
 };
@@ -47,6 +52,7 @@ describe("nextStep", () => {
       expect(step({ ...facts, sessions: [idle, { ...idle, status: "working" }] })).toBeNull();
       expect(step({ ...facts, sessions: [idle, { ...idle, status: "needs-you" }] })).toBeNull();
       expect(step({ ...facts, sessions: [idle, { ...idle, hooksOff: true }] })).toBeNull();
+      expect(step({ ...facts, sessions: [{ status: "stopped", hooksOff: true }] })).not.toBeNull();
     }
   });
 
@@ -83,6 +89,24 @@ describe("nextStep", () => {
       expect(step({ uncommitted: count })).toBeNull();
       expect(step({ unpushed: count })).toBeNull();
     }
+    for (const other of [null, "b".repeat(40)]) {
+      expect(step({ head: other })).toBeNull();
+      expect(step({ headOid: other })).toBeNull();
+    }
+    expect(step({ head: null, headOid: null })).toBeNull();
+  });
+
+  it("offers nothing while the list and the sidebar name different branches", () => {
+    expect(step({ agreed: false, unopened: true })).toBeNull();
+  });
+});
+
+describe("countSince", () => {
+  it("knows a count only when its read started after the list was read", () => {
+    expect(countSince(0, 20, 10)).toBe(0);
+    expect(countSince(0, 9, 10)).toBeNull();
+    for (const unknown of [null, undefined]) expect(countSince(0, unknown, 10)).toBeNull();
+    expect(countSince(0, 20, undefined)).toBeNull();
   });
 });
 
@@ -102,8 +126,7 @@ describe("pullRequestFacts", () => {
     reviewers: [],
     counts: { failed: 0, pending: 0, passed: 1, total: 1 },
     needs: ["review"],
-    commits: [],
-    moreCommits: 0,
+    headOid: head,
     checks: [],
     detail: null,
     branch: "alpha",

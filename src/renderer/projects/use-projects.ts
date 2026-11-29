@@ -8,6 +8,20 @@ import type { Notify } from "../ui/toast.tsx";
 
 const listFailure = "Satellite couldn't read the repo list. It keeps trying.";
 
+function withoutTimes(projects: ProjectView[]): string {
+  return JSON.stringify(projects, (name, value: unknown) =>
+    name === "changedAt" ? undefined : value,
+  );
+}
+
+function countTimes(projects: ProjectView[]): ReadonlyMap<string, number | null> {
+  return new Map(
+    projects.flatMap(({ id, workspaces }) =>
+      workspaces.map(({ key, changedAt }) => [`${id}/${key}`, changedAt]),
+    ),
+  );
+}
+
 function isVisible(): boolean {
   return document.visibilityState === "visible";
 }
@@ -20,6 +34,7 @@ export function workspaceLabel(project: ProjectView, workspace: WorkspaceView): 
 export function useProjects(notify: Notify): {
   projects: ProjectView[] | undefined;
   fresh: boolean;
+  countedAt: ReadonlyMap<string, number | null>;
   add: () => Promise<WorkspaceRef | undefined>;
   drop: (path: string) => Promise<WorkspaceRef | undefined>;
   remove: (projectId: string) => Promise<number | undefined>;
@@ -30,6 +45,7 @@ export function useProjects(notify: Notify): {
 } {
   const [projects, setProjects] = useState<ProjectView[]>();
   const [fresh, setFresh] = useState(false);
+  const [countedAt, setCountedAt] = useState<ReadonlyMap<string, number | null>>(new Map());
   const changes = useRef(0);
   const removing = useRef(new Set<string>());
   const moving = useRef(0);
@@ -58,10 +74,11 @@ export function useProjects(notify: Notify): {
         if (moving.current > 0) return { files: true, key: "" };
         if (startedAt === changes.current) {
           watchedIds.current = result.value.projects.map(({ id }) => id);
-          const key = JSON.stringify(result.value.projects);
+          const key = withoutTimes(result.value.projects);
           setFresh(true);
+          setCountedAt(countTimes(result.value.projects));
           setProjects((current) =>
-            current !== undefined && JSON.stringify(current) === key
+            current !== undefined && withoutTimes(current) === key
               ? current
               : result.value.projects,
           );
@@ -191,5 +208,16 @@ export function useProjects(notify: Notify): {
     },
     [notify],
   );
-  return { projects, fresh, add, drop, remove, move, upsertWorkspace, dropWorkspace, refresh };
+  return {
+    projects,
+    fresh,
+    countedAt,
+    add,
+    drop,
+    remove,
+    move,
+    upsertWorkspace,
+    dropWorkspace,
+    refresh,
+  };
 }

@@ -18,7 +18,6 @@ import {
 
 type Found = Omit<PullRequestFound, "detail" | "branch">;
 type ReadDetail = Extract<PullRequestDetail, { kind: "read" }>;
-type Commit = Found["commits"][number];
 
 const looseText = z.string().nullish().catch(undefined);
 const looseCount = z.number().nullish().catch(undefined);
@@ -39,7 +38,6 @@ const viewShape = z.object({
   reviewDecision: looseText,
   reviews: looseList,
   checks: looseList,
-  commits: looseList,
 });
 const reviewFactShape = z.object({
   id: looseText,
@@ -48,10 +46,6 @@ const reviewFactShape = z.object({
   login: looseText,
   association: looseText,
   at: looseText,
-});
-const commitShape = z.object({ oid: looseText });
-const pullRequestCommit = z.object({
-  commit: looseNode(commitShape),
 });
 const author = looseNode(z.object({ login: looseText }));
 const connection = z.object({
@@ -75,7 +69,6 @@ const threadsShape = z.object({
           pullRequests: looseNode(z.object({ nodes: looseList })),
           pullRequest: looseNode(
             z.object({
-              commits: looseNode(connection),
               reviewThreads: looseNode(connection),
             }),
           ),
@@ -85,7 +78,7 @@ const threadsShape = z.object({
   ),
 });
 
-const oidPattern = /^[0-9a-f]{40,64}$/;
+const oidPattern = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 const mergeableOf = z.enum(["mergeable", "conflicting", "unknown"]).catch("unknown");
 const mergeStateOf = z
   .enum(["behind", "blocked", "clean", "dirty", "draft", "has-hooks", "unstable", "unknown"])
@@ -140,10 +133,6 @@ function restOf(total: number | null | undefined, kept: number): number {
   return Math.max(0, Math.min(wholeCount(total) ?? 0, 1_000_000) - kept);
 }
 
-function lastOf<T>(items: T[], limit: number): T[] {
-  return items.slice(-limit);
-}
-
 function reviewFactsOf(list: readonly unknown[] | null | undefined): ReviewFact[] {
   return each(list, reviewFactShape).map((review) => ({
     id: review.id ?? null,
@@ -153,12 +142,6 @@ function reviewFactsOf(list: readonly unknown[] | null | undefined): ReviewFact[
     association: review.association ?? null,
     at: review.at ?? null,
   }));
-}
-
-function commitOf(oid: string | null | undefined): Commit[] {
-  return oid !== undefined && oid !== null && oidPattern.test(oid)
-    ? [{ oid: oid.slice(0, 7) }]
-    : [];
 }
 
 function stateOf(
@@ -173,8 +156,6 @@ function stateOf(
 export function parseView(stdout: string): {
   place: PullRequestPlace;
   found: Found;
-  headOid: string | null;
-  commitsCut: boolean;
 } | null {
   const parsed = viewShape.safeParse(parseJson(stdout));
   if (!parsed.success) return null;
@@ -193,10 +174,6 @@ export function parseView(stdout: string): {
   const counts = countsOf(checks);
   const mergeable = mergeableOf.parse(dashed(view.mergeable));
   const reviewers = reviewersOf(reviewFactsOf(view.reviews), headOid);
-  const listed = each(view.commits, commitShape);
-  const commits = listed.flatMap((commit) => commitOf(commit.oid));
-  const commitsCut =
-    listed.length >= pullRequestLimits.commits && listed.at(-1)?.oid !== view.headRefOid;
   const found: Found = {
     kind: "found",
     number,
@@ -212,11 +189,10 @@ export function parseView(stdout: string): {
     reviewers: reviewers.slice(0, pullRequestLimits.reviewers),
     counts,
     needs: needsOf({ state, counts, mergeable, reviewers }),
-    commits: commits.slice(0, pullRequestLimits.commits),
-    moreCommits: restOf(commits.length, pullRequestLimits.commits),
+    headOid,
     checks: checks.slice(0, pullRequestLimits.checks),
   };
-  return { place, found, headOid, commitsCut };
+  return { place, found };
 }
 
 interface Candidate {
@@ -228,19 +204,7 @@ interface Candidate {
 
 export interface Conversation {
   candidates: Candidate[];
-  commits: Pick<Found, "commits" | "moreCommits"> | null;
   detail: ReadDetail | null;
-}
-
-function newestCommits(
-  list: z.output<typeof connection> | null | undefined,
-): Conversation["commits"] {
-  if (list?.nodes === undefined || list.nodes === null) return null;
-  const nodes = lastOf(each(list.nodes, pullRequestCommit), pullRequestLimits.commits);
-  return {
-    commits: nodes.flatMap(({ commit }) => commitOf(commit?.oid)),
-    moreCommits: restOf(list.totalCount, nodes.length),
-  };
 }
 
 function viewerOf(login: string | null | undefined): string | null {
@@ -283,7 +247,6 @@ export function parseConversation(stdout: string, detail: boolean): Conversation
   const pullRequest = repository.pullRequest;
   return {
     candidates: candidatesOf(repository.pullRequests?.nodes, viewerOf(data?.viewer?.login)),
-    commits: newestCommits(pullRequest?.commits),
     detail:
       detail && pullRequest !== undefined && pullRequest !== null
         ? detailOf(pullRequest.reviewThreads)

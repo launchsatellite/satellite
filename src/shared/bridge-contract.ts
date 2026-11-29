@@ -123,6 +123,8 @@ const count = z.int().min(0).max(1_000_000);
 const changesView = z.enum(["branch", "uncommitted"]);
 const changePath = z.string().min(1).max(changesLimits.pathChars);
 const shortOid = z.string().regex(/^[0-9a-f]{7}$/);
+const fullOid = z.string().regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/);
+const readTime = z.number().nonnegative();
 const sideText = z.string().max(changesLimits.sideBytes);
 const changedFile = z.strictObject({
   path: changePath,
@@ -190,7 +192,7 @@ const workspaceView = z.strictObject({
   ahead: count.nullable(),
   behind: count.nullable(),
   changed: count.nullable(),
-  changedLate: z.boolean(),
+  changedAt: readTime.nullable(),
   outside: z.boolean(),
   inside: workspaceKey.nullable(),
 });
@@ -249,7 +251,6 @@ export const pullRequestLimits = {
   nameChars: 255,
   urlChars: 2048,
   checks: 100,
-  commits: 100,
   reviewers: 20,
   threads: 100,
   logLines: 40,
@@ -317,10 +318,7 @@ export const pullRequestAnswer = z.discriminatedUnion("kind", [
     reviewers: z.array(pullRequestReviewer).max(pullRequestLimits.reviewers),
     counts: z.strictObject({ failed: count, pending: count, passed: count, total: count }),
     needs: z.array(pullRequestNeed).max(3),
-    commits: z
-      .array(z.strictObject({ oid: z.string().regex(/^[0-9a-f]{7}$/) }))
-      .max(pullRequestLimits.commits),
-    moreCommits: count,
+    headOid: fullOid.nullable(),
     checks: z.array(pullRequestCheck).max(pullRequestLimits.checks),
     detail: pullRequestDetail.nullable(),
     branch: z.string().min(1).max(255).nullable(),
@@ -508,6 +506,8 @@ export const bridgeRequests = {
     }),
     response: z.strictObject({
       branch: z.string().min(1).max(255).nullable(),
+      head: fullOid.nullable(),
+      readAt: readTime,
       base: z.string().min(1).max(255).nullable(),
       ahead: count.nullable(),
       behind: count.nullable(),

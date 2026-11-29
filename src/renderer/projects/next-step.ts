@@ -8,18 +8,21 @@ interface PullRequestFacts {
   answered: boolean;
   current: boolean;
   merged: boolean;
+  headOid: string | null;
   needs: readonly PullRequestNeed[];
   clear: boolean;
 }
 
 export interface NextStepFacts extends PullRequestFacts {
   sessions: readonly { status: SessionStatus; hooksOff: boolean }[];
+  agreed: boolean;
   nestedAlone: boolean;
   archivable: boolean;
   holds: boolean;
   unopened: boolean | null;
   unreadable: boolean;
   whole: boolean;
+  head: string | null;
   uncommitted: number | null;
   unpushed: number | null;
 }
@@ -41,17 +44,28 @@ export function pullRequestFacts(
     answered: entry !== undefined && entry.answer !== null,
     current: found !== null && entry?.answer === found,
     merged: found?.state === "merged",
+    headOid: found?.headOid ?? null,
     needs: found?.needs ?? [],
     clear: found !== null && nothingBlocks(found) && URL.parse(found.url)?.protocol === "https:",
   };
 }
 
+export function countSince(
+  count: number | null,
+  countedAt: number | null | undefined,
+  listedAt: number | undefined,
+): number | null {
+  const known = typeof countedAt === "number" && listedAt !== undefined;
+  return known && countedAt >= listedAt ? count : null;
+}
+
 export function nextStep(facts: NextStepFacts): NextStepKind | null {
   const { current, nestedAlone, needs, unopened } = facts;
   const busy = facts.sessions.some(
-    ({ status, hooksOff }) => hooksOff || status === "working" || status === "needs-you",
+    ({ status, hooksOff }) =>
+      (hooksOff && status !== "stopped") || status === "working" || status === "needs-you",
   );
-  if (busy || !facts.answered) return null;
+  if (busy || !facts.answered || !facts.agreed) return null;
   if (facts.merged) {
     return current && facts.archivable && !facts.holds && !nestedAlone ? "archive" : null;
   }
@@ -61,5 +75,6 @@ export function nextStep(facts: NextStepFacts): NextStepKind | null {
   if (unopened === true) return "review";
   const reviewed = unopened === false && !facts.unreadable && facts.whole;
   const pushed = facts.uncommitted === 0 && facts.unpushed === 0;
-  return current && facts.clear && reviewed && pushed ? "merge" : null;
+  const sameHead = facts.head !== null && facts.head === facts.headOid;
+  return current && facts.clear && reviewed && pushed && sameHead ? "merge" : null;
 }
