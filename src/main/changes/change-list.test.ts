@@ -445,6 +445,17 @@ describe("readChangeList", { timeout: 60_000 }, () => {
     expect(list.records[0]?.stamp).toMatch(/^new:\d+:\d+:\d+$/);
   });
 
+  it("leaves out a worktree git does not ignore and keeps an unrelated repository", async () => {
+    const { repo, git } = await repository();
+    await writeFile(join(repo, "tracked.txt"), "one\n");
+    await git("add", ".");
+    await git("commit", "-q", "-m", "one");
+    await git("worktree", "add", "-q", "-b", "fix", join(repo, "trees", "fix"));
+    await run("git", ["init", "-q", join(repo, "vendor")]);
+    const list = await listed(repo, await git("rev-parse", "HEAD"));
+    expect(list.records.map((record) => record.path)).toEqual(["vendor"]);
+  });
+
   it("counts untracked lines only within its budget", async () => {
     const { repo, git } = await repository();
     await writeFile(join(repo, "tracked.txt"), "one\n");
@@ -866,12 +877,17 @@ describe("readChangeList", { timeout: 60_000 }, () => {
       await vi.advanceTimersByTimeAsync(gitReadMs);
       const stampsOf = (list: Awaited<typeof reading>) =>
         list.kind === "files" ? list.records.map((record) => record.stamp) : [];
+      const stampedOf = (list: Awaited<typeof reading>) =>
+        list.kind === "files" ? list.records.map((record) => record.stamped) : [];
       const first = stampsOf(await reading);
       expect(first).toEqual([expect.stringMatching(/^[0-9a-f]{40}:late:\d+$/)]);
       expect(await readWorktreeSide(repo, "edit.txt")).toEqual({ kind: "hung" });
       const again = stampsOf(await readChangeList(repo, head, new AbortController().signal));
       expect(again).toEqual([expect.stringMatching(/^[0-9a-f]{40}:late:\d+$/)]);
       expect(again).not.toEqual(first);
+      expect(stampedOf(await readChangeList(repo, head, new AbortController().signal))).toEqual([
+        false,
+      ]);
     } finally {
       fileCalls.lstat = undefined;
       vi.useRealTimers();

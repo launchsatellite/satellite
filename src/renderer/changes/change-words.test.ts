@@ -11,6 +11,7 @@ const file: ChangedFile = {
   added: 2,
   removed: 1,
   stamp: "s",
+  stamped: true,
 };
 
 describe("rowName", () => {

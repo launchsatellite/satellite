@@ -131,6 +131,7 @@ const changedFile = z.strictObject({
   added: count.nullable(),
   removed: count.nullable(),
   stamp: z.string().min(1).max(changesLimits.stampChars),
+  stamped: z.boolean(),
 });
 const filePath = z.string().min(1).max(changesLimits.pathChars);
 const folderPath = z.string().max(changesLimits.pathChars);
@@ -526,6 +527,7 @@ export const bridgeRequests = {
           reason: z.enum([
             "no-commits",
             "no-base",
+            "main-workspace",
             "unrelated",
             "not-local",
             "too-many",

@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { realpathOrUndefined, samePath } from "../platform/paths.ts";
 import { gitReadMs, runGit } from "./git-command.ts";
 
@@ -75,6 +76,17 @@ export async function listWorktrees(
   }
   if (run?.exitCode !== 0) return undefined;
   return { worktrees: parseWorktreeList(run.stdout, separator), separator };
+}
+
+export async function isWorktreeEntry(
+  folder: string,
+  worktrees: readonly ListedWorktree[],
+): Promise<(entry: string) => boolean> {
+  const realFolder = (await realpathOrUndefined(folder)) ?? folder;
+  const live = worktrees.filter((worktree) => !worktree.prunable);
+  return (entry) =>
+    entry.endsWith("/") &&
+    live.some((worktree) => samePath(worktree.path, join(realFolder, entry)));
 }
 
 async function commonFolder(folder: string): Promise<string | undefined> {

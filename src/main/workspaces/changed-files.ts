@@ -1,4 +1,5 @@
 import { gitReadMs, readGit, runGit } from "./git-command.ts";
+import { isWorktreeEntry, type ListedWorktree } from "./worktree-list.ts";
 
 export interface StatusEntry {
   code: string;
@@ -42,6 +43,7 @@ interface PacedRead {
   cost: number;
 }
 
+const changedCap = 1_000_000;
 const pacedLimit = 4400;
 const paced = new Map<string, PacedRead>();
 
@@ -71,4 +73,18 @@ export async function pacedStatus(folder: string): Promise<StatusRead> {
       : undefined;
   remember(folder, { answer, ...ran });
   return answer;
+}
+
+export async function changedCount(
+  folder: string,
+  status: StatusRead,
+  worktrees: readonly ListedWorktree[],
+): Promise<number | null> {
+  if (status === undefined) return null;
+  const { entries } = status;
+  const isWorktree = entries.some(({ code, path }) => code === "??" && path.endsWith("/"))
+    ? await isWorktreeEntry(folder, worktrees)
+    : () => false;
+  const shown = entries.filter(({ code, path }) => code !== "??" || !isWorktree(path));
+  return Math.min(shown.length, changedCap);
 }
