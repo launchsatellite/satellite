@@ -21,6 +21,16 @@
 - A session starts working while a next step shows, and the step must go. Unit test in `next-step.test.ts`.
 - A hidden or folded rail must open at the panel a readout names. The `frame` journey.
 
+## Settled by the design check
+
+These win over the tasks below where they differ. The specs hold the rules for what people see.
+
+- **Stage 1.** The stamp state becomes explicit in the contract, so an unreadable stamp never reads as a change. Dots need a signal of their own for "final answer on screen", since `onShown` reports text only. `OpenDiff` keeps its view. A kept list never drives `changes.file` before that view's first fresh answer, and the path check and cache limits in the background process stay. The contract tells `main-workspace` apart from the other reasons there is no base.
+- **Stage 1.** Untracked entries that are worktrees git lists for this repo are left out of `changes.list` and of the display count only. The status that Archive reads is untouched. Real git tests use a nested worktree that is not ignored, an unrelated nested repository, and Archive's check seeing both.
+- **Stage 2.** The default branch is checked before `isPushed`. With no remote, the main folder's current branch is the target. With a remote whose default is unknown, Ready stays and makes no offer to open a pull request from the main workspace. Commits follow the branch, not the workspace.
+- **Stage 2.** A plain background read keeps the last review threads of the same host, repository, number and branch. Kept folds, scroll positions and folder names are dropped when a workspace leaves the list, and the cached folder contents stay bounded on their own. `readTracking` covers every workspace a repo can list, with a test past 21.
+- **Stage 3.** `facts` gains whether the pull request answer is current, whether the list is whole, whether a stamp is unreadable, the uncommitted and unpushed counts, and whether a worktree is nested inside. Each has a unit test. Copy branch name uses a new channel, `workspaces.copy-branch`, that takes only a workspace reference, so the stage also needs a security review.
+
 ## Stage 1, the diff in the centre
 
 **1. Both lists, `src/renderer/changes/use-changes.ts` and `app-window.tsx`**
@@ -48,7 +58,7 @@
 
 **5. Commits, new `src/main/changes/commit-list.ts` and its tests, `changes-handlers.ts` and `bridge-contract.ts`**
 - `changes.list` gains `commits: { entries: { oid, subject }[], more: boolean } | null`. It is null in Uncommitted and when the read fails. At most 50 entries, subjects cut at 200 characters and the same short names Ready uses.
-- `readCommits(folder, head, fork, main, signal)` reads `fork..head`, or the last ten for a main workspace or when there is no fork. The result is cached by folder, head and start, at most 32 of them.
+- `readCommits(folder, head, fork, signal)` reads `fork..head`, or the last ten on the default branch or when there is no fork. The result is cached by folder, head and start, at most 32 of them.
 - The read is plumbing (`rev-list`), bounded in time, output and count, with lazy fetch off as every git run has. Real git tests prove that a configured signing program, mailmap and pager never run, and that hostile subjects parse.
 
 **6. Panels, `rail.tsx`, new `src/renderer/rail/panel.tsx` and `rail-panels.ts` with its test**
@@ -76,7 +86,7 @@
 
 **10. The bar and its menu, `workspace-header.tsx`, new `workspace-menu.tsx` and `app-window.tsx`**
 - Name, branch and readouts as spec 011 says, with test ids `header-changes`, `header-pull-request`, `header-processes` and `next-step`. The menu button is `workspace-menu` and is built on the Base UI menu already installed.
-- The menu holds Copy branch name, the base and counts as text, Archive, then Remove this repo. Archive and Remove this repo run their commands. Copying goes through whatever clipboard path the app already has, and adds no bridge channel if there is one.
+- The menu holds Copy branch name, the base and counts as text, Archive, then Remove this repo. Archive and Remove this repo run their commands. Copying uses the channel settled above.
 - Ready's own button becomes Open on GitHub in every state.
 - Proof, the unit tests, the `frame`, `workspaces`, `projects` and `pull-request` journeys, and the bar at 960 wide with long names.
 
