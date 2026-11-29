@@ -79,7 +79,7 @@ jobs:
       run:
         shell: bash
     env:
-      JOURNEYS: ${{ inputs.smoke && 'launch boundary quit' || '' }}
+      JOURNEYS: ${{ inputs.smoke && 'launch boundary quit crash sessions processes' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -124,6 +124,19 @@ jobs:
           APP: ${{ matrix.app }}
       - if: runner.os != 'Linux'
         run: npm run journeys -- --app "$APP" $JOURNEYS
+        env:
+          APP: ${{ matrix.app }}
+          SATELLITE_VERIFY_FOREGROUND: "1"
+      - if: ${{ !cancelled() && runner.os == 'Linux' }}
+        run: xvfb-run -a node ci-proof/steady-check.mjs
+      - if: ${{ !cancelled() && runner.os == 'Linux' }}
+        run: xvfb-run -a node ci-proof/forced-end.mjs "$APP"
+        env:
+          APP: ${{ matrix.app }}
+      - if: ${{ !cancelled() && runner.os != 'Linux' }}
+        run: node ci-proof/steady-check.mjs
+      - if: ${{ !cancelled() && runner.os != 'Linux' }}
+        run: node ci-proof/forced-end.mjs "$APP"
         env:
           APP: ${{ matrix.app }}
           SATELLITE_VERIFY_FOREGROUND: "1"
