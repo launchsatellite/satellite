@@ -1,5 +1,7 @@
+import { lstat } from "node:fs/promises";
 import { join } from "node:path";
-import { realpathOrUndefined, samePath } from "../platform/paths.ts";
+import { bridgeLimits } from "../../shared/bridge-contract.ts";
+import { comparablePath, realpathOrUndefined, samePath } from "../platform/paths.ts";
 import { gitReadMs, runGit } from "./git-command.ts";
 
 export interface ListedWorktree {
@@ -13,8 +15,15 @@ export interface ListedWorktree {
   prunable: boolean;
 }
 type Separator = "\0" | "\n";
+export interface WorktreeList {
+  worktrees: ListedWorktree[];
+  separator: Separator;
+}
 
 const branchPrefix = "refs/heads/";
+const checkedEntries = bridgeLimits.outsideWorktreesPerProject;
+const ownedKept = 512;
+const owned = new Set<string>();
 let separatorKnownUnsupported = false;
 
 function emptyRecord(): ListedWorktree {
@@ -67,7 +76,7 @@ export function parseWorktreeList(stdout: string, separator: Separator): ListedW
 export async function listWorktrees(
   root: string,
   signal?: AbortSignal,
-): Promise<{ worktrees: ListedWorktree[]; separator: Separator } | undefined> {
+): Promise<WorktreeList | undefined> {
   let separator: Separator = separatorKnownUnsupported ? "\n" : "\0";
   let run = await listWith(root, separator, signal);
   if (separator === "\0" && run?.exitCode === 129 && run.stderr.includes("unknown switch")) {
@@ -79,29 +88,69 @@ export async function listWorktrees(
   return { worktrees: parseWorktreeList(run.stdout, separator), separator };
 }
 
-export async function isWorktreeEntry(
-  folder: string,
-  worktrees: readonly ListedWorktree[],
-): Promise<(entry: string) => boolean> {
-  const realFolder = (await realpathOrUndefined(folder)) ?? folder;
-  const live = worktrees.filter((worktree) => !worktree.prunable);
-  return (entry) =>
-    entry.endsWith("/") &&
-    live.some((worktree) => samePath(worktree.path, join(realFolder, entry)));
-}
-
-async function commonFolder(folder: string): Promise<string | undefined> {
+async function commonFolder(folder: string, signal?: AbortSignal): Promise<string | undefined> {
   const run = await runGit(
     folder,
     ["rev-parse", "--path-format=absolute", "--git-common-dir"],
     gitReadMs,
+    signal,
   );
   const answer = run?.exitCode === 0 ? run.stdout.replace(/\r?\n$/, "") : "";
   if (answer === "" || answer.includes("\n")) return undefined;
   return realpathOrUndefined(answer);
 }
 
-export async function sharesRepository(root: string, worktree: string): Promise<boolean> {
-  const [own, its] = await Promise.all([commonFolder(root), commonFolder(worktree)]);
+export async function sharesRepository(
+  root: string,
+  worktree: string,
+  signal?: AbortSignal,
+): Promise<boolean> {
+  const [own, its] = await Promise.all([
+    commonFolder(root, signal),
+    commonFolder(worktree, signal),
+  ]);
   return own !== undefined && its !== undefined && samePath(own, its);
+}
+
+async function isOwnWorktree(
+  root: string,
+  worktree: string,
+  signal: AbortSignal,
+): Promise<boolean> {
+  const link = await lstat(join(worktree, ".git"), { bigint: true }).catch(() => undefined);
+  if (link?.isFile() !== true || signal.aborted) return false;
+  const key = [root, worktree, link.ino, link.size, link.mtimeNs, link.ctimeNs].join("\0");
+  if (owned.has(key)) return true;
+  if (!(await sharesRepository(root, worktree, signal))) return false;
+  owned.add(key);
+  const oldest = owned.values().next().value;
+  if (owned.size > ownedKept && oldest !== undefined) owned.delete(oldest);
+  return true;
+}
+
+export async function ownWorktreeEntries(
+  folder: string,
+  entries: readonly string[],
+  listed: WorktreeList | undefined,
+  signal?: AbortSignal,
+): Promise<ReadonlySet<string>> {
+  const own = new Set<string>();
+  const nested = entries.filter((entry) => entry.endsWith("/") && !entry.includes("\ufffd"));
+  if (nested.length === 0 || listed?.separator !== "\0") return own;
+  const root = (await realpathOrUndefined(folder)) ?? folder;
+  const paths = new Set(
+    listed.worktrees
+      .filter((worktree) => !worktree.prunable)
+      .map((worktree) => comparablePath(worktree.path)),
+  );
+  const late = AbortSignal.timeout(gitReadMs);
+  const stop = signal === undefined ? late : AbortSignal.any([signal, late]);
+  const candidates = nested
+    .filter((entry) => paths.has(comparablePath(join(root, entry))))
+    .slice(0, checkedEntries);
+  for (const entry of candidates) {
+    if (stop.aborted) break;
+    if (await isOwnWorktree(root, join(root, entry), stop)) own.add(entry);
+  }
+  return own;
 }

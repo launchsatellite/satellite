@@ -405,8 +405,8 @@ export async function readWorkspaces(
     inStatusSlot(() => whenGitRuns(readTracking(project.path, branches))),
     Promise.all(
       [project.path, ...live.map((entry) => entry.record.path)].map((path) =>
-        inStatusSlot(() => whenGitRuns(pacedStatus(path))).then((status) =>
-          changedCount(path, status, listed?.worktrees ?? []),
+        inStatusSlot(() =>
+          whenGitRuns(pacedStatus(path).then((status) => changedCount(path, status, listed))),
         ),
       ),
     ),

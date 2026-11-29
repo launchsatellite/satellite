@@ -1,8 +1,14 @@
 import { changeLetter, changesLimits, type ChangeLetter } from "../../shared/bridge-contract.ts";
 import { storedObjects, readGit, type GitStop } from "../workspaces/git-command.ts";
 import type { ToolRun } from "../platform/tools.ts";
-import { isWorktreeEntry, listWorktrees } from "../workspaces/worktree-list.ts";
-import { isObjectName, lineCount, readWorktreeSide, worktreeStamps } from "./file-sides.ts";
+import { listWorktrees, ownWorktreeEntries } from "../workspaces/worktree-list.ts";
+import {
+  isObjectName,
+  lineCount,
+  readWorktreeSide,
+  refusedStamp,
+  worktreeStamps,
+} from "./file-sides.ts";
 
 export interface ChangeRecord {
   path: string;
@@ -325,7 +331,7 @@ async function countLines(
   }
 }
 
-function notInWorktree(record: ChangeRecord): ChangeRecord {
+function notInWorktree(record: ListedChange): ListedChange {
   const letter = record.letter === "M" || record.letter === "T" ? "D" : record.letter;
   return { ...record, letter, added: null, removed: null };
 }
@@ -345,13 +351,17 @@ async function stamped(
   return changes.flatMap((change) => {
     const read = stamps.get(change.path);
     const stamp = read ?? late;
-    const record = {
-      ...change,
-      stamp: `${change.sourceOid ?? "new"}:${stamp}`,
-      stamped: read !== undefined,
-    };
-    if (stamp !== "gone" || record.letter === "D") return [record];
-    return record.tracked ? [notInWorktree(record)] : [];
+    if (stamp === "gone" && change.letter !== "D" && !change.tracked) return [];
+    const shown = stamp === "gone" && change.letter !== "D" ? notInWorktree(change) : change;
+    const { letter, kind, shape = "", sourceOid } = shown;
+    const whole = kind === "text" || kind === "binary";
+    return [
+      {
+        ...shown,
+        stamp: `${letter}:${kind}:${shape}:${sourceOid ?? "new"}:${stamp}`,
+        stamped: whole && read !== undefined && read !== refusedStamp,
+      },
+    ];
   });
 }
 
@@ -406,8 +416,8 @@ async function withoutWorktrees(
 ): Promise<string[]> {
   if (!fields.some((field) => field.endsWith("/"))) return fields;
   const listed = await listWorktrees(folder, signal);
-  const isWorktree = await isWorktreeEntry(folder, listed?.worktrees ?? []);
-  return fields.filter((field) => !isWorktree(field));
+  const own = await ownWorktreeEntries(folder, fields, listed, signal);
+  return fields.filter((field) => !own.has(field));
 }
 
 export async function readChangeList(
