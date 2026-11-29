@@ -76,34 +76,35 @@ The inbox and notifications belong to spec 005.
 
 ## Next
 
-Terminals in a process of their own, so a crash in the terminal library never closes Satellite.
+Terminals in one process of their own, so a crash in the terminal library leaves Satellite open. Approval waits for a throwaway spike on macOS, Windows and Linux, because Electron does not document what happens to Claude Code when that process crashes. The spike causes a real native fault and a forced end, and records what keeps running.
 
-**What changes for people**
+- When the terminal process crashes, files, changes and pull requests keep working. Every session Satellite was not already ending reads as stopped unexpectedly.
+- A crash is not proof that Claude Code ended. Until Satellite confirms it did, its conversation can't be resumed, it counts for the terminal limit, archive, removal and quit, and the hook listener stays up. A process id that never arrived is unknown, never proof that nothing started.
+- A crash never forgets a resume record, not even before a resumed session's first hook.
+- Satellite records each session's process id and exact start once it can tie them to the process it started. After a crash it ends only a process that still matches, and what it can prove descends from it. It never signals by id or group alone, or when the process table can't be read. A program that detached, lost its parent or started too late to record may keep running, and Running processes can't list it.
+- No stopped session starts again by itself. A workspace not yet opened in this load may still resume once when opened, which can start a new terminal process.
+- Starts and closes have time limits. A missing reply leaves the outcome unknown and never allows a second process on the same conversation. A frozen terminal process can't hold up a quit past its limit, which includes the whole end chain and the terminal process's own end. Noticing a freeze while idle is out of scope.
+- Only this process loads the terminal library, and it only runs the terminals it is told to. The background process keeps every decision, and the page's bridge stays as it is.
+- Messages are checked in both directions and bounded in size, and so are queued input and open requests. Each terminal has a fixed output allowance in the terminal process, which pauses there until the background process acknowledges it.
+- Claude Code gets the environment it gets now, sent only in its start message and never logged. The terminal process does not disclaim macOS permissions or allow unsigned libraries, and macOS prompts still name Satellite.
 
-- When the terminal process crashes, Satellite stays open. Every session that ran in it reads as stopped unexpectedly, with the sentence and the button any stopped session has. Files, changes and pull requests keep working.
-- The conversation each workspace was last prompted in can still be resumed. A crash never counts as a failed resume, so it never forgets a record.
-- Nothing starts again by itself. The next session someone starts or resumes starts a new terminal process, and the rule that a workspace resumes by itself at most once per load stays.
-- No Claude Code or program it started is left running unseen. Satellite ends what it can still match by process id and start time, never by id alone, and says so when it could not check.
-- Typing, output, resizing, the limit of 16 terminals and a normal quit feel the same as before.
-
-**How it stays safe and small**
-
-- One Electron utility process for all terminals, started with the first session. Only it loads the terminal library.
-- It only starts, writes to, resizes, pauses, resumes and force-closes terminals. The background process keeps every decision, such as the program, arguments, folder, environment, hooks, records, limits and what to end. The page's bridge does not change.
-- Messages are few, strictly checked in both directions and bounded in size, and output keeps its limit on what waits unread. A message for a terminal that is gone is refused, so a late answer never reaches a new one.
-- Ending a session's processes stays in the background process, with the same start checks. Quitting waits for the same end chain and then stops the terminal process, inside one limit.
-
-| Proposed | Not proposed | Why |
+| Proposed | Rejected | Why |
 | --- | --- | --- |
-| One process for all terminals | One process per session | A process per session would keep the others running through a crash, at the cost of up to 16 more Node processes. Measure that cost before choosing it. |
-| A new process at the next start someone asks for | Restarting at once and resuming every session | A crash that repeats would loop, and every resume runs the repository's own session hooks. |
-| The fixed terminal library as well | The new process instead of the fix | The process keeps Satellite open, and only the fix keeps the sessions running. |
+| One process for all terminals | One process per session | A crash ends every session, while one each adds up to 15 processes and more to start, watch and end. |
+| A new process at the next allowed start | Restarting and resuming everything at once | A crash that repeats would loop, and every resume runs the repository's session hooks. |
+| Resume only once Claude Code is confirmed gone | Resume as soon as the terminal process crashes | Two Claude Code processes on one conversation can corrupt it. |
 
-**Before this counts as done**
+Proposed acceptance
 
-- [ ] With two sessions running, killing the terminal process leaves the window open and both sessions read as stopped unexpectedly. Both conversations resume on request, and nothing starts again by itself. Proof, one journey on macOS, Windows and Linux.
-- [ ] After that kill, no Claude Code stand-in and nothing it started is still running, and a process Satellite did not start is untouched. Proof, the same journey with a child that ignores the hang-up signal. Electron does not document what happens to these children, so this is measured on each system before the plan is written.
-- [ ] A crash while a session starts, while one is being closed and while Satellite quits neither hangs nor passes the quit limit. Proof, unit tests with a fake terminal process.
-- [ ] Wrong, oversized and late messages are refused. Proof, unit tests.
-- [ ] Typing and a flood of output are as quick as before, and memory with 1 and 16 sessions is reported. Proof, scenario `flood` before and after on macOS, with the same machine and steps.
-- [ ] The packaged app loads the terminal library only in the new process, with every fuse unchanged. Proof, the packaged journeys on every system.
+- [ ] With a prompted session in each of two workspaces, ending the terminal process leaves the window open. Both read as stopped unexpectedly, nothing stopped starts by itself, and each conversation resumes on request once its Claude Code is confirmed gone. Proof, a journey run on all three systems before merging, with the process identified before it is ended.
+- [ ] After that crash a child in the same process group and one in its own are handled as the spike showed the promise allows, as is a crash before the process id arrives. Proof, the same journey, which ends any survivor through a handle it owns.
+- [ ] A reused id, a start that doesn't match, an unreadable table and an id that never arrived signal nothing. An unconfirmed session can't be resumed and still counts, and its record survives. Proof, unit tests.
+- [ ] A missing or late reply, or a frozen terminal process, never allows a second start, and quit keeps its limit. Proof, unit tests with a fake process and a run that quits with the real one frozen.
+- [ ] Output stays within its allowance while the background process stops acknowledging, then continues with nothing lost, and wrong, oversized and late messages are refused. Proof, unit tests.
+- [ ] Claude Code's environment matches today's. Proof, the stand-in. A macOS permission prompt names Satellite. Proof, a person's run of the packaged app.
+- [ ] Only the terminal process reaches the terminal library, and every fuse stays the same. Proof, a check of the built import graph, then the packaged journeys and the packaging job.
+- [ ] Typing delay, output speed and total app memory are reported before and after with the same steps. Proof, scenario `flood` on macOS and a memory reading with one session.
+
+## Open questions
+
+- When Satellite can't confirm that Claude Code ended, how does someone get that conversation back, also after Satellite restarts, when today's guard no longer knows about it? Resume stays refused until the maintainer decides. Quitting alone is not a safe way out.
