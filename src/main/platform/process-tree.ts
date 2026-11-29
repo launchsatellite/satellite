@@ -18,6 +18,7 @@ export const treeKillBoundMs =
   process.platform === "win32"
     ? windowsReadTimeoutMs + windowsStopTimeoutMs + forceKillGraceMs
     : forceKillGraceMs + 2 * psTimeoutMs;
+export const ptyConnectBoundMs = process.platform === "win32" ? 5500 : 0;
 export const subtreeStopBoundMs = forceKillGraceMs + 4 * psTimeoutMs;
 const termCheckMs = 300;
 const killCheckMs = 200;

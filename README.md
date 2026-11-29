@@ -40,7 +40,7 @@ chmod +x <package>.AppImage
 ./<package>.AppImage
 ```
 
-Ubuntu 24.04 and newer limit unprivileged user namespaces, which Chromium's sandbox relies on, so the AppImage stops at start there and the deb is the way in. Never run Satellite with `--no-sandbox`. Linux builds are made and tested on Ubuntu 24.04 and need glibc 2.34 or newer.
+Ubuntu 24.04 and newer limit unprivileged user namespaces, which Chromium's sandbox relies on, so the AppImage stops at start there and the deb is the way in. Never run Satellite with `--no-sandbox`. Linux builds are made and tested on Ubuntu 24.04 and need glibc 2.28 or newer.
 
 **Update.** Satellite never checks for updates. Install the new package over the old one, the way you installed it, and your repos and workspaces stay.
 
@@ -50,7 +50,7 @@ Ubuntu 24.04 and newer limit unprivileged user namespaces, which Chromium's sand
 
 ## Run from source
 
-With Node 24, the version in `.nvmrc`, install and start. `npm ci` also fetches Electron and readies the terminal's native module, which on Linux it compiles, so Linux also needs python3, make and a C++ compiler.
+With Node 24, the version in `.nvmrc`, install and start. `npm ci` also fetches Electron.
 
 ```sh
 npm ci

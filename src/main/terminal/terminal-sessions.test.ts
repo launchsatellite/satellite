@@ -10,7 +10,7 @@ import { spawnPty } from "../platform/pty.ts";
 import { launchableClaude } from "../tools/tool-check.ts";
 import type { HookListener } from "../sessions/hook-listener.ts";
 import type { LastSessions } from "../sessions/last-sessions.ts";
-import { treeKillBoundMs } from "../platform/process-tree.ts";
+import { ptyConnectBoundMs, treeKillBoundMs } from "../platform/process-tree.ts";
 import type { Needing } from "../inbox/notices.ts";
 import type { SessionEvent } from "../sessions/session-status.ts";
 import {
@@ -85,6 +85,7 @@ async function exists(path: string): Promise<boolean> {
 
 describe("createTerminalSessions", () => {
   let ptys: {
+    pid: number;
     write: ReturnType<typeof vi.fn>;
     kill: ReturnType<typeof vi.fn<() => Promise<void>>>;
     exit: (exitCode: number, signal?: number) => void;
@@ -125,6 +126,7 @@ describe("createTerminalSessions", () => {
       const spies = { write: vi.fn(), kill: vi.fn(() => Promise.resolve()) };
       const fake: (typeof ptys)[number] = {
         ...spies,
+        pid: 4101 + ptys.length,
         exit: (exitCode: number) => {
           expect(exitCode).toBeTypeOf("number");
         },
@@ -132,7 +134,9 @@ describe("createTerminalSessions", () => {
       };
       ptys.push(fake);
       return {
-        pid: 4100 + ptys.length,
+        get pid() {
+          return fake.pid;
+        },
         resize: vi.fn(),
         pause: vi.fn(),
         resume: vi.fn(),
@@ -215,15 +219,22 @@ describe("createTerminalSessions", () => {
     expect(ptys).toHaveLength(1);
   });
 
-  it("refuses to resume a session still being ended", { timeout: 15_000 }, async () => {
+  it("refuses to resume a session still being ended", async () => {
     const { handlers } = create({ listener: fakeListener(), last: fakeLast(recorded) });
     const { mine } = owners();
     await handlers["terminal.start"]({ id: terminalId(1), ...size, resume: true }, mine);
     ptys[0]?.kill.mockImplementation(() => new Promise<void>(() => undefined));
-    await handlers["terminal.close"]({ id: terminalId(1) }, mine);
-    await expect(
-      handlers["terminal.start"]({ id: terminalId(2), ...size, resume: true }, mine),
-    ).rejects.toMatchObject({ code: "refused" });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], fakeNodeBuiltins: true });
+    try {
+      await handlers["terminal.close"]({ id: terminalId(1) }, mine);
+      const refused = expect(
+        handlers["terminal.start"]({ id: terminalId(2), ...size, resume: true }, mine),
+      ).rejects.toMatchObject({ code: "refused" });
+      await vi.advanceTimersByTimeAsync(quitBoundMs);
+      await refused;
+    } finally {
+      vi.useRealTimers();
+    }
     expect(ptys).toHaveLength(1);
   });
 
@@ -327,6 +338,29 @@ describe("createTerminalSessions", () => {
       });
     });
     expect(last.forget).not.toHaveBeenCalled();
+  });
+
+  it("keeps the record of a resumed session that never started", async () => {
+    const last = fakeLast(recorded);
+    const { handlers } = create({ listener: fakeListener(), last });
+    const { mine, sent } = owners();
+    const logged = vi.spyOn(console, "error").mockReturnValue(undefined);
+    try {
+      await handlers["terminal.start"]({ id: terminalId(1), ...size, resume: true }, mine);
+      if (ptys[0] !== undefined) ptys[0].pid = 0;
+      ptys[0]?.exit(-1);
+      await vi.waitFor(() => {
+        expect(sent).toHaveBeenCalledWith(expect.anything(), "terminal.exit", {
+          id: terminalId(1),
+          exitCode: -1,
+          ending: "unexpected",
+        });
+      });
+      expect(last.forget).not.toHaveBeenCalled();
+      expect(logged).toHaveBeenCalledWith("Claude Code could not start", -1);
+    } finally {
+      logged.mockRestore();
+    }
   });
 
   it("tells its page when a hook changes the status", async () => {
@@ -914,12 +948,12 @@ describe("createTerminalSessions", () => {
     const settingsFile = join(home, "sessions", `${launchId}.json`);
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], fakeNodeBuiltins: true });
     try {
-      ptys[0]?.kill.mockImplementation(() => delay(treeKillBoundMs));
+      ptys[0]?.kill.mockImplementation(() => delay(ptyConnectBoundMs + treeKillBoundMs));
       const quit = { closed: false };
       const closing = sessions.closeAll().then(() => {
         quit.closed = true;
       });
-      const endChainMs = treeKillBoundMs + exitGraceMs;
+      const endChainMs = ptyConnectBoundMs + treeKillBoundMs + exitGraceMs;
       await vi.advanceTimersByTimeAsync(endChainMs - 1);
       expect(quit.closed).toBe(false);
       await vi.advanceTimersByTimeAsync(1);
@@ -1018,10 +1052,17 @@ describe("createTerminalSessions", () => {
       await handlers["terminal.start"]({ id: terminalId(index), ...size }, mine);
     }
     ptys[0]?.kill.mockImplementation(() => new Promise<void>(() => undefined));
-    await handlers["terminal.close"]({ id: terminalId(1) }, mine);
-    await expect(
-      handlers["terminal.start"]({ id: terminalId(17), ...size }, mine),
-    ).rejects.toMatchObject({ code: "limit" });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], fakeNodeBuiltins: true });
+    try {
+      await handlers["terminal.close"]({ id: terminalId(1) }, mine);
+      const refused = expect(
+        handlers["terminal.start"]({ id: terminalId(17), ...size }, mine),
+      ).rejects.toMatchObject({ code: "limit" });
+      await vi.advanceTimersByTimeAsync(quitBoundMs);
+      await refused;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("refuses a new terminal once quitting has begun", async () => {
