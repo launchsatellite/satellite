@@ -2201,7 +2201,7 @@ const GSIDE=({ws,sel,step})=>`<aside class="s-side"><div class="s-row">${I('keys
   <div class="s-sec">Projects${I('plus')}</div>
   ${ws?`<div class="s-proj">${AV('atlas-api','#C7B9FF')}atlas-api<span class="s-gp ${step===1?'s-gt':''}">${I('plus')}${GAT(step,1)}</span></div>`+ws.map(([n,px,mt=''])=>`<div class="s-ws ${sel===n?'on':''}">${PX(px,px==='uv'?'blink':'')}<b>${n}</b><span class="mt">${mt}</span></div>`).join(''):'<p class="s-gn">No projects yet.</p>'}</aside>`;
 const GHEAD=sel=>`<div class="s-hd"><h5>${sel==='main'?'atlas-api':sel}</h5>${sel==='main'?'':'<span class="crumb">atlas-api</span>'}<span class="s-git">${I('branch')}${sel==='main'?'main':sel+' from origin/main'}</span><span class="r">${sel==='main'?'':`<span class="k-btn ghost sm">${I('archive')}Archive</span>`}<span class="k-btn ghost sm">Remove this project</span></span></div>`;
-const GBAR=(step,lines)=>`<div class="s-tabs s-gb"><span class="s-gtabs ${step===3?'s-gt':''}"><span class="k-tab on">Changes</span><span class="k-tab">Files</span><span class="k-tab">Pull request</span>${GAT(step,3)}</span><span class="s-gfrom">from origin/main</span><span class="r"><span class="k-btn ghost sm ${lines?'':'ds'}">Send lines<span class="k-kbd">⌘L</span></span><span class="k-seg"><span class="on">Branch</span><span>Uncommitted</span></span></span></div>`;
+const GBAR=step=>`<div class="s-tabs s-gb"><span class="s-gtabs ${step===3?'s-gt':''}"><span class="k-tab on">Changes</span><span class="k-tab">Files</span><span class="k-tab">Pull request</span>${GAT(step,3)}</span><span class="s-gfrom">from origin/main</span><span class="r"><span class="k-seg"><span class="on">Branch</span><span>Uncommitted</span></span></span></div>`;
 const GSAY=`<div class="s-body s-gsay"><p>Nothing changed against origin/main.</p></div>`;
 const GCHG=`<div class="s-body s-gch"><div class="s-gfl"><div><i>M</i>README.md<u>+1</u></div><div class="on"><i>M</i><span>src/auth/</span><b>redirect.ts</b><u>+3</u><u>−2</u></div><div><i class="a">A</i><span>src/auth/</span><b>redirect.test.ts</b><u>+18</u></div></div>
 <div class="s-diff">
@@ -2232,7 +2232,7 @@ const GTUI=`<div class="s-cc-h s-gb"><span class="k-tab on">${PX('uv','blink')}S
 <span class="bx"><span class="d">&gt;</span> </span><span class="d">  ⏵⏵ accept edits on (shift+tab to cycle)</span></div>`;
 const GWS=[['main',''],['first-look','uv',I('files')+'<span>3</span>']];
 const GAPP=(side,main,cc,extra='',cls='')=>`<div class="s-app gd">${GSIDE(side)}<main class="s-main ${cls}">${main}</main><section class="s-cc">${cc}</section>${extra}</div>`;
-const GWORK=(step,extra)=>GAPP({ws:GWS,sel:'first-look',step},GHEAD('first-look')+GBAR(step,true)+GCHG,GTUI,extra);
+const GWORK=(step,extra)=>GAPP({ws:GWS,sel:'first-look',step},GHEAD('first-look')+GBAR(step)+GCHG,GTUI,extra);
 Object.assign(SCR,{
  gd0:()=>GAPP({},`<div class="s-card">
   <h2>welcome to satellite</h2><p>Three checks, then add your first project.</p>

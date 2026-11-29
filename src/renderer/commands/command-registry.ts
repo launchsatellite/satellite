@@ -46,7 +46,6 @@ export type CommandId =
   | "changes.inline"
   | "changes.side-by-side"
   | "changes.update-from-base"
-  | "changes.send-lines"
   | "pull-request.show"
   | "pull-request.open"
   | "processes.show"
@@ -57,7 +56,6 @@ export interface Command {
   id: CommandId;
   title: string;
   shortcut?: Shortcut;
-  whenFocusIn?: string;
   available: boolean;
   run: () => void;
 }

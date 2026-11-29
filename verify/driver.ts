@@ -39,8 +39,6 @@ export interface AppSession {
   answerFolderDialog(path: string | undefined): Promise<void>;
   dropFolder(path: string): Promise<void>;
   drag(step: DragStep, testId: string): Promise<void>;
-  selectDiffLines(side: "original" | "modified", start: number, end: number): Promise<void>;
-  selectFileLines(start: number, end: number): Promise<void>;
   openedLinks(): Promise<string[]>;
   mark(name: string): Promise<void>;
   notices(): Promise<RecordedNotice[]>;
@@ -683,28 +681,6 @@ export async function launchApp(options: LaunchOptions): Promise<AppSession> {
     answerFolderDialog: (path) => writeFile(dialog, path ?? ""),
     dropFolder: (path) => dragOn(page, "drop", "column-centre", [path]),
     drag: (step, testId) => dragOn(page, step, testId, [join(repo, "README.md")]),
-    async selectDiffLines(side, start, end) {
-      const number = (line: number) =>
-        page
-          .locator(
-            `[data-testid="diff"][data-side="${side}"] .line-numbers, [data-testid="diff"] .editor.${side} .line-numbers`,
-          )
-          .filter({ hasText: new RegExp(`^${String(line)}$`) });
-      await number(start).click();
-      await number(end).click({ modifiers: ["Shift"] });
-      await page.waitForFunction(() => document.activeElement?.closest("[data-testid='diff']"));
-    },
-    async selectFileLines(start, end) {
-      const number = (line: number) =>
-        page
-          .locator('[data-testid="file-text"] .line-numbers')
-          .filter({ hasText: new RegExp(`^${String(line)}$`) });
-      await number(start).click();
-      await number(end).click({ modifiers: ["Shift"] });
-      await page.waitForFunction(() =>
-        document.activeElement?.closest("[data-testid='file-text']"),
-      );
-    },
     async mark(name) {
       if (!/^[a-z][a-z0-9-]{0,40}$/.test(name))
         throw new Error("a mark is a short kebab-case name");

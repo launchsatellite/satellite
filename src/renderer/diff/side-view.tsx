@@ -11,7 +11,6 @@ import {
   lineMarks,
   plainModel,
   gitLineCount,
-  selectedLines,
   stepTo,
   type DiffHandle,
   type DiffSide,
@@ -53,8 +52,6 @@ export function SideView({ text, side, path, label, handle }: SideViewProps) {
   useImperativeHandle(
     handle,
     () => ({
-      selection: () =>
-        created.current === null ? null : selectedLines(created.current, side ?? "modified"),
       step: (direction) => {
         const made = created.current;
         const model = made?.getModel() ?? null;
@@ -70,7 +67,7 @@ export function SideView({ text, side, path, label, handle }: SideViewProps) {
         return step;
       },
     }),
-    [side],
+    [],
   );
 
   useEffect(() => {

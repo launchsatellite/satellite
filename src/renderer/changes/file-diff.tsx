@@ -23,10 +23,7 @@ import { changesPlace } from "./use-changes.ts";
 
 export interface ShownText {
   path: string;
-  from: string | null;
   letter: ChangeLetter;
-  view: ChangesView;
-  base: string | null;
   current: boolean;
 }
 
@@ -34,7 +31,6 @@ interface FileDiffProps {
   workspace: WorkspaceRef;
   view: ChangesView;
   file: ChangedFile;
-  base: string | null;
   inline: boolean;
   handle: Ref<DiffHandle>;
   onShown: (shown: ShownText | null) => void;
@@ -165,7 +161,7 @@ export function sideOnly(letter: ChangeLetter): DiffSide | null {
   return null;
 }
 
-export function FileDiff({ workspace, view, file, base, inline, handle, onShown }: FileDiffProps) {
+export function FileDiff({ workspace, view, file, inline, handle, onShown }: FileDiffProps) {
   const place = changesPlace(workspace, view);
   const key = `${place}\u0000${file.path}\u0000${file.stamp}`;
   const [answer, setAnswer] = useState<Answer | null>(null);
@@ -237,12 +233,8 @@ export function FileDiff({ workspace, view, file, base, inline, handle, onShown 
   const shown = drawn?.sides?.kind === "text" ? drawn.file : null;
   const current = drawn?.key === key;
   useEffect(() => {
-    onShown(
-      shown === null
-        ? null
-        : { path: shown.path, from: shown.from, letter: shown.letter, view, base, current },
-    );
-  }, [shown, view, base, current, onShown]);
+    onShown(shown === null ? null : { path: shown.path, letter: shown.letter, current });
+  }, [shown, current, onShown]);
   useEffect(
     () => () => {
       onShown(null);

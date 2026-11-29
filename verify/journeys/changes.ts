@@ -5,14 +5,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import type { Page } from "playwright-core";
 import type { AppSession } from "../driver.ts";
 import type { Journey } from "../journeys.ts";
-import {
-  promptTimeoutMs,
-  standInInput,
-  startClaude,
-  stateIs,
-  toastReads,
-  waitUntil,
-} from "./conditions.ts";
+import { startClaude, stateIs, waitUntil } from "./conditions.ts";
 
 interface Row {
   path: string;
@@ -21,10 +14,6 @@ interface Row {
   current: boolean;
 }
 
-const shortcut = process.platform === "darwin" ? "Meta+L" : "Control+Shift+L";
-const bracketed = (text: string) => `\u001b[200~${text}\u001b[201~`;
-const hiddenNameSentence =
-  "This file's name holds hidden characters, so Satellite can't point Claude Code at it. Ask in your own words.";
 const waitMs = 15_000;
 const backoffMs = 20_000;
 const pollCapMs = 30_000;
@@ -301,35 +290,14 @@ async function revealsHiddenText(session: AppSession, folder: string): Promise<v
   );
 }
 
-async function sendsLines(session: AppSession): Promise<void> {
+async function opensHostileName(session: AppSession): Promise<void> {
   const { page } = session;
-  await stateIs(session, "session-tab-1", "done", "before the lines were sent");
   await page.getByTestId("changes-view-branch").click();
-
-  await select(session, "src/app.ts");
-  await page.locator('[data-testid="diff"] .editor.modified').waitFor();
-  let from = (await session.standInEvents()).length;
-  await session.selectDiffLines("modified", 2, 3);
-  await page.keyboard.press(shortcut);
-  const expected = bracketed("Lines 2 to 3 of src/app.ts in this workspace. ");
-  let typed = "";
-  await waitUntil(
-    async () => {
-      typed = await standInInput(session, from);
-      return typed.length >= expected.length;
-    },
-    promptTimeoutMs,
-    () => `the prompt received ${JSON.stringify(typed)}`,
-  );
-  assert.equal(typed, expected, `the prompt received ${JSON.stringify(typed)}`);
-
   await select(session, "report\u{202e}txt.md");
-  await page.locator('[data-testid="diff"][data-side="modified"]').waitFor();
-  from = (await session.standInEvents()).length;
-  await session.selectDiffLines("modified", 1, 1);
-  await page.keyboard.press(shortcut);
-  await toastReads(session, hiddenNameSentence, "after sending lines of a hidden name");
-  assert.equal(await standInInput(session, from), "", "a hidden name reached the prompt");
+  await page
+    .locator('[data-testid="diff"][data-side="modified"]')
+    .filter({ hasText: "direction" })
+    .waitFor();
 }
 
 export const changesJourney: Journey = {
@@ -351,7 +319,7 @@ export const changesJourney: Journey = {
     await followsTheDisk(session, folder);
     await refreshesWhenATurnEnds(session, folder);
     await revealsHiddenText(session, folder);
-    await sendsLines(session);
+    await opensHostileName(session);
     assert.deepEqual(session.consoleErrors, [], "the window logged errors");
   },
 };
