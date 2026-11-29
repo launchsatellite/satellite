@@ -274,13 +274,11 @@ describe("pull request reads", { timeout: 30_000 }, () => {
     const view = z.record(z.string(), z.unknown()).parse(JSON.parse(viewJson()));
     const oldest = Array.from({ length: 100 }, (_, index) => ({
       oid: String(index % 10).repeat(40),
-      headline: `old ${String(index)}`,
     }));
     await answer("view", { stdout: JSON.stringify({ ...view, commits: oldest }) });
     const newest = Array.from({ length: 100 }, (_, index) => ({
       commit: {
         oid: index === 99 ? headOid : "b".repeat(40),
-        messageHeadline: `new ${String(index)}`,
       },
     }));
     const threads = z.record(z.string(), z.unknown()).parse(JSON.parse(threadsJson()));
@@ -295,7 +293,7 @@ describe("pull request reads", { timeout: 30_000 }, () => {
     expect(again).toMatchObject({ kind: "found", moreCommits: 61 });
     const commits = again.kind === "found" ? again.commits : [];
     expect(commits).toHaveLength(100);
-    expect(commits.at(-1)).toEqual({ oid: "aaaaaaa", headline: "new 99" });
+    expect(commits.at(-1)).toEqual({ oid: "aaaaaaa" });
     expect((await calls()).map(({ args }) => args[0])).toEqual(["pr", "api", "pr", "api"]);
     advance(10_000);
     await answer("threads", { stdout: threadsJson() });

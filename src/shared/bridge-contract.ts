@@ -317,9 +317,7 @@ export const pullRequestAnswer = z.discriminatedUnion("kind", [
     counts: z.strictObject({ failed: count, pending: count, passed: count, total: count }),
     needs: z.array(pullRequestNeed).max(3),
     commits: z
-      .array(
-        z.strictObject({ oid: z.string().regex(/^[0-9a-f]{7}$/), headline: z.string().max(256) }),
-      )
+      .array(z.strictObject({ oid: z.string().regex(/^[0-9a-f]{7}$/) }))
       .max(pullRequestLimits.commits),
     moreCommits: count,
     checks: z.array(pullRequestCheck).max(pullRequestLimits.checks),

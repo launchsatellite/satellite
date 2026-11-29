@@ -44,7 +44,7 @@ function view(changes: Record<string, unknown> = {}): Record<string, unknown> {
       { name: "build", workflow: "ci", status: "COMPLETED", conclusion: "SUCCESS", url: job },
       { context: "ci/lint", state: "PENDING", url: "https://ci.example.com/lint" },
     ],
-    commits: [{ oid: "b".repeat(40), headline: "Add it" }],
+    commits: [{ oid: "b".repeat(40) }],
     ...changes,
   };
 }
@@ -71,7 +71,7 @@ describe("parseView", () => {
       reviewers: [{ login: "grace-example", state: "approved", onHead: true, id: "PRR_kwDOgrace" }],
       counts: { failed: 0, pending: 1, passed: 1, total: 2 },
       needs: [],
-      commits: [{ oid: "bbbbbbb", headline: "Add it" }],
+      commits: [{ oid: "bbbbbbb" }],
       moreCommits: 0,
       checks: [
         {
@@ -166,7 +166,7 @@ describe("parseView", () => {
     }
   });
 
-  it("cuts a long headline and list and counts the rest", () => {
+  it("cuts a long list and counts the rest", () => {
     const checks = Array.from({ length: 130 }, (_, index) => ({
       name: `check-${String(index).padStart(3, "0")}`,
       workflow: "ci",
@@ -175,7 +175,6 @@ describe("parseView", () => {
     }));
     const commits = Array.from({ length: 105 }, (_, index) => ({
       oid: String(index % 10).repeat(40),
-      headline: "h".repeat(300),
     }));
     const found = read(view({ checks, commits }))?.found;
     expect(found?.checks).toHaveLength(100);
@@ -183,12 +182,6 @@ describe("parseView", () => {
     expect(found?.needs).toEqual(["checks"]);
     expect(found?.commits).toHaveLength(100);
     expect(found?.moreCommits).toBe(5);
-    expect(found?.commits[0]?.headline).toHaveLength(256);
-  });
-
-  it("does not split a character when it cuts", () => {
-    const found = read(view({ commits: [{ oid: head, headline: `${"h".repeat(255)}😀` }] }))?.found;
-    expect(found?.commits[0]?.headline).toBe("h".repeat(255));
   });
 
   it("an empty review decision and an unknown merge state are none and unknown", () => {
@@ -208,14 +201,14 @@ describe("parseView", () => {
     const found = read(
       view({
         commits: [
-          { oid: "xyz", headline: "bad" },
-          { oid: "B".repeat(40), headline: "upper" },
-          { headline: "none" },
-          { oid: "c".repeat(40), headline: "good" },
+          { oid: "xyz" },
+          { oid: "B".repeat(40) },
+          { other: "none" },
+          { oid: "c".repeat(40) },
         ],
       }),
     )?.found;
-    expect(found?.commits).toEqual([{ oid: "ccccccc", headline: "good" }]);
+    expect(found?.commits).toEqual([{ oid: "ccccccc" }]);
   });
 
   it("reads a branch name that is not one as null", () => {
@@ -362,18 +355,15 @@ describe("parseConversation", () => {
 
   it("reads the newest commits and GitHub's count, and none when they are absent", () => {
     const nodes = [
-      { commit: { oid: "c".repeat(40), messageHeadline: "older" } },
-      { commit: { oid: "bad", messageHeadline: "dropped" } },
-      { commit: { oid: head, messageHeadline: "newest" } },
+      { commit: { oid: "c".repeat(40) } },
+      { commit: { oid: "bad" } },
+      { commit: { oid: head } },
     ];
     const text = JSON.stringify({
       data: { repository: { pullRequest: { commits: { totalCount: 161, nodes } } } },
     });
     expect(parseConversation(text, false)?.commits).toEqual({
-      commits: [
-        { oid: "ccccccc", headline: "older" },
-        { oid: "aaaaaaa", headline: "newest" },
-      ],
+      commits: [{ oid: "ccccccc" }, { oid: "aaaaaaa" }],
       moreCommits: 158,
     });
     expect(parseConversation(candidates([]), false)?.commits).toBeNull();
@@ -383,7 +373,6 @@ describe("parseConversation", () => {
     const listed = (count: number, last: string) =>
       Array.from({ length: count }, (_, index) => ({
         oid: index === count - 1 ? last : "b".repeat(40),
-        headline: "x",
       }));
     expect(read(view({ commits: listed(100, "c".repeat(40)) }))?.commitsCut).toBe(true);
     expect(read(view({ commits: listed(100, head) }))?.commitsCut).toBe(false);

@@ -49,9 +49,9 @@ const reviewFactShape = z.object({
   association: looseText,
   at: looseText,
 });
-const commitShape = z.object({ oid: looseText, headline: looseText });
+const commitShape = z.object({ oid: looseText });
 const pullRequestCommit = z.object({
-  commit: looseNode(z.object({ oid: looseText, messageHeadline: looseText })),
+  commit: looseNode(commitShape),
 });
 const author = looseNode(z.object({ login: looseText }));
 const connection = z.object({
@@ -155,9 +155,9 @@ function reviewFactsOf(list: readonly unknown[] | null | undefined): ReviewFact[
   }));
 }
 
-function commitOf(oid: string | null | undefined, headline: string | null | undefined): Commit[] {
+function commitOf(oid: string | null | undefined): Commit[] {
   return oid !== undefined && oid !== null && oidPattern.test(oid)
-    ? [{ oid: oid.slice(0, 7), headline: cutText(headline ?? "", 256).text }]
+    ? [{ oid: oid.slice(0, 7) }]
     : [];
 }
 
@@ -194,7 +194,7 @@ export function parseView(stdout: string): {
   const mergeable = mergeableOf.parse(dashed(view.mergeable));
   const reviewers = reviewersOf(reviewFactsOf(view.reviews), headOid);
   const listed = each(view.commits, commitShape);
-  const commits = listed.flatMap((commit) => commitOf(commit.oid, commit.headline));
+  const commits = listed.flatMap((commit) => commitOf(commit.oid));
   const commitsCut =
     listed.length >= pullRequestLimits.commits && listed.at(-1)?.oid !== view.headRefOid;
   const found: Found = {
@@ -238,7 +238,7 @@ function newestCommits(
   if (list?.nodes === undefined || list.nodes === null) return null;
   const nodes = lastOf(each(list.nodes, pullRequestCommit), pullRequestLimits.commits);
   return {
-    commits: nodes.flatMap(({ commit }) => commitOf(commit?.oid, commit?.messageHeadline)),
+    commits: nodes.flatMap(({ commit }) => commitOf(commit?.oid)),
     moreCommits: restOf(list.totalCount, nodes.length),
   };
 }
