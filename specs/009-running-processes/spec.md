@@ -12,7 +12,7 @@ Agents start dev servers, watchers and builds, and then the user loses track of 
 - The list is the Running panel of the rail ([015](../015-layout/spec.md)). It shows only while something runs, or while the problem of a failed Stop remains, with the count and the first port in its header. It starts folded, and the header's count opens it. When the last process ends, focus that was in the panel moves to the next panel's header. Each row shows the command, the session that started it, how long it has run and any port it listens on.
 - Only long-lived processes that descend from the workspace's sessions are listed.
 - A port opens in the system browser. Only loopback addresses are ever opened.
-- Stop ends one process and its children. Satellite only ever stops processes that descend from its own sessions.
+- Stop ends one process and its children. Satellite only ever stops its own sessions and the processes that descend from them.
 - The list updates on a slow timer and when a session finishes a turn.
 
 ## Decisions
