@@ -192,7 +192,7 @@ Before trusting a new check, turn its guard off for one run and see the journey 
 | 007 Files, open by name finding a deep file, images, the sentences for files that cannot be shown | `mixed-changes` | `files` |
 | 007 Files, listing, reading and finding refused outside the workspace folder, through a link and for a made-up workspace | `default` | `boundary` |
 | 008 Pull request, an open pull request with its number in the header without a click, Nothing blocks the merge, and Open on GitHub and the main bar's Merge on GitHub through the link dialog | `pr-open` | `pull-request` |
-| 008 Pull request, the card, every row clear, the commits and the readouts in the row and the header | `pr-open` | |
+| 008 Pull request, the card, every row clear and the readouts in the row and the header | `pr-open` | |
 | 008 Pull request, failed checks in Needs you with one notification holding none of the pull request's words, a failed check's failing lines, and the row leaving once the checks pass | `checks-failed` | `pull-request` |
 | 008 Pull request, the failed checks row with two failed checks and one running, failing lines read once, a failed check with no job and its sentence, and Send to Claude Code holding only the run and job | `checks-failed` | |
 | 008 Pull request, changes requested on the latest commit in Needs you until a newer approval, its Send holding only the review's id, and two open threads that never block with a Send holding only the number | `changes-requested` | `pull-request` |
