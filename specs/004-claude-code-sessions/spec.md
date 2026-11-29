@@ -73,3 +73,37 @@ The inbox and notifications belong to spec 005.
 - [x] A file dragged over a tile's pane lights up that pane alone, over the sidebar only the sidebar and over the rail nothing, and the drop types its path into that tile's prompt and focuses it. Proof, scenario `repo-view` by eye for what lights up and for a drop on an unfocused tile taking the focus, and the `repo-view` journey, where the dropped path reaches only that tile.
 - [x] A file dragged over a session that has ended lights up nothing. Proof, a run through the driver.
 - [x] The user's Claude Code settings files are byte for byte unchanged after a session. Proof, a journey that compares them.
+
+## Next
+
+Terminals in a process of their own, so a crash in the terminal library never closes Satellite.
+
+**What changes for people**
+
+- When the terminal process crashes, Satellite stays open. Every session that ran in it reads as stopped unexpectedly, with the sentence and the button any stopped session has. Files, changes and pull requests keep working.
+- The conversation each workspace was last prompted in can still be resumed. A crash never counts as a failed resume, so it never forgets a record.
+- Nothing starts again by itself. The next session someone starts or resumes starts a new terminal process, and the rule that a workspace resumes by itself at most once per load stays.
+- No Claude Code or program it started is left running unseen. Satellite ends what it can still match by process id and start time, never by id alone, and says so when it could not check.
+- Typing, output, resizing, the limit of 16 terminals and a normal quit feel the same as before.
+
+**How it stays safe and small**
+
+- One Electron utility process for all terminals, started with the first session. Only it loads the terminal library.
+- It only starts, writes to, resizes, pauses, resumes and force-closes terminals. The background process keeps every decision, such as the program, arguments, folder, environment, hooks, records, limits and what to end. The page's bridge does not change.
+- Messages are few, strictly checked in both directions and bounded in size, and output keeps its limit on what waits unread. A message for a terminal that is gone is refused, so a late answer never reaches a new one.
+- Ending a session's processes stays in the background process, with the same start checks. Quitting waits for the same end chain and then stops the terminal process, inside one limit.
+
+| Proposed | Not proposed | Why |
+| --- | --- | --- |
+| One process for all terminals | One process per session | A process per session would keep the others running through a crash, at the cost of up to 16 more Node processes. Measure that cost before choosing it. |
+| A new process at the next start someone asks for | Restarting at once and resuming every session | A crash that repeats would loop, and every resume runs the repository's own session hooks. |
+| The fixed terminal library as well | The new process instead of the fix | The process keeps Satellite open, and only the fix keeps the sessions running. |
+
+**Before this counts as done**
+
+- [ ] With two sessions running, killing the terminal process leaves the window open and both sessions read as stopped unexpectedly. Both conversations resume on request, and nothing starts again by itself. Proof, one journey on macOS, Windows and Linux.
+- [ ] After that kill, no Claude Code stand-in and nothing it started is still running, and a process Satellite did not start is untouched. Proof, the same journey with a child that ignores the hang-up signal. Electron does not document what happens to these children, so this is measured on each system before the plan is written.
+- [ ] A crash while a session starts, while one is being closed and while Satellite quits neither hangs nor passes the quit limit. Proof, unit tests with a fake terminal process.
+- [ ] Wrong, oversized and late messages are refused. Proof, unit tests.
+- [ ] Typing and a flood of output are as quick as before, and memory with 1 and 16 sessions is reported. Proof, scenario `flood` before and after on macOS, with the same machine and steps.
+- [ ] The packaged app loads the terminal library only in the new process, with every fuse unchanged. Proof, the packaged journeys on every system.
