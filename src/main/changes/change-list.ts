@@ -419,6 +419,10 @@ export function parseUnmerged(stdout: string): string[] | undefined {
   return [...paths];
 }
 
+export function settleSignal(signal: AbortSignal): AbortSignal {
+  return AbortSignal.any([signal, AbortSignal.timeout(gitReadMs / 2)]);
+}
+
 async function withoutWorktrees(
   folder: string,
   fields: string[],
@@ -430,19 +434,27 @@ async function withoutWorktrees(
   return fields.filter((field) => !own.has(field));
 }
 
+export async function isClean(folder: string, signal: AbortSignal): Promise<boolean> {
+  try {
+    const status = stdoutOf(await gitOutput(folder, settledArgs, signal));
+    const entries = status === undefined ? undefined : nulFields(status);
+    if (entries?.every((entry) => entry.startsWith("?? ")) !== true) return false;
+    const untracked = entries.map((entry) => entry.slice(3));
+    return (await withoutWorktrees(folder, untracked, signal)).length === 0;
+  } catch {
+    return false;
+  }
+}
+
 export async function settledHead(
   folder: string,
   head: string,
   branch: string,
   signal: AbortSignal,
 ): Promise<string | null> {
-  const bounded = AbortSignal.any([signal, AbortSignal.timeout(gitReadMs)]);
+  const bounded = settleSignal(signal);
+  if (!(await isClean(folder, bounded))) return null;
   try {
-    const status = stdoutOf(await gitOutput(folder, settledArgs, bounded));
-    const entries = status === undefined ? undefined : nulFields(status);
-    if (entries?.every((entry) => entry.startsWith("?? ")) !== true) return null;
-    const untracked = entries.map((entry) => entry.slice(3));
-    if ((await withoutWorktrees(folder, untracked, bounded)).length > 0) return null;
     const end = await readGit(
       folder,
       ["rev-parse", "HEAD^{commit}", "--symbolic-full-name", "HEAD"],

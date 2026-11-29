@@ -56,5 +56,3 @@ Creating pull requests, replying, reviewing and merging. Agents and GitHub own t
 - [x] Every shape of `gh` answer Ready depends on parses, a missing field degrades to its empty value, and the open threads are counted with the rest as more. Proof, `pull-request-parse.test.ts`.
 - [x] Ready is absent on a default branch that was never pushed and, with no remote, on the main workspace's branch, and an unknown default or a main workspace on no branch makes no offer from there. Both still hold while a rate limit pauses `gh`. The last threads stay only for the same pull request and branch. Proof, unit tests with real git on the reads and `use-pull-requests.test.ts`.
 - [x] Prepared requests hold only numbers and ids, with a fallback when an id is missing. Proof, `pull-request-requests.test.ts`.
-</content>
-</invoke>

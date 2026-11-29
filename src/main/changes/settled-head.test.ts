@@ -33,7 +33,7 @@ vi.mock("../platform/user-environment.ts", () => ({
 const run = promisify(execFile);
 const workspace = { projectId: "0b9d6c1e-2f3a-4b5c-8d7e-9f0a1b2c3d4e", workspace: "main" };
 
-async function pushedTopic() {
+async function cleanTopic() {
   const base = await realpath(await mkdtemp(join(tmpdir(), "satellite-settled-")));
   const repo = join(base, "repo");
   const home = join(base, "home");
@@ -52,16 +52,14 @@ async function pushedTopic() {
     await git("commit", "-q", "-m", text);
     return git("rev-parse", "HEAD");
   };
-  const pushed = () => git("update-ref", "refs/remotes/origin/topic", "HEAD");
   await git("remote", "add", "origin", join(base, "nowhere"));
   await commit("one");
   await git("update-ref", "refs/remotes/origin/main", "HEAD");
   await git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
   await git("switch", "-q", "-c", "topic");
   const head = await commit("two");
-  await pushed();
   await git("config", "branch.topic.remote", "origin");
-  await git("config", "branch.topic.merge", "refs/heads/topic");
+  await git("config", "branch.topic.merge", "refs/heads/main");
   const project = { id: workspace.projectId, path: repo, workspaces: [] };
   const { handlers } = createChanges({
     home,
@@ -82,7 +80,7 @@ async function pushedTopic() {
     expect(list.changes.kind).toBe("files");
     return list.settledHead;
   };
-  return { repo, git, write, commit, pushed, head, settled };
+  return { git, write, commit, head, settled };
 }
 
 describe("the settled head of a Branch list", { timeout: 60_000 }, () => {
@@ -90,19 +88,17 @@ describe("the settled head of a Branch list", { timeout: 60_000 }, () => {
     before.clear();
   });
 
-  it("is never a commit with an edit or an unpushed commit on top", async () => {
-    const { write, commit, pushed, head, settled } = await pushedTopic();
+  it("is the commit checked out, whatever its upstream, and never one with an edit on top", async () => {
+    const { write, commit, head, settled } = await cleanTopic();
     expect(await settled()).toBe(head);
     await write("three");
     expect(await settled()).toBeNull();
     const next = await commit("three");
-    expect(await settled()).toBeNull();
-    await pushed();
     expect(await settled()).toBe(next);
   });
 
   it("is unknown when a commit or a switch lands during the read", async () => {
-    const { git, commit, head, settled } = await pushedTopic();
+    const { git, commit, head, settled } = await cleanTopic();
     expect(await settled()).toBe(head);
     for (const read of ["diff", "status", "rev-parse"]) {
       before.set(read === "diff" ? "-c" : read, async () => {
@@ -111,7 +107,6 @@ describe("the settled head of a Branch list", { timeout: 60_000 }, () => {
         return undefined;
       });
       expect(await settled(), read).toBeNull();
-      await git("update-ref", "refs/remotes/origin/topic", "HEAD");
       expect(await settled(), read).not.toBeNull();
     }
     before.set("rev-parse", async () => {
@@ -122,8 +117,24 @@ describe("the settled head of a Branch list", { timeout: 60_000 }, () => {
     expect(await settled()).toBeNull();
   });
 
+  it("is unknown when the files were read with an edit undone before the last status", async () => {
+    const { write, head, settled } = await cleanTopic();
+    await write("one");
+    before.set("-c", () => {
+      before.delete("-c");
+      before.set("status", async () => {
+        before.clear();
+        await write("two");
+        return undefined;
+      });
+      return Promise.resolve(undefined);
+    });
+    expect(await settled()).toBeNull();
+    expect(await settled()).toBe(head);
+  });
+
   it("sees a change that is only staged, a submodule too", async () => {
-    const { git, write, head, settled } = await pushedTopic();
+    const { git, write, head, settled } = await cleanTopic();
     await write("staged");
     await git("add", ".");
     await write("two");
@@ -135,7 +146,7 @@ describe("the settled head of a Branch list", { timeout: 60_000 }, () => {
   });
 
   it("is unknown after a failed or slow status, and the list still answers", async () => {
-    const { head, settled } = await pushedTopic();
+    const { head, settled } = await cleanTopic();
     before.set("status", () => Promise.resolve("failed"));
     expect(await settled()).toBeNull();
     before.set(

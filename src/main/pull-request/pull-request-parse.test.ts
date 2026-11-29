@@ -44,7 +44,6 @@ function view(changes: Record<string, unknown> = {}): Record<string, unknown> {
       { name: "build", workflow: "ci", status: "COMPLETED", conclusion: "SUCCESS", url: job },
       { context: "ci/lint", state: "PENDING", url: "https://ci.example.com/lint" },
     ],
-    commits: [{ oid: "b".repeat(40) }],
     ...changes,
   };
 }
