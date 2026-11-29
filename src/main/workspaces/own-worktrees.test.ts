@@ -226,11 +226,13 @@ describe("worktrees inside the folder", { timeout: 60_000 }, () => {
       const target = elsewhere === "outside" ? join(base, "outside") : elsewhere;
       const back = join(repo, ".git", "worktrees", "b", "gitdir");
       const listed = await listWorktrees(repo);
-      await writeFile(join(repo, "a", ".git"), `gitdir: ${target}/worktrees/a\n`);
+      const link = join(repo, "a", ".git");
+      await rename(link, join(base, "link"));
+      await writeFile(link, `gitdir: ${target}/worktrees/a\n`);
       await writeFile(back, `${target}/b/.git\n`);
       files.touched = [];
       expect([...(await ownWorktreeEntries(repo, ["a/", "b/"], listed))]).toEqual([]);
-      expect(files.touched).toContain(back);
+      expect(files.touched).toEqual(expect.arrayContaining([link, back]));
       expect(files.touched.filter((path) => /outside|satellite\.invalid/.test(path))).toEqual([]);
     },
   );
