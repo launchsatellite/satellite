@@ -1,6 +1,6 @@
 # The rail and main bar plan
 
-**Goal** One rail page of panels, a diff in the centre and a main bar with one next step, as the Next sections of specs 002, 006, 007, 008, 009, 011 and 015 describe.
+**Goal** One rail page of panels, a diff in the centre and a main bar with one next step, as specs 002, 006, 007, 008, 009, 010, 011 and 015 describe. What is still to build is in the Next sections of 008 and 011.
 
 **Approach** Three pull requests, each complete on its own. Each moves its part of those Next sections into Scope, Decisions and Acceptance, and fixes every doc it makes wrong. The last one deletes this file. Work happens on one branch at a time, by one builder, because the stages share `app-window.tsx`. Each stage gets its own fresh review.
 
@@ -54,7 +54,7 @@ These win over the tasks below where they differ. The specs hold the rules for w
 
 **4. Docs and review** Specs 006 and 015, `SATELLITE.md`, `DESIGN.md`, `ARCHITECTURE.md` and skill `satellite-verify`. Then proof, the independent review and the pull request.
 
-## Stage 2, the panels
+## Stage 2, the panels, finished
 
 **5. Commits, new `src/main/changes/commit-list.ts` and its tests, `changes-handlers.ts` and `bridge-contract.ts`**
 - `changes.list` gains `commits: { entries: { oid, subject }[], more: boolean } | null`. It is null in Uncommitted and when the read fails. At most 50 entries, subjects cut at 200 characters and the same short names Ready uses.

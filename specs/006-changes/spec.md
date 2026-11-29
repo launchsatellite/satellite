@@ -1,6 +1,6 @@
 # 006 Changes
 
-Status **In progress** · Depends on **003**
+Status **Done** · Depends on **003**
 
 ## Why
 
@@ -21,7 +21,10 @@ Reviewing what an agent did is the user's main job. Changes shows the work of a 
 - When the base branch has moved and files conflict, a banner says so and offers Send to Claude Code with a request to update from the base branch.
 - Large and binary files show a sentence instead of a diff.
 - Review by keyboard. While the keyboard is in the file list or the diff, J and K open the next and previous file of the view they are pressed in and N and P move the diff to the next and previous change, in Branch and Uncommitted alike. Opening a file from the list keeps the keyboard on its row. The arrow keys, Home and End move between rows, and Enter, Space or a click opens one. The diff's header shows the four keys where they fit, and which change of how many the diff stands on until the caret moves any other way or the diff changes. Staging a new text file's same bytes keeps it. A screen reader hears where each press landed. Once the open file has left the list, J and K open the nearest files still listed after and before it, and each workspace keeps its own place. Tab returns to the row that last held focus, and a press outside the diff tab never has its focus pulled back.
-- Changes is the first tab of the rail and holds the list. A workspace with no base opens on Uncommitted, and Branch says why it has nothing to compare, with its own sentence where the main workspace is itself the base. The conflict banner sits at the top of the list.
+- Changes is a panel of the rail ([015](../015-layout/spec.md)) and holds the list. Its header shows its file count and the lines added and removed in the files it lists. There is no total when the list is cut short or a listed text file has no count. Binary files, submodules and nested repositories add none.
+- Files are grouped by folder, top level files first and then each folder in path order, so a folder's own files come before its subfolders. The arrow keys, J and K follow that same order.
+- The panel is absent only when both views are known to be whole and empty. Where the main workspace is itself the base, Uncommitted alone decides. Any other missing base keeps the panel, which opens on Uncommitted while Branch says why it has nothing to compare. The conflict banner sits at the top of the list, so it shows only with the panel.
+- A Commits panel lists the branch's commits since its base, or the last ten on the default branch or without a known base, at most 50 and saying when there are more, each with its short name and subject. It follows the branch, not the workspace, and works without a pull request. It is one bounded local read that never fetches, checks a signature or runs a program the repository names, and subjects draw as untrusted text. When the commits cannot be read, the panel stays and says so.
 
 ## Decisions
 
@@ -37,6 +40,8 @@ Reviewing what an agent did is the user's main job. Changes shows the work of a 
 | A dot that says not opened since it last changed | Reviewed or approved marks, a diff for each turn | Opening a file is not a review. A diff for each turn needs snapshots in the repository, and turns in one folder overlap. |
 | The stamp Changes already reads, kept in memory | A hook, a commit, a snapshot or a saved file | It needs no new read and writes nothing. |
 | Prove a worktree is this repo's by comparing the links it and the repo hold | Run git inside it, open the paths those links name | A repository put in a worktree's place can stall git, and a path it names can reach a network share. |
+| Files grouped by folder in one fixed order | A collapsible tree, plain path order | A folder is named once, so a narrow row keeps its file name. Plain path order can put a subfolder between a folder's own files and split the group. |
+| Commits read with `rev-list` from the repository itself | `git log`, the pull request's list | `git log` follows the repository's own settings and can run the program they name for signatures. A pull request's list needs a pull request. |
 | Copy lines from the diff and paste them into the prompt | A button and a key that type a reference to the selected lines | People who need a few lines copy and paste them into the prompt, so a button, a command and a shortcut for it are not worth their place. |
 
 ## Not in scope
@@ -57,9 +62,6 @@ Review threads on diff lines, which GitHub shows. Conflicts show only as the ban
 - [x] A file that left the list says so and keeps its tab, a row pressed on the Agents page closes the page, and Delete closes the tab. Proof, a driver run on `mixed-changes`.
 - [x] A nested worktree that is not ignored stays out of the list and the count while an unrelated repository shows, also in the place of a worktree git still lists, and the status Archive reads holds both. A copied worktree, a link naming a path outside the repo's git folder and a check that runs out of time hide nothing, and a path outside is never touched. Proof, real git in `own-worktrees.test.ts`, `change-list.test.ts` and `changed-files.test.ts`.
 - [x] The diff tab reads well in light, dark and Dracula, 1440 and 1024 wide. Proof, by eye on `mixed-changes`, a text diff, an added and a binary file, a long path, dots and an empty list, with side by side and inline at 1440 and inline at 1024.
-
-## Next
-
-- Changes becomes a panel with its file count and its lines added and removed in the header. Those lines count the files listed, and there is no total when the list is cut short or a listed text file has no count. Binary files, submodules and nested repositories add none. Files are grouped by folder. Branch and Uncommitted, the base and the conflict banner stay. The panel is absent only when both views are known to be empty. Where the main workspace is itself the base, Branch does not apply, so Uncommitted alone decides. Any other missing base keeps the panel and says why.
-- A Commits panel lists the branch's commits since its base, or the last ten on the default branch, at most 50 and saying when there are more, each with its short name and subject. A branch with no known base lists its last ten. It works without a pull request and replaces the commit list in Ready. It is one bounded, read-only local read that never fetches, checks a signature or runs a program the repository names, and subjects draw as untrusted text.
-- Proof to come, unit tests on parsing commits, and real git with a repository that configures signature checks and a signing program that must never run.
+- [x] Changes shows its file count and total lines, hides a total it cannot know, and is absent only when both lists are whole and empty. Proof, `change-totals.test.ts` and scenarios `mixed-changes` and `nested-worktrees` by eye.
+- [x] Rows, the arrow keys, J and K share one folder order, also from an open file that left the list. Proof, `folder-order.test.ts`, `review-keys.test.ts` and journey `changes`.
+- [x] The Commits panel lists a branch's commits without a pull request. A repository's signing program, pager, mailmap, external diff and file system monitor never run, and hostile subjects still parse. Proof, real git in `commit-list.test.ts`, which also shows that `git log` would run the signing program, and journey `changes`.
