@@ -718,6 +718,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     answeredVisit: diff === null ? null : changesIn[diff.view].answeredVisit,
     front: diffShown,
     opened,
+    onSee: seeDiff,
     onOpen: openDiff,
   });
   const layoutShown =
@@ -1780,7 +1781,6 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
                       inline={diffInline}
                       onInline={setDiffInline}
                       onNarrow={setDiffNarrow}
-                      onSeen={seeDiff}
                       review={review}
                     />
                   )

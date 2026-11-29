@@ -1,5 +1,5 @@
 import { useCallback, useState, useSyncExternalStore, type KeyboardEvent } from "react";
-import type { ChangedFile, ChangesView } from "../../shared/bridge-contract.ts";
+import type { ChangedFile, ChangesView, FileSides } from "../../shared/bridge-contract.ts";
 import type { DiffHandle } from "../diff/read-only-editor.tsx";
 import { rowName } from "./change-words.ts";
 import type { ShownText } from "./file-diff.tsx";
@@ -20,6 +20,7 @@ interface ReviewInput {
   answeredVisit: number | null;
   front: boolean;
   opened: OpenedFiles;
+  onSee: (file: ChangedFile, shown: FileSides["kind"]) => void;
   onOpen: (view: ChangesView, path: string) => void;
 }
 interface ReviewPress {
@@ -31,6 +32,7 @@ interface ReviewPress {
 export interface Review {
   file: ChangedFile | undefined;
   seenInFront: boolean;
+  onSeen: (file: ChangedFile, shown: FileSides["kind"]) => void;
   press: (press: ReviewPress) => string | undefined;
   reached: string | null;
   said: { text: string; count: number };
@@ -76,6 +78,7 @@ export function useReview({
   answeredVisit,
   front,
   opened,
+  onSee,
   onOpen,
 }: ReviewInput): Review {
   const [handle, setHandle] = useState<DiffHandle | null>(null);
@@ -88,9 +91,18 @@ export function useReview({
   const place = diff === null ? null : changesPlace(diff.workspace, diff.view);
 
   const file = diff === null ? undefined : diffFiles.find(({ path }) => path === diff.path);
+  const [drawnVisit, setDrawnVisit] = useState<number | null>(null);
+  const onSeen = useCallback(
+    (seen: ChangedFile, kind: FileSides["kind"]) => {
+      onSee(seen, kind);
+      setDrawnVisit(visit);
+    },
+    [onSee, visit],
+  );
   const seenNow =
     visit !== null &&
     answeredVisit === visit &&
+    drawnVisit === visit &&
     place !== null &&
     file !== undefined &&
     !isUnopened(opened, place, file, false);
@@ -153,6 +165,7 @@ export function useReview({
   return {
     file,
     seenInFront: visit !== null && seenVisit === visit,
+    onSeen,
     press,
     reached: stillThere ? reached.at : null,
     said,
