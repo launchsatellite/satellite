@@ -36,6 +36,15 @@ describe("opened files", () => {
     expect(isUnopened(opened, "here", first, false)).toBe(false);
   });
 
+  it("keeps text that was seen over a sentence shown later for the same stamp", () => {
+    const uncounted = { ...first, added: null, removed: null };
+    const opened = markOpened(none, "here", first, "text");
+    const later = markOpened(opened, "here", uncounted, "binary");
+    expect(isUnopened(later, "here", first, false)).toBe(false);
+    const binary = markOpened(opened, "here", { ...uncounted, stamp: edited.stamp }, "binary");
+    expect(isUnopened(binary, "here", edited, false)).toBe(true);
+  });
+
   it("brings the dot back once a file seen as binary has lines, until it is seen again", () => {
     const uncounted = { ...first, added: null, removed: null };
     const opened = markOpened(none, "here", uncounted, "binary");

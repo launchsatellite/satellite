@@ -24,6 +24,7 @@ export function markOpened(
   const before = opened.get(place);
   const kept = before?.get(file.path);
   if (!file.stamped || (kept?.shown === shown && kept.file === file)) return opened;
+  if (kept?.shown === "text" && kept.file.stamp === file.stamp) return opened;
   const paths = new Map(before);
   paths.delete(file.path);
   paths.set(file.path, { shown, file });

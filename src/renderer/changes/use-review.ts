@@ -138,7 +138,7 @@ export function useReview({
   }, []);
   const onShown = useCallback((next: ShownText | null) => {
     setShown(next);
-    if (next === null) setReached(null);
+    setReached((last) => (last?.file.path === next?.path ? last : null));
   }, []);
   const stillThere =
     reached !== null &&
