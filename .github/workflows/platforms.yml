@@ -171,6 +171,48 @@ jobs:
           SATELLITE_VERIFY_FOREGROUND: "1"
       - if: always() && runner.os == 'Windows'
         run: |
+          cat > "$RUNNER_TEMP/probe.cjs" <<'PROBE'
+          const path = require("node:path");
+          const { spawnSync } = require("node:child_process");
+          const [mode, count, child] = process.argv.slice(2);
+          if (child === undefined) {
+            const codes = {};
+            for (let run = 0; run < 10; run += 1) {
+              const { status, signal } = spawnSync(process.execPath, [__filename, mode, count, "child"], { timeout: 60000 });
+              const code = String(status ?? signal);
+              codes[code] = (codes[code] ?? 0) + 1;
+            }
+            console.log("pty", path.basename(process.cwd()), mode, count, JSON.stringify(codes));
+          } else {
+            const pty = require(path.resolve("node_modules/node-pty"));
+            const windows = process.platform === "win32";
+            const file = windows ? "cmd.exe" : "/bin/sh";
+            const args = windows ? ["/d", "/k"] : ["-c", "sleep 100"];
+            const all = Array.from({ length: Number(count) }, () => {
+              const one = pty.spawn(file, args, { cols: 80, rows: 24 });
+              one.onData(() => {});
+              return { one, gone: new Promise((resolve) => one.onExit(resolve)) };
+            });
+            setTimeout(() => process.exit(3), 40000);
+            setTimeout(async () => {
+              for (const { one, gone } of all) {
+                process.kill(one.pid, "SIGKILL");
+                if (mode === "apart") await gone;
+              }
+              await Promise.all(all.map(({ gone }) => gone));
+              setTimeout(() => process.exit(0), 300);
+            }, 2500);
+          }
+          PROBE
+          for v in 1.1.0 1.2.0-beta.18; do
+            mkdir -p "$RUNNER_TEMP/$v" && cd "$RUNNER_TEMP/$v"
+            npm init -y > /dev/null && npm install --ignore-scripts --no-audit --no-fund "node-pty@$v"
+            for n in 2 8; do node ../probe.cjs together $n; done
+          done
+          cd "$RUNNER_TEMP/1.1.0"
+          for n in 2 8; do node ../probe.cjs apart $n; done
+      - if: always() && runner.os == 'Windows'
+        run: |
           for i in 1 2 3 4 5; do echo "== again $i"; npm run --silent journeys -- --app "$APP" sessions || true; done
         env:
           APP: ${{ matrix.app }}
