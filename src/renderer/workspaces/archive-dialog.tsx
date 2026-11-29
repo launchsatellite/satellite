@@ -398,6 +398,7 @@ export function ArchiveDialog({ project, workspace, onClose, onArchived }: Archi
       title={`Archive ${name}`}
       description="Here is what happens to the work in this worktree."
       testId="archive-dialog"
+      returnFocusTo="workspace-menu"
       onClose={onClose}
       closable={phase.kind !== "archiving"}
       footer={footer()}

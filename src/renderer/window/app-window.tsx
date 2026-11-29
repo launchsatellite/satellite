@@ -1632,6 +1632,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
       expanded={false}
       controls={sidebarId}
       testId="sidebar-show"
+      className="flex-none"
     />
   );
   const centreAlone = () => {

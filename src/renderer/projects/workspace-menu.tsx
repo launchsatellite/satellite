@@ -89,7 +89,7 @@ export function WorkspaceMenu({
               onClick={onCopyBranch}
             />
             {told && (
-              <div id={facts} className="px-2 py-1 text-[12px] text-dim">
+              <div id={facts} className="py-1 pr-2 pl-8 text-[12px] text-dim">
                 {base !== null && (
                   <p data-testid="workspace-base" className="truncate leading-5">
                     from{" "}

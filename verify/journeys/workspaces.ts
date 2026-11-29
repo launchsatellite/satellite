@@ -177,6 +177,7 @@ async function archiveThroughDialog(session: AppSession, folder: string): Promis
   assert.ok(await isListed(session, "first-look"), "git did not list first-look before archive");
   await session.page.getByTestId("workspace-repo-first-look").click();
   await selectedRow(session, "first-look", "after clicking it");
+  await session.page.getByTestId("workspace-menu").click();
   await session.page.getByTestId("archive-workspace").click();
   await visible(session, "archive-confirm", "once the archive dialog had inspected first-look");
   const files = await textOf(session, "archive-files");
@@ -340,6 +341,11 @@ async function archiveMerged(session: AppSession): Promise<void> {
       `${name} never read as merged in the sidebar`,
     );
   }
+  await page.getByTestId("workspace-repo-login-fix").click();
+  await page.locator('[data-testid="next-step"][data-step="archive"]').click();
+  await visible(session, "archive-dialog", "after the next step of a merged workspace");
+  await page.keyboard.press("Escape");
+  await gone(session, "archive-dialog", "after Escape");
   await page.keyboard.press(`${commandModifier}+K`);
   await page.getByTestId("palette-input").fill("archive merged");
   await visible(session, "command-workspace-archive-merged", "in the command menu");

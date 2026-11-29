@@ -63,6 +63,32 @@ async function checkCommands(session: AppSession): Promise<void> {
   await textIs(session, "workspace-title", `repo / ${longName}`, "after the switcher");
 }
 
+async function checkMenu(session: AppSession): Promise<void> {
+  const { keyboard } = session.page;
+  const menu = session.page.getByTestId("workspace-menu");
+  await menu.focus();
+  await keyboard.press("Enter");
+  await visible(session, "copy-branch", "once the menu opened from the keyboard");
+  await waitUntil(
+    () => session.page.getByTestId("copy-branch").evaluate((item) => item.matches(":focus")),
+    waitMs,
+    "the menu never focused its first item",
+  );
+  await keyboard.press("Enter");
+  await waitUntil(
+    async () => (await session.copiedNames()).length > 0,
+    waitMs,
+    "Copy branch name copied nothing",
+  );
+  assert.deepEqual(await session.copiedNames(), [longName]);
+  await gone(session, "copy-branch", "after the copy");
+  await waitUntil(
+    () => menu.evaluate((button) => button.matches(":focus")),
+    waitMs,
+    "focus never returned to the menu button",
+  );
+}
+
 async function checkInbox(session: AppSession): Promise<void> {
   await session.page.getByTestId("workspace-repo-main").click();
   await startClaude(session, 1);
@@ -71,7 +97,7 @@ async function checkInbox(session: AppSession): Promise<void> {
   await textIs(session, "inbox-count", "1", "once main needed you");
   await session.screenshot("sidebar-needs-you");
   await session.page.getByTestId("inbox-repo-main").click();
-  await textIs(session, "workspace-title", "repo", "after the Needs you row");
+  await textIs(session, "workspace-title", "repo / main", "after the Needs you row");
   await terminalFocused(session);
   await session.page.keyboard.type("y");
   await textIs(session, "inbox-count", "0", "once answered");
@@ -93,7 +119,7 @@ async function checkHostileProject(session: AppSession): Promise<void> {
   await session.page.keyboard.press(`${commandModifier}+O`);
   await visible(session, `workspace-${hostileProject}-main`, "after adding the hostile repo");
   await session.page.getByTestId(`workspace-${hostileProject}-main`).click();
-  await textIs(session, "workspace-title", shownHostileProject, "on the hostile repo");
+  await textIs(session, "workspace-title", `${shownHostileProject} / main`, "on the hostile repo");
 }
 
 async function showFromMenu(session: AppSession, words: string, command: string): Promise<void> {
@@ -171,6 +197,7 @@ export const frameJourney: Journey = {
   async run(session) {
     await visible(session, "sidebar-top", "at launch");
     await checkCommands(session);
+    await checkMenu(session);
     await checkInbox(session);
     await checkRail(session);
     await checkHostileProject(session);

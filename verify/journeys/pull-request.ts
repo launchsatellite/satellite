@@ -156,7 +156,13 @@ async function opened(session: AppSession): Promise<void> {
   await textHolds(session, "panel-ready-summary", "Nothing blocks the merge", "when folded");
   await session.page.getByTestId("header-pull-request").click();
   await visible(session, "ready-card", "after the header's pull request was pressed");
-  await session.page.getByTestId("ready-merge").click();
+  await session.page.getByTestId("ready-open").click();
+  await textHolds(session, "link-dialog", "pull/12", "after Open on GitHub");
+  await session.page.keyboard.press("Escape");
+  await textHolds(session, "next-step", "Review changes", "before the file was opened");
+  await session.page.getByTestId("next-step").click();
+  await textHolds(session, "next-step", "Merge on GitHub", "once every file was opened");
+  await session.page.getByTestId("next-step").click();
   await textHolds(session, "link-dialog", "pull/12", "after Merge on GitHub");
   await session.page.keyboard.press("Escape");
   const events = await ghEvents(session);
@@ -209,6 +215,11 @@ async function checksFailed(session: AppSession): Promise<void> {
   await startedClaude(session);
   await openedFromInbox(session);
   await attributeIs(session, "ready-row-checks", "data-look", "signal", "with a failed check");
+  await session.page.getByTestId("panel-ready").click();
+  await gone(session, "ready-card", "once its panel folded");
+  await textHolds(session, "next-step", "See what failed", "with a failed check");
+  await session.page.getByTestId("next-step").click();
+  await visible(session, "ready-card", "after See what failed");
   const toggle = session.page.locator(
     '[data-testid^="pull-request-check-"][data-testid$="-toggle"]',
   );

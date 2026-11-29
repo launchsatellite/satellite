@@ -101,35 +101,37 @@ export function WorkspaceHeader({
       className="@container h-12 min-w-0 gap-[10px] border-b border-line whitespace-nowrap focus:outline-none"
     >
       {lead}
-      <h1
-        data-testid="workspace-title"
-        dir="ltr"
-        className="flex min-w-[8ch] shrink text-[14px] font-semibold whitespace-pre [unicode-bidi:isolate]"
-      >
-        <span className="min-w-[2ch] shrink-[1000] truncate font-normal text-dim">
-          <VisibleName text={project.name} />
-        </span>
-        <span className="flex-none font-normal text-dim"> / </span>
-        <span className="min-w-0 truncate">
-          <VisibleName text={name} />
-        </span>
-      </h1>
-      <span className="flex h-6 min-w-0 flex-1 flex-wrap overflow-hidden">
-        <span className="h-6 w-0" />
+      <div className="flex min-w-[8ch] shrink items-center gap-[10px]">
+        <h1
+          data-testid="workspace-title"
+          dir="ltr"
+          className="flex min-w-0 text-[14px] font-semibold whitespace-pre [unicode-bidi:isolate]"
+        >
+          <span className="min-w-[4ch] shrink-[1000] truncate font-normal text-dim">
+            <VisibleName text={project.name} />
+          </span>
+          <span className="flex-none font-normal text-dim"> / </span>
+          <span className="min-w-0 truncate">
+            <VisibleName text={name} />
+          </span>
+        </h1>
         {here && branch !== null && branch !== name && (
-          <span
-            data-testid="workspace-branch"
-            className="hidden h-6 max-w-max min-w-0 flex-[1_1_12ch] items-center gap-[6px] font-mono text-[12px] text-dim @3xl:flex"
-          >
-            <span className="flex-none">
-              <Icon name="branch" size={13} />
-            </span>
-            <span dir="ltr" className="min-w-0 truncate [unicode-bidi:isolate]">
-              <VisibleName text={branch} />
+          <span className="hidden h-6 min-w-0 flex-[1_1_0] flex-wrap overflow-hidden @xl:flex">
+            <span className="h-6 w-0" />
+            <span
+              data-testid="workspace-branch"
+              className="flex h-6 max-w-max min-w-0 flex-[1_1_12ch] items-center gap-[6px] font-mono text-[12px] text-dim"
+            >
+              <span className="flex-none">
+                <Icon name="branch" size={13} />
+              </span>
+              <span dir="ltr" className="min-w-0 truncate [unicode-bidi:isolate]">
+                <VisibleName text={branch} />
+              </span>
             </span>
           </span>
         )}
-      </span>
+      </div>
       <span className="flex flex-none items-center gap-1">
         {here && lines !== null && (
           <span className="hidden @xl:flex">
@@ -181,6 +183,7 @@ export function WorkspaceHeader({
           </Button>
         )}
       </span>
+      <span className="flex-1" />
       <span className="flex flex-none items-center gap-1">
         {step !== null && <NextStep step={step} onStep={onStep} />}
         {here ? (
