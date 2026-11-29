@@ -345,19 +345,22 @@ describe("createTerminalSessions", () => {
     const { handlers } = create({ listener: fakeListener(), last });
     const { mine, sent } = owners();
     const logged = vi.spyOn(console, "error").mockReturnValue(undefined);
-    await handlers["terminal.start"]({ id: terminalId(1), ...size, resume: true }, mine);
-    if (ptys[0] !== undefined) ptys[0].pid = 0;
-    ptys[0]?.exit(-1);
-    await vi.waitFor(() => {
-      expect(sent).toHaveBeenCalledWith(expect.anything(), "terminal.exit", {
-        id: terminalId(1),
-        exitCode: -1,
-        ending: "unexpected",
+    try {
+      await handlers["terminal.start"]({ id: terminalId(1), ...size, resume: true }, mine);
+      if (ptys[0] !== undefined) ptys[0].pid = 0;
+      ptys[0]?.exit(-1);
+      await vi.waitFor(() => {
+        expect(sent).toHaveBeenCalledWith(expect.anything(), "terminal.exit", {
+          id: terminalId(1),
+          exitCode: -1,
+          ending: "unexpected",
+        });
       });
-    });
-    expect(last.forget).not.toHaveBeenCalled();
-    expect(logged).toHaveBeenCalledWith("Claude Code could not start", -1);
-    logged.mockRestore();
+      expect(last.forget).not.toHaveBeenCalled();
+      expect(logged).toHaveBeenCalledWith("Claude Code could not start", -1);
+    } finally {
+      logged.mockRestore();
+    }
   });
 
   it("tells its page when a hook changes the status", async () => {
