@@ -6,7 +6,7 @@ import type { Notify } from "../ui/toast.tsx";
 interface LinkDialogProps {
   address: string;
   description: string;
-  returnFocusTo?: string | undefined;
+  returnFocusTo?: readonly string[] | undefined;
   onClose: () => void;
   notify: Notify;
 }

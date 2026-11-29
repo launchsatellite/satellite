@@ -264,7 +264,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   const [asking, setAsking] = useState<{
     address: string;
     description: string;
-    returnFocusTo?: string;
+    returnFocusTo?: readonly string[];
   } | null>(null);
   const askTerminalLink = useCallback((address: string) => {
     setAsking({ address, description: terminalLinkSentence });
@@ -1590,7 +1590,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
         setAsking({
           address: shownPullRequestUrl,
           description: linkSentence,
-          returnFocusTo: "workspace-menu",
+          returnFocusTo: ["workspace-menu", "remove-project"],
         });
       }
     } else showPanel("ready", changesHere);
