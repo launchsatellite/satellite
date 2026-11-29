@@ -662,11 +662,8 @@ export async function launchApp(options: LaunchOptions): Promise<AppSession> {
   let relaunching: Promise<void> | undefined;
   const relaunchOnce = async (whileClosed?: (exit: string) => Promise<void>): Promise<void> => {
     const { child } = running;
-    const began = performance.now();
     const how = (await stopApp(running)) ? "exited within" : "still running after";
     const exit = `${how} 10 seconds, then code ${String(child?.exitCode)}, signal ${String(child?.signalCode)}`;
-    console.log(`probe quit ${String(Math.round(performance.now() - began))}ms ${exit}`);
-    console.log(`probe output\n${running.output}\nprobe output end`);
     running.child = undefined;
     running.browser = undefined;
     running.page = undefined;

@@ -18,38 +18,18 @@ export async function settleForQuit(parts: QuitParts | undefined, boundMs: numbe
   if (parts === undefined) return;
   parts.notices.stop();
   parts.watch.stop();
-  const began = performance.now();
-  const at = () => `${String(Math.round(performance.now() - began))}ms`;
-  const noted = <T>(name: string, work: Promise<T>): Promise<T> => {
-    work.then(
-      () => {
-        console.error(`probe ${name} done ${at()}`);
-      },
-      (error: unknown) => {
-        console.error(`probe ${name} rejected ${at()}`, error);
-      },
-    );
-    return work;
-  };
-  console.error(`probe settle began, bound ${String(boundMs)}`);
-  const bounded = (work: Promise<unknown>) =>
-    Promise.race([
-      work,
-      delay(boundMs).then(() => {
-        console.error(`probe bound hit ${at()}`);
-      }),
-    ]);
+  const bounded = (work: Promise<unknown>) => Promise.race([work, delay(boundMs)]);
   await Promise.all([
     bounded(
       Promise.all([
-        noted("terminals", parts.terminals.closeAll()).then(() => parts.recorder.flush()),
-        noted("last", parts.last.flush()),
-        noted("interface", parts.interfaceFile.flush()),
+        parts.terminals.closeAll().then(() => parts.recorder.flush()),
+        parts.last.flush(),
+        parts.interfaceFile.flush(),
       ]),
     ),
-    noted("workspaces", parts.workspaces.stopAll()).then(() => bounded(parts.projects.flush())),
-    bounded(noted("changes", parts.changes.stopAll())),
-    bounded(noted("files", parts.files.stopAll())),
-    bounded(noted("pull requests", parts.pullRequests.stopAll())),
+    parts.workspaces.stopAll().then(() => bounded(parts.projects.flush())),
+    bounded(parts.changes.stopAll()),
+    bounded(parts.files.stopAll()),
+    bounded(parts.pullRequests.stopAll()),
   ]);
 }
