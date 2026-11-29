@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { CommandButton } from "../commands/commands-context.tsx";
+import { DiffTab, diffTabValue } from "../changes/diff-tab.tsx";
 import { FileTabs, fileTabValue } from "../files/file-tabs.tsx";
 import { StatusPixel } from "../ui/status-pixel.tsx";
 import { Tab, Tabs } from "../ui/tabs.tsx";
@@ -14,6 +15,7 @@ export interface CentreFiles {
   front: boolean;
   onActivate: (index: number) => void;
   onClose: (index: number) => void;
+  diff: { path: string; front: boolean; onActivate: () => void; onClose: () => void } | null;
 }
 
 interface SessionTabsProps {
@@ -36,10 +38,9 @@ export function sessionPanelId(key: string): string {
 
 export function SessionTabs({ tabs, active, files, onActivate, onClose }: SessionTabsProps) {
   const frontPath = files.front && files.active !== null ? files.paths[files.active] : undefined;
-  const value =
-    frontPath === undefined
-      ? (active ?? (tabs.length === 0 ? startValue : null))
-      : fileTabValue(frontPath);
+  const sessionValue = active ?? (tabs.length === 0 ? startValue : null);
+  const fileValue = frontPath === undefined ? sessionValue : fileTabValue(frontPath);
+  const value = files.diff?.front === true ? diffTabValue : fileValue;
   useEffect(() => {
     document
       .querySelector("[data-testid='session-tabs'] [role='tab'][aria-selected='true']")
@@ -48,11 +49,12 @@ export function SessionTabs({ tabs, active, files, onActivate, onClose }: Sessio
   return (
     <div className="flex h-9 flex-none items-center gap-1 border-b border-line px-2">
       <Tabs
-        label="Claude Code sessions and open files"
+        label="Claude Code sessions, open files and the diff"
         value={value}
         onChange={(next) => {
           const index = files.paths.findIndex((path) => fileTabValue(path) === next);
-          if (index !== -1) files.onActivate(index);
+          if (next === diffTabValue) files.diff?.onActivate();
+          else if (index !== -1) files.onActivate(index);
           else onActivate(next);
         }}
         testId="session-tabs"
@@ -92,6 +94,7 @@ export function SessionTabs({ tabs, active, files, onActivate, onClose }: Sessio
           );
         })}
         <FileTabs paths={files.paths} active={files.active} onClose={files.onClose} />
+        {files.diff !== null && <DiffTab path={files.diff.path} onClose={files.diff.onClose} />}
       </Tabs>
       <CommandButton
         command="session.new"

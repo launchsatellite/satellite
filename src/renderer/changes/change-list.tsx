@@ -1,14 +1,15 @@
-import type { KeyboardEvent } from "react";
+import { useEffect, useRef, type KeyboardEvent } from "react";
 import type { ChangedFile } from "../../shared/bridge-contract.ts";
 import { rowLook, rowReach, rowRing } from "../ui/row-look.ts";
 import { useListTooltip } from "../ui/tooltip.tsx";
-import { VisibleName } from "../ui/visible-name.tsx";
+import { ChangedCounts, ChangedPath } from "./changed-path.tsx";
 import {
   leftOutSentence,
   letterColours,
   longPathsSentence,
   moreSentence,
   rowName,
+  unopenedWords,
 } from "./change-words.ts";
 
 interface ChangeListProps {
@@ -17,12 +18,8 @@ interface ChangeListProps {
   longPaths: number;
   untrackedLeftOut: boolean;
   selected: string | undefined;
-  onSelect: (path: string) => void;
-}
-
-function splitPath(path: string): { folder: string; name: string } {
-  const slash = path.lastIndexOf("/");
-  return { folder: path.slice(0, slash + 1), name: path.slice(slash + 1) };
+  unopened: (file: ChangedFile) => boolean;
+  onOpen: (path: string) => void;
 }
 
 function targetRow(key: string, at: number, last: number): number | undefined {
@@ -41,22 +38,27 @@ export function ChangeList({
   longPaths,
   untrackedLeftOut,
   selected,
-  onSelect,
+  unopened,
+  onOpen,
 }: ChangeListProps) {
   const tips = useListTooltip();
+  const list = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    list.current?.querySelector("[aria-selected='true']")?.scrollIntoView({ block: "nearest" });
+  }, [selected]);
+  const stop = files.some(({ path }) => path === selected) ? selected : files[0]?.path;
   const move = (event: KeyboardEvent<HTMLUListElement>) => {
     const rows = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button")];
     const at = rows.findIndex((row) => row === document.activeElement);
     const target = at === -1 ? undefined : targetRow(event.key, at, rows.length - 1);
-    const file = target === undefined ? undefined : files[target];
-    if (target === undefined || file === undefined) return;
+    if (target === undefined) return;
     event.preventDefault();
-    onSelect(file.path);
     rows[target]?.focus();
   };
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto py-1 [scrollbar-gutter:stable]">
       <ul
+        ref={list}
         data-testid="changes-list"
         role="listbox"
         aria-label="Changed files"
@@ -66,9 +68,9 @@ export function ChangeList({
       >
         {files.map((file, index) => {
           const current = file.path === selected;
-          const { folder, name } = splitPath(file.path);
           const testId = `changes-file-${String(index)}`;
-          const label = rowName(file);
+          const dot = unopened(file);
+          const label = `${rowName(file)}${dot ? unopenedWords : ""}`;
           return (
             <li key={file.path} role="none" className="px-1">
               <button
@@ -77,15 +79,17 @@ export function ChangeList({
                 data-tip={label}
                 data-path={file.path}
                 data-state={file.letter}
+                data-unopened={dot ? "true" : "false"}
                 role="option"
                 aria-selected={current}
                 aria-label={label}
-                tabIndex={current || (selected === undefined && index === 0) ? 0 : -1}
+                tabIndex={file.path === stop ? 0 : -1}
                 onClick={() => {
-                  onSelect(file.path);
+                  onOpen(file.path);
                 }}
                 className={`flex h-7 w-full items-center gap-2 px-2 text-left ${rowLook(current)} ${rowRing} ${rowReach}`}
               >
+                <span aria-hidden className={`size-[5px] flex-none ${dot ? "bg-fg" : ""}`} />
                 <span
                   aria-hidden
                   data-testid={`${testId}-letter`}
@@ -98,27 +102,9 @@ export function ChangeList({
                   dir="ltr"
                   className="flex min-w-0 flex-1 font-mono text-[12px] whitespace-nowrap [unicode-bidi:isolate]"
                 >
-                  <span className="min-w-0 shrink-[1000] truncate text-left text-dim [direction:rtl]">
-                    <span dir="ltr" className="[unicode-bidi:isolate]">
-                      <VisibleName text={folder} />
-                    </span>
-                  </span>
-                  <span className="max-w-full min-w-[4ch] flex-none truncate text-fg">
-                    <VisibleName text={name} />
-                  </span>
+                  <ChangedPath path={file.path} />
                 </span>
-                <span
-                  aria-hidden
-                  data-testid={`${testId}-counts`}
-                  className="flex flex-none gap-[6px] font-mono text-[12px]"
-                >
-                  {file.added !== null && file.added > 0 && (
-                    <span className="text-addfg">+{file.added}</span>
-                  )}
-                  {file.removed !== null && file.removed > 0 && (
-                    <span className="text-delfg">−{file.removed}</span>
-                  )}
-                </span>
+                <ChangedCounts file={file} testId={`${testId}-counts`} />
               </button>
             </li>
           );

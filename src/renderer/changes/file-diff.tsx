@@ -2,6 +2,7 @@ import {
   Component,
   lazy,
   Suspense,
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -17,7 +18,7 @@ import type {
 } from "../../shared/bridge-contract.ts";
 import { invoke } from "../bridge/bridge-client.ts";
 import type { DiffHandle, DiffSide } from "../diff/read-only-editor.tsx";
-import { diffLabels, sideSentence } from "./change-words.ts";
+import { diffLabels, openingSentence, sideSentence } from "./change-words.ts";
 import { pollDelay } from "../ui/refresh-schedule.ts";
 import { changesPlace } from "./use-changes.ts";
 
@@ -32,8 +33,12 @@ interface FileDiffProps {
   view: ChangesView;
   file: ChangedFile;
   inline: boolean;
+  front: boolean;
+  askable: boolean;
   handle: Ref<DiffHandle>;
+  onMoved: () => void;
   onShown: (shown: ShownText | null) => void;
+  onSeen: (file: ChangedFile) => void;
 }
 
 interface Answer {
@@ -113,10 +118,15 @@ function Opening() {
   return (
     <div className="flex h-full items-center justify-center p-8">
       <p data-testid="diff-loading" className="text-[13px] text-dim">
-        Opening the diff…
+        {openingSentence}
       </p>
     </div>
   );
+}
+
+function OnScreen({ onSeen }: { onSeen: () => void }) {
+  useEffect(onSeen, [onSeen]);
+  return null;
 }
 
 function Editors({
@@ -124,11 +134,13 @@ function Editors({
   file,
   inline,
   handle,
+  onMoved,
 }: {
   sides: Extract<FileSides, { kind: "text" }>;
   file: ChangedFile;
   inline: boolean;
   handle: Ref<DiffHandle>;
+  onMoved: () => void;
 }) {
   const labels = diffLabels(file);
   const only = sideOnly(file.letter);
@@ -141,6 +153,7 @@ function Editors({
         inline={inline}
         labels={labels}
         handle={handle}
+        onMoved={onMoved}
       />
     );
   }
@@ -151,6 +164,7 @@ function Editors({
       path={file.path}
       label={labels[only]}
       handle={handle}
+      onMoved={onMoved}
     />
   );
 }
@@ -161,7 +175,18 @@ export function sideOnly(letter: ChangeLetter): DiffSide | null {
   return null;
 }
 
-export function FileDiff({ workspace, view, file, inline, handle, onShown }: FileDiffProps) {
+export function FileDiff({
+  workspace,
+  view,
+  file,
+  inline,
+  front,
+  askable,
+  handle,
+  onMoved,
+  onShown,
+  onSeen,
+}: FileDiffProps) {
   const place = changesPlace(workspace, view);
   const key = `${place}\u0000${file.path}\u0000${file.stamp}`;
   const [answer, setAnswer] = useState<Answer | null>(null);
@@ -185,6 +210,7 @@ export function FileDiff({ workspace, view, file, inline, handle, onShown }: Fil
       setAnswer({ key, file: listed, sides: cached, failure: null });
       return;
     }
+    if (!askable) return;
     void invoke("changes.file", {
       workspace: { projectId, workspace: workspaceKey },
       view,
@@ -197,10 +223,10 @@ export function FileDiff({ workspace, view, file, inline, handle, onShown }: Fil
       if (result.ok && !passing(answered)) remember(key, result.value);
       setAnswer(answered);
     });
-  }, [key, projectId, workspaceKey, view, path, attempt]);
+  }, [key, projectId, workspaceKey, view, path, attempt, askable]);
 
   useEffect(() => {
-    if (answer?.key !== key || !passing(answer)) return;
+    if (!askable || answer?.key !== key || !passing(answer)) return;
     const again = () => {
       setRetried({ key, count: attempt + 1 });
     };
@@ -218,7 +244,7 @@ export function FileDiff({ workspace, view, file, inline, handle, onShown }: Fil
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", whenVisible);
     };
-  }, [answer, key, attempt]);
+  }, [answer, key, attempt, askable]);
 
   useEffect(
     () => () => {
@@ -242,6 +268,11 @@ export function FileDiff({ workspace, view, file, inline, handle, onShown }: Fil
     [onShown],
   );
 
+  const seen = front && current && !passing(drawn) ? drawn.file : null;
+  const see = useCallback(() => {
+    if (seen !== null) onSeen(seen);
+  }, [seen, onSeen]);
+
   if (drawn === null) return <Opening />;
   const stale = drawn.file.path !== path;
   return (
@@ -249,7 +280,14 @@ export function FileDiff({ workspace, view, file, inline, handle, onShown }: Fil
       {drawn.sides?.kind === "text" ? (
         <EditorBoundary sentence={editorFailedSentence} testId="changes-sentence">
           <Suspense fallback={<Opening />}>
-            <Editors sides={drawn.sides} file={drawn.file} inline={inline} handle={handle} />
+            <Editors
+              sides={drawn.sides}
+              file={drawn.file}
+              inline={inline}
+              handle={handle}
+              onMoved={onMoved}
+            />
+            <OnScreen onSeen={see} />
           </Suspense>
         </EditorBoundary>
       ) : (
@@ -260,6 +298,7 @@ export function FileDiff({ workspace, view, file, inline, handle, onShown }: Fil
           >
             {drawn.sides === null ? drawn.failure : sideSentence(drawn.sides)}
           </p>
+          <OnScreen onSeen={see} />
         </div>
       )}
     </div>

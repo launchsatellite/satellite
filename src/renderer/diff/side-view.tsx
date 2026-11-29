@@ -23,6 +23,7 @@ interface SideViewProps {
   path: string;
   label: string;
   handle?: Ref<DiffHandle>;
+  onMoved?: () => void;
 }
 
 const sideLook = {
@@ -42,7 +43,12 @@ function gitLines(model: editor.ITextModel): number[] {
   return Array.from({ length: gitLineCount(model) }, (_, index) => index + 1);
 }
 
-export function SideView({ text, side, path, label, handle }: SideViewProps) {
+export function SideView({ text, side, path, label, handle, onMoved }: SideViewProps) {
+  const stepping = useRef(false);
+  const moved = useRef(onMoved);
+  useEffect(() => {
+    moved.current = onMoved;
+  }, [onMoved]);
   const host = useRef<HTMLDivElement>(null);
   const created = useRef<editor.IStandaloneCodeEditor>(null);
   const shownPath = useRef<string>(null);
@@ -57,12 +63,14 @@ export function SideView({ text, side, path, label, handle }: SideViewProps) {
         const model = made?.getModel() ?? null;
         if (made === null || model === null) return null;
         const last = gitLineCount(model);
+        stepping.current = true;
         const step = stepTo(
           made,
           last === 0 ? [] : [{ start: 1, end: last }],
           stepped.current,
           direction,
         );
+        stepping.current = false;
         if (step !== null) stepped.current = true;
         return step;
       },
@@ -78,6 +86,9 @@ export function SideView({ text, side, path, label, handle }: SideViewProps) {
     created.current = made;
     made.onMouseDown(() => {
       stepped.current = true;
+    });
+    made.onDidChangeCursorPosition(() => {
+      if (!stepping.current) moved.current?.();
     });
     const stopTheme = onThemeChange(applyMonacoTheme);
     return () => {

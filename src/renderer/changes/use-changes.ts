@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { isWatched, onWatchedChange } from "../bridge/watch-news.ts";
 import type {
   BridgeResult,
+  ChangedFile,
   ChangesList,
   ChangesView,
   WorkspaceRef,
@@ -18,36 +19,51 @@ interface Header {
 }
 
 interface ListedPlace {
-  place: string;
   list: ChangesList | undefined;
   error: string | null;
 }
 
+const keptLists = 16;
+const noFiles: readonly ChangedFile[] = [];
 const transientReasons = new Set(["hung", "failed"]);
 
 function isVisible(): boolean {
   return document.visibilityState === "visible";
 }
 
-function answered(current: ListedPlace | null, place: string, result: BridgeResult<ChangesList>) {
-  const kept = current?.place === place ? current : null;
-  const shown = kept?.list;
-  if (!result.ok) return { place, list: shown, error: result.error.message };
+function answered(
+  current: ListedPlace | undefined,
+  result: BridgeResult<ChangesList>,
+): ListedPlace {
+  const shown = current?.list;
+  if (!result.ok) return { list: shown, error: result.error.message };
   const { changes } = result.value;
   if (
     changes.kind === "unavailable" &&
     transientReasons.has(changes.reason) &&
     shown?.changes.kind === "files"
   ) {
-    return { place, list: shown, error: unavailableSentence(changes.reason, shown.base) };
+    return { list: shown, error: unavailableSentence(changes.reason, shown.base) };
   }
-  return { place, list: result.value, error: null };
+  return { list: result.value, error: null };
 }
 
-function settled(current: ListedPlace | null, next: ListedPlace): ListedPlace {
-  if (current?.place !== next.place || current.error !== next.error) return next;
-  if (current.list === next.list) return current;
-  return JSON.stringify(current.list) === JSON.stringify(next.list) ? current : next;
+function withAnswer(
+  lists: ReadonlyMap<string, ListedPlace>,
+  place: string,
+  result: BridgeResult<ChangesList>,
+): ReadonlyMap<string, ListedPlace> {
+  const current = lists.get(place);
+  const next = answered(current, result);
+  if (current?.error === next.error && JSON.stringify(current.list) === JSON.stringify(next.list)) {
+    return lists;
+  }
+  const kept = new Map(lists);
+  kept.delete(place);
+  kept.set(place, next);
+  const oldest = kept.keys().next().value;
+  if (kept.size > keptLists && oldest !== undefined) kept.delete(oldest);
+  return kept;
 }
 
 function sameHeader(current: Header | null, next: Header): boolean {
@@ -59,8 +75,22 @@ function sameHeader(current: Header | null, next: Header): boolean {
   );
 }
 
+export interface ListedChanges {
+  list: ChangesList | undefined;
+  error: string | null;
+  fresh: boolean;
+}
+
+export function workspacePlace({ projectId, workspace }: WorkspaceRef): string {
+  return `${projectId}/${workspace}`;
+}
+
 export function changesPlace(workspace: WorkspaceRef, view: ChangesView): string {
-  return `${workspace.projectId}/${workspace.workspace}/${view}`;
+  return `${workspacePlace(workspace)}/${view}`;
+}
+
+export function filesOf(list: ChangesList | undefined): readonly ChangedFile[] {
+  return list?.changes.kind === "files" ? list.changes.files : noFiles;
 }
 
 export function useChanges(
@@ -68,8 +98,9 @@ export function useChanges(
   view: ChangesView,
   finished: string,
   selected: string | undefined,
-): { list: ChangesList | undefined; error: string | null; header: Header | undefined } {
-  const [listed, setListed] = useState<ListedPlace | null>(null);
+): ListedChanges & { header: Header | undefined } {
+  const [kept, setKept] = useState<ReadonlyMap<string, ListedPlace>>(new Map());
+  const [freshPlace, setFreshPlace] = useState<string | null>(null);
   const [header, setHeader] = useState<Header | null>(null);
   const refresh = useRef<() => void>(() => undefined);
   const calm = useRef<() => void>(() => undefined);
@@ -77,11 +108,11 @@ export function useChanges(
   const projectId = workspace?.projectId;
   const key = workspace?.workspace;
   const place = workspace === null ? null : changesPlace(workspace, view);
-  const here = workspace === null ? null : `${workspace.projectId}/${workspace.workspace}`;
+  const here = workspace === null ? null : workspacePlace(workspace);
   const [askedPlace, setAskedPlace] = useState(place);
   if (askedPlace !== place) {
     setAskedPlace(place);
-    setListed(null);
+    setFreshPlace(null);
   }
 
   useEffect(() => {
@@ -104,8 +135,9 @@ export function useChanges(
           view,
         });
         if (!stopped) {
-          setListed((current) => settled(current, answered(current, place, result)));
+          setKept((current) => withAnswer(current, place, result));
           if (result.ok) {
+            setFreshPlace(result.value.changes.kind === "files" ? place : null);
             const { base, ahead, behind } = result.value;
             const next = { workspace: `${projectId}/${key}`, base, ahead, behind };
             setHeader((current) => (sameHeader(current, next) ? current : next));
@@ -153,6 +185,11 @@ export function useChanges(
   }, [selected]);
 
   const shownHeader = header?.workspace === here ? header : undefined;
-  if (listed?.place !== place) return { list: undefined, error: null, header: shownHeader };
-  return { list: listed.list, error: listed.error, header: shownHeader };
+  const listed = place === null ? undefined : kept.get(place);
+  return {
+    list: listed?.list,
+    error: listed?.error ?? null,
+    fresh: place !== null && freshPlace === place,
+    header: shownHeader,
+  };
 }
