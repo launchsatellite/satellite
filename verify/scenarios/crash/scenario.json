@@ -1,0 +1,72 @@
+{
+  "description": "A repo with the workspaces alpha and beta, and a stand-in Claude Code that answers one prompt and, once it reads the word stubborn, ignores the hang-up with a child that ignores it too. Both end by themselves after a minute.",
+  "repo": [
+    {
+      "write": {
+        "path": "README.md",
+        "content": "# Verify repo\n"
+      }
+    },
+    {
+      "git": ["init", "-b", "main"]
+    },
+    {
+      "git": ["add", "."]
+    },
+    {
+      "git": ["commit", "-m", "first commit"]
+    }
+  ],
+  "home": [
+    {
+      "path": "interface.json",
+      "content": "{\"version\":1,\"selected\":null,\"columns\":{\"left\":248,\"right\":440},\"theme\":\"light\"}"
+    }
+  ],
+  "workspaces": [
+    {
+      "name": "alpha",
+      "steps": []
+    },
+    {
+      "name": "beta",
+      "steps": []
+    }
+  ],
+  "gh": [
+    {
+      "args": ["--version"],
+      "stdout": "gh version 2.99.0 (stand-in)\n"
+    },
+    {
+      "args": ["auth", "status", "--active"],
+      "stdout": "github.com\n  ✓ Logged in to github.com account octo-verify (keyring)\n  - Active account: true\n"
+    }
+  ],
+  "claude": {
+    "version": "2.1.78 (Claude Code stand-in)",
+    "script": [
+      {
+        "print": "Claude Code stand-in\r\n> "
+      },
+      {
+        "await": "\r"
+      },
+      {
+        "hook": "UserPromptSubmit"
+      },
+      {
+        "hook": "Stop"
+      },
+      {
+        "await": "stubborn"
+      },
+      {
+        "stubborn": true
+      },
+      {
+        "print": "stays\r\n"
+      }
+    ]
+  }
+}

@@ -52,6 +52,7 @@ const claudeStepSchema = z.union([
   z.strictObject({ flood: z.int().min(1).max(50_000_000) }),
   z.strictObject({ spin: z.int().min(1).max(60_000) }),
   z.strictObject({ child: z.enum(["ignores-hangup", "dev-server"]) }),
+  z.strictObject({ stubborn: z.literal(true) }),
   z.strictObject({
     hook: z.enum(hookEvents),
     fields: z.record(z.string(), z.string()).optional(),
@@ -72,6 +73,9 @@ export const scenarioSchema = z.strictObject({
     .optional(),
   workspaces: z
     .array(z.strictObject({ name: z.string().regex(kebabCase), steps: z.array(repoStepSchema) }))
+    .optional(),
+  held: z
+    .array(z.strictObject({ workspace: z.string().regex(kebabCase), knownId: z.boolean() }))
     .optional(),
   gitStandIn: z.literal(true).optional(),
   gh: z.array(ghAnswerSchema),

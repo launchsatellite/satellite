@@ -7,6 +7,7 @@ const standInEventSchema = z.discriminatedUnion("type", [
     type: z.literal("start"),
     tool: z.enum(["claude", "gh"]),
     pid: z.int(),
+    parent: z.int().optional(),
     args: z.array(z.string()),
     cwd: z.string().optional(),
     call: z.enum(["pull-request", "threads", "failed-log"]).nullable().optional(),

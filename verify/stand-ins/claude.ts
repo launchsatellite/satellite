@@ -20,7 +20,8 @@ const ctrlC = "\u0003";
 const ctrlD = "\u0004";
 const escape = "\u001b";
 const escapeEnter = `${escape}\r`;
-const ignoresHangup = "process.on('SIGHUP', () => {}); setInterval(() => {}, 1000);";
+const stubbornMs = 60_000;
+const ignoresHangup = `process.on('SIGHUP', () => {}); setTimeout(() => process.exit(), ${String(stubbornMs)});`;
 const unreadLimit = 65536;
 const hookTimeoutMs = 5000;
 const spinFrameMs = 100;
@@ -86,6 +87,15 @@ async function spin(ms: number): Promise<void> {
 function startStubbornChild(): void {
   const child = spawn(process.execPath, ["-e", ignoresHangup], { stdio: "ignore" });
   if (child.pid !== undefined) appendStandInEvent({ type: "child", pid: child.pid });
+}
+
+function becomeStubborn(): void {
+  process.on("SIGHUP", () => undefined);
+  process.on("SIGTERM", () => undefined);
+  process.stdout.on("error", () => undefined);
+  process.stdin.on("error", () => undefined);
+  setTimeout(() => process.exit(), stubbornMs);
+  startStubbornChild();
 }
 
 function startDevServer(): void {
@@ -167,7 +177,8 @@ async function play(step: ClaudeStep, settings: Settings | undefined): Promise<v
     trusted = true;
   } else if ("hook" in step) {
     appendStandInEvent({ type: "hook", event: step.hook, status: await post(settings, step) });
-  } else if (step.child === "dev-server") startDevServer();
+  } else if ("stubborn" in step) becomeStubborn();
+  else if (step.child === "dev-server") startDevServer();
   else startStubbornChild();
 }
 
@@ -195,7 +206,13 @@ async function main(): Promise<void> {
     process.stdout.write(`${claude.version}\n`);
     return;
   }
-  appendStandInEvent({ type: "start", tool: "claude", pid: process.pid, args });
+  appendStandInEvent({
+    type: "start",
+    tool: "claude",
+    pid: process.pid,
+    parent: process.ppid,
+    args,
+  });
   const logSize = () => {
     appendStandInEvent({
       type: "resize",

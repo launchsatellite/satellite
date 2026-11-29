@@ -11,6 +11,7 @@ import { boundaryJourney } from "./journeys/boundary.ts";
 import { changesJourney } from "./journeys/changes.ts";
 import { claudeSettingsJourney } from "./journeys/claude-settings.ts";
 import { conflictsJourney } from "./journeys/conflicts.ts";
+import { crashJourney } from "./journeys/crash.ts";
 import { filesJourney } from "./journeys/files.ts";
 import { frameJourney } from "./journeys/frame.ts";
 import { guideJourney } from "./journeys/guide.ts";
@@ -60,6 +61,7 @@ const journeys: Journey[] = [
   claudeSettingsJourney,
   processesJourney,
   repoViewJourney,
+  crashJourney,
 ];
 const journeyTimeoutMs = 180_000;
 const stepTimeoutMs = 15_000;
@@ -108,6 +110,9 @@ async function runJourney(journey: Journey, target: AppTarget): Promise<Outcome>
   const recorded: AppSession = {
     get page() {
       return session.page;
+    },
+    get pid() {
+      return session.pid;
     },
     home: session.home,
     repo: session.repo,

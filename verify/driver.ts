@@ -31,6 +31,7 @@ interface CloseResult {
 export type RecordedNotice = z.infer<typeof recordedNotice>;
 export interface AppSession {
   readonly page: Page;
+  readonly pid: number | undefined;
   home: string;
   repo: string;
   userHome: string;
@@ -370,7 +371,7 @@ async function seedWorkspaces(
   scenario: Scenario,
   gitEnv: Record<string, string>,
 ): Promise<void> {
-  const workspaces = [];
+  const workspaces: { id: string; name: string; path: string; branch: string }[] = [];
   for (const { name, steps } of scenario.workspaces ?? []) {
     const folder = join(home, "worktrees", "repo", name);
     await buildRepo(
@@ -383,6 +384,28 @@ async function seedWorkspaces(
   }
   const project = { id: randomUUID(), path: await realpath(repo), workspaces };
   await writeFile(join(home, "projects.json"), JSON.stringify({ version: 2, projects: [project] }));
+  if (scenario.held === undefined) return;
+  const held = scenario.held.map(({ workspace, knownId }) => {
+    const id = workspaces.find(({ name }) => name === workspace)?.id;
+    if (id === undefined) throw new Error(`the scenario holds ${workspace}, which it never makes`);
+    return { id, sessionId: randomUUID(), pid: knownId ? process.pid : 0 };
+  });
+  const last = held.map(({ id, sessionId }) => ({
+    projectId: project.id,
+    workspace: id,
+    sessionId,
+  }));
+  const holds = held.map(({ sessionId, pid }) => ({
+    launch: randomUUID(),
+    sessionId,
+    pid,
+    host: 0,
+    before: null,
+    after: null,
+    lost: Date.now(),
+    timer: 0,
+  }));
+  await writeFile(join(home, "sessions.json"), JSON.stringify({ version: 2, last, holds }));
 }
 
 async function forceStop(child: ChildProcess): Promise<void> {
@@ -684,6 +707,9 @@ export async function launchApp(options: LaunchOptions): Promise<AppSession> {
   return {
     get page() {
       return page;
+    },
+    get pid() {
+      return running.child?.pid;
     },
     home,
     repo,
