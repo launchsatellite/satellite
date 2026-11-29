@@ -46,7 +46,7 @@ Our own skills are named `satellite-<area>`, so they are easy to find. Write or 
 ## Commands
 
 ```sh
-npm ci                                           # install, also restores the pty helper and fetches Electron
+npm ci                                           # install, also fetches Electron
 npm run dev                                      # the app with hot reload
 npm run --silent verify -- <scenario> [step ...] # launch the real app in a scenario and print JSON
 npm run journeys -- [journey ...]                # the journeys against the built app, all of them or the ones named

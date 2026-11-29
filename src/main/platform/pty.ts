@@ -2,7 +2,12 @@ import { release } from "node:os";
 import { setTimeout as delay } from "node:timers/promises";
 import { spawn } from "node-pty";
 import type { WindowsPty } from "../../shared/bridge-contract.ts";
-import { endUnixTree, endWindowsTree, forceKillGraceMs } from "./process-tree.ts";
+import {
+  endUnixTree,
+  endWindowsTree,
+  forceKillGraceMs,
+  ptyConnectBoundMs,
+} from "./process-tree.ts";
 import type { ResolvedCommand } from "./tools.ts";
 
 export interface PtyProcess {
@@ -17,7 +22,6 @@ export interface PtyProcess {
 }
 
 const connectCheckMs = 50;
-const conptyBuild = 18309;
 
 export function windowsPty(
   platform: NodeJS.Platform = process.platform,
@@ -26,7 +30,7 @@ export function windowsPty(
   if (platform !== "win32") return null;
   const buildNumber = Number(version.split(".")[2]);
   if (!Number.isSafeInteger(buildNumber) || buildNumber <= 0) return null;
-  return { backend: buildNumber >= conptyBuild ? "conpty" : "winpty", buildNumber };
+  return { backend: "conpty", buildNumber };
 }
 
 export function windowsCommandLine(args: readonly string[]): string {
@@ -60,8 +64,9 @@ export function spawnPty(
   });
   let killing: Promise<void> | undefined;
   const endWindows = async () => {
-    while (!ended && pty.pid === 0) await delay(connectCheckMs);
-    if (!ended) await endWindowsTree(pty.pid);
+    const deadline = Date.now() + ptyConnectBoundMs;
+    while (!ended && pty.pid === 0 && Date.now() < deadline) await delay(connectCheckMs);
+    if (!ended && pty.pid !== 0) await endWindowsTree(pty.pid);
     await Promise.race([exited, delay(forceKillGraceMs)]);
     if (!ended) pty.kill();
   };

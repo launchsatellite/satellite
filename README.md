@@ -50,7 +50,7 @@ Ubuntu 24.04 and newer limit unprivileged user namespaces, which Chromium's sand
 
 ## Run from source
 
-With Node 24, the version in `.nvmrc`, install and start. `npm ci` also fetches Electron and readies the terminal's native module, which on Linux it compiles, so Linux also needs python3, make and a C++ compiler.
+With Node 24, the version in `.nvmrc`, install and start. `npm ci` also fetches Electron.
 
 ```sh
 npm ci

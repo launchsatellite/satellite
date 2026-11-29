@@ -10,7 +10,7 @@ import { spawnPty } from "../platform/pty.ts";
 import { launchableClaude } from "../tools/tool-check.ts";
 import type { HookListener } from "../sessions/hook-listener.ts";
 import type { LastSessions } from "../sessions/last-sessions.ts";
-import { treeKillBoundMs } from "../platform/process-tree.ts";
+import { ptyConnectBoundMs, treeKillBoundMs } from "../platform/process-tree.ts";
 import type { Needing } from "../inbox/notices.ts";
 import type { SessionEvent } from "../sessions/session-status.ts";
 import {
@@ -914,12 +914,12 @@ describe("createTerminalSessions", () => {
     const settingsFile = join(home, "sessions", `${launchId}.json`);
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], fakeNodeBuiltins: true });
     try {
-      ptys[0]?.kill.mockImplementation(() => delay(treeKillBoundMs));
+      ptys[0]?.kill.mockImplementation(() => delay(ptyConnectBoundMs + treeKillBoundMs));
       const quit = { closed: false };
       const closing = sessions.closeAll().then(() => {
         quit.closed = true;
       });
-      const endChainMs = treeKillBoundMs + exitGraceMs;
+      const endChainMs = ptyConnectBoundMs + treeKillBoundMs + exitGraceMs;
       await vi.advanceTimersByTimeAsync(endChainMs - 1);
       expect(quit.closed).toBe(false);
       await vi.advanceTimersByTimeAsync(1);
