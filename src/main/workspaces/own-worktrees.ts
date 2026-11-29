@@ -24,10 +24,18 @@ const checkedEntries = bridgeLimits.outsideWorktreesPerProject;
 const linkBytes = 8192n;
 const pointerLine = /^gitdir: ([^\r\n]+)\r?\n?$/;
 const recordLine = /^([^\r\n]+)\r?\n?$/;
-const utf8 = new TextDecoder("utf-8", { fatal: true });
+const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 function pathsOf(platform: NodeJS.Platform) {
   return platform === "win32" ? win32 : posix;
+}
+
+function plainPath(from: string, text: string, platform: NodeJS.Platform): string | undefined {
+  if (text.includes("\0")) return undefined;
+  const parts = text.split(platform === "win32" ? /[\\/]/ : "/");
+  const down = parts.findIndex((part) => part !== "..");
+  if (down !== -1 && parts.includes("..", down)) return undefined;
+  return pathsOf(platform).resolve(from, text);
 }
 
 export function recordName(
@@ -37,7 +45,8 @@ export function recordName(
   platform: NodeJS.Platform = process.platform,
 ): string | undefined {
   const paths = pathsOf(platform);
-  const named = paths.resolve(worktree, text);
+  const named = plainPath(worktree, text, platform);
+  if (named === undefined) return undefined;
   const name = paths.basename(named);
   if (!isSafeFileName(name, platform) || isShortName(name, platform)) return undefined;
   return aliases.some((alias) => samePath(alias, paths.dirname(named), platform))
@@ -51,8 +60,13 @@ export function namesLink(
   aliases: readonly string[],
   platform: NodeJS.Platform = process.platform,
 ): boolean {
-  const named = pathsOf(platform).resolve(record, text);
-  return aliases.some((alias) => samePath(alias, named, platform));
+  const named = plainPath(record, text, platform);
+  return named !== undefined && aliases.some((alias) => samePath(alias, named, platform));
+}
+
+export function spelledAs(listed: string, entry: string): boolean {
+  const path = listed.replaceAll("\\", "/").normalize("NFC");
+  return path.endsWith(`/${entry.slice(0, -1).normalize("NFC")}`);
 }
 
 async function lineIn(file: string, shape: RegExp, stopped: Stopped): Promise<string | undefined> {
@@ -91,13 +105,14 @@ async function provenEntries(
 ): Promise<ReadonlySet<string>> {
   const own = new Set<string>();
   const root = await realpath(folder);
-  const paths = new Set(
-    listed.worktrees
-      .filter((worktree) => !worktree.prunable)
-      .map((worktree) => comparablePath(worktree.path)),
+  const paths = Map.groupBy(
+    listed.worktrees.filter((worktree) => !worktree.prunable).map((worktree) => worktree.path),
+    (path) => comparablePath(path),
   );
   const candidates = nested
-    .filter((entry) => paths.has(comparablePath(join(root, entry))))
+    .filter((entry) =>
+      paths.get(comparablePath(join(root, entry)))?.some((path) => spelledAs(path, entry)),
+    )
     .slice(0, checkedEntries);
   if (candidates.length === 0 || stopped()) return own;
   const common = await commonFolderPath(root, signal);

@@ -15,9 +15,9 @@ import { promisify } from "node:util";
 import { describe, expect, it, vi } from "vitest";
 import { readChangeList } from "../changes/change-list.ts";
 import { changedCount, readStatus } from "./changed-files.ts";
-import { namesLink, ownWorktreeEntries, recordName } from "./own-worktrees.ts";
+import { namesLink, ownWorktreeEntries, recordName, spelledAs } from "./own-worktrees.ts";
 import { gitReadMs } from "./git-command.ts";
-import { rootsWithStuckReads } from "../changes/file-sides.ts";
+import { markStuck, rootsWithStuckReads } from "../changes/file-sides.ts";
 import { listWorktrees } from "./worktree-list.ts";
 
 vi.mock("../platform/user-environment.ts", () => ({
@@ -95,22 +95,43 @@ async function repository() {
 }
 
 describe("worktrees inside the folder", { timeout: 60_000 }, () => {
-  it("hides the repository's own worktrees, however their links are written", async () => {
-    const { repo, git, add, shown } = await repository();
+  it("hides the repository's own worktrees", async () => {
+    const { add, shown } = await repository();
     await add("plain");
+    expect(await shown()).toEqual({ rows: [], count: 0, status: ["plain/"], named: 2 });
+  });
+
+  it("hides a worktree whose links are relative", async (context) => {
+    const { repo, git, add, shown } = await repository();
     await git("config", "worktree.useRelativePaths", "true");
     await add("related");
-    expect(await shown()).toEqual({
-      rows: [],
-      count: 0,
-      status: ["plain/", "related/"],
-      named: 3,
-    });
-    const links = await Promise.all(
-      ["plain", "related"].map((name) => readFile(join(repo, name, ".git"), "utf8")),
-    );
-    expect(links[0]).toContain(".git/worktrees/plain");
+    const link = await readFile(join(repo, "related", ".git"), "utf8");
+    if (!link.startsWith("gitdir: ../")) context.skip("this git writes no relative links");
+    expect(await shown()).toEqual({ rows: [], count: 0, status: ["related/"], named: 2 });
   });
+
+  it.skipIf(process.platform === "win32")(
+    "shows another repository whose link git reads differently from its text",
+    async () => {
+      const { base, repo, add, shown } = await repository();
+      const other = await repository();
+      await other.git("worktree", "add", "-q", "-b", "a", join(other.base, "a"));
+      await add("a");
+      await rename(join(repo, "a"), join(base, "moved"));
+      await mkdir(join(repo, "a"));
+      await mkdir(join(other.repo, "deep", "dir"), { recursive: true });
+      await symlink(join(other.repo, "deep", "dir"), join(repo, "a", "x"));
+      const links = [
+        "x/../../.git/worktrees/a",
+        `${repo}/a/x/../../.git/worktrees/a`,
+        `${other.repo}/.git/worktrees/a\0/../../../../../../..${repo}/.git/worktrees/a`,
+      ];
+      for (const link of links) {
+        await writeFile(join(repo, "a", ".git"), `gitdir: ${link}\n`);
+        expect(await shown(), JSON.stringify(link)).toMatchObject({ rows: ["a"], count: 1 });
+      }
+    },
+  );
 
   it("shows another repository in the place of a worktree git still lists", async () => {
     const { base, repo, add, shown, env } = await repository();
@@ -250,6 +271,14 @@ describe("worktrees inside the folder", { timeout: 60_000 }, () => {
 });
 
 describe("the text of a link", () => {
+  it("matches a listed path only in its own spelling below the root", () => {
+    expect(spelledAs("/repo/trees/fix", "trees/fix/")).toBe(true);
+    expect(spelledAs("C:\\repo\\trees\\fix", "trees/fix/")).toBe(true);
+    expect(spelledAs("/repo/cafe\u0301", "caf\u00e9/")).toBe(true);
+    expect(spelledAs("/repo/trees/fix", "trees/FIX/")).toBe(false);
+    expect(spelledAs("/repo/trees/fix", "Trees/fix/")).toBe(false);
+  });
+
   const here = "C:\\work\\repo\\trees\\a";
   const records = ["C:\\work\\repo\\.git\\worktrees"];
 
@@ -263,6 +292,10 @@ describe("the text of a link", () => {
     expect(named("C:/work/repo/.git/worktrees/a:b")).toBeUndefined();
     expect(named("C:/work/repo/.git/worktrees/LONGNA~1")).toBeUndefined();
     expect(named("C:/work/repo/.git/worktrees")).toBeUndefined();
+    expect(named("x/../../../.git/worktrees/a")).toBeUndefined();
+    expect(named("x\\..\\..\\..\\.git\\worktrees\\a")).toBeUndefined();
+    expect(named("../../.git/worktrees/b/../a")).toBeUndefined();
+    expect(named("../../.git/worktrees/a\0")).toBeUndefined();
     const share = ["\\\\host\\share\\.git\\worktrees"];
     expect(recordName(here, "//host/share/.git/worktrees/a", share, "win32")).toBe("a");
     expect(recordName(here, "//other/share/.git/worktrees/a", share, "win32")).toBeUndefined();
@@ -277,7 +310,21 @@ describe("the text of a link", () => {
     const links = [`${here}\\.git`];
     expect(namesLink(record, "c:/work/repo/trees/a/.git", links, "win32")).toBe(true);
     expect(namesLink(record, "../../../trees/a/.git", links, "win32")).toBe(true);
+    expect(namesLink(record, "x/../../../../trees/a/.git", links, "win32")).toBe(false);
     expect(namesLink(record, "//host/share/trees/a/.git", links, "win32")).toBe(false);
     expect(namesLink(record, "\\\\.\\C:\\work\\repo\\trees\\a\\.git", links, "win32")).toBe(false);
   });
+});
+
+it("keeps a folder stuck until every read there answers", async () => {
+  const first = Promise.withResolvers<undefined>();
+  const second = Promise.withResolvers<undefined>();
+  markStuck("/stuck", first.promise);
+  markStuck("/stuck", second.promise);
+  first.resolve(undefined);
+  await first.promise;
+  expect(rootsWithStuckReads.has("/stuck")).toBe(true);
+  second.resolve(undefined);
+  await second.promise;
+  expect(rootsWithStuckReads.has("/stuck")).toBe(false);
 });
