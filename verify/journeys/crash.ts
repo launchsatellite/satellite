@@ -17,6 +17,7 @@ import {
 const unexpected = "Claude Code stopped unexpectedly. The workspace and its changes are safe.";
 const launchIsPastMs = 2500;
 const survivorTimeoutMs = 45_000;
+const stubbornMs = 60_000;
 
 async function select(session: AppSession, name: string): Promise<void> {
   await session.page.getByTestId(`workspace-repo-${name}`).click();
@@ -97,22 +98,22 @@ async function closeTab(session: AppSession): Promise<void> {
 
 async function run(session: AppSession): Promise<void> {
   const { page } = session;
-  const stubborn = await startPrompted(session, "alpha", 1);
+  const plain = await startPrompted(session, "beta", 1);
+  const stubborn = await startPrompted(session, "alpha", 2);
+  const stubbornAt = performance.now();
   await page.keyboard.type("stubborn");
   await shows(session, "stays", "once told to be stubborn");
-  const plain = await startPrompted(session, "beta", 2);
-  const launched = Date.now();
   await waitUntil(
-    () => Date.now() - launched > launchIsPastMs,
+    () => performance.now() - stubbornAt > launchIsPastMs,
     launchIsPastMs * 2,
     "the launches were never in the past",
   );
   const child = (await session.standInEvents()).find((event) => event.type === "child");
   assert.ok(child?.type === "child", "the stubborn stand-in logged no child");
   const host = await endTerminalProcess(session, [stubborn, plain]);
-  await shows(session, unexpected, "in beta after the crash");
-  await select(session, "alpha");
   await shows(session, unexpected, "in alpha after the crash");
+  await select(session, "beta");
+  await shows(session, unexpected, "in beta after the crash");
   await visible(session, "app-window", "after the crash");
   await waitUntil(
     () => [stubborn, plain, child.pid].every(processGone),
@@ -120,9 +121,13 @@ async function run(session: AppSession): Promise<void> {
     () =>
       `after the crash these were still there, ${[stubborn, plain, child.pid].filter((pid) => !processGone(pid)).join(", ")}`,
   );
+  assert.ok(
+    performance.now() - stubbornAt < stubbornMs,
+    "the stubborn stand-in had time to end by itself",
+  );
   await closeTab(session);
   const first = await resume(session, 3);
-  await select(session, "beta");
+  await select(session, "alpha");
   await closeTab(session);
   const second = await resume(session, 4);
   assert.notEqual(await hostOf(session, [first, second]), host, "the ended process came back");
