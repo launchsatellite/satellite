@@ -4,6 +4,7 @@ import { createOutputFlow, type OutputFlow } from "../terminal/output-flow.ts";
 import { type ProcessEntry, windowsProgram } from "./process-table.ts";
 import { ptyConnectBoundMs } from "./process-tree.ts";
 import type { PtyProcess, spawnPty } from "./pty.ts";
+import { isGone } from "./session-process.ts";
 import { terminalRequest, type TerminalNews, type TerminalStart } from "./terminal-messages.ts";
 
 interface Hosted {
@@ -19,11 +20,21 @@ interface HostOptions {
   post: (news: TerminalNews) => void;
   spawn: typeof spawnPty;
   readTable: () => Promise<ProcessEntry[]>;
+  gone?: (pid: number) => boolean;
   platform?: NodeJS.Platform;
   connectBoundMs?: number;
 }
 
 const pidCheckMs = 50;
+const startedNothing = [
+  /^Failed to load native module: conpty\.node, /,
+  /^File not found: /,
+  /^Cannot launch conpty$/,
+  /^forkpty\(3\) failed\.$/,
+  /^(?:posix_openpt|grantpt|unlockpt|open slave pty|tcsetattr|posix_spawn) failed: /,
+  /^ioctl\((?:TIOCPTYGNAME|TIOCSWINSZ)\) failed: /,
+  /^posix_spawnattr_(?:setflags|setsigdefault|setsigmask) failed: /,
+];
 
 function attempt(act: () => void): void {
   try {
@@ -37,6 +48,7 @@ export function createTerminalHost({
   post,
   spawn,
   readTable,
+  gone = isGone,
   platform = process.platform,
   connectBoundMs = ptyConnectBoundMs,
 }: HostOptions): (message: unknown) => void {
@@ -77,7 +89,8 @@ export function createTerminalHost({
     terminals.delete(launch);
     output.finish();
     tellPid(hosted);
-    if (exitCode === undefined || !Number.isInteger(exitCode)) {
+    const reported = exitCode !== undefined && Number.isInteger(exitCode);
+    if (!reported || (platform !== "win32" && !gone(pty.pid))) {
       post({ kind: "unconfirmed", launch });
     } else if (platform !== "win32" || pty.pid !== 0) {
       post({ kind: "exit", launch, exitCode, signal: signal ?? null });
@@ -93,8 +106,10 @@ export function createTerminalHost({
     let pty: PtyProcess;
     try {
       pty = spawn(command, args, { cwd, cols, rows, env });
-    } catch {
-      post({ kind: "failed", launch });
+    } catch (error) {
+      const failed =
+        error instanceof Error && startedNothing.some((message) => message.test(error.message));
+      post({ kind: failed ? "failed" : "unconfirmed", launch });
       return;
     }
     const after = Date.now();

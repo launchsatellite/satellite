@@ -71,17 +71,19 @@ function setup(platform: NodeJS.Platform = "win32") {
       },
     };
   });
+  const gone = vi.fn<(pid: number) => boolean>(() => true);
   const receive = createTerminalHost({
     post: (news) => {
       posted.push(news);
     },
     spawn,
     readTable: read,
+    gone,
     platform,
     connectBoundMs: 5500,
   });
   const kinds = () => posted.map(({ kind }) => kind);
-  return { posted, ptys, read, spawn, receive, kinds };
+  return { posted, ptys, read, spawn, gone, receive, kinds };
 }
 
 describe("createTerminalHost", () => {
@@ -145,6 +147,28 @@ describe("createTerminalHost", () => {
     if (ptys[0] !== undefined) ptys[0].pid = 51;
     ptys[0]?.exit(undefined);
     expect(kinds()).toEqual(["started", "pid", "unconfirmed"]);
+  });
+
+  it("never takes an exit code as an end while something still runs under the id", () => {
+    const { receive, ptys, gone, kinds } = setup("linux");
+    gone.mockReturnValue(false);
+    receive(start);
+    if (ptys[0] !== undefined) ptys[0].pid = 51;
+    ptys[0]?.exit(0);
+    expect(gone).toHaveBeenCalledWith(51);
+    expect(kinds()).toEqual(["started", "pid", "unconfirmed"]);
+  });
+
+  it.each<[string, "failed" | "unconfirmed"]>([
+    ["File not found: C:\\Tools\\Claude.exe", "failed"],
+    ["TTY initialization failed: uv_tty_init returned EMFILE", "unconfirmed"],
+  ])("answers a start that threw %s", (message, answer) => {
+    const { receive, spawn, posted } = setup();
+    spawn.mockImplementationOnce(() => {
+      throw new Error(message);
+    });
+    receive(start);
+    expect(posted).toEqual([{ kind: answer, launch: first }]);
   });
 
   it("reports a start that failed with an error number without looking for a child", () => {

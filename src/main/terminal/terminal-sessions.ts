@@ -316,9 +316,13 @@ export function createTerminalSessions({
   const freeGone = () => {
     for (const session of running) {
       if (!session.waitedOut || session.pty === undefined || !isGone(session.pty.pid)) continue;
-      running.delete(session);
       settle(session);
-      if (session.hold !== undefined) void last.release(session.hold.launch);
+      if (session.hold === undefined) {
+        void exited(session, 1, undefined);
+        continue;
+      }
+      running.delete(session);
+      void last.release(session.hold.launch);
       void stopListenerOnceIdle();
     }
   };
@@ -467,7 +471,7 @@ export function createTerminalSessions({
     if (hold === undefined) return;
     session.hold = hold;
     void last.hold(hold);
-    void endSurvivor(session, hold);
+    if (hold.after !== null) void endSurvivor(session, hold);
   };
 
   const exited = async (session: Session, exitCode: number, signal: number | undefined) => {

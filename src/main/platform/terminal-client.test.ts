@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTerminals, type Terminal } from "./terminal-client.ts";
 import type { TerminalRequest } from "./terminal-messages.ts";
 
@@ -51,16 +51,38 @@ function heard(terminal: Terminal): string[] {
   return events;
 }
 
-const started = (launch: string) => ({ kind: "started", launch, pid: 51, before: 10, after: 11 });
+const now = 1_800_000_000_000;
+const started = (launch: string) => ({
+  kind: "started",
+  launch,
+  pid: 51,
+  before: now,
+  after: now,
+});
 
 describe("createTerminals", () => {
-  it("posts a start only once the process is ready, with a kill queued behind it", async () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("refuses a start that doesn't fit before it forks, without naming what was in it", () => {
+    const { terminals, children } = setup();
+    expect(() => terminals.start({ ...options, args: ["x".repeat(1024 * 1024 + 1)] })).toThrow(
+      /^That start doesn't fit its limits\.$/,
+    );
+    expect(children).toEqual([]);
+  });
+
+  it("posts a start only once the process is ready, and a kill behind it", async () => {
     const { terminals, children } = setup();
     const terminal = terminals.start(options);
     terminal.resize(100, 30);
-    const killed = terminal.kill();
     expect(children[0]?.posted).toEqual([]);
     children[0]?.tell({ kind: "ready" });
+    const killed = terminal.kill();
     expect(children[0]?.posted).toMatchObject([
       { kind: "start", launch: terminal.launch, cols: 100, rows: 30 },
       { kind: "kill", launch: terminal.launch },
@@ -68,6 +90,18 @@ describe("createTerminals", () => {
     expect(terminal.host).toBe(4001);
     children[0]?.tell({ kind: "killed", launch: terminal.launch });
     await killed;
+  });
+
+  it("never posts a start that was killed before the process was ready", async () => {
+    const { terminals, children } = setup();
+    const terminal = terminals.start(options);
+    const events = heard(terminal);
+    await terminal.kill();
+    expect(await terminal.started).toBe(false);
+    children[0]?.tell({ kind: "ready" });
+    children[0]?.exit();
+    expect(children[0]?.posted).toEqual([]);
+    expect(events).toEqual([]);
   });
 
   it("fails a start and loses nothing when the process ends before it is ready", async () => {
@@ -105,15 +139,43 @@ describe("createTerminals", () => {
     const { launch } = terminal;
     children[0]?.tell({ kind: "ready" });
     children[0]?.tell(started(launch));
-    children[0]?.tell({ kind: "pid", launch, pid: 52, after: 20 });
     expect(await terminal.started).toBe(true);
-    expect([terminal.pid, terminal.before, terminal.after]).toEqual([52, 10, 20]);
+    expect(terminal.before).not.toBeNull();
     children[0]?.tell({ kind: "exit", launch, signal: null });
     children[0]?.tell({ kind: "data", launch, data: "hi", more: 1 });
     children[0]?.tell({ kind: "data", launch, data: "hi" });
     children[0]?.tell({ kind: "unconfirmed", launch });
     children[0]?.tell({ kind: "exit", launch, exitCode: 0, signal: null });
     expect(events).toEqual(["data hi", "lost"]);
+    expect([terminal.pid, terminal.before, terminal.after]).toEqual([51, null, null]);
+  });
+
+  it("takes an id once, only after the start was answered, and a start's answer once", () => {
+    const { terminals, children } = setup();
+    const terminal = terminals.start(options);
+    const { launch } = terminal;
+    const known = () => [terminal.pid, terminal.before, terminal.after];
+    children[0]?.tell({ kind: "ready" });
+    children[0]?.tell({ kind: "pid", launch, pid: 50, after: now });
+    expect(known()).toEqual([0, null, null]);
+    children[0]?.tell({ ...started(launch), pid: 0 });
+    vi.setSystemTime(now + 5);
+    children[0]?.tell({ kind: "pid", launch, pid: 51, after: now + 5 });
+    children[0]?.tell({ kind: "pid", launch, pid: 52, after: now + 4 });
+    children[0]?.tell({ ...started(launch), pid: 53 });
+    expect(known()).toEqual([51, now, now + 5]);
+  });
+
+  it.each([
+    ["a launch before its start was posted", now - 1, now],
+    ["an end after its message arrived", now, now + 1],
+    ["an end before its launch", now, now - 1],
+  ])("keeps no times for %s", (_, before, after) => {
+    const { terminals, children } = setup();
+    const terminal = terminals.start(options);
+    children[0]?.tell({ kind: "ready" });
+    children[0]?.tell({ ...started(terminal.launch), before, after });
+    expect([terminal.pid, terminal.before, terminal.after]).toEqual([51, null, null]);
   });
 
   it("reports a failure after the start was answered as an exit, and nothing once ended", () => {

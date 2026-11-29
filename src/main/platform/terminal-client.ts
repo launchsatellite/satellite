@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
   terminalNews,
+  terminalRequest,
   type TerminalNews,
   type TerminalRequest,
   type TerminalStart,
@@ -59,6 +60,7 @@ function createEntry(host: Host, request: TerminalStart): Entry {
   let after: number | null = null;
   let killing = false;
   let posted = false;
+  let postedAt = 0;
   let answered = false;
   let over = false;
   let data: (data: string) => void = () => undefined;
@@ -78,15 +80,20 @@ function createEntry(host: Host, request: TerminalStart): Entry {
     else started.resolve(false);
   };
   const lose = () => {
-    if (over || !posted) killed.resolve(undefined);
-    if (over) return;
-    if (!posted) {
+    if (over) {
+      killed.resolve(undefined);
+    } else if (posted) {
+      finish();
+      lost();
+      started.resolve(true);
+    } else {
       fail();
-      return;
     }
-    finish();
-    lost();
-    started.resolve(true);
+  };
+  const keepTimes = (from: number, to: number) => {
+    const fit = postedAt <= from && from <= to && to <= Date.now();
+    before = fit ? from : null;
+    after = fit ? to : null;
   };
 
   return {
@@ -116,6 +123,7 @@ function createEntry(host: Host, request: TerminalStart): Entry {
         post({ kind: "ack", launch, chars });
       },
       kill() {
+        if (!posted && !over) fail();
         if (over && !killing) return Promise.resolve();
         if (!killing) post({ kind: "kill", launch });
         killing = true;
@@ -132,9 +140,9 @@ function createEntry(host: Host, request: TerminalStart): Entry {
       },
     },
     send() {
-      host.child.post(request);
       posted = true;
-      if (killing) post({ kind: "kill", launch });
+      postedAt = Date.now();
+      host.child.post(request);
     },
     hear(news) {
       if (news.kind === "killed") {
@@ -144,11 +152,15 @@ function createEntry(host: Host, request: TerminalStart): Entry {
       } else if (over) {
         return;
       } else if (news.kind === "started") {
-        ({ pid, before, after } = news);
+        if (answered) return;
+        pid = news.pid;
+        keepTimes(news.before, news.after);
         answered = true;
         started.resolve(true);
       } else if (news.kind === "pid") {
-        ({ pid, after } = news);
+        if (!answered || pid !== 0) return;
+        pid = news.pid;
+        if (before !== null) keepTimes(before, news.after);
       } else if (news.kind === "data") {
         data(news.data);
       } else if (news.kind === "exit") {
@@ -157,6 +169,8 @@ function createEntry(host: Host, request: TerminalStart): Entry {
       } else if (news.kind === "failed") {
         fail();
       } else {
+        before = null;
+        after = null;
         lose();
       }
     },
@@ -199,16 +213,15 @@ export function createTerminals(fork: () => TerminalChild): Terminals {
 
   return {
     start(options) {
-      const host = (current ??= connect());
-      const { command, env, args } = options;
-      const entry = createEntry(host, {
+      const { data: request } = terminalRequest.safeParse({
         ...options,
         kind: "start",
         launch: randomUUID(),
-        command: { file: command.file, args: [...command.args] },
-        args: [...args],
-        env: { ...env },
+        env: { ...options.env },
       });
+      if (request?.kind !== "start") throw new Error("That start doesn't fit its limits.");
+      const host = (current ??= connect());
+      const entry = createEntry(host, request);
       host.terminals.set(entry.terminal.launch, entry);
       if (host.ready) entry.send();
       return entry.terminal;
