@@ -12,6 +12,7 @@ interface Row {
   state: string;
   text: string;
   current: boolean;
+  unopened: boolean;
 }
 
 const waitMs = 15_000;
@@ -56,6 +57,7 @@ async function rows(page: Page): Promise<Row[]> {
         state: row.dataset["state"] ?? "",
         text: row.innerText,
         current: row.getAttribute("aria-selected") === "true",
+        unopened: row.dataset["unopened"] === "true",
       }),
     ),
   );
@@ -117,6 +119,14 @@ async function modifiedShows(session: AppSession, text: string, when: string): P
   );
 }
 
+async function dotIs(session: AppSession, path: string, shown: boolean, when: string) {
+  await waitUntil(
+    async () => (await rowOf(session, path, when)).unopened === shown,
+    waitMs,
+    `${path} ${shown ? "had no dot" : "kept its dot"} ${when}`,
+  );
+}
+
 async function listsBranch(session: AppSession): Promise<void> {
   const { page } = session;
   await page.getByTestId("workspace-repo-alpha").click();
@@ -149,9 +159,11 @@ async function listsBranch(session: AppSession): Promise<void> {
 
 async function showsDiffReadOnly(session: AppSession): Promise<void> {
   const { page } = session;
+  await dotIs(session, "src/app.ts", true, "before it was opened");
   await select(session, "src/app.ts");
   await page.locator('[data-testid="diff"] .editor.original').waitFor({ timeout: waitMs });
   await modifiedShows(session, "greeting", "for src/app.ts");
+  await dotIs(session, "src/app.ts", false, "once its diff was drawn");
   const before = await sideText(page, "modified");
   await page
     .locator('[data-testid="diff"] .editor.modified .lines-content > .view-lines')
@@ -203,10 +215,12 @@ async function reviewsByKeyboard(session: AppSession): Promise<void> {
   await page.keyboard.press("p");
   await announces(session, "Change 5 of 6", "after p");
   await modifiedShows(session, "step71 = 710;", "at the fifth change");
+  await page.getByTestId("changes-reached").waitFor();
   await page
     .locator('[data-testid="diff"] .editor.modified .view-line')
     .filter({ hasText: "step71 = 710;" })
     .click();
+  await page.getByTestId("changes-reached").waitFor({ state: "detached" });
   await page.keyboard.press("k");
   await selected(session, "src/app.ts", "after k in the diff");
   await page.waitForFunction(() => document.activeElement?.closest("[data-testid='diff']"));
@@ -226,6 +240,22 @@ async function listsUncommitted(session: AppSession): Promise<void> {
   );
 }
 
+async function dotsFollowWhatWasOpened(session: AppSession, folder: string): Promise<void> {
+  const { page } = session;
+  const path = "README.md";
+  await dotIs(session, path, false, "with its diff in front");
+  await page.getByTestId("session-tab-start").click();
+  await page.getByTestId("start-claude").waitFor();
+  await dotIs(session, path, false, "once it was opened");
+  await appendFile(join(folder, path), "A third line.\n");
+  await dotIs(session, path, true, "after it changed behind the session");
+  await page.getByTestId("diff-tab").click();
+  await modifiedShows(session, "A third line.", "back in front");
+  await dotIs(session, path, false, "after its diff came back to the front");
+  assert.equal(await page.getByTestId("diff-tab").count(), 1, "a file opened a second diff tab");
+  await page.getByTestId("session-tab-start").click();
+}
+
 async function followsTheDisk(session: AppSession, folder: string): Promise<void> {
   const { page } = session;
   await writeFile(join(folder, "live.txt"), "written while you watch\n");
@@ -241,6 +271,7 @@ async function followsTheDisk(session: AppSession, folder: string): Promise<void
     "README.md never counted +3 after the append",
   );
   await modifiedShows(session, "Another line.", "after the append");
+  await dotsFollowWhatWasOpened(session, folder);
 }
 
 async function refreshesWhenATurnEnds(session: AppSession, folder: string): Promise<void> {
