@@ -85,6 +85,7 @@ async function exists(path: string): Promise<boolean> {
 
 describe("createTerminalSessions", () => {
   let ptys: {
+    pid: number;
     write: ReturnType<typeof vi.fn>;
     kill: ReturnType<typeof vi.fn<() => Promise<void>>>;
     exit: (exitCode: number, signal?: number) => void;
@@ -125,6 +126,7 @@ describe("createTerminalSessions", () => {
       const spies = { write: vi.fn(), kill: vi.fn(() => Promise.resolve()) };
       const fake: (typeof ptys)[number] = {
         ...spies,
+        pid: 4101 + ptys.length,
         exit: (exitCode: number) => {
           expect(exitCode).toBeTypeOf("number");
         },
@@ -132,7 +134,9 @@ describe("createTerminalSessions", () => {
       };
       ptys.push(fake);
       return {
-        pid: 4100 + ptys.length,
+        get pid() {
+          return fake.pid;
+        },
         resize: vi.fn(),
         pause: vi.fn(),
         resume: vi.fn(),
@@ -327,6 +331,26 @@ describe("createTerminalSessions", () => {
       });
     });
     expect(last.forget).not.toHaveBeenCalled();
+  });
+
+  it("keeps the record of a resumed session that never started", async () => {
+    const last = fakeLast(recorded);
+    const { handlers } = create({ listener: fakeListener(), last });
+    const { mine, sent } = owners();
+    const logged = vi.spyOn(console, "error").mockReturnValue(undefined);
+    await handlers["terminal.start"]({ id: terminalId(1), ...size, resume: true }, mine);
+    if (ptys[0] !== undefined) ptys[0].pid = 0;
+    ptys[0]?.exit(-1);
+    await vi.waitFor(() => {
+      expect(sent).toHaveBeenCalledWith(expect.anything(), "terminal.exit", {
+        id: terminalId(1),
+        exitCode: -1,
+        ending: "unexpected",
+      });
+    });
+    expect(last.forget).not.toHaveBeenCalled();
+    expect(logged).toHaveBeenCalledWith("Claude Code could not start", -1);
+    logged.mockRestore();
   });
 
   it("tells its page when a hook changes the status", async () => {

@@ -1,5 +1,6 @@
 import type { WorkspaceRef } from "../../shared/bridge-contract.ts";
 import { type ProcessEntry, startsMatch, subtreeOf } from "../platform/process-table.ts";
+import { ptyConnectBoundMs } from "../platform/process-tree.ts";
 
 export interface SessionRoot {
   readonly session: string;
@@ -50,7 +51,7 @@ function positionsUnder(
   const rootEntry = entries.find((entry) => entry.pid === root.pid);
   if (
     rootEntry?.started == null ||
-    rootEntry.started > root.spawnedAt + rootSlackMs ||
+    rootEntry.started > root.spawnedAt + ptyConnectBoundMs + rootSlackMs ||
     rootEntry.started < root.spawnedAt - rootSlackMs - wholeSecondMs
   ) {
     return [];

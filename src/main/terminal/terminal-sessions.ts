@@ -126,7 +126,8 @@ function answered(act: () => void): Promise<Record<string, never>> {
 function endingOf(session: Session, exitCode: number, signal: number | undefined): SessionEnding {
   const failed = exitCode !== 0 || signal !== undefined;
   if (!failed || session.endedBySatellite) return "ended";
-  return session.resumed && session.hooks !== undefined && !session.hooked
+  const started = session.pty?.pid !== 0;
+  return started && session.resumed && session.hooks !== undefined && !session.hooked
     ? "resume-failed"
     : "unexpected";
 }
@@ -395,6 +396,7 @@ export function createTerminalSessions({
     session.statusTimer = undefined;
     showStatus(session);
     await release(session);
+    if (session.pty?.pid === 0) console.error("Claude Code could not start", exitCode);
     const ending = endingOf(session, exitCode, signal);
     if (ending === "resume-failed" && session.sessionId !== undefined) {
       await last.forget(session.workspace, session.sessionId);
