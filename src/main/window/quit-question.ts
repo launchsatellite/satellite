@@ -56,7 +56,8 @@ export function quitQuestion({ midTask, unseen, lost, processes }: QuitFacts): M
   return {
     type: "warning",
     message: sentences.join(" "),
-    detail: `Each workspace picks up the conversation last prompted there when you next open it${lost > 0 ? ", once Satellite knows its last session ended" : ""}.`,
+    detail:
+      "Each workspace picks up the conversation last prompted there when you next open it, once Satellite knows its last session ended.",
     buttons: ["Quit Satellite", "Cancel"],
     defaultId: 1,
     cancelId: 1,
