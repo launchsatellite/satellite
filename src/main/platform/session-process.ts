@@ -5,6 +5,7 @@ import { endSubtree } from "./process-tree.ts";
 export interface Hold {
   readonly launch: string;
   readonly sessionId: string;
+  readonly folder: string;
   readonly pid: number;
   readonly host: number;
   readonly before: number | null;
@@ -16,7 +17,7 @@ export interface Hold {
 interface Checks {
   gone: (pid: number) => boolean;
   read: () => Promise<ProcessEntry[]>;
-  end: (target: ProcessEntry) => Promise<void>;
+  end: (target: ProcessEntry, allowed: () => boolean) => Promise<void>;
   now: () => number;
   steady: () => number;
   platform: NodeJS.Platform;
@@ -60,7 +61,7 @@ export async function endHeld(hold: Hold, checks: Partial<Checks> = {}): Promise
   const used: Checks = {
     gone: isGone,
     read: readProcessTable,
-    end: endSubtree,
+    end: (target, allowed) => endSubtree(target, undefined, undefined, allowed),
     now: Date.now,
     steady: steadyMs,
     platform: process.platform,
@@ -69,7 +70,7 @@ export async function endHeld(hold: Hold, checks: Partial<Checks> = {}): Promise
   if (used.gone(hold.pid)) return true;
   const entry = (await used.read()).find(({ pid }) => pid === hold.pid);
   if (entry !== undefined && isLaunched(hold, entry, used.platform) && clockHolds(hold, used)) {
-    await used.end(entry).catch(() => undefined);
+    await used.end(entry, () => clockHolds(hold, used)).catch(() => undefined);
   }
   return used.gone(hold.pid);
 }

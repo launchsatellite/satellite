@@ -57,7 +57,7 @@ function copier(inFront = () => true) {
   };
   const sessions = {
     countInside: () => 0,
-    lostInside: () => false,
+    lostInside: () => Promise.resolve(false),
     stopInside: () => Promise.resolve(true),
   };
   const { handlers } = workspaceHandlers({

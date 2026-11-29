@@ -7,6 +7,7 @@ const launched = 1_000_000;
 const hold: Hold = {
   launch: "0b9d6c1e-2f3a-4b5c-8d7e-9f0a1b2c3d4e",
   sessionId: "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+  folder: "/work",
   pid: 4101,
   host: 4000,
   before: launched,
@@ -62,6 +63,24 @@ describe("endHeld", () => {
     const { end, checks } = setup();
     expect(await endHeld(hold, checks)).toBe(true);
     expect(end).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets the stop ask again whether its time is still right", async () => {
+    const { checks } = setup();
+    let passed = 1000;
+    const allowed: boolean[] = [];
+    await endHeld(hold, {
+      ...checks,
+      now: () => hold.lost + passed,
+      steady: () => hold.timer + passed,
+      end: (_, mayStop) => {
+        allowed.push(mayStop());
+        passed = 31_000;
+        allowed.push(mayStop());
+        return Promise.resolve();
+      },
+    });
+    expect(allowed).toEqual([true, false]);
   });
 
   it("asks for the lost terminal process as the parent on Windows", async () => {

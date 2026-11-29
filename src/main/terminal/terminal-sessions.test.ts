@@ -996,6 +996,7 @@ describe("createTerminalSessions", () => {
       const endChainMs = ptyConnectBoundMs + treeKillBoundMs + exitGraceMs;
       await vi.advanceTimersByTimeAsync(endChainMs - 1);
       expect(quit.closed).toBe(false);
+      expect(listener.close).not.toHaveBeenCalled();
       await vi.advanceTimersByTimeAsync(1);
       await closing;
       expect(quit.closed).toBe(true);
@@ -1218,6 +1219,7 @@ describe("createTerminalSessions", () => {
       const saved = {
         launch: terminalId(50),
         sessionId: recorded,
+        folder: folders.get("main") ?? "",
         pid: 5001,
         host: 1,
         before: 1,
@@ -1237,6 +1239,29 @@ describe("createTerminalSessions", () => {
         handlers["terminal.start"]({ id: terminalId(1), ...size, resume: true }, mine),
       ).rejects.toMatchObject({ code: "refused" });
       expect(last.release.mock.calls).toEqual([[saved.launch], [saved.launch]]);
+    });
+
+    it("blocks archive with a saved hold in that folder until its process is gone", async () => {
+      const last = fakeLast();
+      const folder = folders.get("main") ?? "";
+      const saved = {
+        launch: terminalId(50),
+        sessionId: recorded,
+        folder: join(folder, "inner"),
+        pid: 5001,
+        host: 1,
+        before: 1,
+        after: 1,
+        lost: 1,
+        timer: 1,
+      };
+      last.held.mockResolvedValue([saved]);
+      const { sessionsInside } = create({ last });
+      expect(await sessionsInside.lostInside(folder)).toBe(true);
+      expect(await sessionsInside.lostInside(folders.get(otherWorkspace) ?? "")).toBe(false);
+      vi.mocked(isGone).mockReturnValue(true);
+      expect(await sessionsInside.lostInside(folder)).toBe(false);
+      expect(last.release).toHaveBeenCalledWith(saved.launch);
     });
 
     it("tries to end the survivor twice, 1 and 10 seconds after the loss", async () => {
@@ -1270,14 +1295,14 @@ describe("createTerminalSessions", () => {
         await sessions.handlers["terminal.start"]({ id: terminalId(index), ...size }, mine);
       }
       ptys[0]?.lose();
-      expect(sessions.sessionsInside.lostInside(folder)).toBe(true);
+      expect(await sessions.sessionsInside.lostInside(folder)).toBe(true);
       const next = { id: terminalId(17), ...size };
       await expect(sessions.handlers["terminal.start"](next, mine)).rejects.toMatchObject({
         code: "limit",
       });
       vi.mocked(isGone).mockReturnValue(true);
       await sessions.handlers["terminal.start"](next, mine);
-      expect(sessions.sessionsInside.lostInside(folder)).toBe(false);
+      expect(await sessions.sessionsInside.lostInside(folder)).toBe(false);
     });
 
     it("tells archive when a session is lost while it is being stopped", async () => {
@@ -1352,7 +1377,7 @@ describe("createTerminalSessions", () => {
       vi.useRealTimers();
     }
     vi.mocked(isGone).mockReturnValue(true);
-    expect(sessions.sessionsInside.lostInside(folder)).toBe(false);
+    expect(await sessions.sessionsInside.lostInside(folder)).toBe(false);
     ptys[0]?.exit(0);
     const exits = () => sent.mock.calls.filter(([, event]) => event === "terminal.exit");
     await vi.waitFor(() => {

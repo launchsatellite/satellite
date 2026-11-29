@@ -12,6 +12,7 @@ const second = "3e4f5a6b-7c8d-4e9f-8a1b-2c3d4e5f6a7b";
 const hold: Hold = {
   launch: "4f5a6b7c-8d9e-4f0a-9b2c-3d4e5f6a7b8c",
   sessionId: first,
+  folder: "/work",
   pid: process.pid,
   host: 4000,
   before: 1,

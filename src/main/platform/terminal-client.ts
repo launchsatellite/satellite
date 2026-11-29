@@ -210,7 +210,7 @@ export function createTerminals(fork: () => TerminalChild): Terminals {
         host.terminals.get(news.launch)?.hear(news);
         return;
       }
-      if (host.ready) return;
+      if (host.ready || child.pid === 0) return;
       host.ready = true;
       host.pid = child.pid;
       for (const entry of host.terminals.values()) entry.send();
@@ -233,7 +233,7 @@ export function createTerminals(fork: () => TerminalChild): Terminals {
       const host = (current ??= connect());
       const entry = createEntry(host, request);
       host.terminals.set(entry.terminal.launch, entry);
-      if (host.ready) entry.send();
+      if (host.ready && host.child.pid !== 0) entry.send();
       return entry.terminal;
     },
     end() {

@@ -386,18 +386,22 @@ async function seedWorkspaces(
   await writeFile(join(home, "projects.json"), JSON.stringify({ version: 2, projects: [project] }));
   if (scenario.held === undefined) return;
   const held = scenario.held.map(({ workspace, knownId }) => {
-    const id = workspaces.find(({ name }) => name === workspace)?.id;
-    if (id === undefined) throw new Error(`the scenario holds ${workspace}, which it never makes`);
-    return { id, sessionId: randomUUID(), pid: knownId ? process.pid : 0 };
+    const found = workspaces.find(({ name }) => name === workspace);
+    if (found === undefined) {
+      throw new Error(`the scenario holds ${workspace}, which it never makes`);
+    }
+    const { id, path: folder } = found;
+    return { id, folder, sessionId: randomUUID(), pid: knownId ? process.pid : 0 };
   });
   const last = held.map(({ id, sessionId }) => ({
     projectId: project.id,
     workspace: id,
     sessionId,
   }));
-  const holds = held.map(({ sessionId, pid }) => ({
+  const holds = held.map(({ sessionId, folder, pid }) => ({
     launch: randomUUID(),
     sessionId,
+    folder,
     pid,
     host: 0,
     before: null,
