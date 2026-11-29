@@ -38,9 +38,8 @@ export async function readStatus(
 }
 
 type StatusRead = Awaited<ReturnType<typeof readStatus>>;
-type PacedStatus = (NonNullable<StatusRead> & { startedAt: number | null }) | undefined;
 interface PacedRead {
-  answer: PacedStatus;
+  answer: StatusRead;
   at: number;
   cost: number;
 }
@@ -56,7 +55,7 @@ function remember(folder: string, read: PacedRead): void {
   if (paced.size > pacedLimit && oldest !== undefined) paced.delete(oldest);
 }
 
-export async function pacedStatus(folder: string): Promise<PacedStatus> {
+export async function pacedStatus(folder: string): Promise<StatusRead> {
   const last = paced.get(folder);
   if (last !== undefined && performance.now() - last.at < Math.max(2000, 4 * last.cost)) {
     return last.answer;
@@ -66,13 +65,12 @@ export async function pacedStatus(folder: string): Promise<PacedStatus> {
   const now = performance.now();
   const ran = { at: now, cost: now - started };
   if (run === "time" || run === "stuck") {
-    const kept = last?.answer === undefined ? undefined : { ...last.answer, startedAt: null };
-    remember(folder, { answer: kept, ...ran });
-    return kept;
+    remember(folder, { answer: last?.answer, ...ran });
+    return last?.answer;
   }
   const answer =
     typeof run === "object" && run.exitCode === 0
-      ? { entries: parseStatus(run.stdout), raw: run.stdout, startedAt: started }
+      ? { entries: parseStatus(run.stdout), raw: run.stdout }
       : undefined;
   remember(folder, { answer, ...ran });
   return answer;

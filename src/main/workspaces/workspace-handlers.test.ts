@@ -198,7 +198,6 @@ describe("workspaceHandlers", { timeout: 30_000 }, () => {
       ahead: null,
       behind: null,
       changed: null,
-      changedAt: null,
       outside: false,
       inside: null,
     });

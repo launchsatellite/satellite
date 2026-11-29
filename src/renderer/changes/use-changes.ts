@@ -34,12 +34,6 @@ export function isVisible(): boolean {
   return document.visibilityState === "visible";
 }
 
-export function sinceFirstRead(shown: ChangesList | undefined, next: ChangesList): ChangesList {
-  if (shown?.head !== next.head) return next;
-  const same = JSON.stringify(shown.changes) === JSON.stringify(next.changes);
-  return same ? { ...next, readAt: shown.readAt } : next;
-}
-
 function answered(
   current: ListedPlace | undefined,
   result: BridgeResult<ChangesList>,
@@ -54,7 +48,7 @@ function answered(
   ) {
     return { list: shown, error: unavailableSentence(changes.reason, shown.base) };
   }
-  return { list: sinceFirstRead(shown, result.value), error: null };
+  return { list: result.value, error: null };
 }
 
 function withAnswer(
@@ -197,7 +191,7 @@ export function useChanges(
         }
         return {
           files: result.ok && result.value.changes.kind === "files",
-          key: JSON.stringify(result.ok ? { ...result.value, readAt: 0 } : result),
+          key: JSON.stringify(result),
         };
       },
     });

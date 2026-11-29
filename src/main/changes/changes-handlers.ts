@@ -13,7 +13,7 @@ import type { ProjectStore } from "../projects/project-list.ts";
 import { sessionFolder } from "../sessions/session-folder.ts";
 import { countUnpushed, hasRemote, readTracking } from "../workspaces/branch-tracking.ts";
 import { currentBranch, headOid, mergeBase, resolveBase } from "./change-base.ts";
-import { readChangeList, type ChangeRecord } from "./change-list.ts";
+import { readChangeList, settledHead, type ChangeRecord } from "./change-list.ts";
 import { readCommits } from "./commit-list.ts";
 import { conflictCheck, knownConflict, type ConflictCheck } from "./conflict-check.ts";
 import { asGitStores, readBlobSide, readWorktreeSide, type SideRead } from "./file-sides.ts";
@@ -50,8 +50,7 @@ interface PageReads {
   cache: Map<string, CachedList>;
 }
 type Unavailable = Extract<ChangesList["changes"], { kind: "unavailable" }>["reason"];
-type ListAnswer = Omit<ChangesList, "readAt">;
-type Header = Omit<ListAnswer, "changes">;
+type Header = Omit<ChangesList, "changes">;
 
 function conflictOf(found: ConflictCheck | null): ChangesList["conflict"] {
   if (found === null || found.kind === "none") return null;
@@ -267,17 +266,18 @@ export function createChanges({ home, store }: { home: string; store: ProjectSto
     view: ChangesView,
     signal: AbortSignal,
     read: ActiveRead,
-  ): Promise<{ answer: ListAnswer; cached?: CachedList; trial?: Trial }> => {
+  ): Promise<{ answer: ChangesList; cached?: CachedList; trial?: Trial }> => {
     const folder = await sessionFolder(home, store, ref, changesSentences);
     read.folder = folder;
     signal.throwIfAborted();
     const project = await store.project(ref.projectId);
     signal.throwIfAborted();
+    const head = await headOid(folder, signal);
+    signal.throwIfAborted();
     const remotes = runGit(project.path, ["remote"], gitReadMs, undefined, {
       gitVariables: storedObjects,
     });
-    const [head, branch, lookup] = await Promise.all([
-      headOid(folder, signal),
+    const [branch, lookup] = await Promise.all([
       currentBranch(folder, signal),
       resolveBase(project.path, folder, signal, remotes),
     ]);
@@ -285,13 +285,13 @@ export function createChanges({ home, store }: { home: string; store: ProjectSto
     const base = lookup.kind === "base" ? lookup.base : null;
     const header: Header = {
       branch: shortName(branch),
-      head: head ?? null,
+      settledHead: null,
       base: shortName(base?.name),
       ...(await tracking(project.path, branch ?? null, remotes, signal)),
       conflict: null,
       commits: null,
     };
-    const unavailable = (reason: Unavailable): { answer: ListAnswer } => ({
+    const unavailable = (reason: Unavailable): { answer: ChangesList } => ({
       answer: { ...header, changes: { kind: "unavailable", reason } },
     });
     if (head === undefined) return unavailable("failed");
@@ -319,6 +319,9 @@ export function createChanges({ home, store }: { home: string; store: ProjectSto
     signal.throwIfAborted();
     const list = await readChangeList(folder, compareWith, signal);
     if (list.kind === "unavailable") return unavailable(list.reason);
+    if (view === "branch" && typeof branch === "string" && header.ahead === 0) {
+      header.settledHead = await settledHead(folder, head, branch, signal);
+    }
     return {
       trial,
       answer: {
@@ -357,7 +360,7 @@ export function createChanges({ home, store }: { home: string; store: ProjectSto
           controller.signal.throwIfAborted();
           if (cached === undefined) page.cache.delete(key);
           else remember(page, key, cached);
-          return { listed: { ...listed, readAt: performance.now() }, trial };
+          return { listed, trial };
         })
           .then(({ listed, trial }) => {
             if (trial === undefined) return listed;

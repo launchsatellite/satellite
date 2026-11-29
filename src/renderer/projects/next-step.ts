@@ -22,9 +22,7 @@ export interface NextStepFacts extends PullRequestFacts {
   unopened: boolean | null;
   unreadable: boolean;
   whole: boolean;
-  head: string | null;
-  uncommitted: number | null;
-  unpushed: number | null;
+  settledHead: string | null;
 }
 
 export const nextStepLabels: Record<NextStepKind, string> = {
@@ -50,15 +48,6 @@ export function pullRequestFacts(
   };
 }
 
-export function countSince(
-  count: number | null,
-  countedAt: number | null | undefined,
-  listedAt: number | undefined,
-): number | null {
-  const known = typeof countedAt === "number" && listedAt !== undefined;
-  return known && countedAt >= listedAt ? count : null;
-}
-
 export function nextStep(facts: NextStepFacts): NextStepKind | null {
   const { current, nestedAlone, needs, unopened } = facts;
   const busy = facts.sessions.some(
@@ -74,7 +63,6 @@ export function nextStep(facts: NextStepFacts): NextStepKind | null {
   if (nestedAlone) return null;
   if (unopened === true) return "review";
   const reviewed = unopened === false && !facts.unreadable && facts.whole;
-  const pushed = facts.uncommitted === 0 && facts.unpushed === 0;
-  const sameHead = facts.head !== null && facts.head === facts.headOid;
-  return current && facts.clear && reviewed && pushed && sameHead ? "merge" : null;
+  const settled = facts.settledHead !== null && facts.settledHead === facts.headOid;
+  return current && facts.clear && reviewed && settled ? "merge" : null;
 }

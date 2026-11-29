@@ -68,12 +68,7 @@ import { useProjects, workspaceLabel } from "../projects/use-projects.ts";
 import { holderOf, workspaceGroups } from "../projects/workspace-groups.ts";
 import { uncommittedWords } from "../projects/worktree-words.ts";
 import { WorktreesPanel, WorktreesSummary } from "../projects/worktrees-panel.tsx";
-import {
-  countSince,
-  nextStep,
-  pullRequestFacts,
-  type NextStepKind,
-} from "../projects/next-step.ts";
+import { nextStep, pullRequestFacts, type NextStepKind } from "../projects/next-step.ts";
 import { RemoveProjectDialog } from "../projects/remove-project-dialog.tsx";
 import { runningHere } from "../projects/running-here.ts";
 import { WorkspaceHeader } from "../projects/workspace-header.tsx";
@@ -240,18 +235,8 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   }, []);
   const toast = toasts[0];
   const { state, update } = useInterfaceState(initial, notify);
-  const {
-    projects,
-    fresh: projectsFresh,
-    countedAt,
-    add,
-    drop,
-    remove,
-    move,
-    upsertWorkspace,
-    dropWorkspace,
-    refresh,
-  } = useProjects(notify);
+  const { projects, add, drop, remove, move, upsertWorkspace, dropWorkspace, refresh } =
+    useProjects(notify);
   const sessions = useSessions(notify);
   const {
     open: openSession,
@@ -817,15 +802,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
           unopened: unopenedFiles === null ? null : toReview !== undefined,
           unreadable: barFiles?.some(({ stamped }) => !stamped) === true,
           whole: listHere !== undefined && isWhole(listHere),
-          head: listHere?.head ?? null,
-          uncommitted: projectsFresh
-            ? countSince(
-                selectedWorkspace.changed,
-                countedAt.get(workspacePlace(changesHere)),
-                listHere?.readAt,
-              )
-            : null,
-          unpushed: listHere?.ahead ?? null,
+          settledHead: listHere?.settledHead ?? null,
         });
   const layoutShown =
     diffShown && !diffNarrow && review.shown !== null && sideOnly(review.shown.letter) === null;

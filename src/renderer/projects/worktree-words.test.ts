@@ -10,7 +10,6 @@ function words(change: Partial<WorkspaceView>): string {
     ahead: null,
     behind: null,
     changed: null,
-    changedAt: null,
     outside: true,
     inside: "main",
     ...change,

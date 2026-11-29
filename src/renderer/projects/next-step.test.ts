@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PullRequestFound } from "../../shared/bridge-contract.ts";
 import type { PullRequestEntry } from "../pull-request/use-pull-requests.ts";
-import { countSince, nextStep, pullRequestFacts, type NextStepFacts } from "./next-step.ts";
+import { nextStep, pullRequestFacts, type NextStepFacts } from "./next-step.ts";
 
 const head = "a".repeat(40);
 
@@ -20,9 +20,7 @@ const clear: NextStepFacts = {
   unopened: false,
   unreadable: false,
   whole: true,
-  head,
-  uncommitted: 0,
-  unpushed: 0,
+  settledHead: head,
 };
 
 function step(facts: Partial<NextStepFacts>) {
@@ -85,28 +83,15 @@ describe("nextStep", () => {
     expect(step({ unopened: null })).toBeNull();
     expect(step({ unreadable: true })).toBeNull();
     expect(step({ whole: false })).toBeNull();
-    for (const count of [null, 1]) {
-      expect(step({ uncommitted: count })).toBeNull();
-      expect(step({ unpushed: count })).toBeNull();
-    }
     for (const other of [null, "b".repeat(40)]) {
-      expect(step({ head: other })).toBeNull();
+      expect(step({ settledHead: other })).toBeNull();
       expect(step({ headOid: other })).toBeNull();
     }
-    expect(step({ head: null, headOid: null })).toBeNull();
+    expect(step({ settledHead: null, headOid: null })).toBeNull();
   });
 
   it("offers nothing while the list and the sidebar name different branches", () => {
     expect(step({ agreed: false, unopened: true })).toBeNull();
-  });
-});
-
-describe("countSince", () => {
-  it("knows a count only when its read started after the list was read", () => {
-    expect(countSince(0, 20, 10)).toBe(0);
-    expect(countSince(0, 9, 10)).toBeNull();
-    for (const unknown of [null, undefined]) expect(countSince(0, unknown, 10)).toBeNull();
-    expect(countSince(0, 20, undefined)).toBeNull();
   });
 });
 

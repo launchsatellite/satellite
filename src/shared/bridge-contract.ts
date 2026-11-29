@@ -124,7 +124,6 @@ const changesView = z.enum(["branch", "uncommitted"]);
 const changePath = z.string().min(1).max(changesLimits.pathChars);
 const shortOid = z.string().regex(/^[0-9a-f]{7}$/);
 const fullOid = z.string().regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/);
-const readTime = z.number().nonnegative();
 const sideText = z.string().max(changesLimits.sideBytes);
 const changedFile = z.strictObject({
   path: changePath,
@@ -192,7 +191,6 @@ const workspaceView = z.strictObject({
   ahead: count.nullable(),
   behind: count.nullable(),
   changed: count.nullable(),
-  changedAt: readTime.nullable(),
   outside: z.boolean(),
   inside: workspaceKey.nullable(),
 });
@@ -506,8 +504,7 @@ export const bridgeRequests = {
     }),
     response: z.strictObject({
       branch: z.string().min(1).max(255).nullable(),
-      head: fullOid.nullable(),
-      readAt: readTime,
+      settledHead: fullOid.nullable(),
       base: z.string().min(1).max(255).nullable(),
       ahead: count.nullable(),
       behind: count.nullable(),

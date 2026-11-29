@@ -379,8 +379,6 @@ describe("createProjects", () => {
     await writeFile(join(workspace.path, "new"), "new\n");
     const answer = await projects.handlers["projects.list"]({}, owner);
     expect(answer.dropped).toEqual([]);
-    const times = answer.projects[0]?.workspaces.map(({ changedAt }) => changedAt) ?? [];
-    expect(times.map((time) => typeof time)).toEqual(["number", "number"]);
     expect(answer.projects[0]?.workspaces).toEqual([
       {
         key: "main",
@@ -389,7 +387,6 @@ describe("createProjects", () => {
         ahead: null,
         behind: null,
         changed: 0,
-        changedAt: times[0],
         outside: false,
         inside: null,
       },
@@ -400,7 +397,6 @@ describe("createProjects", () => {
         ahead: null,
         behind: null,
         changed: 1,
-        changedAt: times[1],
         outside: false,
         inside: null,
       },

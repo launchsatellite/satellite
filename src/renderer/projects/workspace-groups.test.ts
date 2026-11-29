@@ -10,7 +10,6 @@ function workspace(key: string, inside: string | null = null): WorkspaceView {
     ahead: null,
     behind: null,
     changed: null,
-    changedAt: null,
     outside: inside !== null,
     inside,
   };
