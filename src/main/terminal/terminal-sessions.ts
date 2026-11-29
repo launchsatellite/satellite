@@ -362,13 +362,16 @@ export function createTerminalSessions({
     if (holding.length > 0 && holding.every((session) => session.ended)) await settled(holding);
   };
 
-  const unconfirmed = (sessionId: string, saved: readonly Hold[]): number[] => {
-    freeGone();
-    const left = saved.filter(({ launch, pid }) => {
+  const stillHeld = (saved: readonly Hold[]) =>
+    saved.filter(({ launch, pid }) => {
       const gone = isGone(pid);
       if (gone) void last.release(launch);
       return !gone;
     });
+
+  const unconfirmed = (sessionId: string, saved: readonly Hold[]): number[] => {
+    freeGone();
+    const left = stillHeld(saved);
     const waited = [...running].filter(
       (session) => session.waitedOut && session.sessionId === sessionId,
     );
@@ -664,10 +667,8 @@ export function createTerminalSessions({
       async lostInside(folder) {
         const saved = await last.held();
         freeGone();
-        return (
-          inside(folder).some(({ waitedOut }) => waitedOut) ||
-          saved.some((hold) => isInsidePath(folder, hold.folder) && !isGone(hold.pid))
-        );
+        const held = stillHeld(saved.filter((hold) => isInsidePath(folder, hold.folder)));
+        return held.length > 0 || inside(folder).some(({ waitedOut }) => waitedOut);
       },
       async stopInside(folder) {
         const stopping = inside(folder);

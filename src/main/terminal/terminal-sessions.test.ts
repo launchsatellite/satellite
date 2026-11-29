@@ -1261,6 +1261,7 @@ describe("createTerminalSessions", () => {
       expect(await sessionsInside.lostInside(folders.get(otherWorkspace) ?? "")).toBe(false);
       vi.mocked(isGone).mockReturnValue(true);
       expect(await sessionsInside.lostInside(folder)).toBe(false);
+      expect(last.release).toHaveBeenCalledWith(saved.launch);
     });
 
     it("tries to end the survivor twice, 1 and 10 seconds after the loss", async () => {
