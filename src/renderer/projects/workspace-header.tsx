@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, type ReactNode } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { ProjectView, PullRequestFound, WorkspaceView } from "../../shared/bridge-contract.ts";
 import { LineCounts, lineWords, type LineTotals } from "../changes/line-counts.tsx";
 import { CommandButton } from "../commands/commands-context.tsx";
@@ -86,6 +86,16 @@ export function WorkspaceHeader({
   lead,
 }: WorkspaceHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuHadFocus = useRef(false);
+  const onMenuGone = useCallback((focused: boolean) => {
+    setMenuOpen(false);
+    menuHadFocus.current = focused;
+  }, []);
+  useLayoutEffect(() => {
+    if (!menuHadFocus.current) return;
+    menuHadFocus.current = false;
+    document.querySelector<HTMLElement>("[data-testid='remove-project']")?.focus();
+  });
   const here = project.missing === null;
   const name = workspace.name ?? "main";
   const { branch } = workspace;
@@ -116,7 +126,7 @@ export function WorkspaceHeader({
           </span>
         </h1>
         {here && branch !== null && branch !== name && (
-          <span className="hidden h-6 min-w-0 flex-[1_1_0] flex-wrap overflow-hidden @xl:flex">
+          <span className="hidden h-6 min-w-0 flex-[1_1_0] flex-wrap overflow-hidden @3xl:flex">
             <span className="h-6 w-0" />
             <span
               data-testid="workspace-branch"
@@ -134,7 +144,7 @@ export function WorkspaceHeader({
       </div>
       <span className="flex flex-none items-center gap-1">
         {here && lines !== null && (
-          <span className="hidden @xl:flex">
+          <span className="hidden @min-[736px]:flex">
             <Button
               variant="ghost"
               size="small"
@@ -194,6 +204,7 @@ export function WorkspaceHeader({
             archivable={workspace.key !== "main" && !workspace.outside}
             onCopyBranch={onCopyBranch}
             onOpenChange={setMenuOpen}
+            onGone={onMenuGone}
           />
         ) : (
           <CommandButton

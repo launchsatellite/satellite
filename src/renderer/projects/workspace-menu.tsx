@@ -1,5 +1,5 @@
 import { Menu } from "@base-ui/react/menu";
-import { useId } from "react";
+import { useId, useLayoutEffect } from "react";
 import { useCommands } from "../commands/commands-context.tsx";
 import type { CommandId } from "../commands/command-registry.ts";
 import { Icon, type IconName } from "../ui/icon.tsx";
@@ -13,6 +13,7 @@ interface WorkspaceMenuProps {
   archivable: boolean;
   onCopyBranch: () => void;
   onOpenChange: (open: boolean) => void;
+  onGone: (focused: boolean) => void;
 }
 
 function Item({
@@ -54,11 +55,18 @@ export function WorkspaceMenu({
   archivable,
   onCopyBranch,
   onOpenChange,
+  onGone,
 }: WorkspaceMenuProps) {
   const commands = useCommands();
   const facts = useId();
   const command = (id: CommandId) => () => commands.get(id)?.run();
   const told = base !== null || remote !== null;
+  useLayoutEffect(
+    () => () => {
+      onGone(document.activeElement?.closest("[data-testid^='workspace-menu']") != null);
+    },
+    [onGone],
+  );
   return (
     <Menu.Root modal={false} onOpenChange={onOpenChange}>
       <Menu.Trigger
