@@ -161,8 +161,9 @@ export function createLastSessions(home: string): LastSessions {
         parsed.success &&
         (await save(({ holds }) => {
           if (holds.some(({ launch }) => launch === hold.launch)) return { holds };
-          fits = holds.length < holdLimit;
-          return fits ? { holds: [...holds, parsed.data] } : undefined;
+          const kept = holds.length < holdLimit ? holds : holds.filter(({ pid }) => !isGone(pid));
+          fits = kept.length < holdLimit;
+          return fits ? { holds: [...kept, parsed.data] } : undefined;
         }));
       if (!saved || !fits) console.error("A conversation's hold could not be saved");
       return saved && fits;

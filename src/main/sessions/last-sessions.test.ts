@@ -109,6 +109,30 @@ describe("createLastSessions", () => {
     expect(await last.held(first)).toEqual([old]);
   });
 
+  it("makes room in a full list only with holds whose process is gone", async () => {
+    const gone = new Set<number>();
+    const kill = vi.spyOn(process, "kill").mockImplementation((pid) => {
+      if (gone.has(pid)) throw Object.assign(new Error("gone"), { code: "ESRCH" });
+      return true;
+    });
+    try {
+      const home = await realpath(await mkdtemp(join(tmpdir(), "satellite-last-")));
+      const holds = Array.from({ length: 200 }, (_, index) => ({
+        ...hold,
+        launch: `4f5a6b7c-8d9e-4f0a-9b2c-${index.toString().padStart(12, "0")}`,
+        pid: index,
+      }));
+      await writeFile(join(home, "sessions.json"), JSON.stringify({ version: 2, last: [], holds }));
+      const last = createLastSessions(home);
+      expect(await last.held(first)).toEqual(holds);
+      gone.add(0).add(7);
+      expect(await last.hold(hold)).toBe(true);
+      expect(await last.held(first)).toEqual([...holds.filter(({ pid }) => pid !== 7), hold]);
+    } finally {
+      kill.mockRestore();
+    }
+  });
+
   it("reports a hold it can't save, with a full list or a file it may not write", async () => {
     const logged = vi.spyOn(console, "error").mockReturnValue(undefined);
     try {
