@@ -115,6 +115,9 @@ export async function openPanel(session: AppSession, id: string, when: string): 
   await openRail(session);
   const header = session.page.getByTestId(`panel-${id}`);
   await visible(session, `panel-${id}`, when);
+  await session.page
+    .locator('[data-testid="rail-page"][data-settled="true"]')
+    .waitFor({ timeout: shownTimeoutMs });
   if ((await header.getAttribute("aria-expanded")) !== "true") await header.click();
   await visible(session, `panel-${id}-body`, when);
 }

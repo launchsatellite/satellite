@@ -192,6 +192,7 @@ export function Rail({
         ref={area}
         hidden={folded || place === null}
         data-testid="rail-page"
+        data-settled={panels.settled}
         onScroll={(event) => {
           const element = event.currentTarget;
           if (place === null || !open || element.clientHeight === 0) return;
