@@ -495,7 +495,10 @@ export const bridgeRequests = {
   },
   "sessions.resumable": {
     request: z.strictObject({ workspace: workspaceRef }),
-    response: z.strictObject({ resumable: z.boolean() }),
+    response: z.strictObject({
+      resumable: z.boolean(),
+      unconfirmed: z.enum(["check", "restart"]).nullable(),
+    }),
   },
   "changes.list": {
     request: z.strictObject({

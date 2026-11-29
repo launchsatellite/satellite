@@ -1,13 +1,24 @@
 import { mkdtemp, readdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { steadyMs, type Hold } from "../platform/session-process.ts";
 import { createLastSessions } from "./last-sessions.ts";
 
 const projectId = "0b9d6c1e-2f3a-4b5c-8d7e-9f0a1b2c3d4e";
 const workspace = "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
 const first = "2d3e4f5a-6b7c-4d8e-9f0a-1b2c3d4e5f6a";
 const second = "3e4f5a6b-7c8d-4e9f-8a1b-2c3d4e5f6a7b";
+const hold: Hold = {
+  launch: "4f5a6b7c-8d9e-4f0a-9b2c-3d4e5f6a7b8c",
+  sessionId: first,
+  pid: process.pid,
+  host: 4000,
+  before: 1,
+  after: 2,
+  lost: 3,
+  timer: 0,
+};
 const main = { projectId, workspace: "main" } as const;
 const other = { projectId, workspace } as const;
 
@@ -31,7 +42,7 @@ describe("createLastSessions", () => {
 
   it("leaves a file a newer Satellite saved exactly as it is", async () => {
     const home = await realpath(await mkdtemp(join(tmpdir(), "satellite-last-")));
-    const saved = JSON.stringify({ version: 2, last: [] });
+    const saved = JSON.stringify({ version: 3, last: [] });
     await writeFile(join(home, "sessions.json"), saved);
     const last = createLastSessions(home);
     await last.set(main, first);
@@ -62,6 +73,60 @@ describe("createLastSessions", () => {
     const reloaded = createLastSessions(home);
     expect(await reloaded.get(main)).toBe(first);
     expect(await reloaded.get(other)).toBeUndefined();
+  });
+
+  it("keeps a hold through every change of the record and a reopening, until its launch is released", async () => {
+    const home = await realpath(await mkdtemp(join(tmpdir(), "satellite-last-")));
+    const again = { ...hold, launch: "5a6b7c8d-9e0f-4a1b-8c3d-4e5f6a7b8c9d" };
+    await writeFile(
+      join(home, "sessions.json"),
+      JSON.stringify({ version: 1, last: [{ ...main, sessionId: first }] }),
+    );
+    const last = createLastSessions(home);
+    expect(await last.hold(hold)).toBe(true);
+    expect(await last.hold({ ...hold, pid: 1 })).toBe(true);
+    expect(await last.hold(again)).toBe(true);
+    await last.set(main, second);
+    await last.forget(main, second);
+    await last.keepOnly([]);
+    await last.release(again.launch);
+    const reopened = createLastSessions(home);
+    expect(await reopened.held(first)).toEqual([hold]);
+    expect(await reopened.held(second)).toEqual([]);
+  });
+
+  it("lets go on opening of a hold from before a restart, and saves that", async () => {
+    const home = await realpath(await mkdtemp(join(tmpdir(), "satellite-last-")));
+    const file = join(home, "sessions.json");
+    const old = { ...hold, timer: steadyMs() + 60_000 };
+    await writeFile(file, JSON.stringify({ version: 2, last: [], holds: [old] }));
+    const last = createLastSessions(home);
+    expect(await last.held(first)).toEqual([]);
+    await last.flush();
+    expect(await readFile(file, "utf8")).not.toContain(hold.launch);
+    expect(await last.hold(old)).toBe(true);
+    expect(await last.held(first)).toEqual([old]);
+  });
+
+  it("reports a hold it can't save, with a full list or a file it may not write", async () => {
+    const logged = vi.spyOn(console, "error").mockReturnValue(undefined);
+    try {
+      const home = await realpath(await mkdtemp(join(tmpdir(), "satellite-last-")));
+      const file = join(home, "sessions.json");
+      const holds = Array.from({ length: 200 }, (_, index) => ({
+        ...hold,
+        launch: `4f5a6b7c-8d9e-4f0a-9b2c-${index.toString().padStart(12, "0")}`,
+      }));
+      await writeFile(file, JSON.stringify({ version: 2, last: [], holds }));
+      expect(await createLastSessions(home).hold(hold)).toBe(false);
+      await writeFile(file, JSON.stringify({ version: 3 }));
+      const newer = createLastSessions(home);
+      expect(await newer.hold(hold)).toBe(false);
+      expect(await newer.held(first)).toEqual([hold]);
+      expect(logged).toHaveBeenCalledWith("A conversation's hold could not be saved");
+    } finally {
+      logged.mockRestore();
+    }
   });
 
   it("ignores a session id that is not a UUID", async () => {

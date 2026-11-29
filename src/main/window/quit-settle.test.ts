@@ -52,7 +52,12 @@ describe("settleForQuit", () => {
             };
           }),
       },
-      last: { flush: () => Promise.resolve() },
+      last: {
+        flush: () => {
+          calls.push("saved");
+          return Promise.resolve();
+        },
+      },
       interfaceFile: { flush: () => Promise.resolve() },
       workspaces: { stopAll: () => Promise.resolve() },
       projects: { flush: () => Promise.resolve() },
@@ -67,6 +72,6 @@ describe("settleForQuit", () => {
     await Promise.resolve();
     endSessions();
     await settled;
-    expect(calls).toEqual(["ended", "recorded"]);
+    expect(calls).toEqual(["ended", "recorded", "saved"]);
   });
 });

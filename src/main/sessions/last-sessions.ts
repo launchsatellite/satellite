@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { z } from "zod";
 import { workspaceKey, type WorkspaceRef } from "../../shared/bridge-contract.ts";
+import { isGone, steadyMs, type Hold } from "../platform/session-process.ts";
 import { createJsonWriter, readJsonFile } from "../state/json-file.ts";
 
 export interface LastSessions {
@@ -8,30 +9,66 @@ export interface LastSessions {
   set(ref: WorkspaceRef, sessionId: string): Promise<void>;
   forget(ref: WorkspaceRef, sessionId: string): Promise<void>;
   keepOnly(recorded: readonly WorkspaceRef[]): Promise<void>;
+  hold(hold: Hold): Promise<boolean>;
+  held(sessionId: string): Promise<readonly Hold[]>;
+  release(launch: string): Promise<void>;
   flush(): Promise<void>;
 }
 type Entry = z.output<typeof entrySchema>;
-interface Loaded {
+interface Kept {
   last: Entry[];
+  holds: Hold[];
+}
+interface Loaded extends Kept {
   writable: boolean;
 }
 
 const entryLimit = 4200;
+const holdLimit = 200;
 const entrySchema = z.strictObject({
   projectId: z.uuid(),
   workspace: workspaceKey,
   sessionId: z.uuid(),
 });
-const fileSchema = z
-  .strictObject({ version: z.literal(1), last: z.array(entrySchema).max(entryLimit) })
-  .refine(({ last }) => new Set(last.map(pairOf)).size === last.length);
+const processId = z
+  .int()
+  .min(0)
+  .max(2 ** 32 - 1);
+const time = z.int().min(0);
+const holdSchema = z.strictObject({
+  launch: z.uuid(),
+  sessionId: z.uuid(),
+  pid: processId,
+  host: processId,
+  before: time.nullable(),
+  after: time.nullable(),
+  lost: time,
+  timer: time,
+});
+const last = z
+  .array(entrySchema)
+  .max(entryLimit)
+  .refine((entries) => new Set(entries.map(pairOf)).size === entries.length);
+const holds = z
+  .array(holdSchema)
+  .max(holdLimit)
+  .refine((kept) => new Set(kept.map(({ launch }) => launch)).size === kept.length);
+const fileSchema = z.discriminatedUnion("version", [
+  z.strictObject({ version: z.literal(1), last }),
+  z.strictObject({ version: z.literal(2), last, holds }),
+]);
 
 function pairOf(ref: WorkspaceRef): string {
   return `${ref.projectId}/${ref.workspace}`;
 }
 
 async function readLastSessions(file: string): Promise<Loaded> {
-  const { value, outcome } = await readJsonFile(file, fileSchema, { version: 1, last: [] }, 1);
+  const { value, outcome } = await readJsonFile<z.output<typeof fileSchema>>(
+    file,
+    fileSchema,
+    { version: 2, last: [], holds: [] },
+    2,
+  );
   if (outcome.kind !== "read" && outcome.kind !== "missing") {
     console.error(
       `sessions.json could not be read (${outcome.kind}), so no session is offered to resume`,
@@ -39,6 +76,7 @@ async function readLastSessions(file: string): Promise<Loaded> {
   }
   return {
     last: value.last,
+    holds: value.version === 1 ? [] : value.holds,
     writable:
       outcome.kind !== "not-moved" && outcome.kind !== "not-read" && outcome.kind !== "newer",
   };
@@ -52,25 +90,37 @@ export function createLastSessions(home: string): LastSessions {
     cached ??= readLastSessions(file);
     return cached;
   };
-  let changes: Promise<void> = Promise.resolve();
-  const apply = async (change: (last: Entry[]) => Entry[] | undefined) => {
+  let changes: Promise<unknown> = Promise.resolve();
+  const apply = async (change: (kept: Kept) => Partial<Kept> | undefined): Promise<boolean> => {
     const loaded = await load();
-    const last = change(loaded.last);
-    if (last === undefined) return;
-    cached = Promise.resolve({ ...loaded, last });
-    if (!loaded.writable) return;
-    await writer.write({ version: 1, last }).catch((error: unknown) => {
+    const changed = change(loaded);
+    if (changed === undefined) return true;
+    const next = { ...loaded, ...changed };
+    cached = Promise.resolve(next);
+    if (!next.writable) return false;
+    try {
+      await writer.write({ version: 2, last: next.last, holds: next.holds });
+      return true;
+    } catch (error) {
       console.error("sessions.json could not be saved", error);
-    });
+      return false;
+    }
   };
-  const save = (change: (last: Entry[]) => Entry[] | undefined) => {
-    changes = changes
+  const save = (change: (kept: Kept) => Partial<Kept> | undefined): Promise<boolean> => {
+    const saved = changes
       .then(() => apply(change))
       .catch((error: unknown) => {
         console.error("sessions.json could not be changed", error);
+        return false;
       });
-    return changes;
+    changes = saved;
+    return saved;
   };
+  const opened = steadyMs();
+  void save(({ holds: kept }) => {
+    const left = kept.filter(({ pid, timer }) => timer <= opened && !isGone(pid));
+    return left.length === kept.length ? undefined : { holds: left };
+  });
   return {
     async get(ref) {
       const pair = pairOf(ref);
@@ -80,28 +130,53 @@ export function createLastSessions(home: string): LastSessions {
       const parsed = entrySchema.safeParse({ ...ref, sessionId });
       if (!parsed.success) return;
       const entry = parsed.data;
-      await save((last) => {
+      await save(({ last }) => {
         const pair = pairOf(entry);
         if (last.some((kept) => pairOf(kept) === pair && kept.sessionId === sessionId)) {
           return undefined;
         }
-        return [...last.filter((kept) => pairOf(kept) !== pair), entry].slice(-entryLimit);
+        return {
+          last: [...last.filter((kept) => pairOf(kept) !== pair), entry].slice(-entryLimit),
+        };
       });
     },
     async forget(ref, sessionId) {
       const pair = pairOf(ref);
-      await save((last) => {
+      await save(({ last }) => {
         const kept = last.filter(
           (entry) => pairOf(entry) !== pair || entry.sessionId !== sessionId,
         );
-        return kept.length === last.length ? undefined : kept;
+        return kept.length === last.length ? undefined : { last: kept };
       });
     },
     async keepOnly(recorded) {
       const pairs = new Set(recorded.map(pairOf));
-      await save((last) => {
+      await save(({ last }) => {
         const kept = last.filter((entry) => pairs.has(pairOf(entry)));
-        return kept.length === last.length ? undefined : kept;
+        return kept.length === last.length ? undefined : { last: kept };
+      });
+    },
+    async hold(hold) {
+      const parsed = holdSchema.safeParse(hold);
+      let fits = parsed.success;
+      const saved =
+        parsed.success &&
+        (await save(({ holds }) => {
+          if (holds.some(({ launch }) => launch === hold.launch)) return { holds };
+          fits = holds.length < holdLimit;
+          return fits ? { holds: [...holds, parsed.data] } : undefined;
+        }));
+      if (!saved || !fits) console.error("A conversation's hold could not be saved");
+      return saved && fits;
+    },
+    async held(sessionId) {
+      await changes;
+      return (await load()).holds.filter((hold) => hold.sessionId === sessionId);
+    },
+    async release(launch) {
+      await save(({ holds }) => {
+        const kept = holds.filter((hold) => hold.launch !== launch);
+        return kept.length === holds.length ? undefined : { holds: kept };
       });
     },
     async flush() {

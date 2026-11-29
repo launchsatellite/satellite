@@ -332,7 +332,11 @@ describe("createProjects", () => {
       JSON.stringify({ version: 1, projects: [{ id: projectId, path: hung.path }] }),
     );
     const { store } = projectsIn(home);
-    const sessions = { countInside: () => 0, stopInside: () => Promise.resolve() };
+    const sessions = {
+      countInside: () => 0,
+      lostInside: () => false,
+      stopInside: () => Promise.resolve(true),
+    };
     const { handlers } = workspaceHandlers({ home, store, sessions, inFront: () => true });
     const unavailable = {
       code: "refused",

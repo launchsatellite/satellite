@@ -74,6 +74,12 @@ const updateFix: InstallFix = {
   kind: "address",
   text: "https://code.claude.com/docs/en/setup#update-claude-code",
 };
+const heldSentence = {
+  check:
+    "Satellite can't confirm that Claude Code's last session here ended, so it won't resume it yet. Check again. If this stays, restart your computer and open Satellite right away.",
+  restart:
+    "Satellite can't confirm that Claude Code's last session here ended, so it won't resume it yet. If this stays, restart your computer and open Satellite right away.",
+};
 const missingLeads: Record<InstallFix["kind"] | "update", string> = {
   update: "Follow the steps at this address for the way you installed it.",
   command: "Run this in a terminal to install it.",
@@ -131,23 +137,28 @@ function EmptyWorkspace({
 }) {
   const { projectId, workspace: key } = workspace;
   const [resumable, setResumable] = useState<boolean>();
+  const [unconfirmed, setUnconfirmed] = useState<"check" | "restart" | null>(null);
+  const [checked, setChecked] = useState(false);
   const [full, setFull] = useState(false);
   const start = (resume: boolean) => {
     setFull(!onOpen(resume));
   };
   const actions = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    let current = true;
-    void invoke("sessions.resumable", { workspace: { projectId, workspace: key } }).then(
-      (result) => {
-        if (current) setResumable(result.ok && result.value.resumable);
-      },
-    );
-    return () => {
-      current = false;
-    };
+  const mounted = useRef(true);
+  const ask = useCallback(async () => {
+    const result = await invoke("sessions.resumable", { workspace: { projectId, workspace: key } });
+    if (!mounted.current) return;
+    setUnconfirmed(result.ok ? result.value.unconfirmed : null);
+    setResumable(result.ok && result.value.resumable);
   }, [projectId, key]);
-  const quietly = resumable === true && onResumeQuietly !== undefined;
+  useEffect(() => {
+    mounted.current = true;
+    void ask();
+    return () => {
+      mounted.current = false;
+    };
+  }, [ask]);
+  const quietly = resumable === true && !checked && onResumeQuietly !== undefined;
   const resumingQuietly = quietly && !atLimit;
   const limited = atLimit && (full || quietly);
   useEffect(() => {
@@ -171,9 +182,11 @@ function EmptyWorkspace({
           (limited ? tabLimitSentence : undefined) ??
           (resumable
             ? "Your last session here can pick up where it left off."
-            : holder === null
-              ? "No Claude Code session here yet."
-              : `This worktree is inside ${visibleText(holder.label)}, so a session there may already be working on it.`)}
+            : unconfirmed !== null
+              ? heldSentence[unconfirmed]
+              : holder === null
+                ? "No Claude Code session here yet."
+                : `This worktree is inside ${visibleText(holder.label)}, so a session there may already be working on it.`)}
       </p>
       {missing !== undefined && <InstallStep />}
       <div
@@ -191,6 +204,29 @@ function EmptyWorkspace({
             >
               Resume session
             </Button>
+            <Button
+              variant="secondary"
+              testId="start-claude"
+              onClick={() => {
+                start(false);
+              }}
+            >
+              Start a new session
+            </Button>
+          </>
+        ) : unconfirmed !== null ? (
+          <>
+            {unconfirmed === "check" && (
+              <Button
+                testId="check-again"
+                onClick={() => {
+                  setChecked(true);
+                  void ask();
+                }}
+              >
+                Check again
+              </Button>
+            )}
             <Button
               variant="secondary"
               testId="start-claude"

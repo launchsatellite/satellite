@@ -12,7 +12,9 @@ import { BridgeFailure, type BridgeHandlers, type BridgeOwner } from "../bridge/
 import type { Needing } from "../inbox/notices.ts";
 import { isInsidePath } from "../platform/paths.ts";
 import { ptyConnectBoundMs, treeKillBoundMs } from "../platform/process-tree.ts";
-import { spawnPty, windowsPty, type PtyProcess } from "../platform/pty.ts";
+import { endHeld, isGone, steadyMs, type Hold } from "../platform/session-process.ts";
+import type { Terminal, Terminals } from "../platform/terminal-client.ts";
+import { windowsPty } from "../platform/windows-pty.ts";
 import { childEnvironment, claudeEnvironment, resolveTool } from "../platform/tools.ts";
 import { claudeArgs, hookSettings, type ClaudeStart } from "../sessions/claude-launch.ts";
 import type { HookListener } from "../sessions/hook-listener.ts";
@@ -33,7 +35,6 @@ import {
   sweepSettingsFiles,
   writeSettingsFile,
 } from "../sessions/settings-files.ts";
-import { createOutputFlow, type OutputFlow } from "./output-flow.ts";
 
 type TerminalHandlers = Pick<
   BridgeHandlers,
@@ -48,14 +49,15 @@ type StartRequest = Parameters<BridgeHandlers["terminal.start"]>[0];
 
 export interface WorkspaceSessions {
   countInside(folder: string): number;
-  stopInside(folder: string): Promise<void>;
+  lostInside(folder: string): boolean;
+  stopInside(folder: string): Promise<boolean>;
 }
 export interface TerminalSessions {
   handlers: TerminalHandlers;
   sessionsInside: WorkspaceSessions;
   hookEvent(launchId: string, event: SessionEvent, sessionId: string | null): void;
   roots(): RunningRoot[];
-  quitStates(): { sessions: number; midTask: number; unseen: number };
+  quitStates(): { sessions: number; midTask: number; unseen: number; lost: number };
   closeAll(): Promise<void>;
 }
 interface TerminalOptions {
@@ -63,6 +65,7 @@ interface TerminalOptions {
   folder: (ref: WorkspaceRef) => Promise<string>;
   listener: Promise<HookListener | undefined>;
   last: LastSessions;
+  terminals: Terminals;
   onNeeding: (needing: readonly Needing[]) => void;
 }
 interface Session {
@@ -72,16 +75,17 @@ interface Session {
   readonly resumed: boolean;
   readonly firstMessage: string | undefined;
   readonly finished: PromiseWithResolvers<void>;
+  readonly waitOver: PromiseWithResolvers<void>;
+  waitedOut: boolean;
+  hold?: Hold;
   cwd?: string;
   sessionId?: string;
   launchId?: string;
   hooks?: HookListener;
   settingsFile?: string;
   released?: Promise<void>;
-  pty?: PtyProcess;
-  spawnedAt?: number;
+  pty?: Terminal | undefined;
   killing?: Promise<void>;
-  output?: OutputFlow;
   state: SessionState;
   shown: SessionStatus;
   shownFailure: TurnFailure | null;
@@ -113,8 +117,14 @@ export const writeCharsPerSecond = 1_048_576;
 const writesTooFast =
   "Satellite is still typing the last paste into Claude Code. Wait a moment, then paste again.";
 export const exitGraceMs = 1000;
-const stopBoundMs = ptyConnectBoundMs + treeKillBoundMs + exitGraceMs + 500;
-export const quitBoundMs = stopBoundMs + 500;
+const killBoundMs = ptyConnectBoundMs + treeKillBoundMs + 250;
+const stopBoundMs = killBoundMs + exitGraceMs + 250;
+const holdSaveMs = 1500;
+export const quitBoundMs = stopBoundMs + 500 + holdSaveMs;
+export const startWaitMs = 10_000;
+export const endHeldAfterMs = [1000, 10_000];
+const heldSentence =
+  "Satellite can't confirm that Claude Code's last session here ended, so it won't resume it yet.";
 
 function answered(act: () => void): Promise<Record<string, never>> {
   return Promise.resolve().then(() => {
@@ -132,6 +142,15 @@ function endingOf(session: Session, exitCode: number, signal: number | undefined
     : "unexpected";
 }
 
+function holdOf(session: Session): Hold | undefined {
+  const { pty, sessionId } = session;
+  if (pty === undefined || sessionId === undefined) return undefined;
+  const { launch, pid, host, before, after } = pty;
+  const lost = Date.now();
+  const timer = steadyMs();
+  return { launch, sessionId, pid, host, before, after, lost, timer };
+}
+
 function isEnded(session: Session): boolean {
   return session.ended;
 }
@@ -145,6 +164,7 @@ export function createTerminalSessions({
   folder,
   listener,
   last,
+  terminals,
   onNeeding,
 }: TerminalOptions): TerminalSessions {
   const sessions = new Map<string, Session>();
@@ -281,13 +301,27 @@ export function createTerminalSessions({
   const settled = (ending: readonly Session[]) =>
     Promise.race([
       Promise.all(
-        ending.flatMap((session) => [
-          session.finished.promise,
-          session.killing ?? Promise.resolve(),
-        ]),
+        ending.map(({ finished, killing, waitOver }) =>
+          Promise.race([waitOver.promise, Promise.all([finished.promise, killing])]),
+        ),
       ),
       delay(stopBoundMs),
     ]);
+
+  const stopWaiting = (session: Session) => {
+    session.waitedOut = true;
+    session.waitOver.resolve();
+  };
+
+  const freeGone = () => {
+    for (const session of running) {
+      if (!session.waitedOut || session.pty === undefined || !isGone(session.pty.pid)) continue;
+      running.delete(session);
+      settle(session);
+      if (session.hold !== undefined) void last.release(session.hold.launch);
+      void stopListenerOnceIdle();
+    }
+  };
 
   const end = (id: string, session: Session) => {
     if (sessions.get(id) === session) sessions.delete(id);
@@ -296,16 +330,18 @@ export function createTerminalSessions({
     clearTimeout(session.quietTimer);
     tellNeeding();
     session.endedBySatellite = true;
-    session.output?.stop();
     const killing = session.pty?.kill();
     if (killing === undefined) return;
     session.killing = killing;
-    void killing
-      .then(() => delay(exitGraceMs))
-      .then(() => release(session))
-      .then(() => {
-        settle(session);
-      });
+    const answered = Promise.race([
+      killing.then(() => delay(exitGraceMs, true)),
+      delay(killBoundMs, false),
+    ]);
+    void answered.then(async (inTime) => {
+      await release(session);
+      if (inTime && session.hold === undefined) settle(session);
+      stopWaiting(session);
+    });
   };
 
   const alive = () =>
@@ -322,6 +358,19 @@ export function createTerminalSessions({
   const untilEnded = async (sessionId: string) => {
     const holding = [...alive()].filter((session) => session.sessionId === sessionId);
     if (holding.length > 0 && holding.every((session) => session.ended)) await settled(holding);
+  };
+
+  const unconfirmed = (sessionId: string, saved: readonly Hold[]): number[] => {
+    freeGone();
+    const left = saved.filter(({ launch, pid }) => {
+      const gone = isGone(pid);
+      if (gone) void last.release(launch);
+      return !gone;
+    });
+    const waited = [...running].filter(
+      (session) => session.waitedOut && session.sessionId === sessionId,
+    );
+    return [...left.map(({ pid }) => pid), ...waited.map(({ pty }) => pty?.pid ?? 0)];
   };
 
   const tellExit = (session: Session, exitCode: number, ending: SessionEnding) => {
@@ -357,6 +406,8 @@ export function createTerminalSessions({
       throw new BridgeFailure("not-found", "There's no session to resume here. Start a new one.");
     }
     await untilEnded(recorded);
+    const saved = await last.held(recorded);
+    if (unconfirmed(recorded, saved).length > 0) throw new BridgeFailure("refused", heldSentence);
     if (holds(recorded)) {
       throw new BridgeFailure("refused", "That session is already open in another tab.");
     }
@@ -384,9 +435,7 @@ export function createTerminalSessions({
     return session.settingsFile;
   };
 
-  const exited = async (session: Session, exitCode: number, signal: number | undefined) => {
-    running.delete(session);
-    session.output?.finish();
+  const showStopped = (session: Session) => {
     if (sessions.get(session.id) === session) sessions.delete(session.id);
     session.ended = true;
     clearTimeout(session.quietTimer);
@@ -395,6 +444,35 @@ export function createTerminalSessions({
     clearTimeout(session.statusTimer);
     session.statusTimer = undefined;
     showStatus(session);
+  };
+
+  const endSurvivor = async (session: Session, hold: Hold) => {
+    for (const after of endHeldAfterMs) {
+      await delay(Math.max(0, after - (steadyMs() - hold.timer)));
+      if (!running.has(session)) return;
+      await endHeld(hold);
+      freeGone();
+    }
+  };
+
+  const lost = (session: Session) => {
+    if (!running.has(session)) return;
+    const hold = holdOf(session);
+    unsettled.add(session);
+    showStopped(session);
+    stopWaiting(session);
+    void release(session);
+    clearTimeout(session.statusTimer);
+    tellExit(session, 1, session.endedBySatellite ? "ended" : "unexpected");
+    if (hold === undefined) return;
+    session.hold = hold;
+    void last.hold(hold);
+    void endSurvivor(session, hold);
+  };
+
+  const exited = async (session: Session, exitCode: number, signal: number | undefined) => {
+    if (!running.delete(session)) return;
+    showStopped(session);
     await release(session);
     if (session.pty?.pid === 0) console.error("Claude Code could not start", exitCode);
     const ending = endingOf(session, exitCode, signal);
@@ -430,36 +508,45 @@ export function createTerminalSessions({
     const settingsFile = await prepareHooks(session);
     const env = claudeEnvironment(await childEnvironment());
     if (isEnded(session)) return;
-    let pty: PtyProcess;
+    let pty: Terminal;
     try {
-      pty = spawnPty(command, claudeArgs(start, settingsFile), { cwd, env, ...size });
+      pty = terminals.start({
+        command: { file: command.file, args: [...command.args] },
+        args: claudeArgs(start, settingsFile),
+        cwd,
+        env,
+        ...size,
+      });
     } catch (error) {
-      console.error("Claude Code could not start", error);
+      console.error("The terminal process could not start", error);
       throw new BridgeFailure("failed", spawnFailed);
     }
-    session.spawnedAt = Date.now();
     session.prompted = start.kind === "new" && start.firstMessage !== undefined;
-    const output = createOutputFlow({
-      emit(data) {
-        session.owner.emit("terminal.data", { id: session.id, data });
-      },
-      pause() {
-        pty.pause();
-      },
-      resume() {
-        pty.resume();
-      },
-    });
     session.pty = pty;
-    session.output = output;
     running.add(session);
     pty.onData((data) => {
+      if (session.ended) return;
       heardOutput(session);
-      output.push(data);
+      session.owner.emit("terminal.data", { id: session.id, data });
     });
     pty.onExit((exitCode, signal) => {
       void exited(session, exitCode, signal);
     });
+    pty.onLost(() => {
+      lost(session);
+    });
+    const started = await Promise.race([
+      pty.started,
+      delay(startWaitMs, undefined, { ref: false }),
+    ]);
+    if (started === undefined) {
+      void pty.started.then((late) => (late ? undefined : exited(session, 1, undefined)));
+    } else if (!started) {
+      running.delete(session);
+      session.pty = undefined;
+      console.error("Claude Code could not start");
+      throw new BridgeFailure("failed", spawnFailed);
+    }
   };
 
   const start = async (request: StartRequest, owner: BridgeOwner) => {
@@ -467,7 +554,10 @@ export function createTerminalSessions({
     if (resume && firstMessage !== undefined) {
       throw new BridgeFailure("invalid-request", "A resumed session takes no first message.");
     }
-    if (unsettled.size >= bridgeLimits.terminals) await settled([...unsettled].filter(isEnded));
+    if (unsettled.size >= bridgeLimits.terminals) {
+      await settled([...unsettled].filter(isEnded));
+      freeGone();
+    }
     if (closed) throw new BridgeFailure("failed", "Satellite is quitting.");
     if (goneOwners.has(owner)) throw new BridgeFailure("failed", "That window is gone.");
     if (sessions.has(id)) {
@@ -486,6 +576,8 @@ export function createTerminalSessions({
       resumed: resume,
       firstMessage,
       finished: Promise.withResolvers(),
+      waitOver: Promise.withResolvers(),
+      waitedOut: false,
       state: { status: "idle", askers: [] },
       shown: "idle",
       shownFailure: null,
@@ -526,12 +618,17 @@ export function createTerminalSessions({
         try {
           await folder(workspace);
         } catch {
-          return { resumable: false };
+          return { resumable: false, unconfirmed: null };
         }
         const recorded = await last.get(workspace);
-        if (recorded === undefined) return { resumable: false };
+        if (recorded === undefined) return { resumable: false, unconfirmed: null };
         await untilEnded(recorded);
-        return { resumable: !holds(recorded) && (await last.get(workspace)) === recorded };
+        const same = (await last.get(workspace)) === recorded;
+        const left = unconfirmed(recorded, await last.held(recorded));
+        if (!same || left.length === 0) {
+          return { resumable: same && !holds(recorded), unconfirmed: null };
+        }
+        return { resumable: false, unconfirmed: left.includes(0) ? "restart" : "check" };
       },
       "terminal.start": start,
       "terminal.write": async ({ id, data }, owner) => {
@@ -554,15 +651,22 @@ export function createTerminalSessions({
         }),
       "terminal.ack": ({ id, chars }, owner) =>
         answered(() => {
-          held(id, owner).output?.ack(chars);
+          held(id, owner).pty?.ack(chars);
         }),
     },
     sessionsInside: {
       countInside: (folder) => inside(folder).length,
+      lostInside(folder) {
+        freeGone();
+        return inside(folder).some(({ waitedOut }) => waitedOut);
+      },
       async stopInside(folder) {
         const stopping = inside(folder);
         for (const session of stopping) end(session.id, session);
         await settled(stopping);
+        freeGone();
+        const left = alive();
+        return !stopping.some((session) => left.has(session));
       },
     },
     hookEvent(launchId, event, sessionId) {
@@ -586,29 +690,42 @@ export function createTerminalSessions({
       move(session, event);
     },
     roots() {
-      return [...running].flatMap(({ ended, owner, id, workspace, pty, spawnedAt }) =>
-        ended || pty === undefined || spawnedAt === undefined
+      return [...running].flatMap(({ ended, owner, id, workspace, pty }) =>
+        ended || pty === undefined || pty.before === null
           ? []
-          : [{ owner, root: { session: id, workspace, pid: pty.pid, spawnedAt } }],
+          : [{ owner, root: { session: id, workspace, pid: pty.pid, spawnedAt: pty.before } }],
       );
     },
     quitStates() {
+      freeGone();
       const live = [...running].filter(({ ended }) => !ended);
+      const lost = [...running].filter(({ hold }) => hold !== undefined).length;
       return {
-        sessions: live.length,
+        sessions: live.length + lost,
+        lost,
         midTask: live.filter(
           ({ hooks, hooksOff, state }) =>
             hooks !== undefined &&
             !hooksOff &&
             (state.status === "working" || needsYou(state.status)),
         ).length,
-        unseen: live.filter(({ hooks, hooksOff }) => hooks === undefined || hooksOff).length,
+        unseen: live.filter(
+          ({ hooks, hooksOff, pty }) => hooks === undefined || hooksOff || pty?.before === null,
+        ).length,
       };
     },
     async closeAll() {
       closed = true;
       for (const [id, session] of sessions) end(id, session);
       await settled([...unsettled]);
+      freeGone();
+      await Promise.all(
+        [...running].flatMap((session) => {
+          const hold = session.hold ?? holdOf(session);
+          return hold === undefined ? [] : [last.hold(hold)];
+        }),
+      );
+      terminals.end();
       await stopListenerOnceIdle();
     },
   };

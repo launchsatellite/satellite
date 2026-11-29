@@ -1,0 +1,224 @@
+import { randomUUID } from "node:crypto";
+import {
+  terminalNews,
+  type TerminalNews,
+  type TerminalRequest,
+  type TerminalStart,
+} from "./terminal-messages.ts";
+
+export interface TerminalChild {
+  readonly pid: number;
+  post(request: TerminalRequest): void;
+  onMessage(listener: (message: unknown) => void): void;
+  onExit(listener: () => void): void;
+  kill(): void;
+}
+
+export interface Terminal {
+  readonly launch: string;
+  readonly host: number;
+  readonly pid: number;
+  readonly before: number | null;
+  readonly after: number | null;
+  readonly started: Promise<boolean>;
+  write(data: string): void;
+  resize(cols: number, rows: number): void;
+  ack(chars: number): void;
+  kill(): Promise<void>;
+  onData(listener: (data: string) => void): void;
+  onExit(listener: (exitCode: number, signal: number | undefined) => void): void;
+  onLost(listener: () => void): void;
+}
+
+export interface Terminals {
+  start(options: Omit<TerminalStart, "kind" | "launch">): Terminal;
+  end(): void;
+}
+
+interface Host {
+  readonly child: TerminalChild;
+  readonly terminals: Map<string, Entry>;
+  pid: number;
+  ready: boolean;
+  over: boolean;
+}
+
+interface Entry {
+  readonly terminal: Terminal;
+  send(): void;
+  hear(news: Exclude<TerminalNews, { kind: "ready" }>): void;
+  lose(): void;
+}
+
+function createEntry(host: Host, request: TerminalStart): Entry {
+  const { launch } = request;
+  const started = Promise.withResolvers<boolean>();
+  const killed = Promise.withResolvers<undefined>();
+  let pid = 0;
+  let before: number | null = null;
+  let after: number | null = null;
+  let killing = false;
+  let posted = false;
+  let answered = false;
+  let over = false;
+  let data: (data: string) => void = () => undefined;
+  let exit: (exitCode: number, signal: number | undefined) => void = () => undefined;
+  let lost: () => void = () => undefined;
+
+  const finish = () => {
+    over = true;
+    if (!killing) host.terminals.delete(launch);
+  };
+  const post = (message: TerminalRequest) => {
+    if (posted && !over && !host.over) host.child.post(message);
+  };
+  const fail = () => {
+    finish();
+    if (answered) exit(1, undefined);
+    else started.resolve(false);
+  };
+  const lose = () => {
+    if (over || !posted) killed.resolve(undefined);
+    if (over) return;
+    if (!posted) {
+      fail();
+      return;
+    }
+    finish();
+    lost();
+    started.resolve(true);
+  };
+
+  return {
+    terminal: {
+      launch,
+      get host() {
+        return host.pid;
+      },
+      get pid() {
+        return pid;
+      },
+      get before() {
+        return before;
+      },
+      get after() {
+        return after;
+      },
+      started: started.promise,
+      write(text) {
+        post({ kind: "write", launch, data: text });
+      },
+      resize(cols, rows) {
+        if (!posted) Object.assign(request, { cols, rows });
+        post({ kind: "resize", launch, cols, rows });
+      },
+      ack(chars) {
+        post({ kind: "ack", launch, chars });
+      },
+      kill() {
+        if (over && !killing) return Promise.resolve();
+        if (!killing) post({ kind: "kill", launch });
+        killing = true;
+        return killed.promise;
+      },
+      onData(listener) {
+        data = listener;
+      },
+      onExit(listener) {
+        exit = listener;
+      },
+      onLost(listener) {
+        lost = listener;
+      },
+    },
+    send() {
+      host.child.post(request);
+      posted = true;
+      if (killing) post({ kind: "kill", launch });
+    },
+    hear(news) {
+      if (news.kind === "killed") {
+        killed.resolve(undefined);
+        killing = false;
+        if (over) host.terminals.delete(launch);
+      } else if (over) {
+        return;
+      } else if (news.kind === "started") {
+        ({ pid, before, after } = news);
+        answered = true;
+        started.resolve(true);
+      } else if (news.kind === "pid") {
+        ({ pid, after } = news);
+      } else if (news.kind === "data") {
+        data(news.data);
+      } else if (news.kind === "exit") {
+        finish();
+        exit(news.exitCode, news.signal ?? undefined);
+      } else if (news.kind === "failed") {
+        fail();
+      } else {
+        lose();
+      }
+    },
+    lose,
+  };
+}
+
+export function createTerminals(fork: () => TerminalChild): Terminals {
+  let current: Host | undefined;
+
+  const lose = (host: Host) => {
+    if (host.over) return;
+    host.over = true;
+    if (current === host) current = undefined;
+    for (const entry of [...host.terminals.values()]) entry.lose();
+    host.terminals.clear();
+  };
+
+  const connect = (): Host => {
+    const child = fork();
+    const host: Host = { child, terminals: new Map(), pid: 0, ready: false, over: false };
+    child.onMessage((message) => {
+      const parsed = terminalNews.safeParse(message);
+      if (host.over || !parsed.success) return;
+      const news = parsed.data;
+      if (news.kind !== "ready") {
+        host.terminals.get(news.launch)?.hear(news);
+        return;
+      }
+      if (host.ready) return;
+      host.ready = true;
+      host.pid = child.pid;
+      for (const entry of host.terminals.values()) entry.send();
+    });
+    child.onExit(() => {
+      lose(host);
+    });
+    return host;
+  };
+
+  return {
+    start(options) {
+      const host = (current ??= connect());
+      const { command, env, args } = options;
+      const entry = createEntry(host, {
+        ...options,
+        kind: "start",
+        launch: randomUUID(),
+        command: { file: command.file, args: [...command.args] },
+        args: [...args],
+        env: { ...env },
+      });
+      host.terminals.set(entry.terminal.launch, entry);
+      if (host.ready) entry.send();
+      return entry.terminal;
+    },
+    end() {
+      const host = current;
+      current = undefined;
+      if (host === undefined) return;
+      host.over = true;
+      host.child.kill();
+    },
+  };
+}

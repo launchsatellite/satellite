@@ -1,13 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { windowsCommandLine, windowsPty } from "./pty.ts";
-
-describe("windowsPty", () => {
-  it("names ConPTY and the Windows build, and nothing elsewhere", () => {
-    expect(windowsPty("win32", "10.0.22631")).toEqual({ backend: "conpty", buildNumber: 22631 });
-    expect(windowsPty("win32", "10.0")).toBeNull();
-    expect(windowsPty("darwin", "25.5.0")).toBeNull();
-  });
-});
+import { windowsCommandLine } from "./pty.ts";
 
 function parsedCommandLine(line: string): string[] {
   const args: string[] = [];

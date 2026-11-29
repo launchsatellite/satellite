@@ -378,7 +378,12 @@ export async function archiveWorkspace(
         : `Satellite couldn't check whether ${name} has submodules checked out, so it won't archive it.`,
     );
   }
-  await sessions.stopInside(path);
+  const unconfirmed = new BridgeFailure(
+    "refused",
+    `Satellite can't confirm that every Claude Code session in ${name} ended, so it won't archive it yet. Nothing was deleted. Try again, and restart your computer if this stays.`,
+  );
+  if (sessions.lostInside(path)) throw unconfirmed;
+  if (!(await sessions.stopInside(path))) throw unconfirmed;
   const walked = await walkForRemoval(path);
   if (walked.kind === "kept") throw keptFailure(name, walked.kept, 0);
   const latest = await readInspection(home, project, record);

@@ -161,9 +161,10 @@ function sessionsStub(): WorkspaceSessions & { stopped: string[] } {
   return {
     stopped,
     countInside: () => 0,
+    lostInside: () => false,
     stopInside: (folder) => {
       stopped.push(folder);
-      return Promise.resolve();
+      return Promise.resolve(true);
     },
   };
 }
@@ -370,6 +371,22 @@ describe("archiveWorkspace", { timeout: realGitMs }, () => {
     expect(sessions.stopped).toEqual([]);
     expect(removeCalls()).toEqual([]);
     expect(await exists(join(record.path, "late.md"))).toBe(true);
+  });
+
+  it("keeps the folder when a session there is lost, before or while it is stopped", async () => {
+    const project = await repository("repo", true);
+    const record = await workspace(project, "fix-login");
+    const { fingerprint } = await inspectWorkspace(home, project, record, 0);
+    const lost = { ...sessionsStub(), lostInside: () => true };
+    const losing = { ...sessionsStub(), stopInside: () => Promise.resolve(false) };
+    for (const sessions of [lost, losing]) {
+      await expect(
+        archiveWorkspace(home, project, record, fingerprint, sessions),
+      ).rejects.toMatchObject({ code: "refused" });
+    }
+    expect(lost.stopped).toEqual([]);
+    expect(removeCalls()).toEqual([]);
+    expect(await exists(record.path)).toBe(true);
   });
 
   it("refuses a folder put in the place of the inspected one under the same inode number", async () => {
