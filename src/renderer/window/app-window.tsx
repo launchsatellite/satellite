@@ -627,7 +627,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     opened,
     open: openDiffTab,
     close: closeDiff,
-    onIndex: setDiffIndex,
+    onAround: setDiffAround,
     see: seeDiff,
   } = useOpenDiffs(changesHere, isListed);
   const frontHere = hereText !== null && front?.place === hereText ? front.tab : null;
@@ -719,7 +719,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     answeredVisit: diff === null ? null : changesIn[diff.view].answeredVisit,
     front: diffShown,
     opened,
-    onIndex: setDiffIndex,
+    onAround: setDiffAround,
     onOpen: openDiff,
   });
   const layoutShown =

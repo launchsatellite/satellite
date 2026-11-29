@@ -27,7 +27,7 @@ const keptLists = 16;
 const noFiles: readonly ChangedFile[] = [];
 const transientReasons = new Set(["hung", "failed"]);
 
-function isVisible(): boolean {
+export function isVisible(): boolean {
   return document.visibilityState === "visible";
 }
 
@@ -168,9 +168,9 @@ export function useChanges(
         });
         if (!stopped) {
           setKept((current) => withAnswer(current, place, result));
+          setFreshPlace(result.ok && result.value.changes.kind === "files" ? place : null);
           if (result.ok) {
             const files = result.value.changes.kind === "files";
-            setFreshPlace(files ? place : null);
             if (files) {
               setAnsweredVisit(visitAtStart);
               for (const listen of listeners.current) listen();

@@ -38,15 +38,18 @@ describe("fileAfter", () => {
   const files = [{ path: "a" }, { path: "b" }, { path: "c" }];
 
   it("stops at both ends and starts at the focused row or the first", () => {
-    expect(fileAfter(files, { path: "c", index: 2 }, undefined, 1)).toBe(2);
-    expect(fileAfter(files, { path: "a", index: 0 }, undefined, -1)).toBe(0);
+    expect(fileAfter(files, { path: "c", around: files }, undefined, 1)).toBe(2);
+    expect(fileAfter(files, { path: "a", around: files }, undefined, -1)).toBe(0);
     expect(fileAfter(files, undefined, "b", 1)).toBe(1);
     expect(fileAfter(files, undefined, undefined, -1)).toBe(0);
   });
 
   it("steps to the neighbours of a file that left the list", () => {
-    expect(fileAfter(files, { path: "gone", index: 1 }, undefined, 1)).toBe(1);
-    expect(fileAfter(files, { path: "gone", index: 1 }, undefined, -1)).toBe(0);
-    expect(fileAfter(files, { path: "gone", index: 3 }, undefined, 1)).toBe(2);
+    const around = ["first", "a", "gone", "late", "b", "c"].map((path) => ({ path }));
+    expect(fileAfter(files, { path: "gone", around }, undefined, 1)).toBe(1);
+    expect(fileAfter(files, { path: "gone", around }, undefined, -1)).toBe(0);
+    expect(fileAfter(files, { path: "late", around: around.slice(0, 4) }, undefined, 1)).toBe(2);
+    expect(fileAfter(files, { path: "first", around }, undefined, -1)).toBe(0);
+    expect(fileAfter(files, { path: "gone", around: [] }, undefined, 1)).toBe(0);
   });
 });
