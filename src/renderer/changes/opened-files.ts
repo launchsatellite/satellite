@@ -1,14 +1,29 @@
 import { changesLimits, type ChangedFile } from "../../shared/bridge-contract.ts";
 
-export type OpenedFiles = ReadonlyMap<string, ReadonlyMap<string, string>>;
-type Stamped = Pick<ChangedFile, "path" | "stamp" | "stamped">;
+interface Mark {
+  stamp: string;
+  uncounted: boolean;
+}
+export type OpenedFiles = ReadonlyMap<string, ReadonlyMap<string, Mark>>;
+type Listed = Pick<ChangedFile, "path" | "stamp" | "stamped" | "added">;
 
-export function markOpened(opened: OpenedFiles, place: string, file: Stamped): OpenedFiles {
+function holds(mark: Mark | undefined, file: Listed): boolean {
+  return mark?.stamp === file.stamp && !(mark.uncounted && file.added !== null);
+}
+
+export function markOpened(
+  opened: OpenedFiles,
+  place: string,
+  file: Listed,
+  binary: boolean,
+): OpenedFiles {
   const before = opened.get(place);
-  if (!file.stamped || before?.get(file.path) === file.stamp) return opened;
+  const uncounted = binary && file.added === null;
+  const kept = before?.get(file.path);
+  if (!file.stamped || (kept?.stamp === file.stamp && kept.uncounted === uncounted)) return opened;
   const paths = new Map(before);
   paths.delete(file.path);
-  paths.set(file.path, file.stamp);
+  paths.set(file.path, { stamp: file.stamp, uncounted });
   const oldest = paths.keys().next().value;
   if (paths.size > changesLimits.files && oldest !== undefined) paths.delete(oldest);
   return new Map(opened).set(place, paths);
@@ -17,9 +32,9 @@ export function markOpened(opened: OpenedFiles, place: string, file: Stamped): O
 export function isUnopened(
   opened: OpenedFiles,
   place: string,
-  file: Stamped,
+  file: Listed,
   seenInFront: boolean,
 ): boolean {
   if (!file.stamped) return true;
-  return !seenInFront && opened.get(place)?.get(file.path) !== file.stamp;
+  return !seenInFront && !holds(opened.get(place)?.get(file.path), file);
 }

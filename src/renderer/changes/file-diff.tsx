@@ -21,7 +21,7 @@ import type { DiffHandle, DiffSide } from "../diff/read-only-editor.tsx";
 import { diffLabels, openingSentence, sideSentence } from "./change-words.ts";
 import { Sentence } from "./changes-sentence.tsx";
 import { pollDelay } from "../ui/refresh-schedule.ts";
-import { changesPlace } from "./use-changes.ts";
+import { changesPlace, fileVersion, type ListedChanges } from "./use-changes.ts";
 
 export interface ShownText {
   path: string;
@@ -36,12 +36,12 @@ interface FileDiffProps {
   inline: boolean;
   front: boolean;
   askable: boolean;
-  answers: number;
+  onAnswer: ListedChanges["onAnswer"];
   waiting: string | null;
   handle: Ref<DiffHandle>;
   onMoved: () => void;
   onShown: (shown: ShownText | null) => void;
-  onSeen: (file: ChangedFile) => void;
+  onSeen: (file: ChangedFile, binary: boolean) => void;
 }
 
 interface Answer {
@@ -185,7 +185,7 @@ export function FileDiff({
   inline,
   front,
   askable,
-  answers,
+  onAnswer,
   waiting,
   handle,
   onMoved,
@@ -193,7 +193,16 @@ export function FileDiff({
   onSeen,
 }: FileDiffProps) {
   const place = changesPlace(workspace, view);
-  const version = file.stamped ? file.stamp : `${file.stamp}:${String(answers)}`;
+  const [listAnswers, setListAnswers] = useState(0);
+  const { stamped } = file;
+  useEffect(() => {
+    if (stamped) return;
+    return onAnswer(() => {
+      setListAnswers((count) => count + 1);
+    });
+  }, [stamped, onAnswer]);
+  const details = fileVersion(file);
+  const version = stamped ? details : `${details}\u0000${String(listAnswers)}`;
   const key = `${place}\u0000${file.path}\u0000${version}`;
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [retried, setRetried] = useState({ key, count: 0 });
@@ -276,9 +285,10 @@ export function FileDiff({
   );
 
   const seen = front && current && !passing(drawn) ? drawn.file : null;
+  const binary = drawn?.sides?.kind === "binary";
   const see = useCallback(() => {
-    if (seen !== null) onSeen(seen);
-  }, [seen, onSeen]);
+    if (seen !== null) onSeen(seen, binary);
+  }, [seen, binary, onSeen]);
 
   if (drawn === null && waiting !== null) {
     return <Sentence testId="diff-waiting" text={waiting} />;

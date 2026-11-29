@@ -20,7 +20,7 @@ interface DiffPaneProps {
   inline: boolean;
   onInline: (inline: boolean) => void;
   onNarrow: (narrow: boolean) => void;
-  onSeen: (file: ChangedFile) => void;
+  onSeen: (file: ChangedFile, binary: boolean) => void;
   review: Review;
 }
 
@@ -154,7 +154,7 @@ export function DiffPane({
             inline={inline || narrow}
             front={front}
             askable={front && listed.fresh}
-            answers={listed.answers}
+            onAnswer={listed.onAnswer}
             waiting={listed.fresh ? null : listed.error}
             handle={review.onHandle}
             onMoved={review.onMoved}

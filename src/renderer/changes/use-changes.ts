@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { isWatched, onWatchedChange } from "../bridge/watch-news.ts";
 import type {
   BridgeResult,
@@ -79,7 +79,13 @@ export interface ListedChanges {
   list: ChangesList | undefined;
   error: string | null;
   fresh: boolean;
-  answers: number;
+  answeredVisit: number | null;
+  onAnswer: (listen: () => void) => () => void;
+}
+
+export function fileVersion(file: ChangedFile): string {
+  const { stamp, tracked, kind, from, added, removed } = file;
+  return [stamp, tracked, kind, from, added, removed].join("\u0000");
 }
 
 export function workspacePlace({ projectId, workspace }: WorkspaceRef): string {
@@ -98,11 +104,13 @@ export function useChanges(
   workspace: WorkspaceRef | null,
   view: ChangesView,
   finished: string,
-  selected: string | undefined,
+  visit: number | null,
 ): ListedChanges & { header: Header | undefined } {
   const [kept, setKept] = useState<ReadonlyMap<string, ListedPlace>>(new Map());
   const [freshPlace, setFreshPlace] = useState<string | null>(null);
-  const [answers, setAnswers] = useState(0);
+  const [answeredVisit, setAnsweredVisit] = useState<number | null>(null);
+  const visitNow = useRef(visit);
+  const listeners = useRef(new Set<() => void>());
   const [header, setHeader] = useState<Header | null>(null);
   const refresh = useRef<() => void>(() => undefined);
   const calm = useRef<() => void>(() => undefined);
@@ -116,6 +124,10 @@ export function useChanges(
     setAskedPlace(place);
     setFreshPlace(null);
   }
+
+  useEffect(() => {
+    visitNow.current = visit;
+  }, [visit]);
 
   useEffect(() => {
     if (projectId === undefined || key === undefined || place === null) return;
@@ -132,6 +144,7 @@ export function useChanges(
         };
       },
       read: async () => {
+        const visitAtStart = visitNow.current;
         const result = await invoke("changes.list", {
           workspace: { projectId, workspace: key },
           view,
@@ -141,7 +154,10 @@ export function useChanges(
           if (result.ok) {
             const files = result.value.changes.kind === "files";
             setFreshPlace(files ? place : null);
-            if (files) setAnswers((count) => count + 1);
+            if (files) {
+              setAnsweredVisit(visitAtStart);
+              for (const listen of listeners.current) listen();
+            }
             const { base, ahead, behind } = result.value;
             const next = { workspace: `${projectId}/${key}`, base, ahead, behind };
             setHeader((current) => (sameHeader(current, next) ? current : next));
@@ -185,8 +201,16 @@ export function useChanges(
   }, [place, finished]);
 
   useEffect(() => {
-    calm.current();
-  }, [selected]);
+    if (visit !== null) calm.current();
+  }, [visit]);
+
+  const onAnswer = useCallback((listen: () => void) => {
+    const listening = listeners.current;
+    listening.add(listen);
+    return () => {
+      listening.delete(listen);
+    };
+  }, []);
 
   const shownHeader = header?.workspace === here ? header : undefined;
   const listed = place === null ? undefined : kept.get(place);
@@ -194,7 +218,8 @@ export function useChanges(
     list: listed?.list,
     error: listed?.error ?? null,
     fresh: place !== null && freshPlace === place,
-    answers,
+    answeredVisit,
+    onAnswer,
     header: shownHeader,
   };
 }

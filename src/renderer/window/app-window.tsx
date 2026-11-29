@@ -18,7 +18,7 @@ import { sideOnly } from "../changes/file-diff.tsx";
 import { conflictRequest } from "../changes/prompt-requests.ts";
 import { filesOf, useChanges, workspacePlace } from "../changes/use-changes.ts";
 import { useOpenDiffs } from "../changes/use-open-diffs.ts";
-import { useReview } from "../changes/use-review.ts";
+import { useReview, useVisit } from "../changes/use-review.ts";
 import { FilesView } from "../files/files-view.tsx";
 import { sendToClaudeCode } from "../sessions/send-to-claude-code.ts";
 import { createCommandRegistry, type Command } from "../commands/command-registry.ts";
@@ -632,15 +632,17 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   } = useOpenDiffs(changesHere, isListed);
   const frontHere = hereText !== null && front?.place === hereText ? front.tab : null;
   const diffFront = frontHere === "diff" && diff !== null;
-  const diffWatched = diffFront ? diff.path : undefined;
+  const diffShown = diffFront && sessionsShown && page === null && repoProject === undefined;
+  const visit = useVisit(diff, diffShown);
+  const visitIn = (view: ChangesShown) => (diff?.view === view ? visit : null);
   const uncommittedRead =
     filesShown || changesView === "uncommitted" || diff?.view === "uncommitted";
-  const branchChanges = useChanges(changesHere, "branch", finishedHere, diffWatched);
+  const branchChanges = useChanges(changesHere, "branch", finishedHere, visitIn("branch"));
   const uncommittedChanges = useChanges(
     uncommittedRead ? changesHere : null,
     "uncommitted",
     finishedHere,
-    diffWatched,
+    visitIn("uncommitted"),
   );
   const changesIn = { branch: branchChanges, uncommitted: uncommittedChanges };
   const changes = changesIn[changesView];
@@ -678,7 +680,6 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   const openFileTab = fileTabs.open;
   const activateFileTab = fileTabs.activate;
   const fileFront = frontHere === "file" && fileTabs.active !== null;
-  const diffShown = diffFront && sessionsShown && page === null && repoProject === undefined;
   const sessionMark = { place: hereText, active: activeSession, count: tabsHere.length };
   const [seenMark, setSeenMark] = useState(sessionMark);
   const closedOne = seenMark.place === hereText && tabsHere.length < seenMark.count;
@@ -714,7 +715,8 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   const review = useReview({
     diff,
     files: diff === null ? [] : filesOf(changesIn[diff.view].list),
-    answers: diff === null ? 0 : changesIn[diff.view].answers,
+    visit,
+    answeredVisit: diff === null ? null : changesIn[diff.view].answeredVisit,
     front: diffShown,
     opened,
     onIndex: setDiffIndex,

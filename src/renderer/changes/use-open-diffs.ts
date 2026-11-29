@@ -15,7 +15,7 @@ interface OpenDiffs {
   open: (view: ChangesView, path: string) => void;
   close: () => void;
   onIndex: (index: number) => void;
-  see: (file: ChangedFile) => void;
+  see: (file: ChangedFile, binary: boolean) => void;
 }
 
 function listedOnly<T>(
@@ -61,10 +61,10 @@ export function useOpenDiffs(
     setDiffs((current) => new Map(current).set(here, { ...diff, index }));
   };
   const see = useCallback(
-    (file: ChangedFile) => {
+    (file: ChangedFile, binary: boolean) => {
       if (diffPlace === null) return;
       setOpened((current) => {
-        const next = markOpened(current, diffPlace, file);
+        const next = markOpened(current, diffPlace, file, binary);
         return next === current
           ? current
           : listedOnly(next, (place) => isListed(place.slice(0, place.lastIndexOf("/"))));

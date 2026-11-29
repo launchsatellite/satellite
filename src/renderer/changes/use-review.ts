@@ -6,18 +6,19 @@ import type { ShownText } from "./file-diff.tsx";
 import { fileAfter, reviewStep } from "./review-keys.ts";
 import { isUnopened, type OpenedFiles } from "./opened-files.ts";
 import type { OpenDiff } from "./use-open-diffs.ts";
-import { changesPlace } from "./use-changes.ts";
+import { changesPlace, fileVersion } from "./use-changes.ts";
 
 interface Reached {
   place: string;
   path: string;
-  stamp: string;
+  version: string;
   at: string;
 }
 interface ReviewInput {
   diff: OpenDiff | null;
   files: readonly ChangedFile[];
-  answers: number;
+  visit: number | null;
+  answeredVisit: number | null;
   front: boolean;
   opened: OpenedFiles;
   onIndex: (index: number) => void;
@@ -52,10 +53,19 @@ function typesText(target: EventTarget): boolean {
   );
 }
 
+export function useVisit(diff: OpenDiff | null, front: boolean): number | null {
+  const key =
+    front && diff !== null ? `${changesPlace(diff.workspace, diff.view)}\u0000${diff.path}` : null;
+  const [visit, setVisit] = useState({ key, count: 0 });
+  if (visit.key !== key) setVisit({ key, count: visit.count + 1 });
+  return key === null ? null : visit.count;
+}
+
 export function useReview({
   diff,
   files: diffFiles,
-  answers,
+  visit,
+  answeredVisit,
   front,
   opened,
   onIndex,
@@ -73,19 +83,14 @@ export function useReview({
   const index = diff === null ? -1 : diffFiles.findIndex(({ path }) => path === diff.path);
   const file = diffFiles[index];
   if (diff !== null && file !== undefined && diff.index !== index) onIndex(index);
-  const frontKey = front && place !== null && diff !== null ? `${place}\u0000${diff.path}` : null;
-  const [visit, setVisit] = useState({ key: frontKey, answers });
-  if (visit.key !== frontKey) setVisit({ key: frontKey, answers });
   const seenNow =
-    frontKey !== null &&
-    visit.key === frontKey &&
-    answers > visit.answers &&
+    visit !== null &&
+    answeredVisit === visit &&
     place !== null &&
     file !== undefined &&
     !isUnopened(opened, place, file, false);
-  const [seenKey, setSeenKey] = useState<string | null>(null);
-  const seen = seenNow || seenKey === frontKey ? frontKey : null;
-  if (seenKey !== seen) setSeenKey(seen);
+  const [seenVisit, setSeenVisit] = useState<number | null>(null);
+  if (seenNow && seenVisit !== visit) setSeenVisit(visit);
 
   const stepChange = (direction: 1 | -1) => {
     const ready = front && shown?.current === true && shown.path === file?.path;
@@ -97,7 +102,7 @@ export function useReview({
     }
     const at = String(step.index + 1);
     const count = String(step.count);
-    setReached({ place, path: file.path, stamp: file.stamp, at: `${at}/${count}` });
+    setReached({ place, path: file.path, version: fileVersion(file), at: `${at}/${count}` });
     say(`Change ${at} of ${count}`);
   };
 
@@ -136,10 +141,10 @@ export function useReview({
     reached !== null &&
     reached.place === place &&
     reached.path === file?.path &&
-    reached.stamp === file.stamp;
+    reached.version === fileVersion(file);
   return {
     file,
-    seenInFront: seen !== null,
+    seenInFront: visit !== null && seenVisit === visit,
     press,
     reached: stillThere ? reached.at : null,
     said,
