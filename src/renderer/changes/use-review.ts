@@ -20,7 +20,6 @@ interface ReviewInput {
   answeredVisit: number | null;
   front: boolean;
   opened: OpenedFiles;
-  onAround: (files: readonly ChangedFile[]) => void;
   onOpen: (view: ChangesView, path: string) => void;
 }
 interface ReviewPress {
@@ -77,7 +76,6 @@ export function useReview({
   answeredVisit,
   front,
   opened,
-  onAround,
   onOpen,
 }: ReviewInput): Review {
   const [handle, setHandle] = useState<DiffHandle | null>(null);
@@ -89,9 +87,7 @@ export function useReview({
   };
   const place = diff === null ? null : changesPlace(diff.workspace, diff.view);
 
-  const index = diff === null ? -1 : diffFiles.findIndex(({ path }) => path === diff.path);
-  const file = diffFiles[index];
-  if (diff !== null && file !== undefined && diff.around !== diffFiles) onAround(diffFiles);
+  const file = diff === null ? undefined : diffFiles.find(({ path }) => path === diff.path);
   const seenNow =
     visit !== null &&
     answeredVisit === visit &&
@@ -132,8 +128,7 @@ export function useReview({
       return undefined;
     }
     const open = diff?.view === view ? diff : null;
-    const start = open === null ? undefined : { path: open.path, around: open.around };
-    const target = fileAfter(files, start, focused, step.direction);
+    const target = fileAfter(files, open?.path, focused, step.direction);
     const next = files[target];
     if (next === undefined) return undefined;
     if (!front || next.path !== open?.path) onOpen(view, next.path);

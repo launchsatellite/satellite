@@ -23,11 +23,12 @@ export function markOpened(
 ): OpenedFiles {
   const before = opened.get(place);
   const kept = before?.get(file.path);
-  if (!file.stamped || (kept?.shown === shown && kept.file === file)) return opened;
-  if (kept?.shown === "text" && kept.file.stamp === file.stamp) return opened;
+  if (!file.stamped) return opened;
+  const answer = kept?.shown === "text" && kept.file.stamp === file.stamp ? "text" : shown;
+  if (kept?.shown === answer && kept.file === file) return opened;
   const paths = new Map(before);
   paths.delete(file.path);
-  paths.set(file.path, { shown, file });
+  paths.set(file.path, { shown: answer, file });
   const oldest = paths.keys().next().value;
   if (paths.size > changesLimits.files && oldest !== undefined) paths.delete(oldest);
   return new Map(opened).set(place, paths);

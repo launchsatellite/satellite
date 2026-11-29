@@ -35,21 +35,22 @@ describe("reviewStep", () => {
 });
 
 describe("fileAfter", () => {
-  const files = [{ path: "a" }, { path: "b" }, { path: "c" }];
+  const listed = (...paths: string[]) => paths.map((path) => ({ path }));
+  const files = listed("a", "b", "c");
 
   it("stops at both ends and starts at the focused row or the first", () => {
-    expect(fileAfter(files, { path: "c", around: files }, undefined, 1)).toBe(2);
-    expect(fileAfter(files, { path: "a", around: files }, undefined, -1)).toBe(0);
+    expect(fileAfter(files, "c", undefined, 1)).toBe(2);
+    expect(fileAfter(files, "a", undefined, -1)).toBe(0);
     expect(fileAfter(files, undefined, "b", 1)).toBe(1);
     expect(fileAfter(files, undefined, undefined, -1)).toBe(0);
+    expect(fileAfter([], "a", undefined, 1)).toBe(0);
   });
 
-  it("steps to the neighbours of a file that left the list", () => {
-    const around = ["first", "a", "gone", "late", "b", "c"].map((path) => ({ path }));
-    expect(fileAfter(files, { path: "gone", around }, undefined, 1)).toBe(1);
-    expect(fileAfter(files, { path: "gone", around }, undefined, -1)).toBe(0);
-    expect(fileAfter(files, { path: "late", around: around.slice(0, 4) }, undefined, 1)).toBe(2);
-    expect(fileAfter(files, { path: "first", around }, undefined, -1)).toBe(0);
-    expect(fileAfter(files, { path: "gone", around: [] }, undefined, 1)).toBe(0);
+  it("steps to the nearest files around one that left, whatever else came or went", () => {
+    expect(fileAfter(listed("b", "d", "e"), "c", undefined, 1)).toBe(1);
+    expect(fileAfter(listed("b", "d", "e"), "c", undefined, -1)).toBe(0);
+    expect(fileAfter(listed("d", "e", "f"), "a", undefined, 1)).toBe(0);
+    expect(fileAfter(listed("a", "f", "h", "z"), "g", undefined, 1)).toBe(2);
+    expect(fileAfter(listed("a", "f", "h", "z"), "g", undefined, -1)).toBe(1);
   });
 });
