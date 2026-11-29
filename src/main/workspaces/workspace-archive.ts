@@ -382,7 +382,7 @@ export async function archiveWorkspace(
     "refused",
     `Satellite can't confirm that every Claude Code session in ${name} ended, so this workspace can't be archived yet. Nothing was deleted. Try again, and restart your computer if this stays.`,
   );
-  if (sessions.lostInside(path)) throw unconfirmed;
+  if (await sessions.lostInside(path)) throw unconfirmed;
   if (!(await sessions.stopInside(path))) throw unconfirmed;
   const walked = await walkForRemoval(path);
   if (walked.kind === "kept") throw keptFailure(name, walked.kept, 0);

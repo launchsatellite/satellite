@@ -17,6 +17,7 @@ function setup() {
     kill: () => void;
     tell: (message: unknown) => void;
     exit: () => void;
+    gone?: boolean;
   }[] = [];
   const terminals = createTerminals(() => {
     const child: (typeof children)[number] = {
@@ -26,8 +27,11 @@ function setup() {
       exit: vi.fn(),
     };
     children.push(child);
+    const id = 4000 + children.length;
     return {
-      pid: 4000 + children.length,
+      get pid() {
+        return child.gone === true ? 0 : id;
+      },
       post: (request) => {
         child.posted.push(request);
       },
@@ -111,6 +115,21 @@ describe("createTerminals", () => {
     children[0]?.exit();
     expect(await terminal.started).toBe(false);
     expect(events).toEqual([]);
+  });
+
+  it("posts nothing to a process that is already gone, so the start only fails", async () => {
+    for (const readyFirst of [true, false]) {
+      const { terminals, children } = setup();
+      const earlier = terminals.start(options);
+      const [child] = children;
+      if (readyFirst) child?.tell({ kind: "ready" });
+      if (child !== undefined) child.gone = true;
+      const terminal = readyFirst ? terminals.start(options) : earlier;
+      if (!readyFirst) child?.tell({ kind: "ready" });
+      child?.exit();
+      expect(await terminal.started).toBe(false);
+      expect(child?.posted).toHaveLength(readyFirst ? 1 : 0);
+    }
   });
 
   it("loses a posted start without an exit, and starts a new process that hears nothing old", async () => {

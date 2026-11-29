@@ -49,7 +49,7 @@ type StartRequest = Parameters<BridgeHandlers["terminal.start"]>[0];
 
 export interface WorkspaceSessions {
   countInside(folder: string): number;
-  lostInside(folder: string): boolean;
+  lostInside(folder: string): Promise<boolean>;
   stopInside(folder: string): Promise<boolean>;
 }
 export interface TerminalSessions {
@@ -143,12 +143,12 @@ function endingOf(session: Session, exitCode: number, signal: number | undefined
 }
 
 function holdOf(session: Session): Hold | undefined {
-  const { pty, sessionId } = session;
-  if (pty === undefined || sessionId === undefined) return undefined;
+  const { pty, sessionId, cwd } = session;
+  if (pty === undefined || sessionId === undefined || cwd === undefined) return undefined;
   const { launch, pid, host, before, after } = pty;
   const lost = Date.now();
   const timer = steadyMs();
-  return { launch, sessionId, pid, host, before, after, lost, timer };
+  return { launch, sessionId, folder: cwd, pid, host, before, after, lost, timer };
 }
 
 function isEnded(session: Session): boolean {
@@ -337,11 +337,9 @@ export function createTerminalSessions({
     const killing = session.pty?.kill();
     if (killing === undefined) return;
     session.killing = killing;
-    const answered = Promise.race([
-      killing.then(() => delay(exitGraceMs, true)),
-      delay(killBoundMs, false),
-    ]);
+    const answered = Promise.race([killing.then(() => true), delay(killBoundMs, false)]);
     void answered.then(async (inTime) => {
+      if (inTime) await delay(exitGraceMs);
       await release(session);
       if (inTime && session.hold === undefined) settle(session);
       stopWaiting(session);
@@ -663,9 +661,13 @@ export function createTerminalSessions({
     },
     sessionsInside: {
       countInside: (folder) => inside(folder).length,
-      lostInside(folder) {
+      async lostInside(folder) {
+        const saved = await last.held();
         freeGone();
-        return inside(folder).some(({ waitedOut }) => waitedOut);
+        return (
+          inside(folder).some(({ waitedOut }) => waitedOut) ||
+          saved.some((hold) => isInsidePath(folder, hold.folder) && !isGone(hold.pid))
+        );
       },
       async stopInside(folder) {
         const stopping = inside(folder);

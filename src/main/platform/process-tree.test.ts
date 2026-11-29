@@ -518,6 +518,20 @@ describe("endSubtree on a fake table", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it("signals nothing once it may no longer stop, however late that turns out", async () => {
+    const send = vi.fn(() => Promise.resolve());
+    const prepared = vi.fn(() => Promise.resolve({ ready: true, starts: new Map(), send }));
+    await expect(
+      endSubtree(
+        target,
+        () => Promise.resolve([above, target]),
+        prepared,
+        () => prepared.mock.calls.length === 0,
+      ),
+    ).rejects.toBeInstanceOf(StopRefused);
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it("passes the first delivery to the force round, so it compares with the first starts", async () => {
     const { prepare, deliveries } = recording();
     await expect(

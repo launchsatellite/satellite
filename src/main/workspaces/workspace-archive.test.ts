@@ -161,7 +161,7 @@ function sessionsStub(): WorkspaceSessions & { stopped: string[] } {
   return {
     stopped,
     countInside: () => 0,
-    lostInside: () => false,
+    lostInside: () => Promise.resolve(false),
     stopInside: (folder) => {
       stopped.push(folder);
       return Promise.resolve(true);
@@ -377,7 +377,7 @@ describe("archiveWorkspace", { timeout: realGitMs }, () => {
     const project = await repository("repo", true);
     const record = await workspace(project, "fix-login");
     const { fingerprint } = await inspectWorkspace(home, project, record, 0);
-    const lost = { ...sessionsStub(), lostInside: () => true };
+    const lost = { ...sessionsStub(), lostInside: () => Promise.resolve(true) };
     const losing = { ...sessionsStub(), stopInside: () => Promise.resolve(false) };
     for (const sessions of [lost, losing]) {
       await expect(

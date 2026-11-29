@@ -148,27 +148,37 @@ function EmptyWorkspace({
   };
   const sentence = useRef<HTMLParagraphElement>(null);
   const actions = useRef<HTMLDivElement>(null);
-  const mounted = useRef(true);
+  const latest = useRef<object>(undefined);
   const ask = useCallback(
-    async (again: boolean) => {
-      const result = await invoke("sessions.resumable", {
-        workspace: { projectId, workspace: key },
-      });
-      if (!mounted.current) return;
-      const held = result.ok ? result.value.unconfirmed : null;
-      setUnchanged(again && held === "check");
-      setUnconfirmed(held);
-      setResumable(result.ok && result.value.resumable);
-    },
+    () => invoke("sessions.resumable", { workspace: { projectId, workspace: key } }),
     [projectId, key],
   );
+  const show = (value: { resumable: boolean; unconfirmed: "check" | "restart" | null }) => {
+    setUnconfirmed(value.unconfirmed);
+    setResumable(value.resumable);
+  };
   useEffect(() => {
-    mounted.current = true;
-    void ask(false);
+    const request = {};
+    latest.current = request;
+    void ask().then((result) => {
+      if (latest.current !== request) return;
+      show(result.ok ? result.value : { resumable: false, unconfirmed: null });
+    });
     return () => {
-      mounted.current = false;
+      latest.current = undefined;
     };
   }, [ask]);
+  const checkAgain = async () => {
+    const request = {};
+    latest.current = request;
+    setChecked(true);
+    onCheckAgain();
+    setUnchanged(false);
+    const result = await ask();
+    if (latest.current !== request) return;
+    setUnchanged(!result.ok || result.value.unconfirmed === "check");
+    if (result.ok) show(result.value);
+  };
   const quietly = resumable === true && onResumeQuietly !== undefined;
   const resumingQuietly = quietly && !atLimit;
   const limited = atLimit && (full || quietly);
@@ -239,10 +249,7 @@ function EmptyWorkspace({
                 key="check"
                 testId="check-again"
                 onClick={() => {
-                  setChecked(true);
-                  onCheckAgain();
-                  setUnchanged(false);
-                  void ask(true);
+                  void checkAgain();
                 }}
               >
                 Check again

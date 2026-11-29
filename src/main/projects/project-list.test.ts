@@ -334,7 +334,7 @@ describe("createProjects", () => {
     const { store } = projectsIn(home);
     const sessions = {
       countInside: () => 0,
-      lostInside: () => false,
+      lostInside: () => Promise.resolve(false),
       stopInside: () => Promise.resolve(true),
     };
     const { handlers } = workspaceHandlers({ home, store, sessions, inFront: () => true });

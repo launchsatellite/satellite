@@ -11,7 +11,7 @@ export interface LastSessions {
   forget(ref: WorkspaceRef, sessionId: string): Promise<void>;
   keepOnly(recorded: readonly WorkspaceRef[]): Promise<void>;
   hold(hold: Hold): Promise<boolean>;
-  held(sessionId: string): Promise<readonly Hold[]>;
+  held(sessionId?: string): Promise<readonly Hold[]>;
   release(launch: string): Promise<void>;
   flush(): Promise<void>;
 }
@@ -26,6 +26,7 @@ interface Loaded extends Kept {
 
 const entryLimit = 4200;
 const holdLimit = 200;
+const folderChars = 32_768;
 const entrySchema = z.strictObject({
   projectId: z.uuid(),
   workspace: workspaceKey,
@@ -34,6 +35,7 @@ const entrySchema = z.strictObject({
 const holdSchema = z.strictObject({
   launch: z.uuid(),
   sessionId: z.uuid(),
+  folder: z.string().min(1).max(folderChars),
   pid: processId,
   host: processId,
   before: time.nullable(),
@@ -167,7 +169,8 @@ export function createLastSessions(home: string): LastSessions {
     },
     async held(sessionId) {
       await changes;
-      return (await load()).holds.filter((hold) => hold.sessionId === sessionId);
+      const { holds } = await load();
+      return holds.filter((hold) => sessionId === undefined || hold.sessionId === sessionId);
     },
     async release(launch) {
       await save(({ holds }) => {

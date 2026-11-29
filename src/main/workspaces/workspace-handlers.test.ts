@@ -26,7 +26,7 @@ vi.mock("../platform/user-environment.ts", () => ({
 const run = promisify(execFile);
 const noSessions: WorkspaceSessions = {
   countInside: () => 0,
-  lostInside: () => false,
+  lostInside: () => Promise.resolve(false),
   stopInside: () => Promise.resolve(true),
 };
 
