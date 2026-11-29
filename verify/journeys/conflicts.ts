@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 import type { AppSession } from "../driver.ts";
 import type { Journey } from "../journeys.ts";
 import { withoutGitVariables } from "../repo-recipe.ts";
-import { promptTimeoutMs, startClaude, stateIs, waitUntil } from "./conditions.ts";
+import { openRail, promptTimeoutMs, startClaude, stateIs, waitUntil } from "./conditions.ts";
 
 const execute = promisify(execFile);
 const waitMs = 15_000;
@@ -72,6 +72,7 @@ async function leavesNothing(session: AppSession, when: string): Promise<void> {
 
 async function namesTheConflict(session: AppSession): Promise<void> {
   await session.page.getByTestId("workspace-repo-alpha").click();
+  await openRail(session);
   await bannerReads(session, bannerSentence, "on opening the workspace");
   let files = "";
   await waitUntil(
@@ -132,6 +133,7 @@ async function saysItNeedsANewerGit(session: AppSession): Promise<void> {
     await writeFile(join(worktree(session), "fresh.txt"), "still to compare\n");
   });
   await session.page.getByTestId("workspace-repo-alpha").click();
+  await openRail(session);
   await bannerReads(session, oldGitSentence, "on a git older than 2.38");
   assert.equal(
     await session.page.getByTestId("changes-banner-send").count(),

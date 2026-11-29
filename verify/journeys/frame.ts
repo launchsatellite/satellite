@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 import type { AppSession } from "../driver.ts";
 import type { Journey } from "../journeys.ts";
 import { withoutGitVariables } from "../repo-recipe.ts";
-import { gone, startClaude, terminalFocused, visible, waitUntil } from "./conditions.ts";
+import { gone, openRail, startClaude, terminalFocused, visible, waitUntil } from "./conditions.ts";
 
 const waitMs = 15_000;
 const commandModifier = process.platform === "darwin" ? "Meta" : "Control+Shift";
@@ -118,6 +118,7 @@ async function panelFocused(session: AppSession, id: string, when: string): Prom
 async function checkRail(session: AppSession): Promise<void> {
   const { page } = session;
   await page.getByTestId("workspace-repo-hostile").click();
+  await openRail(session);
   await page.getByTestId("panel-files").click();
   await page.getByTestId("rail-hide").click();
   await visible(session, "rail-show", "once the rail was hidden");

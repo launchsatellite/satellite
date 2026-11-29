@@ -5,7 +5,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import type { Page } from "playwright-core";
 import type { AppSession } from "../driver.ts";
 import type { Journey } from "../journeys.ts";
-import { openPanel, startClaude, stateIs, visible, waitUntil } from "./conditions.ts";
+import { openPanel, openRail, startClaude, stateIs, visible, waitUntil } from "./conditions.ts";
 
 interface Row {
   path: string;
@@ -130,6 +130,7 @@ async function dotIs(session: AppSession, path: string, shown: boolean, when: st
 async function listsBranch(session: AppSession): Promise<void> {
   const { page } = session;
   await page.getByTestId("workspace-repo-alpha").click();
+  await openRail(session);
   let listed: Row[] = [];
   await waitUntil(
     async () => {

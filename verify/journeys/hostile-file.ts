@@ -3,7 +3,7 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { AppSession } from "../driver.ts";
 import type { Journey } from "../journeys.ts";
-import { gone, visible, waitUntil } from "./conditions.ts";
+import { gone, openRail, visible, waitUntil } from "./conditions.ts";
 
 const waitMs = 15_000;
 const keyword = "rgb(255, 121, 198)";
@@ -31,6 +31,7 @@ async function journey(session: AppSession): Promise<void> {
     });
   });
   await page.getByTestId("workspace-repo-feature").click();
+  await openRail(session);
   await page.getByTestId("changes-list").getByText("hostile.ts").click();
   await waitUntil(
     () =>

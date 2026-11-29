@@ -104,7 +104,15 @@ export async function visible(
     });
 }
 
+export async function openRail(session: AppSession): Promise<void> {
+  const folded = session.page.getByTestId("rail-open");
+  await folded.or(session.page.getByTestId("rail-hide")).waitFor({ timeout: shownTimeoutMs });
+  if (await folded.isVisible()) await folded.click();
+  await visible(session, "rail-hide", "once the rail is open");
+}
+
 export async function openPanel(session: AppSession, id: string, when: string): Promise<void> {
+  await openRail(session);
   const header = session.page.getByTestId(`panel-${id}`);
   await visible(session, `panel-${id}`, when);
   if ((await header.getAttribute("aria-expanded")) !== "true") await header.click();

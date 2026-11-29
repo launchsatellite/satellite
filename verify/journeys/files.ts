@@ -5,7 +5,7 @@ import { crc32 } from "node:zlib";
 import type { Page } from "playwright-core";
 import type { AppSession } from "../driver.ts";
 import type { Journey } from "../journeys.ts";
-import { gone, openPanel, startClaude, stateIs, waitUntil } from "./conditions.ts";
+import { gone, openPanel, openRail, startClaude, stateIs, waitUntil } from "./conditions.ts";
 
 interface Row {
   path: string;
@@ -131,6 +131,7 @@ async function tabPaths(page: Page): Promise<{ titles: string[]; active: number 
 async function listsTheDisk(session: AppSession): Promise<void> {
   const { page } = session;
   await page.getByTestId("workspace-repo-alpha").click();
+  await openRail(session);
   await rowOf(session, "README.md", "after opening Files");
   const listed = await rows(page);
   const root = listed.filter((row) => !row.path.includes("/"));
@@ -276,6 +277,7 @@ async function findsByName(session: AppSession): Promise<void> {
   while ((await page.getByTestId("file-tab-0-close").count()) > 0) {
     await page.getByTestId("file-tab-0-close").click({ force: true });
   }
+  await openPanel(session, "files", "before it is folded");
   await page.getByTestId("panel-files").click();
   await gone(session, "files", "once its panel folded");
   await openByName(session, "needle", deepFile);
