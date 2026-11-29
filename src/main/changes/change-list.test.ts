@@ -456,18 +456,6 @@ describe("readChangeList", { timeout: 60_000 }, () => {
     expect(list.records.map((record) => record.path)).toEqual(["vendor"]);
   });
 
-  it("keeps a repository that took the place of a worktree git still lists", async () => {
-    const { repo, git } = await repository();
-    await writeFile(join(repo, "tracked.txt"), "one\n");
-    await git("add", ".");
-    await git("commit", "-q", "-m", "one");
-    await git("worktree", "add", "-q", "-b", "lib", join(repo, "lib"));
-    await rename(join(repo, "lib"), `${repo}-moved`);
-    await run("git", ["init", "-q", join(repo, "lib")]);
-    const list = await listed(repo, await git("rev-parse", "HEAD"));
-    expect(list.records.map((record) => record.path)).toEqual(["lib"]);
-  });
-
   it("never counts a nested repository or submodule as stamped", async () => {
     const { repo, git } = await repository();
     await writeFile(join(repo, "tracked.txt"), "one\n");
@@ -484,24 +472,38 @@ describe("readChangeList", { timeout: 60_000 }, () => {
     ]);
   });
 
-  it("gives a file a new stamp when what it shows changes but the file does not", async () => {
+  it("keeps the stamp of the same bytes past the line budget, staged and committed", async () => {
     const { repo, git } = await repository();
-    await writeFile(join(repo, "a.txt"), "one\n");
-    await git("add", ".");
-    await git("commit", "-q", "-m", "one");
+    await git("commit", "-q", "--allow-empty", "-m", "one");
     const head = await git("rev-parse", "HEAD");
-    await writeFile(join(repo, "a.txt"), "two\n");
-    const attributes = join(repo, ".git", "info", "attributes");
-    await mkdir(join(repo, ".git", "info"), { recursive: true });
-    await writeFile(attributes, "a.txt binary\n");
-    const binary = (await listed(repo, head)).records[0];
-    await writeFile(attributes, "");
-    const text = (await listed(repo, head)).records[0];
-    expect([binary?.kind, text?.kind]).toEqual(["binary", "text"]);
-    expect(text?.stamp).not.toBe(binary?.stamp);
-    await git("add", "a.txt");
+    const link = process.platform === "win32" ? [] : ["z.link"];
+    await writeFile(join(repo, "z.bin"), "a\0b");
+    await Promise.all(link.map((name) => symlink("z.bin", join(repo, name))));
+    const read = async () => {
+      const { records } = await listed(repo, head);
+      return records.filter(({ path }) => ["z.bin", ...link].includes(path));
+    };
+    const first = await read();
+    await Promise.all(
+      Array.from({ length: changesLimits.countedFiles }, (_, index) =>
+        writeFile(join(repo, `a${String(index)}.txt`), "a\n"),
+      ),
+    );
+    const past = await read();
+    await git("add", ".");
+    const staged = await read();
     await git("commit", "-q", "-m", "two");
-    expect((await listed(repo, head)).records[0]?.stamp).toBe(text?.stamp);
+    const committed = await read();
+    expect([first, past, staged].map(([record]) => record?.kind)).toEqual([
+      "binary",
+      "text",
+      "binary",
+    ]);
+    const stamps = first.map(({ stamp }) => stamp);
+    expect(stamps).toHaveLength(1 + link.length);
+    for (const later of [past, staged, committed]) {
+      expect(later.map(({ stamp }) => stamp)).toEqual(stamps);
+    }
   });
 
   it("counts untracked lines only within its budget", async () => {

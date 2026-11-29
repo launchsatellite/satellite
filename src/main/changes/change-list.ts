@@ -354,12 +354,12 @@ async function stamped(
     const stamp = read ?? late;
     if (stamp === "gone" && change.letter !== "D" && !change.tracked) return [];
     const shown = stamp === "gone" && change.letter !== "D" ? notInWorktree(change) : change;
-    const { letter, kind, shape = "", sourceOid } = shown;
+    const { letter, kind, sourceOid } = shown;
     const whole = kind === "text" || kind === "binary";
     return [
       {
         ...shown,
-        stamp: `${letter}:${kind}:${shape}:${sourceOid ?? "new"}:${stamp}`,
+        stamp: `${letter}:${sourceOid ?? "new"}:${stamp}`,
         stamped: whole && read !== undefined && read !== refusedStamp,
       },
     ];
