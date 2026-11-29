@@ -133,6 +133,11 @@ describe("pullRequestFacts", () => {
     expect(pullRequestFacts({ ...kept, last: merged }, "beta").merged).toBe(false);
   });
 
+  it("is never clear without an https address to open", () => {
+    const answer: PullRequestFound = { ...found, url: "http://github.com/acme/repo/pull/12" };
+    expect(pullRequestFacts({ ...entry, answer, last: answer }, "alpha").clear).toBe(false);
+  });
+
   it("reads nothing before the first answer", () => {
     expect(pullRequestFacts(undefined, "alpha")).toMatchObject({ answered: false, current: false });
   });

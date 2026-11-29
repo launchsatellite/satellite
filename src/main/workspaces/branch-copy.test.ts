@@ -95,9 +95,9 @@ describe("workspaces.copy-branch", { timeout: 30_000 }, () => {
 
 describe("isCopyable", () => {
   it("refuses a name that would paste as anything but what it shows", () => {
-    const hidden = ["\n", "\r", "\0", "\u0085", " ", "‮", "⁦", "​", "﻿"];
+    const hidden = ["\n", "\r", "\0", "\u0085", "\u2028", "\u202e", "\u2066", "\u200b", "\ufeff"];
     for (const character of hidden) expect(isCopyable(`fix${character}login`)).toBe(false);
-    for (const name of ["", "-x", "a..b", "a b", "a�b", "a\ud800", "x".repeat(256)]) {
+    for (const name of ["", "-x", "a..b", "a b", "a\ufffdb", "a\ud800", "x".repeat(256)]) {
       expect(isCopyable(name)).toBe(false);
     }
     for (const name of ["main", "feat/login", "größe", "x".repeat(255)]) {

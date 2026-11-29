@@ -4,7 +4,7 @@ import { BridgeFailure } from "../bridge/registry.ts";
 import { gitReadMs, runGit } from "./git-command.ts";
 
 export function isCopyable(branch: string): boolean {
-  return isBranchName(branch) && visibleText(branch) === branch && !branch.includes("�");
+  return isBranchName(branch) && visibleText(branch) === branch && !branch.includes("\ufffd");
 }
 
 export async function branchToCopy(folder: string, signal: AbortSignal): Promise<string> {
