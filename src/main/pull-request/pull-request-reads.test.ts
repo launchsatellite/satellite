@@ -550,7 +550,15 @@ describe("pull request reads", { timeout: 30_000 }, () => {
     await answer("view", { exitCode: 1, stderr: "API rate limit exceeded for user" });
     expect(await read(second)).toEqual(limited);
     expect(await read(first)).toEqual(target);
+    const track = async (remote: string) => {
+      await inRepo(repo, "config", "branch.main.remote", remote);
+      await inRepo(repo, "config", "branch.main.merge", "refs/heads/main");
+    };
+    await track("origin");
+    expect(await read(first, false, true)).toEqual(target);
     await inRepo(repo, "remote", "remove", "origin");
+    expect(await read(first, false, true)).toEqual(target);
+    await track(".");
     expect(await read(first, false, true)).toEqual(target);
     for (let index = 0; index < 8; index += 1) {
       expect(await read(second, false, true)).toEqual(limited);

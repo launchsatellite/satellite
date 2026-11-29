@@ -464,16 +464,22 @@ export function createPullRequests({
         memory.get(key)?.verified ?? null,
       );
       controller.signal.throwIfAborted();
-      const answer =
-        result.answer.kind === "absent"
+      const held = memory.get(key);
+      const unseen = held === undefined || held.kept === null || held.branch !== result.branch;
+      const limited = isRateLimited(result.answer) && unseen;
+      const absence = result.answer.kind === "absent" ? result.answer : absent("none");
+      const settled =
+        result.answer.kind === "absent" || limited
           ? await settledAbsence(
-              result.answer,
+              absence,
               (await store.project(workspace.projectId)).path,
               workspace,
               result.branch,
               controller.signal,
             )
-          : result.answer;
+          : null;
+      const answer =
+        settled === null || (limited && settled.reason !== "target") ? result.answer : settled;
       controller.signal.throwIfAborted();
       remember(key, { folder, workspace }, { ...result, answer });
       return answer;
