@@ -291,7 +291,9 @@ export async function endSubtree(
   await delay(Math.max(0, deadline - Date.now()));
   const left = subtreeSurvivors(subtree, await readOrFail(read, StopNotConfirmed));
   if (left.length === 0) return;
-  await (await prepare(left, first)).send("SIGKILL");
+  const force = await prepare(left, first);
+  if (!allowed()) throw new StopNotConfirmed("the process may no longer be stopped");
+  await force.send("SIGKILL");
   await delay(killCheckMs);
   if (subtreeSurvivors(subtree, await readOrFail(read, StopNotConfirmed)).length > 0) {
     throw new StopNotConfirmed("the process is still running");

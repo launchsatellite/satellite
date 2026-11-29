@@ -541,6 +541,21 @@ describe("endSubtree on a fake table", () => {
     expect(prepare.mock.calls[1]?.[1]).toBe(deliveries[0]);
   }, 10_000);
 
+  it("sends no force round once it may no longer stop", async () => {
+    const send = vi.fn(() => Promise.resolve());
+    const prepared = vi.fn(() => Promise.resolve({ ready: true, starts: new Map(), send }));
+    await expect(
+      endSubtree(
+        target,
+        () => Promise.resolve([above, target]),
+        prepared,
+        () => prepared.mock.calls.length < 2,
+      ),
+    ).rejects.toBeInstanceOf(StopNotConfirmed);
+    expect(prepared).toHaveBeenCalledTimes(2);
+    expect(send.mock.calls).toEqual([["SIGTERM"]]);
+  }, 10_000);
+
   it("never hands this process or process 1 to a delivery, even through a parent cycle", async () => {
     const { prepare } = recording();
     const table = [
