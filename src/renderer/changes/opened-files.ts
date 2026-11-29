@@ -1,29 +1,33 @@
-import { changesLimits, type ChangedFile } from "../../shared/bridge-contract.ts";
+import { changesLimits, type ChangedFile, type FileSides } from "../../shared/bridge-contract.ts";
 
+type Listed = Pick<ChangedFile, "path" | "stamp" | "stamped" | "tracked" | "added" | "removed">;
 interface Mark {
-  stamp: string;
-  uncounted: boolean;
+  shown: FileSides["kind"];
+  file: Listed;
 }
 export type OpenedFiles = ReadonlyMap<string, ReadonlyMap<string, Mark>>;
-type Listed = Pick<ChangedFile, "path" | "stamp" | "stamped" | "added">;
+
+const decidedByList = new Set<FileSides["kind"]>(["binary", "mode", "link"]);
 
 function holds(mark: Mark | undefined, file: Listed): boolean {
-  return mark?.stamp === file.stamp && !(mark.uncounted && file.added !== null);
+  if (mark?.file.stamp !== file.stamp) return false;
+  if (!decidedByList.has(mark.shown)) return true;
+  if (mark.shown === "link" && !(mark.file.tracked && file.tracked)) return true;
+  return mark.file.added === file.added && mark.file.removed === file.removed;
 }
 
 export function markOpened(
   opened: OpenedFiles,
   place: string,
   file: Listed,
-  binary: boolean,
+  shown: FileSides["kind"],
 ): OpenedFiles {
   const before = opened.get(place);
-  const uncounted = binary && file.added === null;
   const kept = before?.get(file.path);
-  if (!file.stamped || (kept?.stamp === file.stamp && kept.uncounted === uncounted)) return opened;
+  if (!file.stamped || (kept?.shown === shown && kept.file === file)) return opened;
   const paths = new Map(before);
   paths.delete(file.path);
-  paths.set(file.path, { stamp: file.stamp, uncounted });
+  paths.set(file.path, { shown, file });
   const oldest = paths.keys().next().value;
   if (paths.size > changesLimits.files && oldest !== undefined) paths.delete(oldest);
   return new Map(opened).set(place, paths);

@@ -6,12 +6,11 @@ import type { ShownText } from "./file-diff.tsx";
 import { fileAfter, reviewStep } from "./review-keys.ts";
 import { isUnopened, type OpenedFiles } from "./opened-files.ts";
 import type { OpenDiff } from "./use-open-diffs.ts";
-import { changesPlace, fileVersion } from "./use-changes.ts";
+import { changesPlace, sameDiff } from "./use-changes.ts";
 
 interface Reached {
   place: string;
-  path: string;
-  version: string;
+  file: ChangedFile;
   at: string;
 }
 interface ReviewInput {
@@ -102,7 +101,7 @@ export function useReview({
     }
     const at = String(step.index + 1);
     const count = String(step.count);
-    setReached({ place, path: file.path, version: fileVersion(file), at: `${at}/${count}` });
+    setReached({ place, file, at: `${at}/${count}` });
     say(`Change ${at} of ${count}`);
   };
 
@@ -137,11 +136,15 @@ export function useReview({
   const onMoved = useCallback(() => {
     setReached(null);
   }, []);
+  const onShown = useCallback((next: ShownText | null) => {
+    setShown(next);
+    if (next === null) setReached(null);
+  }, []);
   const stillThere =
     reached !== null &&
     reached.place === place &&
-    reached.path === file?.path &&
-    reached.version === fileVersion(file);
+    file !== undefined &&
+    (reached.file === file || sameDiff(reached.file, file));
   return {
     file,
     seenInFront: visit !== null && seenVisit === visit,
@@ -150,7 +153,7 @@ export function useReview({
     said,
     shown,
     onHandle: setHandle,
-    onShown: setShown,
+    onShown,
     onMoved,
   };
 }

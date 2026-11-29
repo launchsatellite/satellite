@@ -21,7 +21,7 @@ import type { DiffHandle, DiffSide } from "../diff/read-only-editor.tsx";
 import { diffLabels, openingSentence, sideSentence } from "./change-words.ts";
 import { Sentence } from "./changes-sentence.tsx";
 import { pollDelay } from "../ui/refresh-schedule.ts";
-import { changesPlace, fileVersion, type ListedChanges } from "./use-changes.ts";
+import { changesPlace, fileVersion, sameDiff, type ListedChanges } from "./use-changes.ts";
 
 export interface ShownText {
   path: string;
@@ -41,7 +41,7 @@ interface FileDiffProps {
   handle: Ref<DiffHandle>;
   onMoved: () => void;
   onShown: (shown: ShownText | null) => void;
-  onSeen: (file: ChangedFile, binary: boolean) => void;
+  onSeen: (file: ChangedFile, shown: FileSides["kind"]) => void;
 }
 
 interface Answer {
@@ -128,7 +128,16 @@ function Opening() {
 }
 
 function OnScreen({ onSeen }: { onSeen: () => void }) {
-  useEffect(onSeen, [onSeen]);
+  useEffect(() => {
+    const look = () => {
+      if (document.visibilityState === "visible") onSeen();
+    };
+    look();
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      document.removeEventListener("visibilitychange", look);
+    };
+  }, [onSeen]);
   return null;
 }
 
@@ -274,9 +283,10 @@ export function FileDiff({
   const drawn = latest?.key === key || waiting === null ? latest : null;
   const shown = drawn?.sides?.kind === "text" ? drawn.file : null;
   const current = drawn?.key === key;
+  const matches = current || (shown !== null && sameDiff(shown, file));
   useEffect(() => {
-    onShown(shown === null ? null : { path: shown.path, letter: shown.letter, current });
-  }, [shown, current, onShown]);
+    onShown(shown === null ? null : { path: shown.path, letter: shown.letter, current: matches });
+  }, [shown, matches, onShown]);
   useEffect(
     () => () => {
       onShown(null);
@@ -285,10 +295,10 @@ export function FileDiff({
   );
 
   const seen = front && current && !passing(drawn) ? drawn.file : null;
-  const binary = drawn?.sides?.kind === "binary";
+  const kind = drawn?.sides?.kind;
   const see = useCallback(() => {
-    if (seen !== null) onSeen(seen, binary);
-  }, [seen, binary, onSeen]);
+    if (seen !== null && kind !== undefined) onSeen(seen, kind);
+  }, [seen, kind, onSeen]);
 
   if (drawn === null && waiting !== null) {
     return <Sentence testId="diff-waiting" text={waiting} />;

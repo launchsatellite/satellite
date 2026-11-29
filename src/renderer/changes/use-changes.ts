@@ -88,6 +88,23 @@ export function fileVersion(file: ChangedFile): string {
   return [stamp, tracked, kind, from, added, removed].join("\u0000");
 }
 
+function sameCount(a: number | null, b: number | null): boolean {
+  return a === b || a === null || b === null;
+}
+
+export function sameDiff(a: ChangedFile, b: ChangedFile): boolean {
+  return (
+    a.stamped &&
+    b.stamped &&
+    a.path === b.path &&
+    a.stamp === b.stamp &&
+    a.kind === b.kind &&
+    a.from === b.from &&
+    sameCount(a.added, b.added) &&
+    sameCount(a.removed, b.removed)
+  );
+}
+
 export function workspacePlace({ projectId, workspace }: WorkspaceRef): string {
   return `${projectId}/${workspace}`;
 }

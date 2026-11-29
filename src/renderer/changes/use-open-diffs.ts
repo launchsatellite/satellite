@@ -1,5 +1,10 @@
 import { useCallback, useState } from "react";
-import type { ChangedFile, ChangesView, WorkspaceRef } from "../../shared/bridge-contract.ts";
+import type {
+  ChangedFile,
+  ChangesView,
+  FileSides,
+  WorkspaceRef,
+} from "../../shared/bridge-contract.ts";
 import { markOpened, type OpenedFiles } from "./opened-files.ts";
 import { changesPlace, workspacePlace } from "./use-changes.ts";
 
@@ -15,7 +20,7 @@ interface OpenDiffs {
   open: (view: ChangesView, path: string) => void;
   close: () => void;
   onIndex: (index: number) => void;
-  see: (file: ChangedFile, binary: boolean) => void;
+  see: (file: ChangedFile, shown: FileSides["kind"]) => void;
 }
 
 function listedOnly<T>(
@@ -61,10 +66,10 @@ export function useOpenDiffs(
     setDiffs((current) => new Map(current).set(here, { ...diff, index }));
   };
   const see = useCallback(
-    (file: ChangedFile, binary: boolean) => {
+    (file: ChangedFile, shown: FileSides["kind"]) => {
       if (diffPlace === null) return;
       setOpened((current) => {
-        const next = markOpened(current, diffPlace, file, binary);
+        const next = markOpened(current, diffPlace, file, shown);
         return next === current
           ? current
           : listedOnly(next, (place) => isListed(place.slice(0, place.lastIndexOf("/"))));
