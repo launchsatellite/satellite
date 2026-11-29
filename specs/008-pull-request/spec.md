@@ -54,7 +54,7 @@ Creating pull requests, replying, reviewing and merging. Agents and GitHub own t
 - [x] The card says nothing blocks only when every row is clear, signal marks only the three reasons, a draft, running checks and a missing review are grey blockers, an open thread never blocks, a branch rule shows only when no other row blocks, and merged and closed show no rows. Proof, `ready-rows.test.ts`.
 - [x] Only owners, members and collaborators count, the newest decision of each, changes on an older commit never need the user, and a review id that is not an id is dropped. Proof, `pull-request-needs.test.ts`.
 - [x] Every shape of `gh` answer Ready depends on parses, a missing field degrades to its empty value, and the open threads are counted with the rest as more. Proof, `pull-request-parse.test.ts`.
-- [x] Ready is absent on a default branch that was never pushed and, with no remote, on the main workspace's branch, and an unknown default makes no offer from the main workspace. The last threads stay only for the same pull request and branch. Proof, unit tests with real git on the reads and `use-pull-requests.test.ts`.
+- [x] Ready is absent on a default branch that was never pushed and, with no remote, on the main workspace's branch, and an unknown default or a main workspace on no branch makes no offer from there. Both still hold while a rate limit pauses `gh`. The last threads stay only for the same pull request and branch. Proof, unit tests with real git on the reads and `use-pull-requests.test.ts`.
 - [x] Prepared requests hold only numbers and ids, with a fallback when an id is missing. Proof, `pull-request-requests.test.ts`.
 </content>
 </invoke>
