@@ -561,7 +561,7 @@ describe("pull request reads", { timeout: 30_000 }, () => {
     advance(899_999);
     expect(await read(second, false, true)).toEqual(limited);
     expect(await calls()).toHaveLength(1);
-    advance(10_000);
+    advance(1);
     await answer("view", { exitCode: 1, stderr: "boom" });
     expect(await read(second)).toEqual({ kind: "unavailable", reason: "failed" });
     expect(await calls()).toHaveLength(2);

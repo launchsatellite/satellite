@@ -93,6 +93,10 @@ function isSettled(answer: PullRequestAnswer): boolean {
   return answer.kind === "unavailable" && settledTroubles.has(answer.reason);
 }
 
+function isRateLimited(answer: PullRequestAnswer): boolean {
+  return answer.kind === "unavailable" && answer.reason === "rate-limited";
+}
+
 function addressKey({ host, owner, repo, number }: PullRequestPlace): string {
   return `${host}/${owner}/${repo}#${String(number)}`;
 }
@@ -239,7 +243,7 @@ export function createPullRequests({
     }: Pick<Remembered, "answer" | "place" | "verified" | "branch">,
   ) => {
     const before = memory.get(key);
-    const limited = answer.kind === "unavailable" && answer.reason === "rate-limited";
+    const limited = isRateLimited(answer);
     const failed = answer.kind === "unavailable" && !limited;
     const keeps =
       answer.kind === "unavailable" &&
@@ -265,7 +269,7 @@ export function createPullRequests({
             ? before.jobs
             : new Set(),
       failures,
-      holdUntil: failed ? now() + hold : limited ? (before?.holdUntil ?? 0) : 0,
+      holdUntil: failed ? now() + hold : 0,
     });
     tellNeeding();
   };
@@ -281,6 +285,13 @@ export function createPullRequests({
     lastLogs.set(asked, { at: now(), answer });
   };
 
+  const askGh = async (...asked: Parameters<typeof runGh>): ReturnType<typeof runGh> => {
+    if (pace.paused()) return { failure: "rate-limited" };
+    const result = await runGh(...asked);
+    if ("failure" in result && result.failure === "rate-limited") pace.pause();
+    return result;
+  };
+
   const askConversation = async (
     place: PullRequestPlace,
     head: string,
@@ -289,17 +300,10 @@ export function createPullRequests({
     signal: AbortSignal,
   ): Promise<Conversation | { failure: PullRequestTrouble }> => {
     const result = await pace.run(
-      () =>
-        pace.paused()
-          ? Promise.resolve({ failure: "rate-limited" as const })
-          : runGh(threadsArguments(place, head, detail), folder, threadsMs, signal),
+      () => askGh(threadsArguments(place, head, detail), folder, threadsMs, signal),
       { signal, asked: detail },
     );
-    if ("failure" in result) {
-      const reason = troubleOf(result.failure);
-      if (reason === "rate-limited") pace.pause();
-      return { failure: reason };
-    }
+    if ("failure" in result) return { failure: troubleOf(result.failure) };
     return parseConversation(result.run.stdout, detail) ?? { failure: "failed" };
   };
 
@@ -309,18 +313,11 @@ export function createPullRequests({
     signal: AbortSignal,
     asked: boolean,
   ): Promise<ReturnType<typeof parseView> | { failure: PullRequestTrouble }> => {
-    const result = await pace.run(
-      () =>
-        pace.paused()
-          ? Promise.resolve({ failure: "rate-limited" as const })
-          : runGh(viewArguments(number), folder, viewMs, signal),
-      { signal, asked },
-    );
-    if ("failure" in result) {
-      const reason = troubleOf(result.failure);
-      if (reason === "rate-limited") pace.pause();
-      return { failure: reason };
-    }
+    const result = await pace.run(() => askGh(viewArguments(number), folder, viewMs, signal), {
+      signal,
+      asked,
+    });
+    if ("failure" in result) return { failure: troubleOf(result.failure) };
     return parseView(result.run.stdout);
   };
 
@@ -353,15 +350,13 @@ export function createPullRequests({
         const pushed = await isPushed(folder, branch, signal);
         if (pushed === undefined) return { failure: "failed" as const };
         if (!pushed) return { failure: "not-pushed" as const };
-        if (pace.paused()) return { failure: "rate-limited" as const };
-        const result = await runGh(viewArguments(), folder, viewMs, signal);
+        const result = await askGh(viewArguments(), folder, viewMs, signal);
         if ("failure" in result) return result;
         return { run: result.run, branch, facts };
       },
       { signal, asked: detail },
     );
     if ("failure" in viewed) {
-      if (viewed.failure === "rate-limited") pace.pause();
       if (
         viewed.failure === "none" ||
         viewed.failure === "not-pushed" ||
@@ -441,7 +436,7 @@ export function createPullRequests({
     fresh: boolean,
   ): PullRequestAnswer | undefined => {
     const { answer } = held;
-    if (fresh) return undefined;
+    if (fresh || (isRateLimited(answer) && !pace.paused())) return undefined;
     const enough =
       !detail ||
       isSettled(answer) ||
@@ -506,16 +501,12 @@ export function createPullRequests({
     active.add(read);
     try {
       const result = await pace.run(
-        () =>
-          pace.paused()
-            ? Promise.resolve({ failure: "rate-limited" as const })
-            : runGh(logArguments(place, job), folder, logMs, controller.signal),
+        () => askGh(logArguments(place, job), folder, logMs, controller.signal),
         { signal: controller.signal, lane: "log", owner },
       );
       if ("failure" in result) {
         if (result.oversize === true) return { kind: "too-large" };
         const reason = troubleOf(result.failure);
-        if (reason === "rate-limited") pace.pause();
         return { kind: "unavailable", reason };
       }
       const { lines, more } = failedLines(result.run.stdout);
