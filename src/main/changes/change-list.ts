@@ -1,7 +1,8 @@
 import { changeLetter, changesLimits, type ChangeLetter } from "../../shared/bridge-contract.ts";
 import { storedObjects, readGit, type GitStop } from "../workspaces/git-command.ts";
 import type { ToolRun } from "../platform/tools.ts";
-import { listWorktrees, ownWorktreeEntries } from "../workspaces/worktree-list.ts";
+import { ownWorktreeEntries } from "../workspaces/own-worktrees.ts";
+import { listWorktrees } from "../workspaces/worktree-list.ts";
 import {
   isObjectName,
   lineCount,

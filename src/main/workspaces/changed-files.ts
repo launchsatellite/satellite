@@ -1,5 +1,6 @@
 import { gitReadMs, readGit, runGit } from "./git-command.ts";
-import { ownWorktreeEntries, type WorktreeList } from "./worktree-list.ts";
+import { ownWorktreeEntries } from "./own-worktrees.ts";
+import type { WorktreeList } from "./worktree-list.ts";
 
 export interface StatusEntry {
   code: string;
