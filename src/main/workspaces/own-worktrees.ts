@@ -151,6 +151,11 @@ export async function ownWorktreeEntries(
   if (own === undefined) {
     late.abort();
     if (!pass.inGit) markStuck(folder, work);
+    else {
+      void withinTime(work, gitReadMs).then((ended) => {
+        if (ended === undefined) markStuck(folder, work);
+      });
+    }
   }
   return own === undefined || stopped() ? none : own;
 }

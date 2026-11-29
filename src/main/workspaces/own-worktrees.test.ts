@@ -256,16 +256,17 @@ describe("worktrees inside the folder", { timeout: 60_000 }, () => {
     expect(files.touched).toEqual([repo]);
   });
 
-  it("never marks the folder stuck when only git is late", async () => {
+  it("marks the folder stuck only when a late git still has not ended in time", async () => {
     const { repo, add } = await repository();
     await add("a");
     const listed = await listWorktrees(repo);
     const asked = Promise.withResolvers<undefined>();
+    const ended = Promise.withResolvers<undefined>();
     let stop: AbortSignal | undefined;
     git.held = (signal) => {
       stop = signal;
       asked.resolve(undefined);
-      return new Promise(() => undefined);
+      return ended.promise;
     };
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
@@ -274,7 +275,12 @@ describe("worktrees inside the folder", { timeout: 60_000 }, () => {
       vi.advanceTimersByTime(gitReadMs);
       expect([...(await read)]).toEqual([]);
       expect(stop?.aborted).toBe(true);
+      await vi.advanceTimersByTimeAsync(gitReadMs - 1);
       expect(rootsWithStuckReads.has(repo)).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(rootsWithStuckReads.has(repo)).toBe(true);
+      ended.resolve(undefined);
+      await vi.waitUntil(() => !rootsWithStuckReads.has(repo));
     } finally {
       vi.useRealTimers();
       git.held = undefined;
