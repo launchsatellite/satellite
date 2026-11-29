@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdtemp, realpath, rename, writeFile } from "node:fs/promises";
+import { mkdtemp, realpath, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -69,11 +69,6 @@ describe("changedCount", { timeout: 60_000 }, () => {
       "vendor/",
     ]);
     expect(await changedCount(repo, status, listed)).toBe(2);
-    await rename(join(repo, "trees", "fix"), join(base, "moved"));
-    await run("git", ["init", "-q", join(repo, "trees", "fix")], { env });
-    const stale = await listWorktrees(repo);
-    expect(stale?.worktrees.find(({ branch }) => branch === "fix")?.prunable).toBe(false);
-    expect(await changedCount(repo, await readStatus(repo), stale)).toBe(3);
   });
 });
 

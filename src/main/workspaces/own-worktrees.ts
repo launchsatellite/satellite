@@ -1,15 +1,24 @@
 import { lstat, realpath } from "node:fs/promises";
-import { basename, dirname, join, resolve } from "node:path";
+import { join, posix, win32 } from "node:path";
 import { bridgeLimits } from "../../shared/bridge-contract.ts";
-import { openedBytes } from "../changes/file-sides.ts";
 import {
-  comparablePath,
-  isDevicePath,
-  isNetworkPath,
-  realpathOrUndefined,
-  samePath,
-} from "../platform/paths.ts";
-import { commonFolder, type WorktreeList } from "./worktree-list.ts";
+  confinedFolder,
+  isChangePath,
+  markStuck,
+  openedBytes,
+  rootsWithStuckReads,
+  withinTime,
+} from "../changes/file-sides.ts";
+import { isSafeFileName, isShortName } from "../platform/file-system.ts";
+import { comparablePath, samePath } from "../platform/paths.ts";
+import { gitReadMs } from "./git-command.ts";
+import { commonFolderPath, type WorktreeList } from "./worktree-list.ts";
+
+interface Records {
+  folder: string;
+  aliases: readonly string[];
+}
+type Stopped = () => boolean;
 
 const checkedEntries = bridgeLimits.outsideWorktreesPerProject;
 const linkBytes = 8192n;
@@ -17,42 +26,71 @@ const pointerLine = /^gitdir: ([^\r\n]+)\r?\n?$/;
 const recordLine = /^([^\r\n]+)\r?\n?$/;
 const utf8 = new TextDecoder("utf-8", { fatal: true });
 
-async function pathIn(file: string, shape: RegExp): Promise<string | undefined> {
+function pathsOf(platform: NodeJS.Platform) {
+  return platform === "win32" ? win32 : posix;
+}
+
+export function recordName(
+  worktree: string,
+  text: string,
+  aliases: readonly string[],
+  platform: NodeJS.Platform = process.platform,
+): string | undefined {
+  const paths = pathsOf(platform);
+  const named = paths.resolve(worktree, text);
+  const name = paths.basename(named);
+  if (!isSafeFileName(name, platform) || isShortName(name, platform)) return undefined;
+  return aliases.some((alias) => samePath(alias, paths.dirname(named), platform))
+    ? name
+    : undefined;
+}
+
+export function namesLink(
+  record: string,
+  text: string,
+  aliases: readonly string[],
+  platform: NodeJS.Platform = process.platform,
+): boolean {
+  const named = pathsOf(platform).resolve(record, text);
+  return aliases.some((alias) => samePath(alias, named, platform));
+}
+
+async function lineIn(file: string, shape: RegExp, stopped: Stopped): Promise<string | undefined> {
+  if (stopped()) return undefined;
   const entry = await lstat(file, { bigint: true });
-  if (!entry.isFile() || entry.size > linkBytes) return undefined;
+  if (stopped() || !entry.isFile() || entry.size > linkBytes) return undefined;
   const bytes = await openedBytes(file, entry);
-  if (!(bytes instanceof Uint8Array)) return undefined;
-  const path = shape.exec(utf8.decode(bytes))?.[1];
-  return path === undefined ? undefined : resolve(dirname(file), path);
+  return bytes instanceof Uint8Array ? shape.exec(utf8.decode(bytes))?.[1] : undefined;
 }
 
-async function realTarget(path: string, expected: string): Promise<string | undefined> {
-  const elsewhere = isNetworkPath(path) || isDevicePath(path);
-  return elsewhere && !samePath(path, expected) ? undefined : realpath(path);
-}
-
-async function isOwnWorktree(records: string, worktree: string): Promise<boolean> {
+async function isOwnWorktree(
+  root: string,
+  path: string,
+  records: Records,
+  stopped: Stopped,
+): Promise<boolean> {
+  const worktree = await confinedFolder(root, path);
+  if (typeof worktree !== "string") return false;
   const link = join(worktree, ".git");
-  const named = await pathIn(link, pointerLine);
-  if (named === undefined) return false;
-  const record = await realTarget(named, join(records, basename(named)));
-  if (record === undefined || dirname(record) !== records) return false;
-  const back = await pathIn(join(record, "gitdir"), recordLine);
-  if (back === undefined) return false;
-  const real = await realpath(link);
-  return (await realTarget(back, real)) === real;
+  const pointer = await lineIn(link, pointerLine, stopped);
+  if (pointer === undefined) return false;
+  const name = recordName(worktree, pointer, records.aliases);
+  if (name === undefined || stopped()) return false;
+  const record = join(records.folder, name);
+  if (!(await lstat(record)).isDirectory()) return false;
+  const back = await lineIn(join(record, "gitdir"), recordLine, stopped);
+  return back !== undefined && namesLink(record, back, [link, join(root, path, ".git")]);
 }
 
-export async function ownWorktreeEntries(
+async function provenEntries(
   folder: string,
-  entries: readonly string[],
-  listed: WorktreeList | undefined,
-  signal?: AbortSignal,
+  nested: readonly string[],
+  listed: WorktreeList,
+  stopped: Stopped,
+  signal: AbortSignal | undefined,
 ): Promise<ReadonlySet<string>> {
   const own = new Set<string>();
-  const nested = entries.filter((entry) => entry.endsWith("/") && !entry.includes("�"));
-  if (nested.length === 0 || listed?.separator !== "\0") return own;
-  const root = (await realpathOrUndefined(folder)) ?? folder;
+  const root = await realpath(folder);
   const paths = new Set(
     listed.worktrees
       .filter((worktree) => !worktree.prunable)
@@ -61,13 +99,37 @@ export async function ownWorktreeEntries(
   const candidates = nested
     .filter((entry) => paths.has(comparablePath(join(root, entry))))
     .slice(0, checkedEntries);
-  if (candidates.length === 0) return own;
-  const common = await commonFolder(root, signal).catch(() => undefined);
-  if (common === undefined) return own;
+  if (candidates.length === 0 || stopped()) return own;
+  const common = await commonFolderPath(root, signal);
+  if (common === undefined || stopped()) return own;
+  const named = join(common, "worktrees");
+  const real = await realpath(named);
+  const records = { folder: real, aliases: [named, real] };
   for (const entry of candidates) {
-    if (signal?.aborted === true) break;
-    const proven = isOwnWorktree(join(common, "worktrees"), join(root, entry));
+    if (stopped()) break;
+    const proven = isOwnWorktree(folder, entry.slice(0, -1), records, stopped);
     if (await proven.catch(() => false)) own.add(entry);
   }
   return own;
+}
+
+export async function ownWorktreeEntries(
+  folder: string,
+  entries: readonly string[],
+  listed: WorktreeList | undefined,
+  signal?: AbortSignal,
+): Promise<ReadonlySet<string>> {
+  const none: ReadonlySet<string> = new Set();
+  const nested = entries.filter((entry) => entry.endsWith("/") && isChangePath(entry.slice(0, -1)));
+  if (nested.length === 0 || listed?.separator !== "\0") return none;
+  if (rootsWithStuckReads.has(folder)) return none;
+  const pass = { late: false };
+  const stopped = () => pass.late || signal?.aborted === true;
+  const work = provenEntries(folder, nested, listed, stopped, signal).catch(() => none);
+  const own = await withinTime(work, gitReadMs);
+  if (own === undefined) {
+    pass.late = true;
+    markStuck(folder, work);
+  }
+  return own === undefined || stopped() ? none : own;
 }

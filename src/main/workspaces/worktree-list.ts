@@ -82,7 +82,7 @@ export async function listWorktrees(
   return { worktrees: parseWorktreeList(run.stdout, separator), separator };
 }
 
-export async function commonFolder(
+export async function commonFolderPath(
   folder: string,
   signal?: AbortSignal,
 ): Promise<string | undefined> {
@@ -93,8 +93,12 @@ export async function commonFolder(
     signal,
   );
   const answer = run?.exitCode === 0 ? run.stdout.replace(/\r?\n$/, "") : "";
-  if (answer === "" || answer.includes("\n")) return undefined;
-  return realpathOrUndefined(answer);
+  return answer === "" || answer.includes("\n") ? undefined : answer;
+}
+
+async function commonFolder(folder: string): Promise<string | undefined> {
+  const path = await commonFolderPath(folder);
+  return path === undefined ? undefined : realpathOrUndefined(path);
 }
 
 export async function sharesRepository(root: string, worktree: string): Promise<boolean> {
