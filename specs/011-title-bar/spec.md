@@ -1,6 +1,6 @@
 # 011 Title bar
 
-Status **In progress** · Depends on **002, 003, 005**
+Status **In progress** · Depends on **002, 003, 005, 006, 008, 009**
 
 ## Why
 
