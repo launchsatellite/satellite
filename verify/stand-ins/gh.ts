@@ -59,12 +59,16 @@ function noAnswer(): { stdout: string; stderr: string; exitCode: number } {
   return { stdout: "", stderr, exitCode: 1 };
 }
 
-function headOfFolder(): string {
-  try {
-    return execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
-  } catch {
-    return "";
+function pushedHead(): string {
+  for (const ref of [`refs/remotes/origin/${branchOfFolder()}`, "HEAD"]) {
+    try {
+      const found = ["rev-parse", "--verify", "--quiet", ref];
+      return execFileSync("git", found, { encoding: "utf8" }).trim();
+    } catch {
+      continue;
+    }
   }
+  return "";
 }
 
 function printed(answer: GhEntry): { stdout: string; stderr: string; exitCode: number } {
@@ -73,7 +77,7 @@ function printed(answer: GhEntry): { stdout: string; stderr: string; exitCode: n
     stdout:
       json === undefined
         ? (answer.stdout ?? "")
-        : JSON.stringify(json).replaceAll("@head", headOfFolder()),
+        : JSON.stringify(json).replaceAll("@head", pushedHead()),
     stderr: answer.stderr ?? "",
     exitCode: answer.exitCode ?? 0,
   };
