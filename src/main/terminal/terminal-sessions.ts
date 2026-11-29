@@ -264,6 +264,7 @@ export function createTerminalSessions({
         launches.delete(session.launchId);
       }
       if (session.settingsFile !== undefined) {
+        console.error("probe removing a settings file");
         await removeSettingsFile(session.settingsFile).catch((error: unknown) => {
           console.error("A session's settings file could not be removed", error);
         });
@@ -299,6 +300,16 @@ export function createTerminalSessions({
     const killing = session.pty?.kill();
     if (killing === undefined) return;
     session.killing = killing;
+    const killBegan = performance.now();
+    const sinceKill = () => `${String(Math.round(performance.now() - killBegan))}ms`;
+    killing.then(
+      () => {
+        console.error(`probe kill done ${sinceKill()}`);
+      },
+      (error: unknown) => {
+        console.error(`probe kill rejected ${sinceKill()}`, error);
+      },
+    );
     void killing
       .then(() => delay(exitGraceMs))
       .then(() => release(session))

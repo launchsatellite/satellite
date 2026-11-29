@@ -84,6 +84,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
@@ -124,6 +125,21 @@ jobs:
           APP: ${{ matrix.app }}
       - if: runner.os != 'Linux'
         run: npm run journeys -- --app "$APP" $JOURNEYS
+        env:
+          APP: ${{ matrix.app }}
+          SATELLITE_VERIFY_FOREGROUND: "1"
+      - if: always() && runner.os == 'Windows'
+        run: |
+          for i in 1 2 3 4 5 6; do echo "== new $i"; npm run --silent journeys -- --app "$APP" sessions || true; done
+        env:
+          APP: ${{ matrix.app }}
+          SATELLITE_VERIFY_FOREGROUND: "1"
+      - if: always() && runner.os == 'Windows'
+        run: |
+          git checkout -q -f 8f1c37e315f59eb0f129e7da0aa153af15d94616
+          rm -rf out release
+          npm ci && npm run build && npx electron-builder --win --x64 --dir --publish never
+          for i in 1 2 3 4 5 6; do echo "== old $i"; npm run --silent journeys -- --app "$APP" sessions || true; done
         env:
           APP: ${{ matrix.app }}
           SATELLITE_VERIFY_FOREGROUND: "1"
