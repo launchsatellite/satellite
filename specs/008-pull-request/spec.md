@@ -1,6 +1,6 @@
 # 008 Pull request
 
-Status **In progress** · Depends on **004, 006**
+Status **Done** · Depends on **004, 006**
 
 ## Why
 
@@ -18,7 +18,7 @@ After an agent opens a pull request, the one question left is what still stands 
 - Conflicts with the base offers Send to Claude Code with the request to update from the base. GitHub still checking for conflicts and a branch behind its base are grey blockers. Otherwise No conflicts with the base.
 - N open threads is grey and never blocks, with Send to Claude Code pointing at the pull request's unresolved threads. Otherwise Every thread resolved.
 - Signal marks only failed checks, changes requested on the latest commit and conflicts, the card's edge takes signal only while one of those rows shows, and grey blockers alone give the card a grey pixel.
-- Under the rows is Merge on GitHub once nothing blocks, and Open on GitHub otherwise, both through the link dialog.
+- Under the rows is Open on GitHub, in every state. Merge on GitHub is the main bar's next step once its conditions hold ([011](../011-title-bar/spec.md)). Both go through the link dialog, and no text calls a pull request safe.
 - The sidebar row and the workspace header show the pull request number, state and checks summary.
 - Failed checks, changes requested on the latest commit and conflicts make the workspace need the user and appear under Needs you.
 - Data refreshes when a session finishes a turn, when the window regains focus and on a slow timer, within GitHub's limits. The review threads are read only while the Ready panel is open in a shown rail. A read without them keeps the last ones while the host, repository, number and branch stay the same.
@@ -44,7 +44,7 @@ Creating pull requests, replying, reviewing and merging. Agents and GitHub own t
 
 ## Acceptance
 
-- [x] A branch with an open pull request carries its number in the header without a click, says Nothing blocks the merge with every thread resolved, also in the folded panel's header, and Merge on GitHub goes through the link dialog. Proof, journey `pull-request` on scenario `pr-open`.
+- [x] A branch with an open pull request carries its number in the header without a click, says Nothing blocks the merge with every thread resolved, also in the folded panel's header, and Open on GitHub and, from the main bar, Merge on GitHub go through the link dialog. Proof, journey `pull-request` on scenario `pr-open`.
 - [x] A pull request opened by the agent appears without any action, and a stranger's newer one is set aside for the one a writer opened. Proof, journey `pull-request` on scenario `pr-appears`.
 - [x] A failed check is a signal row, shows its failing lines, puts the workspace under Needs you with one notification that holds nothing the pull request said, and leaves once the checks pass. Proof, journey `pull-request` on scenario `checks-failed`.
 - [x] Changes requested on the latest commit is a signal row whose Send types the review's id, two open threads are a row that does not block and whose Send types the number-only request, and the row clears once approved. Proof, journey `pull-request` on scenario `changes-requested`.
@@ -58,8 +58,3 @@ Creating pull requests, replying, reviewing and merging. Agents and GitHub own t
 - [x] Prepared requests hold only numbers and ids, with a fallback when an id is missing. Proof, `pull-request-requests.test.ts`.
 </content>
 </invoke>
-
-## Next
-
-- Merge on GitHub moves to the main bar ([011](../011-title-bar/spec.md)), and Open on GitHub stays in the panel. Both still go through the link dialog, and no text calls a pull request safe.
-- Proof to come, the `pull-request` journey from the main bar.
