@@ -25,7 +25,7 @@ Work is spread over several repositories, each in its own editor window. Satelli
 - Drag a project's row to put it anywhere in the list, or use Move this repo up and Move this repo down. The order is saved.
 - Projects, the selected workspace and the column widths are restored on restart from `~/.satellite`.
 - One command registry. Every action is registered once with a plain title, and the command menu, shortcuts and buttons all call it.
-- The command menu on Cmd+K, or Ctrl+Shift+K on Windows and Linux, lists every command. The quick switcher jumps to any workspace in any project by typing part of its name.
+- The command menu on Cmd+K, or Ctrl+Shift+K on Windows and Linux, lists every command available at that moment, except the one that opens the menu, together with the workspaces of every repo that isn't missing. The quick switcher jumps to any workspace in any project by typing part of its name.
 - Light and dark, following the system, with a command to switch.
 - A first run check for `git`, `gh` and `claude`. Each is checked for real, and each failing row shows what is wrong and the next step that fixes it, a command where one exists.
 - Empty states for no projects and for a project with nothing selected.
