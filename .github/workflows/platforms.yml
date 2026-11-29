@@ -169,6 +169,12 @@ jobs:
         env:
           APP: ${{ matrix.app }}
           SATELLITE_VERIFY_FOREGROUND: "1"
+      - if: always() && runner.os == 'Windows'
+        run: |
+          for i in 1 2 3 4 5; do echo "== again $i"; npm run --silent journeys -- --app "$APP" sessions || true; done
+        env:
+          APP: ${{ matrix.app }}
+          SATELLITE_VERIFY_FOREGROUND: "1"
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

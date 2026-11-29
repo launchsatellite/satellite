@@ -16,6 +16,7 @@ export interface PtyProcess {
   onExit(listener: (exitCode: number, signal: number | undefined) => void): void;
 }
 
+const connectCheckMs = 50;
 const conptyBuild = 18309;
 
 export function windowsPty(
@@ -59,12 +60,15 @@ export function spawnPty(
   });
   let killing: Promise<void> | undefined;
   const endWindows = async () => {
+    while (!ended && pty.pid === 0) await delay(connectCheckMs);
     if (!ended) await endWindowsTree(pty.pid);
     await Promise.race([exited, delay(forceKillGraceMs)]);
     if (!ended) pty.kill();
   };
   return {
-    pid: pty.pid,
+    get pid() {
+      return pty.pid;
+    },
     write(data) {
       if (!ended) pty.write(data);
     },
