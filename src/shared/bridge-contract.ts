@@ -240,7 +240,7 @@ const toolReady = z.strictObject({
   version: z.string().min(1).max(200),
 });
 const windowsPty = z.strictObject({
-  backend: z.enum(["conpty", "winpty"]),
+  backend: z.literal("conpty"),
   buildNumber: z.number().int().positive(),
 });
 export type WindowsPty = z.output<typeof windowsPty>;

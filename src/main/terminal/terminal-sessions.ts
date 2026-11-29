@@ -11,7 +11,7 @@ import { needsYou } from "../../shared/needs-you.ts";
 import { BridgeFailure, type BridgeHandlers, type BridgeOwner } from "../bridge/registry.ts";
 import type { Needing } from "../inbox/notices.ts";
 import { isInsidePath } from "../platform/paths.ts";
-import { treeKillBoundMs } from "../platform/process-tree.ts";
+import { ptyConnectBoundMs, treeKillBoundMs } from "../platform/process-tree.ts";
 import { spawnPty, windowsPty, type PtyProcess } from "../platform/pty.ts";
 import { childEnvironment, claudeEnvironment, resolveTool } from "../platform/tools.ts";
 import { claudeArgs, hookSettings, type ClaudeStart } from "../sessions/claude-launch.ts";
@@ -113,7 +113,7 @@ export const writeCharsPerSecond = 1_048_576;
 const writesTooFast =
   "Satellite is still typing the last paste into Claude Code. Wait a moment, then paste again.";
 export const exitGraceMs = 1000;
-const stopBoundMs = treeKillBoundMs + exitGraceMs + 500;
+const stopBoundMs = ptyConnectBoundMs + treeKillBoundMs + exitGraceMs + 500;
 export const quitBoundMs = stopBoundMs + 500;
 
 function answered(act: () => void): Promise<Record<string, never>> {
@@ -126,7 +126,8 @@ function answered(act: () => void): Promise<Record<string, never>> {
 function endingOf(session: Session, exitCode: number, signal: number | undefined): SessionEnding {
   const failed = exitCode !== 0 || signal !== undefined;
   if (!failed || session.endedBySatellite) return "ended";
-  return session.resumed && session.hooks !== undefined && !session.hooked
+  const started = session.pty?.pid !== 0;
+  return started && session.resumed && session.hooks !== undefined && !session.hooked
     ? "resume-failed"
     : "unexpected";
 }
@@ -395,6 +396,7 @@ export function createTerminalSessions({
     session.statusTimer = undefined;
     showStatus(session);
     await release(session);
+    if (session.pty?.pid === 0) console.error("Claude Code could not start", exitCode);
     const ending = endingOf(session, exitCode, signal);
     if (ending === "resume-failed" && session.sessionId !== undefined) {
       await last.forget(session.workspace, session.sessionId);
