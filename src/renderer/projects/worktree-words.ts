@@ -21,7 +21,7 @@ function aheadWords({ ahead, behind }: WorkspaceView): string | undefined {
   const count = counted(ahead);
   if (count === undefined) return undefined;
   const commits = count === "1" ? "1 commit" : `${count} commits`;
-  return behind === null ? `${commits} never pushed` : `${commits} ahead`;
+  return behind === null ? `${commits} not on a remote` : `${commits} ahead`;
 }
 
 export function worktreeWords(workspace: WorkspaceView): string {

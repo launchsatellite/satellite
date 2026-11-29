@@ -26,8 +26,8 @@ describe("worktreeWords", () => {
     );
   });
 
-  it("says never pushed only of commits no remote has", () => {
-    expect(words({ changed: 1, ahead: 2 })).toBe("1 uncommitted file, 2 commits never pushed");
+  it("says not on a remote without counts from an upstream, even one that is gone", () => {
+    expect(words({ changed: 1, ahead: 2 })).toBe("1 uncommitted file, 2 commits not on a remote");
     expect(words({ changed: 0, ahead: 0 })).toBe("No uncommitted files");
   });
 });
