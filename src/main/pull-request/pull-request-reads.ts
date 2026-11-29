@@ -124,7 +124,9 @@ async function settledAbsence(
   const start = await defaultStart(root, undefined, signal);
   const local = start?.remote === null && start.remotes === 0;
   const target = local
-    ? await currentBranch(root, signal)
+    ? workspace.workspace === "main"
+      ? branch
+      : await currentBranch(root, signal)
     : start !== undefined && start.remote !== null
       ? start.branch
       : null;

@@ -7,10 +7,8 @@ export type CommitList = NonNullable<ChangesList["commits"]>;
 
 const recentCommits = 10;
 const shortOidLength = 7;
-const cachedCommits = 32;
 const commitLine = /^commit ([0-9a-f]{40}|[0-9a-f]{64})$/;
 const subjectMark = ">";
-const known = new Map<string, CommitList>();
 
 export function parseCommits(stdout: string, limit: number): Omit<CommitList, "recent"> | null {
   if (stdout === "") return { entries: [], more: false };
@@ -38,9 +36,6 @@ export async function readCommits(
 ): Promise<CommitList | null> {
   if (!(await isObjectName(folder, head, signal))) return null;
   if (fork !== null && !(await isObjectName(folder, fork, signal))) return null;
-  const key = `${folder}\0${head}\0${fork ?? ""}`;
-  const held = known.get(key);
-  if (held !== undefined) return held;
   const limit = fork === null ? recentCommits : changesLimits.commits;
   const run = await runGit(
     folder,
@@ -58,10 +53,5 @@ export async function readCommits(
     { gitVariables: storedObjects },
   );
   const parsed = run?.exitCode === 0 ? parseCommits(run.stdout, limit) : null;
-  if (parsed === null) return null;
-  const list = structuredClone({ ...parsed, recent: fork === null });
-  known.set(key, list);
-  const oldest = known.keys().next().value;
-  if (known.size > cachedCommits && oldest !== undefined) known.delete(oldest);
-  return list;
+  return parsed === null ? null : { ...parsed, recent: fork === null };
 }
