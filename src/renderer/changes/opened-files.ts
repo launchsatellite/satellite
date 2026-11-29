@@ -11,8 +11,7 @@ const decidedByList = new Set<FileSides["kind"]>(["binary", "mode", "link"]);
 
 function holds(mark: Mark | undefined, file: Listed): boolean {
   if (mark?.file.stamp !== file.stamp) return false;
-  if (!decidedByList.has(mark.shown)) return true;
-  if (mark.shown === "link" && !(mark.file.tracked && file.tracked)) return true;
+  if (!decidedByList.has(mark.shown) || mark.file.tracked !== file.tracked) return true;
   return mark.file.added === file.added && mark.file.removed === file.removed;
 }
 

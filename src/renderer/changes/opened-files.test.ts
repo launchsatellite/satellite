@@ -46,6 +46,8 @@ describe("opened files", () => {
     const staged = { ...uncounted, tracked: true };
     const untracked = markOpened(none, "here", { ...uncounted, tracked: false }, "binary");
     expect(isUnopened(untracked, "here", staged, false)).toBe(false);
+    expect(isUnopened(untracked, "here", first, false)).toBe(false);
+    expect(isUnopened(untracked, "here", { ...first, tracked: false }, false)).toBe(true);
   });
 
   it("keeps the dot of text away when its lines pass the count budget or are staged", () => {
