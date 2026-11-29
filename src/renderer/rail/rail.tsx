@@ -145,12 +145,13 @@ export function Rail({
     done.current = asked;
     waiting.current = null;
     const section = sectionsIn(element).find((each) => each.dataset["panel"] === asked.id);
+    if (section !== undefined) element.scrollTop = section.offsetTop;
+    keepScroll(asked.place, element.scrollTop);
     if (section === undefined) return;
-    element.scrollTop = section.offsetTop;
     if (asked.focus) {
       document.getElementById(panelHeaderId(asked.id))?.focus({ preventScroll: true });
     }
-  }, [asked, place, open]);
+  }, [asked, place, open, keepScroll]);
 
   useEffect(() => {
     const lost = inside.current;
@@ -168,6 +169,9 @@ export function Rail({
   });
 
   const stopWaiting = () => {
+    if (waiting.current !== null && place !== null && area.current !== null) {
+      keepScroll(place, area.current.scrollTop);
+    }
     waiting.current = null;
   };
   const enter = (event: FocusEvent<HTMLElement>) => {
