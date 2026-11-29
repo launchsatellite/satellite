@@ -84,6 +84,7 @@ export function Rail({
 }: RailProps) {
   const area = useRef<HTMLDivElement>(null);
   const reading = useRef<Reading | null>(null);
+  const settledAt = useRef<string | null>(null);
   const inside = useRef<string | null>(null);
   const done = useRef(panels.asked);
   const { asked, scrollOf, keepScroll } = panels;
@@ -100,9 +101,11 @@ export function Rail({
 
   useLayoutEffect(() => {
     const element = area.current;
+    const held = settledAt.current === place;
+    settledAt.current = settled && open ? place : null;
     if (element === null || place === null || !open) return;
     const before = reading.current;
-    if (settled && before?.place === place && element.scrollTop === 0) {
+    if (held && before?.place === place && element.scrollTop === 0) {
       const section = sectionsIn(element).find((each) => each.dataset["panel"] === before.panel);
       if (section !== undefined) element.scrollTop = section.offsetTop - before.at;
     }
