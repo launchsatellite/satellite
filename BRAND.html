@@ -39,15 +39,6 @@ body{background:var(--void);color:var(--paper);font:400 15px/1.55 var(--sans);-w
 .top nav a:hover{background:var(--g1);color:var(--paper)}
 .top nav a.on{background:var(--uv);color:var(--white)}.top nav a.on .ro{color:var(--white)}
 
-/* ── Hero ── */
-.hero{position:relative;height:min(94vh,980px);min-height:700px;overflow:hidden;border-bottom:1px solid var(--g2)}
-.hero canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.hero h1{position:absolute;left:40px;bottom:56px;z-index:2;font:700 clamp(72px,10.5vw,176px)/.84 var(--display);letter-spacing:-.05em}
-.hero h1 span{color:var(--uv)}
-.hero .readouts{position:absolute;right:40px;top:36px;z-index:2;display:flex;flex-direction:column;align-items:flex-end;gap:10px}
-.hero .readouts .ro{font-size:30px}
-.hero .meta{position:absolute;right:40px;bottom:56px;z-index:2;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
-
 /* ── Sections ── */
 section.s{padding:120px 0;border-bottom:1px solid var(--g2)}
 .s-head{display:grid;grid-template-columns:240px 1fr;gap:48px;margin-bottom:56px}
@@ -64,8 +55,6 @@ section.s{padding:120px 0;border-bottom:1px solid var(--g2)}
 /* Logo */
 .lt{position:relative;min-height:300px;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .lt .lbl{position:absolute;left:18px;bottom:16px;opacity:.65}
-.marks{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:16px}
-.ai{width:96px;height:96px;border-radius:22px;display:flex;align-items:center;justify-content:center}
 
 /* Colour */
 .ratio{display:flex;height:64px;margin-bottom:16px}
@@ -99,11 +88,10 @@ section.s{padding:120px 0;border-bottom:1px solid var(--g2)}
 .kit .line{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .btn{display:inline-flex;align-items:center;gap:8px;font:600 13px var(--sans);padding:8px 12px;border:1px solid var(--g3);color:var(--paper);background:transparent}
 .btn.pri{background:var(--paper);color:var(--void);border-color:var(--paper)}
-.btn.uv{background:var(--uv);border-color:var(--uv);color:var(--white)}
 .kbd{font:500 11px var(--code);color:var(--g5);border:1px solid var(--g3);padding:1px 5px}
 .input{display:flex;align-items:center;gap:10px;border:1px solid var(--g3);padding:10px 12px;color:var(--g5);font-size:14px;width:100%}
 .input .kbd{margin-left:auto}
-.icons{display:grid;grid-template-columns:repeat(7,1fr);gap:1px;background:var(--g2);border:1px solid var(--g2)}
+.icons{display:grid;grid-template-columns:repeat(10,1fr);gap:1px;background:var(--g2);border:1px solid var(--g2)}
 .icons div{background:var(--void);aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--g6)}
 .icons .icon{width:22px;height:22px;stroke-width:1.5}
 .icons span{font:500 11px var(--sans);color:var(--g4)}
@@ -125,21 +113,15 @@ section.s{padding:120px 0;border-bottom:1px solid var(--g2)}
 .poster .tr{position:absolute;right:24px;top:24px;z-index:2}
 .poster .tr .ro{font-size:20px}
 
-/* Hero variations */
+/* Hero */
 .hv{position:relative;height:min(84vh,820px);min-height:640px;overflow:hidden;border-top:1px solid var(--g2);background:var(--void)}
 .hv canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .hv-tag{position:absolute;left:40px;top:26px;z-index:3;color:var(--g5)}
 .hv-c{--t:var(--paper);--s:var(--g6);position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:22px;padding:0 40px;pointer-events:none}
-.hv-c.up{justify-content:flex-start;padding-top:8vh}
-.hv-c .ro{font-size:18px;color:var(--t)}
-.hv-c .ro b{font-weight:900}
 .hv-c h2{font:700 clamp(56px,7.6vw,128px)/.88 var(--display);letter-spacing:-.05em;color:var(--t);max-width:12ch}
 .hv-c p{font:400 19px/1.45 var(--sans);color:var(--s);max-width:40ch}
 .hv-b{display:flex;gap:10px;margin-top:6px}
 .hv-b .btn{font-size:14px;padding:11px 16px}
-
-/* Logo candidates */
-.ai.sm{width:56px;height:56px;border-radius:13px}
 
 /* Soft corners in the tools. The brand art stays pixel-sharp */
 .btn{border-radius:6px}
@@ -147,37 +129,20 @@ section.s{padding:120px 0;border-bottom:1px solid var(--g2)}
 .kbd{border-radius:4px}
 .mock{border-radius:12px}
 
-/* Logo families and motion */
+/* Logo motion */
 .fam{color:var(--g5);margin:56px 0 0}
-.slip{animation:slip 2.4s steps(1,end) infinite}
-@keyframes slip{0%,30%{transform:translateX(0)}31%,45%{transform:translateX(1px)}46%,60%{transform:translateX(2px)}61%,80%{transform:translateX(3px)}81%,100%{transform:translateX(0)}}
-@media (prefers-reduced-motion:reduce){.slip{animation:none}}
 
-/* Logo finalists */
-.fin-cmp{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--g2);border:1px solid var(--g2)}
-.fin-cmp>div{background:var(--void);padding:28px;display:flex;flex-direction:column;gap:22px}
-.fin-cmp .sizes{display:flex;align-items:flex-end;gap:22px;color:var(--paper)}
+/* Logo */
 .fin{margin-top:56px}
 .logo-rules{margin-top:8px}
 .logo-rules p{color:var(--g5);font-size:14px}
 .fin-h{display:flex;align-items:baseline;gap:18px;margin-bottom:18px}
 .fin-h h3{font:700 40px/1 var(--display);letter-spacing:-.04em}
 .fin-h p{color:var(--g5);max-width:62ch}
-.fin-locks{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:12px}
+.fin-locks{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
 .fin-locks .lt{min-height:220px}
+.fin-locks .lk{font-size:44px;gap:13px}
 .lk{display:flex;align-items:center;gap:18px;font:700 64px/1 var(--display);letter-spacing:-.05em}
-.fin-locks .lt:not(:first-child) .lk{font-size:44px;gap:13px}
-.fin-use{display:grid;grid-template-columns:220px 1fr 1fr;gap:12px;margin-top:12px}
-.fin-use>div{border:1px solid var(--g2);padding:18px;display:flex;flex-direction:column;gap:14px;min-height:200px}
-.fin-use .lbl{color:var(--g4)}
-.mot{flex:1;display:flex;align-items:center;justify-content:center;background:var(--uv);color:var(--white)}
-.icons3{display:flex;gap:14px;align-items:center;flex:1}
-.icons3 .ai{width:84px;height:84px;border-radius:19px}
-.ctx{display:flex;flex-direction:column;gap:10px;flex:1}
-.ctx .tab{display:flex;align-items:center;gap:8px;background:var(--g1);border-radius:8px 8px 0 0;padding:8px 12px;width:max-content;font:500 13px var(--sans);color:var(--g6)}
-.ctx .bar{display:flex;align-items:center;justify-content:flex-end;gap:14px;background:#E9E9E5;color:var(--void);border-radius:6px;padding:4px 12px;font:500 12px var(--sans)}
-.ctx .side{display:flex;align-items:center;gap:8px;font:700 17px var(--display);letter-spacing:-.04em;padding:8px 10px;background:var(--ink);border:1px solid var(--g2);border-radius:10px}
-.ctx .side span{margin-left:auto;font:500 12px var(--sans);color:var(--g5);letter-spacing:0;display:flex;align-items:center;gap:6px}
 .mv{animation:mv 3.6s steps(1,end) infinite;transform-box:view-box}
 @keyframes mv{0%,18%{transform:translateX(0)}24%,30%{transform:translateX(calc(var(--d)*.5px))}36%,74%{transform:translateX(calc(var(--d)*1px))}80%,86%{transform:translateX(calc(var(--d)*.5px))}92%,100%{transform:translateX(0)}}
 @media (prefers-reduced-motion:reduce){.mv{animation:none;transform:translateX(calc(var(--d)*1px))}}
@@ -194,7 +159,7 @@ section.s{padding:120px 0;border-bottom:1px solid var(--g2)}
 /* Mosaic guidelines */
 .mz-anat{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .mz-anat>div{height:240px;border:1px solid var(--g2);overflow:hidden}
-.mz-anat canvas,.mz-frame canvas{width:100%;height:100%;display:block}
+.mz-anat canvas{width:100%;height:100%;display:block}
 .mz-legend{display:flex;flex-wrap:wrap;gap:12px 28px;margin:18px 0 0;color:var(--g5);font-size:14px}
 .mz-legend span{display:flex;align-items:center;gap:10px}
 .mz-legend i{width:14px;height:14px;display:inline-flex;align-items:center;justify-content:center;font:500 10px var(--code);font-style:normal}
@@ -203,11 +168,6 @@ section.s{padding:120px 0;border-bottom:1px solid var(--g2)}
 .mz-mix p{color:var(--g5);font-size:13px}
 .mz-rules{grid-template-columns:repeat(4,1fr);margin-top:40px}
 .mz-rules p{color:var(--g5);font-size:14px}
-.mz-apps{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px}
-.mz-app{margin:0;display:flex;flex-direction:column;gap:10px}
-.mz-app figcaption{color:var(--g4)}
-.mz-frame{position:relative;height:320px;overflow:hidden;border:1px solid var(--g2)}
-.mz-frame canvas{position:absolute;inset:0}
 .mz-in{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;white-space:nowrap}
 .mz-t{font:700 36px/.95 var(--display);letter-spacing:-.04em}
 /* Surfaces */
@@ -249,7 +209,7 @@ section.s{padding:120px 0;border-bottom:1px solid var(--g2)}
 .nyb .ro{font-size:26px}.nyb b{font:700 22px/1 var(--display);letter-spacing:-.03em}
 .nyi{border:1px solid var(--signal);border-radius:10px;padding:12px;background:#0C0C0E;display:flex;flex-direction:column;gap:6px}
 .nyi b{font:600 13px var(--sans);display:flex;align-items:center;gap:8px}.nyi b i{width:8px;height:8px;border-radius:2px;background:var(--signal)}
-.nyi p{font-size:12px;color:var(--g5)}.nyi div{display:flex;gap:6px}.nyi .btn{font-size:12px;padding:5px 9px;border-radius:6px}
+.nyi p{font-size:12px;color:var(--g5)}
 .ctab{background:var(--uv);padding:40px 20px;display:flex;justify-content:center}
 .ctai{background:#0C0C0E;border:1px solid var(--g2);border-radius:12px;padding:40px 20px;display:flex;justify-content:center}
 .ctab .btn,.ctai .btn{border-radius:6px}
@@ -298,7 +258,7 @@ section.s{padding:120px 0;border-bottom:1px solid var(--g2)}
 .w-h2{font:700 40px/.95 var(--display);letter-spacing:-.045em}.w-h2l{font-size:56px}
 .w-steps p{color:var(--g4);font-size:15px;max-width:34ch}
 .w-steps canvas{width:calc(100% + 48px);margin:16px -24px 0;height:60px;display:block}
-.w-band{background:var(--uvl);color:var(--white)}
+.w-band{background:var(--uv-deep);color:var(--white)}
 .w-band>div{grid-column:span 3;background:var(--uv);padding:44px 24px;display:flex;flex-direction:column;gap:8px}
 .w-band .ro{font-size:56px;line-height:1}.w-band p{font:500 14px var(--sans);color:#E6E0FF}
 .w-feat{padding:72px 0 0}
@@ -346,11 +306,7 @@ section.s{padding:120px 0;border-bottom:1px solid var(--g2)}
 /* Mosaic app icon */
 .ic-m{margin-top:56px}
 .ic-head{display:flex;align-items:baseline;gap:24px;margin-bottom:16px}.ic-head p{color:var(--g5);max-width:70ch}
-.ic-pair{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
 .ic-sub{display:block;color:var(--g5);margin:22px 0 10px}
-.ic-stage{position:relative;height:420px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px}
-.ic-stage .lbl{position:absolute;left:18px;bottom:16px;color:var(--g5)}
-.ic-ladder{display:flex;align-items:flex-end;gap:22px}
 .ic{display:block}
 .ic-dock{margin-top:12px;display:flex;align-items:center;gap:32px;border:1px solid var(--g2);padding:28px}
 .ic-dock p{color:var(--g5);max-width:60ch}
@@ -367,13 +323,14 @@ footer{padding:60px 0 100px;color:var(--g4)}
 footer .wrap{display:flex;align-items:center;gap:16px}
 
 @media (max-width:1100px){
-  .s-head,.marks,.swatch-row,.faces,.kit,.posters,.voice,.grid4{grid-template-columns:1fr}
+  .fin-locks{grid-template-columns:1fr 1fr}
+  .s-head,.swatch-row,.faces,.kit,.posters,.voice,.grid4{grid-template-columns:1fr}
   .icons{grid-template-columns:repeat(4,1fr)}
 }
 /* ── Kit. Semantic tokens, one set per theme, every component reads only these ── */
-.kx-p{--bg:#08080A;--side:#0C0C0E;--raised:#161618;--fg:#EDEDEA;--fg2:#B4B4B8;--dim:#82828A;--sigfg:#FF5A1F;--line:#1C1C1F;--ctl:#2E2E33;--sel:#18181B;--hover:#131315;--add:#15122B;--del:#2A130B;--addfg:#A493FF;--delfg:#FF8A5C;--pri-bg:#F4F4F1;--pri-fg:#08080A;--shadow:0 16px 40px rgba(0,0,0,.55)}
-.kx-p.kx-lt{--bg:#FFFFFF;--side:#F6F6F3;--raised:#FFFFFF;--fg:#0A0A0B;--fg2:#45454B;--dim:#68686F;--sigfg:#BE400C;--line:#E7E7E3;--ctl:#D6D6D1;--sel:#ECECE8;--hover:#F0F0EC;--add:#EEEBFF;--del:#FFEDE6;--addfg:#4A2EE0;--delfg:#BE400C;--pri-bg:#0A0A0B;--pri-fg:#F4F4F1;--shadow:0 16px 40px rgba(10,10,11,.12)}
-.kx-b{margin-top:72px}.kx-b:first-of-type{margin-top:0}
+.kx-p{--bg:#08080A;--side:#0C0C0E;--raised:#161618;--fg:#EDEDEA;--fg2:#B4B4B8;--dim:#82828A;--sigfg:#FF5A1F;--line:#1C1C1F;--ctl:#2E2E33;--sel:#18181B;--hover:#131315;--add:#15122B;--del:#2A130B;--addfg:#A493FF;--delfg:#FF8A5C;--pri-bg:#F4F4F1;--pri-fg:#08080A;--volt-edge:#DCFF3D;--shadow:0 16px 40px rgba(0,0,0,.55)}
+.kx-p.kx-lt{--bg:#FFFFFF;--side:#F6F6F3;--raised:#FFFFFF;--fg:#0A0A0B;--fg2:#45454B;--dim:#68686F;--sigfg:#BE400C;--line:#E7E7E3;--ctl:#D6D6D1;--sel:#ECECE8;--hover:#F0F0EC;--add:#EEEBFF;--del:#FFEDE6;--addfg:#4A2EE0;--delfg:#BE400C;--pri-bg:#0A0A0B;--pri-fg:#F4F4F1;--volt-edge:#6B7800;--shadow:0 16px 40px rgba(10,10,11,.12)}
+.kx-b{margin-top:72px}
 .kx-h{display:grid;grid-template-columns:240px 1fr;gap:48px;margin-bottom:24px}
 .kx-h .lbl{color:var(--g5);padding-top:6px}.kx-h h3{font:700 32px/1 var(--display);letter-spacing:-.035em}.kx-h p{margin-top:10px;color:var(--g5);max-width:62ch}
 .kx-pair{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--g2);border:1px solid var(--g2)}
@@ -387,18 +344,17 @@ footer .wrap{display:flex;align-items:center;gap:16px}
 .kx-st{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11px;color:var(--dim)}
 /* atoms */
 .k-pix{width:8px;height:8px;border-radius:2px;background:var(--dim);flex:none;display:inline-block}
-.k-pix.uv{background:#6A4BFF}.k-pix.sig{background:#FF5A1F}.k-pix.lil{background:#C7B9FF}.k-pix.volt{background:#DCFF3D}.kx-lt .k-pix.volt{box-shadow:inset 0 0 0 1.5px #6B7800}.k-pix.out{background:none;box-shadow:inset 0 0 0 1.5px var(--dim)}
+.k-pix.uv{background:#6A4BFF}.k-pix.sig{background:#FF5A1F}.k-pix.lil{background:#C7B9FF}.k-pix.volt{background:#DCFF3D}.kx-lt .k-pix.volt{box-shadow:inset 0 0 0 1.5px #6B7800}
 .k-pix.blink{animation:blink 1s steps(2,jump-none) infinite}
 .k-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:28px;padding:0 12px;border-radius:6px;font:600 13px var(--sans);border:1px solid transparent;color:var(--fg);white-space:nowrap;cursor:default}
 .k-btn .icon{width:14px;height:14px}
 .k-btn.pri{background:var(--pri-bg);color:var(--pri-fg)}
-.k-btn.uv{background:#6A4BFF;color:#fff}
 .k-btn.sec{border-color:var(--ctl);background:var(--bg)}
 .k-btn.ghost{color:var(--fg2)}
 .k-btn.dng{color:var(--sigfg);border-color:var(--ctl)}
 .k-btn.sm{height:24px;padding:0 9px;font-size:12px;border-radius:6px}.k-btn.lg{height:36px;padding:0 16px;font-size:14px}
 .k-btn.ic{width:28px;padding:0}
-.k-btn.k-hov{filter:brightness(1.12)}.k-btn.sec.k-hov,.k-btn.ghost.k-hov{background:var(--hover);filter:none}
+.k-btn.k-hov{filter:brightness(1.12)}.k-btn.sec.k-hov{background:var(--hover);filter:none}
 .k-btn.pr{transform:translateY(1px);filter:brightness(.92)}
 .k-btn.fc{box-shadow:0 0 0 2px var(--bg),0 0 0 4px #6A4BFF}
 .k-btn.ds{opacity:.38}
@@ -430,18 +386,17 @@ footer .wrap{display:flex;align-items:center;gap:16px}
 .k-grp{display:flex;align-items:center;gap:8px;padding:10px 9px 4px;font:600 10px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
 .k-tabs{display:flex;gap:2px;align-items:center}
 .k-tab{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 9px;border-radius:6px;font:500 12px var(--sans);color:var(--dim)}
-.k-tab .icon{width:13px;height:13px}.k-tab.on{background:var(--sel);color:var(--fg)}.k-tab .k-ro{font-size:12px}
+.k-tab .icon{width:13px;height:13px}.k-tab.on{background:var(--sel);color:var(--fg)}
 .k-seg{display:inline-flex;padding:2px;border-radius:7px;background:var(--sel);gap:2px}
 .k-seg span{height:22px;padding:0 10px;border-radius:5px;display:inline-flex;align-items:center;font:500 12px var(--sans);color:var(--dim)}
 .k-seg span.on{background:var(--bg);color:var(--fg);box-shadow:0 0 0 1px var(--line)}
 .k-menu{background:var(--raised);border:1px solid var(--line);border-radius:10px;padding:5px;width:230px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:1px}
 .k-menu a{display:flex;align-items:center;gap:9px;height:28px;padding:0 8px;border-radius:6px;font:500 13px var(--sans);color:var(--fg)}
-.k-menu a .icon{width:14px;height:14px;color:var(--dim)}.k-menu a .k-kbd{margin-left:auto;border:0;padding:0}
-.k-menu a.k-hov{background:#6A4BFF;color:#fff}.k-menu a.k-hov .icon,.k-menu a.k-hov .k-kbd{color:#fff}
+.k-menu a .icon{width:14px;height:14px;color:var(--dim)}
+.k-menu a.k-hov{background:#6A4BFF;color:#fff}.k-menu a.k-hov .icon{color:#fff}
 .k-menu a.dng,.k-menu a.dng .icon{color:var(--sigfg)}
 .k-menu hr{border:0;height:1px;background:var(--line);margin:4px 2px}
 .k-toast{display:flex;align-items:center;gap:10px;padding:10px 10px 10px 12px;border-radius:10px;background:var(--raised);border:1px solid var(--line);box-shadow:var(--shadow);font:500 13px var(--sans);width:100%;max-width:360px}
-.k-toast .k-btn{margin-left:auto}
 .k-diff{width:100%;border:1px solid var(--line);border-radius:10px;overflow:hidden;font:400 12px/22px var(--code)}
 .k-diff div{display:grid;grid-template-columns:34px 16px 1fr;color:var(--fg2);white-space:nowrap;overflow:hidden}
 .k-diff div span:first-child{color:var(--dim);text-align:right;padding-right:8px}
@@ -468,7 +423,7 @@ footer .wrap{display:flex;align-items:center;gap:16px}
 .k-pr-h{display:flex;gap:10px;align-items:flex-start}.k-pr-h b{font:600 15px/1.3 var(--sans)}.k-pr-h .k-ro{margin-left:auto}
 .k-pr-m{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--dim);font:400 12px var(--code)}
 .k-pr-m .icon{width:13px;height:13px}
-.k-pr-a{display:flex;gap:8px;align-items:center}.k-pr-a .k-ro:first-of-type{margin-left:auto}
+.k-pr-a{display:flex;gap:8px;align-items:center}
 /* tokens */
 .kx-tok{display:grid;grid-template-columns:repeat(2,1fr);gap:1px;background:var(--g2);border:1px solid var(--g2)}
 .kx-tok>div{background:var(--void);display:grid;grid-template-columns:150px 54px 54px 1fr;align-items:center;gap:14px;padding:10px 16px;font-size:13px}
@@ -519,33 +474,12 @@ footer .wrap{display:flex;align-items:center;gap:16px}
 .card{position:relative;aspect-ratio:1200/630;overflow:hidden;border:1px solid var(--g2)}
 .card.gh{aspect-ratio:1280/640}
 .card canvas{position:absolute;inset:0;width:100%;height:100%}
-.card .lbl{position:absolute;left:0;bottom:-26px;color:var(--g5)}
 .cards>div{display:flex;flex-direction:column;gap:10px}.cards>div>.lbl{color:var(--g5)}
 .cd-in{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;white-space:nowrap}
 .cd-h{font:700 38px/.92 var(--display);letter-spacing:-.045em}
 .cd-u{font:400 13px var(--readout);text-transform:uppercase}
 .cd-lk{display:flex;align-items:center;gap:8px;font:700 22px/1 var(--display);letter-spacing:-.04em}
 .cd-left{position:absolute;left:7%;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:16px}
-.cd-rel{position:absolute;left:7%;top:12%;bottom:12%;display:flex;flex-direction:column;justify-content:space-between}
-.cd-rel .ro{font-size:64px;line-height:1;text-transform:none}
-.cd-rel ul{list-style:none;display:flex;flex-direction:column;gap:6px;font:500 15px var(--sans)}
-.cd-rel li{display:flex;gap:10px;align-items:center}.cd-rel li i{width:8px;height:8px;background:var(--uv);flex:none}
-.chg{margin-top:16px;background:var(--paper);color:var(--void);border:1px solid var(--g2)}
-.chg-top{display:grid;grid-template-columns:repeat(12,1fr);gap:1px;background:#DCDCD6;border-bottom:1px solid #DCDCD6}
-.chg-top>*{background:var(--paper);height:56px;display:flex;align-items:center;padding:0 24px;font:600 14px var(--sans)}
-.chg-top .lk{grid-column:span 4;font:700 22px/1 var(--display);letter-spacing:-.04em;gap:8px}
-.chg-top .t{grid-column:span 8;justify-content:space-between}.chg-top .t .ro{font-size:13px;color:var(--g4)}
-.chg-e{display:grid;grid-template-columns:repeat(12,1fr);border-bottom:1px solid #DCDCD6}
-.chg-e>.m{grid-column:span 4;padding:36px 24px;border-right:1px solid #DCDCD6;display:flex;flex-direction:column;gap:8px}
-.chg-e>.m .ro{font-size:40px;line-height:1;text-transform:none}.chg-e>.m span:last-child{color:var(--g4);font-size:14px}
-.chg-e>.b{grid-column:span 8;padding:36px 24px 40px;display:flex;flex-direction:column;gap:16px}
-.chg-e h4{font:700 32px/1 var(--display);letter-spacing:-.04em}
-.chg-e ul{list-style:none;display:flex;flex-direction:column;gap:10px;font-size:15px;color:#3A3A40}
-.chg-e li{display:grid;grid-template-columns:92px 1fr;gap:12px;align-items:baseline}
-.chg-k{display:inline-flex;justify-content:center;font:600 10px/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;padding:5px 0}
-.chg-k.n{background:var(--uv);color:var(--white)}.chg-k.i{background:var(--lilac);color:var(--void)}.chg-k.f{background:var(--void);color:var(--paper)}
-.chg-shot{height:150px;position:relative;overflow:hidden;border:1px solid #DCDCD6}
-.chg-shot canvas{position:absolute;inset:0;width:100%;height:100%}
 .launch{margin-top:16px;display:grid;grid-template-columns:1.4fr 1fr;gap:1px;background:var(--g2);border:1px solid var(--g2)}
 .launch>div{background:var(--void);padding:28px;display:flex;flex-direction:column;gap:14px}
 .launch canvas{width:100%;aspect-ratio:16/10;display:block}
@@ -581,7 +515,7 @@ footer .wrap{display:flex;align-items:center;gap:16px}
 .s-hd b{font-weight:600;color:var(--fg)}.s-hd .k-btn{margin-left:auto}
 .s-chip{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 7px;border:1px solid var(--ctl);border-radius:5px;font-size:11.5px;color:var(--fg2)}
 .s-chip .k-ro{font-size:11.5px;color:inherit}
-.s-chip.volt{border-color:color-mix(in srgb,var(--ok) 45%,transparent);color:var(--fg)}.s-chip.uv{border-color:color-mix(in srgb,#6A4BFF 45%,transparent)}.s-chip.lil{border-color:color-mix(in srgb,#C7B9FF 45%,transparent);color:var(--fg)}.s-chip.sig{border-color:color-mix(in srgb,#FF5A1F 45%,transparent);color:var(--sigfg)}
+.s-chip.volt{border-color:color-mix(in srgb,var(--ok) 45%,transparent);color:var(--fg)}.s-chip.uv{border-color:color-mix(in srgb,#6A4BFF 45%,transparent)}.s-chip.sig{border-color:color-mix(in srgb,#FF5A1F 45%,transparent);color:var(--sigfg)}
 .s-tabs{display:flex;align-items:center;gap:2px;height:36px;padding:0 8px;border-bottom:1px solid var(--line);flex:none}
 .s-tabs>span{display:inline-flex;align-items:center;gap:8px;height:28px;padding:0 8px;border-radius:6px;font-weight:500;color:var(--fg2)}
 .s-tabs>span.on{background:var(--sel);color:var(--fg);font-weight:600}.s-tabs .x{width:12px;height:12px}
@@ -616,61 +550,6 @@ footer .wrap{display:flex;align-items:center;gap:16px}
 .s-anat .ro{font-size:13px;color:var(--uv)}.s-anat h4{font:700 26px/1 var(--display);letter-spacing:-.035em}.s-anat p{color:var(--g5);font-size:14px}
 .s-anat ul{list-style:none;display:flex;flex-direction:column;gap:6px;margin-top:auto;font-size:13px;color:var(--g6)}
 .s-anat li{display:flex;gap:8px;align-items:center}.s-anat li i{width:6px;height:6px;background:var(--g4);flex:none}
-/* docs */
-.dcs{font:400 15px/1.6 var(--sans)}
-.dc-top{display:grid;grid-template-columns:repeat(12,1fr);gap:1px;background:#DCDCD6;border-bottom:1px solid #DCDCD6;height:60px}
-.dc-top>*{background:var(--paper);display:flex;align-items:center;gap:10px;padding:0 20px;color:var(--void);text-decoration:none;font:600 14px var(--sans);white-space:nowrap;min-width:0}
-.dc-top .lk{grid-column:span 3;font:700 22px/1 var(--display);letter-spacing:-.04em;gap:8px}
-.dc-sec{font:400 13px var(--readout);text-transform:uppercase;color:var(--uv);margin-left:6px;letter-spacing:0}
-.dc-q{grid-column:span 5;color:var(--g4)!important;font-weight:500!important}.dc-q .icon{width:15px;height:15px}
-.dc-k{margin-left:auto;font:400 12px var(--readout);border:1px solid #CFCFC9;padding:1px 6px;border-radius:4px}
-.dc-l{grid-column:span 1;justify-content:center;padding:0!important}
-.dc-dl{grid-column:span 2;justify-content:center;background:var(--void)!important;color:var(--paper)!important}
-.dc-b{display:grid;grid-template-columns:repeat(12,1fr);gap:1px;background:#DCDCD6}
-.dc-b>*{background:var(--paper)}
-.dc-nav{grid-column:span 3;padding:28px 20px;display:flex;flex-direction:column;gap:2px}
-.dc-g{font:600 11px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--g4);padding:16px 10px 6px}
-.dc-g:first-child{padding-top:0}
-.dc-nav a,.dc-toc a{font:500 14px var(--sans);color:#45454B;padding:5px 10px;border-radius:0}
-.dc-nav a.on{background:var(--void);color:var(--paper)}
-.dc-a{grid-column:span 7;padding:44px 56px 56px;color:var(--void)}
-.dc-a>*{max-width:68ch}
-.dc-lab{font:400 13px var(--readout);text-transform:uppercase;color:var(--uv)}
-.dc-a h1{font:700 56px/.95 var(--display);letter-spacing:-.045em;margin:14px 0 18px}
-.dc-lead{font-size:19px;line-height:1.5;color:#45454B}
-.dc-a h2{font:700 26px/1 var(--display);letter-spacing:-.035em;margin:40px 0 10px}
-.dc-a p{color:#2E2E33}
-.dc-code{margin:18px 0;background:var(--void);color:#B4B4B8;padding:16px 20px;font:13px/1.7 var(--code);white-space:pre;overflow:hidden}
-.dc-code .c{display:block;color:#82828A;font:400 12px var(--readout);text-transform:uppercase;margin-bottom:8px}
-.dc-code .k{color:#C7B9FF}.dc-code .m{color:#82828A}.dc-code .s{color:#DCFF3D}
-.dc-call{display:grid;grid-template-columns:10px 1fr;gap:14px;padding:16px 18px;border:1px solid #DCDCD6;background:var(--white);margin:20px 0}
-.dc-call .px{width:10px;height:10px;margin-top:6px}.dc-call .px.uv{background:var(--uv)}.dc-call .px.sg{background:var(--signal)}
-.dc-call b{font-weight:600}.dc-call p{font-size:14px;margin-top:2px}
-.dc-tbl{display:grid;grid-template-columns:auto 1fr;gap:1px;background:#DCDCD6;border:1px solid #DCDCD6;margin:18px 0}
-.dc-tbl span{background:var(--white);padding:10px 14px;font-size:14px}.dc-tbl span:nth-child(odd){font:500 13px var(--code)}
-.dc-toc{grid-column:span 2;padding:44px 16px;display:flex;flex-direction:column;gap:2px}
-.dc-toc .dc-g{padding-left:10px}.dc-toc a{font-size:13px;padding:4px 10px;border-left:2px solid transparent}.dc-toc a.on{border-left-color:var(--uv);color:var(--void)}
-.dc-ed{margin-top:18px;padding:0 10px;font-size:13px;color:var(--g4)}
-.dc-pn{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:#DCDCD6;border-top:1px solid #DCDCD6}
-.dc-pn a{background:var(--paper);padding:22px 28px;font:700 22px/1 var(--display);letter-spacing:-.035em;color:var(--void);display:flex;flex-direction:column;gap:8px}
-.dc-pn a span{font:400 12px var(--readout);text-transform:uppercase;letter-spacing:0;color:var(--g4)}
-.dc-pn a:last-child{text-align:right;align-items:flex-end}
-@container (max-width:900px){.dc-nav,.dc-toc{display:none}.dc-a{grid-column:span 12;padding:32px 24px}.dc-q{display:none!important}.dc-top .lk{grid-column:span 7}.dc-l{display:none!important}.dc-dl{grid-column:span 5}.dc-a h1{font-size:40px}}
-/* readme */
-.rd{border:1px solid #D0D7DE;border-radius:8px;overflow:hidden;background:#FFFFFF;color:#1F2328;font:400 15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;max-width:980px}
-.rd-bar{display:flex;align-items:center;gap:8px;height:44px;padding:0 16px;border-bottom:1px solid #D0D7DE;background:#F6F8FA;font-weight:600;font-size:14px}.rd-bar .icon{width:15px;height:15px;color:#59636E}
-.rd-ban{position:relative;margin:24px 32px 0;aspect-ratio:1280/320;background:var(--void);overflow:hidden}
-.rd-ban canvas{position:absolute;inset:0;width:100%;height:100%}
-.rd-plate{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--void);color:var(--paper);display:flex;align-items:center;gap:16px;padding:22px 34px;font:700 54px/1 var(--display);letter-spacing:-.045em}
-.rd-b{padding:20px 32px 32px}
-.rd-t{font-size:16px}.rd-t b{font-weight:600}
-.rd-bdg{display:flex;gap:6px;margin:14px 0 6px}
-.rd-bdg span{display:inline-flex;font:400 11px/20px var(--readout);text-transform:uppercase;background:var(--void);color:var(--volt);padding:0 7px 0 0}
-.rd-bdg i{font-style:normal;background:#2E2E33;color:var(--g6);padding:0 7px;margin-right:7px}
-.rd h2{font-weight:600;font-size:22px;border-bottom:1px solid #D0D7DE;padding-bottom:6px;margin:24px 0 14px}
-.rd code{background:#F6F8FA;border-radius:4px;padding:1px 5px;font:13px var(--code)}
-.rd ul{padding-left:22px}.rd li{margin:4px 0}
-/* social squares */
 .sq,.sq-l{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
 .sq-l{margin-top:10px}.sq-l .lbl{color:var(--g5)}
 .sq-c{position:relative;aspect-ratio:1;overflow:hidden;display:flex;flex-direction:column;padding:28px}
@@ -689,7 +568,6 @@ footer .wrap{display:flex;align-items:center;gap:16px}
 /* stickers */
 .stk{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:#8A72FF;border:1px solid #8A72FF}
 .stk>div{background:var(--uv);aspect-ratio:3/2;display:grid;place-items:center}
-.stk-i{}
 .stk-twin{width:150px;height:150px;background:var(--white);display:grid;place-items:center}
 .stk-twin svg{width:104px;height:104px;color:var(--void)}
 .stk-need{display:flex;align-items:center;gap:12px;background:var(--signal);color:var(--void);padding:18px 22px;border:5px solid var(--white);font:400 22px var(--readout);text-transform:uppercase}
@@ -716,6 +594,7 @@ footer .wrap{display:flex;align-items:center;gap:16px}
 .gl div{background:var(--void);padding:22px}
 .gl b{font:700 22px/1 var(--display);letter-spacing:-.035em}
 .gl p{color:var(--g5);font-size:14px;margin-top:10px}
+@media (max-width:640px){.fin-locks{grid-template-columns:1fr}}
 @media (max-width:1100px){.sq,.sq-l,.stk,.gl{grid-template-columns:1fr 1fr}.stk>div{aspect-ratio:auto;padding:28px 12px}.vx>div{grid-template-columns:1fr}}
 .lay-frame{display:block;width:100%;height:2400px;border:0;background:#08080A}
 </style>
@@ -724,74 +603,46 @@ footer .wrap{display:flex;align-items:center;gap:16px}
 
 <!-- Logo marks and icons, defined once -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-  <mask id="notch-m" maskUnits="userSpaceOnUse" x="0" y="0" width="10" height="10"><rect width="10" height="10" fill="#fff"/><rect x="6" y="2" width="2" height="2" fill="#000"/></mask>
-  <symbol id="mk-notch" viewBox="0 0 10 10"><circle cx="4.5" cy="5.5" r="4.5" mask="url(#notch-m)" fill="currentColor"/><rect x="8" y="0" width="2" height="2" fill="currentColor"/></symbol>
-  <symbol id="mk-core" viewBox="0 0 8 8"><rect x="0" y="3" width="5" height="5" fill="currentColor"/><rect x="6" y="0" width="2" height="2" fill="currentColor"/></symbol>
-  <symbol id="mk-ring" viewBox="0 0 7 7" fill="currentColor"><rect x="2" y="0" width="3" height="1"/><rect x="1" y="1" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/><rect x="0" y="2" width="1" height="3"/><rect x="6" y="2" width="1" height="3"/><rect x="1" y="5" width="1" height="1"/><rect x="5" y="5" width="1" height="1"/><rect x="2" y="6" width="3" height="1"/><rect x="3" y="3" width="1" height="1"/></symbol>
-
   <symbol id="i-ws" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><rect x="6.25" y="6.25" width="3.5" height="3.5" fill="currentColor" stroke="none"/></symbol>
   <symbol id="i-branch" viewBox="0 0 16 16"><circle cx="5" cy="3.75" r="1.5"/><circle cx="5" cy="12.25" r="1.5"/><circle cx="11" cy="5.5" r="1.5"/><path d="M5 5.25v5.5M11 7c0 2.5-2 3-6 3.75"/></symbol>
   <symbol id="i-pr" viewBox="0 0 16 16"><circle cx="4.5" cy="3.75" r="1.5"/><circle cx="4.5" cy="12.25" r="1.5"/><circle cx="11.5" cy="12.25" r="1.5"/><path d="M4.5 5.25v5.5M11.5 10.75V7a2 2 0 0 0-2-2H7M8.5 3.5 7 5l1.5 1.5"/></symbol>
   <symbol id="i-term" viewBox="0 0 16 16"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2"/><path d="m4.75 6 2 2-2 2M8.5 10.25h3"/></symbol>
-  <symbol id="i-agent" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.25"/><ellipse cx="8" cy="8" rx="6.5" ry="2.75" transform="rotate(-28 8 8)"/></symbol>
   <symbol id="i-diff" viewBox="0 0 16 16"><rect x="2.75" y="1.75" width="10.5" height="12.5" rx="2"/><path d="M8 4.5v4M6 6.5h4M6 11h4"/></symbol>
   <symbol id="i-files" viewBox="0 0 16 16"><path d="M1.75 4.5c0-.7.55-1.25 1.25-1.25h3l1.5 1.5H13c.7 0 1.25.55 1.25 1.25v6c0 .7-.55 1.25-1.25 1.25H3c-.7 0-1.25-.55-1.25-1.25z"/></symbol>
   <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.25"/><path d="m10.25 10.25 3.5 3.5"/></symbol>
-  <symbol id="i-bell" viewBox="0 0 16 16"><path d="M4 10.75V7a4 4 0 0 1 8 0v3.75l1.25 1.5H2.75zM6.5 14h3"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 16 16"><path d="M4 11V7a4 4 0 0 1 8 0v4l1.25 1.5H2.75zM6.5 14.25h3"/></symbol>
   <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
   <symbol id="i-check" viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-7"/></symbol>
-  <symbol id="i-run" viewBox="0 0 16 16"><path d="M5 3.5 12 8l-7 4.5z"/></symbol>
-  <symbol id="i-sliders" viewBox="0 0 16 16"><path d="M2.5 4.75h11M2.5 11.25h11"/><circle cx="6" cy="4.75" r="1.75" style="fill:var(--bg,#08080A)"/><circle cx="10" cy="11.25" r="1.75" style="fill:var(--bg,#08080A)"/></symbol>
+  <symbol id="i-run" viewBox="0 0 16 16"><path d="M5.5 3.5v9l7-4.5z"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 16 16"><circle cx="10.25" cy="5" r="1.75"/><circle cx="5.75" cy="11" r="1.75"/><path d="M2 5h6.5M12 5h2M2 11h2M7.5 11h6.5"/></symbol>
   <symbol id="i-archive" viewBox="0 0 16 16"><rect x="2" y="2.75" width="12" height="3.25" rx="1"/><path d="M3 6v6.25c0 .55.45 1 1 1h8c.55 0 1-.45 1-1V6M6.5 8.75h3"/></symbol>
-  <symbol id="i-commit" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.5"/><path d="M1.5 8h4M10.5 8h4"/></symbol>
+  <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
   <symbol id="i-refresh" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.46-3.54M13 2.75v2.5h-2.5"/></symbol>
-  <symbol id="i-ext" viewBox="0 0 16 16"><path d="M9.5 2.5h4v4M13.5 2.5 8 8M11.5 9.5v3c0 .55-.45 1-1 1h-7c-.55 0-1-.45-1-1v-7c0-.55.45-1 1-1h3"/></symbol>
+  <symbol id="i-sidebar" viewBox="0 0 16 16"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5"/><path d="M6.25 2.75v10.5"/></symbol>
   <symbol id="i-more" viewBox="0 0 16 16"><g fill="currentColor" stroke="none"><circle cx="3.5" cy="8" r="1.25"/><circle cx="8" cy="8" r="1.25"/><circle cx="12.5" cy="8" r="1.25"/></g></symbol>
   <symbol id="i-agents" viewBox="0 0 16 16"><rect x="2.25" y="2.25" width="4.5" height="4.5" rx="1"/><rect x="9.25" y="2.25" width="4.5" height="4.5" rx="1"/><rect x="2.25" y="9.25" width="4.5" height="4.5" rx="1"/><rect x="9.25" y="9.25" width="4.5" height="4.5" rx="1"/></symbol>
-  <symbol id="i-alert" viewBox="0 0 16 16"><path d="M8 2.25 14.25 13H1.75z"/><path d="M8 6.5v2.75M8 11.25v.01"/></symbol>
+  <symbol id="i-rail" viewBox="0 0 16 16"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5"/><path d="M9.75 2.75v10.5"/></symbol>
   <symbol id="i-keys" viewBox="0 0 16 16"><rect x="1.75" y="4" width="12.5" height="8" rx="1.5"/><path d="M4.5 6.75h.01M7 6.75h.01M9.5 6.75h.01M12 6.75h.01M5 9.5h6"/></symbol>
-  <clipPath id="cl-lanes"><circle cx="12" cy="12" r="12"/></clipPath>
-  <symbol id="mk-lanes" viewBox="0 0 30 24"><g clip-path="url(#cl-lanes)" fill="currentColor"><rect y="0" width="24" height="3.4"/><rect y="5.15" width="24" height="3.4"/><rect y="15.45" width="24" height="3.4"/><rect y="20.6" width="24" height="3.4"/></g><rect x=".2" y="10.3" width="29.8" height="3.4" fill="currentColor"/></symbol>
-  <symbol id="mk-slip" viewBox="0 -1.5 12 12" fill="currentColor"><rect x="3" y="0" width="3" height="1"/><rect x="1" y="1" width="7" height="1"/><rect x="1" y="2" width="7" height="1"/><rect x="0" y="3" width="9" height="1"/><rect x="3" y="4" width="9" height="1"/><rect x="0" y="5" width="9" height="1"/><rect x="1" y="6" width="7" height="1"/><rect x="1" y="7" width="7" height="1"/><rect x="3" y="8" width="3" height="1"/></symbol>
-  <symbol id="mk-split" viewBox="0 0 24 24" fill="currentColor"><path d="M11 3a10 10 0 0 0 0 20z"/><path d="M13.5 .5a10 10 0 0 1 0 20z"/></symbol>
-  <clipPath id="cq-tl"><rect x="0" y="0" width="10" height="12"/></clipPath><clipPath id="cq-tr"><rect x="12" y="0" width="12" height="12"/></clipPath>
-  <clipPath id="cq-bl"><rect x="0" y="14" width="10" height="10"/></clipPath><clipPath id="cq-br"><rect x="12" y="14" width="12" height="10"/></clipPath>
-  <symbol id="mk-quads" viewBox="0 0 24 24" fill="currentColor"><circle cx="11" cy="13" r="10" clip-path="url(#cq-tl)"/><g transform="translate(1.6 -1.6)"><circle cx="11" cy="13" r="10" clip-path="url(#cq-tr)"/></g><circle cx="11" cy="13" r="10" clip-path="url(#cq-bl)"/><circle cx="11" cy="13" r="10" clip-path="url(#cq-br)"/></symbol>
-  <symbol id="mk-dots" viewBox="0 0 24 21" fill="currentColor"></symbol>
-  <mask id="m-port" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><rect width="24" height="24" fill="#fff"/><circle cx="12" cy="12" r="7.6" fill="none" stroke="#000" stroke-width="2"/><rect x="15.2" y="5.6" width="3.2" height="3.2" fill="#000"/></mask>
-  <symbol id="mk-port" viewBox="0 0 24 24"><rect width="24" height="24" rx="7" fill="currentColor" mask="url(#m-port)"/></symbol>
-  <symbol id="mk-braces" viewBox="0 -1 9 9" fill="currentColor"><rect x="1" y="0" width="2" height="1"/><rect x="1" y="1" width="1" height="2"/><rect x="0" y="3" width="1" height="1"/><rect x="1" y="4" width="1" height="2"/><rect x="1" y="6" width="2" height="1"/><rect x="6" y="0" width="2" height="1"/><rect x="7" y="1" width="1" height="2"/><rect x="8" y="3" width="1" height="1"/><rect x="7" y="4" width="1" height="2"/><rect x="6" y="6" width="2" height="1"/><rect x="3" y="2" width="3" height="3"/></symbol>
-  <clipPath id="cl-motion"><circle cx="12" cy="12" r="12"/><rect x="12" y="10.3" width="18" height="3.4"/></clipPath>
-  <clipPath id="cl-tile"><rect x="0" y="0" width="24" height="24" rx="6"/></clipPath>
-  <clipPath id="cl-trail"><circle cx="12" cy="12" r="12"/><rect x="-14" y="0" width="26" height="24"/></clipPath>
-  <symbol id="mk-l-beacon" viewBox="0 0 30 24" fill="currentColor"><g clip-path="url(#cl-lanes)"><rect y="0" width="24" height="3.4"/><rect y="5.15" width="24" height="3.4"/><rect y="10.3" width="24" height="3.4"/><rect y="15.45" width="24" height="3.4"/><rect y="20.6" width="24" height="3.4"/></g><rect x="26.4" y="10.3" width="3.6" height="3.4"/></symbol>
-  <symbol id="mk-l-drift" viewBox="-3 0 33 24" fill="currentColor"><g transform="translate(-2.5 0)"><rect clip-path="url(#cl-lanes)" y="0" width="24" height="3.4"/></g><g transform="translate(1.5 0)"><rect clip-path="url(#cl-lanes)" y="5.15" width="24" height="3.4"/></g><g transform="translate(5.5 0)"><rect clip-path="url(#cl-lanes)" y="10.3" width="24" height="3.4"/></g><g transform="translate(-1 0)"><rect clip-path="url(#cl-lanes)" y="15.45" width="24" height="3.4"/></g><g transform="translate(2.5 0)"><rect clip-path="url(#cl-lanes)" y="20.6" width="24" height="3.4"/></g></symbol>
-  <symbol id="mk-l-bold" viewBox="0 0 30 24" fill="currentColor"><g clip-path="url(#cl-lanes)"><rect y="0" width="24" height="6"/><rect y="9" width="24" height="6"/><rect y="18" width="24" height="6"/></g><rect x="12" y="9" width="18" height="6"/></symbol>
-  <symbol id="mk-l-tile" viewBox="0 0 30 24" fill="currentColor"><g clip-path="url(#cl-tile)"><rect y="0" width="24" height="3.4"/><rect y="5.15" width="24" height="3.4"/><rect y="10.3" width="24" height="3.4"/><rect y="15.45" width="24" height="3.4"/><rect y="20.6" width="24" height="3.4"/></g><rect x="12" y="10.3" width="18" height="3.4"/></symbol>
-  <symbol id="mk-l-trail" viewBox="-12 0 36 24" fill="currentColor"><g clip-path="url(#cl-trail)"><rect x="-3" y="0" width="27" height="3.4"/><rect x="-8" y="5.15" width="32" height="3.4"/><rect x="-12" y="10.3" width="36" height="3.4"/><rect x="-6" y="15.45" width="30" height="3.4"/><rect x="-1" y="20.6" width="25" height="3.4"/></g></symbol>
   <symbol id="mk-twin" viewBox="-1 0 11 9"><path fill="currentColor" d="M3 0h3v1h-3zM1 1h7v1h-7zM3 2h7v1h-7zM0 3h9v1h-9zM0 4h9v1h-9zM0 5h9v1h-9zM-1 6h7v1h-7zM1 7h7v1h-7zM3 8h3v1h-3z"/></symbol>
 </defs></svg>
 
 <header class="top"><a class="lock" href="#"><svg height="18" width="22" style="color:var(--paper)"><use href="#mk-twin"/></svg>satellite</a><nav><a href="#heroes"><span class="ro">↓</span>Hero</a><a href="#principles"><span class="ro">00</span>Principles</a><a href="#logo"><span class="ro">01</span>Logo</a><a href="#mosaic"><span class="ro">02</span>Mosaic</a><a href="#surfaces"><span class="ro">03</span>Surfaces</a><a href="#website"><span class="ro">04</span>Website</a><a href="#colour"><span class="ro">05</span>Colour</a><a href="#type"><span class="ro">06</span>Type</a><a href="#system"><span class="ro">07</span>System</a><a href="#kit"><span class="ro">08</span>Kit</a><a href="#product"><span class="ro">09</span>Product</a><a href="#posters"><span class="ro">10</span>Posters</a><a href="#voice"><span class="ro">11</span>Voice</a><a href="#layout"><span class="ro">12</span>Layout</a></nav></header>
 
 <section class="cover"><canvas id="cover"></canvas>
-  <div class="cv-top mz-clear"><span class="ro">Brand and design guidelines</span><span class="ro" style="color:var(--uv)">Draft 04</span><span class="ro" id="clock">T+00:14:32</span></div>
+  <div class="cv-top mz-clear"><span class="ro">Brand and design guidelines</span><span class="ro" id="clock">T+00:14:32</span></div>
   <div class="cv-lock mz-clear"><div class="cv-mark"></div><div class="cv-word">satellite</div></div>
   <p class="cv-sub mz-clear">How Satellite looks, moves and speaks, from one pixel to the whole website</p>
 </section>
 
 <section class="s" id="heroes" style="padding-bottom:0;border-bottom:0"><div class="wrap">
-  <div class="s-head"><span class="lbl">Hero variations</span><div><h2>The mosaic, light and dark</h2><p>One hero in two themes. Light is paper with dark tiles, dark is the exact inverse, and the app follows the theme.</p></div></div>
+  <div class="s-head"><span class="lbl">Hero</span><div><h2>The mosaic, light and dark</h2><p>One hero in two themes. Light is paper with dark tiles, dark is the exact inverse, and the app follows the theme.</p></div></div>
 </div></section>
-</div>
-</div>
-</div>
 
-<div class="hv app" data-hero="mosaicV" data-v="paper" data-m="frame" style="background:var(--paper)"><canvas></canvas><span class="hv-tag lbl" style="color:var(--g4)">Light</span>
-  <div class="hv-c hv-t" style="--t:var(--void);--s:var(--g4)"><h2>the development environment<br>for coding agents</h2><p>Run all your agents at once in one window</p><div class="hv-b"><span class="btn" style="background:var(--void);border-color:var(--void);color:var(--paper)">Download for macOS</span><span class="btn" style="border-color:var(--void);color:var(--void)">View on GitHub</span></div></div>
+<div class="hv app" data-hero data-v="paper" style="background:var(--paper)"><canvas></canvas><span class="hv-tag lbl" style="color:var(--g4)">Light</span>
+  <div class="hv-c hv-t" style="--t:var(--void);--s:var(--g4)"><h2>the development environment<br>for coding agents</h2><p>Run all your agents at once in one window</p><div class="hv-b"><span class="btn" style="background:var(--void);border-color:var(--void);color:var(--paper)">Download Satellite</span><span class="btn" style="border-color:var(--void);color:var(--void)">View on GitHub</span></div></div>
   <div class="hv-win bz-void"><div class="mock light" data-mock></div></div></div>
-<div class="hv app" data-hero="mosaicV" data-v="multi" data-m="frame" style="background:var(--void)"><canvas></canvas><span class="hv-tag lbl" style="color:var(--g5)">Dark</span>
-  <div class="hv-c hv-t"><h2>the development environment<br>for coding agents</h2><p>Run all your agents at once in one window</p><div class="hv-b"><span class="btn pri">Download for macOS</span><span class="btn">View on GitHub</span></div></div>
+<div class="hv app" data-hero data-v="multi" style="background:var(--void)"><canvas></canvas><span class="hv-tag lbl" style="color:var(--g5)">Dark</span>
+  <div class="hv-c hv-t"><h2>the development environment<br>for coding agents</h2><p>Run all your agents at once in one window</p><div class="hv-b"><span class="btn pri">Download Satellite</span><span class="btn">View on GitHub</span></div></div>
   <div class="hv-win bz-paper"><div class="mock" data-mock></div></div></div>
 
 <section class="s" id="principles"><div class="wrap">
@@ -814,22 +665,20 @@ footer .wrap{display:flex;align-items:center;gap:16px}
   </div>
   <div id="fins"></div>
   <div class="ic-m">
-    <div class="ic-head"><h3 class="fam lbl" style="margin:0">App icon · mosaic edition</h3><p>The icon is one fixed artwork and never changes. The exact Twin sits on a clear plate, like content in the hero, inside a hand-placed mosaic frame. One unit runs through it all, each Twin pixel is one mosaic block, so every tile lines up with the mark and the edges. Ultraviolet leads, volt gathers at the bottom, lilac runs along the sides and one orange block sits top right, one agent that needs you.</p></div>
-    <span class="lbl ic-sub">One artwork, three themes</span>
-    <div class="ic-pair"><div class="ic-stage" style="background:#1A1A1D"><canvas class="ic" data-ic="dark" style="width:200px;height:200px"></canvas><div class="ic-ladder"><canvas class="ic" data-ic="dark" style="width:96px;height:96px"></canvas><canvas class="ic" data-ic="dark" style="width:48px;height:48px"></canvas><canvas class="ic" data-ic="dark" style="width:32px;height:32px"></canvas></div><span class="lbl" style="color:var(--g5)">Dark · the icon</span></div><div class="ic-stage" style="background:var(--ink)"><canvas class="ic" data-ic="uv" style="width:200px;height:200px"></canvas><div class="ic-ladder"><canvas class="ic" data-ic="uv" style="width:96px;height:96px"></canvas><canvas class="ic" data-ic="uv" style="width:48px;height:48px"></canvas><canvas class="ic" data-ic="uv" style="width:32px;height:32px"></canvas></div><span class="lbl" style="color:var(--g5)">Ultraviolet</span></div><div class="ic-stage" style="background:#E9E9E5"><canvas class="ic" data-ic="light" style="width:200px;height:200px"></canvas><div class="ic-ladder"><canvas class="ic" data-ic="light" style="width:96px;height:96px"></canvas><canvas class="ic" data-ic="light" style="width:48px;height:48px"></canvas><canvas class="ic" data-ic="light" style="width:32px;height:32px"></canvas></div><span class="lbl" style="color:var(--g4)">Light</span></div></div>
+    <div class="ic-head"><h3 class="fam lbl" style="margin:0">App icon</h3><p>The icon is one fixed artwork and never changes. The exact Twin sits on a clear plate, like content in the hero, inside a hand-placed mosaic frame. One unit runs through it all, each Twin pixel is one mosaic block, so every tile lines up with the mark and the edges. Ultraviolet leads, volt gathers at the bottom, lilac runs along the sides and one orange block sits top right, one agent that needs you.</p></div>
     <div class="ic-dock"><div class="dock-scene"><div class="dock">
       <i style="background:#2F7BF5"></i><i style="background:#1C1C1E"></i><i style="background:#FFFFFF"></i><i style="background:#2B2B30"></i>
-      <canvas class="ic" data-ic="dark" style="width:60px;height:60px"></canvas>
-      <i style="background:#E8E8EA"></i><i style="background:#5865F2;opacity:.0;display:none"></i><i style="background:#3C8CE7"></i><i style="background:#F2F2F4"></i><i style="background:#8E8E93"></i>
+      <canvas class="ic" style="width:60px;height:60px"></canvas>
+      <i style="background:#E8E8EA"></i><i style="background:#3C8CE7"></i><i style="background:#F2F2F4"></i><i style="background:#8E8E93"></i>
     </div></div><p>In a real dock at 60px, next to other apps. A dark screen with a world inside, framed in colour. The mark is the same Twin as everywhere else. Never redraw, recolour or rearrange the tiles, always use the exported files.</p></div>
     <span class="lbl ic-sub" style="margin-top:28px;display:block">Exports</span>
     <div class="ex">
-      <div><div class="ex-tpl"><canvas class="ic" data-ic="dark"></canvas></div><span class="lbl" style="color:var(--g5)">macOS template · 824 on 1024</span></div>
+      <div><div class="ex-tpl"><canvas class="ic"></canvas></div><span class="lbl" style="color:var(--g5)">macOS template · 824 on 1024</span></div>
       <div>
         <p style="color:var(--g5);max-width:62ch">Every file is generated from the same fixed map, never redrawn by hand. The macOS icon sits in the standard 824 square on a 1024 canvas with the system shadow. The web icons are full bleed, and the SVG favicon stays pixel sharp at any size.</p>
-        <div class="ex-sizes"><div><canvas class="ic" data-ic="dark" style="width:128px;height:128px"></canvas><span>128</span></div><div><canvas class="ic" data-ic="dark" style="width:64px;height:64px"></canvas><span>64</span></div><div><canvas class="ic" data-ic="dark" style="width:32px;height:32px"></canvas><span>32</span></div><div><canvas class="ic" data-ic="dark" style="width:16px;height:16px"></canvas><span>16</span></div>
-          <div><div class="ex-tab"><div><canvas class="ic" data-ic="dark" style="width:16px;height:16px"></canvas>Satellite · launch your first agent</div><div>New tab</div></div><span>Browser tab</span></div></div>
-        <div class="ex-files"><b>Satellite.icns</b><br>Satellite.iconset · 16 to 1024<br>app-icon-macos-1024.png<br><b>favicon.svg</b><br>favicon.ico · 16 32 48<br>apple-touch-icon.png · 180<br>icon-192.png · icon-512.png<br>mask-icon.svg · the mark alone</div>
+        <div class="ex-sizes"><div><canvas class="ic" style="width:128px;height:128px"></canvas><span>128</span></div><div><canvas class="ic" style="width:64px;height:64px"></canvas><span>64</span></div><div><canvas class="ic" style="width:32px;height:32px"></canvas><span>32</span></div><div><canvas class="ic" style="width:16px;height:16px"></canvas><span>16</span></div>
+          <div><div class="ex-tab"><div><canvas class="ic" style="width:16px;height:16px"></canvas>Satellite · launch your first agent</div><div>New tab</div></div><span>Browser tab</span></div></div>
+        <div class="ex-files"><b>packaging/icon.png · 1024</b><br>squircle.svg<br>squircle PNG · 32 to 1024<br><b>icon.svg</b><br>favicon.ico · 16 32 48<br>apple-icon.png · 180<br>square.svg<br>square PNG · 32 to 1024</div>
       </div>
     </div>
 
@@ -862,15 +711,6 @@ footer .wrap{display:flex;align-items:center;gap:16px}
     <div><h3>Cells 16 to 18px</h3><p>On screen at 1×. Posters and slides scale the cell, never the mix.</p></div>
     <div><h3>Characters from code</h3><p>Brackets, operators and hex in Geist Mono. Never letters that spell words.</p></div>
   </div>
-  <h3 class="fam lbl">In use</h3>
-  <div class="mz-apps">
-    <figure class="mz-app" style="grid-column:span 2"><div class="mz-frame" style="background:var(--paper)"><canvas data-mz="light" data-cell="14"></canvas>
-      <div class="mz-in" style="color:var(--void)"><div class="lk" style="font-size:30px;gap:10px"><svg height="26" width="32" style="color:var(--void)"><use href="#mk-twin"/></svg>satellite</div><div class="mz-t">the development environment<br>for coding agents</div></div></div><figcaption class="lbl">Social card</figcaption></figure>
-    <figure class="mz-app"><div class="mz-frame" style="background:var(--void);border-radius:12px"><canvas data-mz="dark" data-cell="14"></canvas>
-      <div class="mz-in"><svg height="54" width="66" style="color:var(--paper)"><use href="#mk-twin"/></svg><span class="ro" style="font-size:14px;color:var(--lilac)">Launching · 04 agents</span></div></div><figcaption class="lbl">Launch screen</figcaption></figure>
-    <figure class="mz-app" style="grid-column:span 3"><div class="mz-frame" style="background:var(--ink);height:300px;border-radius:12px"><canvas data-mz="dark" data-cell="16"></canvas>
-      <div class="mz-in"><div class="mz-t" style="font-size:28px;color:var(--paper)">no agents in orbit</div><p style="color:var(--g5)">Launch one and it shows up here</p><span class="btn pri" style="border-radius:6px">New workspace</span></div></div><figcaption class="lbl">Empty state in the app</figcaption></figure>
-  </div>
 </div></section>
 
 <section class="s" id="surfaces"><div class="wrap">
@@ -889,7 +729,7 @@ footer .wrap{display:flex;align-items:center;gap:16px}
     <div><b>Twin</b><span>The mark, and the working indicator</span><p><svg height="26" width="32" style="color:var(--paper)"><use href="#mk-twin"/></svg></p></div>
     <div><b>Status</b><span>Ultraviolet works, signal needs you, volt passes, lilac merged</span><p><i style="background:var(--uv)"></i><i style="background:var(--signal)"></i><i style="background:var(--volt)"></i><i style="background:var(--lilac)"></i><i style="background:var(--g4)"></i></p></div>
     <div><b>Controls</b><span>Buttons, inputs, tags and keys look the same in both</span><p><span class="btn pri">Download</span><span class="kbd">⌘K</span></p></div>
-    <div><b>Icons</b><span>One line set, 1.5px stroke, square ends</span><p><svg class="icon"><use href="#i-ws"/></svg><svg class="icon"><use href="#i-agent"/></svg><svg class="icon"><use href="#i-pr"/></svg><svg class="icon"><use href="#i-term"/></svg></p></div>
+    <div><b>Icons</b><span>One line set, 1.5px stroke, square ends</span><p><svg class="icon"><use href="#i-ws"/></svg><svg class="icon"><use href="#i-agents"/></svg><svg class="icon"><use href="#i-pr"/></svg><svg class="icon"><use href="#i-term"/></svg></p></div>
     <div><b>4px grid</b><span>Every space and size is a multiple of four</span><p class="sf-grid4"><i style="width:4px"></i><i style="width:8px"></i><i style="width:16px"></i><i style="width:24px"></i><i style="width:40px"></i></p></div>
     <div><b>Voice</b><span>Smart, friendly, futuristic. No full stops in titles</span><p style="font:700 20px var(--display);letter-spacing:-.04em">launch agents</p></div>
   </div>
@@ -917,7 +757,7 @@ footer .wrap{display:flex;align-items:center;gap:16px}
       <div class="sf-b"><div class="nyb"><span class="ro">01 Needs you</span><b>pr-tab is waiting on you</b></div><em>Broadcast</em></div>
       <div class="sf-i"><div class="nyi"><b><i></i>pr-tab</b><p>Claude Code needs you.</p></div><em>Instrument</em></div></div>
     <div class="sf-pair"><span class="lbl">A primary action</span>
-      <div class="sf-b"><div class="ctab"><span class="btn pri">Download for macOS</span></div><em>Broadcast</em></div>
+      <div class="sf-b"><div class="ctab"><span class="btn pri">Download Satellite</span></div><em>Broadcast</em></div>
       <div class="sf-i"><div class="ctai"><span class="btn pri">New workspace</span></div><em>Instrument · controls never change</em></div></div>
   </div>
 
@@ -949,41 +789,47 @@ footer .wrap{display:flex;align-items:center;gap:16px}
   <div class="web-frame">
     <div class="web-bar"><i></i><i></i><i></i><span><svg height="11" width="13" style="color:var(--g4)"><use href="#mk-twin"/></svg>launchsatellite.com</span></div>
     <div class="web">
-      <header class="w-cells w-nav"><a class="lk"><svg height="18" width="22"><use href="#mk-twin"/></svg>satellite</a><a class="w-l">Product</a><a class="w-l">Docs</a><a class="w-l">Changelog</a><a class="w-l">GitHub</a><a class="w-menu">Menu</a><a class="w-dl">Download<span class="ro">↓</span></a></header>
+      <header class="w-cells w-nav"><a class="lk"><svg height="18" width="22"><use href="#mk-twin"/></svg>satellite</a><a class="w-l">How it works</a><a class="w-l">Features</a><a class="w-l">Changelog</a><a class="w-l">GitHub</a><a class="w-menu">Menu</a><a class="w-dl">Download<span class="ro">↓</span></a></header>
       <section class="w-hero"><canvas data-mz="light" data-cell="16"></canvas>
-        <div class="w-txt mz-clear"><div class="w-h1">the development environment<br>for coding agents</div><p>Run all your agents at once in one window</p><div class="hv-b"><span class="btn w-dark">Download for macOS</span><span class="btn w-line">View on GitHub</span></div></div>
+        <div class="w-txt mz-clear"><div class="w-h1">the development environment<br>for coding agents</div><p>Run all your agents at once in one window</p><div class="hv-b"><span class="btn w-dark">Download Satellite</span><span class="btn w-line">View on GitHub</span></div></div>
         <div class="w-peek mz-clear"><div class="mock light" data-mock></div></div>
       </section>
       <div class="w-cells w-lab"><span>How it works</span><span class="ro">Launch · Watch · Land</span></div>
       <section class="w-steps">
-        <div><span class="ro">01</span><div class="w-h2">launch</div><p>Start a workspace and hand it to an agent. It gets its own worktree in a second</p><canvas data-mz="light" data-cell="10"></canvas></div>
-        <div><span class="ro">02</span><div class="w-h2">watch</div><p>Every agent works side by side, live, and pings you only when it needs you</p><canvas data-mz="light" data-cell="10"></canvas></div>
-        <div><span class="ro">03</span><div class="w-h2">land</div><p>Review the diff, see what still blocks the merge and finish it on GitHub</p><canvas data-mz="light" data-cell="10"></canvas></div>
+        <div><span class="ro">01</span><div class="w-h2">launch</div><p>Start a workspace and hand it to Claude Code. It gets its own worktree and branch in one step, so agents never trip over each other.</p><canvas data-mz="light" data-cell="10"></canvas></div>
+        <div><span class="ro">02</span><div class="w-h2">watch</div><p>Every agent works side by side, live. Open a repo to see all its sessions at once, and a status pixel says who is working, who is done and who needs you.</p><canvas data-mz="light" data-cell="10"></canvas></div>
+        <div><span class="ro">03</span><div class="w-h2">land</div><p>Read the diff beside the agent that made it and see what still blocks the merge, then tell it what happens next.</p><canvas data-mz="light" data-cell="10"></canvas></div>
       </section>
-      <div class="w-cells w-lab"><span>By the numbers</span><span class="ro">Local · Open source</span></div>
+      <div class="w-cells w-lab"><span>By the numbers</span><span class="ro">Local · Yours</span></div>
       <section class="w-band">
-        <div><span class="ro">01</span><p>Window for every agent</p></div>
-        <div><span class="ro">∞</span><p>Worktrees in parallel</p></div>
-        <div><span class="ro">100%</span><p>Local on your machine</p></div>
-        <div><span class="ro">MIT</span><p>Free and open source</p></div>
+        <div><span class="ro">01</span><p>Window for every repo and every agent</p></div>
+        <div><span class="ro">00</span><p>Satellite accounts, servers or telemetry</p></div>
+        <div><span class="ro">00</span><p>Files written into your repository</p></div>
+        <div><span class="ro">03</span><p>Systems, macOS, Windows and Linux</p></div>
       </section>
-      <div class="w-cells w-lab"><span>Features</span><span class="ro">06 Tools</span></div>
+      <div class="w-cells w-lab"><span>Features</span><span class="ro">06 Views</span></div>
       <section class="w-feat">
-        <div class="w-fh"><div class="w-h2 w-h2l">everything an agent<br>needs to ship</div></div>
+        <div class="w-fh"><div class="w-h2 w-h2l">one window<br>for every agent</div></div>
         <div class="w-grid">
-          <div><svg class="icon"><use href="#i-ws"/></svg><b>Workspaces</b><p>One worktree per agent, created and cleaned up for you</p></div>
-          <div><svg class="icon"><use href="#i-diff"/></svg><b>Changes</b><p>Every diff as it happens, reviewed line by line</p></div>
-          <div><svg class="icon"><use href="#i-pr"/></svg><b>Pull requests</b><p>Checks, reviews and conflicts, and what still blocks the merge</p></div>
-          <div><svg class="icon"><use href="#i-term"/></svg><b>Claude Code</b><p>Your own Claude Code in a real terminal, side by side in every workspace</p></div>
-          <div><svg class="icon"><use href="#i-bell"/></svg><b>Needs you</b><p>One orange signal when an agent waits on your call</p></div>
-          <div><svg class="icon"><use href="#i-search"/></svg><b>Keyboard first</b><p>Jump to any workspace or command with ⌘K</p></div>
+          <div><svg class="icon"><use href="#i-ws"/></svg><b>Workspaces</b><p>One worktree and branch per piece of work, made in one step and archived only after showing what would be lost.</p></div>
+          <div><svg class="icon"><use href="#i-term"/></svg><b>Your Claude Code</b><p>The real Claude Code at the centre of the window, with your own sign-in, settings, hooks and skills, untouched.</p></div>
+          <div><svg class="icon"><use href="#i-bell"/></svg><b>Needs you</b><p>Every workspace that needs you, across all repos, at the top of the sidebar, each with one sentence that says why.</p></div>
+          <div><svg class="icon"><use href="#i-diff"/></svg><b>Changes</b><p>Every diff and every file on disk in the rail beside the agent, live and read only.</p></div>
+          <div><svg class="icon"><use href="#i-pr"/></svg><b>Ready</b><p>What still blocks the merge of the pull request, from failed checks to open threads, straight from gh.</p></div>
+          <div><svg class="icon"><use href="#i-run"/></svg><b>Running processes</b><p>The dev servers and watchers your agents started, on which port, with a way to stop each one.</p></div>
         </div>
       </section>
+      <div class="w-cells w-lab"><span>Principles</span><span class="ro">Reads · Embeds · Local</span></div>
+      <section class="w-steps">
+        <div style="padding-bottom:36px"><div class="px"><i style="background:var(--uv)"></i><i style="background:#DCDCD6"></i><i style="background:var(--uv)"></i><i style="background:#DCDCD6"></i><i style="background:var(--uv)"></i><i style="background:#DCDCD6"></i><i style="background:#DCDCD6"></i><i style="background:var(--uv)"></i><i style="background:#DCDCD6"></i><i style="background:var(--uv)"></i><i style="background:#DCDCD6"></i><i style="background:var(--uv)"></i></div><div class="w-h2">agents write</div><p>Code, commits, pushes and pull requests are made by your agent. Satellite shows the result and hands your decision back to it.</p></div>
+        <div style="padding-bottom:36px"><div class="px"><i style="background:var(--void)"></i><i style="background:var(--g4)"></i><i style="background:var(--void)"></i><i style="background:var(--g4)"></i><i style="background:var(--void)"></i><i style="background:var(--g4)"></i><i style="background:var(--g4)"></i><i style="background:var(--void)"></i><i style="background:var(--g4)"></i><i style="background:var(--void)"></i><i style="background:var(--g4)"></i><i style="background:var(--void)"></i></div><div class="w-h2">real tools</div><p>Claude Code is your own claude, git is git and GitHub is gh. Every feature they ship works the day it ships.</p></div>
+        <div style="padding-bottom:36px"><div class="px"><i style="background:var(--void)"></i><i style="background:var(--void)"></i><i style="background:#DCDCD6"></i><i style="background:#DCDCD6"></i><i style="background:#DCDCD6"></i><i style="background:#DCDCD6"></i><i style="background:var(--void)"></i><i style="background:var(--void)"></i><i style="background:#DCDCD6"></i><i style="background:#DCDCD6"></i><i style="background:#DCDCD6"></i><i style="background:#DCDCD6"></i></div><div class="w-h2">stays local</div><p>Everything runs on your machine. Satellite holds no tokens, writes nothing into your repository and sends no telemetry.</p></div>
+      </section>
       <section class="w-cta"><canvas data-mz="dark" data-cell="16"></canvas>
-        <div class="mz-in"><svg height="48" width="59" style="color:var(--paper)"><use href="#mk-twin"/></svg><div class="w-h1" style="color:var(--paper)">launch your first agent</div><div class="hv-b"><span class="btn pri">Download for macOS</span><span class="btn">Read the docs</span></div><span class="ro" style="font-size:13px;color:var(--g4)">macOS · Windows · Linux</span></div>
+        <div class="mz-in"><svg height="48" width="59" style="color:var(--paper)"><use href="#mk-twin"/></svg><div class="w-h1" style="color:var(--paper)">launch your first agent</div><div class="hv-b"><span class="btn pri">Download Satellite</span><span class="btn">View on GitHub</span></div><span class="ro" style="font-size:13px;color:var(--g4)">macOS · Windows · Linux</span></div>
       </section>
       <div class="w-foot"><canvas data-mz="light" data-cell="12"></canvas>
-        <div class="w-cells w-fl"><a class="lk"><svg height="16" width="20"><use href="#mk-twin"/></svg>satellite</a><a class="w-l">Docs</a><a class="w-l">Changelog</a><a class="w-l">GitHub</a><a class="w-l">Brand</a><span class="w-cr">Open source under MIT</span></div>
+        <div class="w-cells w-fl"><a class="lk"><svg height="16" width="20"><use href="#mk-twin"/></svg>satellite</a><a class="w-l">How it works</a><a class="w-l">Features</a><a class="w-l">Changelog</a><a class="w-l">GitHub</a><span class="w-cr">Open source under MIT</span></div>
       </div>
     </div>
   </div>
@@ -998,35 +844,6 @@ footer .wrap{display:flex;align-items:center;gap:16px}
     <div><h3>One loud band</h3><p>A single ultraviolet band per page, carrying real numbers in Geist Pixel.</p></div>
     <div><h3>Show the product</h3><p>The app window appears right under the headline, at real scale, in its bezel.</p></div>
   </div>
-  <div class="kx-h" style="margin-top:72px"><span class="lbl">Docs</span><div><h3>The manual at reading volume</h3><p>Docs share the site's twelve cells and hairlines, with the mosaic left out so reading comes first. One column of text at 68 characters, code on void, and callouts marked with a single status pixel.</p></div></div>
-  <div class="web-frame"><div class="web dcs">
-    <div class="dc-top"><a class="lk"><svg height="16" width="20"><use href="#mk-twin"/></svg>satellite<span class="dc-sec">Docs</span></a><span class="dc-q"><svg class="icon"><use href="#i-search"/></svg>Search the docs<span class="dc-k">⌘K</span></span><a class="dc-l">Changelog</a><a class="dc-l">GitHub</a><a class="dc-dl">Download</a></div>
-    <div class="dc-b">
-      <nav class="dc-nav">
-        <span class="dc-g">Start</span><a>Install</a><a>Your first agent</a><a>How workspaces work</a>
-        <span class="dc-g">Git and GitHub</span><a>Pull requests</a><a>Checks and reviews</a><a>Updating from main</a>
-        <span class="dc-g">Repos</span><a class="on">Files to copy</a><a>Running processes</a><a>Archiving safely</a>
-        <span class="dc-g">Claude Code</span><a>Your own setup</a><a>Sessions</a><a>Who needs you</a>
-      </nav>
-      <article class="dc-a">
-        <span class="dc-lab">Repos</span>
-        <h1>one setup for<br>every workspace</h1>
-        <p class="dc-lead">Every workspace is a worktree with its own branch. It starts with the files git ignores that your repo asks for, and installing dependencies is your agent's job.</p>
-        <h2>files to copy</h2>
-        <p>Files git ignores but your repo needs, like a local config, are listed in a .worktreeinclude file at the root of the repo. It is the same file Claude Code reads and it uses gitignore syntax.</p>
-<pre class="dc-code"><span class="c">.worktreeinclude</span><span class="m"># copied into every new workspace</span>
-local.config.json
-certs/localhost.pem</pre>
-        <div class="dc-call"><i class="px uv"></i><div><b>Good to know</b><p>There are no setup or cleanup commands and no config file. Adding a repo writes nothing into it.</p></div></div>
-        <h2>running processes</h2>
-        <p>Agents start dev servers, watchers and builds. The Running panel lists what still runs in a workspace, with its port when it has one.</p>
-        <div class="dc-tbl"><span>:5173</span><span>A port this machine listens on, opened only after you say yes</span><span>Stop</span><span>Ends the process and everything it started</span></div>
-        <div class="dc-call sig"><i class="px sg"></i><div><b>Careful</b><p>Archiving removes the worktree with its ignored files. It shows what would be lost first, and the branch stays.</p></div></div>
-      </article>
-      <aside class="dc-toc"><span class="dc-g">On this page</span><a class="on">Files to copy</a><a>Running processes</a><span class="dc-ed">Edit this page on GitHub</span></aside>
-    </div>
-    <div class="dc-pn"><a><span>Previous</span>How workspaces work</a><a><span>Next</span>Running processes</a></div>
-  </div></div>
 </div></section>
 
 <section class="s" id="colour"><div class="wrap">
@@ -1067,7 +884,6 @@ certs/localhost.pem</pre>
   </div>
   <div class="icons" style="margin-top:16px">
     <div><svg class="icon"><use href="#i-ws"/></svg><span>Workspace</span></div>
-    <div><svg class="icon"><use href="#i-agent"/></svg><span>Agent</span></div>
     <div><svg class="icon"><use href="#i-branch"/></svg><span>Branch</span></div>
     <div><svg class="icon"><use href="#i-pr"/></svg><span>Pull request</span></div>
     <div><svg class="icon"><use href="#i-diff"/></svg><span>Changes</span></div>
@@ -1080,11 +896,11 @@ certs/localhost.pem</pre>
     <div><svg class="icon"><use href="#i-archive"/></svg><span>Archive</span></div>
     <div><svg class="icon"><use href="#i-sliders"/></svg><span>Settings</span></div>
     <div><svg class="icon"><use href="#i-plus"/></svg><span>New</span></div>
-    <div><svg class="icon"><use href="#i-commit"/></svg><span>Commit</span></div>
+    <div><svg class="icon"><use href="#i-close"/></svg><span>Close</span></div>
     <div><svg class="icon"><use href="#i-refresh"/></svg><span>Update</span></div>
-    <div><svg class="icon"><use href="#i-ext"/></svg><span>Open elsewhere</span></div>
+    <div><svg class="icon"><use href="#i-sidebar"/></svg><span>Sidebar</span></div>
     <div><svg class="icon"><use href="#i-agents"/></svg><span>Agents</span></div>
-    <div><svg class="icon"><use href="#i-alert"/></svg><span>Problem</span></div>
+    <div><svg class="icon"><use href="#i-rail"/></svg><span>Rail</span></div>
     <div><svg class="icon"><use href="#i-keys"/></svg><span>Shortcuts</span></div>
     <div><svg class="icon"><use href="#i-more"/></svg><span>Workspace menu</span></div>
   </div>
@@ -1154,8 +970,8 @@ certs/localhost.pem</pre>
         <div class="a"><span>16</span><span>+</span><span>if (state.unpushed) await confirm(ws)</span></div>
         <div class="a"><span>17</span><span>+</span><span>await git.worktreeRemove(ws.path)</span></div></div></div></div>
       <div class="kx-r"><span class="kx-n">Ready rows</span><div class="kx-s"><div class="k-checks">
-        <div><svg class="icon" style="color:var(--volt-edge,#5A6B00)"><use href="#i-check"/></svg>Checks passed<span class="k-ro">4/4</span></div>
-        <div><svg class="icon" style="color:var(--volt-edge,#5A6B00)"><use href="#i-check"/></svg>Approved by octo</div>
+        <div><svg class="icon" style="color:var(--volt-edge)"><use href="#i-check"/></svg>Checks passed<span class="k-ro">4/4</span></div>
+        <div><svg class="icon" style="color:var(--volt-edge)"><use href="#i-check"/></svg>Approved by octo</div>
         <div><svg class="icon"><use href="#i-check"/></svg>No conflicts with main</div>
         <div class="dim"><svg class="icon" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg>2 open threads</div></div></div></div>
     </div></div>
@@ -1196,16 +1012,16 @@ certs/localhost.pem</pre>
     <div class="kx-h"><span class="lbl">Broadcast parts</span><div><h3>The same parts, out loud</h3><p>On the site, docs and posters the parts grow and lose their corners. Cells replace cards, buttons get taller, numbers get huge. Controls keep their 6px, the one shape both volumes share.</p></div></div>
     <div class="kx-bc">
       <div class="pp">
-        <div style="display:flex;gap:10px;flex-wrap:wrap"><span class="b-btn f">Download for macOS</span><span class="b-btn">View on GitHub</span><span class="b-btn u">Launch</span></div>
-        <div class="b-cells"><span>Docs</span><span class="h">Changelog</span><span>GitHub</span><span class="k">Download<span class="ro">↓</span></span></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap"><span class="b-btn f">Download Satellite</span><span class="b-btn">View on GitHub</span><span class="b-btn u">Launch</span></div>
+        <div class="b-cells"><span>Features</span><span class="h">How it works</span><span>GitHub</span><span class="k">Download<span class="ro">↓</span></span></div>
         <div class="b-lab">How it works<span class="ro">Launch · Watch · Land</span></div>
         <div class="kx-2"><div class="b-stat"><span class="ro">100%</span><p>Local on your machine</p></div><div class="b-feat"><svg class="icon"><use href="#i-ws"/></svg><b>Workspaces</b><p>One worktree per agent, created and cleaned up for you</p></div></div>
         <span class="kx-cap" style="color:var(--g4)">Cell at rest, cell on hover, the black call to action cell</span>
       </div>
       <div class="vv">
-        <div style="display:flex;gap:10px;flex-wrap:wrap"><span class="b-btn f">Download for macOS</span><span class="b-btn">Read the docs</span><span class="b-btn u">Launch</span></div>
-        <div class="b-cells"><span>Docs</span><span class="h">Changelog</span><span>GitHub</span><span class="k">Download<span class="ro">↓</span></span></div>
-        <div class="b-lab">By the numbers<span class="ro">Local · Open source</span></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap"><span class="b-btn f">Download Satellite</span><span class="b-btn">View on GitHub</span><span class="b-btn u">Launch</span></div>
+        <div class="b-cells"><span>Features</span><span class="h">How it works</span><span>GitHub</span><span class="k">Download<span class="ro">↓</span></span></div>
+        <div class="b-lab">By the numbers<span class="ro">Local · Yours</span></div>
         <div class="kx-2"><div class="b-stat"><span class="ro">MIT</span><p>Free and open source</p></div><div class="b-feat"><svg class="icon"><use href="#i-bell"/></svg><b>Needs you</b><p>One orange signal when an agent waits on your call</p></div></div>
         <span class="kx-cap" style="color:var(--g5)">The exact inverse, for dark pages and the closing band</span>
       </div>
@@ -1238,57 +1054,34 @@ certs/localhost.pem</pre>
 </div></section>
 
 <section class="s" id="posters"><div class="wrap">
-  <div class="s-head"><span class="lbl">10 · Posters</span><div><h2>The brand at full volume</h2><p>Launch posts, link cards, releases and the launch moment. Flat fields of colour, the mosaic and ID tags.</p></div></div>
+  <div class="s-head"><span class="lbl">10 · Posters</span><div><h2>The brand at full volume</h2><p>Posters, link cards, the launch moment, social squares and stickers. Flat fields of colour, the mosaic and ID tags.</p></div></div>
   <div class="posters">
     <div class="poster" style="background:var(--uv)"><canvas id="p1"></canvas><div class="tl" style="color:var(--white)"><svg width="18" height="18" style="color:var(--white)"><use href="#mk-twin"/></svg>satellite</div><div class="tr"><span class="ro" style="color:var(--void)">04 Live</span></div><div class="t" style="color:var(--white)">run every agent<br>at once</div></div>
     <div class="poster" style="background:var(--paper)"><canvas id="p2"></canvas><div class="tl" style="color:var(--void)"><svg width="18" height="18" style="color:var(--void)"><use href="#mk-twin"/></svg>satellite</div><div class="tr"><span class="ro" style="color:var(--signal)">Hold</span></div><div class="t" style="color:var(--void)">every branch<br>on its own track</div></div>
     <div class="poster" style="background:var(--void);border:1px solid var(--g2)"><canvas id="p3"></canvas><div class="tl" style="color:var(--paper)"><svg width="18" height="18" style="color:var(--paper)"><use href="#mk-twin"/></svg>satellite</div><div class="tr"><span class="ro" style="color:var(--volt)">T+00:14:32</span></div><div class="t" style="color:var(--paper)">all channels<br>one window</div></div>
   </div>
-  <div class="kx-h" style="margin-top:72px"><span class="lbl">Cards</span><div><h3>Every link is a little poster</h3><p>Link previews, the repository card and release cards. The mosaic frames a clear plate, the same rule as the hero, so a shared link reads as Satellite before anyone opens it.</p></div></div>
+  <div class="kx-h" style="margin-top:72px"><span class="lbl">Cards</span><div><h3>Every link is a little poster</h3><p>Link previews and the repository card. The mosaic frames a clear plate, the same rule as the hero, so a shared link reads as Satellite before anyone opens it.</p></div></div>
   <div class="cards">
     <div><div class="card"><canvas data-mz="dark" data-cell="12"></canvas><div class="cd-in mz-clear" style="color:var(--paper)"><div class="cd-lk"><svg height="18" width="22"><use href="#mk-twin"/></svg>satellite</div><div class="cd-h">the development environment<br>for coding agents</div><span class="cd-u" style="color:var(--g5)">launchsatellite.com</span></div></div><span class="lbl">Link preview · dark · 1200 × 630</span></div>
     <div><div class="card"><canvas data-mz="light" data-cell="12"></canvas><div class="cd-in mz-clear" style="color:var(--void)"><div class="cd-lk"><svg height="18" width="22"><use href="#mk-twin"/></svg>satellite</div><div class="cd-h">the development environment<br>for coding agents</div><span class="cd-u" style="color:var(--g4)">launchsatellite.com</span></div></div><span class="lbl">Link preview · light · 1200 × 630</span></div>
     <div><div class="card gh" style="background:var(--void)"><canvas data-mz="dark" data-cell="12"></canvas><div class="cd-left mz-clear" style="color:var(--paper);background:var(--void);padding:18px 22px 18px 0"><div class="cd-lk" style="font-size:44px;gap:14px"><svg height="36" width="44"><use href="#mk-twin"/></svg>satellite</div><span style="font:400 17px var(--sans);color:var(--g5)">Run all your agents at once in one window</span><span class="cd-u" style="color:var(--g5)">Open source · MIT</span></div></div><span class="lbl">Repository card · 1280 × 640</span></div>
-    <div><div class="card" style="background:var(--paper)"><canvas data-mz="light" data-cell="12"></canvas><div class="cd-rel mz-clear" style="color:var(--void);background:var(--paper);padding:0 26px 0 0"><div class="cd-lk"><svg height="18" width="22"><use href="#mk-twin"/></svg>satellite</div><span class="ro">v0.2.0</span><ul><li><i></i>Start Claude Code with your first request</li><li><i></i>Ready says what blocks the merge</li><li><i style="background:var(--signal)"></i>One list for every workspace that needs you</li></ul></div></div><span class="lbl">Release card · 1200 × 630</span></div>
   </div>
 
-  <div class="kx-h" style="margin-top:72px"><span class="lbl">Changelog</span><div><h3>One release, one band</h3><p>The changelog is Broadcast at reading volume. Version and date sit in the left cell, the story on the right. Every line starts with what kind of change it is.</p></div></div>
-  <div class="chg">
-    <div class="chg-top"><span class="lk"><svg height="18" width="22"><use href="#mk-twin"/></svg>satellite</span><span class="t">Changelog<span class="ro">RSS · GitHub releases</span></span></div>
-    <div class="chg-e"><div class="m"><span class="ro">v0.2.0</span><span>Released this week</span></div><div class="b"><h4>start with a request</h4>
-      <div class="chg-shot"><canvas data-mz="light" data-cell="10"></canvas></div>
-      <ul><li><span class="chg-k n">New</span>Type a request and Satellite makes the worktree and the branch and starts Claude Code with it</li><li><span class="chg-k n">New</span>Ready says what blocks the merge, from checks to open threads</li><li><span class="chg-k i">Improved</span>Needs you lists every workspace that waits on you, across repos</li><li><span class="chg-k f">Fixed</span>Archiving a workspace keeps its branch</li></ul></div></div>
-    <div class="chg-e" style="border-bottom:0"><div class="m"><span class="ro">v0.1.0</span><span>First launch</span></div><div class="b"><h4>hello, world</h4><ul><li><span class="chg-k n">New</span>Run Claude Code in as many worktrees as you like, side by side</li></ul></div></div>
-  </div>
-
-  <div class="kx-h" style="margin-top:72px"><span class="lbl">Launch moment</span><div><h3>The field becomes the planet</h3><p>The one animation the brand owns. It plays when the app opens, in the launch video and at the top of the site. Everything moves in steps on the mosaic grid.</p></div></div>
+  <div class="kx-h" style="margin-top:72px"><span class="lbl">Launch moment</span><div><h3>The field becomes the planet</h3><p>The one animation the brand owns. Everything moves in steps on the mosaic grid.</p></div></div>
   <div class="launch">
     <div><canvas id="launch"></canvas></div>
     <div><span class="lbl" style="color:var(--g5)">Timing · 4.2s</span>
-      <ol><li><span class="ro">0.0–1.0</span>The full mosaic field, blocks flicking in steps</li><li><span class="ro">1.0–2.4</span>Blocks clear to void in a scattered order, the Twin blocks turn white</li><li><span class="ro">2.4–3.0</span>The two slipped rows step into place</li><li><span class="ro">3.0–4.2</span>The wordmark arrives, then the app opens</li></ol>
-      <p style="color:var(--g5);font-size:14px">With reduced motion the planet and wordmark simply appear. In the app it never plays twice in a session.</p></div>
+      <ol><li><span class="ro">0.0–1.0</span>The full mosaic field, blocks flicking in steps</li><li><span class="ro">1.0–2.4</span>Blocks clear to void in a scattered order, the Twin blocks turn white</li><li><span class="ro">2.4–3.0</span>The two slipped rows step into place</li><li><span class="ro">3.0–4.2</span>The wordmark arrives</li></ol>
+      <p style="color:var(--g5);font-size:14px">With reduced motion the planet and wordmark simply appear.</p></div>
   </div>
-  <div class="kx-h" style="margin-top:72px"><span class="lbl">Repository</span><div><h3>The readme opens with a banner</h3><p>One wide banner, the mosaic framing Twin and the wordmark on a clear plate. Below it the readme stays plain Markdown, short and scannable, with Install first.</p></div></div>
-  <div class="rd">
-    <div class="rd-bar"><svg class="icon"><use href="#i-files"/></svg>README.md</div>
-    <div class="rd-ban"><canvas data-mz="dark" data-cell="10"></canvas><div class="rd-plate mz-clear"><svg height="44" width="54"><use href="#mk-twin"/></svg><span>satellite</span></div></div>
-    <div class="rd-b">
-      <p class="rd-t"><b>The development environment for coding agents.</b> Run all your agents at once in one window, each in its own worktree, with Git and GitHub built in.</p>
-      <div class="rd-bdg"><span><i>runs on</i>macOS · Windows · Linux</span><span><i>license</i>MIT</span><span><i>release</i>v0.2.0</span></div>
-      <h2>Install</h2>
-      <p>A dmg or zip for macOS, an installer for Windows, or an AppImage or deb for Linux, with a <code>SHA256SUMS.txt</code> beside it.</p>
-      <h2>What it does</h2>
-      <ul><li>Runs your own Claude Code in as many worktrees as you like</li><li>One list for every workspace that needs you, across repos</li><li>Changes, checks and reviews in one rail</li><li>What each workspace still runs, and on which port</li></ul>
-    </div>
-  </div>
-  <div class="kx-h" style="margin-top:72px"><span class="lbl">Social</span><div><h3>Squares for the feed</h3><p>Three formats, one grid. A feature drop shows the real product on a flat field, a tip teaches one shortcut, a number tells what happened. Always a lowercase headline, always the wordmark in the same corner.</p></div></div>
+  <div class="kx-h" style="margin-top:72px"><span class="lbl">Social</span><div><h3>Squares for the feed</h3><p>Three formats, one grid. A feature shows the real product on a flat field, a tip teaches one shortcut, a number states one fact. Always a lowercase headline, always the wordmark in the same corner.</p></div></div>
   <div class="sq">
-    <div class="sq-c" style="background:var(--uv);color:var(--white)"><div class="sq-h"><span class="lk"><svg height="16" width="20"><use href="#mk-twin"/></svg>satellite</span><span class="ro">New in 0.2</span></div><div class="sq-t">every agent<br>on one page</div><div class="sq-shot"><div class="mock" data-scr="agents"></div></div></div>
-    <div class="sq-c" style="background:var(--paper);color:var(--void)"><div class="sq-h"><span class="lk"><svg height="16" width="20"><use href="#mk-twin"/></svg>satellite</span><span class="ro" style="color:var(--g4)">Tip 07</span></div><div class="sq-keys"><span>⌘</span><span>J</span></div><div class="sq-t" style="margin-top:auto;font-size:32px">go straight to<br>what needs you</div></div>
-    <div class="sq-c" style="background:var(--void);color:var(--paper);border:1px solid var(--g2)"><canvas data-mz="dark" data-cell="12"></canvas><div class="sq-in mz-clear"><div class="sq-h"><span class="lk"><svg height="16" width="20"><use href="#mk-twin"/></svg>satellite</span><span class="ro" style="color:var(--volt)">Week 12</span></div><div class="sq-n">1,284</div><div class="sq-t" style="font-size:28px">pull requests merged<br>this week</div></div></div>
+    <div class="sq-c" style="background:var(--uv);color:var(--white)"><div class="sq-h"><span class="lk"><svg height="16" width="20"><use href="#mk-twin"/></svg>satellite</span><span class="ro">Agents</span></div><div class="sq-t">every agent<br>on one page</div><div class="sq-shot"><div class="mock" data-scr="agents"></div></div></div>
+    <div class="sq-c" style="background:var(--paper);color:var(--void)"><div class="sq-h"><span class="lk"><svg height="16" width="20"><use href="#mk-twin"/></svg>satellite</span><span class="ro" style="color:var(--g4)">Tip</span></div><div class="sq-keys"><span>⌘</span><span>J</span></div><div class="sq-t" style="margin-top:auto;font-size:32px">go straight to<br>what needs you</div></div>
+    <div class="sq-c" style="background:var(--void);color:var(--paper);border:1px solid var(--g2)"><canvas data-mz="dark" data-cell="12"></canvas><div class="sq-in mz-clear"><div class="sq-h"><span class="lk"><svg height="16" width="20"><use href="#mk-twin"/></svg>satellite</span><span class="ro" style="color:var(--volt)">Local</span></div><div class="sq-n">00</div><div class="sq-t" style="font-size:28px">accounts, servers<br>or telemetry</div></div></div>
   </div>
-  <div class="sq-l"><span class="lbl">Feature drop · 1080 × 1080</span><span class="lbl">Tip · 1080 × 1080</span><span class="lbl">Number · 1080 × 1080 · placeholder figure</span></div>
-  <div class="kx-h" style="margin-top:72px"><span class="lbl">Stickers</span><div><h3>Pixels you can hold</h3><p>A sheet for launch day and laptops. Every sticker is a piece of the system, the mark, a status pixel, a readout or a patch of mosaic, cut on the pixel grid.</p></div></div>
+  <div class="sq-l"><span class="lbl">Feature · 1080 × 1080</span><span class="lbl">Tip · 1080 × 1080</span><span class="lbl">Number · 1080 × 1080</span></div>
+  <div class="kx-h" style="margin-top:72px"><span class="lbl">Stickers</span><div><h3>Pixels you can hold</h3><p>A sheet for laptops. Every sticker is a piece of the system, the mark, a status pixel, a readout or a patch of mosaic, cut on the pixel grid.</p></div></div>
   <div class="stk">
     <div><div class="stk-i stk-twin"><svg viewBox="0 0 9 9"><use href="#mk-twin"/></svg></div></div>
     <div><div class="stk-i stk-need"><i></i><span>needs you</span></div></div>
@@ -1439,7 +1232,7 @@ function seeded(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s
 </script>
 <script>
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const C={void:'#08080A',g1:'#161618',g2:'#1F1F22',g3:'#2E2E33',g4:'#5C5C63',g5:'#8E8E95',paper:'#F4F4F1',white:'#FFFFFF',uv:'#6A4BFF',uvd:'#4A2EE0',uvl:'#5A3CF5',lilac:'#C7B9FF',signal:'#FF5A1F',volt:'#DCFF3D'};
+const C={void:'#08080A',g1:'#161618',g2:'#1F1F22',g3:'#2E2E33',g4:'#5C5C63',g5:'#8E8E95',g6:'#C9C9CC',paper:'#F4F4F1',white:'#FFFFFF',uv:'#6A4BFF',uvd:'#4A2EE0',uvl:'#5A3CF5',lilac:'#C7B9FF',signal:'#FF5A1F',volt:'#DCFF3D'};
 const GL='{}[]()<>/\\=+*-;:#$%&|01ABCDEF';
 function fit(cv){const d=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*d;cv.height=h*d;const c=cv.getContext('2d');c.setTransform(d,0,0,d,0,0);return{c,w,h}}
 function hash(i,j){let h=i*374761393+j*668265263;h=(h^(h>>>13))*1274126177;return((h^(h>>>16))>>>0)/4294967296}
@@ -1502,125 +1295,41 @@ document.fonts.ready.then(function(){
 });
 </script>
 <script>
-/* ── Hero variations ── */
+/* ── Hero ── */
 document.fonts.ready.then(function(){
   const glyph=(i,j,t)=>{const k=hash(i,j);return GL[Math.floor(k*GL.length+(k<.05?t*3+k*100:0))%GL.length]};
-  function anim(el,draw,every=90){const cv=el.querySelector('canvas');let S;const re=()=>{S=fit(cv);draw(S,performance.now()/1000)};re();addEventListener('resize',re);
+  function anim(el,draw,every=160){const cv=el.querySelector('canvas');let S;const re=()=>{S=fit(cv);draw(S,performance.now()/1000)};re();addEventListener('resize',re);
     let on=false,last=0;new IntersectionObserver(e=>{on=e[0].isIntersecting;if(on)requestAnimationFrame(f)}).observe(cv);
     function f(ts){if(!on)return;if(ts-last>every){last=ts;draw(S,ts/1000)}if(!reduce)requestAnimationFrame(f)}}
   function cells(S,cell){const c=S.c;c.font=`500 ${Math.round(cell*.6)}px "Geist Mono"`;c.textAlign='center';c.textBaseline='middle';
     return{c,cell,cols:Math.ceil(S.w/cell),rows:Math.ceil(S.h/cell),
-      tile:(i,j,bg,fg,t)=>{if(bg){c.fillStyle=bg;c.fillRect(i*cell,j*cell,cell,cell)}if(fg){c.fillStyle=fg;c.fillText(glyph(i,j,t),i*cell+cell/2,j*cell+cell/2+1)}},
-      dot:(i,j,col,z=.26)=>{c.fillStyle=col;const s=cell*z;c.fillRect(i*cell+cell/2-s/2,j*cell+cell/2-s/2,s,s)}}}
+      tile:(i,j,bg,fg,t)=>{if(bg){c.fillStyle=bg;c.fillRect(i*cell,j*cell,cell,cell)}if(fg){c.fillStyle=fg;c.fillText(glyph(i,j,t),i*cell+cell/2,j*cell+cell/2+1)}}}}
   const T=s=>reduce?0:s;
-  function sat(g,i,j,label,col,fg,t,blink){const{c,cell}=g;c.fillStyle=blink&&!reduce&&Math.floor(t*2)%2?'transparent':col;c.fillRect(i*cell,j*cell,cell,cell);
-    c.fillStyle=col;c.fillRect(i*cell+cell,j*cell+cell/2-.5,cell*.8,1);tag(c,i*cell+cell*1.8,j*cell+cell/2,label.toUpperCase(),col,fg);c.textAlign='center'}
-
   const boxes=el=>{const e=el.getBoundingClientRect(),q=sel=>{const r=el.querySelector(sel).getBoundingClientRect();return{x:r.left-e.left,y:r.top-e.top,w:r.width,h:r.height}};return{txt:q('.hv-t'),win:q('.hv-win'),tag:q('.hv-tag')}};
   const inside=(b,x,y,m)=>x>b.x-m&&x<b.x+b.w+m&&y>b.y-m&&y<b.y+b.h+m;
   const PAL={
-    multi:{bg:C.void,dim:C.g2,tile:(g,i,j,n,t)=>{if(n<.5)g.tile(i,j,null,C.g2,t);else if(n<.74)g.tile(i,j,C.paper,C.g6,t);else if(n<.86)g.tile(i,j,C.uv,C.uvd,t);else if(n<.92)g.tile(i,j,C.g4,C.g3,t);else if(n<.965)g.tile(i,j,C.lilac,C.uv,t);else if(n<.99)g.tile(i,j,C.volt,C.void,t);else g.tile(i,j,C.signal,C.void,t)}},
-    mono:{bg:C.void,dim:C.g2,tile:(g,i,j,n,t)=>{if(n<.55)g.tile(i,j,null,C.g2,t);else if(n<.78)g.tile(i,j,C.paper,C.g6,t);else if(n<.9)g.tile(i,j,C.g4,C.g3,t);else if(n<.985)g.tile(i,j,C.g2,C.g4,t);else g.tile(i,j,C.uv,C.uvd,t)}},
-    uv:{bg:C.uv,dim:C.uvl,tile:(g,i,j,n,t)=>{if(n<.5)g.tile(i,j,null,C.uvl,t);else if(n<.72)g.tile(i,j,C.void,C.g3,t);else if(n<.86)g.tile(i,j,C.paper,C.g6,t);else if(n<.95)g.tile(i,j,C.lilac,C.uv,t);else if(n<.99)g.tile(i,j,C.uvd,C.uv,t);else g.tile(i,j,C.volt,C.void,t)}},
-    paper:{bg:C.paper,dim:'#DCDCD6',tile:(g,i,j,n,t)=>{if(n<.52)g.tile(i,j,null,'#DCDCD6',t);else if(n<.74)g.tile(i,j,C.void,C.g4,t);else if(n<.86)g.tile(i,j,C.uv,C.uvd,t);else if(n<.92)g.tile(i,j,'#E4E4DF',C.g5,t);else if(n<.96)g.tile(i,j,C.lilac,C.uv,t);else if(n<.99)g.tile(i,j,C.volt,C.void,t);else g.tile(i,j,C.signal,C.void,t)}}};
-  const D={
-    mosaicV(S,t,el){const v=el.dataset.v,m=el.dataset.m,P=PAL[v],g=cells(S,18),{cols,rows}=g,B=boxes(el);S.c.fillStyle=P.bg;S.c.fillRect(0,0,S.w,S.h);
+    multi:{bg:C.void,tile:(g,i,j,n,t)=>{if(n<.5)g.tile(i,j,null,C.g2,t);else if(n<.74)g.tile(i,j,C.paper,C.g6,t);else if(n<.86)g.tile(i,j,C.uv,C.uvd,t);else if(n<.92)g.tile(i,j,C.g4,C.g3,t);else if(n<.965)g.tile(i,j,C.lilac,C.uv,t);else if(n<.99)g.tile(i,j,C.volt,C.void,t);else g.tile(i,j,C.signal,C.void,t)}},
+    paper:{bg:C.paper,tile:(g,i,j,n,t)=>{if(n<.52)g.tile(i,j,null,'#DCDCD6',t);else if(n<.74)g.tile(i,j,C.void,C.g4,t);else if(n<.86)g.tile(i,j,C.uv,C.uvd,t);else if(n<.92)g.tile(i,j,'#E4E4DF',C.g5,t);else if(n<.96)g.tile(i,j,C.lilac,C.uv,t);else if(n<.99)g.tile(i,j,C.volt,C.void,t);else g.tile(i,j,C.signal,C.void,t)}}};
+  function draw(S,t,el){const P=PAL[el.dataset.v],g=cells(S,18),{cols,rows}=g,B=boxes(el);S.c.fillStyle=P.bg;S.c.fillRect(0,0,S.w,S.h);
       for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){const x=(i+.5)*18,y=(j+.5)*18;if(inside(B.txt,x,y,44)||inside(B.win,x,y,36)||inside(B.tag,x,y,18))continue;
-        let ii=i;if(m==='lanes'){const band=j>>1;ii=i+Math.floor(T(t)*(1+hash(band,7)*5)*(band%2?1:-1))}
-        const bi=ii>>1,bj=j>>1,live=m!=='lanes'&&hash(bj,bi)<.12,n=hash(bi,bj+(live?Math.floor(T(t)*.6+hash(bi,bj)*9):0));
-        if(m==='dissolve'){const q=Math.min(x,S.w-x,y*1.4,S.h-y)/240;if(q>=1||hash(bi+31,bj)<q){g.tile(i,j,null,P.dim,t);continue}}
-        P.tile(g,i,j,n,t)}},
-    floodApp(S,t,el){const g=cells(S,16),{cols,rows}=g,B=boxes(el);S.c.fillStyle=C.uv;S.c.fillRect(0,0,S.w,S.h);
-      for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){const x=(i+.5)*16,y=(j+.5)*16,b=hash(i>>1,j>>1),s=hash(i,j);
-        if(inside(B.txt,x,y,36)||inside(B.win,x,y,28)||inside(B.tag,x,y,16)){if(s<.06&&!inside(B.win,x,y,0))g.tile(i,j,null,C.uvl,t);continue}
-        if(b<.07)g.tile(i,j,C.void,C.g3,t);else if(b<.1)g.tile(i,j,C.paper,C.g6,t);else if(b<.115)g.tile(i,j,C.lilac,C.uv,t);else g.tile(i,j,null,C.uvl,t)}
-      const r=y=>Math.floor(y/16);sat(g,3,r(B.txt.y+40),'WS·4F2A',C.void,C.paper,t);sat(g,cols-14,r(B.txt.y+10),'auth-flow',C.void,C.paper,t);
-      sat(g,cols-13,r(B.txt.y+B.txt.h-30),'WS·19C0',C.paper,C.void,t);sat(g,2,r(B.txt.y+B.txt.h+10),'pr-tab · needs you',C.signal,C.void,t,1)},
-    mosaicApp(S,t,el){const g=cells(S,18),{cols,rows}=g,B=boxes(el);S.c.fillStyle=C.void;S.c.fillRect(0,0,S.w,S.h);
-      for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){const x=(i+.5)*18,y=(j+.5)*18;if(inside(B.txt,x,y,44)||inside(B.win,x,y,36)||inside(B.tag,x,y,18))continue;
-        const bi=i>>1,bj=j>>1,live=hash(bj,bi)<.12,n=hash(bi,bj+(live?Math.floor(T(t)*.6+hash(bi,bj)*9):0));
-        if(n<.5)g.tile(i,j,null,C.g2,t);else if(n<.74)g.tile(i,j,C.paper,C.g6,t);else if(n<.86)g.tile(i,j,C.uv,C.uvd,t);else if(n<.92)g.tile(i,j,C.g4,C.g3,t);
-        else if(n<.965)g.tile(i,j,C.lilac,C.uv,t);else if(n<.99)g.tile(i,j,C.volt,C.void,t);else g.tile(i,j,C.signal,C.void,t)}},
-    /* H2 · Two giant code braces built from flat tiles */
-    braces(S,t){const g=cells(S,20),{cols,rows}=g,c=S.c;c.fillStyle=C.void;c.fillRect(0,0,S.w,S.h);
-      for(let j=0;j<rows;j++)for(let i=0;i<cols;i++)g.tile(i,j,null,C.g1,t);
-      const th=3,bx=Math.max(4,Math.round(cols*.1)),ty=Math.round(rows*.13),by=Math.round(rows*.87)-1,m=Math.floor((ty+by)/2);
-      const R=[[bx+th,ty,3,th],[bx,ty,th,m-1-ty],[bx-th,m-1,th*2,3],[bx,m+2,th,by-m-1],[bx+th,by-th+1,3,th]],cellsOn=new Map();
-      R.forEach(([x,y,w,h],k)=>{for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++){cellsOn.set(i+','+j,0);cellsOn.set((cols-1-i)+','+j,k===2?2:1)}});
-      for(const[key,side]of cellsOn){const[i,j]=key.split(',').map(Number);
-        if(side===2){g.tile(i,j,C.signal,C.void,t);continue}
-        const n=hash(i,j+(hash(j,i)<.12?Math.floor(T(t)*.7):0));
-        if(n<.52)g.tile(i,j,C.paper,C.g6,t);else if(n<.74)g.tile(i,j,C.uv,C.uvd,t);else if(n<.84)g.tile(i,j,C.lilac,C.uv,t);else if(n<.92)g.tile(i,j,C.g4,C.g3,t);else g.tile(i,j,C.volt,C.void,t)}
-      const cell=g.cell;tag(c,(bx+th+4)*cell,(ty+1.5)*cell,'WS·4F2A',C.paper,C.void);tag(c,(cols-bx-th-1)*cell,(m+3.4)*cell,'PR-TAB · NEEDS YOU',C.signal,C.void);
-      tag(c,(bx-th)*cell,(by+2)*cell,'{ 04 agents }'.toUpperCase(),C.void,C.g5)},
-
-    flood(S,t){const g=cells(S,16),{cols,rows}=g,cx=cols/2,cy=rows/2;S.c.fillStyle=C.uv;S.c.fillRect(0,0,S.w,S.h);
-      for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){const inC=Math.abs(i+.5-cx)<cols*.3&&Math.abs(j+.5-cy)<rows*.3,b=hash(i>>1,j>>1),s=hash(i,j);
-        if(inC){if(s<.08)g.tile(i,j,null,C.uvl,t);continue}
-        if(b<.07)g.tile(i,j,C.void,C.g3,t);else if(b<.1)g.tile(i,j,C.paper,C.g6,t);else if(b<.115)g.tile(i,j,C.lilac,C.uv,t);else g.tile(i,j,null,C.uvl,t)}
-      sat(g,Math.floor(cols*.1),Math.floor(rows*.2),'WS·4F2A',C.void,C.paper,t);sat(g,Math.floor(cols*.78),Math.floor(rows*.14),'auth-flow',C.void,C.paper,t);
-      sat(g,Math.floor(cols*.84),Math.floor(rows*.8),'WS·19C0',C.paper,C.void,t);sat(g,Math.floor(cols*.08),Math.floor(rows*.84),'pr-tab · needs you',C.signal,C.void,t,1)},
-    mosaic(S,t){const g=cells(S,18),{cols,rows}=g,cx=cols/2,cy=rows/2;S.c.fillStyle=C.void;S.c.fillRect(0,0,S.w,S.h);
-      for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){const dx=Math.abs(i+.5-cx)/(cols*.33),dy=Math.abs(j+.5-cy)/(rows*.3);if(Math.max(dx,dy)<1)continue;
-        const bi=i>>1,bj=j>>1,live=hash(bj,bi)<.12,n=hash(bi,bj+(live?Math.floor(T(t)*.6+hash(bi,bj)*9):0));
-        if(n<.5)g.tile(i,j,null,C.g2,t);else if(n<.74)g.tile(i,j,C.paper,C.g6,t);else if(n<.86)g.tile(i,j,C.uv,C.uvd,t);else if(n<.92)g.tile(i,j,C.g4,C.g3,t);
-        else if(n<.965)g.tile(i,j,C.lilac,C.uv,t);else if(n<.99)g.tile(i,j,C.volt,C.void,t);else g.tile(i,j,C.signal,C.void,t)}},
-    paper(S,t){const g=cells(S,16),{cols,rows}=g,cx=cols/2,cy=rows/2;S.c.fillStyle=C.paper;S.c.fillRect(0,0,S.w,S.h);
-      for(let j=0;j<rows;j++)for(let i=0;i<cols;i++)if(Math.max(Math.abs(i+.5-cx)/(cols*.27),Math.abs(j+.5-cy)/(rows*.24))>1)g.tile(i,j,null,'#E1E1DB',t);
-      const O=[[.32,.34,-.18],[.4,.42,.12],[.47,.47,-.06],[.56,.53,.22]];
-      O.forEach(([fx,fy,tl],o)=>{const rx=cols*fx,ry=rows*fy,ct=Math.cos(tl),st=Math.sin(tl),seen=new Set(),pt=a=>{const x=Math.cos(a)*rx,y=Math.sin(a)*ry;return[Math.floor(cx+x*ct-y*st),Math.floor(cy+x*st+y*ct)]};
-        for(let k=0;k<900;k++){const[i,j]=pt(k/900*6.2832),key=i+','+j;if(seen.has(key))continue;seen.add(key);g.dot(i,j,o===3?C.g4:C.void,.24)}
-        const[i,j]=pt(o*1.7+.6+T(t*(.04+o*.015)));sat(g,i,j,['WS·4F2A','auth-flow','WS·19C0','rate-limits'][o],C.void,C.paper,t)});
-      const[a,b]=[Math.floor(cx+cols*.4*Math.cos(2.6)),Math.floor(cy+rows*.42*Math.sin(2.6))];sat(g,a,b,'pr-tab · hold',C.signal,C.void,t,1)},
-    horizon(S,t){const g=cells(S,16),{cols,rows}=g,cx=cols/2,R=cols*.62,pcy=rows*.74+R;S.c.fillStyle=C.void;S.c.fillRect(0,0,S.w,S.h);
-      for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){const d=Math.hypot(i+.5-cx,(j+.5-pcy)),e=d/R;
-        if(d<R&&!(d>R-1.4&&hash(i,j)<.5)){const lil=e>.955&&e<.97;g.tile(i,j,lil?C.lilac:C.uv,lil?C.uv:C.uvd,t)}
-        else if(Math.abs(d-R*1.09)<.55)g.dot(i,j,C.g5,.24);else if(hash(i,j)<.02)g.dot(i,j,C.paper,.28);else if(j>rows*.3)g.tile(i,j,null,C.g1,t)}
-      [[-1.95,'WS·4F2A',C.paper],[-1.35,'rate-limits',C.paper],[-1.1,'pty-resize · merged',C.lilac]].forEach(([a,l,col])=>{const A=a+T(Math.sin(t*.2)*.04),i=Math.floor(cx+Math.cos(A)*R*1.09),j=Math.floor(pcy+Math.sin(A)*R*1.09);sat(g,i,j,l,col,C.void,t)});
-      const A=-2.2;sat(g,Math.floor(cx+Math.cos(A)*R*1.09),Math.floor(pcy+Math.sin(A)*R*1.09),'pr-tab · needs you',C.signal,C.void,t,1)}
-  };
-  document.querySelectorAll('[data-hero]').forEach(el=>anim(el,(S,t)=>D[el.dataset.hero](S,t,el),el.dataset.hero.startsWith('mosaic')?160:90));
-  const t0=872;setInterval(()=>document.querySelectorAll('.clk').forEach(e=>e.textContent=clock(t0+performance.now()/1000)),1000);
+        const bi=i>>1,bj=j>>1,live=hash(bj,bi)<.12;P.tile(g,i,j,hash(bi,bj+(live?Math.floor(T(t)*.6+hash(bi,bj)*9):0)),t)}}
+  document.querySelectorAll('[data-hero]').forEach(el=>anim(el,(S,t)=>draw(S,t,el)));
 });
 </script>
 <script>
-/* ── Logo finalists. Pixel marks are one path each, so rows never show seams ── */
-(function(){const NS='http://www.w3.org/2000/svg',defs=document.querySelector('defs');
-  const BASE=[[3,0,3],[1,1,7],[1,2,7],[0,3,9],[0,4,9],[0,5,9],[1,6,7],[1,7,7],[3,8,3]];
-  const OFF={twin:[0,0,2,0,0,0,-2,0,0],lean:[2,1,1,0,0,0,-1,-1,-2]};
-  const VB={twin:'-1 0 11 9',lean:'0 0 9 9'};
-  for(const k in OFF){const sy=document.createElementNS(NS,'symbol');sy.id='mk-f-'+k;sy.setAttribute('viewBox',VB[k]);
-    const p=document.createElementNS(NS,'path');p.setAttribute('fill','currentColor');
-    p.setAttribute('d',BASE.map(([x,y,w],i)=>`M${x+OFF[k][i]} ${y}h${w}v1h${-w}z`).join(''));sy.appendChild(p);defs.appendChild(sy)}
-  const LANES=[0,5.15,10.3,15.45,20.6],DRIFT=[-2.5,1.5,5.5,-1,2.5];
-  const AR={drift:33/24,twin:11/9,lean:1};const ID={drift:'mk-l-drift',twin:'mk-f-twin',lean:'mk-f-lean'};
-  const m=(k,h,col='currentColor')=>`<svg height="${h}" width="${Math.round(h*AR[k])}" style="color:${col};flex:none"><use href="#${ID[k]}"/></svg>`;
-  const motion=k=>k==='drift'
-    ?`<svg width="150" height="109" viewBox="-3 0 33 24" fill="currentColor">${LANES.map((y,i)=>`<g class="mv" style="--d:${DRIFT[i]}"><rect clip-path="url(#cl-lanes)" y="${y}" width="24" height="3.4"/></g>`).join('')}</svg>`
-    :`<svg width="${108*AR[k]}" height="108" viewBox="${VB[k]}" fill="currentColor" shape-rendering="crispEdges">${BASE.map(([x,y,w],i)=>`<rect class="mv" style="--d:${OFF[k][i]}" x="${x}" y="${y}" width="${w}" height="1"/>`).join('')}</svg>`;
-  const F0=[['drift','Drift','A planet in five lanes, each slid to its own position. Agents at different points in the same work, held together as one world.'],
-    ['twin','Twin','A pixel planet with two rows slipping in opposite directions. Two branches moving apart from one main, perfectly balanced.'],
-    ['lean','Lean','A pixel planet leaning forward row by row. Pixel italics, a world already in motion.']];
-  const F=F0.filter(f=>f[0]==='twin');
-  const cmp=document.getElementById('fin-cmp');if(cmp)cmp.innerHTML=F.map(([k,n])=>`<div><span class="lbl" style="color:var(--g4)">${n} · 64 · 32 · 24 · 16</span><div class="sizes">${[64,32,24,16].map(h=>m(k,h)).join('')}</div><div class="lk" style="font-size:40px;gap:12px">${m(k,34)}satellite</div></div>`).join('');
-  document.getElementById('fins').innerHTML=F.map(([k,n,note])=>`<div class="fin">
-    <div class="fin-h"><h3>${n}</h3><p>${note}</p></div>
+/* ── Twin. Moving rows are separate, the mark itself is one path, so it never shows seams ── */
+(function(){
+  const BASE=[[3,0,3],[1,1,7],[1,2,7],[0,3,9],[0,4,9],[0,5,9],[1,6,7],[1,7,7],[3,8,3]],OFF=[0,0,2,0,0,0,-2,0,0];
+  const m=h=>`<svg height="${h}" width="${Math.round(h*11/9)}" style="flex:none"><use href="#mk-twin"/></svg>`;
+  const motion=`<svg width="132" height="108" viewBox="-1 0 11 9" fill="currentColor" shape-rendering="crispEdges">${BASE.map(([x,y,w],i)=>`<rect class="mv" style="--d:${OFF[i]}" x="${x}" y="${y}" width="${w}" height="1"/>`).join('')}</svg>`;
+  document.getElementById('fins').innerHTML=`<div class="fin">
+    <div class="fin-h"><h3>Twin</h3><p>A pixel planet with two rows slipping in opposite directions. Two branches moving apart from one main, perfectly balanced.</p></div>
     <div class="fin-locks">
-      <div class="lt" style="background:var(--void);border:1px solid var(--g2);color:var(--paper)"><div class="lk">${m(k,56)}satellite</div><span class="lbl">On void</span></div>
-      <div class="lt" style="background:var(--paper);color:var(--void)"><div class="lk">${m(k,38)}satellite</div><span class="lbl">On paper</span></div>
-      <div class="lt" style="background:var(--uv);color:var(--white)"><div class="lk">${m(k,38)}satellite</div><span class="lbl">On ultraviolet</span></div></div>
-    <div class="fin-use">
-      <div><span class="lbl">Working</span><div class="mot">${motion(k)}</div></div>
-      <div><span class="lbl">App icon</span><div class="icons3">
-        <div class="ai" style="background:var(--void);border:1px solid var(--g3)">${m(k,40,'var(--paper)')}</div>
-        <div class="ai" style="background:var(--uv)">${m(k,40,'var(--white)')}</div>
-        <div class="ai" style="background:var(--paper)">${m(k,40,'var(--void)')}</div>
-        <div class="ai sm" style="background:var(--uv)">${m(k,26,'var(--white)')}</div></div></div>
-      <div><span class="lbl">In place</span><div class="ctx">
-        <div class="tab">${m(k,16,'var(--paper)')}satellite · atlas</div>
-        <div class="bar"><span>Wi‑Fi</span>${m(k,15,'var(--void)')}<span>Wed 14:35</span></div>
-        <div class="side">${m(k,20,'var(--paper)')}satellite<span>${m(k,12,'var(--uv)')}4 working</span></div></div></div>
-    </div></div>`).join('');
+      <div class="lt" style="background:var(--void);border:1px solid var(--g2);color:var(--paper)"><div class="lk">${m(38)}satellite</div><span class="lbl">On void</span></div>
+      <div class="lt" style="background:var(--paper);color:var(--void)"><div class="lk">${m(38)}satellite</div><span class="lbl">On paper</span></div>
+      <div class="lt" style="background:var(--uv);color:var(--white)"><div class="lk">${m(38)}satellite</div><span class="lbl">On ultraviolet</span></div>
+      <div class="lt" style="background:var(--uv);color:var(--white)">${motion}<span class="lbl">Working</span></div></div>
+    </div>`;
 })();
 </script>
 <script>
@@ -1695,12 +1404,10 @@ document.fonts.ready.then(function(){
     'LLUUVVUPPUUGUUVUU',
     'UUUUVVUUPUULLUUUU',
   ];
-  const T={dark:{plate:C.void,mark:C.white,U:C.uv,L:C.lilac,V:C.volt,P:C.paper,G:C.g4,K:C.g2,S:C.signal},
-           uv:{plate:C.uv,mark:C.white,U:C.void,L:C.lilac,V:C.volt,P:C.paper,G:C.g3,K:C.uvd,S:C.signal},
-           light:{plate:C.paper,mark:C.void,U:C.uv,L:C.lilac,V:C.volt,P:C.void,G:'#C9C9CC',K:'#DCDCD6',S:C.signal}};
+  const P={plate:C.void,mark:C.white,U:C.uv,L:C.lilac,V:C.volt,P:C.paper,G:C.g4,K:C.g2,S:C.signal};
   const N=17,X0=4,Y0=4,mark=new Set();
   BASE.forEach(([x,y,w],r)=>{for(let u=0;u<w;u++)mark.add((X0+x+OFF[r]+u)+','+(Y0+y))});
-  function draw(cv){const S=fit(cv),c=S.c,P=T[cv.dataset.ic],s=S.w/N,r=S.w*.225;
+  function draw(cv){const S=fit(cv),c=S.c,s=S.w/N,r=S.w*.225;
     c.save();c.beginPath();c.roundRect(0,0,S.w,S.h,r);c.clip();
     for(let j=0;j<N;j++)for(let i=0;i<N;i++){const x=Math.round(i*s),y=Math.round(j*s),ch=MAP[j][i];
       c.fillStyle=mark.has(i+','+j)?P.mark:ch==='.'?P.plate:P[ch];c.fillRect(x,y,Math.round((i+1)*s)-x,Math.round((j+1)*s)-y)}
