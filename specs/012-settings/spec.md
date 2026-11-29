@@ -42,7 +42,7 @@ A Satellite feature is accepted on macOS, Windows and Linux.
 - [x] A workspace that starts needing you while Settings is open shows as a toast. Proof, scenario `needs-permission` with Settings opened while alpha's Claude Code turns to ask.
 - [x] Each section shows its current value, the theme and notifications change at once, survive a relaunch and stay in step with their commands. Proof, journey `settings`, which reads the theme and notifications shown, Dracula taking the window at once, both saved and both kept after a relaunch.
 - [x] The tools section shows each tool's version, and Check again checks again. Proof, journey `settings`, which reads git's and Claude Code's versions and the gh account, and sees Check again run gh again.
-- [x] The shortcut list holds exactly the commands with a shortcut, with the keys for this system.
+- [x] The shortcut list holds exactly the commands with a shortcut, with the keys for this system. Proof, scenario `settings` on macOS, its list read against the shortcuts in `src/renderer/window/app-window.tsx`, and `src/renderer/commands/shortcuts.test.ts` for the keys on each system.
 - [x] About opens the repository and the security policy only through the link dialog. Proof, journey `settings` for the security policy.
 - [x] Settings holds inside the window at 960 by 600 in light and dark. Proof, scenario `settings` at 960 by 600 in light and dark.
 - [x] Ctrl+Comma without Shift and the comma's physical key on another layout match on Windows and Linux. Proof, `src/renderer/commands/shortcuts.test.ts`.

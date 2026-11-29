@@ -46,7 +46,7 @@ const noDiffSentence = "No diff of this file is on screen to move through.";
 
 function typesText(target: EventTarget): boolean {
   if (!(target instanceof HTMLElement)) return false;
-  if (target.closest(".find-widget") !== null || target.isContentEditable) return true;
+  if (target.isContentEditable) return true;
   return (
     (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) &&
     !target.readOnly

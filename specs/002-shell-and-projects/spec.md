@@ -25,7 +25,7 @@ Work is spread over several repositories, each in its own editor window. Satelli
 - Drag a project's row to put it anywhere in the list, or use Move this repo up and Move this repo down. The order is saved.
 - Projects, the selected workspace and the column widths are restored on restart from `~/.satellite`.
 - One command registry. Every action is registered once with a plain title, and the command menu, shortcuts and buttons all call it.
-- The command menu on Cmd+K, or Ctrl+Shift+K on Windows and Linux, lists every command. The quick switcher jumps to any workspace in any project by typing part of its name.
+- The command menu on Cmd+K, or Ctrl+Shift+K on Windows and Linux, lists every command available at that moment, except the one that opens the menu, together with the workspaces of every repo that isn't missing. The quick switcher jumps to any workspace in any project by typing part of its name.
 - Light and dark, following the system, with a command to switch.
 - A first run check for `git`, `gh` and `claude`. Each is checked for real, and each failing row shows what is wrong and the next step that fixes it, a command where one exists.
 - Empty states for no projects and for a project with nothing selected.
@@ -71,7 +71,8 @@ Worktree workspaces belong to spec 003. The agent pane belongs to spec 004.
 - [x] The Worktrees panel lists the nested worktrees, opens one, and Inside leads back. The words leave out what is unknown, and a repo's full list of workspaces is tracked. Proof, the `projects` journey, scenario `nested-worktrees` by eye, `worktree-words.test.ts` and real git in `branch-tracking.test.ts`.
 - [x] A workspace whose open pull request has nothing blocking reads Ready in volt, never while its session needs you. Proof, scenario `pr-open` in light, dark and Dracula, and `row-readout.test.ts` on the precedence.
 - [x] A turn that finishes in a workspace not on screen keeps its row done, in Agents too, until the workspace is opened, and a turn finishing on screen reads idle at once. Proof, the `inbox` journey, where alpha finishes while beta is shown, reads Done under Agents and turns idle once opened from there, the `sessions` journey, where alpha's row reads idle as its tab reads done, and `session-pixel.test.ts` on the seen rule.
-- [x] Every command in the registry appears in the command menu and runs from it. Proof for one command only, the `projects` journey runs Remove this repo from the menu.
+- [x] A command found in the command menu runs from it. Proof, the `projects` journey, which runs Move this repo down and Remove this repo from the menu.
+- [x] The command menu lists every command available at that moment except the one that opens it, and the workspaces of every repo that isn't missing. Proof, a run of the built app in scenario `two-projects` that compared the open menu with the window's own command registry, with no repo, with alpha selected beside beta, and again once beta's folder was moved away, which left only alpha's workspace listed.
 - [x] The quick switcher reaches a workspace in another project. Proof, the driver, and the `projects` journey selecting alpha from the switcher after beta was added.
 - [x] With `claude` missing or `gh` signed out, the first run check names the problem and the next step that fixes it. Proof, scenarios `claude-missing` and `not-signed-in`, and `gh-auth.test.ts`.
 - [x] A corrupt state file never stops the app from starting. Proof, `json-file.test.ts` and `interface-file.test.ts` on the reader, and scenario `corrupt-state`, which starts with both files cut off and sets each aside.
