@@ -6,6 +6,7 @@ const remoteRef = /^refs\/remotes\/[^/]+\/(.+)$/;
 export async function isPushed(
   folder: string,
   branch: string | null,
+  { tracked }: Pick<BranchFacts, "tracked">,
   signal: AbortSignal,
 ): Promise<boolean | undefined> {
   if (branch === null) return false;
@@ -17,18 +18,11 @@ export async function isPushed(
     signal,
   );
   if (refs?.exitCode !== 0) return undefined;
-  if (refs.stdout.split("\n").some((line) => remoteRef.exec(line)?.[1] === branch)) return true;
-  const upstream = await runGit(
-    folder,
-    ["config", "--get", `branch.${branch}.merge`],
-    gitReadMs,
-    signal,
-  );
-  if (upstream === undefined || upstream.exitCode > 1) return undefined;
-  return upstream.exitCode === 0 && upstream.stdout.trim() !== "";
+  return tracked || refs.stdout.split("\n").some((line) => remoteRef.exec(line)?.[1] === branch);
 }
 
 export interface BranchFacts {
+  tracked: boolean;
   upstream: string | null;
   upstreamRepository: { owner: string; repo: string } | null;
   isDefault: boolean;
@@ -55,16 +49,14 @@ export async function branchFacts(
   branch: string | null,
   signal: AbortSignal,
 ): Promise<BranchFacts | undefined> {
-  if (branch === null) return { upstream: null, upstreamRepository: null, isDefault: false };
+  if (branch === null) {
+    return { tracked: false, upstream: null, upstreamRepository: null, isDefault: false };
+  }
   if (!isBranchName(branch)) return undefined;
-  const merge = await runGit(
-    folder,
-    ["config", "--get", `branch.${branch}.merge`],
-    gitReadMs,
-    signal,
-  );
-  if (merge === undefined || merge.exitCode > 1) return undefined;
-  const named = upstreamRef.exec(merge.stdout.trim())?.[1];
+  const merge = await configValue(folder, `branch.${branch}.merge`, signal);
+  if (merge === undefined) return undefined;
+  const tracked = merge !== null && merge !== "";
+  const named = upstreamRef.exec(merge ?? "")?.[1];
   const upstream = named !== undefined && isBranchName(named) ? named : null;
   const remote = await configValue(folder, `branch.${branch}.remote`, signal);
   if (remote === undefined) return undefined;
@@ -83,5 +75,5 @@ export async function branchFacts(
   );
   if (heads?.exitCode !== 0) return undefined;
   const isDefault = heads.stdout.split("\n").some((line) => defaultRef.exec(line)?.[1] === branch);
-  return { upstream, upstreamRepository, isDefault };
+  return { tracked, upstream, upstreamRepository, isDefault };
 }

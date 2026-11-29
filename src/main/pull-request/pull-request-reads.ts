@@ -347,7 +347,7 @@ export function createPullRequests({
         const facts = await branchFacts(folder, branch, signal);
         if (facts === undefined) return { failure: "failed" as const };
         if (facts.isDefault) return { failure: "target" as const };
-        const pushed = await isPushed(folder, branch, signal);
+        const pushed = await isPushed(folder, branch, facts, signal);
         if (pushed === undefined) return { failure: "failed" as const };
         if (!pushed) return { failure: "not-pushed" as const };
         const result = await askGh(viewArguments(), folder, viewMs, signal);
