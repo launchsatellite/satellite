@@ -22,6 +22,8 @@ function file(change: Partial<ChangedFile> = {}): ChangedFile {
 function listOf(changes: ChangesList["changes"]): ChangesList {
   return {
     branch: "alpha",
+    head: null,
+    readAt: 0,
     base: "main",
     ahead: 0,
     behind: 0,
