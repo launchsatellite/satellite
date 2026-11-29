@@ -235,7 +235,7 @@ export function ReadyView({ entry, workspace, onLink }: ReadyViewProps) {
     if (answer.kind === "absent") {
       return (
         <Sentence testId="pull-request-sentence" text={absentSentence(answer.reason)}>
-          {answer.reason !== "target" && (
+          {answer.offer && (
             <Button
               variant="secondary"
               size="small"

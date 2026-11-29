@@ -326,7 +326,11 @@ export const pullRequestAnswer = z.discriminatedUnion("kind", [
     detail: pullRequestDetail.nullable(),
     branch: z.string().min(1).max(255).nullable(),
   }),
-  z.strictObject({ kind: z.literal("absent"), reason: z.enum(["none", "not-pushed", "target"]) }),
+  z.strictObject({
+    kind: z.literal("absent"),
+    reason: z.enum(["none", "not-pushed", "target"]),
+    offer: z.boolean(),
+  }),
   z.strictObject({ kind: z.literal("unavailable"), reason: pullRequestTrouble }),
 ]);
 export type CheckResult = z.output<typeof checkResult>;

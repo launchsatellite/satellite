@@ -118,7 +118,7 @@ function spies() {
       Promise.resolve({ kind: "found", paths: [] }),
     ),
     "pullRequest.read": vi.fn<BridgeHandler<"pullRequest.read">>(() =>
-      Promise.resolve({ kind: "absent", reason: "none" }),
+      Promise.resolve({ kind: "absent", reason: "none", offer: true }),
     ),
     "pullRequest.log": vi.fn<BridgeHandler<"pullRequest.log">>(() =>
       Promise.resolve({ kind: "empty" }),

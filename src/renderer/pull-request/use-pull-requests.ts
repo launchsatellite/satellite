@@ -49,16 +49,26 @@ function keeps(answer: PullRequestAnswer): boolean {
   return answer.kind === "unavailable" && keepsLast.has(answer.reason);
 }
 
-function settled(
-  previous: PullRequestEntry | undefined,
+function withThreads(
+  before: PullRequestFound | null,
   answer: PullRequestAnswer,
+): PullRequestAnswer {
+  if (answer.kind !== "found" || answer.detail !== null || before === null) return answer;
+  const same = before.url === answer.url && before.branch === answer.branch;
+  return same ? { ...answer, detail: before.detail } : answer;
+}
+
+export function settled(
+  previous: PullRequestEntry | undefined,
+  read: PullRequestAnswer,
 ): PullRequestEntry {
+  const answer = withThreads(foundOf(previous), read);
   const found = answer.kind === "found";
   const last = found ? answer : keeps(answer) ? (previous?.last ?? null) : null;
   const next = {
     answer,
     last,
-    branch: answer.kind === "found" ? answer.branch : (previous?.branch ?? null),
+    branch: found ? answer.branch : (previous?.branch ?? null),
   };
   return previous !== undefined && JSON.stringify(previous) === JSON.stringify(next)
     ? previous

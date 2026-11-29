@@ -16,6 +16,7 @@ import { isInsidePath } from "../platform/paths.ts";
 import { AbandonedRun, runTool, ToolStopped, type ToolRun } from "../platform/tools.ts";
 import type { ProjectStore } from "../projects/project-list.ts";
 import { sessionFolder } from "../sessions/session-folder.ts";
+import { defaultStart } from "../workspaces/create-steps.ts";
 import {
   logArguments,
   threadsArguments,
@@ -67,7 +68,8 @@ interface Running {
   answer: Promise<PullRequestAnswer>;
 }
 
-type Failure = PullRequestTrouble | "none" | "not-pushed" | "target";
+type Absence = Extract<PullRequestAnswer, { kind: "absent" }>;
+type Failure = PullRequestTrouble | Absence["reason"];
 
 const viewMs = 20_000;
 const threadsMs = 20_000;
@@ -101,6 +103,30 @@ function keyOf({ projectId, workspace }: WorkspaceRef): string {
 
 function unavailable(reason: PullRequestTrouble): PullRequestAnswer {
   return { kind: "unavailable", reason };
+}
+
+function absent(reason: Absence["reason"]): Absence {
+  return { kind: "absent", reason, offer: reason !== "target" };
+}
+
+async function settledAbsence(
+  found: Absence,
+  root: string,
+  workspace: WorkspaceRef,
+  branch: string | null,
+  signal: AbortSignal,
+): Promise<Absence> {
+  if (found.reason === "target") return found;
+  const start = await defaultStart(root, undefined, signal);
+  const local = start?.remote === null && start.remotes === 0;
+  const target = local
+    ? await currentBranch(root, signal)
+    : start !== undefined && start.remote !== null
+      ? start.branch
+      : null;
+  if (typeof target === "string" && target === branch) return absent("target");
+  const known = local || typeof target === "string";
+  return { ...found, offer: known || workspace.workspace !== "main" };
 }
 
 function troubleOf(failure: Failure): PullRequestTrouble {
@@ -321,12 +347,12 @@ export function createPullRequests({
         const current = await currentBranch(folder, signal);
         if (current === undefined) return { failure: "failed" as const };
         branch = current;
-        const pushed = await isPushed(folder, branch, signal);
-        if (pushed === undefined) return { failure: "failed" as const };
-        if (!pushed) return { failure: "not-pushed" as const };
         const facts = await branchFacts(folder, branch, signal);
         if (facts === undefined) return { failure: "failed" as const };
         if (facts.isDefault) return { failure: "target" as const };
+        const pushed = await isPushed(folder, branch, signal);
+        if (pushed === undefined) return { failure: "failed" as const };
+        if (!pushed) return { failure: "not-pushed" as const };
         const result = await runGh(viewArguments(), folder, viewMs, signal);
         if ("failure" in result) return result;
         return { run: result.run, branch, facts };
@@ -340,20 +366,20 @@ export function createPullRequests({
         viewed.failure === "not-pushed" ||
         viewed.failure === "target"
       ) {
-        return nothing({ kind: "absent", reason: viewed.failure });
+        return nothing(absent(viewed.failure));
       }
       return nothing(unavailable(viewed.failure));
     }
     let parsed = parseView(viewed.run.stdout);
     if (parsed === null) return nothing(unavailable("failed"));
     if (parsed.found.base !== null && parsed.found.base === viewed.branch) {
-      return nothing({ kind: "absent", reason: "target" });
+      return nothing(absent("target"));
     }
     if (
       !belongsTo(parsed.found, parsed.place, viewed.branch, viewed.facts) ||
       parsed.found.head === null
     ) {
-      return nothing({ kind: "absent", reason: "none" });
+      return nothing(absent("none"));
     }
     const head = parsed.found.head;
     let conversation: Conversation | null = null;
@@ -369,7 +395,7 @@ export function createPullRequests({
           trusted.find((candidate) => candidate.here) ??
           trusted.find((candidate) => candidate.open) ??
           trusted[0];
-        if (better === undefined) return nothing({ kind: "absent", reason: "none" });
+        if (better === undefined) return nothing(absent("none"));
         const again = await readNumber(better.number, folder, signal, detail);
         if (again === null) return nothing(unavailable("failed"));
         if ("failure" in again) return nothing(unavailable(again.failure));
@@ -378,7 +404,7 @@ export function createPullRequests({
           !sameRepository(again.place, parsed.place) ||
           !belongsTo(again.found, again.place, viewed.branch, viewed.facts)
         ) {
-          return nothing({ kind: "absent", reason: "none" });
+          return nothing(absent("none"));
         }
         parsed = again;
         conversation = null;
@@ -442,8 +468,19 @@ export function createPullRequests({
         memory.get(key)?.verified ?? null,
       );
       controller.signal.throwIfAborted();
-      remember(key, { folder, workspace }, result);
-      return result.answer;
+      const answer =
+        result.answer.kind === "absent"
+          ? await settledAbsence(
+              result.answer,
+              (await store.project(workspace.projectId)).path,
+              workspace,
+              result.branch,
+              controller.signal,
+            )
+          : result.answer;
+      controller.signal.throwIfAborted();
+      remember(key, { folder, workspace }, { ...result, answer });
+      return answer;
     })().finally(() => {
       active.delete(read);
       if (running.get(key)?.answer === answer) running.delete(key);
