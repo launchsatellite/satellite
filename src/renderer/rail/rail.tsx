@@ -84,6 +84,8 @@ export function Rail({
 }: RailProps) {
   const area = useRef<HTMLDivElement>(null);
   const reading = useRef<Reading | null>(null);
+  const waiting = useRef(false);
+  const content = useRef<HTMLDivElement>(null);
   const settledAt = useRef<string | null>(null);
   const inside = useRef<string | null>(null);
   const done = useRef(panels.asked);
@@ -95,8 +97,23 @@ export function Rail({
   useLayoutEffect(() => {
     const element = area.current;
     if (element === null || place === null || !open) return;
-    element.scrollTop = scrollOf(place);
-    reading.current = readingIn(element, place);
+    const wanted = scrollOf(place);
+    const restore = () => {
+      element.scrollTop = wanted;
+      waiting.current = element.scrollTop < Math.floor(wanted);
+      reading.current = readingIn(element, place);
+    };
+    restore();
+    if (!waiting.current || content.current === null) return;
+    const observer = new ResizeObserver(() => {
+      if (waiting.current) restore();
+      else observer.disconnect();
+    });
+    observer.observe(content.current);
+    return () => {
+      waiting.current = false;
+      observer.disconnect();
+    };
   }, [place, open, scrollOf]);
 
   useLayoutEffect(() => {
@@ -117,6 +134,7 @@ export function Rail({
     if (element === null || asked === null || asked === done.current) return;
     if (!open || asked.place !== place) return;
     done.current = asked;
+    waiting.current = false;
     const section = sectionsIn(element).find((each) => each.dataset["panel"] === asked.id);
     if (section === undefined) return;
     element.scrollTop = section.offsetTop;
@@ -140,6 +158,9 @@ export function Rail({
     if (target !== undefined) document.getElementById(target)?.focus();
   });
 
+  const stopWaiting = () => {
+    waiting.current = false;
+  };
   const enter = (event: FocusEvent<HTMLElement>) => {
     const part = event.target.closest<HTMLElement>("[data-panel]")?.dataset["panel"];
     inside.current = part ?? (event.target.id === holderId ? holderId : null);
@@ -193,24 +214,35 @@ export function Rail({
         hidden={folded || place === null}
         data-testid="rail-page"
         data-settled={panels.settled}
+        onWheel={stopWaiting}
+        onPointerDown={stopWaiting}
+        onKeyDown={stopWaiting}
         onScroll={(event) => {
           const element = event.currentTarget;
-          if (place === null || !open || element.clientHeight === 0) return;
+          if (place === null || !open || waiting.current || element.clientHeight === 0) return;
           keepScroll(place, element.scrollTop);
           reading.current = readingIn(element, place);
         }}
-        className="relative min-h-0 flex-1 scroll-pt-9 overflow-y-auto [scrollbar-gutter:stable]"
+        className="relative min-h-0 flex-1 scroll-pt-[37px] overflow-y-auto [scrollbar-gutter:stable]"
       >
-        {views.map((view) => (
-          <Panel
-            key={view.id}
-            view={view}
-            open={panels.isOpen(view.id)}
-            onToggle={() => {
-              panels.toggle(view.id);
-            }}
-          />
-        ))}
+        <div ref={content}>
+          {views.map((view) => (
+            <Panel
+              key={view.id}
+              view={view}
+              open={panels.isOpen(view.id)}
+              onToggle={() => {
+                const element = area.current;
+                const section =
+                  element && sectionsIn(element).find((each) => each.dataset["panel"] === view.id);
+                if (element && section && panels.isOpen(view.id)) {
+                  element.scrollTop = Math.min(element.scrollTop, section.offsetTop);
+                }
+                panels.toggle(view.id);
+              }}
+            />
+          ))}
+        </div>
       </div>
     </div>
   );
