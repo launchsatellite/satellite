@@ -11,6 +11,7 @@ import {
 import { invoke } from "../bridge/bridge-client.ts";
 import { createSchedule } from "../ui/refresh-schedule.ts";
 import { unavailableSentence } from "./change-words.ts";
+import { commitsAfter, type KeptCommits } from "./kept-commits.ts";
 
 interface Header {
   workspace: string;
@@ -22,6 +23,7 @@ interface Header {
 interface ListedPlace {
   list: ChangesList | undefined;
   error: string | null;
+  commits: KeptCommits | undefined;
 }
 
 const keptLists = bridgeLimits.workspacesPerProject + bridgeLimits.outsideWorktreesPerProject + 1;
@@ -35,7 +37,7 @@ export function isVisible(): boolean {
 function answered(
   current: ListedPlace | undefined,
   result: BridgeResult<ChangesList>,
-): ListedPlace {
+): Omit<ListedPlace, "commits"> {
   const shown = current?.list;
   if (!result.ok) return { list: shown, error: result.error.message };
   const { changes } = result.value;
@@ -55,8 +57,11 @@ function withAnswer(
   result: BridgeResult<ChangesList>,
 ): ReadonlyMap<string, ListedPlace> {
   const current = lists.get(place);
-  const next = answered(current, result);
-  if (current?.error === next.error && JSON.stringify(current.list) === JSON.stringify(next.list)) {
+  const next = { ...answered(current, result), commits: commitsAfter(current?.commits, result) };
+  if (
+    current?.error === next.error &&
+    JSON.stringify([current.list, current.commits]) === JSON.stringify([next.list, next.commits])
+  ) {
     return lists;
   }
   const kept = new Map(lists);
@@ -79,6 +84,7 @@ function sameHeader(current: Header | null, next: Header): boolean {
 export interface ListedChanges {
   list: ChangesList | undefined;
   error: string | null;
+  commits: KeptCommits | undefined;
   fresh: boolean;
   answeredVisit: number | null;
   onAnswer: (listen: () => void) => () => void;
@@ -237,6 +243,7 @@ export function useChanges(
   return {
     list: listed?.list,
     error: listed?.error ?? null,
+    commits: listed?.commits,
     fresh: readPlace !== null && freshPlace === readPlace,
     answeredVisit,
     onAnswer,

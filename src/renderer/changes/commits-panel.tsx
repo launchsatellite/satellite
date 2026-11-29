@@ -1,5 +1,6 @@
 import type { ChangesList } from "../../shared/bridge-contract.ts";
 import { VisibleName } from "../ui/visible-name.tsx";
+import type { KeptCommits } from "./kept-commits.ts";
 
 type CommitList = NonNullable<ChangesList["commits"]>;
 
@@ -7,14 +8,10 @@ export function commitCount({ entries, more }: CommitList): string {
   return `${String(entries.length)}${more ? "+" : ""}`;
 }
 
-export function CommitsSummary({
-  commits,
-  base,
-}: {
-  commits: CommitList | null;
-  base: string | null;
-}) {
-  if (commits === null) return <>Couldn&apos;t read them</>;
+export function CommitsSummary({ kept }: { kept: KeptCommits | undefined }) {
+  if (kept === undefined || kept.list === null) return <>Couldn&apos;t read them</>;
+  const { list: commits, base, stale } = kept;
+  if (stale) return <>From the last good read</>;
   if (commits.recent || base === null) return <>Most recent</>;
   return (
     <span dir="ltr" className="truncate [unicode-bidi:isolate]">
@@ -23,16 +20,23 @@ export function CommitsSummary({
   );
 }
 
-export function CommitsPanel({ commits }: { commits: CommitList | null }) {
-  if (commits === null) {
+export function CommitsPanel({ kept }: { kept: KeptCommits | undefined }) {
+  if (kept === undefined || kept.list === null) {
     return (
       <p data-testid="commits-unavailable" className="px-3 py-1 text-[12px] text-fg2">
         Satellite couldn&apos;t read the commits. It tries again shortly.
       </p>
     );
   }
+  const { list: commits, stale } = kept;
   return (
     <>
+      {stale && (
+        <p data-testid="commits-stale" className="px-3 py-1 text-[12px] text-fg2">
+          Satellite couldn&apos;t read the commits, so these are from the last good read. It tries
+          again shortly.
+        </p>
+      )}
       <ul data-testid="commits" aria-label="Commits" className="flex flex-col">
         {commits.entries.map(({ oid, subject }, index) => (
           <li
