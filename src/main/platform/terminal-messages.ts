@@ -6,8 +6,8 @@ const text = z.string().max(1024 * 1024);
 const launch = z.uuid();
 const cols = z.int().min(bridgeLimits.cols.min).max(bridgeLimits.cols.max);
 const rows = z.int().min(bridgeLimits.rows.min).max(bridgeLimits.rows.max);
-const time = z.int().min(0);
-const pid = z
+export const time = z.int().min(0);
+export const processId = z
   .int()
   .min(0)
   .max(2 ** 32 - 1);
@@ -47,8 +47,8 @@ export const terminalRequest = z.discriminatedUnion("kind", [
 
 export const terminalNews = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("ready") }),
-  z.strictObject({ kind: z.literal("started"), launch, pid, before: time, after: time }),
-  z.strictObject({ kind: z.literal("pid"), launch, pid: pid.min(1), after: time }),
+  z.strictObject({ kind: z.literal("started"), launch, pid: processId, before: time, after: time }),
+  z.strictObject({ kind: z.literal("pid"), launch, pid: processId.min(1), after: time }),
   z.strictObject({
     kind: z.literal("data"),
     launch,

@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { workspaceKey, type WorkspaceRef } from "../../shared/bridge-contract.ts";
 import { isGone, steadyMs, type Hold } from "../platform/session-process.ts";
+import { processId, time } from "../platform/terminal-messages.ts";
 import { createJsonWriter, readJsonFile } from "../state/json-file.ts";
 
 export interface LastSessions {
@@ -30,11 +31,6 @@ const entrySchema = z.strictObject({
   workspace: workspaceKey,
   sessionId: z.uuid(),
 });
-const processId = z
-  .int()
-  .min(0)
-  .max(2 ** 32 - 1);
-const time = z.int().min(0);
 const holdSchema = z.strictObject({
   launch: z.uuid(),
   sessionId: z.uuid(),
