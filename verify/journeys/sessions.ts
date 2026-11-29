@@ -391,10 +391,16 @@ async function restart(
   const count = (await claudePids(session)).length;
   const shown = await noticesShown(session);
   let left: string[] = [];
-  await session.relaunch(async () => {
+  let exited = "";
+  await session.relaunch(async (exit) => {
+    exited = exit;
     left = await settingsLeft(session.home);
   });
-  assert.deepEqual(left, [], `settings files outlived the app, ${left.join(", ")}`);
+  assert.deepEqual(
+    left,
+    [],
+    `settings files outlived the app, which exited ${exited}, ${left.join(", ")}`,
+  );
   const pid = await nextPid(session, count + 1);
   const args = await argsOf(session, pid);
   assert.equal(args[args.indexOf("--resume") + 1], sessionId, "resume named another session");

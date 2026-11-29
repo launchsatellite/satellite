@@ -46,7 +46,7 @@ export interface AppSession {
   standInEvents(): Promise<StandInEvent[]>;
   consoleErrors: string[];
   screenshot(name: string): Promise<string>;
-  relaunch(whileClosed?: () => Promise<void>): Promise<void>;
+  relaunch(whileClosed?: (exit: string) => Promise<void>): Promise<void>;
   quit(): Promise<void>;
   close(): Promise<CloseResult>;
 }
@@ -660,12 +660,14 @@ export async function launchApp(options: LaunchOptions): Promise<AppSession> {
   }
   let closing: Promise<CloseResult> | undefined;
   let relaunching: Promise<void> | undefined;
-  const relaunchOnce = async (whileClosed?: () => Promise<void>): Promise<void> => {
-    await stopApp(running);
+  const relaunchOnce = async (whileClosed?: (exit: string) => Promise<void>): Promise<void> => {
+    const { child } = running;
+    const how = (await stopApp(running)) ? "by itself" : "only when stopped";
+    const exit = `${how}, code ${String(child?.exitCode)}, signal ${String(child?.signalCode)}`;
     running.child = undefined;
     running.browser = undefined;
     running.page = undefined;
-    await whileClosed?.();
+    await whileClosed?.(exit);
     if (closing !== undefined) throw new Error("the app was closed during the restart");
     page = await startApp(options, paths, running, consoleErrors);
   };

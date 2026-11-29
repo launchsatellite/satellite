@@ -295,8 +295,16 @@ async function opensBesideASession(session: AppSession): Promise<void> {
   await editorShows(session, "greet", "after opening src/app.ts");
 
   await openPanel(session, "files", "with a file in front");
-  const hostile = (await rows(page)).find((row) => row.path.includes("report"));
-  assert.ok(hostile !== undefined, "the hostile name was not listed");
+  let hostile: Row | undefined;
+  await waitUntil(
+    async () => {
+      hostile = (await rows(page)).find((row) => row.path.includes("report"));
+      return hostile !== undefined;
+    },
+    followMs,
+    "the hostile name was not listed",
+  );
+  assert.ok(hostile !== undefined);
   await rowLocator(page, hostile.path).click();
   await editorShows(session, "direction", "after opening the hostile name");
 }
