@@ -101,6 +101,7 @@ function spies() {
     "changes.list": vi.fn<BridgeHandler<"changes.list">>(() =>
       Promise.resolve({
         branch: "main",
+        settledHead: null,
         base: null,
         ahead: null,
         behind: null,
@@ -127,6 +128,9 @@ function spies() {
       Promise.resolve({ at: 1, rows: [], more: [] }),
     ),
     "processes.stop": vi.fn<BridgeHandler<"processes.stop">>(() => Promise.resolve({})),
+    "workspaces.copy-branch": vi.fn<BridgeHandler<"workspaces.copy-branch">>(() =>
+      Promise.resolve({}),
+    ),
     "links.open": vi.fn<BridgeHandler<"links.open">>(() => Promise.resolve({})),
     "window.frame": vi.fn<BridgeHandler<"window.frame">>(() =>
       Promise.resolve({ frame: "inset", fullScreen: false }),
@@ -213,6 +217,24 @@ describe("createBridgeRouter", () => {
       {},
     ]) {
       const result = await route("links.open", payload, owner);
+      expect(result).toMatchObject({ ok: false, error: { code: "invalid-request" } });
+    }
+    noHandlerRan(handlers);
+  });
+
+  it("copies a branch name only by its workspace, refusing text, names and paths", async () => {
+    const handlers = spies();
+    const route = createBridgeRouter(handlers);
+    const workspace = { projectId: terminalId, workspace: "main" };
+    for (const payload of [
+      {},
+      { text: "rm -rf" },
+      { workspace, text: "rm -rf" },
+      { workspace, branch: "main" },
+      { workspace: { ...workspace, workspace: "../x" } },
+      { workspace: { ...workspace, path: "/Users/<name>/repo" } },
+    ]) {
+      const result = await route("workspaces.copy-branch", payload, owner);
       expect(result).toMatchObject({ ok: false, error: { code: "invalid-request" } });
     }
     noHandlerRan(handlers);

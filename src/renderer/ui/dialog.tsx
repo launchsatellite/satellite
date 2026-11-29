@@ -15,7 +15,7 @@ interface DialogShellProps {
   testId: string;
   onClose: () => void;
   closable: boolean;
-  returnFocusTo?: string;
+  returnFocusTo?: string | readonly string[];
   label?: string;
   labelledBy?: string;
   describedBy?: string;
@@ -32,7 +32,7 @@ interface DialogProps {
   closable: boolean;
   children: ReactNode;
   footer: ReactNode;
-  returnFocusTo?: string;
+  returnFocusTo?: string | readonly string[];
 }
 
 const focusable =
@@ -158,9 +158,11 @@ export function DialogShell({
         opener.focus();
         return;
       }
-      if (returnFocusTo !== undefined) {
-        document.querySelector<HTMLElement>(`[data-testid="${returnFocusTo}"]`)?.focus();
-      }
+      [returnFocusTo ?? []]
+        .flat()
+        .map((id) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`))
+        .find((target) => target !== null)
+        ?.focus();
     };
   });
   useLayoutEffect(() => releaseNow, [releaseNow]);

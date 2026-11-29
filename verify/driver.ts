@@ -40,6 +40,7 @@ export interface AppSession {
   dropFolder(path: string): Promise<void>;
   drag(step: DragStep, testId: string): Promise<void>;
   openedLinks(): Promise<string[]>;
+  copiedNames(): Promise<string[]>;
   mark(name: string): Promise<void>;
   notices(): Promise<RecordedNotice[]>;
   standInEvents(): Promise<StandInEvent[]>;
@@ -67,6 +68,7 @@ interface AppPaths {
   log: string;
   dialog: string;
   links: string;
+  copies: string;
   notices: string;
   missingClaude: string | undefined;
   gitStandIn: boolean;
@@ -223,7 +225,18 @@ function isStripped(key: string): boolean {
 
 function appEnvironment(
   options: LaunchOptions,
-  { home, userHome, gitConfig, log, dialog, links, notices, missingClaude, gitStandIn }: AppPaths,
+  {
+    home,
+    userHome,
+    gitConfig,
+    log,
+    dialog,
+    links,
+    copies,
+    notices,
+    missingClaude,
+    gitStandIn,
+  }: AppPaths,
 ): Record<string, string | undefined> {
   const keepsUserHome = options.realClaude === true;
   const env: Record<string, string | undefined> = Object.fromEntries(
@@ -240,6 +253,7 @@ function appEnvironment(
   env["SATELLITE_VERIFY_LOG"] = log;
   env["SATELLITE_VERIFY_FOLDER_DIALOG"] = dialog;
   env["SATELLITE_VERIFY_LINKS"] = links;
+  env["SATELLITE_VERIFY_COPIES"] = copies;
   env["SATELLITE_VERIFY_NOTICES"] = notices;
   env["SATELLITE_GH"] = standIn("gh");
   if (gitStandIn) env["SATELLITE_GIT"] = standIn("git");
@@ -592,6 +606,7 @@ export async function launchApp(options: LaunchOptions): Promise<AppSession> {
   const log = join(temp, "stand-ins.jsonl");
   const dialog = join(temp, "folder-dialog.txt");
   const links = join(temp, "links.txt");
+  const copies = join(temp, "copies.jsonl");
   const notices = join(temp, "notices.jsonl");
   const missingClaude = "missing" in scenario.claude ? join(temp, "missing-claude") : undefined;
   const gitConfig = recipeGitEnv(temp).GIT_CONFIG_GLOBAL;
@@ -604,6 +619,7 @@ export async function launchApp(options: LaunchOptions): Promise<AppSession> {
     log,
     dialog,
     links,
+    copies,
     notices,
     missingClaude,
     gitStandIn,
@@ -689,6 +705,10 @@ export async function launchApp(options: LaunchOptions): Promise<AppSession> {
     async openedLinks() {
       const text = await readFile(links, "utf8").catch(() => "");
       return writtenLines(text);
+    },
+    async copiedNames() {
+      const text = await readFile(copies, "utf8").catch(() => "");
+      return writtenLines(text).map((line) => z.string().parse(JSON.parse(line)));
     },
     async notices() {
       const text = await readFile(notices, "utf8").catch((error: unknown) => {

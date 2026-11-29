@@ -319,6 +319,8 @@ function parseStep(raw: string): Step {
       return step(({ session }) => session.standInEvents());
     case "links":
       return step(({ session }) => session.openedLinks());
+    case "copies":
+      return step(({ session }) => session.copiedNames());
     case "notices":
       return step(({ session }) => session.notices());
     case "restart":

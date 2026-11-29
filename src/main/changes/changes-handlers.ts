@@ -13,7 +13,13 @@ import type { ProjectStore } from "../projects/project-list.ts";
 import { sessionFolder } from "../sessions/session-folder.ts";
 import { countUnpushed, hasRemote, readTracking } from "../workspaces/branch-tracking.ts";
 import { currentBranch, headOid, mergeBase, resolveBase } from "./change-base.ts";
-import { readChangeList, type ChangeRecord } from "./change-list.ts";
+import {
+  isClean,
+  readChangeList,
+  settledHead,
+  settleSignal,
+  type ChangeRecord,
+} from "./change-list.ts";
 import { readCommits } from "./commit-list.ts";
 import { conflictCheck, knownConflict, type ConflictCheck } from "./conflict-check.ts";
 import { asGitStores, readBlobSide, readWorktreeSide, type SideRead } from "./file-sides.ts";
@@ -272,11 +278,12 @@ export function createChanges({ home, store }: { home: string; store: ProjectSto
     signal.throwIfAborted();
     const project = await store.project(ref.projectId);
     signal.throwIfAborted();
+    const head = await headOid(folder, signal);
+    signal.throwIfAborted();
     const remotes = runGit(project.path, ["remote"], gitReadMs, undefined, {
       gitVariables: storedObjects,
     });
-    const [head, branch, lookup] = await Promise.all([
-      headOid(folder, signal),
+    const [branch, lookup] = await Promise.all([
       currentBranch(folder, signal),
       resolveBase(project.path, folder, signal, remotes),
     ]);
@@ -284,6 +291,7 @@ export function createChanges({ home, store }: { home: string; store: ProjectSto
     const base = lookup.kind === "base" ? lookup.base : null;
     const header: Header = {
       branch: shortName(branch),
+      settledHead: null,
       base: shortName(base?.name),
       ...(await tracking(project.path, branch ?? null, remotes, signal)),
       conflict: null,
@@ -315,8 +323,14 @@ export function createChanges({ home, store }: { home: string; store: ProjectSto
         ? { folder, head, base: base.oid }
         : undefined;
     signal.throwIfAborted();
+    const named = view === "branch" && typeof branch === "string";
+    const clean = named && (await isClean(folder, settleSignal(signal)));
+    signal.throwIfAborted();
     const list = await readChangeList(folder, compareWith, signal);
     if (list.kind === "unavailable") return unavailable(list.reason);
+    if (named && clean) {
+      header.settledHead = await settledHead(folder, head, branch, signal);
+    }
     return {
       trial,
       answer: {

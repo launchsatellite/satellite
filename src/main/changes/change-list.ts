@@ -1,6 +1,6 @@
 import { changeLetter, changesLimits, type ChangeLetter } from "../../shared/bridge-contract.ts";
 import { byFolder } from "../../shared/folder-order.ts";
-import { storedObjects, readGit, type GitStop } from "../workspaces/git-command.ts";
+import { gitReadMs, storedObjects, readGit, type GitStop } from "../workspaces/git-command.ts";
 import type { ToolRun } from "../platform/tools.ts";
 import { ownWorktreeEntries } from "../workspaces/own-worktrees.ts";
 import { listWorktrees } from "../workspaces/worktree-list.ts";
@@ -92,6 +92,14 @@ const diffWithoutIndexWrite = [
   "--ignore-submodules=dirty",
 ];
 const untrackedArgs = ["ls-files", "--others", "--exclude-standard", "-z"];
+const settledArgs = [
+  "status",
+  "--porcelain=v1",
+  "-z",
+  "--untracked-files=all",
+  "--ignore-submodules=dirty",
+  "--no-renames",
+];
 const unmergedArgs = ["ls-files", "--unmerged", "-z"];
 let lateLists = 0;
 const letters = new Set<string>(changeLetter.options);
@@ -411,6 +419,10 @@ export function parseUnmerged(stdout: string): string[] | undefined {
   return [...paths];
 }
 
+export function settleSignal(signal: AbortSignal): AbortSignal {
+  return AbortSignal.any([signal, AbortSignal.timeout(gitReadMs / 2)]);
+}
+
 async function withoutWorktrees(
   folder: string,
   fields: string[],
@@ -420,6 +432,40 @@ async function withoutWorktrees(
   const listed = await listWorktrees(folder, signal);
   const own = await ownWorktreeEntries(folder, fields, listed, signal);
   return fields.filter((field) => !own.has(field));
+}
+
+export async function isClean(folder: string, signal: AbortSignal): Promise<boolean> {
+  try {
+    const status = stdoutOf(await gitOutput(folder, settledArgs, signal));
+    const entries = status === undefined ? undefined : nulFields(status);
+    if (entries?.every((entry) => entry.startsWith("?? ")) !== true) return false;
+    const untracked = entries.map((entry) => entry.slice(3));
+    return (await withoutWorktrees(folder, untracked, signal)).length === 0;
+  } catch {
+    return false;
+  }
+}
+
+export async function settledHead(
+  folder: string,
+  head: string,
+  branch: string,
+  signal: AbortSignal,
+): Promise<string | null> {
+  const bounded = settleSignal(signal);
+  if (!(await isClean(folder, bounded))) return null;
+  try {
+    const end = await readGit(
+      folder,
+      ["rev-parse", "HEAD^{commit}", "--symbolic-full-name", "HEAD"],
+      gitReadMs,
+      bounded,
+      { gitVariables: storedObjects },
+    );
+    return stdoutOf(end) === `${head}\nrefs/heads/${branch}\n` ? head : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function readChangeList(

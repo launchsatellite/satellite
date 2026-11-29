@@ -11,15 +11,17 @@ import {
   type WorkspaceRef,
   type WorkspaceView,
 } from "../../shared/bridge-contract.ts";
-import { subscribe } from "../bridge/bridge-client.ts";
-import { branchIsCalm, hasChanges } from "../changes/change-totals.ts";
+import { invoke, subscribe } from "../bridge/bridge-client.ts";
+import { branchIsCalm, changeTotals, hasChanges } from "../changes/change-totals.ts";
 import { ChangesSummary, changeCount } from "../changes/changes-summary.tsx";
 import { ChangesView } from "../changes/changes-view.tsx";
 import { CommitsPanel, CommitsSummary, commitCount } from "../changes/commits-panel.tsx";
 import { DiffPane } from "../changes/diff-pane.tsx";
 import { sideOnly } from "../changes/file-diff.tsx";
+import { isWhole } from "../changes/change-words.ts";
+import { isUnopened } from "../changes/opened-files.ts";
 import { conflictRequest } from "../changes/prompt-requests.ts";
-import { filesOf, useChanges, workspacePlace } from "../changes/use-changes.ts";
+import { changesPlace, filesOf, useChanges, workspacePlace } from "../changes/use-changes.ts";
 import { useOpenDiffs } from "../changes/use-open-diffs.ts";
 import { useReview, useVisit } from "../changes/use-review.ts";
 import { FilesView } from "../files/files-view.tsx";
@@ -66,6 +68,7 @@ import { useProjects, workspaceLabel } from "../projects/use-projects.ts";
 import { holderOf, workspaceGroups } from "../projects/workspace-groups.ts";
 import { uncommittedWords } from "../projects/worktree-words.ts";
 import { WorktreesPanel, WorktreesSummary } from "../projects/worktrees-panel.tsx";
+import { nextStep, pullRequestFacts, type NextStepKind } from "../projects/next-step.ts";
 import { RemoveProjectDialog } from "../projects/remove-project-dialog.tsx";
 import { runningHere } from "../projects/running-here.ts";
 import { WorkspaceHeader } from "../projects/workspace-header.tsx";
@@ -258,7 +261,11 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     processes: number;
   } | null>(null);
   const [added, setAdded] = useState<string>();
-  const [asking, setAsking] = useState<{ address: string; description: string } | null>(null);
+  const [asking, setAsking] = useState<{
+    address: string;
+    description: string;
+    returnFocusTo?: readonly string[];
+  } | null>(null);
   const askTerminalLink = useCallback((address: string) => {
     setAsking({ address, description: terminalLinkSentence });
   }, []);
@@ -756,6 +763,49 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     onSee: seeDiff,
     onOpen: openDiff,
   });
+  const mainIsBase = mainHere && branchChanges.error === null && branchReason === "main-workspace";
+  const barView: ChangesShown = mainIsBase ? "uncommitted" : "branch";
+  const barChanges = changesIn[barView];
+  const barReads = !mainIsBase || uncommittedRead;
+  const barTotals = barReads && barChanges.error === null ? changeTotals(barChanges.list) : null;
+  const barLines = barTotals !== null && barTotals.added + barTotals.removed > 0 ? barTotals : null;
+  const barPlace = changesHere === null ? null : changesPlace(changesHere, barView);
+  const barFiles = barPlace !== null && barChanges.fresh ? filesOf(barChanges.list) : null;
+  const unopenedFiles =
+    barPlace === null || barFiles === null
+      ? null
+      : barFiles.filter((file) =>
+          isUnopened(
+            opened,
+            barPlace,
+            file,
+            review.seenInFront && diff?.view === barView && diff.path === file.path,
+          ),
+        );
+  const toReview = unopenedFiles?.find(({ stamped }) => stamped);
+  const listHere = branchChanges.fresh ? branchChanges.list : undefined;
+  const branchHere = selectedWorkspace?.branch ?? null;
+  const sameBranch = listHere === undefined || listHere.branch === branchHere;
+  const step =
+    changesHere === null || selectedWorkspace === undefined
+      ? null
+      : nextStep({
+          ...pullRequestFacts(shownEntry, branchHere),
+          agreed: sameBranch,
+          sessions: tabsHere,
+          nestedAlone:
+            holderHere !== undefined && tabsHere.every(({ status }) => status === "stopped"),
+          archivable: archivableWorkspace !== undefined,
+          holds:
+            selectedProject?.workspaces.some(({ inside }) => inside === selectedWorkspace.key) ===
+            true,
+          unopened: unopenedFiles === null ? null : toReview !== undefined,
+          undrawn:
+            barPlace === null ||
+            barFiles?.some((file) => isUnopened(opened, barPlace, file, false)) === true,
+          whole: listHere !== undefined && isWhole(listHere),
+          settledHead: listHere?.settledHead ?? null,
+        });
   const layoutShown =
     diffShown && !diffNarrow && review.shown !== null && sideOnly(review.shown.letter) === null;
   const centreFiles: CentreFiles = {
@@ -1533,6 +1583,27 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
       }),
     [],
   );
+  const takeStep = (taken: NextStepKind) => {
+    if (taken === "archive") registry.get("workspace.archive")?.run();
+    else if (taken === "review") {
+      if (toReview !== undefined) openDiff(barView, toReview.path);
+    } else if (taken === "merge") {
+      if (shownPullRequestUrl !== null) {
+        setAsking({
+          address: shownPullRequestUrl,
+          description: linkSentence,
+          returnFocusTo: ["workspace-menu", "remove-project"],
+        });
+      }
+    } else showPanel("ready", changesHere);
+  };
+  const copyBranch = () => {
+    if (sessionHere === undefined) return;
+    void invoke("workspaces.copy-branch", { workspace: sessionHere }).then((result) => {
+      if (result.ok) notify("Satellite copied the branch name.", "info");
+      else notify(result.error.message, "error");
+    });
+  };
   const setColumn = (side: "sidebar" | "rail", persist: boolean) => (value: number) => {
     update((current) => ({ ...current, columns: { ...current.columns, [side]: value } }), persist);
   };
@@ -1563,6 +1634,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
       expanded={false}
       controls={sidebarId}
       testId="sidebar-show"
+      className="flex-none"
     />
   );
   const centreAlone = () => {
@@ -1613,9 +1685,19 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
           project={selectedProject}
           workspace={selectedWorkspace}
           base={header?.base ?? null}
+          lines={barLines}
+          step={step}
+          onShowChanges={() => {
+            setChangesView(barView);
+            showPanel("changes", changesHere);
+          }}
+          onStep={takeStep}
+          onCopyBranch={copyBranch}
           ahead={header === undefined ? selectedWorkspace.ahead : header.ahead}
           behind={header === undefined ? selectedWorkspace.behind : header.behind}
-          pullRequest={shownPullRequest}
+          pullRequest={
+            branchHere !== null && shownEntry?.branch === branchHere ? shownPullRequest : null
+          }
           processes={processesHere.length}
           onShowProcesses={() => {
             showPanel("running", changesHere);
@@ -1989,6 +2071,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
             key={asking.address}
             address={asking.address}
             description={asking.description}
+            returnFocusTo={asking.returnFocusTo}
             onClose={closeLink}
             notify={notify}
           />

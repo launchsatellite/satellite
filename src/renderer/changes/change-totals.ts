@@ -1,14 +1,13 @@
 import type { ChangesList } from "../../shared/bridge-contract.ts";
 import { isWhole } from "./change-words.ts";
+import type { LineTotals } from "./line-counts.tsx";
 
 interface Listed {
   list: ChangesList | undefined;
   error: string | null;
 }
 
-export function changeTotals(
-  list: ChangesList | undefined,
-): { added: number; removed: number } | null {
+export function changeTotals(list: ChangesList | undefined): LineTotals | null {
   if (list?.changes.kind !== "files" || !isWhole(list)) return null;
   let added = 0;
   let removed = 0;

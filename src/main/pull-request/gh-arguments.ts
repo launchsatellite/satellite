@@ -8,11 +8,11 @@ export interface PullRequestPlace {
 }
 
 export const viewFields =
-  "number,url,state,isDraft,baseRefName,headRefName,headRefOid,isCrossRepository,mergeable,mergeStateStatus,reviewDecision,reviews,statusCheckRollup,commits";
+  "number,url,state,isDraft,baseRefName,headRefName,headRefOid,isCrossRepository,mergeable,mergeStateStatus,reviewDecision,reviews,statusCheckRollup";
 export const viewProjection =
-  "{number,url,state,isDraft,baseRefName,headRefName,headRefOid,isCrossRepository,mergeable,mergeStateStatus,reviewDecision,reviews:[.reviews[]?|{id,state,commit:.commit.oid,login:.author.login,association:.authorAssociation,at:.submittedAt}],checks:[.statusCheckRollup[]?|{name,workflow:.workflowName,status,conclusion,context,state,url:(.detailsUrl//.targetUrl),startedAt}],commits:[.commits[]?|{oid}]}";
+  "{number,url,state,isDraft,baseRefName,headRefName,headRefOid,isCrossRepository,mergeable,mergeStateStatus,reviewDecision,reviews:[.reviews[]?|{id,state,commit:.commit.oid,login:.author.login,association:.authorAssociation,at:.submittedAt}],checks:[.statusCheckRollup[]?|{name,workflow:.workflowName,status,conclusion,context,state,url:(.detailsUrl//.targetUrl),startedAt}]}";
 export const threadsQuery =
-  "query($owner:String!,$repo:String!,$head:String!,$number:Int!,$detail:Boolean!){viewer{login}repository(owner:$owner,name:$repo){pullRequests(headRefName:$head,first:100,orderBy:{field:CREATED_AT,direction:DESC}){nodes{number state authorAssociation author{login}isCrossRepository}}pullRequest(number:$number){commits(last:100){totalCount nodes{commit{oid}}}reviewThreads(first:100)@include(if:$detail){totalCount nodes{isResolved}}}}}";
+  "query($owner:String!,$repo:String!,$head:String!,$number:Int!,$detail:Boolean!){viewer{login}repository(owner:$owner,name:$repo){pullRequests(headRefName:$head,first:100,orderBy:{field:CREATED_AT,direction:DESC}){nodes{number state authorAssociation author{login}isCrossRepository}}pullRequest(number:$number){reviewThreads(first:100)@include(if:$detail){totalCount nodes{isResolved}}}}}";
 
 const ownerPattern = /^[A-Za-z0-9][A-Za-z0-9_-]{0,38}$/;
 const repoPattern = /^[A-Za-z0-9._-]{1,100}$/;

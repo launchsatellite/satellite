@@ -6,6 +6,7 @@ import type { Notify } from "../ui/toast.tsx";
 interface LinkDialogProps {
   address: string;
   description: string;
+  returnFocusTo?: readonly string[] | undefined;
   onClose: () => void;
   notify: Notify;
 }
@@ -19,13 +20,20 @@ async function openLink(url: string, notify: Notify): Promise<boolean> {
   return result.ok;
 }
 
-export function LinkDialog({ address, description, onClose, notify }: LinkDialogProps) {
+export function LinkDialog({
+  address,
+  description,
+  returnFocusTo,
+  onClose,
+  notify,
+}: LinkDialogProps) {
   const host = URL.parse(address)?.host ?? "";
   return (
     <Dialog
       title="Open this link"
       description={description}
       testId="link-dialog"
+      returnFocusTo={returnFocusTo}
       onClose={onClose}
       closable
       footer={

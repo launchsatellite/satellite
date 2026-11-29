@@ -1,4 +1,4 @@
-import type { BridgeResponse, StartChoice } from "../../shared/bridge-contract.ts";
+import type { BridgeResponse, StartChoice, WorkspaceRef } from "../../shared/bridge-contract.ts";
 import { BridgeFailure, type BridgeHandlers, type BridgeOwner } from "../bridge/registry.ts";
 import {
   projectName,
@@ -10,8 +10,11 @@ import {
   type StoredProject,
   type StoredWorkspace,
 } from "../projects/projects-file.ts";
+import { copyText } from "../platform/clipboard.ts";
 import { answerWithin } from "../projects/repository-check.ts";
+import { recordedFolder, sessionFolder } from "../sessions/session-folder.ts";
 import type { WorkspaceSessions } from "../terminal/terminal-sessions.ts";
+import { branchToCopy } from "./branch-copy.ts";
 import { creationSteps, failureSentence, nameTaken, prepareWorkspace } from "./create-steps.ts";
 import { archiveWorkspace, inspectWorkspace } from "./workspace-archive.ts";
 import { runCreation, type StepReport } from "./workspace-creation.ts";
@@ -32,6 +35,7 @@ interface WorkspaceOptions {
   home: string;
   store: ProjectStore;
   sessions: WorkspaceSessions;
+  inFront: () => boolean;
 }
 export interface Workspaces {
   handlers: Pick<
@@ -41,6 +45,7 @@ export interface Workspaces {
     | "workspaces.cancel"
     | "workspaces.inspect"
     | "workspaces.archive"
+    | "workspaces.copy-branch"
   >;
   stopAll(): Promise<void>;
 }
@@ -48,10 +53,20 @@ export interface Workspaces {
 const creationsAtOnce = 4;
 const readsAtOnce = 4;
 const creationStopMs = 20_000;
+const copyGapMs = 1000;
+const copyWithinMs = 2000;
 
 const detailLimit = 300;
 const canceledSentence = "You stopped making the workspace.";
 const busyReading = "Satellite is busy with other workspaces. Try again in a moment.";
+const copySentences = {
+  gone: "That workspace's folder is gone, so Satellite can't copy its branch name.",
+  archiving: "Satellite is archiving that workspace, so its branch name can't be copied.",
+  behind: "Satellite copies a branch name only while its window is in front.",
+  often: "Satellite copies one branch name at a time. Try again in a moment.",
+  late: "Reading the branch took too long, so Satellite copied nothing. Try again.",
+  replaced: "You asked for another branch name, so Satellite didn't copy this one.",
+};
 const notSavable =
   "Satellite can't save its repo list right now, so it won't make a workspace. Restart Satellite, then try again.";
 
@@ -76,7 +91,12 @@ function clipped(detail: string | null): string | null {
   return `${detail.slice(0, detailLimit - 1)}…`;
 }
 
-export function workspaceHandlers({ home, store, sessions }: WorkspaceOptions): Workspaces {
+export function workspaceHandlers({
+  home,
+  store,
+  sessions,
+  inFront,
+}: WorkspaceOptions): Workspaces {
   const quitting = new AbortController();
   const availableName = async (project: StoredProject) => {
     const name = projectName(project.path);
@@ -88,7 +108,24 @@ export function workspaceHandlers({ home, store, sessions }: WorkspaceOptions): 
   const inspections = new Map<string, Promise<BridgeResponse<"workspaces.inspect">>>();
   const preparations = new Map<string, Promise<BridgeResponse<"workspaces.prepare">>>();
   const archives = new Set<string>();
-  const readsFull = () => inspections.size + preparations.size + archives.size >= readsAtOnce;
+  const copies = new Map<string, Promise<BridgeResponse<"workspaces.copy-branch">>>();
+  let lastCopy = Number.NEGATIVE_INFINITY;
+  let lastWrite = Number.NEGATIVE_INFINITY;
+  let writing = false;
+  const tooSoon = (now: number, last: number) => writing || now - last < copyGapMs;
+  const pagesGone = new WeakMap<BridgeOwner, AbortSignal>();
+  const goneSignal = (owner: BridgeOwner) => {
+    const known = pagesGone.get(owner);
+    if (known !== undefined) return known;
+    const gone = new AbortController();
+    owner.onGone(() => {
+      gone.abort();
+    });
+    pagesGone.set(owner, gone.signal);
+    return gone.signal;
+  };
+  const readsFull = () =>
+    inspections.size + preparations.size + archives.size + copies.size >= readsAtOnce;
   const shared = <T>(pending: Map<string, Promise<T>>, key: string, work: () => Promise<T>) => {
     const running = pending.get(key);
     if (running !== undefined) return running;
@@ -122,6 +159,34 @@ export function workspaceHandlers({ home, store, sessions }: WorkspaceOptions): 
       );
     }
     return result;
+  };
+  const copyBranch = async (workspace: WorkspaceRef, owner: BridgeOwner) => {
+    const started = performance.now();
+    if (!inFront()) throw new BridgeFailure("refused", copySentences.behind);
+    if (tooSoon(started, lastCopy)) throw new BridgeFailure("limit", copySentences.often);
+    lastCopy = started;
+    const signal = AbortSignal.any([quitting.signal, goneSignal(owner)]);
+    const folder = await sessionFolder(home, store, workspace, copySentences);
+    const branch = await branchToCopy(folder, signal);
+    const latest = await recordedFolder(store, workspace, copySentences.archiving);
+    if (latest.path !== folder) throw new BridgeFailure("not-found", copySentences.gone);
+    signal.throwIfAborted();
+    const now = performance.now();
+    if (lastCopy !== started) throw new BridgeFailure("refused", copySentences.replaced);
+    if (now - started > copyWithinMs) throw new BridgeFailure("failed", copySentences.late);
+    if (tooSoon(now, lastWrite)) throw new BridgeFailure("limit", copySentences.often);
+    if (!inFront()) throw new BridgeFailure("refused", copySentences.behind);
+    writing = true;
+    try {
+      await copyText(branch);
+    } catch (error) {
+      console.error("A branch name could not be copied", error);
+      throw new BridgeFailure("failed", "Satellite couldn't copy the branch name. Try again.");
+    } finally {
+      writing = false;
+      lastWrite = performance.now();
+    }
+    return {};
   };
   const create = async (
     project: StoredProject,
@@ -261,6 +326,10 @@ export function workspaceHandlers({ home, store, sessions }: WorkspaceOptions): 
           archives.delete(workspaceId);
         });
       },
+      "workspaces.copy-branch": ({ workspace }, owner) =>
+        shared(copies, `${String(owner.id)}/${workspace.projectId}/${workspace.workspace}`, () =>
+          copyBranch(workspace, owner),
+        ),
     },
   };
 }

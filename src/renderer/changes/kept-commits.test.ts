@@ -7,6 +7,7 @@ const commits = { entries: [{ oid: "abcdef0", subject: "One" }], more: false, re
 function answer(change: Partial<ChangesList>) {
   const value: ChangesList = {
     branch: "topic",
+    settledHead: null,
     base: null,
     ahead: null,
     behind: null,

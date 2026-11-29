@@ -45,7 +45,7 @@ Numbers are identifiers. They are never reused or renumbered, so "spec 004" alwa
 | 005 | [Inbox and notifications](005-inbox-and-notifications/spec.md) | Done |
 | 006 | [Changes](006-changes/spec.md) | Done |
 | 007 | [Files](007-files/spec.md) | Done |
-| 008 | [Pull request](008-pull-request/spec.md) | In progress |
+| 008 | [Pull request](008-pull-request/spec.md) | Done |
 | 009 | [Running processes](009-running-processes/spec.md) | Done |
 | 010 | [First-run guide](010-first-run-guide/spec.md) | Done |
 | 011 | [Title bar](011-title-bar/spec.md) | In progress |

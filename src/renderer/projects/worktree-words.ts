@@ -24,6 +24,25 @@ function aheadWords({ ahead, behind }: WorkspaceView): string | undefined {
   return behind === null ? `${commits} not on a remote` : `${commits} ahead`;
 }
 
+export interface RemoteWords {
+  counts: string;
+  note: string;
+}
+
+export function remoteWords(ahead: number | null, behind: number | null): RemoteWords | null {
+  if (ahead === null) return null;
+  if (behind !== null) {
+    return {
+      counts: `${String(ahead)} ahead of its remote, ${String(behind)} behind`,
+      note: "As of the last fetch",
+    };
+  }
+  return {
+    counts: `${ahead === 1 ? "1 commit" : `${String(ahead)} commits`} not on a remote`,
+    note: "As far as the remote refs here show",
+  };
+}
+
 export function worktreeWords(workspace: WorkspaceView): string {
   return [uncommittedWords(workspace.changed), aheadWords(workspace)]
     .filter((part) => part !== undefined)

@@ -118,6 +118,7 @@ async function runJourney(journey: Journey, target: AppTarget): Promise<Outcome>
     dropFolder: (path) => session.dropFolder(path),
     drag: (step, testId) => session.drag(step, testId),
     openedLinks: () => session.openedLinks(),
+    copiedNames: () => session.copiedNames(),
     mark: (name) => session.mark(name),
     notices: () => session.notices(),
     consoleErrors: session.consoleErrors,

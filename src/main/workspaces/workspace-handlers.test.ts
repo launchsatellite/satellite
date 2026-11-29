@@ -113,6 +113,7 @@ describe("workspaceHandlers", { timeout: 30_000 }, () => {
     );
     const store = fakeStore(projects);
     const { handlers } = workspaceHandlers({
+      inFront: () => true,
       home: join(base, "home"),
       store,
       sessions: noSessions,
@@ -149,6 +150,7 @@ describe("workspaceHandlers", { timeout: 30_000 }, () => {
     await run("git", ["-C", project.path, "branch", "taken"], { env: gitEnvironment() });
     const store = fakeStore([project]);
     const { handlers } = workspaceHandlers({
+      inFront: () => true,
       home: join(base, "home"),
       store,
       sessions: noSessions,
@@ -182,6 +184,7 @@ describe("workspaceHandlers", { timeout: 30_000 }, () => {
     const project = await repository("repo");
     const store = fakeStore([project]);
     const { handlers } = workspaceHandlers({
+      inFront: () => true,
       home: join(base, "home"),
       store,
       sessions: noSessions,
@@ -215,6 +218,7 @@ describe("workspaceHandlers", { timeout: 30_000 }, () => {
   it("refuses a project whose folder is gone", async () => {
     const project = { id: randomUUID(), path: join(base, "gone"), workspaces: [] };
     const { handlers } = workspaceHandlers({
+      inFront: () => true,
       home: join(base, "home"),
       store: fakeStore([project]),
       sessions: noSessions,
@@ -242,6 +246,7 @@ describe("workspaceHandlers", { timeout: 30_000 }, () => {
     mine.workspaces.push(record);
     const store = fakeStore([mine, theirs]);
     const { handlers } = workspaceHandlers({
+      inFront: () => true,
       home: join(base, "home"),
       store,
       sessions: noSessions,
@@ -274,6 +279,7 @@ describe("workspaceHandlers", { timeout: 30_000 }, () => {
       await chmod(hook, 0o755);
       const store = fakeStore([project]);
       const { handlers } = workspaceHandlers({
+        inFront: () => true,
         home: join(base, "home"),
         store,
         sessions: noSessions,
@@ -340,6 +346,7 @@ describe("workspaceHandlers", { timeout: 30_000 }, () => {
       removeWorkspace: () => Promise.reject(new BridgeFailure("failed", "The disk said no.")),
     };
     const { handlers } = workspaceHandlers({
+      inFront: () => true,
       home: join(base, "home"),
       store,
       sessions: noSessions,
@@ -362,6 +369,7 @@ describe("workspaceHandlers", { timeout: 30_000 }, () => {
     const project = await repository("repo");
     const store = { ...fakeStore([project]), writable: () => Promise.resolve(false) };
     const { handlers } = workspaceHandlers({
+      inFront: () => true,
       home: join(base, "home"),
       store,
       sessions: noSessions,
@@ -392,6 +400,7 @@ describe("workspaceHandlers", { timeout: 30_000 }, () => {
       },
     };
     const { handlers } = workspaceHandlers({
+      inFront: () => true,
       home: join(base, "home"),
       store,
       sessions: noSessions,
@@ -415,6 +424,7 @@ describe("workspaceHandlers", { timeout: 30_000 }, () => {
     const waiting = new Promise<StoredProject>(() => undefined);
     const store = { ...fakeStore([project]), project: () => waiting };
     const { handlers } = workspaceHandlers({
+      inFront: () => true,
       home: join(base, "home"),
       store,
       sessions: noSessions,
