@@ -18,9 +18,8 @@ export function isUnopened(
   opened: OpenedFiles,
   place: string,
   file: Stamped,
-  inFront: boolean,
+  seenInFront: boolean,
 ): boolean {
-  const stamp = opened.get(place)?.get(file.path);
-  if (inFront && stamp !== undefined) return false;
-  return !file.stamped || stamp !== file.stamp;
+  if (!file.stamped) return true;
+  return !seenInFront && opened.get(place)?.get(file.path) !== file.stamp;
 }

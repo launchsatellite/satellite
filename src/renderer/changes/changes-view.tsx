@@ -21,7 +21,6 @@ interface ChangesViewProps {
   onView: (view: View) => void;
   listed: ListedChanges;
   diff: OpenDiff | null;
-  diffFront: boolean;
   opened: OpenedFiles;
   onOpen: (view: View, path: string) => void;
   review: Review;
@@ -38,7 +37,6 @@ export function ChangesView({
   onView,
   listed,
   diff,
-  diffFront,
   opened,
   onOpen,
   review,
@@ -85,7 +83,9 @@ export function ChangesView({
           longPaths={changes.longPaths}
           untrackedLeftOut={changes.untrackedLeftOut}
           selected={selected}
-          unopened={(file) => isUnopened(opened, place, file, diffFront && file.path === selected)}
+          unopened={(file) =>
+            isUnopened(opened, place, file, review.seenInFront && file.path === selected)
+          }
           onOpen={(path) => {
             onOpen(view, path);
           }}

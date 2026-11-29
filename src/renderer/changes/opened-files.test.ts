@@ -7,8 +7,8 @@ const edited = { ...first, stamp: "new:2" };
 const unread = { ...first, stamp: "new:late:1", stamped: false };
 
 describe("opened files", () => {
-  it("brings a dot back when a file changes out of sight, and never while its diff is in front", () => {
-    expect(isUnopened(none, "here", first, true)).toBe(true);
+  it("brings a dot back when a file changes, unless its diff was seen and stayed in front", () => {
+    expect(isUnopened(none, "here", first, false)).toBe(true);
     const opened = markOpened(none, "here", first);
     expect(isUnopened(opened, "here", first, false)).toBe(false);
     expect(isUnopened(opened, "here", edited, true)).toBe(false);
@@ -24,6 +24,7 @@ describe("opened files", () => {
     expect(markOpened(none, "here", unread)).toBe(none);
     const opened = markOpened(none, "here", first);
     expect(isUnopened(opened, "here", unread, false)).toBe(true);
+    expect(isUnopened(opened, "here", unread, true)).toBe(true);
     expect(markOpened(opened, "here", unread)).toBe(opened);
     expect(isUnopened(opened, "here", first, false)).toBe(false);
   });

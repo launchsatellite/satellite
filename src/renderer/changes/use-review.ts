@@ -4,6 +4,7 @@ import type { DiffHandle } from "../diff/read-only-editor.tsx";
 import { rowName } from "./change-words.ts";
 import type { ShownText } from "./file-diff.tsx";
 import { fileAfter, reviewStep } from "./review-keys.ts";
+import { isUnopened, type OpenedFiles } from "./opened-files.ts";
 import type { OpenDiff } from "./use-open-diffs.ts";
 import { changesPlace } from "./use-changes.ts";
 
@@ -17,6 +18,7 @@ interface ReviewInput {
   diff: OpenDiff | null;
   files: readonly ChangedFile[];
   front: boolean;
+  opened: OpenedFiles;
   onOpen: (view: ChangesView, path: string) => void;
 }
 interface ReviewPress {
@@ -27,6 +29,7 @@ interface ReviewPress {
 }
 export interface Review {
   file: ChangedFile | undefined;
+  seenInFront: boolean;
   press: (press: ReviewPress) => string | undefined;
   reached: string | null;
   said: { text: string; count: number };
@@ -47,7 +50,7 @@ function typesText(target: EventTarget): boolean {
   );
 }
 
-export function useReview({ diff, files: diffFiles, front, onOpen }: ReviewInput): Review {
+export function useReview({ diff, files: diffFiles, front, opened, onOpen }: ReviewInput): Review {
   const [last, setLast] = useState<{ place: string; path: string; index: number } | null>(null);
   const [handle, setHandle] = useState<DiffHandle | null>(null);
   const [shown, setShown] = useState<ShownText | null>(null);
@@ -65,6 +68,15 @@ export function useReview({ diff, files: diffFiles, front, onOpen }: ReviewInput
       setLast({ place, path: file.path, index });
     }
   }
+  const frontKey = front && place !== null && diff !== null ? `${place}\u0000${diff.path}` : null;
+  const seenNow =
+    frontKey !== null &&
+    place !== null &&
+    file !== undefined &&
+    !isUnopened(opened, place, file, false);
+  const [seenKey, setSeenKey] = useState<string | null>(null);
+  const seen = seenNow || seenKey === frontKey ? frontKey : null;
+  if (seenKey !== seen) setSeenKey(seen);
   const lastIndex =
     last !== null && last.place === place && last.path === diff?.path ? last.index : 0;
 
@@ -120,6 +132,7 @@ export function useReview({ diff, files: diffFiles, front, onOpen }: ReviewInput
     reached.stamp === file.stamp;
   return {
     file,
+    seenInFront: seen !== null,
     press,
     reached: stillThere ? reached.at : null,
     said,

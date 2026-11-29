@@ -686,10 +686,11 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   const openFile = useCallback(
     (path: string) => {
       setRepoView(null);
+      setPage((shown) => (creating ? shown : null));
       openFileTab(path);
       setFront(hereText === null ? null : { place: hereText, tab: "file" });
     },
-    [openFileTab, hereText],
+    [openFileTab, hereText, creating],
   );
   const openDiff = useCallback(
     (view: ChangesShown, path: string) => {
@@ -707,6 +708,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     diff,
     files: diff === null ? [] : filesOf(changesIn[diff.view].list),
     front: diffShown,
+    opened,
     onOpen: openDiff,
   });
   const layoutShown =
@@ -1603,7 +1605,6 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
             onView={setChangesView}
             listed={changes}
             diff={diff}
-            diffFront={diffShown}
             opened={opened}
             onOpen={openDiff}
             review={review}
