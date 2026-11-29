@@ -667,7 +667,7 @@ footer .wrap{display:flex;align-items:center;gap:16px}
 .rd-bdg span{display:inline-flex;font:400 11px/20px var(--readout);text-transform:uppercase;background:var(--void);color:var(--volt);padding:0 7px 0 0}
 .rd-bdg i{font-style:normal;background:#2E2E33;color:var(--g6);padding:0 7px;margin-right:7px}
 .rd h2{font-weight:600;font-size:22px;border-bottom:1px solid #D0D7DE;padding-bottom:6px;margin:24px 0 14px}
-.rd pre{background:#F6F8FA;border-radius:6px;padding:14px 16px;font:13.5px var(--code)}
+.rd code{background:#F6F8FA;border-radius:4px;padding:1px 5px;font:13px var(--code)}
 .rd ul{padding-left:22px}.rd li{margin:4px 0}
 /* social squares */
 .sq,.sq-l{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
@@ -1267,15 +1267,15 @@ certs/localhost.pem</pre>
       <ol><li><span class="ro">0.0–1.0</span>The full mosaic field, blocks flicking in steps</li><li><span class="ro">1.0–2.4</span>Blocks clear to void in a scattered order, the Twin blocks turn white</li><li><span class="ro">2.4–3.0</span>The two slipped rows step into place</li><li><span class="ro">3.0–4.2</span>The wordmark arrives, then the app opens</li></ol>
       <p style="color:var(--g5);font-size:14px">With reduced motion the planet and wordmark simply appear. In the app it never plays twice in a session.</p></div>
   </div>
-  <div class="kx-h" style="margin-top:72px"><span class="lbl">Repository</span><div><h3>The readme opens with a banner</h3><p>One wide banner, the mosaic framing Twin and the wordmark on a clear plate. Below it the readme stays plain Markdown, short and scannable, with the install line first.</p></div></div>
+  <div class="kx-h" style="margin-top:72px"><span class="lbl">Repository</span><div><h3>The readme opens with a banner</h3><p>One wide banner, the mosaic framing Twin and the wordmark on a clear plate. Below it the readme stays plain Markdown, short and scannable, with Install first.</p></div></div>
   <div class="rd">
     <div class="rd-bar"><svg class="icon"><use href="#i-files"/></svg>README.md</div>
     <div class="rd-ban"><canvas data-mz="dark" data-cell="10"></canvas><div class="rd-plate mz-clear"><svg height="44" width="54"><use href="#mk-twin"/></svg><span>satellite</span></div></div>
     <div class="rd-b">
       <p class="rd-t"><b>The development environment for coding agents.</b> Run all your agents at once in one window, each in its own worktree, with Git and GitHub built in.</p>
-      <div class="rd-bdg"><span><i>macOS</i>14+</span><span><i>license</i>MIT</span><span><i>release</i>v0.2.0</span></div>
+      <div class="rd-bdg"><span><i>runs on</i>macOS · Windows · Linux</span><span><i>license</i>MIT</span><span><i>release</i>v0.2.0</span></div>
       <h2>Install</h2>
-      <pre>brew install --cask satellite</pre>
+      <p>A dmg or zip for macOS, an installer for Windows, or an AppImage or deb for Linux, with a <code>SHA256SUMS.txt</code> beside it.</p>
       <h2>What it does</h2>
       <ul><li>Runs your own Claude Code in as many worktrees as you like</li><li>One list for every workspace that needs you, across repos</li><li>Changes, checks and reviews in one rail</li><li>What each workspace still runs, and on which port</li></ul>
     </div>
