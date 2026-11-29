@@ -46,4 +46,4 @@ A Satellite feature is accepted on macOS, Windows and Linux.
 - [x] About opens the repository and the security policy only through the link dialog. Proof, journey `settings` for the security policy.
 - [x] Settings holds inside the window at 960 by 600 in light and dark. Proof, scenario `settings` at 960 by 600 in light and dark.
 - [x] Ctrl+Comma without Shift and the comma's physical key on another layout match on Windows and Linux. Proof, `src/renderer/commands/shortcuts.test.ts`.
-- [ ] The macOS app menu's Settings… item opens Settings. Proof, a person on each system, since a quiet window shows no menu or frame.
+- [ ] The macOS app menu's Settings… item opens Settings, and the button sits clear of the window controls on Windows and Linux. Proof, a person on each system, since a quiet window shows no menu or frame.

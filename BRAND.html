@@ -556,7 +556,7 @@ footer .wrap{display:flex;align-items:center;gap:16px}
 .mock{display:block;--win:#0C0C0E;--raised:#161618;--ctl:#2E2E33;--sigfg:#FF5A1F;--addfg:#A493FF;--delfg:#FF8A5C;--ok:#DCFF3D;--pri-bg:#F4F4F1;--pri-fg:#08080A}
 .mock.light{--win:#F1F1EE;--raised:#FFFFFF;--ctl:#D6D6D1;--sigfg:#BE400C;--addfg:#4A2EE0;--delfg:#BE400C;--ok:#6B7800;--pri-bg:#0A0A0B;--pri-fg:#F4F4F1}
 .mock.light .k-pix.volt{box-shadow:inset 0 0 0 1.5px #6B7800}.mock.light .k-pix.lil{box-shadow:inset 0 0 0 1.5px #8066D6}.mock.light .k-pix.sig{box-shadow:inset 0 0 0 1.5px #BE400C}
-.s-app{display:grid;grid-template-columns:248px minmax(0,1fr) 348px;height:100%;font:400 13px/1.45 var(--sans);color:var(--fg);background:var(--win);white-space:nowrap}
+.s-app{display:grid;grid-template-columns:252px minmax(0,1fr) 348px;height:100%;font:400 13px/1.45 var(--sans);color:var(--fg);background:var(--win);white-space:nowrap}
 .s-app .icon{width:14px;height:14px;flex:none;color:var(--dim)}
 .s-px{width:6px!important;height:6px!important}
 .s-side{display:flex;flex-direction:column;gap:1px;padding:0 8px 8px;min-height:0;overflow:hidden}
@@ -900,7 +900,7 @@ footer .wrap{display:flex;align-items:center;gap:16px}
     <div><b>Mosaic</b><span>Frames heroes, bands and footers, always alive</span><span>Only for launch, empty and onboarding moments. Never behind work</span></div>
     <div><b>Colour</b><span>Big flat fields of ultraviolet, paper and void</span><span>Greys carry the interface. Colour only ever means state</span></div>
     <div><b>Type</b><span>Funnel Display from 44 to 176, lead text at 18</span><span>Funnel Sans 13 for the interface, 17/600 for titles, display only from 20 to 28</span></div>
-    <div><b>Readouts</b><span>Big Geist Pixel counters and clocks that tell a real number</span><span>Geist Pixel from 11 to 13 in rows and panel headers, counts and times only</span></div>
+    <div><b>Readouts</b><span>Big Geist Pixel counters and clocks that tell a real number</span><span>In the app, Geist Pixel from 11 to 13 for short readouts in rows and panel headers</span></div>
     <div><b>Layout</b><span>Gap grids with 1px hairlines, 120px between sections</span><span>Panels and rows on the 4px grid, 28px rows and 40px bars</span></div>
     <div><b>Motion</b><span>Stepped and alive. Tiles flicker, the mark slips</span><span>Functional at 120ms. Steps only for status</span></div>
     <div><b>Density</b><span>One idea per screen</span><span>Everything within reach</span></div>
@@ -1232,7 +1232,7 @@ certs/localhost.pem</pre>
   <div class="s-anat">
     <div><span class="ro">Left · 252</span><h4>where</h4><p>New workspace, the command menu, Needs you and every repo with its workspaces. Each row tells its state with a single pixel and one readout.</p><ul><li><i></i>Needs you across every repo</li><li><i></i>Pull request, processes or commits ahead per row</li><li><i></i>Agents and Settings at its foot</li></ul></div>
     <div><span class="ro">Centre · flexible</span><h4>who's working</h4><p>The real Claude Code, running in this worktree with your settings, CLAUDE.md, plugins, hooks and MCP servers. Satellite never redraws it.</p><ul><li><i></i>Sessions and opened files as tabs</li><li><i></i>State read from Claude Code's own hooks</li><li><i></i>A repo's live agents side by side as tiles</li></ul></div>
-    <div><span class="ro">Right · 348</span><h4>what happened</h4><p>The workspace, read only, on one page of panels that fold. Ready says what still blocks the merge, and Changes, Worktrees, Running, Commits and Files show the work. A diff or a file opens in the centre.</p><ul><li><i></i>Changes that follow the disk</li><li><i></i>A tree with Git letters</li><li><i></i>Checks, reviews, conflicts and threads</li></ul></div>
+    <div><span class="ro">Right · 348</span><h4>what happened</h4><p>The workspace on one page of panels that fold. Ready says what still blocks the merge, and Changes, Worktrees, Running, Commits and Files show the work. A diff or a file opens in the centre.</p><ul><li><i></i>Changes that follow the disk</li><li><i></i>A tree with Git letters</li><li><i></i>Checks, reviews, conflicts and threads</li></ul></div>
   </div>
 </div></section>
 
@@ -1323,7 +1323,7 @@ certs/localhost.pem</pre>
     <div><b>Repo</b><p>A git repository you added. It stays where it is on disk.</p></div>
     <div><b>Workspace</b><p>One piece of work in a repo, with its own branch and sessions.</p></div>
     <div><b>Session</b><p>One Claude Code process running in a workspace. A workspace can have several.</p></div>
-    <div><b>Rail</b><p>The selected workspace on one page of panels, read only.</p></div>
+    <div><b>Rail</b><p>The selected workspace on one page of panels.</p></div>
     <div><b>Needs you</b><p>Anything you must act on. An agent's question, a failed check, requested changes or a pull request with conflicts.</p></div>
     <div><b>Ready</b><p>The panel that says what still blocks the merge.</p></div>
     <div><b>Agents</b><p>Every open Claude Code session in every repo, on one page.</p></div>
