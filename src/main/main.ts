@@ -18,6 +18,8 @@ import {
   windowCountsInFront,
   windowTookFocus,
 } from "./platform/system-notices.ts";
+import { forkTerminals } from "./platform/terminal-child.ts";
+import { createTerminals, type Terminals } from "./platform/terminal-client.ts";
 import { createProcesses, type Processes } from "./processes/processes-handlers.ts";
 import { createProjects, type Projects } from "./projects/project-list.ts";
 import { createPullRequests, type PullRequests } from "./pull-request/pull-request-reads.ts";
@@ -76,6 +78,7 @@ interface Parts {
   projects: Projects;
   pullRequests: PullRequests;
   recorder: { flush(): Promise<void> };
+  terminalProcess: Terminals;
   terminals: TerminalSessions;
   watch: Watch;
   workspaces: Workspaces;
@@ -182,6 +185,7 @@ function prepareHome(): string | undefined {
 
 function assemble(home: string): Parts {
   const last = createLastSessions(home);
+  const terminalProcess = createTerminals(forkTerminals);
   const listening = startHookListener((launchId, event, sessionId) => {
     terminals.hookEvent(launchId, event, sessionId);
   }).catch((error: unknown) => {
@@ -196,7 +200,9 @@ function assemble(home: string): Parts {
     home,
     chooseFolder,
     window: mainWindow,
-    stopSessions: (folder) => sessionsInside.stopInside(folder),
+    stopSessions: async (folder) => {
+      await sessionsInside.stopInside(folder);
+    },
     recorded: (list) => {
       watch.watchProjects(list);
       void last.keepOnly(
@@ -224,6 +230,7 @@ function assemble(home: string): Parts {
     folder: (ref) => sessionFolder(home, projects.store, ref),
     listener: listening,
     last,
+    terminals: terminalProcess,
     onNeeding: (needing) => {
       needingSessions = needing;
       notices.update([...needingSessions, ...needingPullRequests]);
@@ -244,13 +251,15 @@ function assemble(home: string): Parts {
   const files = createFiles({ home, store: projects.store });
   const sessionsInside = {
     countInside: (folder: string) => terminals.sessionsInside.countInside(folder),
+    lostInside: (folder: string) => terminals.sessionsInside.lostInside(folder),
     stopInside: async (folder: string) => {
-      await Promise.all([
+      const [ended] = await Promise.all([
         terminals.sessionsInside.stopInside(folder),
         changes.stopInside(folder),
         files.stopInside(folder),
         pullRequests.stopInside(folder),
       ]);
+      return ended;
     },
   };
   return {
@@ -264,6 +273,7 @@ function assemble(home: string): Parts {
     projects,
     pullRequests,
     recorder: { flush: recordedLines },
+    terminalProcess,
     terminals,
     watch,
     workspaces: workspaceHandlers({
@@ -303,6 +313,7 @@ app.on(
 
 app.on("will-quit", () => {
   parts?.watch.stop();
+  parts?.terminalProcess.end();
 });
 
 app.on("window-all-closed", () => {

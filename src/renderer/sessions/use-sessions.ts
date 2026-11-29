@@ -37,6 +37,7 @@ export interface Sessions {
   open: (ref: WorkspaceRef, resume: boolean, firstMessage?: string) => boolean;
   resumesQuietly: (ref: WorkspaceRef) => boolean;
   resumeQuietly: (ref: WorkspaceRef) => string | undefined;
+  resumeOnClick: (ref: WorkspaceRef) => void;
   restart: (key: string) => void;
   close: (key: string) => void;
   activate: (key: string) => void;
@@ -198,6 +199,11 @@ export function useSessions(notify: Notify): Sessions {
     (ref: WorkspaceRef) => (quietTried.current.has(placeOf(ref)) ? undefined : openTab(ref, true)),
     [openTab],
   );
+  const resumeOnClick = useCallback((ref: WorkspaceRef) => {
+    const place = placeOf(ref);
+    quietTried.current.add(place);
+    setState((current) => ({ ...current, quiet: new Set(current.quiet).add(place) }));
+  }, []);
   const restart = useCallback((key: string) => {
     const terminalId = crypto.randomUUID();
     setState((current) => ({
@@ -279,6 +285,7 @@ export function useSessions(notify: Notify): Sessions {
       open,
       resumesQuietly: (ref) => !state.quiet.has(placeOf(ref)),
       resumeQuietly,
+      resumeOnClick,
       restart,
       close,
       activate,
@@ -293,6 +300,7 @@ export function useSessions(notify: Notify): Sessions {
     state,
     open,
     resumeQuietly,
+    resumeOnClick,
     restart,
     close,
     activate,

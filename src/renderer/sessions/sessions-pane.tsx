@@ -74,6 +74,12 @@ const updateFix: InstallFix = {
   kind: "address",
   text: "https://code.claude.com/docs/en/setup#update-claude-code",
 };
+const heldSentence = {
+  check:
+    "Satellite can't confirm that Claude Code's last session here ended, so it won't resume it yet. Check again. If this stays, restart your computer and open Satellite right away.",
+  restart:
+    "Satellite can't confirm that Claude Code's last session here ended, so it won't resume it yet. If this stays, restart your computer and open Satellite right away.",
+};
 const missingLeads: Record<InstallFix["kind"] | "update", string> = {
   update: "Follow the steps at this address for the way you installed it.",
   command: "Run this in a terminal to install it.",
@@ -121,6 +127,7 @@ function EmptyWorkspace({
   atLimit,
   onOpen,
   onResumeQuietly,
+  onCheckAgain,
 }: {
   workspace: WorkspaceRef;
   holder: Holder | null;
@@ -128,25 +135,50 @@ function EmptyWorkspace({
   atLimit: boolean;
   onOpen: (resume: boolean) => boolean;
   onResumeQuietly: (() => void) | undefined;
+  onCheckAgain: () => void;
 }) {
   const { projectId, workspace: key } = workspace;
   const [resumable, setResumable] = useState<boolean>();
+  const [unconfirmed, setUnconfirmed] = useState<"check" | "restart" | null>(null);
+  const [unchanged, setUnchanged] = useState(false);
   const [full, setFull] = useState(false);
-  const start = (resume: boolean) => {
-    setFull(!onOpen(resume));
+  const [checked, setChecked] = useState(false);
+  const start = (resume: boolean, detail: number) => {
+    if (detail < 2) setFull(!onOpen(resume));
   };
+  const sentence = useRef<HTMLParagraphElement>(null);
   const actions = useRef<HTMLDivElement>(null);
+  const latest = useRef<object>(undefined);
+  const ask = useCallback(
+    () => invoke("sessions.resumable", { workspace: { projectId, workspace: key } }),
+    [projectId, key],
+  );
+  const show = (value: { resumable: boolean; unconfirmed: "check" | "restart" | null }) => {
+    setUnconfirmed(value.unconfirmed);
+    setResumable(value.resumable);
+  };
   useEffect(() => {
-    let current = true;
-    void invoke("sessions.resumable", { workspace: { projectId, workspace: key } }).then(
-      (result) => {
-        if (current) setResumable(result.ok && result.value.resumable);
-      },
-    );
+    const request = {};
+    latest.current = request;
+    void ask().then((result) => {
+      if (latest.current !== request) return;
+      show(result.ok ? result.value : { resumable: false, unconfirmed: null });
+    });
     return () => {
-      current = false;
+      latest.current = undefined;
     };
-  }, [projectId, key]);
+  }, [ask]);
+  const checkAgain = async () => {
+    const request = {};
+    latest.current = request;
+    setChecked(true);
+    onCheckAgain();
+    setUnchanged(false);
+    const result = await ask();
+    if (latest.current !== request) return;
+    setUnchanged(!result.ok || result.value.unconfirmed === "check");
+    if (result.ok) show(result.value);
+  };
   const quietly = resumable === true && onResumeQuietly !== undefined;
   const resumingQuietly = quietly && !atLimit;
   const limited = atLimit && (full || quietly);
@@ -157,23 +189,31 @@ function EmptyWorkspace({
     if (resumable === undefined || resumingQuietly) return;
     const focused = document.activeElement;
     if (focused !== null && focused !== document.body && focused.isConnected) return;
-    actions.current?.querySelector("button")?.focus();
-  }, [resumable, resumingQuietly]);
+    if (checked) sentence.current?.focus();
+    else actions.current?.querySelector("button")?.focus();
+  }, [resumable, unconfirmed, checked, resumingQuietly]);
   if (resumable === undefined || resumingQuietly) return <div className="flex-1" />;
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
       <p
-        role={missing === undefined && !limited ? undefined : "status"}
+        ref={sentence}
+        role={
+          missing !== undefined || limited || unconfirmed !== null || checked ? "status" : undefined
+        }
+        tabIndex={-1}
         data-testid="sessions-empty"
-        className="max-w-[440px] text-[13px] text-balance [overflow-wrap:anywhere] text-fg2"
+        className="max-w-[440px] outline-none text-[13px] text-balance [overflow-wrap:anywhere] text-fg2"
       >
         {missing ??
           (limited ? tabLimitSentence : undefined) ??
           (resumable
             ? "Your last session here can pick up where it left off."
-            : holder === null
-              ? "No Claude Code session here yet."
-              : `This worktree is inside ${visibleText(holder.label)}, so a session there may already be working on it.`)}
+            : unconfirmed !== null
+              ? heldSentence[unconfirmed]
+              : holder === null
+                ? "No Claude Code session here yet."
+                : `This worktree is inside ${visibleText(holder.label)}, so a session there may already be working on it.`)}
+        {unchanged && <span className="mt-2 block">Still not confirmed.</span>}
       </p>
       {missing !== undefined && <InstallStep />}
       <div
@@ -184,9 +224,10 @@ function EmptyWorkspace({
         {resumable ? (
           <>
             <Button
+              key="resume"
               testId="resume-session"
-              onClick={() => {
-                start(true);
+              onClick={({ detail }) => {
+                start(true, detail);
               }}
             >
               Resume session
@@ -194,8 +235,31 @@ function EmptyWorkspace({
             <Button
               variant="secondary"
               testId="start-claude"
-              onClick={() => {
-                start(false);
+              onClick={({ detail }) => {
+                start(false, detail);
+              }}
+            >
+              Start a new session
+            </Button>
+          </>
+        ) : unconfirmed !== null ? (
+          <>
+            {unconfirmed === "check" && (
+              <Button
+                key="check"
+                testId="check-again"
+                onClick={() => {
+                  void checkAgain();
+                }}
+              >
+                Check again
+              </Button>
+            )}
+            <Button
+              variant="secondary"
+              testId="start-claude"
+              onClick={({ detail }) => {
+                start(false, detail);
               }}
             >
               Start a new session
@@ -211,8 +275,8 @@ function EmptyWorkspace({
             <Button
               variant={holder === null ? "primary" : "secondary"}
               testId="start-claude"
-              onClick={() => {
-                start(false);
+              onClick={({ detail }) => {
+                start(false, detail);
               }}
             >
               {holder === null ? "Start Claude Code" : "Start Claude Code here"}
@@ -373,6 +437,9 @@ export function SessionsPane({
               ? resumeHere
               : undefined
           }
+          onCheckAgain={() => {
+            sessions.resumeOnClick(selected);
+          }}
         />
       )}
       <div

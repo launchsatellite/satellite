@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { asksToQuit, quitButton, quitQuestion, type QuitFacts } from "./quit-question.ts";
 
-const quiet: QuitFacts = { sessions: 2, midTask: 0, unseen: 0, processes: 0 };
+const quiet: QuitFacts = { sessions: 2, midTask: 0, unseen: 0, lost: 0, processes: 0 };
 
 describe("asksToQuit", () => {
   it("lets idle and done sessions with nothing running end without a question", () => {
     expect(asksToQuit(quiet)).toBe(false);
-    expect(asksToQuit({ sessions: 0, midTask: 0, unseen: 0, processes: null })).toBe(false);
+    expect(asksToQuit({ sessions: 0, midTask: 0, unseen: 0, lost: 0, processes: null })).toBe(
+      false,
+    );
   });
 
   it("asks for a session mid-task, one whose status is unseen and a running process", () => {
@@ -36,8 +38,20 @@ describe("quitQuestion", () => {
     expect(quitQuestion({ ...quiet, processes: 3 }).message).toBe(
       "Quitting stops 3 processes Claude Code started.",
     );
-    expect(quitQuestion({ sessions: 4, midTask: 2, unseen: 1, processes: 1 }).message).toBe(
+    expect(
+      quitQuestion({ sessions: 4, midTask: 2, unseen: 1, lost: 0, processes: 1 }).message,
+    ).toBe(
       "Quitting stops 2 Claude Code sessions mid-task, 1 session whose status Satellite can't see and 1 process Claude Code started.",
+    );
+  });
+
+  it("asks about a lost session and never says quitting stops it", () => {
+    expect(asksToQuit({ ...quiet, lost: 1 })).toBe(true);
+    expect(quitQuestion({ ...quiet, lost: 1 }).message).toBe(
+      "Quitting doesn't stop 1 lost session, which may still be running.",
+    );
+    expect(quitQuestion({ ...quiet, unseen: 1, lost: 2 }).message).toBe(
+      "Quitting stops 1 session whose status Satellite can't see. Quitting doesn't stop 2 lost sessions, which may still be running.",
     );
   });
 

@@ -17,7 +17,11 @@ export default defineConfig({
   main: {
     build: {
       rollupOptions: {
-        input: { main: "src/main/main.ts", "watcher-process": "src/main/watch/watcher-process.ts" },
+        input: {
+          main: "src/main/main.ts",
+          "terminal-process": "src/main/platform/terminal-process.ts",
+          "watcher-process": "src/main/watch/watcher-process.ts",
+        },
       },
     },
   },

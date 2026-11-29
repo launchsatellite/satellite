@@ -11,7 +11,7 @@ type ButtonSize = "default" | "small";
 
 export interface ButtonProps {
   children?: ReactNode;
-  onClick: () => void;
+  onClick: (event: { detail: number }) => void;
   testId?: string;
   variant?: ButtonVariant;
   size?: ButtonSize;

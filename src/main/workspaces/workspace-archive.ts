@@ -362,6 +362,7 @@ export async function archiveWorkspace(
     "refused",
     `Something changed in ${name} since you looked. Here is the latest.`,
   );
+  const lost = await sessions.lostInside(path);
   const seen = await readInspection(home, project, record);
   if (fingerprintOf(seen.core, sessions.countInside(path)) !== fingerprint) throw changed;
   if (seen.view.locked) {
@@ -378,7 +379,12 @@ export async function archiveWorkspace(
         : `Satellite couldn't check whether ${name} has submodules checked out, so it won't archive it.`,
     );
   }
-  await sessions.stopInside(path);
+  const unconfirmed = new BridgeFailure(
+    "refused",
+    `Satellite can't confirm that every Claude Code session in ${name} ended, so this workspace can't be archived yet. Nothing was deleted. Try again, and restart your computer if this stays.`,
+  );
+  if (lost) throw unconfirmed;
+  if (!(await sessions.stopInside(path))) throw unconfirmed;
   const walked = await walkForRemoval(path);
   if (walked.kind === "kept") throw keptFailure(name, walked.kept, 0);
   const latest = await readInspection(home, project, record);

@@ -55,7 +55,11 @@ function copier(inFront = () => true) {
     removeWorkspace: () => Promise.resolve(),
     writable: () => Promise.resolve(true),
   };
-  const sessions = { countInside: () => 0, stopInside: () => Promise.resolve() };
+  const sessions = {
+    countInside: () => 0,
+    lostInside: () => Promise.resolve(false),
+    stopInside: () => Promise.resolve(true),
+  };
   const { handlers } = workspaceHandlers({
     home: join(repo, "home"),
     store,

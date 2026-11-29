@@ -85,6 +85,10 @@ function withoutDuplicateIds(entries: readonly ProcessEntry[]): ProcessEntry[] {
   return entries.filter((entry) => counts.get(entry.pid) === 1);
 }
 
+export function windowsProgram(name: string): string {
+  return name.toLowerCase().replace(/\.exe$/, "");
+}
+
 function programName(command: string): string {
   const program = command.split(" ", 1)[0] ?? "";
   return program
@@ -163,7 +167,7 @@ export function parseWindowsTable(text: string): ProcessEntry[] {
       identity: `${String(row.p)} ${String(row.s)}`,
       started: row.s,
       defunct: false,
-      name: (row.n ?? "").toLowerCase().replace(/\.exe$/, ""),
+      name: windowsProgram(row.n ?? ""),
       command: row.n ?? "",
     });
   }

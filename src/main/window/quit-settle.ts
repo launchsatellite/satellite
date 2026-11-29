@@ -22,8 +22,9 @@ export async function settleForQuit(parts: QuitParts | undefined, boundMs: numbe
   await Promise.all([
     bounded(
       Promise.all([
-        parts.terminals.closeAll().then(() => parts.recorder.flush()),
-        parts.last.flush(),
+        parts.terminals
+          .closeAll()
+          .then(() => Promise.all([parts.recorder.flush(), parts.last.flush()])),
         parts.interfaceFile.flush(),
       ]),
     ),
