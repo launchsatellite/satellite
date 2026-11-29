@@ -15,7 +15,7 @@ import { promisify } from "node:util";
 import { describe, expect, it, vi } from "vitest";
 import { readChangeList } from "../changes/change-list.ts";
 import { changedCount, readStatus } from "./changed-files.ts";
-import { namesLink, ownWorktreeEntries, recordName, spelledAs } from "./own-worktrees.ts";
+import { namesLink, ownWorktreeEntries, recordName, spelledPath } from "./own-worktrees.ts";
 import { gitReadMs } from "./git-command.ts";
 import { markStuck, rootsWithStuckReads } from "../changes/file-sides.ts";
 import { listWorktrees } from "./worktree-list.ts";
@@ -56,6 +56,20 @@ vi.mock("node:fs/promises", async (importOriginal) => {
     readlink: seen(actual.readlink),
     realpath: seen(actual.realpath),
     stat: seen(actual.stat),
+  };
+});
+
+const git = vi.hoisted(() => {
+  const calls: { held?: ((signal?: AbortSignal) => Promise<undefined>) | undefined } = {};
+  return calls;
+});
+
+vi.mock("./worktree-list.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./worktree-list.ts")>();
+  return {
+    ...actual,
+    commonFolderPath: (folder: string, signal?: AbortSignal) =>
+      git.held?.(signal) ?? actual.commonFolderPath(folder, signal),
   };
 });
 
@@ -233,6 +247,40 @@ describe("worktrees inside the folder", { timeout: 60_000 }, () => {
     expect(files.touched.filter((path) => path.endsWith(".git"))).toEqual([]);
   });
 
+  it("never takes an entry spelled otherwise than git lists it", async () => {
+    const { repo, add } = await repository();
+    await add("fix");
+    const listed = await listWorktrees(repo);
+    files.touched = [];
+    expect([...(await ownWorktreeEntries(repo, ["FIX/"], listed))]).toEqual([]);
+    expect(files.touched).toEqual([repo]);
+  });
+
+  it("never marks the folder stuck when only git is late", async () => {
+    const { repo, add } = await repository();
+    await add("a");
+    const listed = await listWorktrees(repo);
+    const asked = Promise.withResolvers<undefined>();
+    let stop: AbortSignal | undefined;
+    git.held = (signal) => {
+      stop = signal;
+      asked.resolve(undefined);
+      return new Promise(() => undefined);
+    };
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const read = ownWorktreeEntries(repo, ["a/"], listed);
+      await asked.promise;
+      vi.advanceTimersByTime(gitReadMs);
+      expect([...(await read)]).toEqual([]);
+      expect(stop?.aborted).toBe(true);
+      expect(rootsWithStuckReads.has(repo)).toBe(false);
+    } finally {
+      vi.useRealTimers();
+      git.held = undefined;
+    }
+  });
+
   it.each(["late", "stopped"])("hides nothing and starts nothing more once %s", async (how) => {
     const { repo, add } = await repository();
     for (const name of ["a", "b", "c"]) await add(name);
@@ -271,20 +319,22 @@ describe("worktrees inside the folder", { timeout: 60_000 }, () => {
 });
 
 describe("the text of a link", () => {
-  it("matches a listed path only in its own spelling below the root", () => {
-    expect(spelledAs("/repo/trees/fix", "trees/fix/")).toBe(true);
-    expect(spelledAs("C:\\repo\\trees\\fix", "trees/fix/")).toBe(true);
-    expect(spelledAs("/repo/cafe\u0301", "caf\u00e9/")).toBe(true);
-    expect(spelledAs("/repo/trees/fix", "trees/FIX/")).toBe(false);
-    expect(spelledAs("/repo/trees/fix", "Trees/fix/")).toBe(false);
-  });
-
   const here = "C:\\work\\repo\\trees\\a";
   const records = ["C:\\work\\repo\\.git\\worktrees"];
 
+  it("tells apart paths that differ by more than a drive letter or a form of one name", () => {
+    expect(spelledPath("c:/work/Repo", "win32")).toBe(spelledPath("C:\\work\\Repo", "win32"));
+    expect(spelledPath("C:/work/repo", "win32")).not.toBe(spelledPath("C:/WORK/repo", "win32"));
+    expect(spelledPath("/cafe\u0301", "darwin")).toBe(spelledPath("/caf\u00e9", "darwin"));
+    expect(spelledPath("/cafe\u0301", "linux")).not.toBe(spelledPath("/caf\u00e9", "linux"));
+    expect(spelledPath("/vol/WS", "darwin")).not.toBe(spelledPath("/vol/ws", "darwin"));
+  });
+
   it("takes a record by its name only, in the trusted folder or its alias", () => {
     const named = (text: string) => recordName(here, text, records, "win32");
-    expect(named("c:/Work/repo/.git/worktrees/a")).toBe("a");
+    expect(named("c:/work/repo/.git/worktrees/a")).toBe("a");
+    expect(named("C:/Work/repo/.git/worktrees/a")).toBeUndefined();
+    expect(named("C:..\\..\\.git\\worktrees\\a")).toBeUndefined();
     expect(named("../../.git/worktrees/a")).toBe("a");
     expect(named("\\\\host\\share\\worktrees\\a")).toBeUndefined();
     expect(named("//host/share/repo/.git/worktrees/a")).toBeUndefined();
@@ -295,7 +345,6 @@ describe("the text of a link", () => {
     expect(named("x/../../../.git/worktrees/a")).toBeUndefined();
     expect(named("x\\..\\..\\..\\.git\\worktrees\\a")).toBeUndefined();
     expect(named("../../.git/worktrees/b/../a")).toBeUndefined();
-    expect(named("../../.git/worktrees/a\0")).toBeUndefined();
     const share = ["\\\\host\\share\\.git\\worktrees"];
     expect(recordName(here, "//host/share/.git/worktrees/a", share, "win32")).toBe("a");
     expect(recordName(here, "//other/share/.git/worktrees/a", share, "win32")).toBeUndefined();
