@@ -43,9 +43,9 @@ function readLine(record: ListedWorktree, label: string, value: string): void {
   } else if (label === "prunable") record.prunable = true;
 }
 
-async function listWith(root: string, separator: Separator) {
+async function listWith(root: string, separator: Separator, signal?: AbortSignal) {
   const args = ["worktree", "list", "--porcelain", ...(separator === "\0" ? ["-z"] : [])];
-  return runGit(root, args, gitReadMs);
+  return runGit(root, args, gitReadMs, signal);
 }
 
 export function parseWorktreeList(stdout: string, separator: Separator): ListedWorktree[] {
@@ -66,13 +66,14 @@ export function parseWorktreeList(stdout: string, separator: Separator): ListedW
 
 export async function listWorktrees(
   root: string,
+  signal?: AbortSignal,
 ): Promise<{ worktrees: ListedWorktree[]; separator: Separator } | undefined> {
   let separator: Separator = separatorKnownUnsupported ? "\n" : "\0";
-  let run = await listWith(root, separator);
+  let run = await listWith(root, separator, signal);
   if (separator === "\0" && run?.exitCode === 129 && run.stderr.includes("unknown switch")) {
     separatorKnownUnsupported = true;
     separator = "\n";
-    run = await listWith(root, separator);
+    run = await listWith(root, separator, signal);
   }
   if (run?.exitCode !== 0) return undefined;
   return { worktrees: parseWorktreeList(run.stdout, separator), separator };

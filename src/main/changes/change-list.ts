@@ -399,9 +399,13 @@ export function parseUnmerged(stdout: string): string[] | undefined {
   return [...paths];
 }
 
-async function withoutWorktrees(folder: string, fields: string[]): Promise<string[]> {
+async function withoutWorktrees(
+  folder: string,
+  fields: string[],
+  signal: AbortSignal,
+): Promise<string[]> {
   if (!fields.some((field) => field.endsWith("/"))) return fields;
-  const listed = await listWorktrees(folder);
+  const listed = await listWorktrees(folder, signal);
   const isWorktree = await isWorktreeEntry(folder, listed?.worktrees ?? []);
   return fields.filter((field) => !isWorktree(field));
 }
@@ -434,7 +438,7 @@ export async function readChangeList(
   const fields = othersOut === undefined ? undefined : parseUntracked(othersOut);
   const unmerged = conflictedOut === undefined ? undefined : parseUnmerged(conflictedOut);
   if (parsed === undefined || fields === undefined || unmerged === undefined) return failed;
-  const shown = await withoutWorktrees(folder, fields);
+  const shown = await withoutWorktrees(folder, fields, signal);
   const untracked = shown.map(untrackedChange).sort(byPath);
   await countLines(folder, untracked, signal);
   if (signal.aborted) return failed;

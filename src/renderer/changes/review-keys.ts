@@ -28,12 +28,9 @@ export function fileAfter(
   focused: string | undefined,
   direction: 1 | -1,
 ): number {
-  if (open === undefined)
-    return Math.max(
-      0,
-      files.findIndex(({ path }) => path === focused),
-    );
-  const found = files.findIndex(({ path }) => path === open.path);
+  const from = open?.path ?? focused;
+  const found = files.findIndex(({ path }) => path === from);
+  if (open === undefined) return Math.max(0, found);
   const gone = direction === 1 ? open.index : open.index - 1;
   const target = found === -1 ? gone : found + direction;
   return Math.max(0, Math.min(target, files.length - 1));
