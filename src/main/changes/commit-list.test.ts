@@ -60,7 +60,7 @@ async function repository() {
 
 describe("parseCommits", () => {
   it("cuts subjects and says when there are more", () => {
-    const line = (subject: string) => `commit ${oid}\n${subject}\n`;
+    const line = (subject: string) => `commit ${oid}\n>${subject}\n`;
     expect(parseCommits("", 2)).toEqual({ entries: [], more: false });
     expect(parseCommits(line("") + line("x".repeat(300)) + line("third"), 2)).toEqual({
       entries: [
@@ -73,11 +73,13 @@ describe("parseCommits", () => {
 
   it("answers nothing for output it does not know", () => {
     for (const unknown of [
-      `commit ${oid}\nsubject`,
+      `commit ${oid}\n>subject`,
       `commit ${oid}\n`,
-      `${oid}\nsubject\n`,
-      `commit abc\nsubject\n`,
-      `gpg: signature\ncommit ${oid}\nsubject\n`,
+      `commit ${oid}\nsubject\n`,
+      `commit ${oid}\ncommit ${oid}\n`,
+      `${oid}\n>subject\n`,
+      `commit abc\n>subject\n`,
+      `gpg: signature\ncommit ${oid}\n>subject\n`,
     ]) {
       expect(parseCommits(unknown, 50)).toBeNull();
     }
@@ -136,6 +138,35 @@ describe("readCommits", { timeout: 60_000 }, () => {
     expect(subjects[4]).toMatch(/^bad�+$/);
     expect(subjects[5]).toBe("bidi ‮ override");
     expect(subjects[6]).toBe(`commit ${oid} still the subject`);
+  });
+
+  it("keeps every commit when messages are empty or name another commit", async () => {
+    const { repo, git, commit, writeCommit } = await repository();
+    const fork = await commit("base");
+    const tree = await git("rev-parse", "HEAD^{tree}");
+    const messages = ["", "last\n", "", "", `commit ${oid}\n`, ""];
+    const made: string[] = [];
+    for (const message of messages) {
+      made.push(writeCommit("", message, made.at(-1) ?? fork, tree));
+    }
+    const expected = made
+      .map((each, index) => ({ oid: each.slice(0, 7), subject: (messages[index] ?? "").trim() }))
+      .reverse();
+    expect(await readCommits(repo, made[0] ?? "", fork)).toEqual({
+      entries: expected.slice(-1),
+      more: false,
+      recent: false,
+    });
+    expect(await readCommits(repo, made.at(-1) ?? "", fork)).toEqual({
+      entries: expected,
+      more: false,
+      recent: false,
+    });
+    let head = made.at(-1) ?? "";
+    for (let index = 0; index < 5; index += 1) head = writeCommit("", "", head, tree);
+    const recent = await readCommits(repo, head, null);
+    expect(recent).toMatchObject({ more: true, recent: true });
+    expect(recent?.entries.slice(5)).toEqual(expected.slice(0, 5));
   });
 
   it.skipIf(process.platform === "win32")(

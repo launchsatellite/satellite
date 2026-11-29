@@ -9,6 +9,7 @@ const recentCommits = 10;
 const shortOidLength = 7;
 const cachedCommits = 32;
 const commitLine = /^commit ([0-9a-f]{40}|[0-9a-f]{64})$/;
+const subjectMark = ">";
 const known = new Map<string, CommitList>();
 
 export function parseCommits(stdout: string, limit: number): Omit<CommitList, "recent"> | null {
@@ -19,10 +20,11 @@ export function parseCommits(stdout: string, limit: number): Omit<CommitList, "r
   const entries: CommitList["entries"] = [];
   for (let index = 0; index < lines.length; index += 2) {
     const oid = commitLine.exec(lines[index] ?? "")?.[1];
-    if (oid === undefined) return null;
+    const subject = lines[index + 1];
+    if (oid === undefined || subject?.startsWith(subjectMark) !== true) return null;
     entries.push({
       oid: oid.slice(0, shortOidLength),
-      subject: cutText(lines[index + 1] ?? "", changesLimits.subjectChars).text,
+      subject: cutText(subject.slice(subjectMark.length), changesLimits.subjectChars).text,
     });
   }
   return { entries: entries.slice(0, limit), more: entries.length > limit };
@@ -46,7 +48,7 @@ export async function readCommits(
       "rev-list",
       `--max-count=${String(limit + 1)}`,
       "--encoding=UTF-8",
-      "--format=tformat:%s",
+      `--format=tformat:${subjectMark}%s`,
       head,
       ...(fork === null ? [] : [`^${fork}`]),
       "--",
@@ -57,7 +59,7 @@ export async function readCommits(
   );
   const parsed = run?.exitCode === 0 ? parseCommits(run.stdout, limit) : null;
   if (parsed === null) return null;
-  const list = { ...parsed, recent: fork === null };
+  const list = structuredClone({ ...parsed, recent: fork === null });
   known.set(key, list);
   const oldest = known.keys().next().value;
   if (known.size > cachedCommits && oldest !== undefined) known.delete(oldest);
