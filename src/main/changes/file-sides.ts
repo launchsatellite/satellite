@@ -50,7 +50,7 @@ const notLocal: SideRead = { kind: "not-local" };
 const unreadable: SideRead = { kind: "unreadable" };
 const notUtf8: SideRead = { kind: "not-utf8" };
 const utf8 = new TextDecoder("utf-8", { ignoreBOM: true, fatal: true });
-export const rootsWithStuckReads = new Set<string>();
+export const rootsWithStuckReads = new Map<string, number>();
 let protectedHome: string | undefined;
 const objectLengths = new Map<string, number>();
 const objectFormatLengths = new Map([
@@ -230,9 +230,11 @@ async function fileStamp(realRoot: string | undefined, path: string): Promise<st
 }
 
 export function markStuck(root: string, work: Promise<unknown>): void {
-  rootsWithStuckReads.add(root);
+  rootsWithStuckReads.set(root, (rootsWithStuckReads.get(root) ?? 0) + 1);
   const release = () => {
-    rootsWithStuckReads.delete(root);
+    const left = (rootsWithStuckReads.get(root) ?? 1) - 1;
+    if (left === 0) rootsWithStuckReads.delete(root);
+    else rootsWithStuckReads.set(root, left);
   };
   void work.then(release, release);
 }

@@ -9,6 +9,7 @@ import {
   isNetworkPath,
   resolveInside,
   samePath,
+  spelledPath,
 } from "./paths.ts";
 
 const isWindows = process.platform === "win32";
@@ -68,6 +69,16 @@ describe("resolveInside", () => {
     expect(await resolveInside(root, "space folder/zoë.txt")).toBe(
       await realpath(join(root, "space folder", "zoë.txt")),
     );
+  });
+});
+
+describe("spelledPath", () => {
+  it("tells apart paths that differ by more than a drive letter or a form of one name", () => {
+    expect(spelledPath("c:/work/Repo", "win32")).toBe(spelledPath("C:\\work\\Repo", "win32"));
+    expect(spelledPath("C:/work/repo", "win32")).not.toBe(spelledPath("C:/WORK/repo", "win32"));
+    expect(spelledPath("/cafe\u0301", "darwin")).toBe(spelledPath("/caf\u00e9", "darwin"));
+    expect(spelledPath("/cafe\u0301", "linux")).not.toBe(spelledPath("/caf\u00e9", "linux"));
+    expect(spelledPath("/vol/WS", "darwin")).not.toBe(spelledPath("/vol/ws", "darwin"));
   });
 });
 

@@ -78,6 +78,7 @@ export async function readGit(
     const gitConfig = filtersOf === undefined ? [] : (await repositoryConfig(filtersOf))?.blanks;
     if (gitConfig === undefined) return "failed";
     if (!lazyFetch) await refusePartialClone(folder);
+    if (signal?.aborted === true) return "stopped";
     run = await runTool("git", gitArgs(folder, args), {
       timeoutMs,
       signal,
