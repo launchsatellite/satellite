@@ -1,6 +1,4 @@
 import type { PullRequestFound, WorkspaceRef } from "../../shared/bridge-contract.ts";
-import { visibleText } from "../../shared/visible-text.ts";
-import { railPanelId, railTabId } from "../rail/rail.tsx";
 import { sendToClaudeCode } from "../sessions/send-to-claude-code.ts";
 import { Button } from "../ui/button.tsx";
 import { Icon } from "../ui/icon.tsx";
@@ -12,7 +10,6 @@ import { openRequest } from "./pull-request-requests.ts";
 import {
   absentSentence,
   loadingSentence,
-  moreSentence,
   sendLabel,
   troubleSentence,
 } from "./pull-request-words.ts";
@@ -139,37 +136,19 @@ function Row({
   );
 }
 
-function Commits({ found }: { found: PullRequestFound }) {
-  return (
-    <section aria-labelledby="ready-commits-label" className="flex flex-col">
-      <h3
-        id="ready-commits-label"
-        className="flex items-center px-2 pt-3 pb-1 text-[11.5px] font-semibold text-dim"
-      >
-        Commits
-        <span className="ml-auto font-pixel text-[11px] font-normal">
-          {found.commits.length + found.moreCommits}
-        </span>
-      </h3>
-      <ul data-testid="ready-commits" className="flex flex-col">
-        {found.commits.map((commit, index) => (
-          <li
-            key={`${commit.oid}-${String(index)}`}
-            data-testid={`ready-commit-${String(index)}`}
-            className="flex h-7 min-w-0 items-center gap-[10px] px-2 text-[12.5px]"
-          >
-            <span className="flex-none font-mono text-[11px] text-dim">{commit.oid}</span>
-            <span dir="ltr" className="min-w-0 truncate text-fg2 [unicode-bidi:isolate]">
-              {commit.headline === "" ? "No message" : visibleText(commit.headline)}
-            </span>
-          </li>
-        ))}
-      </ul>
-      {found.moreCommits > 0 && (
-        <p className="px-2 py-1 text-[12px] text-dim">{moreSentence(found.moreCommits)}</p>
-      )}
-    </section>
-  );
+export function ReadySummary({ entry }: { entry: PullRequestEntry | undefined }) {
+  const found = foundOf(entry);
+  if (found !== null) {
+    const { look, title } = readyCard(found);
+    return (
+      <>
+        <StatusPixel state={cardPixels[look]} size={6} />
+        <span className="truncate">{title}</span>
+      </>
+    );
+  }
+  if (entry?.answer?.kind === "absent") return <>No pull request</>;
+  return entry?.answer?.kind === "unavailable" ? <>Couldn&apos;t read it</> : <>Reading</>;
 }
 
 function Found({
@@ -185,19 +164,16 @@ function Found({
   const merge = card.look === "clear";
   return (
     <>
-      <div className="min-h-0 flex-1 overflow-y-auto px-2 pt-1 pb-2">
-        <Card found={found} look={card.look} title={card.title} />
-        {card.rows.length > 0 && (
-          <ul aria-label="What the merge waits on" className="flex flex-col">
-            {card.rows.map((row) => (
-              <Row key={row.key} row={row} found={found} workspace={workspace} onLink={onLink} />
-            ))}
-          </ul>
-        )}
-        <Commits found={found} />
-      </div>
+      <Card found={found} look={card.look} title={card.title} />
+      {card.rows.length > 0 && (
+        <ul aria-label="What the merge waits on" className="flex flex-col">
+          {card.rows.map((row) => (
+            <Row key={row.key} row={row} found={found} workspace={workspace} onLink={onLink} />
+          ))}
+        </ul>
+      )}
       {isHttps(found.url) && (
-        <div className="flex flex-none flex-col border-t border-line p-2">
+        <div className="flex flex-col px-1 pt-2">
           <Button
             variant={merge ? "primary" : "secondary"}
             testId={merge ? "ready-merge" : "ready-open"}
@@ -235,7 +211,7 @@ export function ReadyView({ entry, workspace, onLink }: ReadyViewProps) {
     if (answer.kind === "absent") {
       return (
         <Sentence testId="pull-request-sentence" text={absentSentence(answer.reason)}>
-          {answer.reason !== "target" && (
+          {answer.offer && (
             <Button
               variant="secondary"
               size="small"
@@ -253,19 +229,12 @@ export function ReadyView({ entry, workspace, onLink }: ReadyViewProps) {
     return null;
   };
   return (
-    <div
-      data-testid="ready"
-      data-state={state}
-      role="tabpanel"
-      id={railPanelId("ready")}
-      aria-labelledby={railTabId("ready")}
-      className="flex min-h-0 flex-1 flex-col"
-    >
+    <div data-testid="ready" data-state={state} className="flex flex-col px-2">
       {trouble !== null && (
         <p
           data-testid="pull-request-stale"
           role="status"
-          className="flex-none border-b border-line bg-side px-4 py-2 text-[12px] text-fg2"
+          className="px-2 pb-2 text-[12px] text-fg2"
         >
           {troubleSentence(trouble)}
         </p>

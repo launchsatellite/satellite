@@ -159,7 +159,7 @@ const secondId = "1c9d6c1e-2f3a-4b5c-8d7e-9f0a1b2c3d4e";
 const first: WorkspaceRef = { projectId: firstId, workspace: "main" };
 const second: WorkspaceRef = { projectId: secondId, workspace: "main" };
 
-async function setup(options: { push?: boolean } = {}) {
+async function setup(options: { push?: boolean; pushOther?: boolean } = {}) {
   const base = await realpath(await mkdtemp(join(tmpdir(), "satellite-pr-")));
   const dir = join(base, "gh");
   await mkdir(dir);
@@ -168,7 +168,7 @@ async function setup(options: { push?: boolean } = {}) {
   await writeFile(join(dir, "threads.json"), JSON.stringify({ stdout: threadsJson() }));
   process.env["SATELLITE_GH"] = JSON.stringify([process.execPath, file, dir]);
   const repo = await repository(base, "one", options.push ?? true);
-  const other = await repository(base, "two", true);
+  const other = await repository(base, "two", options.pushOther ?? true);
   let time = 1_000_000;
   const needing = vi.fn<(list: readonly Needing[]) => void>();
   let lookups = Promise.resolve();
@@ -274,13 +274,11 @@ describe("pull request reads", { timeout: 30_000 }, () => {
     const view = z.record(z.string(), z.unknown()).parse(JSON.parse(viewJson()));
     const oldest = Array.from({ length: 100 }, (_, index) => ({
       oid: String(index % 10).repeat(40),
-      headline: `old ${String(index)}`,
     }));
     await answer("view", { stdout: JSON.stringify({ ...view, commits: oldest }) });
     const newest = Array.from({ length: 100 }, (_, index) => ({
       commit: {
         oid: index === 99 ? headOid : "b".repeat(40),
-        messageHeadline: `new ${String(index)}`,
       },
     }));
     const threads = z.record(z.string(), z.unknown()).parse(JSON.parse(threadsJson()));
@@ -295,7 +293,7 @@ describe("pull request reads", { timeout: 30_000 }, () => {
     expect(again).toMatchObject({ kind: "found", moreCommits: 61 });
     const commits = again.kind === "found" ? again.commits : [];
     expect(commits).toHaveLength(100);
-    expect(commits.at(-1)).toEqual({ oid: "aaaaaaa", headline: "new 99" });
+    expect(commits.at(-1)).toEqual({ oid: "aaaaaaa" });
     expect((await calls()).map(({ args }) => args[0])).toEqual(["pr", "api", "pr", "api"]);
     advance(10_000);
     await answer("threads", { stdout: threadsJson() });
@@ -305,7 +303,7 @@ describe("pull request reads", { timeout: 30_000 }, () => {
   it("shows no pull request whose head branch is not the workspace branch", async () => {
     const { answer, read } = await setup();
     await answer("view", { stdout: viewJson([], "topic") });
-    expect(await read(first)).toEqual({ kind: "absent", reason: "none" });
+    expect(await read(first)).toMatchObject({ kind: "absent", reason: "none" });
   });
 
   it("shows a pull request whose head is the branch its upstream names, labelled with the branch it read", async () => {
@@ -323,7 +321,7 @@ describe("pull request reads", { timeout: 30_000 }, () => {
     await inRepo(repo, "config", "branch.fix.remote", "origin");
     await inRepo(repo, "config", "branch.fix.merge", "refs/heads/topic");
     await answer("view", { stdout: viewJson([], "fix", true) });
-    expect(await read(first)).toEqual({ kind: "absent", reason: "none" });
+    expect(await read(first)).toMatchObject({ kind: "absent", reason: "none" });
   });
 
   it("shows the viewer's own pull request from their fork, whatever their standing upstream", async () => {
@@ -339,7 +337,7 @@ describe("pull request reads", { timeout: 30_000 }, () => {
     await answer("threads", { stdout: threadsJson(fromFork("fork-owner"), "fork-owner") });
     expect(await read(first)).toMatchObject({ kind: "found", number: 12 });
     await answer("threads", { stdout: threadsJson(fromFork("stranger"), "fork-owner") });
-    expect(await read(first, true, true)).toEqual({ kind: "absent", reason: "none" });
+    expect(await read(first, true, true)).toMatchObject({ kind: "absent", reason: "none" });
   });
 
   it("shows no pull request from another repository when the upstream is the pull request's own repository", async () => {
@@ -354,7 +352,7 @@ describe("pull request reads", { timeout: 30_000 }, () => {
     await inRepo(repo, "config", "branch.fix.remote", "origin");
     await inRepo(repo, "config", "branch.fix.merge", "refs/heads/topic");
     await answer("view", { stdout: viewJson([], "topic", true) });
-    expect(await read(first)).toEqual({ kind: "absent", reason: "none" });
+    expect(await read(first)).toMatchObject({ kind: "absent", reason: "none" });
   });
 
   it("shows no pull request from another repository when the upstream's repository is unknown", async () => {
@@ -363,7 +361,7 @@ describe("pull request reads", { timeout: 30_000 }, () => {
     await inRepo(repo, "config", "branch.fix.remote", "origin");
     await inRepo(repo, "config", "branch.fix.merge", "refs/heads/topic");
     await answer("view", { stdout: viewJson([], "topic", true) });
-    expect(await read(first)).toEqual({ kind: "absent", reason: "none" });
+    expect(await read(first)).toMatchObject({ kind: "absent", reason: "none" });
   });
 
   it("shows no fork pull request on a branch that tracks the base repository's same-named branch", async () => {
@@ -375,35 +373,67 @@ describe("pull request reads", { timeout: 30_000 }, () => {
       "https://github.com/example-org/verify-repo.git",
     );
     await answer("view", { stdout: viewJson([], "main", true, "main") });
-    expect(await read(first)).toEqual({ kind: "absent", reason: "target" });
+    expect(await read(first)).toMatchObject({ kind: "absent", reason: "target" });
   });
 
   it("shows no pull request on its own base branch when the default branch cannot be read", async () => {
     const { answer, read } = await setup();
     await answer("view", { stdout: viewJson([], "main", false, "main") });
-    expect(await read(first)).toEqual({ kind: "absent", reason: "target" });
+    expect(await read(first)).toMatchObject({ kind: "absent", reason: "target" });
   });
 
   it("never shows a pull request for the repository's default branch", async () => {
     const { answer, read, repo } = await setup();
     await inRepo(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
     await answer("view", { stdout: viewJson() });
-    expect(await read(first)).toEqual({ kind: "absent", reason: "target" });
+    expect(await read(first)).toMatchObject({ kind: "absent", reason: "target" });
   });
 
   it("never runs gh on the default branch", async () => {
     const { answer, read, calls, repo } = await setup();
     await inRepo(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
     await answer("view", { stdout: viewJson() });
-    expect(await read(first)).toEqual({ kind: "absent", reason: "target" });
+    expect(await read(first)).toMatchObject({ kind: "absent", reason: "target" });
     expect(await calls()).toEqual([]);
   });
 
   it("never runs gh for a branch that is not pushed", async () => {
     const { answer, read, calls } = await setup({ push: false });
     await answer("view", { stdout: viewJson() });
-    expect(await read(first)).toEqual({ kind: "absent", reason: "not-pushed" });
+    expect(await read(first)).toMatchObject({ kind: "absent", reason: "not-pushed" });
     expect(await calls()).toEqual([]);
+  });
+
+  it("takes the default branch for a target even when it was never pushed", async () => {
+    const { read, calls, repo } = await setup({ push: false });
+    await inRepo(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
+    expect(await read(first)).toEqual({ kind: "absent", reason: "target", offer: false });
+    expect(await calls()).toEqual([]);
+  });
+
+  it("takes the main folder's branch for the target without a remote", async () => {
+    const { read, repo } = await setup({ push: false });
+    await inRepo(repo, "remote", "remove", "origin");
+    expect(await read(first)).toEqual({ kind: "absent", reason: "target", offer: false });
+  });
+
+  it("offers nothing from a detached main workspace without a remote", async () => {
+    const { read, repo } = await setup({ push: false, pushOther: false });
+    await inRepo(repo, "remote", "remove", "origin");
+    await inRepo(repo, "checkout", "-q", "--detach");
+    expect(await read(first)).toEqual({ kind: "absent", reason: "not-pushed", offer: false });
+  });
+
+  it("offers to open a pull request from the main workspace only when the default is known", async () => {
+    const { read, repo } = await setup({ push: false });
+    await inRepo(repo, "switch", "-q", "-c", "topic");
+    expect(await read(first)).toEqual({ kind: "absent", reason: "not-pushed", offer: false });
+    await inRepo(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
+    expect(await read(first, false, true)).toEqual({
+      kind: "absent",
+      reason: "not-pushed",
+      offer: true,
+    });
   });
 
   it("reuses an answer for ten seconds and asks who opened a pull request only once", async () => {
@@ -433,10 +463,10 @@ describe("pull request reads", { timeout: 30_000 }, () => {
   it("never answers a fresh read from a held absent answer", async () => {
     const { answer, read, calls, advance } = await setup();
     await answer("view", { exitCode: 1, stderr: 'no pull requests found for branch "main"' });
-    expect(await read(first)).toEqual({ kind: "absent", reason: "none" });
+    expect(await read(first)).toMatchObject({ kind: "absent", reason: "none" });
     advance(2_000);
     await answer("view", { stdout: viewJson() });
-    expect(await read(first, false, false)).toEqual({ kind: "absent", reason: "none" });
+    expect(await read(first, false, false)).toMatchObject({ kind: "absent", reason: "none" });
     expect(await read(first, false, true)).toMatchObject({ kind: "found", number: 12 });
     expect(await calls()).toHaveLength(3);
   });
@@ -507,13 +537,58 @@ describe("pull request reads", { timeout: 30_000 }, () => {
     expect(await calls()).toHaveLength(2);
   });
 
+  it("answers what git alone knows while a rate limit pauses gh", async () => {
+    const { answer, read, calls, advance, repo, other } = await setup({
+      push: false,
+      pushOther: false,
+    });
+    await inRepo(other, "config", "branch.main.remote", "origin");
+    await inRepo(other, "config", "branch.main.merge", "refs/heads/main");
+    const limited = { kind: "unavailable", reason: "rate-limited" };
+    const target = { kind: "absent", reason: "target", offer: false };
+    await inRepo(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
+    await answer("view", { exitCode: 1, stderr: "API rate limit exceeded for user" });
+    expect(await read(second)).toEqual(limited);
+    expect(await read(first)).toEqual(target);
+    const track = async (remote: string) => {
+      await inRepo(repo, "config", "branch.main.remote", remote);
+      await inRepo(repo, "config", "branch.main.merge", "refs/heads/main");
+    };
+    await track("origin");
+    expect(await read(first, false, true)).toEqual(target);
+    await inRepo(repo, "remote", "remove", "origin");
+    expect(await read(first, false, true)).toEqual(target);
+    await track(".");
+    expect(await read(first, false, true)).toEqual(target);
+    await inRepo(repo, "checkout", "-q", "--detach");
+    expect(await read(first, false, true)).toEqual({
+      kind: "absent",
+      reason: "not-pushed",
+      offer: false,
+    });
+    for (let index = 0; index < 8; index += 1) {
+      expect(await read(second, false, true)).toEqual(limited);
+    }
+    expect(await calls()).toHaveLength(1);
+    advance(899_999);
+    expect(await read(second, false, true)).toEqual(limited);
+    expect(await calls()).toHaveLength(1);
+    advance(1);
+    await answer("view", { exitCode: 1, stderr: "boom" });
+    expect(await read(second)).toEqual({ kind: "unavailable", reason: "failed" });
+    expect(await calls()).toHaveLength(2);
+    advance(60_000);
+    await read(second);
+    expect(await calls()).toHaveLength(3);
+  });
+
   it("shows no pull request it could not check the author of", async () => {
     const { answer, read } = await setup();
     await answer("view", { stdout: viewJson() });
     await answer("threads", { exitCode: 1, stderr: "boom" });
     expect(await read(first, true)).toEqual({ kind: "unavailable", reason: "failed" });
     await answer("threads", { stdout: threadsJson([{ number: 12, state: "OPEN" }]) });
-    expect(await read(first, true, true)).toEqual({ kind: "absent", reason: "none" });
+    expect(await read(first, true, true)).toMatchObject({ kind: "absent", reason: "none" });
   });
 
   it("shows the newest pull request opened by someone with write access, never a stranger's", async () => {
@@ -579,7 +654,7 @@ describe("pull request reads", { timeout: 30_000 }, () => {
     await answer("threads", {
       stdout: threadsJson([{ number: 41, state: "OPEN", authorAssociation: "NONE" }]),
     });
-    expect(await read(first)).toEqual({ kind: "absent", reason: "none" });
+    expect(await read(first)).toMatchObject({ kind: "absent", reason: "none" });
     expect(needing).not.toHaveBeenCalled();
   });
 

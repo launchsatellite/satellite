@@ -8,6 +8,7 @@ import { isObjectName } from "./file-sides.ts";
 interface ChangeBase {
   ref: string;
   name: string;
+  branch: string;
   oid: string;
 }
 type BaseLookup =
@@ -46,13 +47,13 @@ async function baseRef(
   if (start.remote !== null && start.unread === true) return failed;
   if (start.remote !== null && start.branch !== null) {
     const name = `${start.remote}/${start.branch}`;
-    return { ref: `refs/remotes/${name}`, name };
+    return { ref: `refs/remotes/${name}`, name, branch: start.branch };
   }
   if (samePath(folder, projectRoot)) return mainWorkspace;
   const branch = await currentBranch(projectRoot, signal);
   if (branch === undefined) return failed;
   if (branch === null) return mainDetached;
-  return { ref: `refs/heads/${branch}`, name: branch };
+  return { ref: `refs/heads/${branch}`, name: branch, branch };
 }
 
 export async function headOid(

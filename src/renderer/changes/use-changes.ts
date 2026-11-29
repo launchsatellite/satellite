@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isWatched, onWatchedChange } from "../bridge/watch-news.ts";
-import type {
-  BridgeResult,
-  ChangedFile,
-  ChangesList,
-  ChangesView,
-  WorkspaceRef,
+import {
+  bridgeLimits,
+  type BridgeResult,
+  type ChangedFile,
+  type ChangesList,
+  type ChangesView,
+  type WorkspaceRef,
 } from "../../shared/bridge-contract.ts";
 import { invoke } from "../bridge/bridge-client.ts";
 import { createSchedule } from "../ui/refresh-schedule.ts";
 import { unavailableSentence } from "./change-words.ts";
+import { commitsAfter, type KeptCommits } from "./kept-commits.ts";
 
 interface Header {
   workspace: string;
@@ -21,9 +23,10 @@ interface Header {
 interface ListedPlace {
   list: ChangesList | undefined;
   error: string | null;
+  commits: KeptCommits | undefined;
 }
 
-const keptLists = 16;
+const keptLists = bridgeLimits.workspacesPerProject + bridgeLimits.outsideWorktreesPerProject + 1;
 const noFiles: readonly ChangedFile[] = [];
 const transientReasons = new Set(["hung", "failed"]);
 
@@ -34,7 +37,7 @@ export function isVisible(): boolean {
 function answered(
   current: ListedPlace | undefined,
   result: BridgeResult<ChangesList>,
-): ListedPlace {
+): Omit<ListedPlace, "commits"> {
   const shown = current?.list;
   if (!result.ok) return { list: shown, error: result.error.message };
   const { changes } = result.value;
@@ -54,8 +57,11 @@ function withAnswer(
   result: BridgeResult<ChangesList>,
 ): ReadonlyMap<string, ListedPlace> {
   const current = lists.get(place);
-  const next = answered(current, result);
-  if (current?.error === next.error && JSON.stringify(current.list) === JSON.stringify(next.list)) {
+  const next = { ...answered(current, result), commits: commitsAfter(current?.commits, result) };
+  if (
+    current?.error === next.error &&
+    JSON.stringify([current.list, current.commits]) === JSON.stringify([next.list, next.commits])
+  ) {
     return lists;
   }
   const kept = new Map(lists);
@@ -78,6 +84,7 @@ function sameHeader(current: Header | null, next: Header): boolean {
 export interface ListedChanges {
   list: ChangesList | undefined;
   error: string | null;
+  commits: KeptCommits | undefined;
   fresh: boolean;
   answeredVisit: number | null;
   onAnswer: (listen: () => void) => () => void;
@@ -120,6 +127,7 @@ export function filesOf(list: ChangesList | undefined): readonly ChangedFile[] {
 export function useChanges(
   workspace: WorkspaceRef | null,
   view: ChangesView,
+  reading: boolean,
   finished: string,
   visit: number | null,
 ): ListedChanges & { header: Header | undefined } {
@@ -136,9 +144,10 @@ export function useChanges(
   const key = workspace?.workspace;
   const place = workspace === null ? null : changesPlace(workspace, view);
   const here = workspace === null ? null : workspacePlace(workspace);
-  const [askedPlace, setAskedPlace] = useState(place);
-  if (askedPlace !== place) {
-    setAskedPlace(place);
+  const readPlace = reading ? place : null;
+  const [askedPlace, setAskedPlace] = useState(readPlace);
+  if (askedPlace !== readPlace) {
+    setAskedPlace(readPlace);
     setFreshPlace(null);
   }
 
@@ -147,7 +156,7 @@ export function useChanges(
   }, [visit]);
 
   useEffect(() => {
-    if (projectId === undefined || key === undefined || place === null) return;
+    if (projectId === undefined || key === undefined || readPlace === null) return;
     let stopped = false;
     const schedule = createSchedule({
       visible: isVisible,
@@ -167,8 +176,8 @@ export function useChanges(
           view,
         });
         if (!stopped) {
-          setKept((current) => withAnswer(current, place, result));
-          setFreshPlace(result.ok && result.value.changes.kind === "files" ? place : null);
+          setKept((current) => withAnswer(current, readPlace, result));
+          setFreshPlace(result.ok && result.value.changes.kind === "files" ? readPlace : null);
           if (result.ok) {
             const files = result.value.changes.kind === "files";
             if (files) {
@@ -207,7 +216,7 @@ export function useChanges(
       window.removeEventListener("focus", schedule.refresh);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [projectId, key, view, place]);
+  }, [projectId, key, view, readPlace]);
 
   useEffect(() => {
     const before = seen.current;
@@ -234,7 +243,8 @@ export function useChanges(
   return {
     list: listed?.list,
     error: listed?.error ?? null,
-    fresh: place !== null && freshPlace === place,
+    commits: listed?.commits,
+    fresh: readPlace !== null && freshPlace === readPlace,
     answeredVisit,
     onAnswer,
     header: shownHeader,

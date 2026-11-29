@@ -71,6 +71,11 @@ export function readoutRest(found: PullRequestFound): string {
   return ` ${stateWord(found.state)} · ${checksSummary(found.counts)}`;
 }
 
+export function readoutShort(found: PullRequestFound): string {
+  const settled = found.state === "merged" || found.state === "closed";
+  return settled ? stateWord(found.state) : checksSummary(found.counts);
+}
+
 export function readoutPixel({ state, counts }: PullRequestFound): PixelState {
   if (state === "merged") return "done";
   if (state === "closed") return "idle";
@@ -83,10 +88,6 @@ export function checksState(counts: Counts): "failed" | "pending" | "passed" | "
   if (counts.total === 0) return "none";
   if (counts.failed > 0) return "failed";
   return counts.pending > 0 ? "pending" : "passed";
-}
-
-export function moreSentence(count: number): string {
-  return `${String(count)} more on GitHub.`;
 }
 
 export function openLabel(host: string, address: string, otherLabel: string): string {

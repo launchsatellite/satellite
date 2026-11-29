@@ -11,7 +11,7 @@ import {
 import { invoke } from "../bridge/bridge-client.ts";
 import { createSchedule } from "../ui/refresh-schedule.ts";
 import { fileSentence, folderSentence } from "./file-words.ts";
-import { recallTree, rememberTree } from "./tree-memory.ts";
+import { recallListings, rememberListings } from "./tree-memory.ts";
 
 type ShownRead = Exclude<FileRead, { kind: "same" }>;
 type KeptRead = Extract<FileRead, { kind: "text" | "link" }>;
@@ -126,12 +126,14 @@ export function afterList(
   return { value: next, problem };
 }
 
-function isSettled(list: BridgeResult<FilesList>, read: BridgeResult<FileRead> | null): boolean {
-  if (!list.ok) return false;
-  if (
-    list.value.folders.some(({ listing }) => listing.state === "hung" || listing.state === "failed")
-  ) {
-    return false;
+function isSettled(
+  list: BridgeResult<FilesList> | null,
+  read: BridgeResult<FileRead> | null,
+): boolean {
+  if (list !== null) {
+    if (!list.ok) return false;
+    const states = list.value.folders.map(({ listing }) => listing.state);
+    if (states.includes("hung") || states.includes("failed")) return false;
   }
   return read === null || (read.ok && !unsettled.includes(read.value.kind));
 }
@@ -148,7 +150,7 @@ export function useFiles(
   fileError: string | null;
 } {
   const [listings, setListings] = useState<Listings>(() =>
-    workspace === null ? new Map() : recallTree(workspace).listings,
+    workspace === null ? new Map() : recallListings(workspace),
   );
   const [shown, setShown] = useState<FileShown>();
   const [listProblem, setListProblem] = useState<string | null>(null);
@@ -158,11 +160,11 @@ export function useFiles(
   const seen = useRef({ asked: "", finished });
   const projectId = workspace?.projectId;
   const key = workspace?.workspace;
-  const asked = `${folders.join("\u0000")}\u0001${active ?? ""}`;
+  const asked = JSON.stringify([folders, active ?? null]);
 
   useEffect(() => {
     if (projectId !== undefined && key !== undefined) {
-      rememberTree({ projectId, workspace: key }, { listings });
+      rememberListings({ projectId, workspace: key }, listings);
     }
   }, [projectId, key, listings]);
 
@@ -194,16 +196,20 @@ export function useFiles(
               ? stampOf(current.read)
               : (keptRead(readKey(here, path))?.stamp ?? null);
         const [list, read] = await Promise.all([
-          invoke("files.list", { workspace: here, folders: [...open] }),
+          open.length === 0
+            ? Promise.resolve(null)
+            : invoke("files.list", { workspace: here, folders: [...open] }),
           path === undefined
             ? Promise.resolve(null)
             : invoke("files.read", { workspace: here, path, known }),
         ]);
         if (!stopped) {
-          const after = afterList(latest.current.listings, open, list);
-          latest.current.listings = after.value;
-          setListings(after.value);
-          setListProblem(after.problem);
+          if (list !== null) {
+            const after = afterList(latest.current.listings, open, list);
+            latest.current.listings = after.value;
+            setListings(after.value);
+            setListProblem(after.problem);
+          }
           if (path !== undefined && read !== null && path === latest.current.active) {
             const outcome = afterRead(latest.current.shown, readKey(here, path), path, read);
             latest.current.shown = outcome.value;

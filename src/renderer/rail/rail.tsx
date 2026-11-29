@@ -1,129 +1,214 @@
-import type { ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type FocusEvent } from "react";
+import { isLost } from "../changes/lost-focus.ts";
 import { CommandButton } from "../commands/commands-context.tsx";
-import { Button } from "../ui/button.tsx";
-import { Icon, type IconName } from "../ui/icon.tsx";
+import { Icon } from "../ui/icon.tsx";
+import { rowLook, rowRing } from "../ui/row-look.ts";
 import { StatusPixel } from "../ui/status-pixel.tsx";
-import { Tab, Tabs } from "../ui/tabs.tsx";
+import { VisibleName } from "../ui/visible-name.tsx";
 import { TopRow, type Frame } from "../window/top-row.tsx";
-
-export type RailView = "changes" | "files" | "ready";
+import { Panel, type PanelView } from "./panel.tsx";
+import { panelAfter, panelHeaderId, panelIds } from "./rail-panels.ts";
+import type { RailPanels } from "./use-rail-panels.ts";
 
 interface RailProps {
   frameLeft: number;
   frame: Frame;
-  view: RailView;
   folded: boolean;
-  shown: boolean;
-  pullRequest: number | null;
-  readyNeedsYou: boolean;
-  onView: (view: RailView) => void;
-  onUnfold: (view: RailView) => void;
-  children: ReactNode;
+  open: boolean;
+  needsYou: boolean;
+  holder: { label: string; onGo: () => void } | null;
+  place: string | null;
+  settled: boolean;
+  views: readonly (PanelView | false)[];
+  panels: RailPanels;
 }
 
-const views: readonly { view: RailView; icon: IconName }[] = [
-  { view: "changes", icon: "diff" },
-  { view: "files", icon: "folder" },
-  { view: "ready", icon: "pull-request" },
-];
-const labels: Record<RailView, string> = { changes: "Changes", files: "Files", ready: "Ready" };
+interface Reading {
+  place: string;
+  panel: string;
+  at: number;
+}
 
-function NeedsYou({ shown }: { shown: boolean }) {
-  if (!shown) return null;
+const holderId = "rail-holder";
+
+function sectionsIn(area: HTMLElement): HTMLElement[] {
+  return [...area.querySelectorAll<HTMLElement>("[data-panel]")];
+}
+
+function readingIn(area: HTMLElement, place: string): Reading | null {
+  const top = area.scrollTop;
+  const section = sectionsIn(area).find((each) => each.offsetTop + each.offsetHeight > top);
+  const panel = section?.dataset["panel"];
+  return section === undefined || panel === undefined
+    ? null
+    : { place, panel, at: section.offsetTop - top };
+}
+
+function FoldedRail({ needsYou }: { needsYou: boolean }) {
+  const label = needsYou ? "Show the rail, needs you" : "Show the rail";
   return (
-    <span
-      data-testid="rail-ready-needs-you"
-      className="pointer-events-none absolute top-1 right-1 flex"
-    >
-      <StatusPixel state="needs-you" size={6} />
+    <span data-guide="views" className="relative flex self-center">
+      <CommandButton
+        command="rail.toggle"
+        variant="ghost"
+        size="small"
+        icon="rail"
+        label={label}
+        tooltip={label}
+        expanded={false}
+        testId="rail-open"
+      />
+      {needsYou && (
+        <span
+          data-testid="rail-needs-you"
+          className="pointer-events-none absolute top-0 right-0 flex"
+        >
+          <StatusPixel state="needs-you" size={6} />
+        </span>
+      )}
     </span>
   );
 }
 
-export function railTabId(view: RailView): string {
-  return `rail-tab-${view}`;
-}
-
-export function railPanelId(view: RailView): string {
-  return `rail-panel-${view}`;
-}
+const restoreMs = 2000;
 
 export function Rail({
   frame,
   frameLeft,
-  view,
   folded,
-  shown,
-  pullRequest,
-  readyNeedsYou,
-  onView,
-  onUnfold,
-  children,
+  open,
+  needsYou,
+  holder,
+  place,
+  settled,
+  views: every,
+  panels,
 }: RailProps) {
-  const numberOf = (of: RailView) => (of === "ready" ? (pullRequest ?? undefined) : undefined);
-  const needsYouOn = (of: RailView) => of === "ready" && readyNeedsYou;
+  const area = useRef<HTMLDivElement>(null);
+  const reading = useRef<Reading | null>(null);
+  const waiting = useRef<number | null>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const settledAt = useRef<string | null>(null);
+  const inside = useRef<string | null>(null);
+  const done = useRef(panels.asked);
+  const { asked, scrollOf, keepScroll } = panels;
+  const views = every.filter((view) => view !== false);
+  const shown = views.map(({ id }) => id);
+  const order = shown.join(" ");
+
+  useLayoutEffect(() => {
+    const element = area.current;
+    if (element === null || place === null || !open) return;
+    const wanted = scrollOf(place);
+    const restore = () => {
+      element.scrollTop = wanted;
+      waiting.current = element.scrollTop < Math.floor(wanted) ? element.scrollTop : null;
+      reading.current = readingIn(element, place);
+    };
+    restore();
+    if (waiting.current === null || content.current === null) return;
+    const observer = new ResizeObserver(() => {
+      if (waiting.current !== null) restore();
+      else observer.disconnect();
+    });
+    observer.observe(content.current);
+    const timer = setTimeout(() => {
+      observer.disconnect();
+      if (waiting.current !== null) keepScroll(place, element.scrollTop);
+      waiting.current = null;
+    }, restoreMs);
+    return () => {
+      clearTimeout(timer);
+      waiting.current = null;
+      observer.disconnect();
+    };
+  }, [place, open, scrollOf, keepScroll]);
+
+  useLayoutEffect(() => {
+    const element = area.current;
+    const held = settledAt.current === place;
+    settledAt.current = settled && open ? place : null;
+    if (element === null || place === null || !open) return;
+    const before = reading.current;
+    const still = held && waiting.current === null && before?.place === place;
+    if (still && element.scrollTop === 0) {
+      const section = sectionsIn(element).find((each) => each.dataset["panel"] === before.panel);
+      if (section !== undefined) element.scrollTop = section.offsetTop - before.at;
+    }
+    reading.current = readingIn(element, place);
+  }, [order, place, open, settled]);
+
+  useLayoutEffect(() => {
+    const element = area.current;
+    if (element === null || asked === null || asked === done.current) return;
+    if (!open || asked.place !== place) return;
+    done.current = asked;
+    waiting.current = null;
+    const section = sectionsIn(element).find((each) => each.dataset["panel"] === asked.id);
+    if (section !== undefined) element.scrollTop = section.offsetTop;
+    keepScroll(asked.place, element.scrollTop);
+    if (section === undefined) return;
+    if (asked.focus) {
+      document.getElementById(panelHeaderId(asked.id))?.focus({ preventScroll: true });
+    }
+  }, [asked, place, open, keepScroll]);
+
+  useEffect(() => {
+    const lost = inside.current;
+    if (lost === null || !open || !isLost()) return;
+    const id = panelIds.find((each) => each === lost);
+    const next =
+      id === undefined ? (panelAfter("worktrees", shown) ?? "files") : panelAfter(id, shown);
+    const target =
+      id === "worktrees" && next !== id && holder !== null
+        ? holderId
+        : next === undefined
+          ? undefined
+          : panelHeaderId(next);
+    if (target !== undefined) document.getElementById(target)?.focus();
+  });
+
+  const stopWaiting = () => {
+    if (waiting.current !== null && place !== null && area.current !== null) {
+      keepScroll(place, area.current.scrollTop);
+    }
+    waiting.current = null;
+  };
+  const enter = (event: FocusEvent<HTMLElement>) => {
+    const part = event.target.closest<HTMLElement>("[data-panel]")?.dataset["panel"];
+    inside.current = part ?? (event.target.id === holderId ? holderId : null);
+  };
+  const leave = (event: FocusEvent<HTMLElement>) => {
+    const next = event.relatedTarget;
+    if (!(next instanceof Node) || !event.currentTarget.contains(next)) inside.current = null;
+  };
+
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden">
-      {!shown || folded ? (
+    <div className="flex h-full min-h-0 flex-col overflow-hidden" onFocus={enter} onBlur={leave}>
+      {place === null || folded ? (
         <TopRow frame={frame} left={frameLeft} right={0} className="h-11" />
-      ) : null}
-      {!shown ? null : folded ? (
-        <nav
-          aria-label="Workspace views"
-          data-guide="views"
-          className="flex flex-col items-center gap-1"
-        >
-          {views.map((shown) => (
-            <span key={shown.view} className="relative flex">
-              <Button
-                variant="ghost"
-                size="small"
-                icon={shown.icon}
-                label={labels[shown.view]}
-                tooltip={
-                  needsYouOn(shown.view) ? `${labels[shown.view]}, needs you` : labels[shown.view]
-                }
-                testId={railTabId(shown.view)}
-                data-number={numberOf(shown.view)}
-                onClick={() => {
-                  onUnfold(shown.view);
-                }}
-              />
-              <NeedsYou shown={needsYouOn(shown.view)} />
-            </span>
-          ))}
-        </nav>
       ) : (
-        <TopRow frame={frame} left={frameLeft} right={0} className="h-11 gap-1">
-          <Tabs
-            label="Workspace views"
-            value={view}
-            onChange={(next) => {
-              const picked = views.find((candidate) => candidate.view === next);
-              if (picked !== undefined) onView(picked.view);
-            }}
-            testId="rail-tabs"
-            activateOnFocus
-            data-guide="views"
-          >
-            {views.map((shown) => (
-              <Tab
-                key={shown.view}
-                value={shown.view}
-                id={railTabId(shown.view)}
-                panel={railPanelId(shown.view)}
-                testId={railTabId(shown.view)}
-                label={labels[shown.view]}
-                tooltip={labels[shown.view]}
-                description={needsYouOn(shown.view) ? "Needs you" : undefined}
-                data-number={numberOf(shown.view)}
-                className="relative"
+        <TopRow frame={frame} left={frameLeft} right={0} className="h-11 gap-2">
+          <span data-guide="views" className="flex min-w-0">
+            {holder === null ? (
+              <span className="px-1 text-[13px] font-semibold text-fg">Workspace</span>
+            ) : (
+              <button
+                type="button"
+                id={holderId}
+                data-testid={holderId}
+                onClick={holder.onGo}
+                className={`flex h-7 min-w-0 items-center gap-[6px] px-1 text-[12.5px] text-fg2 ${rowLook(false)} ${rowRing}`}
               >
-                <Icon name={shown.icon} />
-                <NeedsYou shown={needsYouOn(shown.view)} />
-              </Tab>
-            ))}
-          </Tabs>
+                <span className="flex flex-none text-dim">
+                  <Icon name="chevron-left" size={13} />
+                </span>
+                <span dir="ltr" className="truncate [unicode-bidi:isolate]">
+                  Inside <VisibleName text={holder.label} />
+                </span>
+              </button>
+            )}
+          </span>
           <span className="flex-1" />
           <CommandButton
             command="rail.toggle"
@@ -136,8 +221,45 @@ export function Rail({
           />
         </TopRow>
       )}
-      <div hidden={folded} className="flex min-h-0 flex-1 flex-col">
-        {children}
+      {place !== null && folded && <FoldedRail needsYou={needsYou} />}
+      <div
+        ref={area}
+        hidden={folded || place === null}
+        data-testid="rail-page"
+        data-settled={panels.settled}
+        onWheel={stopWaiting}
+        onPointerDown={stopWaiting}
+        onKeyDown={stopWaiting}
+        onClick={stopWaiting}
+        onFocus={stopWaiting}
+        onScroll={(event) => {
+          const element = event.currentTarget;
+          if (place === null || !open || element.clientHeight === 0) return;
+          if (waiting.current === element.scrollTop) return;
+          waiting.current = null;
+          keepScroll(place, element.scrollTop);
+          reading.current = readingIn(element, place);
+        }}
+        className="relative min-h-0 flex-1 scroll-pt-[37px] overflow-y-auto [scrollbar-gutter:stable]"
+      >
+        <div ref={content}>
+          {views.map((view) => (
+            <Panel
+              key={view.id}
+              view={view}
+              open={panels.isOpen(view.id)}
+              onToggle={() => {
+                const element = area.current;
+                const section =
+                  element && sectionsIn(element).find((each) => each.dataset["panel"] === view.id);
+                if (element && section && panels.isOpen(view.id)) {
+                  element.scrollTop = Math.min(element.scrollTop, section.offsetTop);
+                }
+                panels.toggle(view.id);
+              }}
+            />
+          ))}
+        </div>
       </div>
     </div>
   );

@@ -105,6 +105,7 @@ function spies() {
         ahead: null,
         behind: null,
         conflict: null,
+        commits: null,
         changes: { kind: "files", files: [], more: 0, longPaths: 0, untrackedLeftOut: false },
       }),
     ),
@@ -117,7 +118,7 @@ function spies() {
       Promise.resolve({ kind: "found", paths: [] }),
     ),
     "pullRequest.read": vi.fn<BridgeHandler<"pullRequest.read">>(() =>
-      Promise.resolve({ kind: "absent", reason: "none" }),
+      Promise.resolve({ kind: "absent", reason: "none", offer: true }),
     ),
     "pullRequest.log": vi.fn<BridgeHandler<"pullRequest.log">>(() =>
       Promise.resolve({ kind: "empty" }),

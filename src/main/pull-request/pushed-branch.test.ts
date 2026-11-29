@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, it, vi } from "vitest";
-import { isPushed } from "./pushed-branch.ts";
+import { branchFacts, isPushed } from "./pushed-branch.ts";
 
 vi.mock("../platform/user-environment.ts", () => ({
   userEnvironment: () =>
@@ -39,52 +39,57 @@ async function repository() {
   return { repo, git };
 }
 
+async function pushed(repo: string, branch: string | null) {
+  const facts = await branchFacts(repo, branch, signal);
+  return facts === undefined ? undefined : isPushed(repo, branch, facts, signal);
+}
+
 describe("isPushed", { timeout: 30_000 }, () => {
   it("a branch with an upstream is pushed", async () => {
     const { repo, git } = await repository();
     await git("push", "-q", "-u", "origin", "main");
-    expect(await isPushed(repo, "main", signal)).toBe(true);
+    expect(await pushed(repo, "main")).toBe(true);
   });
 
   it("a branch whose upstream is configured is pushed even before a fetch", async () => {
     const { repo, git } = await repository();
     await git("checkout", "-q", "-b", "topic");
-    expect(await isPushed(repo, "topic", signal)).toBe(false);
+    expect(await pushed(repo, "topic")).toBe(false);
     await git("config", "branch.topic.remote", "origin");
     await git("config", "branch.topic.merge", "refs/heads/topic");
-    expect(await isPushed(repo, "topic", signal)).toBe(true);
+    expect(await pushed(repo, "topic")).toBe(true);
   });
 
   it("a branch pushed without an upstream is pushed", async () => {
     const { repo, git } = await repository();
     await git("checkout", "-q", "-b", "topic");
     await git("push", "-q", "origin", "topic");
-    expect(await isPushed(repo, "topic", signal)).toBe(true);
+    expect(await pushed(repo, "topic")).toBe(true);
   });
 
   it("a branch with a slash is found", async () => {
     const { repo, git } = await repository();
     await git("checkout", "-q", "-b", "feat/deep/topic");
     await git("push", "-q", "origin", "feat/deep/topic");
-    expect(await isPushed(repo, "feat/deep/topic", signal)).toBe(true);
+    expect(await pushed(repo, "feat/deep/topic")).toBe(true);
     await git("checkout", "-q", "-b", "topic");
-    expect(await isPushed(repo, "topic", signal)).toBe(false);
+    expect(await pushed(repo, "topic")).toBe(false);
   });
 
   it("a new local branch is not", async () => {
     const { repo, git } = await repository();
     await git("push", "-q", "origin", "main");
     await git("checkout", "-q", "-b", "fresh");
-    expect(await isPushed(repo, "fresh", signal)).toBe(false);
+    expect(await pushed(repo, "fresh")).toBe(false);
   });
 
   it("a detached head is not", async () => {
     const { repo } = await repository();
-    expect(await isPushed(repo, null, signal)).toBe(false);
+    expect(await pushed(repo, null)).toBe(false);
   });
 
   it("answers undefined for a name git would read as an option", async () => {
     const { repo } = await repository();
-    expect(await isPushed(repo, "--all", signal)).toBeUndefined();
+    expect(await pushed(repo, "--all")).toBeUndefined();
   });
 });

@@ -53,4 +53,18 @@ describe("fileAfter", () => {
     expect(fileAfter(listed("a", "f", "h", "z"), "g", undefined, 1)).toBe(2);
     expect(fileAfter(listed("a", "f", "h", "z"), "g", undefined, -1)).toBe(1);
   });
+
+  it("walks the rows in the order they are grouped, from an open file that left too", () => {
+    const rows = ["z.md", "src-old/b", "src/a", "src/z", "src/lib/c", "src/lib/deep/d"];
+    const grouped = listed(...rows);
+    rows.slice(1).forEach((path, index) => {
+      expect(fileAfter(grouped, rows[index], undefined, 1)).toBe(index + 1);
+      expect(fileAfter(grouped, path, undefined, -1)).toBe(index);
+    });
+    const moved = listed("new.md", "src/a", "src/y", "src/lib/b", "src/lib/c");
+    expect(fileAfter(moved, "src/z", undefined, 1)).toBe(3);
+    expect(fileAfter(moved, "src/z", undefined, -1)).toBe(2);
+    expect(fileAfter(moved, "z.md", undefined, 1)).toBe(1);
+    expect(fileAfter(moved, "z.md", undefined, -1)).toBe(0);
+  });
 });

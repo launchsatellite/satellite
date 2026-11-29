@@ -5,6 +5,7 @@ import type { Journey } from "../journeys.ts";
 import {
   gone,
   hooksAnswered,
+  openPanel,
   promptTimeoutMs,
   standInInput,
   startClaude,
@@ -97,12 +98,12 @@ async function rowGone(session: AppSession, when: string): Promise<void> {
   await gone(session, "inbox-repo-alpha", when);
 }
 
-async function showTab(session: AppSession): Promise<void> {
-  await session.page.getByTestId("rail-tab-ready").click();
+async function showReady(session: AppSession): Promise<void> {
+  await openPanel(session, "ready", "to read it");
 }
 
-async function openTab(session: AppSession): Promise<void> {
-  await showTab(session);
+async function openCard(session: AppSession): Promise<void> {
+  await showReady(session);
   await visible(session, "ready-card", "after opening Ready");
 }
 
@@ -146,10 +147,15 @@ async function noticesAre(session: AppSession, expected: unknown[], when: string
 
 async function opened(session: AppSession): Promise<void> {
   await select(session, "alpha");
-  await attributeIs(session, "rail-tab-ready", "data-number", "12", "without a click");
-  await openTab(session);
+  await attributeIs(session, "header-pull-request", "data-number", "12", "without a click");
+  await openCard(session);
   await textHolds(session, "ready-title", "Nothing blocks the merge", "with every row clear");
   await textHolds(session, "ready-row-threads", "Every thread resolved", "once threads are read");
+  await session.page.getByTestId("panel-ready").click();
+  await gone(session, "ready", "once its panel folded");
+  await textHolds(session, "panel-ready-summary", "Nothing blocks the merge", "when folded");
+  await session.page.getByTestId("header-pull-request").click();
+  await visible(session, "ready-card", "after the header's pull request was pressed");
   await session.page.getByTestId("ready-merge").click();
   await textHolds(session, "link-dialog", "pull/12", "after Merge on GitHub");
   await session.page.keyboard.press("Escape");
@@ -169,7 +175,7 @@ async function opened(session: AppSession): Promise<void> {
 
 async function appears(session: AppSession): Promise<void> {
   await select(session, "alpha");
-  await showTab(session);
+  await showReady(session);
   await textHolds(
     session,
     "pull-request-sentence",
@@ -179,7 +185,7 @@ async function appears(session: AppSession): Promise<void> {
   await startClaude(session, 1);
   await session.mark("opened");
   await endTurn(session, true);
-  await attributeIs(session, "rail-tab-ready", "data-number", "12", "after the turn");
+  await attributeIs(session, "header-pull-request", "data-number", "12", "after the turn");
   const asked = (await ghEvents(session)).map((event) => event.args.join(" "));
   assert.ok(
     asked.some((line) => line.startsWith("pr view 12 ")),
@@ -255,10 +261,10 @@ async function hostile(session: AppSession): Promise<void> {
   const title = await page.title();
   await startedClaude(session);
   await endTurn(session, true);
-  await openTab(session);
+  await openCard(session);
   await textHolds(session, "pull-request-check-0", "--repo evil/x", "in the failed checks");
   const written = await page.getByTestId("ready").innerText();
-  assert.ok(written.includes("<img src=x"), "a commit headline's markup was not shown as text");
+  assert.ok(written.includes("<img src=x"), "a check name's markup was not shown as text");
   assert.ok(!written.includes("\u202e"), "a direction override reached the window unrevealed");
   const counts = await page
     .getByTestId("ready")
@@ -288,7 +294,7 @@ async function hostile(session: AppSession): Promise<void> {
 
 async function signedOut(session: AppSession): Promise<void> {
   await select(session, "alpha");
-  await showTab(session);
+  await showReady(session);
   await textHolds(
     session,
     "pull-request-sentence",

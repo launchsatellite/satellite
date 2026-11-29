@@ -16,6 +16,7 @@ import { isInsidePath } from "../platform/paths.ts";
 import { AbandonedRun, runTool, ToolStopped, type ToolRun } from "../platform/tools.ts";
 import type { ProjectStore } from "../projects/project-list.ts";
 import { sessionFolder } from "../sessions/session-folder.ts";
+import { defaultStart } from "../workspaces/create-steps.ts";
 import {
   logArguments,
   threadsArguments,
@@ -67,7 +68,8 @@ interface Running {
   answer: Promise<PullRequestAnswer>;
 }
 
-type Failure = PullRequestTrouble | "none" | "not-pushed" | "target";
+type Absence = Extract<PullRequestAnswer, { kind: "absent" }>;
+type Failure = PullRequestTrouble | Absence["reason"];
 
 const viewMs = 20_000;
 const threadsMs = 20_000;
@@ -91,6 +93,10 @@ function isSettled(answer: PullRequestAnswer): boolean {
   return answer.kind === "unavailable" && settledTroubles.has(answer.reason);
 }
 
+function isRateLimited(answer: PullRequestAnswer): boolean {
+  return answer.kind === "unavailable" && answer.reason === "rate-limited";
+}
+
 function addressKey({ host, owner, repo, number }: PullRequestPlace): string {
   return `${host}/${owner}/${repo}#${String(number)}`;
 }
@@ -101,6 +107,31 @@ function keyOf({ projectId, workspace }: WorkspaceRef): string {
 
 function unavailable(reason: PullRequestTrouble): PullRequestAnswer {
   return { kind: "unavailable", reason };
+}
+
+function absent(reason: Absence["reason"]): Absence {
+  return { kind: "absent", reason, offer: reason !== "target" };
+}
+
+async function settledAbsence(
+  found: Absence,
+  root: string,
+  workspace: WorkspaceRef,
+  branch: string | null,
+  signal: AbortSignal,
+): Promise<Absence> {
+  if (found.reason === "target") return found;
+  const start = await defaultStart(root, undefined, signal);
+  const local = start?.remote === null && start.remotes === 0;
+  const target = local
+    ? workspace.workspace === "main"
+      ? branch
+      : await currentBranch(root, signal)
+    : start !== undefined && start.remote !== null
+      ? start.branch
+      : null;
+  if (typeof target === "string" && target === branch) return absent("target");
+  return { ...found, offer: typeof target === "string" || workspace.workspace !== "main" };
 }
 
 function troubleOf(failure: Failure): PullRequestTrouble {
@@ -214,14 +245,16 @@ export function createPullRequests({
     }: Pick<Remembered, "answer" | "place" | "verified" | "branch">,
   ) => {
     const before = memory.get(key);
-    const failed = answer.kind === "unavailable";
+    const limited = isRateLimited(answer);
+    const failed = answer.kind === "unavailable" && !limited;
     const keeps =
       answer.kind === "unavailable" &&
       transient.has(answer.reason) &&
       before !== undefined &&
       (branch === null || before.branch === branch);
     const kept = answer.kind === "found" ? answer : keeps ? before.kept : null;
-    const failures = failed ? (before?.failures ?? 0) + 1 : 0;
+    const held = limited ? (before?.failures ?? 0) : 0;
+    const failures = failed ? (before?.failures ?? 0) + 1 : held;
     const hold = Math.min(firstHoldMs * 2 ** (failures - 1), longestHoldMs);
     memory.set(key, {
       ...base,
@@ -254,6 +287,13 @@ export function createPullRequests({
     lastLogs.set(asked, { at: now(), answer });
   };
 
+  const askGh = async (...asked: Parameters<typeof runGh>): ReturnType<typeof runGh> => {
+    if (pace.paused()) return { failure: "rate-limited" };
+    const result = await runGh(...asked);
+    if ("failure" in result && result.failure === "rate-limited") pace.pause();
+    return result;
+  };
+
   const askConversation = async (
     place: PullRequestPlace,
     head: string,
@@ -262,17 +302,10 @@ export function createPullRequests({
     signal: AbortSignal,
   ): Promise<Conversation | { failure: PullRequestTrouble }> => {
     const result = await pace.run(
-      () =>
-        pace.paused()
-          ? Promise.resolve({ failure: "rate-limited" as const })
-          : runGh(threadsArguments(place, head, detail), folder, threadsMs, signal),
+      () => askGh(threadsArguments(place, head, detail), folder, threadsMs, signal),
       { signal, asked: detail },
     );
-    if ("failure" in result) {
-      const reason = troubleOf(result.failure);
-      if (reason === "rate-limited") pace.pause();
-      return { failure: reason };
-    }
+    if ("failure" in result) return { failure: troubleOf(result.failure) };
     return parseConversation(result.run.stdout, detail) ?? { failure: "failed" };
   };
 
@@ -282,18 +315,11 @@ export function createPullRequests({
     signal: AbortSignal,
     asked: boolean,
   ): Promise<ReturnType<typeof parseView> | { failure: PullRequestTrouble }> => {
-    const result = await pace.run(
-      () =>
-        pace.paused()
-          ? Promise.resolve({ failure: "rate-limited" as const })
-          : runGh(viewArguments(number), folder, viewMs, signal),
-      { signal, asked },
-    );
-    if ("failure" in result) {
-      const reason = troubleOf(result.failure);
-      if (reason === "rate-limited") pace.pause();
-      return { failure: reason };
-    }
+    const result = await pace.run(() => askGh(viewArguments(number), folder, viewMs, signal), {
+      signal,
+      asked,
+    });
+    if ("failure" in result) return { failure: troubleOf(result.failure) };
     return parseView(result.run.stdout);
   };
 
@@ -317,43 +343,41 @@ export function createPullRequests({
     });
     const viewed = await pace.run(
       async () => {
-        if (pace.paused()) return { failure: "rate-limited" as const };
         const current = await currentBranch(folder, signal);
         if (current === undefined) return { failure: "failed" as const };
         branch = current;
-        const pushed = await isPushed(folder, branch, signal);
-        if (pushed === undefined) return { failure: "failed" as const };
-        if (!pushed) return { failure: "not-pushed" as const };
         const facts = await branchFacts(folder, branch, signal);
         if (facts === undefined) return { failure: "failed" as const };
         if (facts.isDefault) return { failure: "target" as const };
-        const result = await runGh(viewArguments(), folder, viewMs, signal);
+        const pushed = await isPushed(folder, branch, facts, signal);
+        if (pushed === undefined) return { failure: "failed" as const };
+        if (!pushed) return { failure: "not-pushed" as const };
+        const result = await askGh(viewArguments(), folder, viewMs, signal);
         if ("failure" in result) return result;
         return { run: result.run, branch, facts };
       },
       { signal, asked: detail },
     );
     if ("failure" in viewed) {
-      if (viewed.failure === "rate-limited") pace.pause();
       if (
         viewed.failure === "none" ||
         viewed.failure === "not-pushed" ||
         viewed.failure === "target"
       ) {
-        return nothing({ kind: "absent", reason: viewed.failure });
+        return nothing(absent(viewed.failure));
       }
       return nothing(unavailable(viewed.failure));
     }
     let parsed = parseView(viewed.run.stdout);
     if (parsed === null) return nothing(unavailable("failed"));
     if (parsed.found.base !== null && parsed.found.base === viewed.branch) {
-      return nothing({ kind: "absent", reason: "target" });
+      return nothing(absent("target"));
     }
     if (
       !belongsTo(parsed.found, parsed.place, viewed.branch, viewed.facts) ||
       parsed.found.head === null
     ) {
-      return nothing({ kind: "absent", reason: "none" });
+      return nothing(absent("none"));
     }
     const head = parsed.found.head;
     let conversation: Conversation | null = null;
@@ -369,7 +393,7 @@ export function createPullRequests({
           trusted.find((candidate) => candidate.here) ??
           trusted.find((candidate) => candidate.open) ??
           trusted[0];
-        if (better === undefined) return nothing({ kind: "absent", reason: "none" });
+        if (better === undefined) return nothing(absent("none"));
         const again = await readNumber(better.number, folder, signal, detail);
         if (again === null) return nothing(unavailable("failed"));
         if ("failure" in again) return nothing(unavailable(again.failure));
@@ -378,7 +402,7 @@ export function createPullRequests({
           !sameRepository(again.place, parsed.place) ||
           !belongsTo(again.found, again.place, viewed.branch, viewed.facts)
         ) {
-          return nothing({ kind: "absent", reason: "none" });
+          return nothing(absent("none"));
         }
         parsed = again;
         conversation = null;
@@ -414,7 +438,7 @@ export function createPullRequests({
     fresh: boolean,
   ): PullRequestAnswer | undefined => {
     const { answer } = held;
-    if (fresh) return undefined;
+    if (fresh || (isRateLimited(answer) && !pace.paused())) return undefined;
     const enough =
       !detail ||
       isSettled(answer) ||
@@ -442,8 +466,25 @@ export function createPullRequests({
         memory.get(key)?.verified ?? null,
       );
       controller.signal.throwIfAborted();
-      remember(key, { folder, workspace }, result);
-      return result.answer;
+      const held = memory.get(key);
+      const unseen = held === undefined || held.kept === null || held.branch !== result.branch;
+      const limited = isRateLimited(result.answer) && unseen;
+      const absence = result.answer.kind === "absent" ? result.answer : absent("none");
+      const settled =
+        result.answer.kind === "absent" || limited
+          ? await settledAbsence(
+              absence,
+              (await store.project(workspace.projectId)).path,
+              workspace,
+              result.branch,
+              controller.signal,
+            )
+          : null;
+      const answer =
+        settled === null || (limited && settled.reason !== "target") ? result.answer : settled;
+      controller.signal.throwIfAborted();
+      remember(key, { folder, workspace }, { ...result, answer });
+      return answer;
     })().finally(() => {
       active.delete(read);
       if (running.get(key)?.answer === answer) running.delete(key);
@@ -468,16 +509,12 @@ export function createPullRequests({
     active.add(read);
     try {
       const result = await pace.run(
-        () =>
-          pace.paused()
-            ? Promise.resolve({ failure: "rate-limited" as const })
-            : runGh(logArguments(place, job), folder, logMs, controller.signal),
+        () => askGh(logArguments(place, job), folder, logMs, controller.signal),
         { signal: controller.signal, lane: "log", owner },
       );
       if ("failure" in result) {
         if (result.oversize === true) return { kind: "too-large" };
         const reason = troubleOf(result.failure);
-        if (reason === "rate-limited") pace.pause();
         return { kind: "unavailable", reason };
       }
       const { lines, more } = failedLines(result.run.stdout);
@@ -533,7 +570,6 @@ export function createPullRequests({
           const reused = answerFrom(held, detail, fresh);
           if (reused !== undefined) return reused;
         }
-        if (pace.paused()) return unavailable("rate-limited");
         return start(key, workspace, folder, detail).answer;
       },
       "pullRequest.log": async ({ workspace, job }) => {

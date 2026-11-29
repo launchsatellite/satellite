@@ -5,7 +5,7 @@ import { crc32 } from "node:zlib";
 import type { Page } from "playwright-core";
 import type { AppSession } from "../driver.ts";
 import type { Journey } from "../journeys.ts";
-import { startClaude, stateIs, waitUntil } from "./conditions.ts";
+import { gone, openPanel, openRail, startClaude, stateIs, waitUntil } from "./conditions.ts";
 
 interface Row {
   path: string;
@@ -131,7 +131,7 @@ async function tabPaths(page: Page): Promise<{ titles: string[]; active: number 
 async function listsTheDisk(session: AppSession): Promise<void> {
   const { page } = session;
   await page.getByTestId("workspace-repo-alpha").click();
-  await page.getByTestId("rail-tab-files").click();
+  await openRail(session);
   await rowOf(session, "README.md", "after opening Files");
   const listed = await rows(page);
   const root = listed.filter((row) => !row.path.includes("/"));
@@ -167,6 +167,15 @@ async function listsTheDisk(session: AppSession): Promise<void> {
   );
   const violations = await page.evaluate((): unknown => Reflect.get(window, "policyViolations"));
   assert.deepEqual(violations, [], "the tree broke the content security policy");
+}
+
+async function keepsFoldersOpen(session: AppSession): Promise<void> {
+  const { page } = session;
+  await openFolder(session, "src");
+  await page.getByTestId("workspace-repo-main").click();
+  await page.getByTestId("workspace-repo-alpha").click();
+  const row = await rowOf(session, "src", "after another workspace was shown");
+  assert.equal(row.open, "true", "src closed while another workspace was shown");
 }
 
 async function opensReadOnly(session: AppSession, folder: string): Promise<void> {
@@ -268,8 +277,9 @@ async function findsByName(session: AppSession): Promise<void> {
   while ((await page.getByTestId("file-tab-0-close").count()) > 0) {
     await page.getByTestId("file-tab-0-close").click({ force: true });
   }
-  await page.getByTestId("rail-tab-changes").click();
-  await page.getByTestId("changes").waitFor({ timeout: waitMs });
+  await openPanel(session, "files", "before it is folded");
+  await page.getByTestId("panel-files").click();
+  await gone(session, "files", "once its panel folded");
   await openByName(session, "needle", deepFile);
   await editorShows(session, "needle", "after opening it by name");
 }
@@ -284,7 +294,7 @@ async function opensBesideASession(session: AppSession): Promise<void> {
   await openByName(session, "src/app", "src/app.ts");
   await editorShows(session, "greet", "after opening src/app.ts");
 
-  await page.getByTestId("rail-tab-files").click();
+  await openPanel(session, "files", "with a file in front");
   const hostile = (await rows(page)).find((row) => row.path.includes("report"));
   assert.ok(hostile !== undefined, "the hostile name was not listed");
   await rowLocator(page, hostile.path).click();
@@ -361,6 +371,7 @@ export const filesJourney: Journey = {
       });
     });
     await listsTheDisk(session);
+    await keepsFoldersOpen(session);
     await opensReadOnly(session, folder);
     await followsTheDisk(session, folder);
     await remembersTabs(session);

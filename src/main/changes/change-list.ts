@@ -1,4 +1,5 @@
 import { changeLetter, changesLimits, type ChangeLetter } from "../../shared/bridge-contract.ts";
+import { byFolder } from "../../shared/folder-order.ts";
 import { storedObjects, readGit, type GitStop } from "../workspaces/git-command.ts";
 import type { ToolRun } from "../platform/tools.ts";
 import { ownWorktreeEntries } from "../workspaces/own-worktrees.ts";
@@ -456,7 +457,7 @@ export async function readChangeList(
   const once = oncePerPath([...withUnmerged(parsed.records, unmerged), ...untracked]);
   const merged = await withoutTouched(folder, once.kept, signal);
   const named = merged.filter(isNamed).sort(trackedFirst);
-  const kept = named.slice(0, changesLimits.files).sort(byPath);
+  const kept = named.slice(0, changesLimits.files).sort((a, b) => byFolder(a.path, b.path));
   return {
     kind: "files",
     records: await stamped(folder, kept, signal),

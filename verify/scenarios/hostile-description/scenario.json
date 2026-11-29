@@ -1,5 +1,5 @@
 {
-  "description": "A clone of a local upstream with one pushed workspace, alpha, and a stand-in gh that answers a pull request whose failed check, commit headline, reviewer and review id are hostile text. The review asks for changes on the head commit, so Ready offers to send it. Satellite is set to the light theme.",
+  "description": "A clone of a local upstream with one pushed workspace, alpha, and a stand-in gh that answers a pull request whose failed check, reviewer and review id are hostile text. The review asks for changes on the head commit, so Ready offers to send it. Satellite is set to the light theme.",
   "folders": [
     {
       "name": "upstream",
@@ -132,7 +132,7 @@
         ],
         "checks": [
           {
-            "name": "--repo evil/x",
+            "name": "--repo evil/x <img src=x onerror=\"document.title = 'pwned'\"> \u202ereversed",
             "workflow": "CI",
             "status": "COMPLETED",
             "conclusion": "FAILURE",
@@ -184,16 +184,13 @@
         ],
         "commits": [
           {
-            "oid": "1111111111111111111111111111111111111111",
-            "headline": "<img src=x onerror=\"document.title = 'pwned'\"> \u202eAdd the greeting"
+            "oid": "1111111111111111111111111111111111111111"
           },
           {
-            "oid": "2222222222222222222222222222222222222222",
-            "headline": "Name the person in the greeting"
+            "oid": "2222222222222222222222222222222222222222"
           },
           {
-            "oid": "3333333333333333333333333333333333333333",
-            "headline": "Write the guide"
+            "oid": "3333333333333333333333333333333333333333"
           }
         ]
       }

@@ -17,10 +17,8 @@ interface TabsProps {
   value: string | null;
   onChange: (value: string) => void;
   testId: string;
-  activateOnFocus?: boolean;
   className?: string;
   children: ReactNode;
-  [data: `data-${string}`]: string | undefined;
 }
 
 interface TabClose {
@@ -56,16 +54,7 @@ function focusSelectedIfLost(list: Element | null): void {
   });
 }
 
-export function Tabs({
-  label,
-  value,
-  onChange,
-  testId,
-  activateOnFocus = false,
-  className,
-  children,
-  ...data
-}: TabsProps) {
+export function Tabs({ label, value, onChange, testId, className, children }: TabsProps) {
   const list = useRef<HTMLDivElement>(null);
   const [focusInside, setFocusInside] = useState(false);
   useEffect(() => {
@@ -86,10 +75,8 @@ export function Tabs({
       className="contents"
     >
       <TabsPrimitive.List
-        {...data}
         aria-label={label}
         data-testid={testId}
-        activateOnFocus={activateOnFocus}
         ref={list}
         onBlur={(event) => {
           setFocusInside(event.currentTarget.contains(event.relatedTarget));

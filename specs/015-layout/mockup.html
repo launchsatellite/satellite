@@ -158,6 +158,14 @@ svg.i.s{width:14px;height:14px}
 .pane{flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden}
 .ph{display:flex;align-items:center;gap:8px;padding:4px 6px 10px;flex:none}
 .ph b{font:600 14px "Funnel Sans"}
+.rtop b{font:600 13px "Funnel Sans";padding-left:4px}
+.pn{display:flex;align-items:center;gap:8px;height:36px;flex:none;margin:0 -8px;padding:0 12px;border-top:1px solid var(--line);background:var(--win);color:var(--dim)}
+.pn b{font:600 12.5px "Funnel Sans";color:var(--fg)}
+.pn .ro{font-size:11px}
+.pn .sm{margin-left:auto;display:flex;align-items:center;gap:7px;min-width:0;white-space:nowrap;overflow:hidden;font-size:12px}
+.pn .a{color:var(--addfg)}.pn .r{color:var(--delfg)}
+.pn.open+*{margin-top:4px}
+.fd{font:11.5px "Geist Mono";color:var(--dim);padding:6px 8px 2px;flex:none}
 .ph .sp{flex:1}
 .seg{display:flex;height:28px;padding:2px;border-radius:7px;background:var(--hover);gap:2px;flex:none;margin:0 4px 10px}
 .seg span{flex:1;border-radius:5px;display:grid;place-items:center;color:var(--dim);font-size:12px;font-weight:500;cursor:pointer}
@@ -508,7 +516,7 @@ table.cmp td{color:#B4B4B8}
   </div>
   <div class="cards" style="margin-top:24px">
     <div class="card good"><span class="ro">A</span><h3>Agent in the middle</h3><p>The real Claude Code, untouched, on its own raised surface. Session tabs on top. Click a repo and every agent in it is live at once.</p></div>
-    <div class="card good"><span class="ro">B</span><h3>A rail that answers one question</h3><p>Changes, Files and Ready as icon tabs on a 348px rail. Ready replaces the pull request mirror with what still blocks the merge and one send per blocker.</p></div>
+    <div class="card good"><span class="ro">B</span><h3>A rail that answers one question</h3><p>One page of folding panels on a 348px rail, each header a summary. Ready replaces the pull request mirror with what still blocks the merge and one send per blocker.</p></div>
     <div class="card good"><span class="ro">C</span><h3>A sidebar that triages</h3><p>Needs you on top, then repos. Every workspace row carries its pixel and its ship state, so the window works at a glance.</p></div>
   </div>
 </section>
@@ -591,19 +599,19 @@ table.cmp td{color:#B4B4B8}
     </main>
 
     <aside class="rail">
-      <div class="rtop">
-        <span class="ib on" title="Changes"><svg class="i"><use href="#i-diff"/></svg></span>
-        <span class="ib" title="Files"><svg class="i"><use href="#i-files"/></svg></span>
-        <span class="ib" title="Ready"><svg class="i"><use href="#i-pr"/></svg></span>
-        <span class="sp"></span>
-        <span class="ib"><svg class="i"><use href="#i-rside"/></svg></span>
-      </div>
+      <div class="rtop"><b>Workspace</b><span class="sp"></span><span class="ib" title="Hide the rail"><svg class="i"><use href="#i-rside"/></svg></span></div>
       <div class="pane">
-        <div class="ph"><b>Changes</b><span class="ro" style="color:var(--dim);font-size:11px">3 FILES</span><span class="sp"></span><span class="ro" style="font-size:11px;color:var(--addfg)">+14</span><span class="ro" style="font-size:11px;color:var(--delfg)">−3</span></div>
+        <div class="pn"><svg class="i s"><use href="#i-chev"/></svg><b>Ready</b><span class="sm">No pull request</span></div>
+        <div class="pn open"><svg class="i s"><use href="#i-chevd"/></svg><b>Changes</b><span class="ro">3</span><span class="sm"><span class="ro a">+14</span><span class="ro r">−3</span></span></div>
         <div class="seg"><span class="on">Branch</span><span>Uncommitted</span></div>
-        <div class="f sel"><span class="un no"></span><span class="lt2 M">M</span><span class="p"><bdi><span class="d">src/auth/</span>session.ts</bdi></span><span class="n"><span class="a">+2</span><span class="r">−1</span></span></div>
-        <div class="f"><span class="un"></span><span class="lt2 M">M</span><span class="p"><bdi><span class="d">src/auth/</span>session.test.ts</bdi></span><span class="n"><span class="a">+11</span><span class="r">−2</span></span></div>
-        <div class="f"><span class="un"></span><span class="lt2 A">A</span><span class="p"><bdi><span class="d">.changeset/</span>quiet-owls.md</bdi></span><span class="n"><span class="a">+1</span></span></div>
+        <div class="fd">.changeset/</div>
+        <div class="f"><span class="un"></span><span class="lt2 A">A</span><span class="p"><bdi>quiet-owls.md</bdi></span><span class="n"><span class="a">+1</span></span></div>
+        <div class="fd">src/auth/</div>
+        <div class="f"><span class="un"></span><span class="lt2 M">M</span><span class="p"><bdi>session.test.ts</bdi></span><span class="n"><span class="a">+11</span><span class="r">−2</span></span></div>
+        <div class="f sel"><span class="un no"></span><span class="lt2 M">M</span><span class="p"><bdi>session.ts</bdi></span><span class="n"><span class="a">+2</span><span class="r">−1</span></span></div>
+        <div style="height:12px;flex:none"></div>
+        <div class="pn"><svg class="i s"><use href="#i-chev"/></svg><b>Commits</b><span class="ro">2</span><span class="sm">since main</span></div>
+        <div class="pn"><svg class="i s"><use href="#i-chev"/></svg><b>Files</b><span class="sm">3 uncommitted files</span></div>
       </div>
     </aside>
   </div>
@@ -616,15 +624,16 @@ table.cmp td{color:#B4B4B8}
 </section>
 
 <section class="sec" id="rail">
-  <div class="sec-h"><span class="ro">02</span><h2>the rail, three tabs</h2>
-    <p>Three icon tabs, Changes, Files and Ready. Ready is the new idea. It answers one question, what still blocks this pull request, with a checklist read through your own <span class="mono">gh</span>. Every blocker carries one button that hands a pointer to it to Claude Code. Merging and the full conversation stay on GitHub, one click away. Search is left out on purpose, your agent already searches.</p></div>
+  <div class="sec-h"><span class="ro">02</span><h2>the rail, one page of panels</h2>
+    <p>Ready, Changes, Worktrees, Running, Commits and Files stack on one page that scrolls. Each folds under a header that stays in view and always says the one thing worth knowing, and a panel with nothing to say is not there, apart from Files. Ready answers one question, what still blocks this pull request, with a checklist read through your own <span class="mono">gh</span>. Every blocker carries one button that hands a pointer to it to Claude Code. Merging and the full conversation stay on GitHub, one click away. Search is left out on purpose, your agent already searches.</p></div>
   <div class="frame">
   <div class="dk railset" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;width:1280px;margin:0 auto">
 
     <div class="win dk" style="width:auto;height:640px;display:flex;--rw:auto;background:var(--win)">
       <aside class="rail" style="flex:1">
-        <div class="rtop"><span class="ib"><svg class="i"><use href="#i-diff"/></svg></span><span class="ib"><svg class="i"><use href="#i-files"/></svg></span><span class="ib on"><svg class="i"><use href="#i-pr"/></svg></span><span class="sp"></span><span class="ib"><svg class="i"><use href="#i-ext"/></svg></span></div>
+        <div class="rtop"><b>Workspace</b><span class="sp"></span><span class="ib" title="Hide the rail"><svg class="i"><use href="#i-rside"/></svg></span></div>
         <div class="pane">
+          <div class="pn open"><svg class="i s"><use href="#i-chevd"/></svg><b>Ready</b><span class="sm"><span class="px r"></span>Nothing blocks the merge</span></div>
           <div class="ready">
             <div class="st"><span class="px r lg"></span>Nothing blocks the merge</div>
             <div class="sub"><span class="ro">#52</span> · <span class="mono">theme-picker → main</span></div>
@@ -633,19 +642,23 @@ table.cmp td{color:#B4B4B8}
           <div class="chk"><svg class="i s" style="color:var(--voltfg)"><use href="#i-check"/></svg><span class="t">Approved by alex<small>a maintainer, on the latest commit</small></span></div>
           <div class="chk"><svg class="i s" style="color:var(--voltfg)"><use href="#i-check"/></svg><span class="t">No conflicts with main</span></div>
           <div class="chk"><svg class="i s" style="color:var(--voltfg)"><use href="#i-check"/></svg><span class="t">Every thread resolved</span><span class="ro v">4/4</span></div>
-          <div class="lbl">Commits<span class="ro">3</span></div>
-          <div class="f"><span class="ro" style="color:var(--dim);font-size:11px">A1F</span><span class="p" style="direction:ltr">feat(themes): pick a theme from the menu</span></div>
-          <div class="f"><span class="ro" style="color:var(--dim);font-size:11px">7C2</span><span class="p" style="direction:ltr">fix(themes): keep focus ring at 3 to 1</span></div>
-          <div class="f"><span class="ro" style="color:var(--dim);font-size:11px">E90</span><span class="p" style="direction:ltr">docs: themes in DESIGN.md</span></div>
-          <div class="pfoot" style="flex-direction:column"><span class="btn pri" style="justify-content:center"><svg class="i s"><use href="#i-ext"/></svg>Merge on GitHub</span></div>
+          <div class="pfoot" style="flex-direction:column;margin:0;padding-bottom:12px"><span class="btn pri" style="justify-content:center"><svg class="i s"><use href="#i-ext"/></svg>Merge on GitHub</span></div>
+          <div class="pn"><svg class="i s"><use href="#i-chev"/></svg><b>Changes</b><span class="ro">5</span><span class="sm"><span class="ro a">+96</span><span class="ro r">−3</span></span></div>
+          <div class="pn open"><svg class="i s"><use href="#i-chevd"/></svg><b>Commits</b><span class="ro">3</span><span class="sm">since main</span></div>
+          <div class="f"><span class="mono" style="color:var(--dim);font-size:11px">a1f09c2</span><span class="p" style="direction:ltr">feat(themes): pick a theme from the menu</span></div>
+          <div class="f"><span class="mono" style="color:var(--dim);font-size:11px">7c2e41b</span><span class="p" style="direction:ltr">fix(themes): keep focus ring at 3 to 1</span></div>
+          <div class="f"><span class="mono" style="color:var(--dim);font-size:11px">e90d3a7</span><span class="p" style="direction:ltr">docs: themes in DESIGN.md</span></div>
+          <div style="height:12px;flex:none"></div>
+          <div class="pn"><svg class="i s"><use href="#i-chev"/></svg><b>Files</b><span class="sm">No uncommitted files</span></div>
         </div>
       </aside>
     </div>
 
     <div class="win dk" style="width:auto;height:640px;display:flex;background:var(--win)">
       <aside class="rail" style="flex:1">
-        <div class="rtop"><span class="ib"><svg class="i"><use href="#i-diff"/></svg></span><span class="ib"><svg class="i"><use href="#i-files"/></svg></span><span class="ib on"><svg class="i"><use href="#i-pr"/></svg><span class="cnt"></span></span><span class="sp"></span><span class="ib"><svg class="i"><use href="#i-ext"/></svg></span></div>
+        <div class="rtop"><b>Workspace</b><span class="sp"></span><span class="ib" title="Hide the rail"><svg class="i"><use href="#i-rside"/></svg></span></div>
         <div class="pane">
+          <div class="pn open"><svg class="i s"><use href="#i-chevd"/></svg><b>Ready</b><span class="sm"><span class="px n"></span>2 things block the merge</span></div>
           <div class="ready" style="border-color:color-mix(in srgb,var(--signal) 40%,var(--line))">
             <div class="st"><span class="px n lg"></span>2 things block the merge</div>
             <div class="sub"><span class="ro">#18</span> · <span class="mono">billing-webhook → main</span></div>
@@ -667,9 +680,15 @@ table.cmp td{color:#B4B4B8}
 
     <div class="win dk" style="width:auto;height:640px;display:flex;background:var(--win)">
       <aside class="rail" style="flex:1">
-        <div class="rtop"><span class="ib"><svg class="i"><use href="#i-diff"/></svg></span><span class="ib on"><svg class="i"><use href="#i-files"/></svg></span><span class="ib"><svg class="i"><use href="#i-pr"/></svg></span><span class="sp"></span><span class="ib"><svg class="i"><use href="#i-refresh"/></svg></span></div>
+        <div class="rtop"><b>Workspace</b><span class="sp"></span><span class="ib" title="Hide the rail"><svg class="i"><use href="#i-rside"/></svg></span></div>
         <div class="pane tree">
-          <div class="ph"><b>fix-login</b><span class="sp"></span></div>
+          <div class="pn"><svg class="i s"><use href="#i-chev"/></svg><b>Changes</b><span class="ro">3</span><span class="sm"><span class="ro a">+14</span><span class="ro r">−3</span></span></div>
+          <div class="pn open"><svg class="i s"><use href="#i-chevd"/></svg><b>Worktrees</b><span class="ro">2</span><span class="sm"><span class="px n"></span>1 needs you</span></div>
+          <div class="f" style="height:40px"><span class="px n" style="margin:0"></span><span class="t" style="line-height:1.3">retry-tests<small style="display:block;color:var(--dim);font-size:11.5px">2 uncommitted files, 3 commits ahead</small></span><span class="n"><span class="ro">#19 2 failed</span></span></div>
+          <div class="f" style="height:40px"><span style="width:8px;flex:none"></span><span class="t" style="line-height:1.3">docs-pass<small style="display:block;color:var(--dim);font-size:11.5px">1 commit not on a remote</small></span></div>
+          <div style="height:12px;flex:none"></div>
+          <div class="pn"><svg class="i s"><use href="#i-chev"/></svg><b>Running</b><span class="ro">1</span><span class="sm">:5173</span></div>
+          <div class="pn open"><svg class="i s"><use href="#i-chevd"/></svg><b>Files</b><span class="sm">2 uncommitted files</span></div>
           <div class="find"><svg class="i s"><use href="#i-search"/></svg>Find a file<span class="k" style="margin-left:auto">⌘F</span></div>
           <div class="f"><svg class="i s" style="color:var(--faint)"><use href="#i-chev"/></svg><span class="p">.github</span></div>
           <div class="f"><svg class="i s" style="color:var(--faint)"><use href="#i-chevd"/></svg><span class="p">src</span><span class="n"><span class="px" style="background:var(--b);width:5px;height:5px"></span></span></div>
@@ -691,7 +710,7 @@ table.cmp td{color:#B4B4B8}
 
   </div>
   </div>
-  <div class="cap"><span><b>Nothing blocks.</b> Said plainly, never "safe". Green checks are not a review, so merging stays your decision on GitHub.</span><span><b>Blocked.</b> Signal only on failed checks, changes requested and conflicts. Open threads and bot reviews stay grey, as outside voices.</span><span><b>Files.</b> A quiet tree with Find a file on Cmd+F. A file opens in the centre as a tab beside the sessions.</span></div>
+  <div class="cap"><span><b>Nothing blocks.</b> Said plainly, never "safe". Green checks are not a review, so merging stays your decision on GitHub.</span><span><b>Blocked.</b> Signal only on failed checks, changes requested and conflicts. Open threads and bot reviews stay grey, as outside voices.</span><span><b>Worktrees and Files.</b> Worktrees an agent made inside this one sit in their own panel, each with only what is known about it, and their changes never count here. Files is a quiet tree with Find a file on Cmd+F. A file opens in the centre as a tab beside the sessions.</span></div>
 </section>
 
 <section class="sec" id="needs">
@@ -759,8 +778,9 @@ table.cmp td{color:#B4B4B8}
       </div>
     </main>
     <aside class="rail">
-      <div class="rtop"><span class="ib"><svg class="i"><use href="#i-diff"/></svg></span><span class="ib"><svg class="i"><use href="#i-files"/></svg></span><span class="ib on"><svg class="i"><use href="#i-pr"/></svg></span><span class="sp"></span><span class="ib"><svg class="i"><use href="#i-rside"/></svg></span></div>
+      <div class="rtop"><b>Workspace</b><span class="sp"></span><span class="ib" title="Hide the rail"><svg class="i"><use href="#i-rside"/></svg></span></div>
       <div class="pane">
+        <div class="pn open"><svg class="i s"><use href="#i-chevd"/></svg><b>Ready</b><span class="sm"><span class="px w"></span>Claude Code is working on it</span></div>
         <div class="ready"><div class="st"><span class="px w lg"></span>Claude Code is working on it</div><div class="sub"><span class="ro">#51</span> · <span class="mono">pr-tab → main</span></div></div>
         <div class="chk"><svg class="i s" style="color:var(--voltfg)"><use href="#i-check"/></svg><span class="t">Checks passed<small>on the previous commit</small></span><span class="ro v">12/12</span></div>
         <div class="chk"><svg class="i s" style="color:var(--dim)"><use href="#i-pr"/></svg><span class="t">1 open thread</span></div>
@@ -892,11 +912,6 @@ table.cmp td{color:#B4B4B8}
     <aside class="rail" style="padding:0 6px 8px">
       <div class="rtop" style="flex-direction:column;height:auto;gap:4px;padding-top:9px">
         <span class="ib"><svg class="i"><use href="#i-rside"/></svg></span>
-        <span style="height:1px;width:20px;background:var(--line);margin:4px 0"></span>
-        <span class="ib"><svg class="i"><use href="#i-diff"/></svg></span>
-        <span class="ib"><svg class="i"><use href="#i-files"/></svg></span>
-        <span class="ib"><svg class="i"><use href="#i-pr"/></svg></span>
-        
       </div>
     </aside>
   </div>
@@ -958,12 +973,14 @@ table.cmp td{color:#B4B4B8}
       </div>
     </main>
     <aside class="rail">
-      <div class="rtop"><span class="ib on"><svg class="i"><use href="#i-diff"/></svg></span><span class="ib"><svg class="i"><use href="#i-files"/></svg></span><span class="ib"><svg class="i"><use href="#i-pr"/></svg></span><span class="sp"></span><span class="ib"><svg class="i"><use href="#i-rside"/></svg></span></div>
+      <div class="rtop"><b>Workspace</b><span class="sp"></span><span class="ib" title="Hide the rail"><svg class="i"><use href="#i-rside"/></svg></span></div>
       <div class="pane">
-        <div class="ph"><b>Changes</b><span class="ro" style="color:var(--dim);font-size:11px">PAGINATION</span></div>
+        <div class="pn open"><svg class="i s"><use href="#i-chevd"/></svg><b>Changes</b><span class="ro">2</span><span class="sm"><span class="ro a">+59</span><span class="ro r">−9</span></span></div>
         <div class="seg"><span class="on">Branch</span><span>Uncommitted</span></div>
-        <div class="f"><span class="un"></span><span class="lt2 M">M</span><span class="p"><bdi><span class="d">src/routes/</span>orders.ts</bdi></span><span class="n"><span class="a">+18</span><span class="r">−9</span></span></div>
-        <div class="f"><span class="un"></span><span class="lt2 A">A</span><span class="p"><bdi><span class="d">src/lib/</span>cursor.ts</bdi></span><span class="n"><span class="a">+41</span></span></div>
+        <div class="fd">src/lib/</div>
+        <div class="f"><span class="un"></span><span class="lt2 A">A</span><span class="p"><bdi>cursor.ts</bdi></span><span class="n"><span class="a">+41</span></span></div>
+        <div class="fd">src/routes/</div>
+        <div class="f"><span class="un"></span><span class="lt2 M">M</span><span class="p"><bdi>orders.ts</bdi></span><span class="n"><span class="a">+18</span><span class="r">−9</span></span></div>
       </div>
     </aside>
   </div>
@@ -1073,18 +1090,18 @@ table.cmp td{color:#B4B4B8}
       </div><div class="prompt"><span class="dm">&gt;</span> <span class="cur"></span></div><div class="hint"><span>  ? for shortcuts</span><span>Opus 5.5</span></div></div>
     </main>
     <aside class="rail">
-      <div class="rtop"><span class="ib"><svg class="i"><use href="#i-diff"/></svg></span><span class="ib"><svg class="i"><use href="#i-files"/></svg></span><span class="ib on"><svg class="i"><use href="#i-pr"/></svg></span><span class="sp"></span><span class="ib"><svg class="i"><use href="#i-rside"/></svg></span></div>
+      <div class="rtop"><b>Workspace</b><span class="sp"></span><span class="ib" title="Hide the rail"><svg class="i"><use href="#i-rside"/></svg></span></div>
       <div class="pane">
+        <div class="pn open"><svg class="i s"><use href="#i-chevd"/></svg><b>Ready</b><span class="sm"><span class="px r"></span>Nothing blocks the merge</span></div>
         <div class="ready"><div class="st"><span class="px r lg"></span>Nothing blocks the merge</div><div class="sub"><span class="ro">#52</span> · <span class="mono">theme-picker → main</span></div></div>
         <div class="chk"><svg class="i s" style="color:var(--voltfg)"><use href="#i-check"/></svg><span class="t">Checks passed<small>macOS, Windows, Linux, lint</small></span><span class="ro v">12/12</span></div>
         <div class="chk"><svg class="i s" style="color:var(--voltfg)"><use href="#i-check"/></svg><span class="t">Approved by alex<small>a maintainer, on the latest commit</small></span></div>
         <div class="chk"><svg class="i s" style="color:var(--voltfg)"><use href="#i-check"/></svg><span class="t">No conflicts with main</span></div>
         <div class="chk"><svg class="i s" style="color:var(--voltfg)"><use href="#i-check"/></svg><span class="t">Every thread resolved</span><span class="ro v">4/4</span></div>
-        <div class="lbl">Changed<span class="ro">5 FILES</span></div>
-        <div class="f"><span class="lt2 M">M</span><span class="p"><bdi><span class="d">src/shared/themes/</span>theme-look.ts</bdi></span><span class="n"><span class="a">+4</span><span class="r">−1</span></span></div>
-        <div class="f"><span class="lt2 A">A</span><span class="p"><bdi><span class="d">src/renderer/settings/</span>theme-select.tsx</bdi></span><span class="n"><span class="a">+86</span></span></div>
-        <div class="f"><span class="lt2 M">M</span><span class="p"><bdi>DESIGN.md</bdi></span><span class="n"><span class="a">+6</span><span class="r">−2</span></span></div>
-        <div class="pfoot" style="flex-direction:column"><span class="btn pri" style="justify-content:center"><svg class="i s"><use href="#i-ext"/></svg>Merge on GitHub</span></div>
+        <div class="pfoot" style="flex-direction:column;margin:0;padding-bottom:12px"><span class="btn pri" style="justify-content:center"><svg class="i s"><use href="#i-ext"/></svg>Merge on GitHub</span></div>
+        <div class="pn"><svg class="i s"><use href="#i-chev"/></svg><b>Changes</b><span class="ro">5</span><span class="sm"><span class="ro a">+96</span><span class="ro r">−3</span></span></div>
+        <div class="pn"><svg class="i s"><use href="#i-chev"/></svg><b>Commits</b><span class="ro">3</span><span class="sm">since main</span></div>
+        <div class="pn"><svg class="i s"><use href="#i-chev"/></svg><b>Files</b><span class="sm">No uncommitted files</span></div>
       </div>
     </aside>
   </div>
@@ -1208,9 +1225,9 @@ table.cmp td{color:#B4B4B8}
       <div class="kr"><span class="btn hov">Hover</span><span class="btn foc">Focus</span><span class="btn dis">Disabled</span><span class="btn sm">Small 24</span><span class="btn sm"><svg class="i s"><use href="#i-send"/></svg>Send to Claude Code</span></div>
       <div class="kn">Primary is the one way forward on a view. Accent fills only an action that hands work to the agent. Danger is text, never a fill.</div>
     </div>
-    <div class="kg"><span class="ro">ICON BUTTONS AND RAIL TABS</span>
+    <div class="kg"><span class="ro">ICON BUTTONS</span>
       <div class="kr"><span class="ib"><svg class="i"><use href="#i-run"/></svg></span><span class="ib hov" style="background:var(--hover);color:var(--fg)"><svg class="i"><use href="#i-dots"/></svg></span><span class="ib on"><svg class="i"><use href="#i-diff"/></svg></span><span class="ib"><svg class="i"><use href="#i-files"/></svg></span><span class="ib"><svg class="i"><use href="#i-pr"/></svg><span style="position:absolute;top:2px;right:1px;width:6px;height:6px;background:var(--signal)"></span></span></div>
-      <div class="kn">26 square, 6 corner, each with its name as tooltip and label. The selected rail tab sits on sel, a signal pixel at its corner means that tab holds what needs you.</div>
+      <div class="kn">26 square, 6 corner, each with its name as tooltip and label. A signal pixel at the corner of the folded rail's button means Ready holds what needs you.</div>
     </div>
     <div class="kg"><span class="ro">INPUTS</span>
       <div class="kr" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
@@ -1272,7 +1289,7 @@ table.cmp td{color:#B4B4B8}
 
 <section class="sec" id="system">
   <div class="sec-h"><span class="ro">12</span><h2>tokens and type</h2>
-    <p>Same brand, same colours, same pixel. What changes is weight and hierarchy. One new ground token, lighter controls, softer key hints, a tighter type scale and two new parts, the rail tab and the ready card.</p></div>
+    <p>Same brand, same colours, same pixel. What changes is weight and hierarchy. One new ground token, lighter controls, softer key hints, a tighter type scale and two new parts, the panel header and the ready card.</p></div>
   <div class="sys">
     <div>
       <span class="ro h">GROUNDS · DARK</span>
@@ -1336,12 +1353,12 @@ table.cmp td{color:#B4B4B8}
       <li><b>Every agent of a repo at once.</b> Click the repo, see them all live, answer in place.</li>
       <li><b>Knowing which agent needs them.</b> Needs you on top of the sidebar, orange for nothing else, Cmd+J to jump there.</li>
       <li><b>Knowing what still blocks a merge.</b> Ready lists it, honestly, and leaves the merge to you on GitHub.</li>
-      <li><b>Light and calm.</b> Three rail tabs instead of four GitHub sections, no board, no browser, no chat wrapper, no search the agent already does.</li>
+      <li><b>Light and calm.</b> One page of panels instead of four GitHub sections, no board, no browser, no chat wrapper, no search the agent already does.</li>
     </ul></div>
     <div><h3>Overlay rule</h3><ul>
       <li><b>A page</b> for anything with sections or forms. Settings, Agents, New workspace, a full diff, a file.</li>
       <li><b>A dialog</b> only for one quick decision. Archive or remove a repo with something to lose, quit while agents run, open a link or a port.</li>
-      <li><b>A popover</b> for a short list tied to its control. Running processes, a picker, a menu.</li>
+      <li><b>A popover</b> for a short list tied to its control. A picker, a menu.</li>
       <li><b>The command menu</b> on Cmd+K is the one overlay you summon, workspaces and commands in one list.</li>
       <li>A page that covers the sidebar still lets a needs you through as a toast.</li>
     </ul></div>
@@ -1351,10 +1368,10 @@ table.cmp td{color:#B4B4B8}
     <div>
       <span class="ro h">MEASUREMENTS</span>
       <table class="cmp spec">
-        <tr><td>Window</td><td>Ground <span class="mono">win</span>. Columns 252, flexible, 348. The rail folds to icons under 1100px of window, which never goes under 960.</td></tr>
+        <tr><td>Window</td><td>Ground <span class="mono">win</span>. Columns 252, flexible, 348. The rail folds to one button under 1100px of window, which never goes under 960.</td></tr>
         <tr><td>Centre</td><td><span class="mono">bg</span>, hairline, 10 corner, 8 from the edges. Header 48, tabs 36 holding sessions and opened files or diffs.</td></tr>
         <tr><td>Sidebar</td><td>Lights row 44, lockup 17, New workspace 28, search 28, sentence-case group labels, rows 28.</td></tr>
-        <tr><td>Rail</td><td>Tab row 44, three 26 icon tabs with names. On Windows and Linux its right end leaves room for the window buttons.</td></tr>
+        <tr><td>Rail</td><td>Top row 44, panel headers 36 that stay in view while their panel scrolls. On Windows and Linux its right end leaves room for the window buttons.</td></tr>
         <tr><td>Repo view</td><td>Tiles 6 apart, each at least 64 columns and 24 rows. Grid while they fit, Focus otherwise, strip 230.</td></tr>
         <tr><td>Pages</td><td>Content column 680, title 28 Funnel Display, cards with hairline rows.</td></tr>
       </table>
@@ -1375,7 +1392,7 @@ table.cmp td{color:#B4B4B8}
   <div class="cards" style="margin-top:24px">
     <div class="card"><span class="ro">PR 1</span><h3>Agent in the centre</h3><p>Grounds, centre surface, header, session tabs. Changes and Files move into the rail, a file or diff opens as a centre tab. Repos in the sidebar. Kit controls and key hints.</p></div>
     <div class="card"><span class="ro">PR 2</span><h3>Ready</h3><p>The Pull request tab becomes Ready, built from what gh already returns. Overview, Conversation and Files go. Cmd+J jumps to what needs you.</p></div>
-    <div class="card"><span class="ro">PR 3</span><h3>Pages</h3><p>Settings as a full window page, Agents and New workspace as centre pages, running processes as a popover.</p></div>
+    <div class="card"><span class="ro">PR 3</span><h3>Pages</h3><p>Settings as a full window page, Agents and New workspace as centre pages, running processes as a panel of the rail.</p></div>
     <div class="card"><span class="ro">PR 4</span><h3>Repo view</h3><p>Click a repo for every live agent at once, Grid and Focus, focus keys, fill the centre.</p></div>
     <div class="card"><span class="ro">PR 5</span><h3>Docs and polish</h3><p>DESIGN.md and SATELLITE.md say what shipped, BRAND.html kit redrawn, journeys updated, light and dark proof.</p></div>
     <div class="card"><span class="ro">WEIGHT</span><h3>Budget</h3><p>Only visible tiles draw a terminal, strip cells are state. Nothing new polls gh. Six live sessions stay as smooth as one.</p></div>

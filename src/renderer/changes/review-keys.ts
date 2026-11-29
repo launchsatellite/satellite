@@ -1,4 +1,5 @@
 import type { ChangedFile } from "../../shared/bridge-contract.ts";
+import { byFolder } from "../../shared/folder-order.ts";
 import type { KeyPress } from "../commands/shortcuts.ts";
 
 export interface ReviewStep {
@@ -36,8 +37,8 @@ export function fileAfter(
   }
   const next =
     direction === 1
-      ? files.findIndex(({ path }) => path > open)
-      : files.findLastIndex(({ path }) => path < open);
+      ? files.findIndex(({ path }) => byFolder(path, open) > 0)
+      : files.findLastIndex(({ path }) => byFolder(path, open) < 0);
   if (next !== -1) return next;
   return direction === 1 ? Math.max(0, files.length - 1) : 0;
 }

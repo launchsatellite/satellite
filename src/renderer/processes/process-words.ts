@@ -1,6 +1,5 @@
 export const detachedSentence =
   "A process that detached from the session that started it keeps running and isn't listed here.";
-export const nothingRunning = "Nothing is running here.";
 export const portLinkSentence =
   "A process an agent started in this workspace listens on this port. Check the address before you open it.";
 

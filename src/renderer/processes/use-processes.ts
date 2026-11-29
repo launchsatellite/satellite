@@ -9,7 +9,8 @@ export interface Processes {
   rowsOf: (ref: WorkspaceRef) => readonly ProcessRow[];
   moreOf: (ref: WorkspaceRef) => number;
   stopping: ReadonlySet<string>;
-  problem: string | null;
+  readProblem: string | null;
+  stopProblemOf: (ref: WorkspaceRef) => string | null;
   refresh: () => void;
   stop: (row: ProcessRow) => void;
 }
@@ -19,6 +20,10 @@ interface ProcessesInput {
   notify: Notify;
 }
 type ProcessesMore = readonly { workspace: WorkspaceRef; count: number }[];
+interface StopProblem {
+  workspace: WorkspaceRef;
+  text: string;
+}
 interface Shown {
   rows: readonly ProcessRow[];
   more: ProcessesMore;
@@ -26,6 +31,8 @@ interface Shown {
 }
 
 const pace: Pace = { firstMs: 10_000, maxMs: 30_000, factor: 4 };
+const keptProblems = 20;
+const noProblems: ReadonlyMap<string, StopProblem> = new Map();
 const nothing: Shown = { rows: [], more: [], key: "" };
 
 export function stopKey(row: ProcessRow): string {
@@ -36,6 +43,13 @@ function isVisible(): boolean {
   return document.visibilityState === "visible";
 }
 
+function without(
+  problems: ReadonlyMap<string, StopProblem>,
+  key: string,
+): ReadonlyMap<string, StopProblem> {
+  return problems.has(key) ? new Map([...problems].filter(([known]) => known !== key)) : problems;
+}
+
 function shownKey(rows: readonly ProcessRow[], more: ProcessesMore): string {
   return JSON.stringify([rows, more]);
 }
@@ -44,7 +58,7 @@ export function useProcesses({ live, finished, notify }: ProcessesInput): Proces
   const [shown, setShown] = useState<Shown>(nothing);
   const [stopping, setStopping] = useState<ReadonlySet<string>>(new Set());
   const [ended, setEnded] = useState<ReadonlySet<string>>(new Set());
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problems, setProblems] = useState(noProblems);
   const [readProblem, setReadProblem] = useState<string | null>(null);
   const refreshNow = useRef<() => void>(() => undefined);
   const endedAt = useRef(new Map<string, number>());
@@ -53,7 +67,7 @@ export function useProcesses({ live, finished, notify }: ProcessesInput): Proces
 
   if (!running && shown !== nothing) setShown(nothing);
   if (!running && ended.size > 0) setEnded(new Set());
-  if (!running && problem !== null) setProblem(null);
+  if (!running && problems.size > 0) setProblems(noProblems);
   if (!running && readProblem !== null) setReadProblem(null);
 
   useEffect(() => {
@@ -82,6 +96,10 @@ export function useProcesses({ live, finished, notify }: ProcessesInput): Proces
           if (!stopped) {
             setReadProblem(null);
             const listed = new Set(rows.map(stopKey));
+            setProblems((current) => {
+              const still = [...current].filter(([key]) => listed.has(key));
+              return still.length === current.size ? current : new Map(still);
+            });
             setEnded((current) => {
               const back = heldAgain(current, endedAt.current, listed, at);
               return back.length === 0
@@ -137,14 +155,18 @@ export function useProcesses({ live, finished, notify }: ProcessesInput): Proces
   const stop = useCallback(
     (row: ProcessRow) => {
       const key = stopKey(row);
-      setProblem(null);
+      setProblems((current) => without(current, key));
       setStopping((current) => new Set(current).add(key));
       void invoke("processes.stop", { pid: row.pid, started: row.started }).then((result) => {
         if (result.ok || result.error.code === "not-found") {
           endedAt.current.set(key, Date.now());
           setEnded((current) => new Set(current).add(key));
         } else {
-          setProblem(result.error.message);
+          const failed = { workspace: row.workspace, text: result.error.message };
+          setProblems(
+            (current) =>
+              new Map([...without(current, key), [key, failed] as const].slice(-keptProblems)),
+          );
           notify(result.error.message, "error");
         }
         setStopping((current) => {
@@ -173,11 +195,21 @@ export function useProcesses({ live, finished, notify }: ProcessesInput): Proces
     [shown.more],
   );
 
+  const stopProblemOf = useCallback(
+    (ref: WorkspaceRef) =>
+      [...problems.values()].findLast(
+        ({ workspace }) =>
+          workspace.projectId === ref.projectId && workspace.workspace === ref.workspace,
+      )?.text ?? null,
+    [problems],
+  );
+
   return {
     rowsOf,
     moreOf,
     stopping,
-    problem: problem ?? readProblem,
+    readProblem,
+    stopProblemOf,
     refresh,
     stop,
   };

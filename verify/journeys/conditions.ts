@@ -104,6 +104,29 @@ export async function visible(
     });
 }
 
+export async function openRail(session: AppSession): Promise<void> {
+  const folded = session.page.getByTestId("rail-open");
+  await folded.or(session.page.getByTestId("rail-hide")).waitFor({ timeout: shownTimeoutMs });
+  if (await folded.isVisible()) await folded.click();
+  await visible(session, "rail-hide", "once the rail is open");
+}
+
+export async function openPanel(session: AppSession, id: string, when: string): Promise<void> {
+  await openRail(session);
+  const header = session.page.getByTestId(`panel-${id}`);
+  await visible(session, `panel-${id}`, when);
+  await session.page
+    .locator('[data-testid="rail-page"][data-settled="true"]')
+    .waitFor({ timeout: shownTimeoutMs })
+    .catch((error: unknown) => {
+      throw new Error(`the rail's layout never settled before panel-${id} ${when}`, {
+        cause: error,
+      });
+    });
+  if ((await header.getAttribute("aria-expanded")) !== "true") await header.click();
+  await visible(session, `panel-${id}-body`, when);
+}
+
 export async function stateIs(
   session: AppSession,
   testId: string,

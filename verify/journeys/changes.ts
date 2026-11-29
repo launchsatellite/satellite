@@ -5,7 +5,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import type { Page } from "playwright-core";
 import type { AppSession } from "../driver.ts";
 import type { Journey } from "../journeys.ts";
-import { startClaude, stateIs, waitUntil } from "./conditions.ts";
+import { openPanel, openRail, startClaude, stateIs, visible, waitUntil } from "./conditions.ts";
 
 interface Row {
   path: string;
@@ -130,7 +130,7 @@ async function dotIs(session: AppSession, path: string, shown: boolean, when: st
 async function listsBranch(session: AppSession): Promise<void> {
   const { page } = session;
   await page.getByTestId("workspace-repo-alpha").click();
-  await page.getByTestId("rail-tab-changes").click();
+  await openRail(session);
   let listed: Row[] = [];
   await waitUntil(
     async () => {
@@ -155,6 +155,11 @@ async function listsBranch(session: AppSession): Promise<void> {
     report?.text.includes("[U+202E]"),
     `the report row hid its direction override, it read ${JSON.stringify(report?.text)}`,
   );
+}
+
+async function listsCommits(session: AppSession): Promise<void> {
+  await openPanel(session, "commits", "on a branch with commits");
+  await visible(session, "commit-0", "in Commits");
 }
 
 async function showsDiffReadOnly(session: AppSession): Promise<void> {
@@ -344,6 +349,7 @@ export const changesJourney: Journey = {
       });
     });
     await listsBranch(session);
+    await listsCommits(session);
     await showsDiffReadOnly(session);
     await reviewsByKeyboard(session);
     await listsUncommitted(session);

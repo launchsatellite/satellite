@@ -78,6 +78,8 @@ export const changesLimits = {
   linkChars: 4096,
   stampChars: 200,
   conflictNames: 5,
+  commits: 50,
+  subjectChars: 200,
 };
 
 export const filesLimits = {
@@ -315,16 +317,18 @@ export const pullRequestAnswer = z.discriminatedUnion("kind", [
     counts: z.strictObject({ failed: count, pending: count, passed: count, total: count }),
     needs: z.array(pullRequestNeed).max(3),
     commits: z
-      .array(
-        z.strictObject({ oid: z.string().regex(/^[0-9a-f]{7}$/), headline: z.string().max(256) }),
-      )
+      .array(z.strictObject({ oid: z.string().regex(/^[0-9a-f]{7}$/) }))
       .max(pullRequestLimits.commits),
     moreCommits: count,
     checks: z.array(pullRequestCheck).max(pullRequestLimits.checks),
     detail: pullRequestDetail.nullable(),
     branch: z.string().min(1).max(255).nullable(),
   }),
-  z.strictObject({ kind: z.literal("absent"), reason: z.enum(["none", "not-pushed", "target"]) }),
+  z.strictObject({
+    kind: z.literal("absent"),
+    reason: z.enum(["none", "not-pushed", "target"]),
+    offer: z.boolean(),
+  }),
   z.strictObject({ kind: z.literal("unavailable"), reason: pullRequestTrouble }),
 ]);
 export type CheckResult = z.output<typeof checkResult>;
@@ -513,6 +517,20 @@ export const bridgeRequests = {
           z.strictObject({ kind: z.literal("slow") }),
           z.strictObject({ kind: z.literal("unchecked") }),
         ])
+        .nullable(),
+      commits: z
+        .strictObject({
+          entries: z
+            .array(
+              z.strictObject({
+                oid: shortOid,
+                subject: z.string().max(changesLimits.subjectChars),
+              }),
+            )
+            .max(changesLimits.commits),
+          more: z.boolean(),
+          recent: z.boolean(),
+        })
         .nullable(),
       changes: z.discriminatedUnion("kind", [
         z.strictObject({
