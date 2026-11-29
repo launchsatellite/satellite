@@ -36,7 +36,7 @@ Reviewing what an agent did is the user's main job. Changes shows the work of a 
 | Arrow keys only move between rows | Opening each file the arrows pass | Opening a file covers the session, so it takes a press. J and K are the keys that open as they go. |
 | A dot that says not opened since it last changed | Reviewed or approved marks, a diff for each turn | Opening a file is not a review. A diff for each turn needs snapshots in the repository, and turns in one folder overlap. |
 | The stamp Changes already reads, kept in memory | A hook, a commit, a snapshot or a saved file | It needs no new read and writes nothing. |
-| Copy lines from the diff and paste them into the prompt | A button and a key that type a reference to the selected lines | Copying and pasting does the same. |
+| Copy lines from the diff and paste them into the prompt | A button and a key that type a reference to the selected lines | People who need a few lines copy and paste them into the prompt, so a button, a command and a shortcut for it are not worth their place. |
 
 ## Not in scope
 

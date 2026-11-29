@@ -22,7 +22,7 @@ Sometimes the user needs to read the code as it is, not as it changed. Files is 
 | --- | --- | --- |
 | Read-only | Editing and file operations | Agents write. See `SATELLITE.md`. |
 | The chosen rail tab stays across workspaces, unless a Needs you row opens Ready because the pull request needs you | The same tab again on every switch | Keeping the chosen tab lets you compare one view across workspaces. |
-| Copy lines from the file and paste them into the prompt | A button and a key that type a reference to the selected lines | Copying and pasting does the same. |
+| Copy lines from the file and paste them into the prompt | A button and a key that type a reference to the selected lines | People who need a few lines copy and paste them into the prompt, so a button, a command and a shortcut for it are not worth their place. |
 | The tree in the rail, an opened file in the centre | Tree and file side by side in the centre | Claude Code keeps the centre, and a file is read beside it as a tab. |
 
 ## Not in scope
