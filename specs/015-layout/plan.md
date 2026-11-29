@@ -81,3 +81,10 @@
 - Proof, the unit tests, the `frame`, `workspaces`, `projects` and `pull-request` journeys, and the bar at 960 wide with long names.
 
 **11. Docs, cleanup and review** Specs 003, 008, 011 and 015 and the remaining docs, with nothing left under Next that shipped and this file deleted. Then as task 4.
+
+## After the last merge
+
+**12. Docs sync and cleanup**
+- Read every doc at the root, every spec and the index, the mockup, `BRAND.html` and every skill against the code on `main`. Fix what is wrong in a docs pull request, or record that nothing was. This covers the Send lines removal too.
+- Check the full run on `main` after every merge.
+- Remove the worktrees of merged work once each is clean, at its merged head and unused, and leave any cleanup a guard asks about for the summary. Bring the main checkout up to date only if it is clean. Check that no Electron process is left from this work.
