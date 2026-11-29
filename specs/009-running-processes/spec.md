@@ -34,3 +34,8 @@ Starting processes. Agents start them.
 - [x] Stop ends the process and its children. Proof, the same scenario.
 - [x] A process id that does not descend from a session is refused. Proof, unit tests.
 - [x] The process table parses on macOS, Windows and Linux. Proof, unit tests on recorded output.
+
+## Next
+
+- The list becomes the Running panel of the rail and replaces the popover, so it stays in view beside the changes. It shows only while something runs, with the count and the first port in its header. Rows, ports and Stop keep their rules, and the header's count opens the panel. When the last process ends, focus that was in the panel moves to the next panel's header.
+- Proof to come, the `processes` journey from the panel, with the link dialog and Stop.

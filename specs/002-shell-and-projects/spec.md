@@ -73,3 +73,9 @@ Worktree workspaces belong to spec 003. The agent pane belongs to spec 004.
 ## Next
 
 - One key to step through the workspaces that read Ready, as Go to what needs you does for Needs you. Every window shortcut takes a letter on Cmd, or Ctrl+Shift, that the terminal and the diff must also leave alone, so the key is out of scope until a free one is chosen.
+- A Worktrees panel in the rail ([015](../015-layout/spec.md)) lists the worktrees nested under the selected workspace, so work an agent handed out is followed from where it was handed out. It shows only when there are some.
+  - Each row has the pixel, the name, its uncommitted files and commits ahead, and its pull request's number with its state or checks. An unknown value is left out, never shown as zero. The sidebar row shows only one of these, so the panel adds to it instead of repeating it. Rows keep the sidebar's order, and the header shows how many need you. Pressing a row opens that worktree.
+  - Everything in it is already read for the sidebar, so it adds no git or `gh` read. It has no line totals, which would need a diff of every worktree.
+  - A worktree with no session of its own shows no session state. Satellite cannot see an agent that works there from another session, so it never says working by a guess. Its pull request can still show that it needs you.
+  - A worktree's changes and blockers never count in its workspace's Changes or Ready, since each is its own branch. The panel has no actions, archiving an outside worktree included.
+- Proof to come, scenario `nested-worktrees` and the `projects` journey, which opens a worktree from the panel and returns with Inside, and unit tests on a row's words.

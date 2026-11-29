@@ -41,3 +41,14 @@ A Satellite feature is accepted on macOS, Windows and Linux.
 - [x] Hide the sidebar gives the centre its width, comes back after a restart and Show the sidebar sits clear of the traffic lights and shows it again. Proof, journey `frame`.
 - [x] The title bar options per system with a 44px overlay, and overlay colours equal to the tokens in `app.css`. Proof, `src/main/platform/title-bar.test.ts`.
 - [ ] The traffic lights, the overlay on either side and a double click on a top row behave as the system's own title bar. Proof, a person on each system, since a quiet window shows no frame.
+
+## Next
+
+- The workspace header becomes the main bar, which says where you are, what matters and at most one next step. It stays a row of its own above the tab strip, since one row would not fit both at 960px.
+  - It names the repo and the workspace, `main` included, and the branch only when its name differs from the workspace's.
+  - Readouts follow for the lines added and removed, the pull request and the running processes. Each shows only when it has something to say and opens its panel. The lines use the totals of the Branch view, whichever view Changes shows. When room runs out the branch goes first, then the lines, and the name, the pull request and the next step stay.
+  - The first of these that applies is the next step. Archive, once the pull request merged, only for a workspace made in Satellite. See what failed, for failed checks, or See what blocks, for requested changes or conflicts, both opening Ready. Review changes, while a file in the Branch view has a dot, opening the first. Merge on GitHub, once nothing blocks.
+  - There is none while a session there works or needs an answer, or while its hooks seem off. A nested worktree with no session of its own offers only See what failed or See what blocks, since an agent may still be working there. No next step types into Claude Code. Those requests stay beside each problem in Ready.
+  - A menu button ends the bar, with Copy branch name, the base with how far the branch is ahead and behind, marked As of the last fetch, Archive where it applies, and Remove this repo last, in the danger colour. Archive and Remove this repo keep their questions and checks. When the repo's folder is missing, Remove this repo stays in the bar.
+- The counts move into the menu because Satellite fetches only when it creates a workspace, so a number always in view would look more current than it is.
+- Proof to come, unit tests on which next step applies, the menu and each next step in a journey, and the bar at 960 wide with long names.

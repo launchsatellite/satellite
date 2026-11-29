@@ -39,3 +39,7 @@ Diffs belong to spec 006.
 - [x] Selected lines arrive in the prompt as a reference. Proof, the driver.
 - [x] Typing in an open file changes nothing. Proof, the driver.
 
+## Next
+
+- Files becomes the rail's last panel and always shows. Find a file keeps Cmd+F and sits in the panel. Open folders stay open for the rest of the run. A file still opens as its own read-only tab in the centre, apart from the one diff tab.
+- Proof to come, the `files` journey from the panel, with a folder still open after switching workspaces.

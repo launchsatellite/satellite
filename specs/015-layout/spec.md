@@ -64,3 +64,16 @@ A Satellite feature is accepted on macOS, Windows and Linux, in light, dark and 
 - [ ] The same six sessions stay as responsive on Windows and Linux. Proof, the same timing check on each system.
 - [x] The only dialogs left are the ones listed, and a needs you arriving on a page shows as a toast. Proof, the users of the kit's `Dialog`, which are archive, remove a repo and the link dialog, beside the native quit question, and scenario `needs-permission` with Settings opened while alpha's Claude Code turns to ask.
 - [x] DESIGN.md, SATELLITE.md and BRAND.html describe the shipped layout and kit. Proof, an independent review of the docs against the code in the last pull request.
+
+## Next
+
+- The rail becomes one page about the selected workspace, built from panels instead of three tabs, so what changed, what blocks the merge and what runs read together.
+  - Panels keep one order, Ready, Changes, Worktrees, Running, Commits, Files. One with nothing to show is absent, and Files always shows. A panel that cannot read its data stays and says why. Specs 008, 006, 002, 009, 006 and 007 own what each holds.
+  - A panel's header is a button with its name, its count and one short summary, and folds it. The page scrolls as one, and the header of the panel being read stays at the top, so a long list folds from anywhere.
+  - Ready, Changes and Files start open. A main workspace with no changes starts with Worktrees, Commits and Files open. For the rest of the run each workspace keeps its folded panels, scroll position and open folders, and moving between workspaces never loads a panel from empty when its last answer is known.
+  - News never opens a folded panel. Pressing something that points at a panel does, from a readout in the main bar, a Needs you row or a command, and it also shows a hidden or folded rail. The commands that showed Changes, Files and Ready open and scroll to their panel.
+  - A nested worktree's rail starts with Inside and its workspace's name, a button that opens that workspace.
+  - Under 1100px of window, and in the repo view, the rail folds to one button with a signal pixel while the workspace needs you, which opens the same page.
+  - The first-run guide points at the page instead of the tabs.
+- Stacked panels are proposed over named tabs, which still show one view at a time, and over two fixed halves, which cramp both and still need tabs. Panels cannot be reordered, so each is always where it was.
+- Proof to come, the panels, their order, kept state and the Inside button in a journey, and the look in light, dark and a curated theme at 1440 and 1024 wide.
