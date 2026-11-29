@@ -160,7 +160,7 @@ export function useFiles(
   const seen = useRef({ asked: "", finished });
   const projectId = workspace?.projectId;
   const key = workspace?.workspace;
-  const asked = `${folders.join("\u0000")}\u0001${active ?? ""}`;
+  const asked = JSON.stringify([folders, active ?? null]);
 
   useEffect(() => {
     if (projectId !== undefined && key !== undefined) {
