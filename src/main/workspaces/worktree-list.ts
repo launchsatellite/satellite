@@ -12,6 +12,10 @@ export interface ListedWorktree {
   prunable: boolean;
 }
 type Separator = "\0" | "\n";
+export interface WorktreeList {
+  worktrees: ListedWorktree[];
+  separator: Separator;
+}
 
 const branchPrefix = "refs/heads/";
 let separatorKnownUnsupported = false;
@@ -42,9 +46,9 @@ function readLine(record: ListedWorktree, label: string, value: string): void {
   } else if (label === "prunable") record.prunable = true;
 }
 
-async function listWith(root: string, separator: Separator) {
+async function listWith(root: string, separator: Separator, signal?: AbortSignal) {
   const args = ["worktree", "list", "--porcelain", ...(separator === "\0" ? ["-z"] : [])];
-  return runGit(root, args, gitReadMs);
+  return runGit(root, args, gitReadMs, signal);
 }
 
 export function parseWorktreeList(stdout: string, separator: Separator): ListedWorktree[] {
@@ -65,27 +69,36 @@ export function parseWorktreeList(stdout: string, separator: Separator): ListedW
 
 export async function listWorktrees(
   root: string,
-): Promise<{ worktrees: ListedWorktree[]; separator: Separator } | undefined> {
+  signal?: AbortSignal,
+): Promise<WorktreeList | undefined> {
   let separator: Separator = separatorKnownUnsupported ? "\n" : "\0";
-  let run = await listWith(root, separator);
+  let run = await listWith(root, separator, signal);
   if (separator === "\0" && run?.exitCode === 129 && run.stderr.includes("unknown switch")) {
     separatorKnownUnsupported = true;
     separator = "\n";
-    run = await listWith(root, separator);
+    run = await listWith(root, separator, signal);
   }
   if (run?.exitCode !== 0) return undefined;
   return { worktrees: parseWorktreeList(run.stdout, separator), separator };
 }
 
-async function commonFolder(folder: string): Promise<string | undefined> {
+export async function commonFolderPath(
+  folder: string,
+  signal?: AbortSignal,
+): Promise<string | undefined> {
   const run = await runGit(
     folder,
     ["rev-parse", "--path-format=absolute", "--git-common-dir"],
     gitReadMs,
+    signal,
   );
   const answer = run?.exitCode === 0 ? run.stdout.replace(/\r?\n$/, "") : "";
-  if (answer === "" || answer.includes("\n")) return undefined;
-  return realpathOrUndefined(answer);
+  return answer === "" || answer.includes("\n") ? undefined : answer;
+}
+
+async function commonFolder(folder: string): Promise<string | undefined> {
+  const path = await commonFolderPath(folder);
+  return path === undefined ? undefined : realpathOrUndefined(path);
 }
 
 export async function sharesRepository(root: string, worktree: string): Promise<boolean> {

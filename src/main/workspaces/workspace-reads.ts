@@ -18,7 +18,7 @@ import {
 } from "../projects/projects-file.ts";
 import type { Slot } from "../projects/slots.ts";
 import { countUnpushed, hasRemote, readTracking } from "./branch-tracking.ts";
-import { pacedStatus, type readStatus } from "./changed-files.ts";
+import { changedCount, pacedStatus } from "./changed-files.ts";
 import { gitReadMs, runGit } from "./git-command.ts";
 import {
   isOutsideFolder,
@@ -68,12 +68,10 @@ interface RecordRead {
   listed: boolean;
 }
 type Tracking = Awaited<ReturnType<typeof readTracking>>;
-type Status = Awaited<ReturnType<typeof readStatus>>;
 type Listed = Awaited<ReturnType<typeof listWorktrees>>;
 
 const branchLimit = 255;
 const sentenceLimit = 300;
-const changedCap = 1_000_000;
 
 async function whenGitRuns<T>(read: Promise<T>): Promise<T | undefined> {
   try {
@@ -143,7 +141,7 @@ function view(
   branch: string | null,
   tracking: Tracking | undefined,
   unpushed: ReadonlyMap<string, number | null>,
-  status: Status,
+  changed: number | null,
 ): WorkspaceView {
   const track = branch === null ? undefined : tracking?.get(branch);
   const ahead = track === null && branch !== null ? (unpushed.get(branch) ?? null) : null;
@@ -153,7 +151,7 @@ function view(
     branch,
     ahead: track?.ahead ?? ahead,
     behind: track?.behind ?? null,
-    changed: status === undefined ? null : Math.min(status.entries.length, changedCap),
+    changed,
     outside: false,
     inside: null,
   };
@@ -403,11 +401,13 @@ export async function readWorkspaces(
   const branches = [mainBranch, ...live.map((entry) => entry.branch)].filter(
     (branch) => branch !== null,
   );
-  const [tracking, [mainStatus, ...statuses]] = await Promise.all([
+  const [tracking, [mainChanged = null, ...changed]] = await Promise.all([
     inStatusSlot(() => whenGitRuns(readTracking(project.path, branches))),
     Promise.all(
       [project.path, ...live.map((entry) => entry.record.path)].map((path) =>
-        inStatusSlot(() => whenGitRuns(pacedStatus(path))),
+        inStatusSlot(() =>
+          whenGitRuns(pacedStatus(path).then((status) => changedCount(path, status, listed))),
+        ),
       ),
     ),
   ]);
@@ -415,7 +415,7 @@ export async function readWorkspaces(
     (branch) => isBranchName(branch) && tracking?.get(branch) === null,
   );
   const unpushed = await readUnpushed(project.path, withoutUpstream, inStatusSlot);
-  const statusOf = new Map(live.map((entry, index) => [entry.record.id, statuses[index]]));
+  const changedOf = new Map(live.map((entry, index) => [entry.record.id, changed[index] ?? null]));
   const folderOf = (record: StoredWorkspace) => ({
     key: record.id,
     path: realPaths.get(record.id) ?? record.path,
@@ -431,10 +431,17 @@ export async function readWorkspaces(
   );
   return {
     workspaces: [
-      view("main", null, mainBranch, tracking, unpushed, mainStatus),
+      view("main", null, mainBranch, tracking, unpushed, mainChanged),
       ...reads.map(({ record, branch, listed: isListed }) => ({
         ...(isListed
-          ? view(record.id, record.name, branch, tracking, unpushed, statusOf.get(record.id))
+          ? view(
+              record.id,
+              record.name,
+              branch,
+              tracking,
+              unpushed,
+              changedOf.get(record.id) ?? null,
+            )
           : blankWorkspace(record.id, record.name, isOutside(record))),
         outside: isOutside(record),
         inside: nested.get(record.id) ?? null,

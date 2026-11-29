@@ -1,6 +1,8 @@
 import { changeLetter, changesLimits, type ChangeLetter } from "../../shared/bridge-contract.ts";
 import { storedObjects, readGit, type GitStop } from "../workspaces/git-command.ts";
 import type { ToolRun } from "../platform/tools.ts";
+import { ownWorktreeEntries } from "../workspaces/own-worktrees.ts";
+import { listWorktrees } from "../workspaces/worktree-list.ts";
 import { isObjectName, lineCount, readWorktreeSide, worktreeStamps } from "./file-sides.ts";
 
 export interface ChangeRecord {
@@ -392,6 +394,17 @@ export function parseUnmerged(stdout: string): string[] | undefined {
   return [...paths];
 }
 
+async function withoutWorktrees(
+  folder: string,
+  fields: string[],
+  signal: AbortSignal,
+): Promise<string[]> {
+  if (!fields.some((field) => field.endsWith("/"))) return fields;
+  const listed = await listWorktrees(folder, signal);
+  const own = await ownWorktreeEntries(folder, fields, listed, signal);
+  return fields.filter((field) => !own.has(field));
+}
+
 export async function readChangeList(
   folder: string,
   compareWith: string,
@@ -420,7 +433,8 @@ export async function readChangeList(
   const fields = othersOut === undefined ? undefined : parseUntracked(othersOut);
   const unmerged = conflictedOut === undefined ? undefined : parseUnmerged(conflictedOut);
   if (parsed === undefined || fields === undefined || unmerged === undefined) return failed;
-  const untracked = fields.map(untrackedChange).sort(byPath);
+  const shown = await withoutWorktrees(folder, fields, signal);
+  const untracked = shown.map(untrackedChange).sort(byPath);
   await countLines(folder, untracked, signal);
   if (signal.aborted) return failed;
   const once = oncePerPath([...withUnmerged(parsed.records, unmerged), ...untracked]);

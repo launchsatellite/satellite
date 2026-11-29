@@ -1,6 +1,23 @@
+import { execFile } from "node:child_process";
+import { mkdtemp, realpath, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { pacedStatus, parseStatus } from "./changed-files.ts";
+import { changedCount, pacedStatus, parseStatus, readStatus } from "./changed-files.ts";
 import { readGit } from "./git-command.ts";
+import { listWorktrees } from "./worktree-list.ts";
+
+vi.mock("../platform/user-environment.ts", () => ({
+  userEnvironment: () =>
+    Promise.resolve(
+      Object.fromEntries(
+        Object.entries(process.env).filter(
+          (entry): entry is [string, string] => entry[1] !== undefined,
+        ),
+      ),
+    ),
+}));
 
 vi.mock("./git-command.ts", async (original) => {
   const actual = await original<typeof import("./git-command.ts")>();
@@ -20,6 +37,40 @@ function answers(...runs: string[]): void {
     });
   }
 }
+
+const run = promisify(execFile);
+
+describe("changedCount", { timeout: 60_000 }, () => {
+  it("leaves out a worktree git does not ignore, while the status archive checks keeps it", async () => {
+    const base = await realpath(await mkdtemp(join(tmpdir(), "satellite-count-")));
+    const repo = join(base, "repo");
+    const config = join(base, "gitconfig");
+    await writeFile(config, "[user]\n\tname = Satellite Test\n\temail = test@example.invalid\n");
+    const kept = Object.entries(process.env).filter(
+      (entry): entry is [string, string] =>
+        entry[1] !== undefined && !entry[0].toUpperCase().startsWith("GIT_"),
+    );
+    const env = {
+      ...Object.fromEntries(kept),
+      GIT_CONFIG_GLOBAL: config,
+      GIT_CONFIG_NOSYSTEM: "1",
+    };
+    const git = (...args: string[]) => run("git", ["-C", repo, ...args], { env });
+    await run("git", ["init", "-q", "-b", "main", repo], { env });
+    await git("commit", "-q", "--allow-empty", "-m", "one");
+    await git("worktree", "add", "-q", "-b", "fix", join(repo, "trees", "fix"));
+    await run("git", ["init", "-q", join(repo, "vendor")], { env });
+    await writeFile(join(repo, "new.txt"), "new\n");
+    const status = await readStatus(repo);
+    const listed = await listWorktrees(repo);
+    expect(status?.entries.map(({ path }) => path).toSorted()).toEqual([
+      "new.txt",
+      "trees/fix/",
+      "vendor/",
+    ]);
+    expect(await changedCount(repo, status, listed)).toBe(2);
+  });
+});
 
 describe("pacedStatus", () => {
   it("reads a workspace again only once four times its last read has passed", async () => {
