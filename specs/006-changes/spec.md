@@ -27,7 +27,7 @@ Reviewing what an agent did is the user's main job. Changes shows the work of a 
 | Stop at the first and last file and change | Wrap around | The list's arrow keys already stop at its ends, and a wrap jumps back to the top unseen, so a held key would hide that the review reached its end. The readout and the spoken position say 6 of 6. |
 | Move from the caret on the side that holds it, and from the top in a diff not yet clicked or stepped through | Remember the last change reached | A click in the diff moves where N and P start, as a reviewer expects. |
 | A short hint and a readout in a footer that shows only while a file is listed | A row in the header, tooltips only | The header already holds the view switch and the base, and a tooltip shows only on hover or focus. |
-| Copy lines from the diff and paste them into the prompt | A button and a key that type a reference to the selected lines | Copying and pasting does the same. |
+| Copy lines from the diff and paste them into the prompt | A button and a key that type a reference to the selected lines | People who need a few lines copy and paste them into the prompt, so a button, a command and a shortcut for it are not worth their place. |
 
 ## Not in scope
 
