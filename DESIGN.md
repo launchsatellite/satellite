@@ -10,10 +10,10 @@ Everything is built from one unit, the pixel. A status pixel, a tile, a mosaic b
 
 | | Broadcast | Instrument |
 | --- | --- | --- |
-| Where | The site, docs, posters, cards, launch moments | The app |
+| Where | The site, posters, cards, the launch moment | The app |
 | Feel | Loud, flat fields of colour, big type | Quiet, greys carry the interface |
 | Corners | Square, only controls and the product window are rounded | 6 controls, 8 inputs, 10 cards, menus and toasts, 12 palette, dialogs and windows |
-| Mosaic | At the edges of heroes, cards and footers | Only in launch, first run and empty states |
+| Mosaic | At the edges of heroes, cards and footers | Only in the app icon, never in the window |
 | Colour | Whole fields of ultraviolet, paper or void | Colour only means state |
 
 Both volumes share colour, type, the Twin mark, status colours, line icons, the 4px grid and the voice.

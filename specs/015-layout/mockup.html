@@ -371,6 +371,13 @@ table.cmp td{color:#B4B4B8}
 .tile.mtile .mt{padding:8px 10px;font:11px/1.4 "Geist Mono";color:var(--fg2);white-space:nowrap;overflow:hidden;display:flex;align-items:center}
 .tile.mtile .mt .k{margin-left:auto}
 .tile.mtile:hover{border-color:var(--line2)}
+@media (max-width:640px){
+  .page{padding:0 20px}.top nav{overflow-x:auto}
+  .hero h1{font-size:48px}
+  .sec-h,.note,.cards,.rule,.sys{grid-template-columns:minmax(0,1fr)!important}
+  .sec-h p{grid-column:1}.cap{flex-direction:column}
+  .kitwrap{grid-template-columns:repeat(2,600px);overflow-x:auto}
+}
 </style>
 </head>
 <body>
@@ -472,7 +479,7 @@ table.cmp td{color:#B4B4B8}
       </div>
       <div class="term">
         <div class="lines">
-<div class="l ubox"><span class="dm">&gt;</span> Users get logged out after five minutes. Find why and fix it, then run the session tests</div>
+<div class="l ubox"><span class="dm">&gt;</span> Users get logged out after five minutes. Find why and fix it, then run the tests</div>
 <div class="l"> </div>
 <div class="l"><span class="o">⏺</span> I'll start with how sessions are issued and refreshed.</div>
 <div class="l"> </div>

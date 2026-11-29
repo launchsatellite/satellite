@@ -257,7 +257,8 @@ section.s{padding:120px 0;border-bottom:1px solid var(--g2)}
 .w-steps .ro{font-size:20px;color:var(--uv)}
 .w-h2{font:700 40px/.95 var(--display);letter-spacing:-.045em}.w-h2l{font-size:56px}
 .w-steps p{color:var(--g4);font-size:15px;max-width:34ch}
-.w-steps canvas{width:calc(100% + 48px);margin:16px -24px 0;height:60px;display:block}
+.w-steps p:has(+canvas){padding-bottom:16px}
+.w-steps canvas{width:calc(100% + 48px);margin:auto -24px 0;height:60px;display:block}
 .w-band{background:var(--uv-deep);color:var(--white)}
 .w-band>div{grid-column:span 3;background:var(--uv);padding:44px 24px;display:flex;flex-direction:column;gap:8px}
 .w-band .ro{font-size:56px;line-height:1}.w-band p{font:500 14px var(--sans);color:#E6E0FF}
@@ -596,7 +597,26 @@ footer .wrap{display:flex;align-items:center;gap:16px}
 .gl p{color:var(--g5);font-size:14px;margin-top:10px}
 @media (max-width:640px){.fin-locks{grid-template-columns:1fr}}
 @media (max-width:1100px){.sq,.sq-l,.stk,.gl{grid-template-columns:1fr 1fr}.stk>div{aspect-ratio:auto;padding:28px 12px}.vx>div{grid-template-columns:1fr}}
+.s-head p a{color:var(--paper)}
 .lay-frame{display:block;width:100%;height:2400px;border:0;background:#08080A}
+/* Phones. Grids stack, and wide drawings scroll inside their own frame */
+@media (max-width:640px){
+  .wrap{padding:0 20px}
+  .top{grid-template-columns:auto minmax(0,1fr)}.top nav{overflow-x:auto}
+  .s-head h2{font-size:clamp(36px,10vw,48px);overflow-wrap:anywhere}.s-head>div,.kx-h>div{min-width:0}
+  .s-head,.swatch-row,.faces,.kit,.voice,.grid4,.mz-rules,.kx-h,.kx-pair,.kx-tok,.kx-sz,.kx-bc,.kx-r,.mz-anat,.mz-mix,.sf-two,.sf-core,.sf-pairs,.sf-table>div,.web-pair,.ex,.launch,.s-anat,.stk,.kx-2,.gl{grid-template-columns:minmax(0,1fr)}
+  .sf-radii{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .posters{grid-template-columns:repeat(3,415px)}.cards{grid-template-columns:repeat(2,620px)}.sq,.sq-l{grid-template-columns:repeat(3,415px);width:max-content}
+  .kx-h,.kx-r{gap:12px}.kx-tok>div{grid-template-columns:80px 40px 40px minmax(0,1fr)}.kx-tok .th:nth-child(2){display:none}
+  .sf-inst,.sf-chain,.ic-dock{flex-direction:column;align-items:stretch}
+  .dock-scene,.greys,.ex-tab,.b-cells,.k-diff,.posters,.cards,.sq-w,.hv.app .hv-win{overflow-x:auto}
+  .dock{width:max-content}.ex-tab{max-width:calc(100vw - 98px)}.ex-tab div{flex:none}.b-cells{grid-template-columns:repeat(4,120px)}
+  .hv.app .hv-win{width:calc(100% - 40px)}.hv-win .mock{width:1080px}
+  .sf-inst{height:auto;padding:24px;gap:24px}.sf-inst .sf-app{width:100%}.face:first-child>div{font-size:72px!important}
+  .cv-lock{flex-direction:column;gap:24px}.cv-word{font-size:88px}.cv-sub{padding:0 20px;text-align:center}
+  .cd-h{font-size:20px}.ex-files{columns:1}.web-phone{width:100%}
+  .k-diff{display:grid;grid-template-columns:max-content}.w-lab>.ro{padding:0 8px 0 0!important;letter-spacing:-.04em}
+}
 </style>
 </head>
 <body>
@@ -708,7 +728,7 @@ footer .wrap{display:flex;align-items:center;gap:16px}
     <div><h3>Signal is rare</h3><p>Orange covers at most one cell in a hundred. One spark of something that needs you.</p></div>
     <div><h3>Themes invert</h3><p>Light is void on paper, dark is paper on void. Ultraviolet, lilac and volt stay the same in both.</p></div>
     <div><h3>Product in a bezel</h3><p>The app window sits in a solid frame of the opposite tone. 10px wide, 22px outside and 12px inside.</p></div>
-    <div><h3>Cells 16 to 18px</h3><p>On screen at 1×. Posters and slides scale the cell, never the mix.</p></div>
+    <div><h3>Cells 16 to 18px</h3><p>On screen at 1×. Posters scale the cell, never the mix.</p></div>
     <div><h3>Characters from code</h3><p>Brackets, operators and hex in Geist Mono. Never letters that spell words.</p></div>
   </div>
 </div></section>
@@ -716,7 +736,7 @@ footer .wrap{display:flex;align-items:center;gap:16px}
 <section class="s" id="surfaces"><div class="wrap">
   <div class="s-head"><span class="lbl">03 · Surfaces</span><div><h2>one system<br>two volumes</h2><p>Satellite speaks at two volumes. Broadcast is the brand and launchsatellite.com, loud and pixel sharp, made to be seen. Instrument is the app, quiet and soft, made to be used for hours. Both share every token, so going from the site to the app feels like the same place.</p></div></div>
   <div class="sf-two">
-    <div class="sf-card"><canvas data-mz="dark" data-cell="14"></canvas><div class="mz-in"><span class="ro" style="font-size:14px;color:var(--volt)">Loud · Sharp · Alive</span><div class="mz-t" style="font-size:56px;color:var(--paper)">broadcast</div><p style="color:var(--g5)">Brand, launchsatellite.com, docs, posters, social, launch films</p></div></div>
+    <div class="sf-card"><canvas data-mz="dark" data-cell="14"></canvas><div class="mz-in"><span class="ro" style="font-size:14px;color:var(--volt)">Loud · Sharp · Alive</span><div class="mz-t" style="font-size:56px;color:var(--paper)">broadcast</div><p style="color:var(--g5)">Brand, launchsatellite.com, posters, cards, social</p></div></div>
     <div class="sf-card sf-inst"><div class="sf-app"><div class="sf-row on"><i style="background:var(--uv)"></i>worktree-safety<span>+12 −3</span></div><div class="sf-row"><i style="background:var(--signal)"></i>pr-tab<span>needs you</span></div><div class="sf-row"><i style="background:var(--lilac)"></i>pty-resize<span>merged</span></div></div>
       <div class="sf-in"><span class="ro" style="font-size:14px;color:var(--lilac)">Quiet · Soft · Dense</span><div class="mz-t" style="font-size:56px;color:var(--paper)">instrument</div><p style="color:var(--g5)">The app, its menus, dialogs, notifications and the dock</p></div></div>
   </div>
@@ -738,7 +758,7 @@ footer .wrap{display:flex;align-items:center;gap:16px}
   <div class="sf-table">
     <div class="h"><span></span><span>Broadcast</span><span>Instrument</span></div>
     <div><b>Corners</b><span>Square. Only controls and the product window are rounded</span><span>Soft everywhere. 6 for controls, 8 for inputs, 10 for cards, menus and toasts, 12 for the palette, dialogs and windows</span></div>
-    <div><b>Mosaic</b><span>Frames heroes, bands and footers, always alive</span><span>Only for launch, empty and onboarding moments. Never behind work</span></div>
+    <div><b>Mosaic</b><span>Frames heroes, bands and footers, always alive</span><span>Only in the app icon, never in the window</span></div>
     <div><b>Colour</b><span>Big flat fields of ultraviolet, paper and void</span><span>Greys carry the interface. Colour only ever means state</span></div>
     <div><b>Type</b><span>Funnel Display from 44 to 176, lead text at 18</span><span>Funnel Sans 13 for the interface, 17/600 for titles, display only from 20 to 28</span></div>
     <div><b>Readouts</b><span>Big Geist Pixel counters and clocks that tell a real number</span><span>In the app, Geist Pixel from 11 to 13 for short readouts in rows and panel headers</span></div>
@@ -866,7 +886,7 @@ footer .wrap{display:flex;align-items:center;gap:16px}
   <div class="s-head"><span class="lbl">06 · Type</span><div><h2>Four faces, four jobs</h2><p>Display for presence, sans for reading, the pixel face for the machine talking. Geist Mono sets code and terminals.</p></div></div>
   <div class="faces">
     <div class="face"><span class="lbl">Funnel Display · 300–800</span><div style="font:700 104px/.86 var(--display);letter-spacing:-.05em">agents<br>in orbit</div><p class="role"><b>Anything display-sized.</b> Hero, titles, greetings, section headings, the big numbers in headers. Mostly 700.</p></div>
-    <div class="face"><span class="lbl">Funnel Sans · 300–800</span><div style="display:flex;flex-direction:column;gap:12px"><span style="font:600 17px var(--sans)">Heading 17 / 600</span><span style="font:400 18px/1.45 var(--sans);color:var(--g6)">Lead at 18. Every agent runs in its own worktree.</span><span style="font:400 15px/1.55 var(--sans);color:var(--g5)">Body at 15. Switch workspace and its sessions, tabs and panels all follow.</span><span style="font:400 13px var(--sans);color:var(--g4)">Small at 13. Pushed 4 minutes ago.</span></div><p class="role"><b>All running text.</b> Interface, docs, buttons, labels.</p></div>
+    <div class="face"><span class="lbl">Funnel Sans · 300–800</span><div style="display:flex;flex-direction:column;gap:12px"><span style="font:600 17px var(--sans)">Heading 17 / 600</span><span style="font:400 18px/1.45 var(--sans);color:var(--g6)">Lead at 18. Every agent runs in its own worktree.</span><span style="font:400 15px/1.55 var(--sans);color:var(--g5)">Body at 15. Switch workspace and its sessions, tabs and panels all follow.</span><span style="font:400 13px var(--sans);color:var(--g4)">Small at 13. Pushed 4 minutes ago.</span></div><p class="role"><b>All running text.</b> Interface, site, buttons, labels.</p></div>
     <div class="face"><span class="lbl">Geist Pixel · readouts</span><div style="display:flex;flex-direction:column;gap:14px"><span class="ro" style="font-size:46px">T+04:12</span><span class="ro" style="font-size:30px;color:var(--uv)">04 Live</span><span class="ro" style="font-size:20px;color:var(--signal)">Hold for input</span><span class="ro" style="font-size:13px;color:var(--g5)">+412 −38 · 12 Files</span></div><p class="role"><b>Values a device would show.</b> Countdowns, counts, levels. Capitals, never below 13px.</p></div>
   </div>
 </div></section>
@@ -1009,7 +1029,7 @@ footer .wrap{display:flex;align-items:center;gap:16px}
   </div>
 
   <div class="kx-b">
-    <div class="kx-h"><span class="lbl">Broadcast parts</span><div><h3>The same parts, out loud</h3><p>On the site, docs and posters the parts grow and lose their corners. Cells replace cards, buttons get taller, numbers get huge. Controls keep their 6px, the one shape both volumes share.</p></div></div>
+    <div class="kx-h"><span class="lbl">Broadcast parts</span><div><h3>The same parts, out loud</h3><p>On the site and posters the parts grow and lose their corners. Cells replace cards, buttons get taller, numbers get huge. Controls keep their 6px, the one shape both volumes share.</p></div></div>
     <div class="kx-bc">
       <div class="pp">
         <div style="display:flex;gap:10px;flex-wrap:wrap"><span class="b-btn f">Download Satellite</span><span class="b-btn">View on GitHub</span><span class="b-btn u">Launch</span></div>
@@ -1075,12 +1095,12 @@ footer .wrap{display:flex;align-items:center;gap:16px}
       <p style="color:var(--g5);font-size:14px">With reduced motion the planet and wordmark simply appear.</p></div>
   </div>
   <div class="kx-h" style="margin-top:72px"><span class="lbl">Social</span><div><h3>Squares for the feed</h3><p>Three formats, one grid. A feature shows the real product on a flat field, a tip teaches one shortcut, a number states one fact. Always a lowercase headline, always the wordmark in the same corner.</p></div></div>
-  <div class="sq">
+  <div class="sq-w"><div class="sq">
     <div class="sq-c" style="background:var(--uv);color:var(--white)"><div class="sq-h"><span class="lk"><svg height="16" width="20"><use href="#mk-twin"/></svg>satellite</span><span class="ro">Agents</span></div><div class="sq-t">every agent<br>on one page</div><div class="sq-shot"><div class="mock" data-scr="agents"></div></div></div>
     <div class="sq-c" style="background:var(--paper);color:var(--void)"><div class="sq-h"><span class="lk"><svg height="16" width="20"><use href="#mk-twin"/></svg>satellite</span><span class="ro" style="color:var(--g4)">Tip</span></div><div class="sq-keys"><span>⌘</span><span>J</span></div><div class="sq-t" style="margin-top:auto;font-size:32px">go straight to<br>what needs you</div></div>
     <div class="sq-c" style="background:var(--void);color:var(--paper);border:1px solid var(--g2)"><canvas data-mz="dark" data-cell="12"></canvas><div class="sq-in mz-clear"><div class="sq-h"><span class="lk"><svg height="16" width="20"><use href="#mk-twin"/></svg>satellite</span><span class="ro" style="color:var(--volt)">Local</span></div><div class="sq-n">00</div><div class="sq-t" style="font-size:28px">accounts, servers<br>or telemetry</div></div></div>
   </div>
-  <div class="sq-l"><span class="lbl">Feature · 1080 × 1080</span><span class="lbl">Tip · 1080 × 1080</span><span class="lbl">Number · 1080 × 1080</span></div>
+  <div class="sq-l"><span class="lbl">Feature · 1080 × 1080</span><span class="lbl">Tip · 1080 × 1080</span><span class="lbl">Number · 1080 × 1080</span></div></div>
   <div class="kx-h" style="margin-top:72px"><span class="lbl">Stickers</span><div><h3>Pixels you can hold</h3><p>A sheet for laptops. Every sticker is a piece of the system, the mark, a status pixel, a readout or a patch of mosaic, cut on the pixel grid.</p></div></div>
   <div class="stk">
     <div><div class="stk-i stk-twin"><svg viewBox="0 0 9 9"><use href="#mk-twin"/></svg></div></div>
@@ -1098,7 +1118,7 @@ footer .wrap{display:flex;align-items:center;gap:16px}
   <div class="s-head"><span class="lbl">11 · Voice</span><div><h2>Smart, friendly, futuristic</h2><p>Short sentences and plain words. The machine may speak in readouts, people always speak in sentences.</p></div></div>
   <div class="voice">
     <div><span class="lbl">Headline</span><p>agents in orbit<br>you at the centre</p></div>
-    <div><span class="lbl">Empty state</span><p>Nothing in orbit yet. Start a workspace and send your first agent out.</p></div>
+    <div><span class="lbl">Empty state</span><p>Pick a workspace. Choose one on the left, or press ⌘P to jump straight to it.</p></div>
     <div><span class="lbl">Needs you</span><p>A workspace needs you. Back to work shows it under Needs you.</p></div>
   </div>
   <div class="kx-h" style="margin-top:72px"><span class="lbl">Interface copy</span><div><h3>Say what happened, then what to do</h3><p>The app speaks in short sentences that name the thing. Buttons start with a verb, errors say what is safe, and nothing shouts.</p></div></div>
