@@ -94,12 +94,14 @@ describe("pacedStatus", () => {
     expect((await pacedStatus("/paced/stepped"))?.entries).toHaveLength(2);
   });
 
-  it("keeps the last count when a read runs out of time", async () => {
+  it("keeps the last count when a read runs out of time, marked late", async () => {
     vi.useFakeTimers();
     answers(" M a\0", "time");
-    expect((await pacedStatus("/paced/late"))?.entries).toHaveLength(1);
+    expect(await pacedStatus("/paced/late")).toMatchObject({ late: false });
     vi.advanceTimersByTime(4000);
-    expect((await pacedStatus("/paced/late"))?.entries).toHaveLength(1);
+    const kept = await pacedStatus("/paced/late");
+    expect(kept?.entries).toHaveLength(1);
+    expect(kept?.late).toBe(true);
     expect(readGit).toHaveBeenCalledTimes(2);
   });
 

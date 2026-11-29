@@ -11,6 +11,7 @@ const workspace = (key: string): WorkspaceView => ({
   ahead: null,
   behind: null,
   changed: null,
+  changedLate: false,
   outside: false,
   inside: null,
 });

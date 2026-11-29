@@ -10,8 +10,11 @@ import {
   type StoredProject,
   type StoredWorkspace,
 } from "../projects/projects-file.ts";
+import { copyText } from "../platform/clipboard.ts";
 import { answerWithin } from "../projects/repository-check.ts";
+import { sessionFolder } from "../sessions/session-folder.ts";
 import type { WorkspaceSessions } from "../terminal/terminal-sessions.ts";
+import { branchToCopy } from "./branch-copy.ts";
 import { creationSteps, failureSentence, nameTaken, prepareWorkspace } from "./create-steps.ts";
 import { archiveWorkspace, inspectWorkspace } from "./workspace-archive.ts";
 import { runCreation, type StepReport } from "./workspace-creation.ts";
@@ -41,6 +44,7 @@ export interface Workspaces {
     | "workspaces.cancel"
     | "workspaces.inspect"
     | "workspaces.archive"
+    | "workspaces.copy-branch"
   >;
   stopAll(): Promise<void>;
 }
@@ -48,10 +52,15 @@ export interface Workspaces {
 const creationsAtOnce = 4;
 const readsAtOnce = 4;
 const creationStopMs = 20_000;
+const copyGapMs = 1000;
 
 const detailLimit = 300;
 const canceledSentence = "You stopped making the workspace.";
 const busyReading = "Satellite is busy with other workspaces. Try again in a moment.";
+const copySentences = {
+  gone: "That workspace's folder is gone, so Satellite can't copy its branch name.",
+  archiving: "Satellite is archiving that workspace, so its branch name can't be copied.",
+};
 const notSavable =
   "Satellite can't save its repo list right now, so it won't make a workspace. Restart Satellite, then try again.";
 
@@ -88,7 +97,10 @@ export function workspaceHandlers({ home, store, sessions }: WorkspaceOptions): 
   const inspections = new Map<string, Promise<BridgeResponse<"workspaces.inspect">>>();
   const preparations = new Map<string, Promise<BridgeResponse<"workspaces.prepare">>>();
   const archives = new Set<string>();
-  const readsFull = () => inspections.size + preparations.size + archives.size >= readsAtOnce;
+  const copies = new Map<string, Promise<BridgeResponse<"workspaces.copy-branch">>>();
+  let lastCopy = Number.NEGATIVE_INFINITY;
+  const readsFull = () =>
+    inspections.size + preparations.size + archives.size + copies.size >= readsAtOnce;
   const shared = <T>(pending: Map<string, Promise<T>>, key: string, work: () => Promise<T>) => {
     const running = pending.get(key);
     if (running !== undefined) return running;
@@ -170,6 +182,7 @@ export function workspaceHandlers({ home, store, sessions }: WorkspaceOptions): 
         ahead: null,
         behind: null,
         changed: null,
+        changedLate: false,
         outside: false,
         inside: null,
       },
@@ -261,6 +274,30 @@ export function workspaceHandlers({ home, store, sessions }: WorkspaceOptions): 
           archives.delete(workspaceId);
         });
       },
+      "workspaces.copy-branch": ({ workspace }) =>
+        shared(copies, `${workspace.projectId}/${workspace.workspace}`, async () => {
+          const now = performance.now();
+          if (now - lastCopy < copyGapMs) {
+            throw new BridgeFailure(
+              "limit",
+              "Satellite copies one branch name at a time. Try again in a moment.",
+            );
+          }
+          lastCopy = now;
+          const folder = await sessionFolder(home, store, workspace, copySentences);
+          const branch = await branchToCopy(folder, quitting.signal);
+          quitting.signal.throwIfAborted();
+          try {
+            await copyText(branch);
+          } catch (error) {
+            console.error("A branch name could not be copied", error);
+            throw new BridgeFailure(
+              "failed",
+              "Satellite couldn't copy the branch name. Try again.",
+            );
+          }
+          return {};
+        }),
     },
   };
 }

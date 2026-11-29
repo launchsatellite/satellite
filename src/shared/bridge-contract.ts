@@ -190,6 +190,7 @@ const workspaceView = z.strictObject({
   ahead: count.nullable(),
   behind: count.nullable(),
   changed: count.nullable(),
+  changedLate: z.boolean(),
   outside: z.boolean(),
   inside: workspaceKey.nullable(),
 });
@@ -491,6 +492,10 @@ export const bridgeRequests = {
   "workspaces.archive": {
     request: z.strictObject({ projectId: z.uuid(), workspaceId: z.uuid(), fingerprint }),
     response: z.strictObject({ leftover: z.string().min(1).max(200).nullable() }),
+  },
+  "workspaces.copy-branch": {
+    request: z.strictObject({ workspace: workspaceRef }),
+    response: empty,
   },
   "sessions.resumable": {
     request: z.strictObject({ workspace: workspaceRef }),

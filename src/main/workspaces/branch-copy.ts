@@ -1,0 +1,29 @@
+import { visibleText } from "../../shared/visible-text.ts";
+import { isBranchName } from "../../shared/workspace-name.ts";
+import { BridgeFailure } from "../bridge/registry.ts";
+import { gitReadMs, runGit } from "./git-command.ts";
+
+export function isCopyable(branch: string): boolean {
+  return isBranchName(branch) && visibleText(branch) === branch && !branch.includes("�");
+}
+
+export async function branchToCopy(folder: string, signal: AbortSignal): Promise<string> {
+  const run = await runGit(folder, ["branch", "--show-current"], gitReadMs, signal);
+  if (run?.exitCode !== 0) {
+    throw new BridgeFailure(
+      "failed",
+      "Satellite couldn't read the branch, so it copied nothing. Try again.",
+    );
+  }
+  const branch = run.stdout.replace(/\n$/, "");
+  if (branch === "") {
+    throw new BridgeFailure("refused", "No branch is checked out here, so there is none to copy.");
+  }
+  if (!isCopyable(branch)) {
+    throw new BridgeFailure(
+      "refused",
+      "This branch's name holds characters that don't show or that git doesn't allow, so Satellite copied nothing.",
+    );
+  }
+  return branch;
+}
