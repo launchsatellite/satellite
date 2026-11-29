@@ -48,13 +48,15 @@ describe("refresh pace", () => {
 
   it("waits the pace's first delay after a calm", async () => {
     const waits: number[] = [];
+    const asks: (() => void)[] = [];
     const schedule = createSchedule(
       {
         visible: () => true,
         now: () => 0,
         read: () => Promise.resolve({ files: true, key: "a" }),
-        after: (ms) => {
+        after: (ms, run) => {
           waits.push(ms);
+          asks.push(run);
           return () => undefined;
         },
       },
@@ -63,8 +65,11 @@ describe("refresh pace", () => {
     schedule.start();
     await Promise.resolve();
     await Promise.resolve();
+    asks[0]?.();
+    await Promise.resolve();
+    await Promise.resolve();
     schedule.calm();
-    expect(waits).toEqual([30_000, 30_000]);
+    expect(waits).toEqual([30_000, 60_000, 30_000]);
   });
 });
 
@@ -229,6 +234,24 @@ describe("refresh schedule", () => {
     state.clock = 3000;
     schedule.calm();
     expect(next()).toBe(5000);
+  });
+
+  it("never lets a change of the shown file push a read later or past the four times wait", async () => {
+    const { state, schedule, answer, next, wait } = harness();
+    schedule.start();
+    await answer(true, "a");
+    for (let change = 0; change < 3; change += 1) {
+      wait(500);
+      schedule.calm();
+    }
+    expect(next()).toBe(2000);
+    wait(500);
+    expect(state.reads).toHaveLength(2);
+    state.clock = 5000;
+    await answer(true, "a");
+    state.clock = 6000;
+    schedule.calm();
+    expect(next()).toBe(5000 + 12_000);
   });
 
   it("starts nothing after it stops, and drops a read that lands after", async () => {
