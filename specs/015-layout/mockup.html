@@ -63,13 +63,13 @@ svg.i.s{width:14px;height:14px}
 .tl i{width:12px;height:12px;border-radius:50%;background:var(--ctl);display:block}
 .lt .tl i{background:#D6D6D1}
 .tl .sp{flex:1}
-.ib{width:26px;height:26px;border-radius:6px;display:grid;place-items:center;color:var(--dim);cursor:pointer;flex:none;position:relative}
+.ib{width:24px;height:24px;border-radius:6px;display:grid;place-items:center;color:var(--dim);cursor:pointer;flex:none;position:relative}
 .ib:hover{background:var(--hover);color:var(--fg)}
 .ib.on{background:var(--sel);color:var(--fg)}
 .brand{display:flex;align-items:center;gap:8px;padding:2px 8px 12px;font:700 17px "Funnel Display";letter-spacing:-.01em}
 .brand svg{width:17px;height:14px}
 .newws{display:flex;gap:6px;padding:0 0 10px}
-.btn{height:28px;border-radius:6px;padding:0 10px;display:inline-flex;align-items:center;gap:7px;font:600 12.5px "Funnel Sans";border:1px solid var(--ctl);background:transparent;color:var(--fg);cursor:pointer;white-space:nowrap}
+.btn{height:28px;border-radius:6px;padding:0 12px;display:inline-flex;align-items:center;gap:8px;font:600 13px "Funnel Sans";border:1px solid var(--ctl);background:transparent;color:var(--fg);cursor:pointer;white-space:nowrap}
 .btn:hover{background:var(--hover)}
 .btn.pri{background:var(--pri-bg);color:var(--pri-fg);border-color:transparent}
 .btn.ghost{border-color:transparent;color:var(--fg2)}
@@ -106,15 +106,15 @@ svg.i.s{width:14px;height:14px}
 .foot{display:flex;align-items:center;gap:2px;padding:6px 2px 0;border-top:1px solid var(--line)}
 .foot .row{flex:1}
 
-.px{width:6px;height:6px;flex:none;background:var(--idle)}
-.px.w{background:var(--accent);animation:blink 1.2s steps(2,jump-none) infinite}
+.px{width:6px;height:6px;border-radius:2px;flex:none;background:var(--idle)}
+.px.w{background:var(--accent)}
 .px.n{background:var(--signal)}
+.lt .px.n{box-shadow:inset 0 0 0 1.5px #BE400C}
 .px.r{background:var(--volt)}
 .lt .px.r{box-shadow:inset 0 0 0 1.5px #6B7800}
 .px.d{background:var(--lilac)}
 .lt .px.d{box-shadow:inset 0 0 0 1.5px #8066D6}
 .px.lg{width:8px;height:8px}
-@keyframes blink{0%,60%{opacity:1}61%,100%{opacity:.35}}
 .chip{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 7px;border-radius:5px;border:1px solid var(--line2);font-size:11.5px;color:var(--fg2);white-space:nowrap}
 .chip .mono{font-size:11px}
 .chip.n{border-color:color-mix(in srgb,var(--signal) 45%,transparent);color:var(--sigfg)}
@@ -133,7 +133,7 @@ svg.i.s{width:14px;height:14px}
 .hd .br{display:flex;align-items:center;gap:6px;color:var(--dim);font-size:12px}
 .hd .br .mono{color:var(--fg2);font-size:11.5px}
 .tabs{height:36px;display:flex;align-items:center;gap:2px;padding:0 8px;border-bottom:1px solid var(--line);flex:none}
-.tab{height:26px;display:flex;align-items:center;gap:7px;padding:0 9px;border-radius:6px;color:var(--dim);font-weight:500;font-size:12.5px;cursor:pointer}
+.tab{height:28px;display:flex;align-items:center;gap:7px;padding:0 9px;border-radius:6px;color:var(--dim);font-weight:500;font-size:12px;cursor:pointer}
 .tab:hover{background:var(--hover);color:var(--fg2)}
 .tab.on{background:var(--sel);color:var(--fg)}
 .tab .x{color:var(--faint);margin-left:2px}
@@ -167,7 +167,7 @@ svg.i.s{width:14px;height:14px}
 .seg span{flex:1;border-radius:5px;display:grid;place-items:center;color:var(--dim);font-size:12px;font-weight:500;cursor:pointer}
 .seg span.on{background:var(--bg);color:var(--fg);box-shadow:0 0 0 1px var(--line2)}
 .lt .seg span.on{box-shadow:0 1px 2px rgb(0 0 0/.08),0 0 0 1px var(--line2)}
-.seg.inl{display:inline-flex;margin:0;height:26px}
+.seg.inl{display:inline-flex;margin:0}
 .seg.inl span{padding:0 10px;white-space:nowrap}
 .f{display:flex;align-items:center;gap:8px;height:28px;padding:0 6px 0 8px;border-radius:6px;color:var(--fg2);cursor:pointer;min-width:0}
 .f:hover{background:var(--hover)}
@@ -220,8 +220,8 @@ svg.i.s{width:14px;height:14px}
 .ovr .ro{font-size:12px;color:var(--dim);text-align:right}
 .ovr .btn{justify-self:end}
 
-.inp{height:32px;border:1px solid var(--ctl);border-radius:8px;display:flex;align-items:center;gap:8px;padding:0 10px;background:var(--win);color:var(--fg)}
-.inp.on{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent)}
+.inp{height:32px;border:1px solid var(--ctl);border-radius:8px;display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--win);color:var(--fg)}
+.inp.on{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
 .inp .mono{font-size:12px}
 .inp .sp{flex:1}
 
@@ -293,26 +293,25 @@ table.cmp td{color:#B4B4B8}
 .under{width:100%;max-width:640px;margin-top:18px}
 
 .pal{width:600px;background:var(--raised);border:1px solid var(--line2);border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
-.pal .pin{height:48px;display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid var(--line);font-size:14px}
+.pal .pin{height:44px;display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid var(--line);font-size:14px}
 .pal .pin svg{color:var(--dim)}
 .pal .pin .cur{display:inline-block;width:1.5px;height:17px;background:var(--fg)}
 .pal .pin .k{margin-left:auto}
 .pal .pg2{padding:6px}
-.pal .pl{font-size:11.5px;font-weight:600;color:var(--dim);padding:8px 8px 4px}
+.pal .pl{font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);padding:8px 8px 4px}
 .pal .po{display:flex;align-items:center;gap:10px;height:32px;padding:0 8px;border-radius:6px;color:var(--fg2)}
-.pal .po svg{color:var(--dim)}
 .pal .po.act{background:var(--sel);color:var(--fg);box-shadow:inset 0 0 0 1px var(--accent)}
 .pal .po .rr{margin-left:auto;color:var(--dim);font-size:11.5px;display:flex;gap:8px;align-items:center}
 .pal .pf{display:flex;gap:16px;padding:8px 14px;border-top:1px solid var(--line);color:var(--dim);font-size:11.5px;background:var(--win)}
 .pal .pf .k{margin-right:4px}
 .cdlg{width:420px;background:var(--raised);border:1px solid var(--line2);border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
 .cdlg .db{padding:18px}
-.cdlg h4{font:600 15px "Funnel Sans"}
+.cdlg h4{font:600 17px "Funnel Sans"}
 .cdlg p{color:var(--fg2);margin-top:6px;font-size:13px;line-height:1.5}
-.cdlg ul{list-style:none;margin-top:12px;border:1px solid var(--line);border-radius:8px}
-.cdlg li{display:flex;align-items:center;gap:10px;padding:8px 10px;font-size:12.5px;color:var(--fg2)}
-.cdlg li + li{border-top:1px solid var(--line)}
-.cdlg li .ro{margin-left:auto;color:var(--dim);font-size:11px}
+.cdlg ul{list-style:none;margin-top:10px}
+.cdlg li{display:flex;gap:10px;padding:6px 0;font-size:13px;color:var(--fg)}
+.cdlg li .px{width:8px;height:8px;margin-top:6px}
+.cdlg li.mono{padding:0 0 0 16px;font-size:12px;color:var(--fg2)}
 .cdlg .df{display:flex;align-items:center;gap:8px;padding:10px 12px 10px 18px;background:var(--win);border-top:1px solid var(--line)}
 .cdlg .df .sp{flex:1}
 .cdlg .df small{color:var(--dim);font-size:12px}
@@ -331,14 +330,14 @@ table.cmp td{color:#B4B4B8}
 .btn.dis{opacity:.38}
 .btn.pri.hov{filter:brightness(.92)}
 .menu{width:220px;background:var(--raised);border:1px solid var(--line2);border-radius:10px;box-shadow:var(--shadow);padding:4px}
-.menu .mi{display:flex;align-items:center;gap:8px;height:28px;padding:0 8px;border-radius:6px;color:var(--fg2);font-size:12.5px}
+.menu .mi{display:flex;align-items:center;gap:8px;height:28px;padding:0 8px;border-radius:6px;color:var(--fg);font-size:13px}
 .menu .mi svg{color:var(--dim)}
 .menu .mi.hl{background:var(--accent);color:#fff}
 .menu .mi.hl svg{color:#fff}
 .menu .mi .k{margin-left:auto}
 .menu .mi.hl .k{color:#fff;opacity:.7}
 .menu .mi.dz{color:var(--sigfg)}
-.menu .sep{height:1px;background:var(--line);margin:4px 2px}
+.menu .sep{height:1px;background:var(--line);margin:4px -4px}
 .tip{display:inline-flex;align-items:center;gap:8px;background:var(--raised);border:1px solid var(--line2);border-radius:6px;padding:4px 8px;font-size:12px}
 .banner{display:flex;align-items:center;gap:10px;padding:8px 10px 8px 12px;border:1px solid var(--line2);border-radius:8px;background:var(--win);font-size:12.5px;color:var(--fg2)}
 .banner .sp{flex:1}
@@ -397,7 +396,6 @@ table.cmp td{color:#B4B4B8}
   <symbol id="i-run" viewBox="0 0 16 16"><path d="M5 3.5 12 8l-7 4.5z"/></symbol>
   <symbol id="i-sliders" viewBox="0 0 16 16"><path d="M2.5 4.75h11M2.5 11.25h11"/><circle cx="6" cy="4.75" r="1.75"/><circle cx="10" cy="11.25" r="1.75"/></symbol>
   <symbol id="i-archive" viewBox="0 0 16 16"><rect x="2" y="2.75" width="12" height="3.25" rx="1"/><path d="M3 6v6.25c0 .55.45 1 1 1h8c.55 0 1-.45 1-1V6M6.5 8.75h3"/></symbol>
-  <symbol id="i-ext" viewBox="0 0 16 16"><path d="M9.5 2.5h4v4M13.5 2.5 8 8M11.5 9.5v3c0 .55-.45 1-1 1h-7c-.55 0-1-.45-1-1v-7c0-.55.45-1 1-1h3"/></symbol>
   <symbol id="i-agents" viewBox="0 0 16 16"><rect x="2" y="2" width="5" height="5" rx="1.25"/><rect x="9" y="2" width="5" height="5" rx="1.25"/><rect x="2" y="9" width="5" height="5" rx="1.25"/><rect x="9" y="9" width="5" height="5" rx="1.25"/></symbol>
   <symbol id="i-side" viewBox="0 0 16 16"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2"/><path d="M6 2.75v10.5"/></symbol>
   <symbol id="i-rside" viewBox="0 0 16 16"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2"/><path d="M10 2.75v10.5"/></symbol>
@@ -551,7 +549,7 @@ table.cmp td{color:#B4B4B8}
           <div class="chk"><svg class="i s" style="color:var(--voltfg)"><use href="#i-check"/></svg><span class="t">Approved by alex</span></div>
           <div class="chk"><svg class="i s" style="color:var(--voltfg)"><use href="#i-check"/></svg><span class="t">No conflicts with main</span></div>
           <div class="chk"><svg class="i s" style="color:var(--voltfg)"><use href="#i-check"/></svg><span class="t">Every thread resolved</span></div>
-          <div class="pfoot" style="flex-direction:column;margin:0;padding-bottom:12px"><span class="btn ghost" style="justify-content:center"><svg class="i s"><use href="#i-ext"/></svg>Open on GitHub</span></div>
+          <div class="pfoot" style="flex-direction:column;margin:0;padding-bottom:12px"><span class="btn" style="justify-content:center">Open on GitHub</span></div>
           <div class="pn"><svg class="i s"><use href="#i-chev"/></svg><b>Changes</b><span class="ro">5</span><span class="sm"><span class="ro a">+96</span><span class="ro r">−3</span></span></div>
           <div class="pn open"><svg class="i s"><use href="#i-chevd"/></svg><b>Commits</b><span class="ro">3</span><span class="sm">since main</span></div>
           <div class="f"><span class="mono" style="color:var(--dim);font-size:11px">a1f09c2</span><span class="p" style="direction:ltr">feat(themes): pick a theme from the menu</span></div>
@@ -585,7 +583,7 @@ table.cmp td{color:#B4B4B8}
           <div class="chk" style="margin-top:6px"><svg class="i s" style="color:var(--dim)"><use href="#i-pr"/></svg><span class="t">1 open thread</span></div>
           <div style="padding:2px 4px 0 30px;display:flex;gap:6px"><span class="btn sm"><svg class="i s"><use href="#i-send"/></svg>Send to Claude Code</span></div>
           <div class="chk"><svg class="i s" style="color:var(--voltfg)"><use href="#i-check"/></svg><span class="t">No conflicts with main</span></div>
-          <div class="pfoot" style="flex-direction:column"><span class="btn ghost" style="justify-content:center"><svg class="i s"><use href="#i-ext"/></svg>Open on GitHub</span></div>
+          <div class="pfoot" style="flex-direction:column"><span class="btn" style="justify-content:center">Open on GitHub</span></div>
         </div>
       </aside>
     </div>
@@ -627,7 +625,7 @@ table.cmp td{color:#B4B4B8}
 
 <section class="sec" id="needs">
   <div class="sec-h"><span class="ro">03</span><h2>when an agent needs you</h2>
-    <p>The one moment that earns signal orange. The session tab, the sidebar row and the header all turn, and Claude Code's own question sits in the middle where you are already looking. When a page covers the window a toast says so, and Cmd+J always jumps to the next thing that needs you.</p></div>
+    <p>Signal orange says you are needed. The session tab, the sidebar row and the header all turn, and Claude Code's own question sits in the middle where you are already looking. When a page covers the window a toast says so, and Cmd+J always jumps to the next thing that needs you.</p></div>
   <div class="frame">
   <div class="win dk">
     <aside class="side">
@@ -694,7 +692,7 @@ table.cmp td{color:#B4B4B8}
         <div class="chk"><svg class="i s" style="color:var(--voltfg)"><use href="#i-check"/></svg><span class="t">Checks passed</span><span class="ro v">12/12</span></div>
         <div class="chk"><svg class="i s" style="color:var(--voltfg)"><use href="#i-check"/></svg><span class="t">No conflicts with main</span></div>
         <div class="chk"><svg class="i s" style="color:var(--voltfg)"><use href="#i-check"/></svg><span class="t">Every thread resolved</span></div>
-        <div class="pfoot"><span class="btn ghost" style="justify-content:center"><svg class="i s"><use href="#i-ext"/></svg>Open on GitHub</span></div>
+        <div class="pfoot"><span class="btn" style="justify-content:center">Open on GitHub</span></div>
       </div>
     </aside>
   </div>
@@ -1000,7 +998,7 @@ table.cmp td{color:#B4B4B8}
         <div class="chk"><svg class="i s" style="color:var(--voltfg)"><use href="#i-check"/></svg><span class="t">Approved by alex</span></div>
         <div class="chk"><svg class="i s" style="color:var(--voltfg)"><use href="#i-check"/></svg><span class="t">No conflicts with main</span></div>
         <div class="chk"><svg class="i s" style="color:var(--voltfg)"><use href="#i-check"/></svg><span class="t">Every thread resolved</span></div>
-        <div class="pfoot" style="flex-direction:column;margin:0;padding-bottom:12px"><span class="btn ghost" style="justify-content:center"><svg class="i s"><use href="#i-ext"/></svg>Open on GitHub</span></div>
+        <div class="pfoot" style="flex-direction:column;margin:0;padding-bottom:12px"><span class="btn" style="justify-content:center">Open on GitHub</span></div>
         <div class="pn"><svg class="i s"><use href="#i-chev"/></svg><b>Changes</b><span class="ro">5</span><span class="sm"><span class="ro a">+96</span><span class="ro r">−3</span></span></div>
         <div class="pn"><svg class="i s"><use href="#i-chev"/></svg><b>Commits</b><span class="ro">3</span><span class="sm">since main</span></div>
         <div class="pn"><svg class="i s"><use href="#i-chev"/></svg><b>Files</b><span class="sm">No uncommitted files</span></div>
@@ -1064,22 +1062,20 @@ table.cmp td{color:#B4B4B8}
   <div class="frame">
   <div class="backdrop dk">
     <div class="pal">
-      <div class="pin"><svg class="i"><use href="#i-search"/></svg>arch<span class="cur"></span><span class="k">esc</span></div>
+      <div class="pin"><svg class="i"><use href="#i-search"/></svg>ar<span class="cur"></span><span class="k">Esc</span></div>
       <div class="pg2">
         <div class="pl">Workspaces and commands</div>
-        <div class="po act"><span class="px d"></span>theme-picker<span class="rr">satellite</span></div>
-        <div class="po"><span class="px d"></span>hero-copy<span class="rr">website · merged</span></div>
-        <div class="po"><svg class="i s"><use href="#i-archive"/></svg>Archive this workspace</div>
-        <div class="po"><svg class="i s"><use href="#i-files"/></svg>Remove this repo</div>
-        <div class="po"><svg class="i s"><use href="#i-search"/></svg>Open a file by name</div>
+        <div class="po act"><span class="px d"></span>search-index<span class="rr">satellite</span></div>
+                <div class="po">Archive this workspace</div>
+        <div class="po">Archive merged workspaces</div>
       </div>
-      <div class="pf"><span><span class="k">↑↓</span>Move</span><span><span class="k">↵</span>Run</span></div>
+      <div class="pf"><span><span class="k">↑↓</span>Move</span><span><span class="k">↵</span>Run</span><span><span class="k">Esc</span>Close</span></div>
     </div>
     <div style="display:flex;flex-direction:column;gap:28px">
       <div class="cdlg">
         <div class="db"><h4>Archive fix-login</h4><p>Here is what happens to the work in this worktree.</p>
-          <ul><li><span class="px n"></span>1 file isn't committed and will be deleted.<span class="ro">M SESSION.TS</span></li><li><span class="px"></span>2 commits aren't pushed. The branch fix-login keeps them.</li></ul></div>
-        <div class="df"><span class="sp"></span><span class="btn">Cancel</span><span class="btn dan">Archive anyway</span></div>
+          <ul><li><span class="px n"></span>1 file isn't committed and will be deleted.</li><li class="mono">M src/auth/session.ts</li><li><span class="px"></span>1 commit isn't pushed. The branch fix-login keeps it.</li><li class="mono">keep this commit</li><li><span class="px"></span><span>Files git ignores, like dependencies and build output, are deleted with the folder. Links to other folders are removed, and what they point to stays.</span></li></ul></div>
+        <div class="df"><span class="sp"></span><span class="btn ghost">Cancel</span><span class="btn dan">Archive anyway</span></div>
       </div>
       <div class="cdlg">
         <div class="db"><h4>Open this link</h4><p style="margin-top:8px"><span style="color:var(--dim)">Site</span> github.com</p><p style="margin-top:2px"><span style="color:var(--dim)">Address</span> <span class="mono" style="font-size:12px;word-break:break-all">https://github.com/launchsatellite/satellite/actions/runs/1914</span></p></div>
@@ -1129,13 +1125,13 @@ table.cmp td{color:#B4B4B8}
     </div>
     <div class="kg"><span class="ro">ICON BUTTONS</span>
       <div class="kr"><span class="ib"><svg class="i"><use href="#i-run"/></svg></span><span class="ib hov" style="background:var(--hover);color:var(--fg)"><svg class="i"><use href="#i-dots"/></svg></span><span class="ib on"><svg class="i"><use href="#i-diff"/></svg></span><span class="ib"><svg class="i"><use href="#i-files"/></svg></span><span class="ib"><svg class="i"><use href="#i-pr"/></svg><span style="position:absolute;top:2px;right:1px;width:6px;height:6px;background:var(--signal)"></span></span></div>
-      <div class="kn">26 square, 6 corner, each with its name as tooltip and label. A signal pixel at the corner of the folded rail's button means Ready holds what needs you.</div>
+      <div class="kn">24 square, 6 corner, each with its name as tooltip and label. A signal pixel at the corner of the folded rail's button means Ready holds what needs you.</div>
     </div>
     <div class="kg"><span class="ro">INPUTS</span>
       <div class="kr" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
         <div class="inp"><svg class="i s" style="color:var(--dim)"><use href="#i-search"/></svg><span style="color:var(--dim)">Find a file</span></div>
         <div class="inp on"><span class="mono">settings-shortcut</span></div>
-        <div><div class="inp" style="border-color:var(--sigfg)"><span class="mono">fix login</span></div><div class="err">A branch name has no spaces</div></div>
+        <div><div class="inp"><span class="mono">fix login</span></div><div class="err">Use lowercase letters, digits and single hyphens, like fix-login.</div></div>
         <div><span class="sel2" style="height:32px;width:100%;border-radius:8px">satellite<span style="flex:1"></span><svg class="i s"><use href="#i-chevd"/></svg></span></div>
       </div>
     </div>
@@ -1172,7 +1168,7 @@ table.cmp td{color:#B4B4B8}
     <div class="kg"><span class="ro">FEEDBACK</span>
       <div class="banner"><svg class="i s" style="color:var(--dim)"><use href="#i-branch"/></svg>origin/main moved, and 2 files conflict with this branch.<span class="sp"></span><span class="btn sm"><svg class="i s"><use href="#i-send"/></svg>Send to Claude Code</span></div>
       <div style="display:flex;gap:10px;margin-top:10px;align-items:flex-start">
-        <div class="toast" style="position:static;transform:none"><div>A workspace needs you. Back to work shows it under Needs you.</div><span class="btn sm ghost">Dismiss</span></div>
+        <div class="toast" style="position:static;transform:none"><div>A workspace needs you. Back to work shows it under Needs you.</div><span class="ib"><svg class="i s"><use href="#i-x"/></svg></span></div>
         
       </div>
     </div>
@@ -1224,9 +1220,9 @@ table.cmp td{color:#B4B4B8}
         <div><span>Body 13 / 400</span><span style="font:400 13px 'Funnel Sans'">Claude Code needs you.</span></div>
         <div><span>Label 11.5 / 600</span><span style="font:600 11.5px 'Funnel Sans';color:#82828A">Needs you</span></div>
         <div><span>Readout 11 pixel</span><span class="ro" style="font-size:12px;color:#B4B4B8">↑2 · #52 · 12/12</span></div>
-        <div><span>Code 12.5 mono</span><span class="mono" style="font-size:12.5px">src/auth/session.ts</span></div>
+        <div><span>Code 12 mono</span><span class="mono" style="font-size:12px">src/auth/session.ts</span></div>
       </div>
-      <p style="margin-top:14px;font-size:13px;color:#82828A;line-height:1.5">Labels are sentence case, semibold and dim. Capitals stay only in pixel readouts.</p>
+      <p style="margin-top:14px;font-size:13px;color:#82828A;line-height:1.5">Labels are sentence case, semibold and dim. Capitals stay in pixel readouts and the command menu's group label.</p>
     </div>
   </div>
 </section>

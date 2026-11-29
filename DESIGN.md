@@ -13,7 +13,7 @@ Everything is built from one unit, the pixel. A status pixel, a tile, a mosaic b
 | Where | The site, posters, cards, the launch moment | The app |
 | Feel | Loud, flat fields of colour, big type | Quiet, greys carry the interface |
 | Corners | Square, only controls and the product window are rounded | 6 controls, 8 inputs, 10 cards, menus and toasts, 12 palette, dialogs and windows |
-| Mosaic | At the edges of heroes, cards and footers | Only in the app icon, never in the window |
+| Mosaic | At the edges of heroes, cards and the closing call to action, and in a strip above the footer of a page that doesn't end in a mosaic | Only in the app icon, never in the window |
 | Colour | Whole fields of ultraviolet, paper or void | Colour only means state |
 
 Both volumes share colour, type, the Twin mark, status colours, line icons, the 4px grid and the voice.
@@ -56,7 +56,7 @@ App components read only these semantic tokens, never raw colours. Each has one 
 | `sigfg` | `#FF5A1F` | `#BE400C` | Signal as text, and the inner edge of the needs you pixel |
 | `add` / `addfg` | `#15122B` / `#A493FF` | `#EEEBFF` / `#4A2EE0` | Added lines |
 | `del` / `delfg` | `#2A130B` / `#FF8A5C` | `#FFEDE6` / `#BE400C` | Removed lines |
-| `accent` | `#6A4BFF` | `#6A4BFF` | Working, the main action, focus |
+| `accent` | `#6A4BFF` | `#6A4BFF` | Focus, the menu hover, checked boxes and drop targets |
 | `on-accent` | `#FFFFFF` | `#FFFFFF` | Text on an `accent` fill, white or black, whichever reads better on the accent of the theme shown |
 | `signal` | `#FF5A1F` | `#FF5A1F` | Needs you |
 | `pri-bg` / `pri-fg` | `#F4F4F1` / `#08080A` | `#0A0A0B` / `#F4F4F1` | Primary button |
@@ -91,7 +91,7 @@ Twin is a 9 by 9 pixel planet with two rows slipping in opposite directions, lik
 - One flat colour. Paper on void, void on paper, white on ultraviolet.
 - The wordmark is Funnel Display 700 in lowercase. In a lockup it sits beside Twin at the mark's height.
 - In the app the lockup heads the sidebar under its top row, the wordmark at 17px with Twin at 14px in `fg` 8px beside it, its left edge on the rows' icon edge.
-- While agents work the two rows may slip apart, and they close when the work lands. Pixel steps only, no easing.
+- In Broadcast the two rows may slip apart and close again, in pixel steps with no easing. In the app Twin holds still.
 
 The app icon is one fixed artwork. The exact Twin sits on a clear plate inside a hand-placed mosaic frame on a 17 by 17 grid, where one Twin pixel equals one mosaic block. Its map lives in BRAND.html chapter 01, and every icon size is exported from that map.
 
@@ -103,7 +103,7 @@ The signature texture. A field of square blocks in a fixed mix of ultraviolet, p
 
 - A 4px grid. Gaps inside a control 4 to 8, between controls 8 to 12, between groups 16 to 24, between sections 32 and up.
 - Broadcast pages sit on one 12 column hairline grid. Header, section labels, content and footer share the same lines. On phones the cells stack and the lines still meet.
-- Buttons are 28, small 24. Inputs and palette rows are 32, list rows 28 to 30, bars 40.
+- Buttons are 28, small 24. Inputs and palette rows are 32 and list rows 28. Tab strips and panel headers are 36, the diff's header 40, top rows 44 and the centre's headers 48.
 - Only menus, the palette, dialogs, toasts, the guide card and the drop label cast a shadow.
 
 ## Components
@@ -114,7 +114,7 @@ BRAND.html chapter 08 Kit draws every part in dark and light. Atoms are the stat
 - Inputs and selects are 32px with 12px of padding, an 8px corner, a `ctl` border on `side` and 13px text. A select shows its value and a chevron in `dim`, and opens its menu under it, at least as wide as it and never taller than the window, scrolling when long. The arrow keys, Home, End and typing a name move through it, Enter picks. Escape or a click outside closes only the menu, so a dialog under it stays open with what was typed in it.
 - A menu is on `raised` with a `line` border, a 10px corner, 4px of padding and the one shadow. Its rows are 28px with 8px of padding and a 6px corner, the chosen one carrying a check. Text in a menu that is no row is 12px in `dim`, lined up with the rows' words, and a `line` hairline parts groups. A danger row is `danger` and comes last, and takes `on-accent` under the menu hover like any row. A disabled row is at 38%, stays reachable by the arrow keys and ignores presses.
 - A tooltip waits half a second under the pointer, and on a button, tab, list row or tree row it also shows at once when Tab, an arrow key, Home or End moves focus there, never when the app moves focus on its own. It sits under its control on `raised` with a `line` border, a 6px corner, 4px by 8px of padding and 12px text in `fg`, with the command's shortcut as a key hint, casts no shadow, lets the pointer through to whatever is under it and closes on Escape or a press. The control's own name and description say the same, since a tooltip never reaches a screen reader.
-- Focus is an ultraviolet ring, 2px on buttons and a soft 3px glow on inputs and selects.
+- Focus is an ultraviolet ring, 2px with a 2px gap on buttons, 2px inside the edge of rows and tabs, and a soft 3px glow on inputs and selects.
 - Every enabled control shows the pointer, the selected row and tab included, so a selection never reads as switched off. That covers buttons, tabs, list and tree rows, palette options and selects. A disabled control keeps the arrow, never a not allowed sign, which the system keeps for a drop that cannot land. Text fields, the terminal and read-only code keep the text cursor, a link in the terminal shows the pointer, the column dividers show the resize cursor and the top rows' drag areas the arrow.
 - Selection is a grey fill. The active row of the palette adds a 1px ultraviolet inset outline, so it reads at 3 to 1. The menu hover is the one place ultraviolet fills a row, its text in `on-accent`.
 - Every scrollbar has one look in every theme, the page's own, the diff's, the file viewer's and the terminal's alike. A 10px gutter with no track, no corner and no arrows holds a 6px thumb with 2px clear on each side, a 2px corner and at least 24px of length, while the diff, the file viewer and the terminal keep their own shortest thumb. The terminal keeps its own 14px gutter with the same 6px thumb centred in it. The rail's page and the command menu's results keep the gutter before they overflow, so nothing shifts as they fill. Under forced colours the system draws its own bars. The thumb is `fg` at 20% at rest, 35% under the pointer and 50% while dragged, so it reads on any ground without shouting. The session and file tab strips scroll with no bar at all. A dialog body keeps its bar 4px in from the dialog's edge and its content 18px from it.
