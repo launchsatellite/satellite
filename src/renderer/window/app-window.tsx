@@ -668,11 +668,11 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   const readyListed =
     shownHere &&
     (answerHere === null
-      ? !mainHere || shownPullRequest !== null
+      ? !mainHere
       : answerHere.kind !== "absent" || answerHere.reason !== "target");
   const changesCount = changeCount(changes);
   const branchList = branchChanges.list;
-  const commits = branchList?.commits ?? null;
+  const commits = branchChanges.commits?.list ?? null;
   const commitsCount = commits === null || commits.recent ? undefined : commitCount(commits);
   const header = branchChanges.header;
   const branchReason =
@@ -1722,8 +1722,8 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
           commitsListed && {
             id: "commits",
             count: commitsCount,
-            summary: <CommitsSummary commits={commits} base={branchList?.base ?? null} />,
-            body: reads("commits") && <CommitsPanel commits={commits} />,
+            summary: <CommitsSummary kept={branchChanges.commits} />,
+            body: reads("commits") && <CommitsPanel kept={branchChanges.commits} />,
           },
           {
             id: "files",
