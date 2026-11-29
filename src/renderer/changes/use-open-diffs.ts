@@ -12,14 +12,12 @@ export interface OpenDiff {
   workspace: WorkspaceRef;
   view: ChangesView;
   path: string;
-  index: number;
 }
 interface OpenDiffs {
   diff: OpenDiff | null;
   opened: OpenedFiles;
   open: (view: ChangesView, path: string) => void;
   close: () => void;
-  onIndex: (index: number) => void;
   see: (file: ChangedFile, shown: FileSides["kind"]) => void;
 }
 
@@ -47,7 +45,6 @@ export function useOpenDiffs(
           workspace,
           view,
           path,
-          index: 0,
         }),
       );
     },
@@ -61,10 +58,6 @@ export function useOpenDiffs(
       return next;
     });
   }, [here]);
-  const onIndex = (index: number) => {
-    if (here === null || diff === null) return;
-    setDiffs((current) => new Map(current).set(here, { ...diff, index }));
-  };
   const see = useCallback(
     (file: ChangedFile, shown: FileSides["kind"]) => {
       if (diffPlace === null) return;
@@ -77,5 +70,5 @@ export function useOpenDiffs(
     },
     [diffPlace, isListed],
   );
-  return { diff, opened, open, close, onIndex, see };
+  return { diff, opened, open, close, see };
 }

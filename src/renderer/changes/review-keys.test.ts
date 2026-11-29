@@ -35,18 +35,36 @@ describe("reviewStep", () => {
 });
 
 describe("fileAfter", () => {
-  const files = [{ path: "a" }, { path: "b" }, { path: "c" }];
+  const listed = (...paths: string[]) => paths.map((path) => ({ path }));
+  const files = listed("a", "b", "c");
 
   it("stops at both ends and starts at the focused row or the first", () => {
-    expect(fileAfter(files, { path: "c", index: 2 }, undefined, 1)).toBe(2);
-    expect(fileAfter(files, { path: "a", index: 0 }, undefined, -1)).toBe(0);
+    expect(fileAfter(files, "c", undefined, 1)).toBe(2);
+    expect(fileAfter(files, "a", undefined, -1)).toBe(0);
     expect(fileAfter(files, undefined, "b", 1)).toBe(1);
     expect(fileAfter(files, undefined, undefined, -1)).toBe(0);
+    expect(fileAfter([], "a", undefined, 1)).toBe(0);
   });
 
-  it("steps to the neighbours of a file that left the list", () => {
-    expect(fileAfter(files, { path: "gone", index: 1 }, undefined, 1)).toBe(1);
-    expect(fileAfter(files, { path: "gone", index: 1 }, undefined, -1)).toBe(0);
-    expect(fileAfter(files, { path: "gone", index: 3 }, undefined, 1)).toBe(2);
+  it("steps to the nearest files around one that left, whatever else came or went", () => {
+    expect(fileAfter(listed("b", "d", "e"), "c", undefined, 1)).toBe(1);
+    expect(fileAfter(listed("b", "d", "e"), "c", undefined, -1)).toBe(0);
+    expect(fileAfter(listed("d", "e", "f"), "a", undefined, 1)).toBe(0);
+    expect(fileAfter(listed("a", "f", "h", "z"), "g", undefined, 1)).toBe(2);
+    expect(fileAfter(listed("a", "f", "h", "z"), "g", undefined, -1)).toBe(1);
+  });
+
+  it("walks the rows in the order they are grouped, from an open file that left too", () => {
+    const rows = ["z.md", "src-old/b", "src/a", "src/z", "src/lib/c", "src/lib/deep/d"];
+    const grouped = listed(...rows);
+    rows.slice(1).forEach((path, index) => {
+      expect(fileAfter(grouped, rows[index], undefined, 1)).toBe(index + 1);
+      expect(fileAfter(grouped, path, undefined, -1)).toBe(index);
+    });
+    const moved = listed("new.md", "src/a", "src/y", "src/lib/b", "src/lib/c");
+    expect(fileAfter(moved, "src/z", undefined, 1)).toBe(3);
+    expect(fileAfter(moved, "src/z", undefined, -1)).toBe(2);
+    expect(fileAfter(moved, "z.md", undefined, 1)).toBe(1);
+    expect(fileAfter(moved, "z.md", undefined, -1)).toBe(0);
   });
 });

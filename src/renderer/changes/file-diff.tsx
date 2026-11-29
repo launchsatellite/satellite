@@ -217,6 +217,7 @@ export function FileDiff({
   const [retried, setRetried] = useState({ key, count: 0 });
   const attempt = retried.key === key ? retried.count : 0;
   const sequence = useRef(0);
+  const asking = useRef<string | null>(null);
   const listedFile = useRef(file);
   const { projectId, workspace: workspaceKey } = workspace;
   const { path } = file;
@@ -226,6 +227,9 @@ export function FileDiff({
   }, [file]);
 
   useEffect(() => {
+    const request = `${key}\u0000${String(attempt)}`;
+    if (asking.current === request) return;
+    asking.current = null;
     sequence.current += 1;
     const asked = sequence.current;
     const listed = listedFile.current;
@@ -235,12 +239,14 @@ export function FileDiff({
       return;
     }
     if (!askable) return;
+    asking.current = request;
     void invoke("changes.file", {
       workspace: { projectId, workspace: workspaceKey },
       view,
       path,
     }).then((result) => {
       if (asked !== sequence.current) return;
+      asking.current = null;
       const answered: Answer = result.ok
         ? { key, file: listed, sides: result.value, failure: null }
         : { key, file: listed, sides: null, failure: result.error.message };
@@ -273,6 +279,7 @@ export function FileDiff({
   useEffect(
     () => () => {
       sequence.current += 1;
+      asking.current = null;
     },
     [],
   );

@@ -1,4 +1,4 @@
-import { useCallback, useState, type KeyboardEvent } from "react";
+import { useCallback, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import type { ChangedFile, ChangesView } from "../../shared/bridge-contract.ts";
 import type { DiffHandle } from "../diff/read-only-editor.tsx";
 import { rowName } from "./change-words.ts";
@@ -6,7 +6,7 @@ import type { ShownText } from "./file-diff.tsx";
 import { fileAfter, reviewStep } from "./review-keys.ts";
 import { isUnopened, type OpenedFiles } from "./opened-files.ts";
 import type { OpenDiff } from "./use-open-diffs.ts";
-import { changesPlace, sameDiff } from "./use-changes.ts";
+import { changesPlace, isVisible, sameDiff } from "./use-changes.ts";
 
 interface Reached {
   place: string;
@@ -20,7 +20,6 @@ interface ReviewInput {
   answeredVisit: number | null;
   front: boolean;
   opened: OpenedFiles;
-  onIndex: (index: number) => void;
   onOpen: (view: ChangesView, path: string) => void;
 }
 interface ReviewPress {
@@ -52,9 +51,19 @@ function typesText(target: EventTarget): boolean {
   );
 }
 
+function onVisibility(changed: () => void): () => void {
+  document.addEventListener("visibilitychange", changed);
+  return () => {
+    document.removeEventListener("visibilitychange", changed);
+  };
+}
+
 export function useVisit(diff: OpenDiff | null, front: boolean): number | null {
+  const visible = useSyncExternalStore(onVisibility, isVisible);
   const key =
-    front && diff !== null ? `${changesPlace(diff.workspace, diff.view)}\u0000${diff.path}` : null;
+    visible && front && diff !== null
+      ? `${changesPlace(diff.workspace, diff.view)}\u0000${diff.path}`
+      : null;
   const [visit, setVisit] = useState({ key, count: 0 });
   if (visit.key !== key) setVisit({ key, count: visit.count + 1 });
   return key === null ? null : visit.count;
@@ -67,7 +76,6 @@ export function useReview({
   answeredVisit,
   front,
   opened,
-  onIndex,
   onOpen,
 }: ReviewInput): Review {
   const [handle, setHandle] = useState<DiffHandle | null>(null);
@@ -79,9 +87,7 @@ export function useReview({
   };
   const place = diff === null ? null : changesPlace(diff.workspace, diff.view);
 
-  const index = diff === null ? -1 : diffFiles.findIndex(({ path }) => path === diff.path);
-  const file = diffFiles[index];
-  if (diff !== null && file !== undefined && diff.index !== index) onIndex(index);
+  const file = diff === null ? undefined : diffFiles.find(({ path }) => path === diff.path);
   const seenNow =
     visit !== null &&
     answeredVisit === visit &&
@@ -122,8 +128,7 @@ export function useReview({
       return undefined;
     }
     const open = diff?.view === view ? diff : null;
-    const start = open === null ? undefined : { path: open.path, index: open.index };
-    const target = fileAfter(files, start, focused, step.direction);
+    const target = fileAfter(files, open?.path, focused, step.direction);
     const next = files[target];
     if (next === undefined) return undefined;
     if (!front || next.path !== open?.path) onOpen(view, next.path);

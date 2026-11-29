@@ -28,7 +28,7 @@ const keptLists = bridgeLimits.workspacesPerProject + bridgeLimits.outsideWorktr
 const noFiles: readonly ChangedFile[] = [];
 const transientReasons = new Set(["hung", "failed"]);
 
-function isVisible(): boolean {
+export function isVisible(): boolean {
   return document.visibilityState === "visible";
 }
 
@@ -171,9 +171,9 @@ export function useChanges(
         });
         if (!stopped) {
           setKept((current) => withAnswer(current, readPlace, result));
+          setFreshPlace(result.ok && result.value.changes.kind === "files" ? readPlace : null);
           if (result.ok) {
             const files = result.value.changes.kind === "files";
-            setFreshPlace(files ? readPlace : null);
             if (files) {
               setAnsweredVisit(visitAtStart);
               for (const listen of listeners.current) listen();
