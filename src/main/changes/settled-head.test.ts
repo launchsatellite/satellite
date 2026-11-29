@@ -133,6 +133,16 @@ describe("the settled head of a Branch list", { timeout: 60_000 }, () => {
     expect(await settled()).toBe(head);
   });
 
+  it("is unknown when an edit lands after the first status and stays", async () => {
+    const { write, settled } = await cleanTopic();
+    before.set("-c", async () => {
+      before.clear();
+      await write("one");
+      return undefined;
+    });
+    expect(await settled()).toBeNull();
+  });
+
   it("sees a change that is only staged, a submodule too", async () => {
     const { git, write, head, settled } = await cleanTopic();
     await write("staged");
