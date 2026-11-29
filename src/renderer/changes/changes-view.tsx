@@ -127,7 +127,9 @@ export function ChangesView({
           </div>
         )}
       </div>
-      {list !== undefined && <ConflictBanner base={list.base} conflict={list.conflict} />}
+      {list !== undefined && (
+        <ConflictBanner base={list.base} conflict={listed.fresh ? list.conflict : null} />
+      )}
       <div
         ref={panel}
         role="tabpanel"

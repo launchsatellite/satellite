@@ -19,6 +19,7 @@ import type {
 import { invoke } from "../bridge/bridge-client.ts";
 import type { DiffHandle, DiffSide } from "../diff/read-only-editor.tsx";
 import { diffLabels, openingSentence, sideSentence } from "./change-words.ts";
+import { Sentence } from "./changes-sentence.tsx";
 import { pollDelay } from "../ui/refresh-schedule.ts";
 import { changesPlace } from "./use-changes.ts";
 
@@ -35,6 +36,8 @@ interface FileDiffProps {
   inline: boolean;
   front: boolean;
   askable: boolean;
+  answers: number;
+  waiting: string | null;
   handle: Ref<DiffHandle>;
   onMoved: () => void;
   onShown: (shown: ShownText | null) => void;
@@ -182,13 +185,16 @@ export function FileDiff({
   inline,
   front,
   askable,
+  answers,
+  waiting,
   handle,
   onMoved,
   onShown,
   onSeen,
 }: FileDiffProps) {
   const place = changesPlace(workspace, view);
-  const key = `${place}\u0000${file.path}\u0000${file.stamp}`;
+  const version = file.stamped ? file.stamp : `${file.stamp}:${String(answers)}`;
+  const key = `${place}\u0000${file.path}\u0000${version}`;
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [retried, setRetried] = useState({ key, count: 0 });
   const attempt = retried.key === key ? retried.count : 0;
@@ -220,7 +226,7 @@ export function FileDiff({
       const answered: Answer = result.ok
         ? { key, file: listed, sides: result.value, failure: null }
         : { key, file: listed, sides: null, failure: result.error.message };
-      if (result.ok && !passing(answered)) remember(key, result.value);
+      if (result.ok && listed.stamped && !passing(answered)) remember(key, result.value);
       setAnswer(answered);
     });
   }, [key, projectId, workspaceKey, view, path, attempt, askable]);
@@ -254,8 +260,9 @@ export function FileDiff({
   );
 
   const ready = answer?.key === key ? undefined : peeked(key);
-  const drawn: Answer | null =
+  const latest: Answer | null =
     ready === undefined ? answer : { key, file, sides: ready, failure: null };
+  const drawn = latest?.key === key || waiting === null ? latest : null;
   const shown = drawn?.sides?.kind === "text" ? drawn.file : null;
   const current = drawn?.key === key;
   useEffect(() => {
@@ -273,6 +280,9 @@ export function FileDiff({
     if (seen !== null) onSeen(seen);
   }, [seen, onSeen]);
 
+  if (drawn === null && waiting !== null) {
+    return <Sentence testId="diff-waiting" text={waiting} />;
+  }
   if (drawn === null) return <Opening />;
   const stale = drawn.file.path !== path;
   return (

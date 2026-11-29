@@ -1,4 +1,4 @@
-import { useEffect, useRef, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { ChangedFile } from "../../shared/bridge-contract.ts";
 import { rowLook, rowReach, rowRing } from "../ui/row-look.ts";
 import { useListTooltip } from "../ui/tooltip.tsx";
@@ -46,7 +46,10 @@ export function ChangeList({
   useEffect(() => {
     list.current?.querySelector("[aria-selected='true']")?.scrollIntoView({ block: "nearest" });
   }, [selected]);
-  const stop = files.some(({ path }) => path === selected) ? selected : files[0]?.path;
+  const [focused, setFocused] = useState({ selected, path: selected });
+  if (focused.selected !== selected) setFocused({ selected, path: selected });
+  const stop = [focused.path, selected].find((path) => files.some((file) => file.path === path));
+  const stopPath = stop ?? files[0]?.path;
   const move = (event: KeyboardEvent<HTMLUListElement>) => {
     const rows = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button")];
     const at = rows.findIndex((row) => row === document.activeElement);
@@ -83,7 +86,10 @@ export function ChangeList({
                 role="option"
                 aria-selected={current}
                 aria-label={label}
-                tabIndex={file.path === stop ? 0 : -1}
+                tabIndex={file.path === stopPath ? 0 : -1}
+                onFocus={() => {
+                  setFocused({ selected, path: file.path });
+                }}
                 onClick={() => {
                   onOpen(file.path);
                 }}

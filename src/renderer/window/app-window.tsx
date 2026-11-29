@@ -627,16 +627,20 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     opened,
     open: openDiffTab,
     close: closeDiff,
+    onIndex: setDiffIndex,
     see: seeDiff,
   } = useOpenDiffs(changesHere, isListed);
+  const frontHere = hereText !== null && front?.place === hereText ? front.tab : null;
+  const diffFront = frontHere === "diff" && diff !== null;
+  const diffWatched = diffFront ? diff.path : undefined;
   const uncommittedRead =
     filesShown || changesView === "uncommitted" || diff?.view === "uncommitted";
-  const branchChanges = useChanges(changesHere, "branch", finishedHere, diff?.path);
+  const branchChanges = useChanges(changesHere, "branch", finishedHere, diffWatched);
   const uncommittedChanges = useChanges(
     uncommittedRead ? changesHere : null,
     "uncommitted",
     finishedHere,
-    diff?.path,
+    diffWatched,
   );
   const changesIn = { branch: branchChanges, uncommitted: uncommittedChanges };
   const changes = changesIn[changesView];
@@ -673,15 +677,18 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   const fileTabs = useFileTabs(state, update, changesHere, listedWorkspace);
   const openFileTab = fileTabs.open;
   const activateFileTab = fileTabs.activate;
-  const frontHere = hereText !== null && front?.place === hereText ? front.tab : null;
   const fileFront = frontHere === "file" && fileTabs.active !== null;
-  const diffFront = frontHere === "diff" && diff !== null;
   const diffShown = diffFront && sessionsShown && page === null && repoProject === undefined;
-  const sessionMark = `${hereText ?? ""}/${activeSession ?? ""}/${String(tabsHere.length)}`;
-  const [seenSessionMark, setSeenSessionMark] = useState(sessionMark);
-  if (seenSessionMark !== sessionMark) {
-    setSeenSessionMark(sessionMark);
-    setFront(null);
+  const sessionMark = { place: hereText, active: activeSession, count: tabsHere.length };
+  const [seenMark, setSeenMark] = useState(sessionMark);
+  const closedOne = seenMark.place === hereText && tabsHere.length < seenMark.count;
+  if (
+    seenMark.place !== hereText ||
+    seenMark.active !== activeSession ||
+    seenMark.count !== tabsHere.length
+  ) {
+    setSeenMark(sessionMark);
+    if (!closedOne) setFront(null);
   }
   const openFile = useCallback(
     (path: string) => {
@@ -707,8 +714,10 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   const review = useReview({
     diff,
     files: diff === null ? [] : filesOf(changesIn[diff.view].list),
+    answers: diff === null ? 0 : changesIn[diff.view].answers,
     front: diffShown,
     opened,
+    onIndex: setDiffIndex,
     onOpen: openDiff,
   });
   const layoutShown =
@@ -769,7 +778,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     };
   }, [fileShown]);
   const shownPullRequestUrl = shownPullRequest?.url ?? null;
-  const conflicting = changes.list?.conflict?.kind === "files";
+  const conflicting = changes.fresh && changes.list?.conflict?.kind === "files";
   const conflictBase = changes.list?.base ?? null;
   const activeAt = tabsHere.findIndex((tab) => tab.key === activeSession);
   const neighbour = (step: number) =>

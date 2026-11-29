@@ -121,7 +121,8 @@ async function isOwnWorktree(
   if (link?.isFile() !== true || signal.aborted) return false;
   const key = [root, worktree, link.ino, link.size, link.mtimeNs, link.ctimeNs].join("\0");
   if (owned.has(key)) return true;
-  if (!(await sharesRepository(root, worktree, signal))) return false;
+  const shared = await sharesRepository(root, worktree, signal).catch(() => false);
+  if (!shared) return false;
   owned.add(key);
   const oldest = owned.values().next().value;
   if (owned.size > ownedKept && oldest !== undefined) owned.delete(oldest);

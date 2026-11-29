@@ -79,6 +79,7 @@ export interface ListedChanges {
   list: ChangesList | undefined;
   error: string | null;
   fresh: boolean;
+  answers: number;
 }
 
 export function workspacePlace({ projectId, workspace }: WorkspaceRef): string {
@@ -101,6 +102,7 @@ export function useChanges(
 ): ListedChanges & { header: Header | undefined } {
   const [kept, setKept] = useState<ReadonlyMap<string, ListedPlace>>(new Map());
   const [freshPlace, setFreshPlace] = useState<string | null>(null);
+  const [answers, setAnswers] = useState(0);
   const [header, setHeader] = useState<Header | null>(null);
   const refresh = useRef<() => void>(() => undefined);
   const calm = useRef<() => void>(() => undefined);
@@ -137,7 +139,9 @@ export function useChanges(
         if (!stopped) {
           setKept((current) => withAnswer(current, place, result));
           if (result.ok) {
-            setFreshPlace(result.value.changes.kind === "files" ? place : null);
+            const files = result.value.changes.kind === "files";
+            setFreshPlace(files ? place : null);
+            if (files) setAnswers((count) => count + 1);
             const { base, ahead, behind } = result.value;
             const next = { workspace: `${projectId}/${key}`, base, ahead, behind };
             setHeader((current) => (sameHeader(current, next) ? current : next));
@@ -190,6 +194,7 @@ export function useChanges(
     list: listed?.list,
     error: listed?.error ?? null,
     fresh: place !== null && freshPlace === place,
+    answers,
     header: shownHeader,
   };
 }

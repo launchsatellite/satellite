@@ -9,7 +9,7 @@ import { Sentence } from "./changes-sentence.tsx";
 import { isWhole, missingSentence, openingSentence, unavailableSentence } from "./change-words.ts";
 import { FileDiff, sideOnly } from "./file-diff.tsx";
 import { isLost } from "./lost-focus.ts";
-import { filesOf, type ListedChanges } from "./use-changes.ts";
+import { changesPlace, filesOf, type ListedChanges } from "./use-changes.ts";
 import type { OpenDiff } from "./use-open-diffs.ts";
 import type { Review } from "./use-review.ts";
 
@@ -69,6 +69,17 @@ export function DiffPane({
   useEffect(() => {
     onNarrow(narrow);
   }, [narrow, onNarrow]);
+  useEffect(() => {
+    const outside = (event: PointerEvent) => {
+      if (event.target instanceof Node && pane.current?.contains(event.target) !== true) {
+        inside.current = false;
+      }
+    };
+    window.addEventListener("pointerdown", outside, { capture: true });
+    return () => {
+      window.removeEventListener("pointerdown", outside, { capture: true });
+    };
+  }, []);
   useEffect(() => {
     if (front && inside.current && isLost()) pane.current?.focus();
   });
@@ -136,12 +147,15 @@ export function DiffPane({
           <Sentence testId="diff-absent" text={absentSentence(listed)} />
         ) : (
           <FileDiff
+            key={changesPlace(diff.workspace, diff.view)}
             workspace={diff.workspace}
             view={diff.view}
             file={file}
             inline={inline || narrow}
             front={front}
             askable={front && listed.fresh}
+            answers={listed.answers}
+            waiting={listed.fresh ? null : listed.error}
             handle={review.onHandle}
             onMoved={review.onMoved}
             onShown={review.onShown}

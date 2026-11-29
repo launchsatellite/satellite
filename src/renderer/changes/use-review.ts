@@ -17,8 +17,10 @@ interface Reached {
 interface ReviewInput {
   diff: OpenDiff | null;
   files: readonly ChangedFile[];
+  answers: number;
   front: boolean;
   opened: OpenedFiles;
+  onIndex: (index: number) => void;
   onOpen: (view: ChangesView, path: string) => void;
 }
 interface ReviewPress {
@@ -50,8 +52,15 @@ function typesText(target: EventTarget): boolean {
   );
 }
 
-export function useReview({ diff, files: diffFiles, front, opened, onOpen }: ReviewInput): Review {
-  const [last, setLast] = useState<{ place: string; path: string; index: number } | null>(null);
+export function useReview({
+  diff,
+  files: diffFiles,
+  answers,
+  front,
+  opened,
+  onIndex,
+  onOpen,
+}: ReviewInput): Review {
   const [handle, setHandle] = useState<DiffHandle | null>(null);
   const [shown, setShown] = useState<ShownText | null>(null);
   const [reached, setReached] = useState<Reached | null>(null);
@@ -63,22 +72,20 @@ export function useReview({ diff, files: diffFiles, front, opened, onOpen }: Rev
 
   const index = diff === null ? -1 : diffFiles.findIndex(({ path }) => path === diff.path);
   const file = diffFiles[index];
-  if (place !== null && file !== undefined) {
-    if (last?.place !== place || last.path !== file.path || last.index !== index) {
-      setLast({ place, path: file.path, index });
-    }
-  }
+  if (diff !== null && file !== undefined && diff.index !== index) onIndex(index);
   const frontKey = front && place !== null && diff !== null ? `${place}\u0000${diff.path}` : null;
+  const [visit, setVisit] = useState({ key: frontKey, answers });
+  if (visit.key !== frontKey) setVisit({ key: frontKey, answers });
   const seenNow =
     frontKey !== null &&
+    visit.key === frontKey &&
+    answers > visit.answers &&
     place !== null &&
     file !== undefined &&
     !isUnopened(opened, place, file, false);
   const [seenKey, setSeenKey] = useState<string | null>(null);
   const seen = seenNow || seenKey === frontKey ? frontKey : null;
   if (seenKey !== seen) setSeenKey(seen);
-  const lastIndex =
-    last !== null && last.place === place && last.path === diff?.path ? last.index : 0;
 
   const stepChange = (direction: 1 | -1) => {
     const ready = front && shown?.current === true && shown.path === file?.path;
@@ -111,7 +118,7 @@ export function useReview({ diff, files: diffFiles, front, opened, onOpen }: Rev
       return undefined;
     }
     const open = diff?.view === view ? diff : null;
-    const start = open === null ? undefined : { path: open.path, index: lastIndex };
+    const start = open === null ? undefined : { path: open.path, index: open.index };
     const target = fileAfter(files, start, focused, step.direction);
     const next = files[target];
     if (next === undefined) return undefined;
