@@ -51,6 +51,8 @@ interface Entry {
   lose(): void;
 }
 
+const clockDifferenceMs = 100;
+
 function createEntry(host: Host, request: TerminalStart): Entry {
   const { launch } = request;
   const started = Promise.withResolvers<boolean>();
@@ -61,6 +63,7 @@ function createEntry(host: Host, request: TerminalStart): Entry {
   let killing = false;
   let posted = false;
   let postedAt = 0;
+  let noted = 0;
   let answered = false;
   let over = false;
   let data: (data: string) => void = () => undefined;
@@ -90,10 +93,16 @@ function createEntry(host: Host, request: TerminalStart): Entry {
       fail();
     }
   };
-  const keepTimes = (from: number, to: number) => {
-    const fit = postedAt <= from && from <= to && to <= Date.now();
-    before = fit ? from : null;
-    after = fit ? to : null;
+  const keepTimes = (to: number) => {
+    const now = Date.now();
+    const fit =
+      postedAt <= now &&
+      noted <= to &&
+      postedAt - noted <= clockDifferenceMs &&
+      to - now <= clockDifferenceMs;
+    const clamp = (time: number) => Math.min(Math.max(time, postedAt), now);
+    before = fit ? clamp(noted) : null;
+    after = fit ? clamp(to) : null;
   };
 
   return {
@@ -154,13 +163,14 @@ function createEntry(host: Host, request: TerminalStart): Entry {
       } else if (news.kind === "started") {
         if (answered) return;
         pid = news.pid;
-        keepTimes(news.before, news.after);
+        noted = news.before;
+        keepTimes(news.after);
         answered = true;
         started.resolve(true);
       } else if (news.kind === "pid") {
         if (!answered || pid !== 0) return;
         pid = news.pid;
-        if (before !== null) keepTimes(before, news.after);
+        if (before !== null) keepTimes(news.after);
       } else if (news.kind === "data") {
         data(news.data);
       } else if (news.kind === "exit") {

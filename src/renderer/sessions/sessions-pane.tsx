@@ -142,24 +142,29 @@ function EmptyWorkspace({
   const [unconfirmed, setUnconfirmed] = useState<"check" | "restart" | null>(null);
   const [unchanged, setUnchanged] = useState(false);
   const [full, setFull] = useState(false);
-  const start = (resume: boolean) => {
-    setFull(!onOpen(resume));
+  const [checked, setChecked] = useState(false);
+  const start = (resume: boolean, detail: number) => {
+    if (detail < 2) setFull(!onOpen(resume));
   };
   const sentence = useRef<HTMLParagraphElement>(null);
   const actions = useRef<HTMLDivElement>(null);
-  const checked = useRef(false);
   const mounted = useRef(true);
-  const ask = useCallback(async () => {
-    const result = await invoke("sessions.resumable", { workspace: { projectId, workspace: key } });
-    if (!mounted.current) return;
-    const held = result.ok ? result.value.unconfirmed : null;
-    setUnchanged(checked.current && held === "check");
-    setUnconfirmed(held);
-    setResumable(result.ok && result.value.resumable);
-  }, [projectId, key]);
+  const ask = useCallback(
+    async (again: boolean) => {
+      const result = await invoke("sessions.resumable", {
+        workspace: { projectId, workspace: key },
+      });
+      if (!mounted.current) return;
+      const held = result.ok ? result.value.unconfirmed : null;
+      setUnchanged(again && held === "check");
+      setUnconfirmed(held);
+      setResumable(result.ok && result.value.resumable);
+    },
+    [projectId, key],
+  );
   useEffect(() => {
     mounted.current = true;
-    void ask();
+    void ask(false);
     return () => {
       mounted.current = false;
     };
@@ -174,15 +179,17 @@ function EmptyWorkspace({
     if (resumable === undefined || resumingQuietly) return;
     const focused = document.activeElement;
     if (focused !== null && focused !== document.body && focused.isConnected) return;
-    if (checked.current) sentence.current?.focus();
+    if (checked) sentence.current?.focus();
     else actions.current?.querySelector("button")?.focus();
-  }, [resumable, unconfirmed, resumingQuietly]);
+  }, [resumable, unconfirmed, checked, resumingQuietly]);
   if (resumable === undefined || resumingQuietly) return <div className="flex-1" />;
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
       <p
         ref={sentence}
-        role="status"
+        role={
+          missing !== undefined || limited || unconfirmed !== null || checked ? "status" : undefined
+        }
         tabIndex={-1}
         data-testid="sessions-empty"
         className="max-w-[440px] outline-none text-[13px] text-balance [overflow-wrap:anywhere] text-fg2"
@@ -210,7 +217,7 @@ function EmptyWorkspace({
               key="resume"
               testId="resume-session"
               onClick={({ detail }) => {
-                if (detail < 2) start(true);
+                start(true, detail);
               }}
             >
               Resume session
@@ -218,8 +225,8 @@ function EmptyWorkspace({
             <Button
               variant="secondary"
               testId="start-claude"
-              onClick={() => {
-                start(false);
+              onClick={({ detail }) => {
+                start(false, detail);
               }}
             >
               Start a new session
@@ -232,10 +239,10 @@ function EmptyWorkspace({
                 key="check"
                 testId="check-again"
                 onClick={() => {
-                  checked.current = true;
+                  setChecked(true);
                   onCheckAgain();
                   setUnchanged(false);
-                  void ask();
+                  void ask(true);
                 }}
               >
                 Check again
@@ -244,8 +251,8 @@ function EmptyWorkspace({
             <Button
               variant="secondary"
               testId="start-claude"
-              onClick={() => {
-                start(false);
+              onClick={({ detail }) => {
+                start(false, detail);
               }}
             >
               Start a new session
@@ -261,8 +268,8 @@ function EmptyWorkspace({
             <Button
               variant={holder === null ? "primary" : "secondary"}
               testId="start-claude"
-              onClick={() => {
-                start(false);
+              onClick={({ detail }) => {
+                start(false, detail);
               }}
             >
               {holder === null ? "Start Claude Code" : "Start Claude Code here"}

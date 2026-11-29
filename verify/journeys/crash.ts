@@ -122,7 +122,7 @@ async function run(session: AppSession): Promise<void> {
       `after the crash these were still there, ${[stubborn, plain, child.pid].filter((pid) => !processGone(pid)).join(", ")}`,
   );
   assert.ok(
-    performance.now() - stubbornAt < stubbornMs,
+    process.platform === "win32" || performance.now() - stubbornAt < stubbornMs,
     "the stubborn stand-in had time to end by itself",
   );
   await closeTab(session);

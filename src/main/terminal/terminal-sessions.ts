@@ -478,7 +478,9 @@ export function createTerminalSessions({
     if (!running.delete(session)) return;
     showStopped(session);
     await release(session);
-    if (session.pty?.pid === 0) console.error("Claude Code could not start", exitCode);
+    if (session.pty?.pid === 0 && !session.endedBySatellite) {
+      console.error("Claude Code could not start", exitCode);
+    }
     const ending = endingOf(session, exitCode, signal);
     if (ending === "resume-failed" && session.sessionId !== undefined) {
       await last.forget(session.workspace, session.sessionId);
@@ -548,6 +550,7 @@ export function createTerminalSessions({
     } else if (!started) {
       running.delete(session);
       session.pty = undefined;
+      if (session.endedBySatellite) return;
       console.error("Claude Code could not start");
       throw new BridgeFailure("failed", spawnFailed);
     }

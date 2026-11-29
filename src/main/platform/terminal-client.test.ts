@@ -167,15 +167,30 @@ describe("createTerminals", () => {
   });
 
   it.each([
-    ["a launch before its start was posted", now - 1, now],
-    ["an end after its message arrived", now, now + 1],
-    ["an end before its launch", now, now - 1],
-  ])("keeps no times for %s", (_, before, after) => {
+    ["a clock 100 ms behind", now + 5, now - 100, now - 98, [now, now]],
+    ["a clock 100 ms ahead", now + 5, now + 103, now + 105, [now + 5, now + 5]],
+    ["a clock 101 ms behind", now + 5, now - 101, now, [null, null]],
+    ["a clock 101 ms ahead", now + 5, now, now + 106, [null, null]],
+    ["an end before its launch", now + 5, now + 1, now, [null, null]],
+    ["this clock moved back", now - 1, now, now, [null, null]],
+  ])("checks and clamps the times for %s", (_, heardAt, before, after, kept) => {
     const { terminals, children } = setup();
     const terminal = terminals.start(options);
     children[0]?.tell({ kind: "ready" });
+    vi.setSystemTime(heardAt);
     children[0]?.tell({ ...started(terminal.launch), before, after });
-    expect([terminal.pid, terminal.before, terminal.after]).toEqual([51, null, null]);
+    expect([terminal.before, terminal.after]).toEqual(kept);
+  });
+
+  it("keeps the times when a late id comes from a clock that runs behind", () => {
+    const { terminals, children } = setup();
+    const terminal = terminals.start(options);
+    const { launch } = terminal;
+    children[0]?.tell({ kind: "ready" });
+    children[0]?.tell({ ...started(launch), pid: 0, before: now - 15, after: now - 15 });
+    vi.setSystemTime(now + 5);
+    children[0]?.tell({ kind: "pid", launch, pid: 51, after: now - 10 });
+    expect([terminal.pid, terminal.before, terminal.after]).toEqual([51, now, now]);
   });
 
   it("reports a failure after the start was answered as an exit, and nothing once ended", () => {

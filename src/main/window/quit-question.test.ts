@@ -46,6 +46,13 @@ describe("quitQuestion", () => {
   });
 
   it("asks about a lost session and never says quitting stops it", () => {
+    const { detail } = quitQuestion({ ...quiet, midTask: 1 });
+    expect(detail).toBe(
+      "Each workspace picks up the conversation last prompted there when you next open it.",
+    );
+    expect(quitQuestion({ ...quiet, lost: 1 }).detail).toBe(
+      "Each workspace picks up the conversation last prompted there when you next open it, once Satellite knows its last session ended.",
+    );
     expect(asksToQuit({ ...quiet, lost: 1 })).toBe(true);
     expect(quitQuestion({ ...quiet, lost: 1 }).message).toBe(
       "Quitting doesn't stop 1 lost session, which may still be running.",

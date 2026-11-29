@@ -1361,34 +1361,45 @@ describe("createTerminalSessions", () => {
     expect(exits()[0]?.[2]).toEqual({ id: terminalId(1), exitCode: 1, ending: "ended" });
   });
 
-  it.each(["close", "quit"])(
-    "leaves nothing after a %s before the process is ready",
+  it.each(["close", "quit", "archive"])(
+    "ends quietly on %s before the start was sent, and leaves nothing",
     async (by) => {
       const post = vi.fn();
+      const unused = vi.fn();
       const client = createTerminals(() => ({
         pid: 4000,
         post,
-        onMessage: vi.fn(),
-        onExit: vi.fn(),
-        kill: vi.fn(),
+        onMessage: unused,
+        onExit: unused,
+        kill: unused,
       }));
       spawnPty.mockImplementationOnce((options) => client.start(options));
+      const listener = fakeListener();
       const last = fakeLast();
-      const sessions = create({ last });
-      const { mine } = owners();
-      const logged = vi.spyOn(console, "error").mockReturnValue(undefined);
+      const sessions = create({ listener, last });
+      const { mine, sent } = owners();
+      const folder = folders.get("main") ?? "";
+      const logged = vi.spyOn(console, "error");
       const id = terminalId(1);
       const starting = sessions.handlers["terminal.start"]({ id, ...size }, mine);
-      const refused = expect(starting).rejects.toMatchObject({ code: "failed" });
       await vi.waitFor(() => {
         expect(spawnPty).toHaveBeenCalledTimes(1);
       });
       if (by === "quit") await sessions.closeAll();
+      else if (by === "archive")
+        expect(await sessions.sessionsInside.stopInside(folder)).toBe(true);
       else await sessions.handlers["terminal.close"]({ id }, mine);
-      await refused;
+      await expect(starting).resolves.toBeDefined();
+      expect(logged).not.toHaveBeenCalled();
       logged.mockRestore();
-      expect(sessions.quitStates()).toEqual({ sessions: 0, midTask: 0, unseen: 0, lost: 0 });
-      expect(sessions.sessionsInside.countInside(folders.get("main") ?? "")).toBe(0);
+      const exits = sent.mock.calls.flatMap(([, event, payload]) =>
+        event === "terminal.exit" ? [payload] : [],
+      );
+      expect(exits).toEqual(by === "close" ? [] : [{ id, exitCode: 0, ending: "ended" }]);
+      const launchId = listener.open.mock.calls[0]?.[0] ?? "";
+      expect(listener.close).toHaveBeenCalledWith(launchId);
+      expect(await exists(join(home, "sessions", `${launchId}.json`))).toBe(false);
+      expect(sessions.sessionsInside.countInside(folder)).toBe(0);
       expect(last.hold).not.toHaveBeenCalled();
       expect(post).not.toHaveBeenCalled();
     },
