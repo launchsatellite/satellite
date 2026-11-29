@@ -107,8 +107,8 @@ function shortOid(oid: string | null): string | null {
 }
 
 function listedFile(record: ChangeRecord): ChangedFile {
-  const { path, from, letter, tracked, kind, added, removed, stamp } = record;
-  return { path, from, letter, tracked, kind, added, removed, stamp };
+  const { path, from, letter, tracked, kind, added, removed, stamp, stamped } = record;
+  return { path, from, letter, tracked, kind, added, removed, stamp, stamped };
 }
 
 function cachedList(folder: string, records: readonly ChangeRecord[]): CachedList {
@@ -295,7 +295,10 @@ export function createChanges({ home, store }: { home: string; store: ProjectSto
     let compareWith = head;
     let trial: Trial | undefined;
     if (view === "branch" && lookup.kind === "failed") return unavailable("failed");
-    if (view === "branch" && base === null) return unavailable("no-base");
+    if (view === "branch" && base === null) {
+      const own = lookup.kind === "none" && lookup.why === "main-workspace";
+      return unavailable(own ? "main-workspace" : "no-base");
+    }
     if (base !== null) {
       signal.throwIfAborted();
       const fork = await mergeBase(folder, head, base.oid, signal);

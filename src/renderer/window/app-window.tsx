@@ -12,10 +12,13 @@ import {
   type WorkspaceView,
 } from "../../shared/bridge-contract.ts";
 import { subscribe } from "../bridge/bridge-client.ts";
-import { ChangesView, type Picked } from "../changes/changes-view.tsx";
-import { sideOnly, type ShownText } from "../changes/file-diff.tsx";
+import { ChangesView } from "../changes/changes-view.tsx";
+import { DiffPane } from "../changes/diff-pane.tsx";
+import { sideOnly } from "../changes/file-diff.tsx";
 import { conflictRequest } from "../changes/prompt-requests.ts";
-import { useChanges } from "../changes/use-changes.ts";
+import { filesOf, useChanges, workspacePlace } from "../changes/use-changes.ts";
+import { useOpenDiffs } from "../changes/use-open-diffs.ts";
+import { useReview, useVisit } from "../changes/use-review.ts";
 import { FilesView } from "../files/files-view.tsx";
 import { sendToClaudeCode } from "../sessions/send-to-claude-code.ts";
 import { createCommandRegistry, type Command } from "../commands/command-registry.ts";
@@ -509,17 +512,14 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   const folderHere = selectedProject?.missing === null;
   const [pickedView, setPickedView] = useState<ChangesShown>("branch");
   const [noBase, setNoBase] = useState<ReadonlyMap<string, boolean>>(new Map());
-  const [picked, setPicked] = useState<Picked | null>(null);
   const [diffInline, setDiffInline] = useState(false);
   const [diffNarrow, setDiffNarrow] = useState(true);
-  const [shownText, setShownText] = useState<ShownText | null>(null);
   const [fileHost, setFileHost] = useState<HTMLDivElement | null>(null);
-  const [fileFrontIn, setFileFrontIn] = useState<string | null>(null);
+  const [front, setFront] = useState<{ place: string; tab: "file" | "diff" } | null>(null);
   const [fileShown, setFileShown] = useState<ShownFile | null>(null);
   const changesHere = folderHere && !checking ? (sessionHere ?? null) : null;
   const shownHere = changesHere !== null;
-  const hereText =
-    changesHere === null ? null : `${changesHere.projectId}/${changesHere.workspace}`;
+  const hereText = changesHere === null ? null : workspacePlace(changesHere);
   const changesView: ChangesShown =
     pickedView === "branch" && hereText !== null && noBase.get(hereText) === false
       ? "uncommitted"
@@ -538,8 +538,6 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   const changesShown = shownHere && railOpen && railView === "changes";
   const filesShown = shownHere && railOpen && railView === "files";
   const pullRequestShown = shownHere && railOpen && railView === "ready";
-  const layoutShown =
-    changesShown && !diffNarrow && shownText !== null && sideOnly(shownText.letter) === null;
   const activeSession = sessionHere === undefined ? undefined : sessions.activeOf(sessionHere);
   const tabsHere = sessionHere === undefined ? [] : sessions.tabsOf(sessionHere);
   const sessionsShown =
@@ -623,22 +621,43 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
         : [],
     );
   }, [projects, pullRequests]);
-  const changes = useChanges(
-    changesHere,
-    filesShown ? "uncommitted" : changesView,
+  const isListed = useCallback((place: string) => listedBranches.has(place), [listedBranches]);
+  const {
+    diff,
+    opened,
+    open: openDiffTab,
+    close: closeDiff,
+    see: seeDiff,
+  } = useOpenDiffs(changesHere, isListed);
+  const frontHere = hereText !== null && front?.place === hereText ? front.tab : null;
+  const diffFront = frontHere === "diff" && diff !== null;
+  const diffShown = diffFront && sessionsShown && page === null && repoProject === undefined;
+  const visit = useVisit(diff, diffShown);
+  const visitIn = (view: ChangesShown) => (diff?.view === view ? visit : null);
+  const uncommittedRead =
+    filesShown || changesView === "uncommitted" || diff?.view === "uncommitted";
+  const branchChanges = useChanges(changesHere, "branch", finishedHere, visitIn("branch"));
+  const uncommittedChanges = useChanges(
+    uncommittedRead ? changesHere : null,
+    "uncommitted",
     finishedHere,
-    shownText?.path,
+    visitIn("uncommitted"),
   );
-  const listedReason =
-    changes.list?.changes.kind === "unavailable" ? changes.list.changes.reason : undefined;
-  const listedBase = changes.header?.base;
+  const changesIn = { branch: branchChanges, uncommitted: uncommittedChanges };
+  const changes = changesIn[changesView];
+  const header = branchChanges.header;
+  const branchReason =
+    branchChanges.list?.changes.kind === "unavailable"
+      ? branchChanges.list.changes.reason
+      : undefined;
+  const listedBase = header?.base;
   const knownNoBase = hereText === null ? undefined : noBase.get(hereText);
   if (hereText !== null) {
     if (
       knownNoBase === undefined &&
       changesShown &&
       changesView === "branch" &&
-      listedReason === "no-base"
+      (branchReason === "no-base" || branchReason === "main-workspace")
     ) {
       setNoBase(new Map(noBase).set(hereText, false));
     } else if (knownNoBase !== undefined && listedBase !== undefined && listedBase !== null) {
@@ -659,33 +678,71 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   const fileTabs = useFileTabs(state, update, changesHere, listedWorkspace);
   const openFileTab = fileTabs.open;
   const activateFileTab = fileTabs.activate;
-  const fileFront = hereText !== null && fileFrontIn === hereText && fileTabs.active !== null;
-  const sessionMark = `${hereText ?? ""}/${activeSession ?? ""}/${String(tabsHere.length)}`;
-  const [seenSessionMark, setSeenSessionMark] = useState(sessionMark);
-  if (seenSessionMark !== sessionMark) {
-    setSeenSessionMark(sessionMark);
-    setFileFrontIn(null);
+  const fileFront = frontHere === "file" && fileTabs.active !== null;
+  const sessionMark = { place: hereText, active: activeSession, count: tabsHere.length };
+  const [seenMark, setSeenMark] = useState(sessionMark);
+  const closedOne = seenMark.place === hereText && tabsHere.length < seenMark.count;
+  if (
+    seenMark.place !== hereText ||
+    seenMark.active !== activeSession ||
+    seenMark.count !== tabsHere.length
+  ) {
+    setSeenMark(sessionMark);
+    if (!closedOne) setFront(null);
   }
   const openFile = useCallback(
     (path: string) => {
       setRepoView(null);
+      setPage((shown) => (creating ? shown : null));
       openFileTab(path);
-      setFileFrontIn(hereText);
+      setFront(hereText === null ? null : { place: hereText, tab: "file" });
     },
-    [openFileTab, hereText],
+    [openFileTab, hereText, creating],
+  );
+  const openDiff = useCallback(
+    (view: ChangesShown, path: string) => {
+      setRepoView(null);
+      setPage((shown) => (creating ? shown : null));
+      openDiffTab(view, path);
+      setFront(hereText === null ? null : { place: hereText, tab: "diff" });
+    },
+    [openDiffTab, hereText, creating],
   );
   const showSessions = useCallback(() => {
-    setFileFrontIn(null);
+    setFront(null);
   }, []);
+  const review = useReview({
+    diff,
+    files: diff === null ? [] : filesOf(changesIn[diff.view].list),
+    visit,
+    answeredVisit: diff === null ? null : changesIn[diff.view].answeredVisit,
+    front: diffShown,
+    opened,
+    onSee: seeDiff,
+    onOpen: openDiff,
+  });
+  const layoutShown =
+    diffShown && !diffNarrow && review.shown !== null && sideOnly(review.shown.letter) === null;
   const centreFiles: CentreFiles = {
     paths: fileTabs.paths,
     active: fileTabs.active,
     front: fileFront,
     onActivate: (index) => {
       activateFileTab(index);
-      setFileFrontIn(hereText);
+      setFront(hereText === null ? null : { place: hereText, tab: "file" });
     },
     onClose: fileTabs.close,
+    diff:
+      diff === null
+        ? null
+        : {
+            path: diff.path,
+            front: diffFront,
+            onActivate: () => {
+              setFront(hereText === null ? null : { place: hereText, tab: "diff" });
+            },
+            onClose: closeDiff,
+          },
   };
   const openedByName = useRef<string | null>(null);
   const openFound = useCallback(
@@ -722,7 +779,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     };
   }, [fileShown]);
   const shownPullRequestUrl = shownPullRequest?.url ?? null;
-  const conflicting = changes.list?.conflict?.kind === "files";
+  const conflicting = changes.fresh && changes.list?.conflict?.kind === "files";
   const conflictBase = changes.list?.base ?? null;
   const activeAt = tabsHere.findIndex((tab) => tab.key === activeSession);
   const neighbour = (step: number) =>
@@ -1184,7 +1241,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
             available: true,
             run: () => {
               flushSync(() => {
-                setFileFrontIn(null);
+                setFront(null);
               });
               focusColumn("column-centre", '[data-testid="terminal"] textarea');
             },
@@ -1513,9 +1570,9 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
         <WorkspaceHeader
           project={selectedProject}
           workspace={selectedWorkspace}
-          base={changes.header?.base ?? null}
-          ahead={changes.header === undefined ? selectedWorkspace.ahead : changes.header.ahead}
-          behind={changes.header === undefined ? selectedWorkspace.behind : changes.header.behind}
+          base={header?.base ?? null}
+          ahead={header === undefined ? selectedWorkspace.ahead : header.ahead}
+          behind={header === undefined ? selectedWorkspace.behind : header.behind}
           pullRequest={shownPullRequest}
           processes={processesHere.length}
           processesOpen={showingProcesses}
@@ -1556,14 +1613,11 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
             workspace={changesHere}
             view={changesView}
             onView={setChangesView}
-            inline={diffInline}
-            onInline={setDiffInline}
-            list={changes.list}
-            error={changes.error}
-            onShown={setShownText}
-            onNarrow={setDiffNarrow}
-            picked={picked}
-            onPick={setPicked}
+            listed={changes}
+            diff={diff}
+            opened={opened}
+            onOpen={openDiff}
+            review={review}
           />
         )}
         {pullRequestShown && (
@@ -1580,7 +1634,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
               key={place}
               workspace={changesHere}
               tabs={{ ...fileTabs, open: openFile }}
-              list={filesShown ? changes.list : undefined}
+              list={filesShown ? uncommittedChanges.list : undefined}
               finished={finishedHere}
               paneHost={fileHost}
               onShown={setFileShown}
@@ -1717,6 +1771,20 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
                 repo={sessionsShown ? repoShown : null}
                 files={centreFiles}
                 fileHost={setFileHost}
+                diffPane={
+                  diff !== null && (
+                    <DiffPane
+                      key={hereText}
+                      diff={diff}
+                      listed={changesIn[diff.view]}
+                      front={diffShown}
+                      inline={diffInline}
+                      onInline={setDiffInline}
+                      onNarrow={setDiffNarrow}
+                      review={review}
+                    />
+                  )
+                }
                 onSessionsFront={showSessions}
                 resumeAllowed={guide.step === null && !checking}
                 onAskLink={askTerminalLink}
@@ -1850,6 +1918,9 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
             notify={notify}
           />
         )}
+        <span role="status" data-testid="changes-moved" className="sr-only">
+          <span key={review.said.count}>{review.said.text}</span>
+        </span>
         <div role="status" data-stays-live="" className="absolute">
           {toast !== undefined && (
             <Toast

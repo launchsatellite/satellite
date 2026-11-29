@@ -66,6 +66,24 @@ export function rowName(file: ChangedFile): string {
   return `${shown}, ${rowState(file)}${rowCounts(file)}`;
 }
 
+export const unopenedWords = ", not opened since it last changed";
+export const openingSentence = "Opening the diff…";
+
+export function isWhole({ changes }: ChangesList): boolean {
+  return (
+    changes.kind === "files" &&
+    changes.more === 0 &&
+    changes.longPaths === 0 &&
+    !changes.untrackedLeftOut
+  );
+}
+
+export function missingSentence(whole: boolean): string {
+  return whole
+    ? "This file has no changes to show any more."
+    : "This file is not in the list, which leaves some files out, so it may still have changes.";
+}
+
 export function diffLabels(file: ChangedFile): { original: string; modified: string } {
   return {
     original: `Before, ${visibleText(file.from ?? file.path)}`,
@@ -114,6 +132,8 @@ export function unavailableSentence(reason: UnavailableReason, base: string | nu
       return "This branch has no commits yet, so there is nothing to compare.";
     case "no-base":
       return "Branch needs a base branch to compare with, and this workspace has none. Uncommitted shows everything here.";
+    case "main-workspace":
+      return "Other branches start from this one, so Branch has nothing to compare. Uncommitted shows everything here.";
     case "unrelated":
       return `This branch shares no history with ${baseName(base)}, so Branch has nothing to compare.`;
     case "not-local":

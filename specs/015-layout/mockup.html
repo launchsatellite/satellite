@@ -168,6 +168,7 @@ svg.i.s{width:14px;height:14px}
 .f{display:flex;align-items:center;gap:8px;height:28px;padding:0 6px 0 8px;border-radius:6px;color:var(--fg2);cursor:pointer;min-width:0}
 .f:hover{background:var(--hover)}
 .f.sel{background:var(--sel);color:var(--fg)}
+.f .un{width:5px;height:5px;flex:none;background:var(--fg)}.f .un.no{background:none}
 .f .lt2{font:500 11px "Geist Mono";width:10px;flex:none}
 .f .lt2.M{color:var(--b)}
 .f .lt2.A{color:var(--addfg)}
@@ -178,14 +179,6 @@ svg.i.s{width:14px;height:14px}
 .f .n{margin-left:auto;font:11px "Geist Mono";display:flex;gap:6px;flex:none}
 .f .n .a{color:var(--addfg)}.f .n .r{color:var(--delfg)}
 .b{color:var(--tc-b)}
-.mini{margin:10px 4px 0;border:1px solid var(--line);border-radius:8px;overflow:hidden;font:11.5px/1.6 "Geist Mono";background:var(--bg)}
-.mini .mh{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line);font:12px "Funnel Sans";color:var(--fg2)}
-.mini .mh .sp{flex:1}
-.mini .ml{display:grid;grid-template-columns:28px 1fr;white-space:pre}
-.mini .ml span:first-child{color:var(--faint);text-align:right;padding-right:8px}
-.mini .ml.a{background:var(--add)}.mini .ml.a span+span{color:var(--addfg)}
-.mini .ml.r{background:var(--del)}.mini .ml.r span+span{color:var(--delfg)}
-.mini .ml.h{color:var(--dim);background:color-mix(in srgb,var(--fg) 4%,transparent)}
 .pfoot{margin-top:auto;padding:10px 4px 0;display:flex;gap:6px;flex:none}
 .pfoot .btn{flex:1;justify-content:center}
 .pfoot[style*="column"] .btn{flex:none}
@@ -562,6 +555,7 @@ table.cmp td{color:#B4B4B8}
       <div class="tabs">
         <span class="tab on"><span class="px w"></span>Session 1<span class="x"><svg class="i s" style="width:12px;height:12px"><use href="#i-x"/></svg></span></span>
         <span class="tab"><span class="px d"></span>Session 2</span>
+        <span class="tab"><svg class="i s"><use href="#i-diff"/></svg>session.ts</span>
         <span class="ib" style="width:24px;height:24px"><svg class="i s"><use href="#i-plus"/></svg></span>
         <span class="sp"></span>
         <span class="ro" style="color:var(--dim);font-size:11px;padding-right:6px" title="Working for 4 minutes 12 seconds">T+04:12</span>
@@ -607,21 +601,9 @@ table.cmp td{color:#B4B4B8}
       <div class="pane">
         <div class="ph"><b>Changes</b><span class="ro" style="color:var(--dim);font-size:11px">3 FILES</span><span class="sp"></span><span class="ro" style="font-size:11px;color:var(--addfg)">+14</span><span class="ro" style="font-size:11px;color:var(--delfg)">−3</span></div>
         <div class="seg"><span class="on">Branch</span><span>Uncommitted</span></div>
-        <div class="f sel"><span class="lt2 M">M</span><span class="p"><bdi><span class="d">src/auth/</span>session.ts</bdi></span><span class="n"><span class="a">+2</span><span class="r">−1</span></span></div>
-        <div class="f"><span class="lt2 M">M</span><span class="p"><bdi><span class="d">src/auth/</span>session.test.ts</bdi></span><span class="n"><span class="a">+11</span><span class="r">−2</span></span></div>
-        <div class="f"><span class="lt2 A">A</span><span class="p"><bdi><span class="d">.changeset/</span>quiet-owls.md</bdi></span><span class="n"><span class="a">+1</span></span></div>
-        <div class="mini">
-          <div class="mh"><svg class="i s"><use href="#i-file"/></svg><span class="mono" style="font-size:11.5px">session.ts</span><span class="sp"></span><span class="ib" style="width:22px;height:22px"><svg class="i s"><use href="#i-ext"/></svg></span></div>
-          <div class="ml h"><span></span><span>@@ -36,6 +36,7 @@</span></div>
-          <div class="ml"><span>37</span><span>export function check(s) {</span></div>
-          <div class="ml"><span>38</span><span>  const ttl = config.session.ttl</span></div>
-          <div class="ml r"><span>39</span><span>  if (Date.now() - issuedAt &gt; ttl) {</span></div>
-          <div class="ml a"><span>39</span><span>  const age = Date.now() - issuedAt</span></div>
-          <div class="ml a"><span>40</span><span>  if (age &gt; ttl * 1000) {</span></div>
-          <div class="ml"><span>41</span><span>    return refresh(session)</span></div>
-          <div class="ml"><span>42</span><span>  }</span></div>
-        </div>
-        <div class="pfoot"><span class="btn"><svg class="i s"><use href="#i-ext"/></svg>Open diff</span></div>
+        <div class="f sel"><span class="un no"></span><span class="lt2 M">M</span><span class="p"><bdi><span class="d">src/auth/</span>session.ts</bdi></span><span class="n"><span class="a">+2</span><span class="r">−1</span></span></div>
+        <div class="f"><span class="un"></span><span class="lt2 M">M</span><span class="p"><bdi><span class="d">src/auth/</span>session.test.ts</bdi></span><span class="n"><span class="a">+11</span><span class="r">−2</span></span></div>
+        <div class="f"><span class="un"></span><span class="lt2 A">A</span><span class="p"><bdi><span class="d">.changeset/</span>quiet-owls.md</bdi></span><span class="n"><span class="a">+1</span></span></div>
       </div>
     </aside>
   </div>
@@ -629,7 +611,7 @@ table.cmp td{color:#B4B4B8}
   <div class="note">
     <div><b>The agent owns the middle</b>The terminal is Claude Code exactly as it draws itself. Satellite adds only the header, the session tabs and the elapsed readout. No chat UI to maintain, every Claude Code release works the day it ships.</div>
     <div><b>The sidebar triages</b>Needs you sits on top with a sentence that says why. Repos follow with one line per workspace, pixel left, the one fact that matters right, ahead count, pull request number, nothing blocks, merged or running processes, the rest in its tooltip. A folded repo shows its most urgent pixel and how many of its workspaces have a session.</div>
-    <div><b>The rail reviews</b>Changes is a compact list with the selected file's hunk under it. Open diff takes the full diff into the centre as a tab beside the sessions when you really want to read, and closing it brings the agent back.</div>
+    <div><b>The rail reviews</b>Changes is a compact list, with a dot on every file not opened since it last changed. Picking one opens its diff in the centre, in one tab beside the sessions that the next file reuses, and a session's tab brings the agent back.</div>
   </div>
 </section>
 
@@ -980,15 +962,8 @@ table.cmp td{color:#B4B4B8}
       <div class="pane">
         <div class="ph"><b>Changes</b><span class="ro" style="color:var(--dim);font-size:11px">PAGINATION</span></div>
         <div class="seg"><span class="on">Branch</span><span>Uncommitted</span></div>
-        <div class="f sel"><span class="lt2 M">M</span><span class="p"><bdi><span class="d">src/routes/</span>orders.ts</bdi></span><span class="n"><span class="a">+18</span><span class="r">−9</span></span></div>
-        <div class="f"><span class="lt2 A">A</span><span class="p"><bdi><span class="d">src/lib/</span>cursor.ts</bdi></span><span class="n"><span class="a">+41</span></span></div>
-        <div class="mini">
-          <div class="mh"><svg class="i s"><use href="#i-file"/></svg><span class="mono" style="font-size:11.5px">orders.ts</span><span class="sp"></span></div>
-          <div class="ml h"><span></span><span>@@ -12,7 +12,8 @@</span></div>
-          <div class="ml r"><span>14</span><span>  const { offset = 0 } = req.query</span></div>
-          <div class="ml a"><span>14</span><span>  const cursor = parseCursor(req.query)</span></div>
-          <div class="ml a"><span>15</span><span>  const page = await list(cursor, 50)</span></div>
-        </div>
+        <div class="f"><span class="un"></span><span class="lt2 M">M</span><span class="p"><bdi><span class="d">src/routes/</span>orders.ts</bdi></span><span class="n"><span class="a">+18</span><span class="r">−9</span></span></div>
+        <div class="f"><span class="un"></span><span class="lt2 A">A</span><span class="p"><bdi><span class="d">src/lib/</span>cursor.ts</bdi></span><span class="n"><span class="a">+41</span></span></div>
       </div>
     </aside>
   </div>

@@ -23,7 +23,8 @@ interface DiffViewProps {
   path: string;
   inline: boolean;
   labels: { original: string; modified: string };
-  handle?: Ref<DiffHandle>;
+  handle: Ref<DiffHandle>;
+  onMoved: () => void;
 }
 
 function changedLines(created: editor.IStandaloneDiffEditor, side: DiffSide): number[] {
@@ -37,7 +38,20 @@ function changedLines(created: editor.IStandaloneDiffEditor, side: DiffSide): nu
   return lines;
 }
 
-export function DiffView({ original, modified, path, inline, labels, handle }: DiffViewProps) {
+export function DiffView({
+  original,
+  modified,
+  path,
+  inline,
+  labels,
+  handle,
+  onMoved,
+}: DiffViewProps) {
+  const stepping = useRef(false);
+  const moved = useRef(onMoved);
+  useEffect(() => {
+    moved.current = onMoved;
+  }, [onMoved]);
   const host = useRef<HTMLDivElement>(null);
   const diffEditor = useRef<editor.IStandaloneDiffEditor>(null);
   const shownPath = useRef<string>(null);
@@ -59,12 +73,14 @@ export function DiffView({ original, modified, path, inline, labels, handle }: D
             ? { start: change.originalStartLineNumber, end: change.originalEndLineNumber }
             : { start: change.modifiedStartLineNumber, end: change.modifiedEndLineNumber },
         );
+        stepping.current = true;
         const step = stepTo(
           side === "original" ? created.getOriginalEditor() : created.getModifiedEditor(),
           changes,
           stepped.current,
           direction,
         );
+        stepping.current = false;
         if (step !== null) stepped.current = true;
         return step;
       },
@@ -103,6 +119,9 @@ export function DiffView({ original, modified, path, inline, labels, handle }: D
     for (const sideEditor of [created.getOriginalEditor(), created.getModifiedEditor()]) {
       sideEditor.onMouseDown(() => {
         stepped.current = true;
+      });
+      sideEditor.onDidChangeCursorPosition(() => {
+        if (!stepping.current) moved.current();
       });
     }
     const sides = {

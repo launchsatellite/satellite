@@ -56,3 +56,10 @@ Creating pull requests, replying, reviewing and merging. Agents and GitHub own t
 - [x] Prepared requests hold only numbers and ids, with a fallback when an id is missing. Proof, `pull-request-requests.test.ts`.
 </content>
 </invoke>
+
+## Next
+
+- Ready becomes the rail's first panel, with the card's answer and pixel in its header, so it reads when folded. It is absent on a default or target branch, pushed or not. With no remote, the main workspace's branch counts as the default. Where a remote's default is unknown, no branch name is guessed, so Ready stays and the main workspace makes no offer to open a pull request. Without a pull request it keeps its sentence and Send to Claude Code, and when `gh` cannot answer it keeps the sentence that names the fix. Its rows and their requests stay as they are.
+- The commit list moves to the Commits panel ([006](../006-changes/spec.md)). Merge on GitHub moves to the main bar ([011](../011-title-bar/spec.md)), and Open on GitHub stays in the panel. Both still go through the link dialog, and no text calls a pull request safe.
+- The review threads are read while the Ready panel is open and the rail is shown. The last ones stay through a read without them, while the pull request and its branch are the same.
+- Proof to come, every state in the `pull-request` journey, read from the panel and its folded header.

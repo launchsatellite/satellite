@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import type { InstallFix, WorkspaceRef } from "../../shared/bridge-contract.ts";
 import { promptText } from "../../shared/prompt-text.ts";
 import { visibleText } from "../../shared/visible-text.ts";
@@ -33,6 +41,7 @@ import {
   sentText,
   type PromptTarget,
 } from "./send-to-claude-code.ts";
+import { diffTabId, diffTabPanelId } from "../changes/diff-tab.tsx";
 import { fileTabId, fileTabPanelId } from "../files/file-tabs.tsx";
 import { stopSentence } from "./stop-reasons.ts";
 import { SessionTabs, sessionPanelId, sessionTabId, type CentreFiles } from "./session-tabs.tsx";
@@ -49,6 +58,7 @@ interface SessionsPaneProps {
   repo: RepoTiles | null;
   files: CentreFiles;
   fileHost: (host: HTMLDivElement | null) => void;
+  diffPane: ReactNode;
   onSessionsFront: () => void;
   resumeAllowed: boolean;
   onAskLink: (address: string) => void;
@@ -221,12 +231,15 @@ export function SessionsPane({
   repo,
   files,
   fileHost,
+  diffPane,
   onSessionsFront,
   resumeAllowed,
   onAskLink,
   notify,
 }: SessionsPaneProps) {
   const fileFront = repo === null && files.front && files.active !== null;
+  const diffFront = repo === null && files.diff?.front === true;
+  const covered = fileFront || diffFront;
   const tabs = selected === null ? [] : sessions.tabsOf(selected);
   const active = selected === null ? undefined : sessions.activeOf(selected);
   const shownTab = tabs.find((tab) => tab.key === active);
@@ -307,7 +320,8 @@ export function SessionsPane({
       if (targets.current.get(id) === target) targets.current.delete(id);
     };
   }, []);
-  const stripShown = repo === null && (tabs.length > 0 || files.paths.length > 0);
+  const stripShown =
+    repo === null && (tabs.length > 0 || files.paths.length > 0 || files.diff !== null);
   const [stage, setStage] = useState<HTMLDivElement | null>(null);
   const area = useSettledSize(repo === null ? null : stage);
   const tiles = repo?.tiles ?? [];
@@ -346,7 +360,7 @@ export function SessionsPane({
           onClose={sessions.close}
         />
       )}
-      {repo === null && selected !== null && tabs.length === 0 && !fileFront && (
+      {repo === null && selected !== null && tabs.length === 0 && !covered && (
         <EmptyWorkspace
           key={`${selected.projectId}/${selected.workspace}`}
           workspace={selected}
@@ -370,8 +384,17 @@ export function SessionsPane({
         className="flex min-h-0 flex-1 flex-col"
       />
       <div
+        role="tabpanel"
+        id={diffTabPanelId}
+        aria-labelledby={files.diff === null ? undefined : diffTabId}
+        hidden={!diffFront}
+        className="flex min-h-0 flex-1 flex-col"
+      >
+        {diffPane}
+      </div>
+      <div
         ref={setStage}
-        hidden={repo === null ? tabs.length === 0 || fileFront : tiles.length === 0}
+        hidden={repo === null ? tabs.length === 0 || covered : tiles.length === 0}
         className={repo === null ? "min-h-0 flex-1" : "grid min-h-0 flex-1 p-[6px]"}
         style={
           repo === null
@@ -384,7 +407,7 @@ export function SessionsPane({
           const tile = index === undefined ? undefined : tiles[index];
           const place =
             repo === null || index === undefined ? null : tilePlace(layout, index, focusedAt);
-          const shown = repo === null ? tab.key === active && !fileFront : place !== null;
+          const shown = repo === null ? tab.key === active && !covered : place !== null;
           const focused = tab.key === active && shown;
           return (
             <div

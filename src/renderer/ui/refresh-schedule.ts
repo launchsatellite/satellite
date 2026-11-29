@@ -65,6 +65,11 @@ export function createSchedule(hooks: ScheduleHooks, pace: Pace = defaultPace): 
     due = hooks.now() + ms;
     cancel = hooks.after(ms, ask);
   };
+  const askSooner = (leastMs: number) => {
+    const owed = pace.factor * lastTook - (hooks.now() - lastEnded);
+    const wait = Math.max(leastMs, owed);
+    if (hooks.now() + wait < due) askIn(wait);
+  };
   const ask = () => {
     clear();
     if (stopped || !hooks.visible()) return;
@@ -103,13 +108,11 @@ export function createSchedule(hooks: ScheduleHooks, pace: Pace = defaultPace): 
     nudge: () => {
       steps = -1;
       if (stopped || running || !hooks.visible()) return;
-      const wait = Math.max(0, pace.factor * lastTook - (hooks.now() - lastEnded));
-      if (hooks.now() + wait < due) askIn(wait);
+      askSooner(0);
     },
     calm: () => {
       steps = -1;
-      if (cancel === undefined) return;
-      askIn(pace.firstMs);
+      if (cancel !== undefined) askSooner(pace.firstMs);
     },
     hide: clear,
   };

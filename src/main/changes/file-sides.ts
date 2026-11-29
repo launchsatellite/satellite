@@ -208,7 +208,7 @@ async function confinedSide(root: string, path: string, bytes: number): Promise<
   return sameFolder(recheck, folder) ? read : refused;
 }
 
-const refusedStamp = "refused";
+export const refusedStamp = "refused";
 
 export function stampOf(entry: BigIntStats): string {
   return `${String(entry.size)}:${String(entry.mtimeNs)}:${String(entry.ctimeNs)}`;

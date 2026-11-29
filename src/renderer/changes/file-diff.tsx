@@ -2,6 +2,7 @@ import {
   Component,
   lazy,
   Suspense,
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -17,9 +18,10 @@ import type {
 } from "../../shared/bridge-contract.ts";
 import { invoke } from "../bridge/bridge-client.ts";
 import type { DiffHandle, DiffSide } from "../diff/read-only-editor.tsx";
-import { diffLabels, sideSentence } from "./change-words.ts";
+import { diffLabels, openingSentence, sideSentence } from "./change-words.ts";
+import { Sentence } from "./changes-sentence.tsx";
 import { pollDelay } from "../ui/refresh-schedule.ts";
-import { changesPlace } from "./use-changes.ts";
+import { changesPlace, fileVersion, sameDiff, type ListedChanges } from "./use-changes.ts";
 
 export interface ShownText {
   path: string;
@@ -32,8 +34,14 @@ interface FileDiffProps {
   view: ChangesView;
   file: ChangedFile;
   inline: boolean;
+  front: boolean;
+  askable: boolean;
+  onAnswer: ListedChanges["onAnswer"];
+  waiting: string | null;
   handle: Ref<DiffHandle>;
+  onMoved: () => void;
   onShown: (shown: ShownText | null) => void;
+  onSeen: (file: ChangedFile, shown: FileSides["kind"]) => void;
 }
 
 interface Answer {
@@ -113,10 +121,24 @@ function Opening() {
   return (
     <div className="flex h-full items-center justify-center p-8">
       <p data-testid="diff-loading" className="text-[13px] text-dim">
-        Opening the diff…
+        {openingSentence}
       </p>
     </div>
   );
+}
+
+function OnScreen({ onSeen }: { onSeen: () => void }) {
+  useEffect(() => {
+    const look = () => {
+      if (document.visibilityState === "visible") onSeen();
+    };
+    look();
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      document.removeEventListener("visibilitychange", look);
+    };
+  }, [onSeen]);
+  return null;
 }
 
 function Editors({
@@ -124,11 +146,13 @@ function Editors({
   file,
   inline,
   handle,
+  onMoved,
 }: {
   sides: Extract<FileSides, { kind: "text" }>;
   file: ChangedFile;
   inline: boolean;
   handle: Ref<DiffHandle>;
+  onMoved: () => void;
 }) {
   const labels = diffLabels(file);
   const only = sideOnly(file.letter);
@@ -141,6 +165,7 @@ function Editors({
         inline={inline}
         labels={labels}
         handle={handle}
+        onMoved={onMoved}
       />
     );
   }
@@ -151,6 +176,7 @@ function Editors({
       path={file.path}
       label={labels[only]}
       handle={handle}
+      onMoved={onMoved}
     />
   );
 }
@@ -161,13 +187,37 @@ export function sideOnly(letter: ChangeLetter): DiffSide | null {
   return null;
 }
 
-export function FileDiff({ workspace, view, file, inline, handle, onShown }: FileDiffProps) {
+export function FileDiff({
+  workspace,
+  view,
+  file,
+  inline,
+  front,
+  askable,
+  onAnswer,
+  waiting,
+  handle,
+  onMoved,
+  onShown,
+  onSeen,
+}: FileDiffProps) {
   const place = changesPlace(workspace, view);
-  const key = `${place}\u0000${file.path}\u0000${file.stamp}`;
+  const [listAnswers, setListAnswers] = useState(0);
+  const { stamped } = file;
+  useEffect(() => {
+    if (stamped) return;
+    return onAnswer(() => {
+      setListAnswers((count) => count + 1);
+    });
+  }, [stamped, onAnswer]);
+  const details = fileVersion(file);
+  const version = stamped ? details : `${details}\u0000${String(listAnswers)}`;
+  const key = `${place}\u0000${file.path}\u0000${version}`;
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [retried, setRetried] = useState({ key, count: 0 });
   const attempt = retried.key === key ? retried.count : 0;
   const sequence = useRef(0);
+  const asking = useRef<string | null>(null);
   const listedFile = useRef(file);
   const { projectId, workspace: workspaceKey } = workspace;
   const { path } = file;
@@ -177,6 +227,9 @@ export function FileDiff({ workspace, view, file, inline, handle, onShown }: Fil
   }, [file]);
 
   useEffect(() => {
+    const request = `${key}\u0000${String(attempt)}`;
+    if (asking.current === request) return;
+    asking.current = null;
     sequence.current += 1;
     const asked = sequence.current;
     const listed = listedFile.current;
@@ -185,22 +238,25 @@ export function FileDiff({ workspace, view, file, inline, handle, onShown }: Fil
       setAnswer({ key, file: listed, sides: cached, failure: null });
       return;
     }
+    if (!askable) return;
+    asking.current = request;
     void invoke("changes.file", {
       workspace: { projectId, workspace: workspaceKey },
       view,
       path,
     }).then((result) => {
       if (asked !== sequence.current) return;
+      asking.current = null;
       const answered: Answer = result.ok
         ? { key, file: listed, sides: result.value, failure: null }
         : { key, file: listed, sides: null, failure: result.error.message };
-      if (result.ok && !passing(answered)) remember(key, result.value);
+      if (result.ok && listed.stamped && !passing(answered)) remember(key, result.value);
       setAnswer(answered);
     });
-  }, [key, projectId, workspaceKey, view, path, attempt]);
+  }, [key, projectId, workspaceKey, view, path, attempt, askable]);
 
   useEffect(() => {
-    if (answer?.key !== key || !passing(answer)) return;
+    if (!askable || answer?.key !== key || !passing(answer)) return;
     const again = () => {
       setRetried({ key, count: attempt + 1 });
     };
@@ -218,23 +274,26 @@ export function FileDiff({ workspace, view, file, inline, handle, onShown }: Fil
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", whenVisible);
     };
-  }, [answer, key, attempt]);
+  }, [answer, key, attempt, askable]);
 
   useEffect(
     () => () => {
       sequence.current += 1;
+      asking.current = null;
     },
     [],
   );
 
   const ready = answer?.key === key ? undefined : peeked(key);
-  const drawn: Answer | null =
+  const latest: Answer | null =
     ready === undefined ? answer : { key, file, sides: ready, failure: null };
+  const drawn = latest?.key === key || waiting === null ? latest : null;
   const shown = drawn?.sides?.kind === "text" ? drawn.file : null;
   const current = drawn?.key === key;
+  const matches = current || (shown !== null && sameDiff(shown, file));
   useEffect(() => {
-    onShown(shown === null ? null : { path: shown.path, letter: shown.letter, current });
-  }, [shown, current, onShown]);
+    onShown(shown === null ? null : { path: shown.path, letter: shown.letter, current: matches });
+  }, [shown, matches, onShown]);
   useEffect(
     () => () => {
       onShown(null);
@@ -242,6 +301,15 @@ export function FileDiff({ workspace, view, file, inline, handle, onShown }: Fil
     [onShown],
   );
 
+  const seen = front && current && !passing(drawn) ? drawn.file : null;
+  const kind = drawn?.sides?.kind;
+  const see = useCallback(() => {
+    if (seen !== null && kind !== undefined) onSeen(seen, kind);
+  }, [seen, kind, onSeen]);
+
+  if (drawn === null && waiting !== null) {
+    return <Sentence testId="diff-waiting" text={waiting} />;
+  }
   if (drawn === null) return <Opening />;
   const stale = drawn.file.path !== path;
   return (
@@ -249,7 +317,14 @@ export function FileDiff({ workspace, view, file, inline, handle, onShown }: Fil
       {drawn.sides?.kind === "text" ? (
         <EditorBoundary sentence={editorFailedSentence} testId="changes-sentence">
           <Suspense fallback={<Opening />}>
-            <Editors sides={drawn.sides} file={drawn.file} inline={inline} handle={handle} />
+            <Editors
+              sides={drawn.sides}
+              file={drawn.file}
+              inline={inline}
+              handle={handle}
+              onMoved={onMoved}
+            />
+            <OnScreen onSeen={see} />
           </Suspense>
         </EditorBoundary>
       ) : (
@@ -260,6 +335,7 @@ export function FileDiff({ workspace, view, file, inline, handle, onShown }: Fil
           >
             {drawn.sides === null ? drawn.failure : sideSentence(drawn.sides)}
           </p>
+          <OnScreen onSeen={see} />
         </div>
       )}
     </div>

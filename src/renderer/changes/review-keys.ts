@@ -1,3 +1,4 @@
+import type { ChangedFile } from "../../shared/bridge-contract.ts";
 import type { KeyPress } from "../commands/shortcuts.ts";
 
 export interface ReviewStep {
@@ -19,4 +20,24 @@ export function reviewStep(press: KeyPress): ReviewStep | undefined {
   }
   const code = latinLetter.test(press.key) ? `Key${press.key.toUpperCase()}` : press.code;
   return /^\p{L}$/u.test(press.key) ? steps[code] : undefined;
+}
+
+export function fileAfter(
+  files: readonly Pick<ChangedFile, "path">[],
+  open: string | undefined,
+  focused: string | undefined,
+  direction: 1 | -1,
+): number {
+  if (open === undefined) {
+    return Math.max(
+      0,
+      files.findIndex(({ path }) => path === focused),
+    );
+  }
+  const next =
+    direction === 1
+      ? files.findIndex(({ path }) => path > open)
+      : files.findLastIndex(({ path }) => path < open);
+  if (next !== -1) return next;
+  return direction === 1 ? Math.max(0, files.length - 1) : 0;
 }

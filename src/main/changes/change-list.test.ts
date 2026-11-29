@@ -442,7 +442,68 @@ describe("readChangeList", { timeout: 60_000 }, () => {
       added: null,
       removed: null,
     });
-    expect(list.records[0]?.stamp).toMatch(/^new:\d+:\d+:\d+$/);
+    expect(list.records[0]?.stamp).toMatch(/:new:\d+:\d+:\d+$/);
+  });
+
+  it("leaves out a worktree git does not ignore and keeps an unrelated repository", async () => {
+    const { repo, git } = await repository();
+    await writeFile(join(repo, "tracked.txt"), "one\n");
+    await git("add", ".");
+    await git("commit", "-q", "-m", "one");
+    await git("worktree", "add", "-q", "-b", "fix", join(repo, "trees", "fix"));
+    await run("git", ["init", "-q", join(repo, "vendor")]);
+    const list = await listed(repo, await git("rev-parse", "HEAD"));
+    expect(list.records.map((record) => record.path)).toEqual(["vendor"]);
+  });
+
+  it("never counts a nested repository or submodule as stamped", async () => {
+    const { repo, git } = await repository();
+    await writeFile(join(repo, "tracked.txt"), "one\n");
+    await git("add", ".");
+    await git("commit", "-q", "-m", "one");
+    const head = await git("rev-parse", "HEAD");
+    await run("git", ["init", "-q", join(repo, "vendor")]);
+    await git("update-index", "--add", "--cacheinfo", `160000,${head},module`);
+    await mkdir(join(repo, "module"));
+    const list = await listed(repo, head);
+    expect(list.records.map(({ path, kind, stamped }) => [path, kind, stamped])).toEqual([
+      ["module", "submodule", false],
+      ["vendor", "repository", false],
+    ]);
+  });
+
+  it("keeps the stamp of the same bytes past the line budget, staged and committed", async () => {
+    const { repo, git } = await repository();
+    await git("commit", "-q", "--allow-empty", "-m", "one");
+    const head = await git("rev-parse", "HEAD");
+    const link = process.platform === "win32" ? [] : ["z.link"];
+    await writeFile(join(repo, "z.bin"), "a\0b");
+    await Promise.all(link.map((name) => symlink("z.bin", join(repo, name))));
+    const read = async () => {
+      const { records } = await listed(repo, head);
+      return records.filter(({ path }) => ["z.bin", ...link].includes(path));
+    };
+    const first = await read();
+    await Promise.all(
+      Array.from({ length: changesLimits.countedFiles }, (_, index) =>
+        writeFile(join(repo, `a${String(index)}.txt`), "a\n"),
+      ),
+    );
+    const past = await read();
+    await git("add", ".");
+    const staged = await read();
+    await git("commit", "-q", "-m", "two");
+    const committed = await read();
+    expect([first, past, staged].map(([record]) => record?.kind)).toEqual([
+      "binary",
+      "text",
+      "binary",
+    ]);
+    const stamps = first.map(({ stamp }) => stamp);
+    expect(stamps).toHaveLength(1 + link.length);
+    for (const later of [past, staged, committed]) {
+      expect(later.map(({ stamp }) => stamp)).toEqual(stamps);
+    }
   });
 
   it("leaves out a worktree git does not ignore and keeps an unrelated repository", async () => {
@@ -524,7 +585,7 @@ describe("readChangeList", { timeout: 60_000 }, () => {
       ["untracked file.txt", "A", false, 1, 0],
     ]);
     expect(list.more).toBe(0);
-    expect(list.records[2]?.stamp).toMatch(/^[0-9a-f]{40}:\d+:\d+:\d+$/);
+    expect(list.records[2]?.stamp).toMatch(/:[0-9a-f]{40}:\d+:\d+:\d+$/);
     expect(await readChangeList(repo, "HEAD", new AbortController().signal)).toEqual({
       kind: "unavailable",
       reason: "failed",
@@ -710,10 +771,10 @@ describe("readChangeList", { timeout: 60_000 }, () => {
     await rename(join(repo, "dir"), join(repo, "..", "moved"));
     await symlink(outside, join(repo, "dir"), "junction");
     const list = await listed(repo, await git("rev-parse", "HEAD"));
-    const deleted = ["dir/hosts", "D", expect.stringMatching(/^[0-9a-f]{40}:gone$/)];
+    const deleted = ["dir/hosts", "D", expect.stringMatching(/:[0-9a-f]{40}:gone$/)];
     const rows = list.records.map((record) => [record.path, record.letter, record.stamp]);
     if (process.platform === "win32") expect(rows).toEqual([deleted]);
-    else expect(rows).toEqual([["dir", "A", expect.stringMatching(/^new:\d+:\d+:\d+$/)], deleted]);
+    else expect(rows).toEqual([["dir", "A", expect.stringMatching(/:new:\d+:\d+:\d+$/)], deleted]);
   });
 
   it("lists a file git read through a link as deleted, with no counts from outside", async () => {
@@ -769,7 +830,7 @@ describe("readChangeList", { timeout: 60_000 }, () => {
     try {
       const list = await listed(repo, head);
       const stamp = list.records.find((record) => record.path === "dir/b.txt")?.stamp;
-      expect(stamp).toMatch(/^[0-9a-f]{40}:gone$/);
+      expect(stamp).toMatch(/:[0-9a-f]{40}:gone$/);
     } finally {
       fileCalls.lstat = undefined;
     }
@@ -877,12 +938,17 @@ describe("readChangeList", { timeout: 60_000 }, () => {
       await vi.advanceTimersByTimeAsync(gitReadMs);
       const stampsOf = (list: Awaited<typeof reading>) =>
         list.kind === "files" ? list.records.map((record) => record.stamp) : [];
+      const stampedOf = (list: Awaited<typeof reading>) =>
+        list.kind === "files" ? list.records.map((record) => record.stamped) : [];
       const first = stampsOf(await reading);
-      expect(first).toEqual([expect.stringMatching(/^[0-9a-f]{40}:late:\d+$/)]);
+      expect(first).toEqual([expect.stringMatching(/:[0-9a-f]{40}:late:\d+$/)]);
       expect(await readWorktreeSide(repo, "edit.txt")).toEqual({ kind: "hung" });
       const again = stampsOf(await readChangeList(repo, head, new AbortController().signal));
-      expect(again).toEqual([expect.stringMatching(/^[0-9a-f]{40}:late:\d+$/)]);
+      expect(again).toEqual([expect.stringMatching(/:[0-9a-f]{40}:late:\d+$/)]);
       expect(again).not.toEqual(first);
+      expect(stampedOf(await readChangeList(repo, head, new AbortController().signal))).toEqual([
+        false,
+      ]);
     } finally {
       fileCalls.lstat = undefined;
       vi.useRealTimers();
@@ -907,6 +973,7 @@ describe("readChangeList", { timeout: 60_000 }, () => {
       ]);
       expect(list.records[0]?.stamp).toMatch(/:refused$/);
       expect(list.records[2]?.stamp).toMatch(/:refused$/);
+      expect(list.records.map((record) => record.stamped)).toEqual([false, true, false]);
     },
   );
 

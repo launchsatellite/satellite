@@ -3,7 +3,13 @@ import { storedObjects, readGit, type GitStop } from "../workspaces/git-command.
 import type { ToolRun } from "../platform/tools.ts";
 import { ownWorktreeEntries } from "../workspaces/own-worktrees.ts";
 import { listWorktrees } from "../workspaces/worktree-list.ts";
-import { isObjectName, lineCount, readWorktreeSide, worktreeStamps } from "./file-sides.ts";
+import {
+  isObjectName,
+  lineCount,
+  readWorktreeSide,
+  refusedStamp,
+  worktreeStamps,
+} from "./file-sides.ts";
 
 export interface ChangeRecord {
   path: string;
@@ -17,8 +23,9 @@ export interface ChangeRecord {
   targetOid: string | null;
   shape?: "link" | "mode";
   stamp: string;
+  stamped: boolean;
 }
-type ListedChange = Omit<ChangeRecord, "stamp"> & { statDirty?: true };
+type ListedChange = Omit<ChangeRecord, "stamp" | "stamped"> & { statDirty?: true };
 type ChangeListRead =
   | {
       kind: "files";
@@ -325,7 +332,7 @@ async function countLines(
   }
 }
 
-function notInWorktree(record: ChangeRecord): ChangeRecord {
+function notInWorktree(record: ListedChange): ListedChange {
   const letter = record.letter === "M" || record.letter === "T" ? "D" : record.letter;
   return { ...record, letter, added: null, removed: null };
 }
@@ -343,10 +350,19 @@ async function stamped(
     signal,
   );
   return changes.flatMap((change) => {
-    const stamp = stamps.get(change.path) ?? late;
-    const record = { ...change, stamp: `${change.sourceOid ?? "new"}:${stamp}` };
-    if (stamp !== "gone" || record.letter === "D") return [record];
-    return record.tracked ? [notInWorktree(record)] : [];
+    const read = stamps.get(change.path);
+    const stamp = read ?? late;
+    if (stamp === "gone" && change.letter !== "D" && !change.tracked) return [];
+    const shown = stamp === "gone" && change.letter !== "D" ? notInWorktree(change) : change;
+    const { letter, kind, sourceOid } = shown;
+    const whole = kind === "text" || kind === "binary";
+    return [
+      {
+        ...shown,
+        stamp: `${letter}:${sourceOid ?? "new"}:${stamp}`,
+        stamped: whole && read !== undefined && read !== refusedStamp,
+      },
+    ];
   });
 }
 
