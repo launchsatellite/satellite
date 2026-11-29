@@ -44,7 +44,6 @@ body{background:var(--void);color:var(--paper);font:400 15px/1.55 var(--sans);-w
 .hero canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .hero h1{position:absolute;left:40px;bottom:56px;z-index:2;font:700 clamp(72px,10.5vw,176px)/.84 var(--display);letter-spacing:-.05em}
 .hero h1 span{color:var(--uv)}
-.hero .sub{position:absolute;left:44px;bottom:calc(56px + clamp(72px,10.5vw,176px)*1.75);z-index:2;font:400 18px/1.45 var(--sans);color:var(--g6);max-width:34ch}
 .hero .readouts{position:absolute;right:40px;top:36px;z-index:2;display:flex;flex-direction:column;align-items:flex-end;gap:10px}
 .hero .readouts .ro{font-size:30px}
 .hero .meta{position:absolute;right:40px;bottom:56px;z-index:2;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
@@ -63,17 +62,9 @@ section.s{padding:120px 0;border-bottom:1px solid var(--g2)}
 .px i{width:10px;height:10px;background:var(--g2)}
 
 /* Logo */
-.logo-main{display:grid;grid-template-columns:1.6fr 1fr;gap:16px}
 .lt{position:relative;min-height:300px;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .lt .lbl{position:absolute;left:18px;bottom:16px;opacity:.65}
-.wm{display:flex;align-items:center;gap:26px;font:700 112px/1 var(--display);letter-spacing:-.05em}
 .marks{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:16px}
-.mk{border:1px solid var(--g2);padding:28px;display:flex;flex-direction:column;gap:22px}
-.mk.pick{border-color:var(--uv)}
-.mk .row{display:flex;align-items:center;gap:22px}
-.mk h3{font:600 17px var(--sans);display:flex;align-items:center;gap:10px}
-.mk p{color:var(--g5);font-size:14px}
-.appicons{display:flex;gap:18px;margin-top:16px}
 .ai{width:96px;height:96px;border-radius:22px;display:flex;align-items:center;justify-content:center}
 
 /* Colour */
@@ -121,13 +112,9 @@ section.s{padding:120px 0;border-bottom:1px solid var(--g2)}
 .glyphs i.u{background:var(--uv);color:var(--uv-deep)}.glyphs i.w{background:var(--paper);color:var(--g6)}.glyphs i.s{background:var(--signal);color:var(--void)}.glyphs i.l{background:var(--lilac);color:var(--uv)}
 
 /* ── Product mock ── */
-.mock{--bg:#08080A;--side:#0C0C0E;--fg:#EDEDEA;--fg2:#B4B4B8;--dim:#82828A;--line:#1C1C1F;--sel:#18181B;--hover:#131315;--term:#060607;--tfg:#B4B4B8;--add:#15122B;--del:#2A130B;--kw:#A493FF;--str:#FFB089;
-  border:1px solid var(--line);background:var(--bg);color:var(--fg);font:400 13px/1.45 var(--sans);display:grid;grid-template-columns:244px 1fr 360px;grid-template-rows:40px 1fr 160px 28px;height:700px;overflow:hidden}
-.mock.light{--bg:#FFFFFF;--side:#F6F6F3;--fg:#0A0A0B;--fg2:#45454B;--dim:#68686F;--line:#E7E7E3;--sel:#ECECE8;--hover:#F0F0EC;--term:#FAFAF8;--tfg:#45454B;--add:#EEEBFF;--del:#FFEDE6;--kw:#4A2EE0;--str:#BE400C}
-.mock-notes{display:grid;grid-template-columns:repeat(4,1fr);gap:32px;margin-top:28px}
-.mock-notes b{display:block;font:600 15px var(--sans);margin-bottom:4px}
-.mock-notes p{color:var(--g5);font-size:14px}
-.mock-gap{height:28px}
+.mock{--bg:#08080A;--side:#0C0C0E;--fg:#EDEDEA;--fg2:#B4B4B8;--dim:#82828A;--line:#1C1C1F;--sel:#18181B;--hover:#131315;--add:#15122B;--del:#2A130B;
+  border:1px solid var(--line);background:var(--bg);color:var(--fg);font:400 13px/1.45 var(--sans);height:700px;overflow:hidden}
+.mock.light{--bg:#FFFFFF;--side:#F6F6F3;--fg:#0A0A0B;--fg2:#45454B;--dim:#68686F;--line:#E7E7E3;--sel:#ECECE8;--hover:#F0F0EC;--add:#EEEBFF;--del:#FFEDE6}
 
 /* Posters */
 .posters{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
@@ -152,18 +139,7 @@ section.s{padding:120px 0;border-bottom:1px solid var(--g2)}
 .hv-b .btn{font-size:14px;padding:11px 16px}
 
 /* Logo candidates */
-.cands{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:16px}
-.cand{border:1px solid var(--g2);padding:22px;display:flex;flex-direction:column;gap:16px}
-.cand.pick{border-color:var(--uv)}
-.cand .big{height:170px;display:flex;align-items:center;justify-content:center;background:var(--g1)}
-.cand .row{display:flex;align-items:center;gap:16px}
-.cand h3{font:600 17px var(--sans);display:flex;align-items:center;gap:10px}
-.cand p{color:var(--g5);font-size:14px}
 .ai.sm{width:56px;height:56px;border-radius:13px}
-.cand.strip{gap:4px;color:var(--g6)}
-.cand.strip .lbl{color:var(--g5);margin-bottom:10px}
-.cand.strip div{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:6px;font:500 13px var(--sans)}
-.cand.strip div:first-of-type{background:var(--g1);color:var(--paper)}
 
 /* Soft corners in the tools. The brand art stays pixel-sharp */
 .btn{border-radius:6px}
@@ -173,13 +149,9 @@ section.s{padding:120px 0;border-bottom:1px solid var(--g2)}
 
 /* Logo families and motion */
 .fam{color:var(--g5);margin:56px 0 0}
-.cand .mini{display:flex;align-items:center;gap:8px;font:700 22px/1 var(--display);letter-spacing:-.04em;color:var(--paper)}
-.motion-note{margin-top:16px;max-width:70ch;color:var(--g5)}
-.slide{animation:slide 2.4s steps(10,end) infinite}
-@keyframes slide{0%{transform:translateX(-30px)}70%,100%{transform:translateX(0)}}
 .slip{animation:slip 2.4s steps(1,end) infinite}
 @keyframes slip{0%,30%{transform:translateX(0)}31%,45%{transform:translateX(1px)}46%,60%{transform:translateX(2px)}61%,80%{transform:translateX(3px)}81%,100%{transform:translateX(0)}}
-@media (prefers-reduced-motion:reduce){.slide,.slip{animation:none}}
+@media (prefers-reduced-motion:reduce){.slip{animation:none}}
 
 /* Logo finalists */
 .fin-cmp{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--g2);border:1px solid var(--g2)}
@@ -219,9 +191,6 @@ section.s{padding:120px 0;border-bottom:1px solid var(--g2)}
 .hv-win .mock{border-radius:12px}
 .bz-void{padding:10px;background:var(--void);border-radius:22px}
 .bz-paper{padding:10px;background:var(--paper);border-radius:22px}
-.bz-uv{padding:10px;background:var(--uv);border-radius:22px}
-.bz-line .mock{border-color:var(--paper)}
-.co{position:absolute;z-index:3}
 /* Mosaic guidelines */
 .mz-anat{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .mz-anat>div{height:240px;border:1px solid var(--g2);overflow:hidden}
@@ -374,10 +343,6 @@ section.s{padding:120px 0;border-bottom:1px solid var(--g2)}
 .cv-mark{width:308px;height:252px;flex:none}
 .cv-word{font:700 clamp(120px,14vw,224px)/.8 var(--display);letter-spacing:-.055em;color:var(--paper);padding-bottom:.12em}
 .cv-sub{position:relative;z-index:2;font:400 20px var(--sans);color:var(--g5)}
-.cv-index{position:absolute;left:0;right:0;bottom:0;z-index:3;display:grid;grid-template-columns:repeat(12,1fr);gap:1px;background:var(--g2);border-top:1px solid var(--g2)}
-.cv-index a{background:var(--void);color:var(--paper);text-decoration:none;font:600 13px var(--sans);padding:16px 14px;display:flex;align-items:center;gap:8px}
-.cv-index a .ro{font-size:13px;color:var(--g4)}
-.cv-index a:hover{background:var(--uv);color:var(--white)}.cv-index a:hover .ro{color:var(--white)}
 /* Mosaic app icon */
 .ic-m{margin-top:56px}
 .ic-head{display:flex;align-items:baseline;gap:24px;margin-bottom:16px}.ic-head p{color:var(--g5);max-width:70ch}
@@ -402,12 +367,12 @@ footer{padding:60px 0 100px;color:var(--g4)}
 footer .wrap{display:flex;align-items:center;gap:16px}
 
 @media (max-width:1100px){
-  .s-head,.logo-main,.marks,.swatch-row,.faces,.kit,.posters,.voice,.grid4,.mock-notes{grid-template-columns:1fr}
-  .s-app{grid-template-columns:200px minmax(0,1fr)}.s-cc{display:none}.icons{grid-template-columns:repeat(4,1fr)}
+  .s-head,.marks,.swatch-row,.faces,.kit,.posters,.voice,.grid4{grid-template-columns:1fr}
+  .s-app{grid-template-columns:200px minmax(0,1fr)}.s-rail{display:none}.icons{grid-template-columns:repeat(4,1fr)}
 }
 /* ── Kit. Semantic tokens, one set per theme, every component reads only these ── */
-.kx-p,.tok{--bg:#08080A;--side:#0C0C0E;--raised:#161618;--fg:#EDEDEA;--fg2:#B4B4B8;--dim:#82828A;--sigfg:#FF5A1F;--line:#1C1C1F;--ctl:#2E2E33;--sel:#18181B;--hover:#131315;--add:#15122B;--del:#2A130B;--addfg:#A493FF;--delfg:#FF8A5C;--pri-bg:#F4F4F1;--pri-fg:#08080A;--shadow:0 16px 40px rgba(0,0,0,.55)}
-.kx-p.kx-lt,.tok.lt{--bg:#FFFFFF;--side:#F6F6F3;--raised:#FFFFFF;--fg:#0A0A0B;--fg2:#45454B;--dim:#68686F;--sigfg:#BE400C;--line:#E7E7E3;--ctl:#D6D6D1;--sel:#ECECE8;--hover:#F0F0EC;--add:#EEEBFF;--del:#FFEDE6;--addfg:#4A2EE0;--delfg:#BE400C;--pri-bg:#0A0A0B;--pri-fg:#F4F4F1;--shadow:0 16px 40px rgba(10,10,11,.12)}
+.kx-p{--bg:#08080A;--side:#0C0C0E;--raised:#161618;--fg:#EDEDEA;--fg2:#B4B4B8;--dim:#82828A;--sigfg:#FF5A1F;--line:#1C1C1F;--ctl:#2E2E33;--sel:#18181B;--hover:#131315;--add:#15122B;--del:#2A130B;--addfg:#A493FF;--delfg:#FF8A5C;--pri-bg:#F4F4F1;--pri-fg:#08080A;--shadow:0 16px 40px rgba(0,0,0,.55)}
+.kx-p.kx-lt{--bg:#FFFFFF;--side:#F6F6F3;--raised:#FFFFFF;--fg:#0A0A0B;--fg2:#45454B;--dim:#68686F;--sigfg:#BE400C;--line:#E7E7E3;--ctl:#D6D6D1;--sel:#ECECE8;--hover:#F0F0EC;--add:#EEEBFF;--del:#FFEDE6;--addfg:#4A2EE0;--delfg:#BE400C;--pri-bg:#0A0A0B;--pri-fg:#F4F4F1;--shadow:0 16px 40px rgba(10,10,11,.12)}
 .kx-b{margin-top:72px}.kx-b:first-of-type{margin-top:0}
 .kx-h{display:grid;grid-template-columns:240px 1fr;gap:48px;margin-bottom:24px}
 .kx-h .lbl{color:var(--g5);padding-top:6px}.kx-h h3{font:700 32px/1 var(--display);letter-spacing:-.035em}.kx-h p{margin-top:10px;color:var(--g5);max-width:62ch}
@@ -422,7 +387,7 @@ footer .wrap{display:flex;align-items:center;gap:16px}
 .kx-st{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11px;color:var(--dim)}
 /* atoms */
 .k-pix{width:8px;height:8px;border-radius:2px;background:var(--dim);flex:none;display:inline-block}
-.k-pix.uv{background:#6A4BFF}.k-pix.sig{background:#FF5A1F}.k-pix.lil{background:#C7B9FF}.k-pix.volt{background:#DCFF3D}.kx-lt .k-pix.volt,.tok.lt .k-pix.volt{box-shadow:inset 0 0 0 1.5px #6B7800}.k-pix.out{background:none;box-shadow:inset 0 0 0 1.5px var(--dim)}
+.k-pix.uv{background:#6A4BFF}.k-pix.sig{background:#FF5A1F}.k-pix.lil{background:#C7B9FF}.k-pix.volt{background:#DCFF3D}.kx-lt .k-pix.volt{box-shadow:inset 0 0 0 1.5px #6B7800}.k-pix.out{background:none;box-shadow:inset 0 0 0 1.5px var(--dim)}
 .k-pix.blink{animation:blink 1s steps(2,jump-none) infinite}
 .k-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:28px;padding:0 12px;border-radius:6px;font:600 13px var(--sans);border:1px solid transparent;color:var(--fg);white-space:nowrap;cursor:default}
 .k-btn .icon{width:14px;height:14px}
@@ -445,16 +410,8 @@ footer .wrap{display:flex;align-items:center;gap:16px}
 .k-in.fc{border-color:#6A4BFF;box-shadow:0 0 0 3px rgba(106,75,255,.22)}
 .k-in.er{border-color:#FF5A1F}
 .k-in .car{width:1px;height:15px;background:#6A4BFF;margin-left:-6px;animation:blink 1s steps(2,jump-none) infinite}
-.k-in .chev{margin-left:auto}
 .k-help{font-size:12px;color:var(--dim);margin-top:6px}.k-help.er{color:var(--sigfg)}
 .k-fl{display:flex;flex-direction:column;gap:6px;width:100%}.k-fl>b{font:600 12px var(--sans);color:var(--fg2)}
-.k-cb{width:16px;height:16px;border-radius:4px;border:1.5px solid var(--ctl);display:inline-grid;place-items:center;flex:none}
-.k-cb.on{background:#6A4BFF;border-color:#6A4BFF;color:#fff}.k-cb.on .icon{width:12px;height:12px;stroke-width:2.2}
-.k-rd{width:16px;height:16px;border-radius:4px;border:1.5px solid var(--ctl);display:inline-grid;place-items:center;flex:none}
-.k-rd.on{border-color:#6A4BFF}.k-rd.on::after{content:"";width:6px;height:6px;border-radius:1px;background:#6A4BFF}
-.k-tg{width:30px;height:18px;border-radius:5px;background:var(--ctl);position:relative;flex:none}
-.k-tg::after{content:"";position:absolute;top:3px;left:3px;width:12px;height:12px;border-radius:3px;background:var(--bg)}
-.k-tg.on{background:#6A4BFF}.k-tg.on::after{left:15px;background:#fff}
 .k-lab{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--fg)}
 .k-tag{display:inline-flex;align-items:center;gap:6px;height:20px;padding:0 7px;border-radius:4px;font:600 10px var(--sans);letter-spacing:.1em;text-transform:uppercase;background:var(--sel);color:var(--fg2)}
 .k-tag i{width:6px;height:6px;border-radius:1px;background:currentColor}
@@ -462,18 +419,8 @@ footer .wrap{display:flex;align-items:center;gap:16px}
 .k-cnt{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border-radius:4px;background:#FF5A1F;color:#08080A;font:400 12px var(--readout)}
 .k-cnt.mute{background:var(--sel);color:var(--fg2)}
 .k-ro{font:400 13px var(--readout);text-transform:uppercase;color:var(--dim)}.k-ro.add{color:var(--addfg)}.k-ro.big{font-size:32px;color:var(--fg)}
-.k-av{display:inline-grid;grid-template-columns:repeat(5,1fr);width:22px;height:22px;padding:3px;gap:0;border-radius:5px;background:var(--sel);flex:none}
-.k-av i{background:transparent}.k-av i.on{background:var(--c,#6A4BFF)}
-.k-av.lg{width:36px;height:36px;padding:5px;border-radius:8px}
-.k-spin{display:inline-grid;grid-template-columns:repeat(3,4px);gap:1px}
-.k-spin i{width:4px;height:4px;border-radius:1px;background:var(--line);animation:kspin .8s steps(1,end) infinite}
-.k-spin i.c{animation:none;background:none}
-@keyframes kspin{0%{background:#6A4BFF}25%,100%{background:var(--line)}}
-.k-prog{display:grid;grid-template-columns:repeat(24,1fr);gap:2px;width:100%;max-width:280px}
-.k-prog i{height:6px;border-radius:1px;background:var(--line)}.k-prog i.on{background:#6A4BFF}
 .k-tip{display:inline-flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px;background:var(--fg);color:var(--bg);font:500 12px var(--sans)}
 .k-tip .k-kbd{color:inherit;border-color:currentColor;opacity:.6}
-.k-div{height:1px;background:var(--line);width:100%}
 /* molecules */
 .k-side{background:var(--side);border-radius:10px;padding:6px;display:flex;flex-direction:column;gap:2px;width:100%;max-width:300px;border:1px solid var(--line)}
 .k-ws{display:flex;align-items:center;gap:9px;height:30px;padding:0 9px;border-radius:6px;font:500 13px var(--sans);color:var(--fg2)}
@@ -493,10 +440,6 @@ footer .wrap{display:flex;align-items:center;gap:16px}
 .k-menu a.k-hov{background:#6A4BFF;color:#fff}.k-menu a.k-hov .icon,.k-menu a.k-hov .k-kbd{color:#fff}
 .k-menu a.dng,.k-menu a.dng .icon{color:var(--sigfg)}
 .k-menu hr{border:0;height:1px;background:var(--line);margin:4px 2px}
-.k-ask{border:1px solid #FF5A1F;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:10px;background:var(--bg);width:100%}
-.k-ask-h{display:flex;align-items:center;gap:9px;font:600 13px var(--sans)}.k-ask-h .k-ro{margin-left:auto}
-.k-ask p{color:var(--fg2);font-size:13px;line-height:1.5}
-.k-acts{display:flex;gap:6px;flex-wrap:wrap}
 .k-toast{display:flex;align-items:center;gap:10px;padding:10px 10px 10px 12px;border-radius:10px;background:var(--raised);border:1px solid var(--line);box-shadow:var(--shadow);font:500 13px var(--sans);width:100%;max-width:360px}
 .k-toast .k-btn{margin-left:auto}
 .k-diff{width:100%;border:1px solid var(--line);border-radius:10px;overflow:hidden;font:400 12px/22px var(--code)}
@@ -507,8 +450,6 @@ footer .wrap{display:flex;align-items:center;gap:16px}
 .k-checks{width:100%;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .k-checks div{display:flex;align-items:center;gap:10px;height:32px;padding:0 12px;font:500 13px var(--sans);border-top:1px solid var(--line)}
 .k-checks div:first-child{border-top:0}.k-checks .k-ro{margin-left:auto}.k-checks .dim{color:var(--dim)}
-.k-log{display:flex;flex-direction:column;gap:5px;font:400 12px var(--code);color:var(--fg2);width:100%}
-.k-log div{display:flex;gap:8px;align-items:center}.k-log .k-pix{width:6px;height:6px}.k-log .sub{padding-left:14px;color:var(--dim)}
 /* organisms */
 .k-pal{width:100%;background:var(--raised);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
 .k-pal .k-in{border:0;border-bottom:1px solid var(--line);border-radius:0;height:44px;background:none;padding:0 14px;font-size:14px}
@@ -521,7 +462,6 @@ footer .wrap{display:flex;align-items:center;gap:16px}
 .k-dlg-h{display:flex;align-items:center;gap:10px;padding:16px 18px 6px}.k-dlg-h h4{font:600 16px var(--sans)}.k-dlg-h .k-btn{margin-left:auto}
 .k-dlg-p{padding:0 18px;color:var(--dim);font-size:13px}
 .k-dlg-b{display:flex;flex-direction:column;gap:14px;padding:16px 18px}
-.k-dlg-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .k-dlg-f{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--line);background:var(--side)}
 .k-dlg-f .k-lab{margin-right:auto;color:var(--dim);font-size:12px}
 .k-pr{width:100%;border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:12px;background:var(--bg)}
@@ -612,289 +552,69 @@ footer .wrap{display:flex;align-items:center;gap:16px}
 @media (max-width:900px){.launch{grid-template-columns:1fr}}
 .launch ol{list-style:none;display:flex;flex-direction:column;gap:12px;counter-reset:l}
 .launch li{display:grid;grid-template-columns:70px 1fr;gap:12px;color:var(--g5);font-size:14px}.launch li .ro{color:var(--paper);font-size:13px}
-/* ── Screens. One shell, built only from kit parts and tokens ── */
-.mock{display:block;--raised:#161618;--ctl:#2E2E33;--sigfg:#FF5A1F;--addfg:#A493FF;--delfg:#FF8A5C;--pri-bg:#F4F4F1;--pri-fg:#08080A;--shadow:0 16px 40px rgba(0,0,0,.55);--ok:#4EBA65;--clay:#D97757}
-.mock.light{--raised:#FFFFFF;--ctl:#D6D6D1;--sigfg:#BE400C;--addfg:#4A2EE0;--delfg:#BE400C;--pri-bg:#0A0A0B;--pri-fg:#F4F4F1;--shadow:0 16px 40px rgba(10,10,11,.12);--ok:#2E8B47;--clay:#C0613F}
-.mock.light .k-pix.volt{box-shadow:inset 0 0 0 1.5px #6B7800}
-.mock.tall{height:780px}
-.s-app{display:grid;grid-template-columns:248px minmax(0,1fr) var(--rw,440px);grid-template-rows:minmax(0,1fr) 26px;height:100%;font:400 13px/1.45 var(--sans);color:var(--fg);background:var(--bg)}
-.s-app.full{grid-template-columns:248px minmax(0,1fr)}
-.s-side{background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:1px;padding:0 8px 8px;min-height:0;overflow:hidden}
-.s-top{height:44px;display:flex;align-items:center;gap:7px;padding:0 6px;flex:none;color:var(--dim)}
-.s-top>i{width:11px;height:11px;border-radius:50%;background:var(--ctl)}
-.s-top .icon{margin-left:auto;width:15px;height:15px}
-.s-row{display:flex;align-items:center;gap:9px;height:28px;padding:0 8px;border-radius:6px;color:var(--fg2);font-weight:500;white-space:nowrap}
-.s-row .icon{width:15px;height:15px;color:var(--dim)}.s-row>.k-cnt,.s-row>.k-kbd,.s-row>.k-ro{margin-left:auto}
-.s-row.on{background:var(--sel);color:var(--fg)}
-.s-sec{display:flex;align-items:center;justify-content:space-between;padding:14px 8px 4px;font:600 10px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
-.s-sec .icon{width:13px;height:13px}
-.s-proj{display:flex;align-items:center;gap:9px;height:28px;padding:0 8px;font-weight:600;color:var(--fg);white-space:nowrap}
-.s-proj .k-av{width:16px;height:16px;padding:2px;border-radius:4px}.s-proj>.k-ro{margin-left:auto;font-size:12px}
-.s-ws{display:flex;align-items:center;gap:9px;height:28px;padding:0 8px 0 33px;border-radius:6px;color:var(--fg2);white-space:nowrap;font-weight:500}
-.s-ws b{font-weight:500;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.s-ws.on{background:var(--sel);color:var(--fg)}.s-ws.on b{font-weight:600}
-.s-ws .mt{margin-left:auto;display:flex;align-items:center;gap:7px;font:400 12px var(--readout);color:var(--dim)}
-.s-ws .mt .icon{width:12px;height:12px}.s-ws .mt .k-pix{width:6px;height:6px}
-.s-me{margin-top:auto;display:flex;align-items:center;gap:9px;padding:10px 8px 0;border-top:1px solid var(--line);color:var(--fg2);font-weight:500}
-.s-me .k-av{width:18px;height:18px;padding:2px;border-radius:5px}.s-me .icon{margin-left:auto;color:var(--dim);width:15px;height:15px}
-.s-main{display:flex;flex-direction:column;min-width:0;min-height:0}
-.s-hd{height:44px;display:flex;align-items:center;gap:10px;padding:0 10px 0 16px;border-bottom:1px solid var(--line);flex:none;white-space:nowrap;min-width:0}
-.s-hd h5{font:600 14px var(--sans)}.s-hd .crumb{color:var(--dim);font-weight:500}
-.s-git{display:flex;align-items:center;gap:6px;color:var(--dim);font:400 12px var(--code);min-width:0;overflow:hidden}
-.s-git .icon{width:13px;height:13px}.s-git{text-overflow:ellipsis}.s-git .k-ro{font-size:12px}
-.s-hd .r{margin-left:auto;display:flex;gap:6px;align-items:center}
-.s-tabs{height:38px;display:flex;align-items:center;gap:2px;padding:0 10px;border-bottom:1px solid var(--line);flex:none}
-.s-tabs .r{margin-left:auto;display:flex;gap:6px;align-items:center}
-.s-tabs .k-tab .k-pix{width:6px;height:6px}
-.s-tabs,.s-cc-h{overflow:hidden}.s-tabs .k-tab,.s-hd .k-btn{white-space:nowrap;flex:none}
-.s-body{flex:1;min-height:0;overflow:hidden;position:relative;display:flex;flex-direction:column}
-.s-drawer{height:150px;border-top:1px solid var(--line);display:flex;flex-direction:column;flex:none;background:var(--bg)}
-.s-drawer pre{padding:8px 14px;font:12px/1.65 var(--code);color:var(--fg2);overflow:hidden}
-.s-drawer pre .u{color:var(--addfg)}.s-drawer pre .d{color:var(--dim)}
-.s-dt{display:flex;gap:2px;padding:4px 8px;border-bottom:1px solid var(--line);align-items:center}
-.s-dt .r{margin-left:auto;display:flex;gap:6px;align-items:center}
-.s-cc{border-left:1px solid var(--line);background:var(--term);display:flex;flex-direction:column;min-width:0;min-height:0}
-.s-cc-h{height:44px;display:flex;align-items:center;gap:2px;padding:0 10px;border-bottom:1px solid var(--line);flex:none}
-.s-cc-h .r{margin-left:auto;display:flex;gap:10px;align-items:center;color:var(--dim)}
-.s-cc-h .k-tab .k-pix{width:6px;height:6px}
-.s-tui{flex:1;min-height:0;overflow:hidden;padding:14px 16px;font:12px/1.62 var(--code);color:var(--tfg);white-space:pre-wrap}
-.s-tui b{color:var(--fg);font-weight:500}.s-tui .g{color:var(--ok)}.s-tui .c{color:var(--clay)}.s-tui .d{color:var(--dim)}.s-tui .a{color:var(--addfg)}.s-tui .r{color:var(--delfg)}
-.s-tui .bx{display:block;border:1px solid var(--dim);border-radius:7px;padding:6px 10px;margin:8px 0 2px;white-space:pre-wrap}
-.s-tui .bx.ask{border-color:var(--clay)}
-.s-tui .sel{color:var(--clay)}
-.s-bar{grid-column:1/-1;display:flex;align-items:center;gap:16px;padding:0 12px;border-top:1px solid var(--line);background:var(--side);font-size:11.5px;color:var(--dim);white-space:nowrap;overflow:hidden}
-.s-bar span{display:flex;align-items:center;gap:6px}.s-bar .r{margin-left:auto;display:flex;gap:16px}
-.s-bar .k-pix{width:6px;height:6px}.s-bar .icon{width:12px;height:12px}
-/* changes */
-.s-tool{display:flex;align-items:center;gap:8px;padding:8px 14px;border-bottom:1px solid var(--line);flex:none;white-space:nowrap}
-.s-tool .r{margin-left:auto;display:flex;gap:6px;align-items:center}
-.s-file{display:flex;align-items:center;gap:8px;height:34px;padding:0 14px;border-bottom:1px solid var(--line);font:500 12px var(--code);color:var(--fg2);background:var(--side);flex:none}
-.s-file .icon{width:12px;height:12px;color:var(--dim)}.s-file .r{margin-left:auto;display:flex;gap:10px;align-items:center;font-family:var(--sans)}
-.s-file.cl{background:var(--bg)}
-.s-diff{font:12px/22px var(--code);color:var(--fg2);flex:none}
-.s-diff div{display:grid;grid-template-columns:40px 14px 1fr;white-space:pre;overflow:hidden}
-.s-diff div>span:first-child{color:var(--dim);text-align:right;padding-right:10px}
-.s-diff .a{background:var(--add)}.s-diff .a span:nth-child(2){color:var(--addfg)}.s-diff .d{background:var(--del)}.s-diff .d span:nth-child(2){color:var(--delfg)}
-.s-diff .kw{color:var(--kw)}.s-diff .str{color:var(--str)}.s-diff .cm{color:var(--dim)}
-.s-cmt{margin:6px 14px 10px 54px;border:1px solid #6A4BFF;border-radius:8px;background:var(--raised);padding:10px 10px 8px;display:flex;flex-direction:column;gap:8px;box-shadow:0 0 0 3px rgba(106,75,255,.16)}
-.s-cmt p{color:var(--fg);font-size:13px}.s-cmt .f{display:flex;gap:6px;align-items:center}.s-cmt .f .k-help{margin:0 auto 0 0}
-/* pull request */
-.s-pr{padding:18px 20px;display:flex;flex-direction:column;gap:14px;overflow:hidden}
-.s-pr h3{font:600 18px/1.3 var(--sans);color:var(--fg);display:flex;gap:10px;align-items:baseline}.s-pr h3 .k-ro{font-size:14px}
-.s-pr .meta{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:12.5px;flex-wrap:wrap}
-.s-pr .meta .icon{width:13px;height:13px}
-.s-warn{display:flex;align-items:center;gap:10px;padding:8px 10px 8px 12px;border:1px solid var(--ctl);border-radius:8px;font-size:13px;background:var(--side)}
-.s-warn .k-btn{margin-left:auto}
-.s-h6{font:600 11px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--dim);display:flex;align-items:center;gap:8px}.s-h6 .k-ro{margin-left:auto;font-size:12px}
-.s-rev{border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.s-rev .h{display:flex;align-items:center;gap:8px;padding:9px 12px;background:var(--side);border-bottom:1px solid var(--line);font-size:12.5px;color:var(--fg2)}.s-rev .h b{color:var(--fg)}.s-rev .h .k-ro{margin-left:auto;font-size:12px}
-.s-rev .q{font:12px/22px var(--code);color:var(--fg2);padding:4px 12px;background:var(--add);border-bottom:1px solid var(--line)}
-.s-rev p{padding:10px 12px 0;font-size:13px;color:var(--fg)}
-.s-rev .f{display:flex;gap:6px;padding:10px 12px 12px}
-.s-merge{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--line);border-radius:10px}
-.s-merge .k-lab{font-size:12.5px;color:var(--fg2)}.s-merge .k-btn.uv{margin-left:auto}
-/* browser */
-.s-url{display:flex;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid var(--line);flex:none;color:var(--dim)}
-.s-url .icon{width:14px;height:14px}
-.s-url .k-in{height:28px;background:var(--side);font:400 12px var(--code);color:var(--fg2)}
-.s-page{flex:1;min-height:0;background:#FFFFFF;position:relative;display:grid;place-items:center;color:#0A0A0B}
-.s-page.dk{background:#0F1115;color:#E9E9EC}
-.s-site{width:300px;display:flex;flex-direction:column;gap:12px}
-.s-site h4{font:700 22px var(--sans);letter-spacing:-.02em}.s-site p{color:#6B6F76;font-size:13px}
-.s-site .f{height:36px;border:1px solid #DADCE0;border-radius:8px;display:flex;align-items:center;padding:0 12px;color:#8A8F98;font-size:13px}
-.s-site .b{height:36px;border-radius:8px;background:#1F6FEB;color:#fff;display:grid;place-items:center;font:600 13px var(--sans);position:relative}
-.s-pick{position:absolute;inset:-4px;border:2px solid #6A4BFF;border-radius:10px}
-.s-pick span{position:absolute;left:-2px;top:-24px;background:#6A4BFF;color:#fff;font:500 11px var(--code);padding:2px 6px;border-radius:4px;white-space:nowrap}
-.s-pop{position:absolute;left:0;top:48px;width:216px;background:#FFFFFF;border:1px solid #E7E7E3;border-radius:10px;box-shadow:0 16px 40px rgba(10,10,11,.14);padding:10px;display:flex;flex-direction:column;gap:8px;color:#0A0A0B;font-size:12.5px;text-align:left}
-/* inbox */
-.s-ib{flex:1;overflow:hidden;padding:4px 10px 10px}
-.s-ibg{display:flex;align-items:center;gap:8px;padding:14px 6px 6px;font:600 10px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
-.s-ibr{display:grid;grid-template-columns:14px 1fr auto;gap:2px 10px;padding:9px 10px;border-radius:8px;align-items:center}
-.s-ibr.on{background:var(--sel)}
-.s-ibr .k-pix{grid-row:1/3}
-.s-ibr .t{display:flex;align-items:center;gap:8px;font-weight:600;color:var(--fg);white-space:nowrap;min-width:0}.s-ibr .t span{font-weight:500;color:var(--dim)}
-.s-ibr .m{grid-column:2;color:var(--fg2);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.s-ibr .m code{font:12px var(--code);color:var(--fg)}
-.s-ibr .x{grid-column:3;grid-row:1/3;display:flex;gap:6px;align-items:center}
-/* onboarding and empty */
-.s-onb{position:relative;height:100%;overflow:hidden;background:var(--bg)}
-.s-onb canvas{position:absolute;inset:0;width:100%;height:100%}
-.s-card{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:500px;background:var(--bg);display:flex;flex-direction:column;gap:18px;padding:34px 34px 30px;border-radius:12px;border:1px solid var(--line)}
-.s-card h2{font:700 40px/.95 var(--display);letter-spacing:-.045em}
-.s-card>p{color:var(--fg2);font-size:14px;margin-top:-8px}
-.s-chk{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.s-chk div{display:flex;align-items:center;gap:12px;padding:0 12px;height:48px;border-top:1px solid var(--line)}
-.s-chk div:first-child{border-top:0}.s-chk b{font-weight:600}.s-chk span{color:var(--dim);font-size:12.5px}.s-chk .k-btn,.s-chk .k-ro{margin-left:auto}
-.s-card .f{display:flex;align-items:center;gap:10px}.s-card .f .k-ro{margin-right:auto}
-/* dialogs */
-.tok{color:var(--fg);font:400 13px/1.45 var(--sans)}
-.k-tag.code{text-transform:none;letter-spacing:0;font:500 12px var(--code)}
-.s-dlgs{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
-.s-dlgs>div{display:flex;flex-direction:column;gap:10px}.s-dlgs>div>.lbl{color:var(--g5)}
-.s-scrim{position:relative;height:560px;border-radius:12px;overflow:hidden;display:grid;place-items:center;padding:24px}
-.s-scrim .mock{position:absolute;inset:0;height:100%;filter:saturate(.6)}
-.s-scrim::before{content:"";position:absolute;inset:0;background:rgba(8,8,10,.55);z-index:1}
-.s-scrim.lt::before{background:rgba(244,244,241,.6)}
-.s-scrim .k-dlg{position:relative;z-index:2;max-width:480px}
-.s-list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px;overflow:hidden}
-.s-list div{display:flex;align-items:center;gap:10px;height:38px;padding:0 10px;border-top:1px solid var(--line);font-weight:500;white-space:nowrap}
-.s-list div:first-child{border-top:0}.s-list div.on{background:var(--sel)}.s-list .k-ro,.s-list .k-kbd{margin-left:auto}
-.s-list .k-av{width:18px;height:18px;padding:2px;border-radius:4px}
-.s-list span.d{color:var(--dim);font-weight:400;overflow:hidden;text-overflow:ellipsis}
-.s-ta{border:1px solid var(--ctl);border-radius:8px;background:var(--side);padding:8px 10px;font-size:13px;color:var(--fg);line-height:1.5;min-height:66px}
-.s-loss{display:flex;flex-direction:column;gap:2px}
-.s-loss div{display:flex;align-items:center;gap:10px;height:32px;font-size:13px}.s-loss .k-ro{margin-left:auto}
-/* settings */
-.s-set{display:grid;grid-template-columns:248px 1fr;height:100%;font:400 13px/1.45 var(--sans);color:var(--fg);background:var(--bg)}
-.s-setc{padding:28px 36px;display:flex;flex-direction:column;gap:18px;overflow:hidden}
-.s-setc h3{font:600 20px var(--sans)}.s-setc>p{color:var(--dim);margin-top:-12px}
-.s-fld{display:grid;grid-template-columns:180px 1fr;gap:16px;padding:14px 0;border-top:1px solid var(--line)}
-.s-fld>div:first-child b{display:block;font-weight:600}.s-fld>div:first-child span{color:var(--dim);font-size:12.5px}
-.s-fld .k-in{font-family:var(--code);font-size:12.5px}
-.s-chips{display:flex;gap:6px;flex-wrap:wrap}
-.s-note{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--side);font-size:12.5px;color:var(--fg2)}
-.s-note .k-lab{margin-left:auto;white-space:nowrap}
+/* ── Screens. One frame, the sidebar, the raised centre and the rail, built only from kit parts and tokens ── */
+.mock{display:block;--win:#0C0C0E;--raised:#161618;--ctl:#2E2E33;--sigfg:#FF5A1F;--addfg:#A493FF;--delfg:#FF8A5C;--ok:#DCFF3D;--pri-bg:#F4F4F1;--pri-fg:#08080A}
+.mock.light{--win:#F1F1EE;--raised:#FFFFFF;--ctl:#D6D6D1;--sigfg:#BE400C;--addfg:#4A2EE0;--delfg:#BE400C;--ok:#6B7800;--pri-bg:#0A0A0B;--pri-fg:#F4F4F1}
+.mock.light .k-pix.volt{box-shadow:inset 0 0 0 1.5px #6B7800}.mock.light .k-pix.lil{box-shadow:inset 0 0 0 1.5px #8066D6}.mock.light .k-pix.sig{box-shadow:inset 0 0 0 1.5px #BE400C}
+.s-app{display:grid;grid-template-columns:248px minmax(0,1fr) 348px;height:100%;font:400 13px/1.45 var(--sans);color:var(--fg);background:var(--win);white-space:nowrap}
+.s-app .icon{width:14px;height:14px;flex:none;color:var(--dim)}
+.s-px{width:6px!important;height:6px!important}
+.s-side{display:flex;flex-direction:column;gap:1px;padding:0 8px 8px;min-height:0;overflow:hidden}
+.s-top{height:44px;display:flex;align-items:center;gap:7px;padding:0 6px;flex:none}
+.s-top>i{width:11px;height:11px;border-radius:50%;background:var(--ctl)}.s-top .icon{margin-left:auto}
+.s-lock{display:flex;align-items:center;gap:8px;padding:0 8px 12px;font:700 17px/1 var(--display);letter-spacing:-.04em}
+.s-new{justify-content:flex-start;padding:0 9px}.s-new .icon{color:inherit}.s-app .s-new .k-kbd{margin-left:auto}
+.s-row{display:flex;align-items:center;gap:8px;height:28px;padding:0 8px;font-size:12.5px;color:var(--fg2)}.s-row .k-kbd{margin-left:auto}
+.s-new+.s-row{margin-top:6px}
+.s-sec{display:flex;align-items:center;justify-content:space-between;height:28px;margin-top:10px;padding:0 8px;font-weight:600;font-size:12px;color:var(--dim)}
+.s-sec .k-ro.sig{color:var(--sigfg)}
+.s-need{display:grid;grid-template-columns:8px minmax(0,1fr);gap:0 10px;align-items:baseline;padding:6px 8px;border-radius:6px}
+.s-need b{font-weight:500}.s-need span{font-weight:400;color:var(--dim)}.s-need p{grid-column:2;font-size:12px;color:var(--dim);overflow:hidden;text-overflow:ellipsis}
+.s-repo,.s-ws{display:flex;align-items:center;height:28px;padding:0 8px;border-radius:6px}
+.s-repo{gap:12px;font-weight:600}
+.s-ws{gap:9px;padding-left:27px;color:var(--fg2)}.s-ws.on{background:var(--sel);color:var(--fg);font-weight:600}
+.s-ws .k-ro{margin-left:auto;display:flex;align-items:center;gap:5px;font-size:11px;font-weight:400}
+.s-foot{margin-top:auto;display:flex;align-items:center;gap:8px;padding:8px 8px 0;border-top:1px solid var(--line);font-size:12.5px;color:var(--fg2)}.s-foot .k-kbd{margin-left:auto}
+.s-main{display:flex;flex-direction:column;min-width:0;min-height:0;margin:8px 0;border:1px solid var(--line);border-radius:12px;background:var(--bg);overflow:hidden}
+.s-hd{display:flex;align-items:center;gap:10px;height:48px;padding:0 10px 0 16px;border-bottom:1px solid var(--line);flex:none;font-size:14px;color:var(--dim)}
+.s-hd{container-type:inline-size}.s-hd .wide{display:none}@container (min-width:672px){.s-hd .k-ro .wide{display:inline}}@container (min-width:736px){.s-hd>.wide{display:inline-flex}}
+.s-hd b{font-weight:600;color:var(--fg)}.s-hd .k-btn{margin-left:auto}
+.s-chip{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 7px;border:1px solid var(--ctl);border-radius:5px;font-size:11.5px;color:var(--fg2)}
+.s-chip .k-ro{font-size:11.5px;color:inherit}
+.s-chip.volt{border-color:color-mix(in srgb,var(--ok) 45%,transparent);color:var(--fg)}.s-chip.uv{border-color:color-mix(in srgb,#6A4BFF 45%,transparent)}.s-chip.lil{border-color:color-mix(in srgb,#C7B9FF 45%,transparent);color:var(--fg)}.s-chip.sig{border-color:color-mix(in srgb,#FF5A1F 45%,transparent);color:var(--sigfg)}
+.s-tabs{display:flex;align-items:center;gap:2px;height:36px;padding:0 8px;border-bottom:1px solid var(--line);flex:none}
+.s-tabs>span{display:inline-flex;align-items:center;gap:8px;height:28px;padding:0 8px;border-radius:6px;font-weight:500;color:var(--fg2)}
+.s-tabs>span.on{background:var(--sel);color:var(--fg);font-weight:600}.s-tabs .x{width:12px;height:12px}
+.s-tui{flex:1;min-height:0;overflow:hidden;padding:14px 16px;font:12px/1.62 var(--code);color:var(--fg2);white-space:pre-wrap}
+.s-tui b{color:var(--fg);font-weight:500}.s-tui .d{color:var(--dim)}.s-tui .a{color:var(--addfg)}.s-tui .r{color:var(--delfg)}
+.s-tui .bx{display:block;border:1px solid var(--ctl);border-radius:7px;padding:6px 10px;margin-top:10px}
+.s-rail{min-width:0;min-height:0;overflow:hidden;font-size:12.5px}
+.s-rt{display:flex;align-items:center;justify-content:space-between;height:44px;padding:0 12px 0 16px;font-size:13px;font-weight:600}
+.s-ph{display:flex;align-items:center;gap:8px;height:36px;padding:0 12px;border-top:1px solid var(--line);font-weight:600}
+.s-ph .k-ro{font-size:11px;font-weight:400}.s-ph .r{margin-left:auto;display:flex;align-items:center;gap:7px;font-size:12px;font-weight:400;color:var(--dim)}
+.s-pb{padding:4px 12px 12px}
+.s-cnt .k-ro{font-size:12px}.s-cnt{display:inline-flex;gap:6px;margin-left:auto}.s-hd .s-cnt{margin:0}.s-cnt .del{color:var(--delfg)}
+.s-ok{display:grid;grid-template-columns:8px minmax(0,1fr);gap:2px 12px;align-items:center;padding:12px 14px;margin-bottom:8px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.s-ok b{font-size:15px;font-weight:600}.s-ok p{grid-column:2;font:400 12px var(--code);color:var(--dim)}
+.s-rr{display:flex;align-items:center;gap:10px;height:32px;padding:0 2px;color:var(--fg2);font-size:13px}.s-rr .icon{color:var(--ok)}.s-rr .k-ro{margin-left:auto;font-size:12px}
+.s-pb .k-btn{display:flex;margin-top:6px}
+.s-vs{display:grid;grid-template-columns:1fr 1fr;height:28px;padding:1px;border:1px solid transparent;border-radius:6px;background:var(--hover);font-weight:600;font-size:12px;color:var(--dim);text-align:center;line-height:24px}
+.s-vs .on{background:var(--bg);border:1px solid var(--ctl);border-radius:5px;color:var(--fg);line-height:22px}
+.s-dir{margin-top:8px;font:400 11.5px var(--code);color:var(--dim)}
+.s-fr{display:flex;align-items:center;gap:9px;height:28px;font:400 12px var(--code);color:var(--fg)}.s-fr i{font-style:normal;color:var(--dim);width:8px}.s-fr i.add{color:var(--addfg)}
+.s-page{display:flex;flex-direction:column;gap:4px;width:100%;max-width:760px;margin:0 auto;padding:32px}
+.s-page h5{font:700 22px/28px var(--display);letter-spacing:-.02em}.s-page>p{color:var(--fg2);margin-bottom:8px}
+.s-gh{display:flex;align-items:center;gap:8px;padding:10px 8px 4px;font-weight:600;font-size:12px;color:var(--dim)}.s-gh .k-ro{font-size:12px}
+.s-ar{display:grid;grid-template-columns:8px minmax(0,1fr) minmax(0,.8fr) 72px 64px;gap:12px;align-items:center;height:48px;padding:0 12px;color:var(--fg2)}
+.s-ar b{display:block;font-weight:600;color:var(--fg)}.s-ar small{font-size:12px;color:var(--dim)}.s-ar>.k-ro{font-size:12px;text-align:right}
+.s-ar>span,.s-ar small,.s-need{overflow:hidden;text-overflow:ellipsis}
+.s-back{justify-content:flex-end;border-bottom:0;font-size:13px}.s-back b{color:var(--fg2)}
 /* anatomy */
 .s-anat{display:grid;grid-template-columns:248fr 592fr 440fr;gap:1px;background:var(--g2);border:1px solid var(--g2)}
 .s-anat>div{background:var(--void);padding:24px;display:flex;flex-direction:column;gap:10px;min-height:220px}
 .s-anat .ro{font-size:13px;color:var(--uv)}.s-anat h4{font:700 26px/1 var(--display);letter-spacing:-.035em}.s-anat p{color:var(--g5);font-size:14px}
 .s-anat ul{list-style:none;display:flex;flex-direction:column;gap:6px;margin-top:auto;font-size:13px;color:var(--g6)}
 .s-anat li{display:flex;gap:8px;align-items:center}.s-anat li i{width:6px;height:6px;background:var(--g4);flex:none}
-.s-cap{display:grid;grid-template-columns:240px 1fr;gap:48px;margin:56px 0 18px}
-.s-cap .lbl{color:var(--g5);padding-top:4px}.s-cap h3{font:700 28px/1 var(--display);letter-spacing:-.035em}.s-cap p{margin-top:8px;color:var(--g5);max-width:70ch}
-/* screens, second round */
-.s-band{display:flex;align-items:center;gap:10px;padding:0 14px;height:40px;border-bottom:1px solid var(--line);font-size:13px;color:var(--fg2);flex:none;white-space:nowrap}
-.s-band b{font-weight:600;color:var(--fg)}.s-band .r{margin-left:auto;display:flex;align-items:center;gap:10px}.s-band .k-prog{width:140px}
-.s-band.sig{background:linear-gradient(var(--del),var(--del))}
-.s-band .k-prog i.on,.s-steps .k-prog i.on{background:#6A4BFF}
-.s-cf{margin:12px 14px;border:1px solid var(--ctl);border-radius:10px;overflow:hidden;flex:none}
-.s-cf-h{display:flex;align-items:center;gap:10px;height:36px;padding:0 12px;background:var(--side);border-bottom:1px solid var(--line);font:500 12px var(--code)}
-.s-cf-h b{font-weight:500;color:var(--fg)}.s-cf-h .r{margin-left:auto}
-.s-cf-side{position:relative;border-top:1px solid var(--line)}
-.s-cf-side.y{background:var(--add)}.s-cf-side.m{background:rgba(199,185,255,.08)}
-.mock.light .s-cf-side.m{background:#F4F1FF}
-.s-cf-side::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:#6A4BFF}
-.s-cf-side.m::before{background:#C7B9FF}
-.s-cf-l{display:block;padding:6px 12px 0 54px;font:600 10px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
-.s-cf-f{display:flex;align-items:center;gap:6px;padding:10px 12px;border-top:1px solid var(--line);background:var(--raised);flex-wrap:wrap}
-.s-cf-f .k-help{margin:0 0 0 6px}
-.s-tui .cur{background:var(--fg);color:var(--term)}
-.s-ck-open{background:var(--side)}.s-ck-open b{font-weight:600}
-.k-checks .s-ck-log{display:block;height:auto;padding:0;background:var(--term)}
-.s-ck-log pre{padding:10px 14px;font:12px/1.65 var(--code);color:var(--fg2);white-space:pre-wrap}
-.s-ck-log pre .e{color:var(--sigfg)}.s-ck-log pre .d{color:var(--dim)}
-.s-ck-log .f{display:flex;align-items:center;gap:6px;padding:8px 12px;border-top:1px solid var(--line);height:auto;background:var(--bg)}
-.s-ck-log .f .k-help{margin:0 0 0 6px}
-.s-empty{display:flex;align-items:center;gap:10px;padding:14px 12px;border:1px dashed var(--ctl);border-radius:10px;color:var(--dim);font-size:13px}.s-empty .k-btn{margin-left:auto}
-/* board */
-.s-board{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:14px;overflow:hidden}
-.s-col{display:flex;flex-direction:column;gap:8px;min-width:0}
-.s-col.dim .s-bc{opacity:.6}
-.s-colh{display:flex;align-items:center;gap:8px;height:24px;padding:0 4px;font:600 10px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
-.s-colh .k-ro{margin-left:auto;font-size:12px}
-.s-bc{border:1px solid var(--line);border-radius:10px;background:var(--side);padding:10px 12px;display:flex;flex-direction:column;gap:8px}
-.s-bc.on{border-color:#6A4BFF;box-shadow:0 0 0 3px rgba(106,75,255,.16)}
-.s-bc .t{display:flex;align-items:center;gap:8px;min-width:0}.s-bc .t b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.s-bc .t .k-av{margin-left:auto}
-.s-bc .l{font-size:12.5px;color:var(--fg2);line-height:1.4;min-height:35px}.s-bc .l code{font:12px var(--code);color:var(--fg)}
-.s-bc .m{display:flex;align-items:center;gap:10px;color:var(--dim);font:400 12px var(--readout)}
-.s-bc .m span{display:flex;align-items:center;gap:5px}.s-bc .m .icon{width:12px;height:12px}.s-bc .m .k-ro:last-child{margin-left:auto}
-.s-cks{gap:3px!important}.s-cks .k-pix{width:6px;height:6px}
-.s-act{display:grid;grid-template-columns:repeat(24,1fr);gap:2px}
-.s-act i{height:6px;border-radius:1px;background:var(--line)}
-.s-act i.u{background:#6A4BFF}.s-act i.s{background:#FF5A1F}.s-act i.v{background:#DCFF3D}
-.mock.light .s-act i.v{background:#B9D400}
-.s-legend{display:flex;gap:18px;align-items:center;padding:10px 16px;border-top:1px solid var(--line);font-size:12px;color:var(--dim);flex:none}
-.s-legend>span{display:flex;align-items:center;gap:7px}.s-legend .s-act{grid-template-columns:10px;width:10px}.s-legend .k-ro{margin-left:auto}
-/* files */
-.s-fx{flex-direction:row}
-.s-tree{width:196px;flex:none;border-right:1px solid var(--line);padding:10px 8px;display:flex;flex-direction:column;gap:1px;background:var(--side);overflow:hidden}
-.s-tree .k-in{margin-bottom:8px;background:var(--bg)}
-.s-tr{display:flex;align-items:center;gap:6px;height:26px;padding:0 8px;border-radius:6px;font:400 12.5px var(--code);color:var(--fg2);white-space:nowrap}
-.s-tr b{font-weight:500;color:var(--fg)}.s-tr .icon{width:12px;height:12px;color:var(--dim)}
-.s-tr.i1{padding-left:22px}.s-tr.i2{padding-left:36px}.s-tr.on{background:var(--sel);color:var(--fg)}
-.s-tr .st{margin-left:auto;font:400 12px var(--readout)}.s-tr .st.m{color:var(--addfg)}.s-tr .st.a{color:var(--ok)}
-.s-view{flex:1;min-width:0;display:flex;flex-direction:column}
-.s-view .s-file{background:var(--bg)}.s-view .s-file .r{gap:12px}
-.s-code{font:12px/22px var(--code);color:var(--fg2);padding:6px 0}
-.s-code div{display:grid;grid-template-columns:3px 104px 38px minmax(0,1fr);white-space:pre;align-items:center}
-.s-code div i{height:100%}.s-code div.c i{background:#6A4BFF}.s-code div.c{background:var(--add)}
-.s-code div>span:nth-child(2){color:var(--dim);text-align:right;padding-right:14px}
-.s-code div>*{grid-row:1}.s-code div>i{grid-column:1}.s-code div>span:nth-child(2){grid-column:3}.s-code div>span:nth-child(3){grid-column:4;overflow:hidden;text-overflow:ellipsis}.s-code div>em{grid-column:2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-right:1px solid var(--line)}.s-code div>em:empty{}
-.s-code em{font-style:normal;font:400 11.5px var(--sans);color:var(--dim);padding:0 10px;height:100%;display:flex;align-items:center}.s-code div:not(:has(em))::after{content:'';grid-column:2;grid-row:1;height:100%;border-right:1px solid var(--line)}
-.s-code .kw{color:var(--kw)}.s-code .str{color:var(--str)}.s-code .cm{color:var(--dim)}
-/* commits */
-.s-cm-g{display:flex;align-items:center;gap:8px;padding:12px 16px 6px;font:600 10px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
-.s-cm-g .k-ro{margin-left:auto;font-size:12px}
-.s-cm{display:grid;grid-template-columns:16px 1fr auto 44px 36px;gap:12px;align-items:center;padding:8px 16px;border-bottom:1px solid var(--line)}
-.s-cm.on{background:var(--sel)}.s-cm .icon{width:14px;height:14px;color:var(--dim)}
-.s-cm b{display:block;font-weight:500;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.s-cm div span{font-size:12px;color:var(--dim)}
-.s-cm .k-ro{font-size:12px;text-align:right}.s-cm .k-ro.h{text-transform:none}
-.s-cm-n{margin:14px 16px;font-size:12.5px;color:var(--dim);max-width:60ch}
-.s-sesm{position:absolute;top:40px;left:198px;z-index:5;width:250px}
-.s-cc{position:relative}
-.s-mh{display:block;padding:6px 8px 2px;font:600 10px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
-.k-menu a.dim{color:var(--fg2)}.k-menu a .k-ro{margin-left:auto;font-size:12px}.k-menu a .k-pix{width:6px;height:6px;margin:0 4px}
-/* creating */
-.s-mk{flex:1;padding:44px 48px;display:flex;flex-direction:column;gap:14px;min-height:0}
-.s-mk .lbl{color:var(--dim);font-size:10px}.s-mk h3{font:700 30px/1 var(--display);letter-spacing:-.04em;color:var(--fg)}
-.s-steps{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:6px;max-width:640px}
-.s-steps div{display:flex;align-items:center;gap:10px;height:42px;padding:0 14px;border-top:1px solid var(--line);color:var(--dim);white-space:nowrap}
-.s-steps div:first-child{border-top:0}.s-steps b{font-weight:500;color:var(--fg2)}
-.s-steps .ok .icon{width:14px;height:14px;color:var(--ok)}.s-steps .ok b{color:var(--fg)}
-.s-steps .go{background:var(--side)}.s-steps .go b{color:var(--fg);font-weight:600}
-.s-steps .d{font:400 12px var(--code);overflow:hidden;text-overflow:ellipsis}
-.s-steps .k-ro{margin-left:auto;font-size:12px}.s-steps .k-prog{width:140px;margin-left:auto}.s-steps .k-prog+.k-ro{margin-left:0}
-.s-steps .k-pix{width:6px;height:6px;margin:0 4px}
-.s-wait{flex:1;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:28px 30px;color:var(--fg2);font-size:13px}
-.s-wait>b{font:600 15px var(--sans);color:var(--fg)}.s-wait p{max-width:40ch}
-.s-wait .f{display:flex;gap:6px;flex-wrap:wrap}.s-wait .s-ta{font-family:var(--code);font-size:12px}
-.k-spin-w .k-spin{transform:scale(1.6);transform-origin:left center}
-/* notifications, a whole desktop */
-.s-desk{position:relative;height:100%;overflow:hidden;background:#3A3A40;font:400 13px/1.4 var(--sans);color:#EDEDEA;border-radius:12px}
-.s-desk::before{content:"";position:absolute;inset:0;background:radial-gradient(120% 90% at 20% 110%,#5B5B66 0,#2A2A30 60%,#1A1A1E 100%)}
-.s-mbar{position:relative;z-index:2;height:26px;display:flex;align-items:center;gap:18px;padding:0 14px;background:rgba(20,20,24,.55);backdrop-filter:blur(20px);font-size:12.5px;font-weight:500}
-.s-mbar b{width:12px;height:12px;border-radius:3px;background:#EDEDEA}.s-mbar>span:nth-child(2){font-weight:700}
-.s-mbar .r{margin-left:auto;display:flex;gap:16px;align-items:center}
-.s-mx{display:flex;align-items:center;gap:5px;padding:2px 7px;border-radius:5px;font:400 12px var(--readout);color:#EDEDEA}.s-mx.on{background:rgba(255,255,255,.18)}
-.s-mx svg{color:#EDEDEA}.s-mx i{width:6px;height:6px;background:#FF5A1F;border-radius:1px}
-.s-mpop{--bg:#1A1A1D;--fg:#EDEDEA;--fg2:#B4B4B8;--dim:#82828A;--line:#2A2A2E;position:absolute;z-index:3;top:32px;right:92px;width:300px;background:rgba(26,26,29,.92);backdrop-filter:blur(24px);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:6px;box-shadow:0 18px 50px rgba(0,0,0,.5)}
-.s-mpop .h{display:flex;align-items:center;gap:8px;padding:8px 8px 10px;border-bottom:1px solid var(--line);margin-bottom:4px}.s-mpop .h b{font-weight:600}.s-mpop .h .k-ro{margin-left:auto;font-size:11.5px}
-.s-mrow{display:grid;grid-template-columns:10px auto 1fr auto;gap:8px;align-items:center;height:30px;padding:0 8px;border-radius:6px;white-space:nowrap}
-.s-mrow:first-of-type{background:#6A4BFF;color:#fff}.s-mrow:first-of-type span{color:#fff!important}
-.s-mrow b{font-weight:600}.s-mrow span{color:var(--dim);overflow:hidden;text-overflow:ellipsis}.s-mrow .k-ro{font-size:12px}.s-mrow .k-pix{width:6px;height:6px}
-.s-mf{display:flex;justify-content:space-between;align-items:center;padding:8px 8px 4px;margin-top:4px;border-top:1px solid var(--line);color:var(--fg2)}
-.s-nots{position:absolute;z-index:2;top:40px;right:14px;width:340px;display:flex;flex-direction:column;gap:8px;transform:translateY(250px)}
-.s-not{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:start;padding:11px 12px;border-radius:16px;background:rgba(40,40,46,.82);backdrop-filter:blur(24px);border:1px solid rgba(255,255,255,.08);box-shadow:0 10px 30px rgba(0,0,0,.35)}
-.s-not canvas{width:34px;height:34px}.s-not b{font-weight:600;font-size:13px}.s-not p{color:#C9C9CC;font-size:12.5px}.s-not .t{font-size:11.5px;color:#8E8E95}
-.s-not.sm{opacity:.75;transform:scale(.96)}
-.s-dock{position:absolute;z-index:2;left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:10px;padding:8px 10px;border-radius:20px;background:rgba(255,255,255,.14);backdrop-filter:blur(24px);border:1px solid rgba(255,255,255,.12)}
-.s-dock>i{width:48px;height:48px;border-radius:12px;background:rgba(255,255,255,.12)}
-.s-dk{position:relative;width:48px;height:48px}.s-dk canvas{width:48px;height:48px}
-.s-dk b{position:absolute;top:-5px;right:-5px;min-width:20px;height:20px;border-radius:10px;background:#FF5A1F;color:#08080A;font:400 12px var(--readout);display:grid;place-items:center;padding:0 5px}
-/* settings extras */
-.s-opts{display:flex;flex-direction:column;gap:10px}.s-opts .k-lab{font-size:13px;color:var(--fg)}
-.s-found{display:flex;align-items:center;gap:10px;height:34px;padding:0 6px 0 12px;border:1px solid var(--line);border-radius:8px;background:var(--side)}
-.s-found b{font:500 12.5px var(--code)}.s-found .k-btn{margin-left:auto}
-.s-used{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.s-used span{display:flex;align-items:center;gap:9px;height:32px;padding:0 10px;border:1px solid var(--line);border-radius:8px;font-size:12.5px}
-.s-used em{font-style:normal;margin-left:auto;color:var(--dim);font-size:12px}
-/* shortcuts */
-.s-keys{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
-.s-keys>div{display:flex;flex-direction:column;gap:2px}.s-keys .s-h6{margin-bottom:6px}
-.s-keys p{display:flex;align-items:center;height:30px;font-size:13px;color:var(--fg2);border-bottom:1px solid var(--line)}.s-keys p .k-kbd{margin-left:auto}
-/* claude code states */
-.s-csts{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
-.s-cst{height:420px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--term);display:flex;flex-direction:column;position:relative}
-.s-cst .s-tui{font-size:11.5px}
-.s-ended{display:flex;align-items:center;gap:6px;padding:10px 12px;border-top:1px solid var(--line);background:var(--side);font-size:12.5px;color:var(--fg2)}
-.s-ended>span:first-child{display:flex;align-items:center;gap:8px;margin-right:auto}
-.s-err{font:12px/1.6 var(--code);color:var(--sigfg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;white-space:pre-wrap}
-.s-pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-.s-pair>div{display:flex;flex-direction:column;gap:10px}.s-pair>div>.lbl,.s-csl{color:var(--g5)}
-.s-csl{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:10px}
-@media (max-width:1100px){.s-csts,.s-csl{grid-template-columns:1fr 1fr}.s-pair{grid-template-columns:1fr}}
-.mock.bare{border:0;background:none;height:auto;overflow:visible;border-radius:0}
 /* docs */
 .dcs{font:400 15px/1.6 var(--sans)}
 .dc-top{display:grid;grid-template-columns:repeat(12,1fr);gap:1px;background:#DCDCD6;border-bottom:1px solid #DCDCD6;height:60px}
@@ -996,63 +716,6 @@ footer .wrap{display:flex;align-items:center;gap:16px}
 .gl b{font:700 22px/1 var(--display);letter-spacing:-.035em}
 .gl p{color:var(--g5);font-size:14px;margin-top:10px}
 @media (max-width:1100px){.sq,.sq-l,.stk,.gl{grid-template-columns:1fr 1fr}.stk>div{aspect-ratio:auto;padding:28px 12px}.vx>div{grid-template-columns:1fr}}
-.s-prf{display:flex;align-items:center;gap:8px;height:36px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--side);font:400 12.5px var(--code);color:var(--dim)}.s-prf b{font-weight:500;color:var(--fg)}.s-prf .icon{width:13px;height:13px}
-.s-toasts{position:absolute;right:16px;bottom:78px;display:flex;flex-direction:column;gap:8px;width:420px;z-index:3}.s-toasts .k-toast{max-width:none}.s-toasts .k-toast .icon{width:14px;height:14px;color:var(--ok)}
-.mock.rel{position:relative}
-/* ── First run guide. The window as built, plus one card that follows the first real actions ── */
-.s-app.gd{--rw:380px;grid-template-rows:minmax(0,1fr);position:relative}
-.gd .s-main{overflow:hidden}
-.gd .s-side{overflow:visible;position:relative;z-index:3;padding-top:8px}
-.gd .s-gi{justify-content:flex-start;gap:7px}.gd .s-gi>.k-ro{margin-left:auto;font-size:12px;letter-spacing:0}
-.s-gn{padding:4px 8px;color:var(--dim)}
-.s-gp{margin-left:auto;display:inline-grid;place-items:center;width:20px;height:20px;color:var(--dim)}.s-gp>.icon{width:13px;height:13px}
-.gd .s-hd .k-btn.ghost{color:var(--fg)}
-.gd .s-gb{height:40px;background:var(--side);overflow:visible;position:relative;z-index:2;gap:8px}
-.s-gtabs{display:inline-flex;gap:2px}
-.gd .s-gb .k-tab>.icon{width:12px;height:12px;color:var(--dim);margin-right:-3px}
-.s-gfrom{font:400 12px var(--code);color:var(--dim);white-space:nowrap}
-.gd .k-seg{height:28px;padding:1px;gap:0;align-items:center;background:var(--side);border:1px solid var(--ctl);border-radius:6px}.gd .k-seg span{height:24px;padding:0 8px;border-radius:5px;color:var(--fg2)}.gd .k-seg span.on{background:var(--sel);color:var(--fg);box-shadow:none}
-.s-gsay{align-items:center;justify-content:center}.s-gsay p{max-width:360px;text-align:center;color:var(--fg2)}
-.s-gch{flex-direction:row}
-.s-gfl{width:260px;flex:none;border-right:1px solid var(--line);overflow:hidden}
-.s-gfl div{display:flex;align-items:center;gap:8px;height:28px;padding:0 12px;font:400 12px var(--code);white-space:nowrap}
-.s-gfl div.on{background:var(--sel)}.s-gfl i{font-style:normal;color:var(--dim);width:8px}.s-gfl i.a{color:var(--addfg)}
-.s-gfl span{color:var(--dim)}.s-gfl b{font-weight:400;color:var(--fg);margin-left:-8px}.s-gfl u{text-decoration:none;margin-left:auto;color:var(--addfg)}.s-gfl u+u{margin-left:0;color:var(--delfg)}
-.gd .s-diff{flex:1;min-width:0;padding-top:4px}.gd .s-diff .kw{color:var(--fg);font-weight:600}.gd .s-diff .str{color:var(--fg2)}
-.gd .s-cc{background:var(--bg)}.gd .s-cc-h.s-gb{padding:0 8px}
-.s-gmo{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;color:var(--fg2)}
-.s-gt{position:relative}
-/* the anchor is the control's own box, the grey ring sits 4px outside it, the card 28px outside the ring */
-.s-ga{position:absolute;inset:0;pointer-events:none}.s-gp .s-ga{inset:-2px}.k-btn>.s-ga{inset:-1px}.s-gi .s-ga{inset:8px 0 -2px}
-.s-ga::after{content:"";position:absolute;inset:-4px;border:1px solid var(--fg2);border-radius:8px}
-.s-g{position:absolute;z-index:6;width:300px;padding:12px 12px 16px 16px;display:flex;flex-direction:column;gap:8px;background:var(--raised);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);font:400 13px/20px var(--sans);color:var(--fg);white-space:normal;text-transform:none;letter-spacing:0;text-align:left;cursor:default}
-.s-g.at-r{left:calc(100% + 32px);top:calc(50% - 28px)}.s-g.at-l{right:calc(100% + 32px);top:calc(50% - 28px)}.s-g.at-b{top:calc(100% + 32px);left:calc(50% - 28px)}
-/* the tail, three pixels on the grid from the card to the ring, aimed at the middle of the control */
-.s-g::before{content:"";position:absolute;width:4px;height:4px;background:var(--fg2)}
-.s-g.at-r::before{left:-9px;top:25px;box-shadow:-8px 0 var(--fg2),-16px 0 var(--fg2)}.s-g.at-l::before{right:-9px;top:25px;box-shadow:8px 0 var(--fg2),16px 0 var(--fg2)}
-.s-g.at-b::before{top:-9px;left:25px;box-shadow:0 -8px var(--fg2),0 -16px var(--fg2)}
-.s-g-h{display:flex;align-items:center;justify-content:space-between;height:24px}.s-g-h .k-ro{font-size:12px}.s-g .k-btn .icon{width:14px;height:14px}
-.s-g h4{font:700 20px/24px var(--display);letter-spacing:-.04em;margin-right:4px}
-.s-g p{color:var(--fg2);margin-right:4px}
-.s-g-lg{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;padding:8px 12px;margin-right:4px;border:1px solid var(--line);border-radius:8px;color:var(--fg2);font-size:12px}
-.s-g-lg span{display:flex;align-items:center;gap:8px}.s-g-lg .k-pix{width:6px;height:6px}.mock.light .s-g-lg .k-pix.lil{box-shadow:inset 0 0 0 1.5px #8066D6}
-.s-g-f{display:flex;justify-content:flex-end;margin:8px 4px 0 0}
-.s-gtoast{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);width:max-content;max-width:420px;z-index:6}
-/* the roads not taken stay as they were drawn */
-.s-galt .gd .s-gb .k-tab{height:24px;font-size:13px;color:var(--fg2)}.s-galt .gd .s-gb .k-tab.on{color:var(--fg);font-weight:600}
-.s-galt .gd .k-seg{padding:2px;gap:2px}.s-galt .gd .k-seg span{height:22px;padding:0 10px;font-size:13px;border-radius:4px}
-.s-gw{position:relative}.gd .s-gw .s-card h2{margin-top:0}
-.gd .s-onb{grid-column:2/4;height:auto}.gd .s-card h2{margin-top:4px}
-.s-galt{position:relative;height:480px;border-radius:12px;overflow:hidden;display:grid;place-items:center;padding:24px}
-.s-galt>.mock{position:absolute;left:0;top:0;width:calc(100%/.6);height:calc(100%/.6);transform:scale(.6);transform-origin:top left}
-.s-galt.dim::before{content:"";position:absolute;inset:0;background:rgba(8,8,10,.55);z-index:1}.s-galt.dim.lt::before{background:rgba(244,244,241,.6)}
-.s-gspot{position:absolute;left:0;top:0;bottom:0;width:149px;box-shadow:0 0 0 2000px rgba(8,8,10,.6);z-index:1;border-right:1px solid var(--g5)}
-.s-galt>.tok{position:relative;z-index:2;width:100%}
-.s-gmap{display:grid;grid-template-columns:1fr 1.3fr 1.1fr;border:1px solid var(--line);border-radius:8px;overflow:hidden}
-.s-gmap div{padding:12px;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:4px;min-height:132px}.s-gmap div:first-child{border-left:0;background:var(--side)}
-.s-gmap b{font-weight:600}.s-gmap p{color:var(--fg2);font-size:12px}.s-gmap .k-ro{font-size:12px}
-.s-gwhy{color:var(--g5);font-size:14px;max-width:56ch}
-.s-pv{border:1px solid var(--line);border-radius:8px;padding:12px}.s-pv b{font-weight:600}.s-pv p{color:var(--fg2);margin-top:4px;font-size:12.5px}.k-dlg-h h4{display:flex;align-items:center;gap:9px}
 .lay-frame{display:block;width:100%;height:2400px;border:0;background:#08080A}
 </style>
 </head>
@@ -1082,9 +745,9 @@ footer .wrap{display:flex;align-items:center;gap:16px}
   <symbol id="i-commit" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.5"/><path d="M1.5 8h4M10.5 8h4"/></symbol>
   <symbol id="i-refresh" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.46-3.54M13 2.75v2.5h-2.5"/></symbol>
   <symbol id="i-ext" viewBox="0 0 16 16"><path d="M9.5 2.5h4v4M13.5 2.5 8 8M11.5 9.5v3c0 .55-.45 1-1 1h-7c-.55 0-1-.45-1-1v-7c0-.55.45-1 1-1h3"/></symbol>
-  <symbol id="i-board" viewBox="0 0 16 16"><rect x="2" y="2.5" width="3.25" height="11" rx="1"/><rect x="6.4" y="2.5" width="3.25" height="7" rx="1"/><rect x="10.75" y="2.5" width="3.25" height="9" rx="1"/></symbol>
+  <symbol id="i-more" viewBox="0 0 16 16"><g fill="currentColor" stroke="none"><circle cx="3.5" cy="8" r="1.25"/><circle cx="8" cy="8" r="1.25"/><circle cx="12.5" cy="8" r="1.25"/></g></symbol>
+  <symbol id="i-agents" viewBox="0 0 16 16"><rect x="2.25" y="2.25" width="4.5" height="4.5" rx="1"/><rect x="9.25" y="2.25" width="4.5" height="4.5" rx="1"/><rect x="2.25" y="9.25" width="4.5" height="4.5" rx="1"/><rect x="9.25" y="9.25" width="4.5" height="4.5" rx="1"/></symbol>
   <symbol id="i-alert" viewBox="0 0 16 16"><path d="M8 2.25 14.25 13H1.75z"/><path d="M8 6.5v2.75M8 11.25v.01"/></symbol>
-  <symbol id="i-globe" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.75"/><path d="M2.25 8h11.5M8 2.25c1.6 1.6 2.4 3.5 2.4 5.75S9.6 12.15 8 13.75M8 2.25C6.4 3.85 5.6 5.75 5.6 8s.8 4.15 2.4 5.75"/></symbol>
   <symbol id="i-keys" viewBox="0 0 16 16"><rect x="1.75" y="4" width="12.5" height="8" rx="1.5"/><path d="M4.5 6.75h.01M7 6.75h.01M9.5 6.75h.01M12 6.75h.01M5 9.5h6"/></symbol>
   <clipPath id="cl-lanes"><circle cx="12" cy="12" r="12"/></clipPath>
   <symbol id="mk-lanes" viewBox="0 0 30 24"><g clip-path="url(#cl-lanes)" fill="currentColor"><rect y="0" width="24" height="3.4"/><rect y="5.15" width="24" height="3.4"/><rect y="15.45" width="24" height="3.4"/><rect y="20.6" width="24" height="3.4"/></g><rect x=".2" y="10.3" width="29.8" height="3.4" fill="currentColor"/></symbol>
@@ -1237,7 +900,7 @@ footer .wrap{display:flex;align-items:center;gap:16px}
     <div><b>Mosaic</b><span>Frames heroes, bands and footers, always alive</span><span>Only for launch, empty and onboarding moments. Never behind work</span></div>
     <div><b>Colour</b><span>Big flat fields of ultraviolet, paper and void</span><span>Greys carry the interface. Colour only ever means state</span></div>
     <div><b>Type</b><span>Funnel Display from 44 to 176, lead text at 18</span><span>Funnel Sans 13 for the interface, 17/600 for titles, display only from 20 to 28</span></div>
-    <div><b>Readouts</b><span>Big Geist Pixel counters and clocks that tell a real number</span><span>Geist Pixel at 13 in the status bar, timers and counts only</span></div>
+    <div><b>Readouts</b><span>Big Geist Pixel counters and clocks that tell a real number</span><span>Geist Pixel from 11 to 13 in rows and panel headers, counts and times only</span></div>
     <div><b>Layout</b><span>Gap grids with 1px hairlines, 120px between sections</span><span>Panels and rows on the 4px grid, 28px rows and 40px bars</span></div>
     <div><b>Motion</b><span>Stepped and alive. Tiles flicker, the mark slips</span><span>Functional at 120ms. Steps only for status</span></div>
     <div><b>Density</b><span>One idea per screen</span><span>Everything within reach</span></div>
@@ -1251,7 +914,7 @@ footer .wrap{display:flex;align-items:center;gap:16px}
       <div class="sf-i"><div class="sf-app" style="width:100%"><div class="sf-row on"><i style="background:var(--uv)"></i>worktree-safety<span>+12 −3</span></div></div><em>Instrument</em></div></div>
     <div class="sf-pair"><span class="lbl">Needs you</span>
       <div class="sf-b"><div class="nyb"><span class="ro">01 Needs you</span><b>pr-tab is waiting on you</b></div><em>Broadcast</em></div>
-      <div class="sf-i"><div class="nyi"><b><i></i>Claude needs you</b><p>Keep the branch after deleting the worktree?</p><div><span class="btn pri">Keep it</span><span class="btn">Delete</span></div></div><em>Instrument</em></div></div>
+      <div class="sf-i"><div class="nyi"><b><i></i>pr-tab</b><p>Claude Code needs you.</p></div><em>Instrument</em></div></div>
     <div class="sf-pair"><span class="lbl">A primary action</span>
       <div class="sf-b"><div class="ctab"><span class="btn pri">Download for macOS</span></div><em>Broadcast</em></div>
       <div class="sf-i"><div class="ctai"><span class="btn pri">New workspace</span></div><em>Instrument · controls never change</em></div></div>
@@ -1261,10 +924,10 @@ footer .wrap{display:flex;align-items:center;gap:16px}
   <div class="sf-radii">
     <div><i style="border-radius:0"></i><b>0</b><span>Art, tiles, tags, every Broadcast container</span></div>
     <div><i style="border-radius:2px"></i><b>2</b><span>Status pixel</span></div>
-    <div><i style="border-radius:4px"></i><b>4</b><span>Keys, project squares</span></div>
+    <div><i style="border-radius:4px"></i><b>4</b><span>Small marks</span></div>
     <div><i style="border-radius:6px"></i><b>6</b><span>Buttons and rows, both surfaces</span></div>
     <div><i style="border-radius:8px"></i><b>8</b><span>Inputs</span></div>
-    <div><i style="border-radius:10px"></i><b>10</b><span>Cards, menus, popovers</span></div>
+    <div><i style="border-radius:10px"></i><b>10</b><span>Cards, menus, toasts</span></div>
     <div><i style="border-radius:12px"></i><b>12</b><span>Panels, windows, the product window</span></div>
     <div><i style="border-radius:22.5%"></i><b>22.5%</b><span>App icon</span></div>
   </div>
@@ -1294,7 +957,7 @@ footer .wrap{display:flex;align-items:center;gap:16px}
       <section class="w-steps">
         <div><span class="ro">01</span><div class="w-h2">launch</div><p>Start a workspace and hand it to an agent. It gets its own worktree in a second</p><canvas data-mz="light" data-cell="10"></canvas></div>
         <div><span class="ro">02</span><div class="w-h2">watch</div><p>Every agent works side by side, live, and pings you only when it needs you</p><canvas data-mz="light" data-cell="10"></canvas></div>
-        <div><span class="ro">03</span><div class="w-h2">land</div><p>Review the diff, run the checks and merge the pull request without leaving the window</p><canvas data-mz="light" data-cell="10"></canvas></div>
+        <div><span class="ro">03</span><div class="w-h2">land</div><p>Review the diff, see what still blocks the merge and finish it on GitHub</p><canvas data-mz="light" data-cell="10"></canvas></div>
       </section>
       <div class="w-cells w-lab"><span>By the numbers</span><span class="ro">Local · Open source</span></div>
       <section class="w-band">
@@ -1309,10 +972,10 @@ footer .wrap{display:flex;align-items:center;gap:16px}
         <div class="w-grid">
           <div><svg class="icon"><use href="#i-ws"/></svg><b>Workspaces</b><p>One worktree per agent, created and cleaned up for you</p></div>
           <div><svg class="icon"><use href="#i-diff"/></svg><b>Changes</b><p>Every diff as it happens, reviewed line by line</p></div>
-          <div><svg class="icon"><use href="#i-pr"/></svg><b>Pull requests</b><p>Open, check and merge without a browser tab</p></div>
-          <div><svg class="icon"><use href="#i-term"/></svg><b>Terminals</b><p>Real shells in every workspace, right where the agent works</p></div>
+          <div><svg class="icon"><use href="#i-pr"/></svg><b>Pull requests</b><p>Checks, reviews and conflicts, and what still blocks the merge</p></div>
+          <div><svg class="icon"><use href="#i-term"/></svg><b>Claude Code</b><p>Your own Claude Code in a real terminal, side by side in every workspace</p></div>
           <div><svg class="icon"><use href="#i-bell"/></svg><b>Needs you</b><p>One orange signal when an agent waits on your call</p></div>
-          <div><svg class="icon"><use href="#i-search"/></svg><b>Keyboard first</b><p>Jump to any workspace, file or command with ⌘K</p></div>
+          <div><svg class="icon"><use href="#i-search"/></svg><b>Keyboard first</b><p>Jump to any workspace or command with ⌘K</p></div>
         </div>
       </section>
       <section class="w-cta"><canvas data-mz="dark" data-cell="16"></canvas>
@@ -1341,27 +1004,27 @@ footer .wrap{display:flex;align-items:center;gap:16px}
       <nav class="dc-nav">
         <span class="dc-g">Start</span><a>Install</a><a>Your first agent</a><a>How workspaces work</a>
         <span class="dc-g">Git and GitHub</span><a>Pull requests</a><a>Checks and reviews</a><a>Updating from main</a>
-        <span class="dc-g">Projects</span><a class="on">Project settings</a><a>Scripts and ports</a><a>Archiving safely</a>
+        <span class="dc-g">Repos</span><a class="on">Files to copy</a><a>Running processes</a><a>Archiving safely</a>
         <span class="dc-g">Claude Code</span><a>Your own setup</a><a>Sessions</a><a>Who needs you</a>
       </nav>
       <article class="dc-a">
-        <span class="dc-lab">Projects</span>
+        <span class="dc-lab">Repos</span>
         <h1>one setup for<br>every workspace</h1>
-        <p class="dc-lead">Each project has a setup command, a cleanup command and a list of files to copy. Every new workspace is made the same way, and your repository is never touched.</p>
+        <p class="dc-lead">Every workspace is a worktree with its own branch. It starts with the files git ignores that your repo asks for, and installing dependencies is your agent's job.</p>
         <h2>files to copy</h2>
-        <p>Files git ignores but your project needs, like a local config, are listed in a .worktreeinclude file at the root of the project. It is the same file Claude Code reads and it uses gitignore syntax.</p>
+        <p>Files git ignores but your repo needs, like a local config, are listed in a .worktreeinclude file at the root of the repo. It is the same file Claude Code reads and it uses gitignore syntax.</p>
 <pre class="dc-code"><span class="c">.worktreeinclude</span><span class="m"># copied into every new workspace</span>
 local.config.json
 certs/localhost.pem</pre>
-        <div class="dc-call"><i class="px uv"></i><div><b>Good to know</b><p>Commands and settings live in Satellite's own folder on your Mac. Opening a project writes nothing into it.</p></div></div>
-        <h2>ports</h2>
-        <p>Every workspace gets its own free port, so two branches can run side by side. Read it from SATELLITE_PORT and the Browser tab opens the right address.</p>
-        <div class="dc-tbl"><span>SATELLITE_PORT</span><span>A free port for this workspace, kept until it is archived</span><span>SATELLITE_WORKSPACE</span><span>The workspace name, like fix-login-redirect</span></div>
-        <div class="dc-call sig"><i class="px sg"></i><div><b>Careful</b><p>The cleanup command runs before the worktree is removed. Keep it quick and safe to run twice.</p></div></div>
+        <div class="dc-call"><i class="px uv"></i><div><b>Good to know</b><p>There are no setup or cleanup commands and no config file. Adding a repo writes nothing into it.</p></div></div>
+        <h2>running processes</h2>
+        <p>Agents start dev servers, watchers and builds. The Running panel lists what still runs in a workspace, with its port when it has one.</p>
+        <div class="dc-tbl"><span>:5173</span><span>A port this machine listens on, opened only after you say yes</span><span>Stop</span><span>Ends the process and everything it started</span></div>
+        <div class="dc-call sig"><i class="px sg"></i><div><b>Careful</b><p>Archiving removes the worktree with its ignored files. It shows what would be lost first, and the branch stays.</p></div></div>
       </article>
-      <aside class="dc-toc"><span class="dc-g">On this page</span><a class="on">Files to copy</a><a>Ports</a><a>Cleanup</a><span class="dc-ed">Edit this page on GitHub</span></aside>
+      <aside class="dc-toc"><span class="dc-g">On this page</span><a class="on">Files to copy</a><a>Running processes</a><span class="dc-ed">Edit this page on GitHub</span></aside>
     </div>
-    <div class="dc-pn"><a><span>Previous</span>How workspaces work</a><a><span>Next</span>Scripts and ports</a></div>
+    <div class="dc-pn"><a><span>Previous</span>How workspaces work</a><a><span>Next</span>Running processes</a></div>
   </div></div>
 </div></section>
 
@@ -1385,7 +1048,7 @@ certs/localhost.pem</pre>
   <div class="s-head"><span class="lbl">06 · Type</span><div><h2>Four faces, four jobs</h2><p>Display for presence, sans for reading, the pixel face for the machine talking. Geist Mono sets code and terminals.</p></div></div>
   <div class="faces">
     <div class="face"><span class="lbl">Funnel Display · 300–800</span><div style="font:700 104px/.86 var(--display);letter-spacing:-.05em">agents<br>in orbit</div><p class="role"><b>Anything display-sized.</b> Hero, titles, greetings, section headings, the big numbers in headers. Mostly 700.</p></div>
-    <div class="face"><span class="lbl">Funnel Sans · 300–800</span><div style="display:flex;flex-direction:column;gap:12px"><span style="font:600 17px var(--sans)">Heading 17 / 600</span><span style="font:400 18px/1.45 var(--sans);color:var(--g6)">Lead at 18. Every agent runs in its own worktree.</span><span style="font:400 15px/1.55 var(--sans);color:var(--g5)">Body at 15. Switch workspace and files, changes, pull request and terminals all follow.</span><span style="font:400 13px var(--sans);color:var(--g4)">Small at 13. Pushed 4 minutes ago.</span></div><p class="role"><b>All running text.</b> Interface, docs, buttons, labels.</p></div>
+    <div class="face"><span class="lbl">Funnel Sans · 300–800</span><div style="display:flex;flex-direction:column;gap:12px"><span style="font:600 17px var(--sans)">Heading 17 / 600</span><span style="font:400 18px/1.45 var(--sans);color:var(--g6)">Lead at 18. Every agent runs in its own worktree.</span><span style="font:400 15px/1.55 var(--sans);color:var(--g5)">Body at 15. Switch workspace and its sessions, tabs and panels all follow.</span><span style="font:400 13px var(--sans);color:var(--g4)">Small at 13. Pushed 4 minutes ago.</span></div><p class="role"><b>All running text.</b> Interface, docs, buttons, labels.</p></div>
     <div class="face"><span class="lbl">Geist Pixel · readouts</span><div style="display:flex;flex-direction:column;gap:14px"><span class="ro" style="font-size:46px">T+04:12</span><span class="ro" style="font-size:30px;color:var(--uv)">04 Live</span><span class="ro" style="font-size:20px;color:var(--signal)">Hold for input</span><span class="ro" style="font-size:13px;color:var(--g5)">+412 −38 · 12 Files</span></div><p class="role"><b>Values a device would show.</b> Countdowns, counts, levels. Capitals, never below 13px.</p></div>
   </div>
 </div></section>
@@ -1397,8 +1060,8 @@ certs/localhost.pem</pre>
     <div><span class="lbl">ID tags</span>
       <div class="line"><span class="tag"><i></i>WS·4F2A</span><span class="tag dark" style="border:1px solid var(--g3)">auth-flow</span><span class="tag uv"><i></i>Working</span><span class="tag sig"><i></i>pr-tab · needs you</span><span class="tag" style="background:var(--lilac)">Merged #18</span><span class="tag" style="background:var(--volt)">Checks 12/12</span></div>
       <span class="lbl">Components</span>
-      <div class="line"><span class="btn pri"><svg class="icon"><use href="#i-plus"/></svg>New workspace</span><span class="btn uv"><svg class="icon"><use href="#i-pr"/></svg>View pull request</span><span class="btn"><svg class="icon"><use href="#i-run"/></svg>Run</span><span class="kbd">⌘K</span><span class="kbd">⌘⇧N</span></div>
-      <div class="input"><svg class="icon"><use href="#i-search"/></svg>Jump to a workspace, file or command<span class="kbd">⌘K</span></div>
+      <div class="line"><span class="btn pri"><svg class="icon"><use href="#i-plus"/></svg>New workspace</span><span class="btn">Review changes</span><span class="btn">Open on GitHub</span><span class="kbd">⌘K</span><span class="kbd">⌘⇧N</span></div>
+      <div class="input"><svg class="icon"><use href="#i-search"/></svg>Search or run a command<span class="kbd">⌘K</span></div>
     </div>
   </div>
   <div class="icons" style="margin-top:16px">
@@ -1411,7 +1074,7 @@ certs/localhost.pem</pre>
     <div><svg class="icon"><use href="#i-term"/></svg><span>Terminal</span></div>
     <div><svg class="icon"><use href="#i-search"/></svg><span>Search</span></div>
     <div><svg class="icon"><use href="#i-bell"/></svg><span>Needs you</span></div>
-    <div><svg class="icon"><use href="#i-run"/></svg><span>Run</span></div>
+    <div><svg class="icon"><use href="#i-run"/></svg><span>Running</span></div>
     <div><svg class="icon"><use href="#i-check"/></svg><span>Checks</span></div>
     <div><svg class="icon"><use href="#i-archive"/></svg><span>Archive</span></div>
     <div><svg class="icon"><use href="#i-sliders"/></svg><span>Settings</span></div>
@@ -1419,10 +1082,10 @@ certs/localhost.pem</pre>
     <div><svg class="icon"><use href="#i-commit"/></svg><span>Commit</span></div>
     <div><svg class="icon"><use href="#i-refresh"/></svg><span>Update</span></div>
     <div><svg class="icon"><use href="#i-ext"/></svg><span>Open elsewhere</span></div>
-    <div><svg class="icon"><use href="#i-board"/></svg><span>Board</span></div>
+    <div><svg class="icon"><use href="#i-agents"/></svg><span>Agents</span></div>
     <div><svg class="icon"><use href="#i-alert"/></svg><span>Problem</span></div>
     <div><svg class="icon"><use href="#i-keys"/></svg><span>Shortcuts</span></div>
-    <div><svg class="icon"><use href="#i-globe"/></svg><span>Browser</span></div>
+    <div><svg class="icon"><use href="#i-more"/></svg><span>Workspace menu</span></div>
   </div>
 </div></section>
 
@@ -1435,7 +1098,7 @@ certs/localhost.pem</pre>
     <div class="kx-sz">
       <div><b>Spacing</b><div class="kx-bars" id="kx-space"></div><p>A 4px grid. Gaps inside a control use 4 to 8, between controls 8 to 12, between groups 16 to 24, between sections 32 and up.</p></div>
       <div><b>Control heights</b><div class="kx-ctl"><i style="height:24px">24</i><i style="height:28px">28</i><i style="height:32px">32</i><i style="height:36px">36</i></div><p>24 for dense rows and small buttons, 28 is the default control, 32 for inputs, 36 for the main action of a dialog.</p></div>
-      <div><b>Depth</b><div class="kx-ctl"><i style="height:44px;background:#0C0C0E">win</i><i style="height:44px;background:#08080A">bg</i><i style="height:44px;background:#161618">raised</i></div><p>Depth comes from three surfaces and hairlines, the centre raised on the window ground. Only floating things, menus, the palette, dialogs, popovers, toasts and the guide card, cast a shadow.</p></div>
+      <div><b>Depth</b><div class="kx-ctl"><i style="height:44px;background:#0C0C0E">win</i><i style="height:44px;background:#08080A">bg</i><i style="height:44px;background:#161618">raised</i></div><p>Depth comes from three surfaces and hairlines, the centre raised on the window ground. Only floating things, menus, the palette, dialogs, toasts, the guide card and the drop label, cast a shadow.</p></div>
       <div><b>Motion</b><div class="kx-ctl" style="align-items:center;height:44px"><span class="k-pix uv blink" style="width:12px;height:12px"></span><span class="ro" style="font-size:13px;color:var(--g5)">steps · 120ms · 200ms</span></div><p>Pixels move in steps, never glide. Hover and press take 120ms, panels and menus 200ms. With reduced motion everything stands still.</p></div>
     </div>
   </div>
@@ -1451,7 +1114,7 @@ certs/localhost.pem</pre>
         <span class="kx-st"><span class="k-btn sec">Check again</span>Rest</span><span class="kx-st"><span class="k-btn sec k-hov">Check again</span>Hover</span><span class="kx-st"><span class="k-btn sec pr">Check again</span>Pressed</span><span class="kx-st"><span class="k-btn sec fc">Check again</span>Focus</span><span class="kx-st"><span class="k-btn sec ds">Check again</span>Disabled</span></div></div>
       <div class="kx-r"><span class="kx-n">Sizes</span><div class="kx-s"><span class="k-btn pri sm">Small 24</span><span class="k-btn pri">Default 28</span><span class="k-btn pri lg">Large 36<span class="k-kbd">⌘↵</span></span></div></div>
       <div class="kx-r"><span class="kx-n">Inputs</span><div class="kx-s col">
-        <div class="k-in"><svg class="icon"><use href="#i-search"/></svg><span class="ph">Jump to a workspace, file or command</span><span class="k-kbd">⌘K</span></div>
+        <div class="k-in"><svg class="icon"><use href="#i-search"/></svg><span class="ph">Search or run a command</span><span class="k-kbd">⌘K</span></div>
         <div class="k-in fc">auth-flow<span class="car"></span></div>
         <div><div class="k-in er">auth flow</div><div class="k-help er">Branch names can't contain spaces</div></div></div></div>
       <div class="kx-r"><span class="kx-n">Segmented</span><div class="kx-s" style="gap:16px">
@@ -1498,19 +1161,18 @@ certs/localhost.pem</pre>
   </div>
 
   <div class="kx-b">
-    <div class="kx-h"><span class="lbl">Organisms</span><div><h3>Whole moments</h3><p>The command menu, a dialog and the Ready card, assembled only from the parts above. Floating surfaces are raised, rounded at 12 for dialogs and the palette and 10 for popovers, and the only things with a shadow.</p></div></div>
+    <div class="kx-h"><span class="lbl">Organisms</span><div><h3>Whole moments</h3><p>The command menu, a dialog and the Ready card, assembled only from the parts above. Floating surfaces are raised, rounded at 12 for dialogs and the palette and 10 for menus, toasts and the guide card.</p></div></div>
     <div class="kx-pair"><div class="kx-p"><span class="kx-t">Dark</span>
       <div class="k-pal">
         <div class="k-in fc" style="box-shadow:none"><svg class="icon"><use href="#i-search"/></svg>wor<span class="car"></span><span class="k-kbd" style="margin-left:auto">Esc</span></div>
         <div class="k-pal-l">
-          <div class="k-grp">Workspaces</div>
+          <div class="k-grp">Workspaces and commands</div>
           <div class="k-ws sel"><i class="k-pix uv blink"></i><b>worktree-safety</b><span class="k-ro">satellite</span></div>
           <div class="k-ws"><i class="k-pix sig"></i><b>auth-flow</b><span class="k-ro">atlas-api</span></div>
-          <div class="k-grp">Commands</div>
           <div class="k-ws"><svg class="icon"><use href="#i-plus"/></svg><b>New workspace</b><span class="k-kbd" style="margin-left:auto">⌘N</span></div>
           <div class="k-ws"><svg class="icon"><use href="#i-archive"/></svg><b>Archive this workspace</b></div>
         </div>
-        <div class="k-pal-f"><span><span class="k-kbd">↑↓</span>Move</span><span><span class="k-kbd">↵</span>Open</span></div>
+        <div class="k-pal-f"><span><span class="k-kbd">↑↓</span>Move</span><span><span class="k-kbd">↵</span>Run</span></div>
       </div>
       <div class="k-dlg">
         <div class="k-dlg-h"><h4>Archive auth-flow</h4><span class="k-btn ghost ic sm"><svg class="icon" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></span></div>
@@ -1559,9 +1221,6 @@ certs/localhost.pem</pre>
 <script>
 (function(){
   document.querySelectorAll('#kit .kx-pair').forEach(p=>{const d=p.querySelector('.kx-p'),l=d.cloneNode(true);l.classList.add('kx-lt');l.querySelector('.kx-t').textContent='Light';p.appendChild(l)});
-  const h=s=>{let x=2166136261;for(const c of s)x=Math.imul(x^c.charCodeAt(0),16777619);return x>>>0};
-  document.querySelectorAll('#kit [data-av]').forEach(a=>{let v=h(a.dataset.av),out='';for(let r=0;r<5;r++)for(let c=0;c<5;c++){const m=c<3?c:4-c,on=(v>>(r*3+m))&1;out+=`<i class="${on?'on':''}"></i>`}a.innerHTML=out});
-  document.querySelectorAll('#kit [data-prog]').forEach(p=>{const n=+p.dataset.prog;p.innerHTML=Array.from({length:24},(_,i)=>`<i class="${i<n?'on':''}"></i>`).join('')});
   const T=[['win','#0C0C0E','#F1F1EE','Window ground, top rows, sidebar and rail'],['bg','#08080A','#FFFFFF','The centre, pages and panes'],['side','#0C0C0E','#F6F6F3','Inputs, dialog footers'],['raised','#161618','#FFFFFF','Menus, palette, dialogs, toasts'],['sel','#18181B','#ECECE8','Selected row, active tab'],['hover','#131315','#F0F0EC','Hovered row'],['line','#1C1C1F','#E7E7E3','Hairlines between parts'],['ctl','#2E2E33','#D6D6D1','Control borders, keys'],['fg','#EDEDEA','#0A0A0B','Primary text'],['fg2','#B4B4B8','#45454B','Secondary text'],['dim','#82828A','#68686F','Hints, metadata, idle'],['sigfg','#FF5A1F','#BE400C','Signal as text, errors'],['add','#15122B','#EEEBFF','Added lines'],['del','#2A130B','#FFEDE6','Removed lines'],['accent','#6A4BFF','#6A4BFF','Working, main action, focus'],['signal','#FF5A1F','#FF5A1F','Needs you, destructive']];
   document.getElementById('kx-tok').innerHTML=['<div class="th"><span>Token</span><span>Dark</span><span>Light</span><span>Use</span></div>','<div class="th"><span>Token</span><span>Dark</span><span>Light</span><span>Use</span></div>'].join('')+T.map(([n,d,l,u])=>`<div><code>--${n}</code><i style="background:${d}"></i><i style="background:${l}"></i><span>${u}</span></div>`).join('');
   document.getElementById('kx-space').innerHTML=[4,8,12,16,24,32,48,64].map(n=>`<div style="display:flex;flex-direction:column;align-items:center;gap:6px"><i style="height:${Math.min(n,52)}px;width:${Math.min(n,22)}px"></i><span>${n}</span></div>`).join('');
@@ -1589,15 +1248,15 @@ certs/localhost.pem</pre>
     <div><div class="card"><canvas data-mz="dark" data-cell="12"></canvas><div class="cd-in mz-clear" style="color:var(--paper)"><div class="cd-lk"><svg height="18" width="22"><use href="#mk-twin"/></svg>satellite</div><div class="cd-h">the development environment<br>for coding agents</div><span class="cd-u" style="color:var(--g5)">launchsatellite.com</span></div></div><span class="lbl">Link preview · dark · 1200 × 630</span></div>
     <div><div class="card"><canvas data-mz="light" data-cell="12"></canvas><div class="cd-in mz-clear" style="color:var(--void)"><div class="cd-lk"><svg height="18" width="22"><use href="#mk-twin"/></svg>satellite</div><div class="cd-h">the development environment<br>for coding agents</div><span class="cd-u" style="color:var(--g4)">launchsatellite.com</span></div></div><span class="lbl">Link preview · light · 1200 × 630</span></div>
     <div><div class="card gh" style="background:var(--void)"><canvas data-mz="dark" data-cell="12"></canvas><div class="cd-left mz-clear" style="color:var(--paper);background:var(--void);padding:18px 22px 18px 0"><div class="cd-lk" style="font-size:44px;gap:14px"><svg height="36" width="44"><use href="#mk-twin"/></svg>satellite</div><span style="font:400 17px var(--sans);color:var(--g5)">Run all your agents at once in one window</span><span class="cd-u" style="color:var(--g5)">Open source · MIT</span></div></div><span class="lbl">Repository card · 1280 × 640</span></div>
-    <div><div class="card" style="background:var(--paper)"><canvas data-mz="light" data-cell="12"></canvas><div class="cd-rel mz-clear" style="color:var(--void);background:var(--paper);padding:0 26px 0 0"><div class="cd-lk"><svg height="18" width="22"><use href="#mk-twin"/></svg>satellite</div><span class="ro">v0.2.0</span><ul><li><i></i>Start a workspace from any issue</li><li><i></i>Checks and reviews in the pull request tab</li><li><i style="background:var(--signal)"></i>One inbox for every agent that needs you</li></ul></div></div><span class="lbl">Release card · 1200 × 630</span></div>
+    <div><div class="card" style="background:var(--paper)"><canvas data-mz="light" data-cell="12"></canvas><div class="cd-rel mz-clear" style="color:var(--void);background:var(--paper);padding:0 26px 0 0"><div class="cd-lk"><svg height="18" width="22"><use href="#mk-twin"/></svg>satellite</div><span class="ro">v0.2.0</span><ul><li><i></i>Start Claude Code with your first request</li><li><i></i>Ready says what blocks the merge</li><li><i style="background:var(--signal)"></i>One list for every workspace that needs you</li></ul></div></div><span class="lbl">Release card · 1200 × 630</span></div>
   </div>
 
   <div class="kx-h" style="margin-top:72px"><span class="lbl">Changelog</span><div><h3>One release, one band</h3><p>The changelog is Broadcast at reading volume. Version and date sit in the left cell, the story on the right. Every line starts with what kind of change it is.</p></div></div>
   <div class="chg">
     <div class="chg-top"><span class="lk"><svg height="18" width="22"><use href="#mk-twin"/></svg>satellite</span><span class="t">Changelog<span class="ro">RSS · GitHub releases</span></span></div>
-    <div class="chg-e"><div class="m"><span class="ro">v0.2.0</span><span>Released this week</span></div><div class="b"><h4>start from an issue</h4>
+    <div class="chg-e"><div class="m"><span class="ro">v0.2.0</span><span>Released this week</span></div><div class="b"><h4>start with a request</h4>
       <div class="chg-shot"><canvas data-mz="light" data-cell="10"></canvas></div>
-      <ul><li><span class="chg-k n">New</span>Pick an issue and Satellite makes the worktree, the branch and the first prompt</li><li><span class="chg-k n">New</span>Checks, reviews and comments live in the pull request tab</li><li><span class="chg-k i">Improved</span>The inbox groups every agent that needs you, across projects</li><li><span class="chg-k f">Fixed</span>Archiving a workspace keeps the branch when it has unpushed work</li></ul></div></div>
+      <ul><li><span class="chg-k n">New</span>Type a request and Satellite makes the worktree and the branch and starts Claude Code with it</li><li><span class="chg-k n">New</span>Ready says what blocks the merge, from checks to open threads</li><li><span class="chg-k i">Improved</span>Needs you lists every workspace that waits on you, across repos</li><li><span class="chg-k f">Fixed</span>Archiving a workspace keeps its branch</li></ul></div></div>
     <div class="chg-e" style="border-bottom:0"><div class="m"><span class="ro">v0.1.0</span><span>First launch</span></div><div class="b"><h4>hello, world</h4><ul><li><span class="chg-k n">New</span>Run Claude Code in as many worktrees as you like, side by side</li></ul></div></div>
   </div>
 
@@ -1618,13 +1277,13 @@ certs/localhost.pem</pre>
       <h2>Install</h2>
       <pre>brew install --cask satellite</pre>
       <h2>What it does</h2>
-      <ul><li>Runs your own Claude Code in as many worktrees as you like</li><li>One inbox for every agent that needs you, across projects</li><li>Changes, pull requests, checks and reviews without leaving the window</li><li>A browser per workspace on its own port</li></ul>
+      <ul><li>Runs your own Claude Code in as many worktrees as you like</li><li>One list for every workspace that needs you, across repos</li><li>Changes, checks and reviews in one rail</li><li>What each workspace still runs, and on which port</li></ul>
     </div>
   </div>
   <div class="kx-h" style="margin-top:72px"><span class="lbl">Social</span><div><h3>Squares for the feed</h3><p>Three formats, one grid. A feature drop shows the real product on a flat field, a tip teaches one shortcut, a number tells what happened. Always a lowercase headline, always the wordmark in the same corner.</p></div></div>
   <div class="sq">
-    <div class="sq-c" style="background:var(--uv);color:var(--white)"><div class="sq-h"><span class="lk"><svg height="16" width="20"><use href="#mk-twin"/></svg>satellite</span><span class="ro">New in 0.2</span></div><div class="sq-t">every agent<br>on one board</div><div class="sq-shot"><div class="mock" data-scr="board"></div></div></div>
-    <div class="sq-c" style="background:var(--paper);color:var(--void)"><div class="sq-h"><span class="lk"><svg height="16" width="20"><use href="#mk-twin"/></svg>satellite</span><span class="ro" style="color:var(--g4)">Tip 07</span></div><div class="sq-keys"><span>⌘</span><span>↵</span></div><div class="sq-t" style="margin-top:auto;font-size:32px">send a diff comment<br>straight to claude code</div></div>
+    <div class="sq-c" style="background:var(--uv);color:var(--white)"><div class="sq-h"><span class="lk"><svg height="16" width="20"><use href="#mk-twin"/></svg>satellite</span><span class="ro">New in 0.2</span></div><div class="sq-t">every agent<br>on one page</div><div class="sq-shot"><div class="mock" data-scr="agents"></div></div></div>
+    <div class="sq-c" style="background:var(--paper);color:var(--void)"><div class="sq-h"><span class="lk"><svg height="16" width="20"><use href="#mk-twin"/></svg>satellite</span><span class="ro" style="color:var(--g4)">Tip 07</span></div><div class="sq-keys"><span>⌘</span><span>J</span></div><div class="sq-t" style="margin-top:auto;font-size:32px">go straight to<br>what needs you</div></div>
     <div class="sq-c" style="background:var(--void);color:var(--paper);border:1px solid var(--g2)"><canvas data-mz="dark" data-cell="12"></canvas><div class="sq-in mz-clear"><div class="sq-h"><span class="lk"><svg height="16" width="20"><use href="#mk-twin"/></svg>satellite</span><span class="ro" style="color:var(--volt)">Week 12</span></div><div class="sq-n">1,284</div><div class="sq-t" style="font-size:28px">pull requests merged<br>this week</div></div></div>
   </div>
   <div class="sq-l"><span class="lbl">Feature drop · 1080 × 1080</span><span class="lbl">Tip · 1080 × 1080</span><span class="lbl">Number · 1080 × 1080 · placeholder figure</span></div>
@@ -1646,29 +1305,29 @@ certs/localhost.pem</pre>
   <div class="voice">
     <div><span class="lbl">Headline</span><p>agents in orbit<br>you at the centre</p></div>
     <div><span class="lbl">Empty state</span><p>Nothing in orbit yet. Start a workspace and send your first agent out.</p></div>
-    <div><span class="lbl">Needs you</span><p>pr-tab needs you. Claude found unpushed work and wants to know what to keep.</p></div>
+    <div><span class="lbl">Needs you</span><p>A workspace needs you. Back to work shows it under Needs you.</p></div>
   </div>
   <div class="kx-h" style="margin-top:72px"><span class="lbl">Interface copy</span><div><h3>Say what happened, then what to do</h3><p>The app speaks in short sentences that name the thing. Buttons start with a verb, errors say what is safe, and nothing shouts.</p></div></div>
   <div class="vx">
     <div class="vx-h"><span>Moment</span><span>Say</span><span>Not</span></div>
-    <div><span>Button</span><span>View pull request · Send to Claude Code · Push, then archive</span><span>Submit · OK · Confirm</span></div>
-    <div><span>Needs you</span><span>pr-tab needs you. Claude Code asks to run git push</span><span>Action required!</span></div>
-    <div><span>Conflict</span><span>main moved, 2 files conflict</span><span>Merge conflict detected</span></div>
-    <div><span>Error</span><span>Claude Code stopped unexpectedly. The worktree and its changes are safe</span><span>Error: process exited with code 1</span></div>
-    <div><span>Empty</span><span>atlas-api is ready. Start a workspace and hand it to Claude Code</span><span>No workspaces found</span></div>
-    <div><span>Danger</span><span>2 commits aren't pushed · Archive anyway</span><span>Are you sure? This cannot be undone</span></div>
+    <div><span>Button</span><span>Review changes · Send to Claude Code · Open on GitHub</span><span>Submit · OK · Confirm</span></div>
+    <div><span>Needs you</span><span>Claude Code needs you.</span><span>Action required!</span></div>
+    <div><span>Conflict</span><span>origin/main moved, and 2 files conflict with this branch.</span><span>Merge conflict detected</span></div>
+    <div><span>Error</span><span>Claude Code stopped unexpectedly</span><span>Error: process exited with code 1</span></div>
+    <div><span>Empty</span><span>No Claude Code session here yet. Start Claude Code</span><span>No workspaces found</span></div>
+    <div><span>Danger</span><span>2 commits aren't on any branch and will be lost. Archive anyway</span><span>Are you sure? This cannot be undone</span></div>
     <div><span>Readout</span><span>↑2 ↓3 · T+04:12 · 2/3</span><span>2 commits ahead of origin, 3 behind</span></div>
   </div>
   <div class="kx-h" style="margin-top:56px"><span class="lbl">Glossary</span><div><h3>One word for one thing</h3><p>The same names in the app, the docs, the site and every pull request.</p></div></div>
   <div class="gl">
-    <div><b>Project</b><p>A repository you added. It holds workspaces.</p></div>
-    <div><b>Workspace</b><p>One task. A worktree, its branch, its Claude Code sessions and its port.</p></div>
-    <div><b>Session</b><p>One run of Claude Code inside a workspace. A workspace can have several.</p></div>
-    <div><b>Inbox</b><p>Everything across projects that needs you, ready to review or working.</p></div>
-    <div><b>Needs you</b><p>An agent can't go on without you. A question, failed checks, a conflict or requested changes.</p></div>
-    <div><b>Ready</b><p>Checks passed and the pull request waits for a review or a merge.</p></div>
-    <div><b>Update from main</b><p>Bring main's new commits into the branch, by merge or rebase as the project prefers.</p></div>
-    <div><b>Archive</b><p>Remove the worktree and stop its servers. The branch stays unless it is safe to delete.</p></div>
+    <div><b>Repo</b><p>A git repository you added. It stays where it is on disk.</p></div>
+    <div><b>Workspace</b><p>One piece of work in a repo, with its own branch and sessions.</p></div>
+    <div><b>Session</b><p>One Claude Code process running in a workspace. A workspace can have several.</p></div>
+    <div><b>Rail</b><p>The selected workspace on one page of panels, read only.</p></div>
+    <div><b>Needs you</b><p>Anything you must act on. An agent's question, a failed check, requested changes or a pull request with conflicts.</p></div>
+    <div><b>Ready</b><p>The panel that says what still blocks the merge.</p></div>
+    <div><b>Agents</b><p>Every open Claude Code session in every repo, on one page.</p></div>
+    <div><b>Archive</b><p>Remove the worktree after showing what would be lost. The branch stays.</p></div>
   </div>
 </div></section>
 <section class="s" id="layout"><div class="wrap">
@@ -1688,584 +1347,83 @@ addEventListener('message', (e) => {
 
 <script>
 /* ── App mock, one markup for dark and light ── */
-const I=(id,s='')=>`<svg class="icon" ${s}><use href="#i-${id}"/></svg>`;
-/* ── Screens. One shell function, every screen passes only what changes ── */
-const AVH=s=>{let x=2166136261;for(const c of s)x=Math.imul(x^c.charCodeAt(0),16777619);return x>>>0};
-const AV=(n,c='#6A4BFF',st='')=>{const v=AVH(n);let o='';for(let r=0;r<5;r++)for(let k=0;k<5;k++){const m=k<3?k:4-k;o+=`<i class="${(v>>(r*3+m))&1?'on':''}"></i>`}return`<span class="k-av" style="--c:${c};${st}">${o}</span>`};
+const I=(id,c='')=>`<svg class="icon ${c}"><use href="#i-${id}"/></svg>`;
 const PX=(c='',b='')=>`<i class="k-pix ${c} ${b}"></i>`;
-const CHEV='<svg class="icon" viewBox="0 0 16 16"><path d="m4.5 6.5 3.5 3.5 3.5-3.5"/></svg>';
-const XI='<svg class="icon" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
-const SPIN='<span class="k-spin"><i style="animation-delay:0s"></i><i style="animation-delay:-.7s"></i><i style="animation-delay:-.6s"></i><i style="animation-delay:-.1s"></i><i class="c"></i><i style="animation-delay:-.5s"></i><i style="animation-delay:-.2s"></i><i style="animation-delay:-.3s"></i><i style="animation-delay:-.4s"></i></span>';
-const SIDE=(sel='worktree-safety',inbox=false,extra='')=>{
-  const ws=(name,st,mt,blink)=>`<div class="s-ws ${sel===name?'on':''}">${PX(st,blink?'blink':'')}<b>${name}</b><span class="mt">${mt}</span></div>`;
-  return`<aside class="s-side"><div class="s-top"><i></i><i></i><i></i>${I('sliders')}</div>
-  <div class="s-row">${I('search')}Search<span class="k-kbd">⌘K</span></div>
-  <div class="s-row ${inbox===true?'on':''}">${I('bell')}Inbox<span class="k-cnt">3</span></div>
-  <div class="s-row ${inbox==='all'?'on':''}">${I('agent')}All agents<span class="k-ro">06</span></div>
-  <div class="s-sec">Projects${I('plus')}</div>
-  <div class="s-proj">${AV('satellite')}satellite</div>
-  ${ws('worktree-safety','uv','<span>↑2</span>'+I('pr')+'18',true)}
-  ${ws('pr-tab','sig','<span class="k-cnt">1</span>')}
-  ${ws('pty-resize','lil','#17')}
-  ${ws('inbox-view','volt','#21')}
-  <div class="s-proj">${AV('atlas-api','#C7B9FF')}atlas-api</div>
-  ${ws('fix-login-redirect','uv','+31',true)}
-  ${ws('rate-limits','sig','<span class="k-cnt">1</span>')}
-  ${ws('typed-errors','uv','↓3',true)}
-  ${extra}<div class="s-proj">${AV('docs-site','#DCFF3D')}docs-site</div>
-  ${ws('search-index','sig','<span class="k-cnt">1</span>')}
-  <div class="s-me">${AV('octo-dev','#82828A')}octo-dev${I('sliders')}</div></aside>`};
-const CCH=(state='working',t='T+04:12')=>`<div class="s-cc-h"><span class="k-tab on">${PX(state==='ask'?'sig':state==='idle'?'':'uv',state==='working'?'blink':'')}Claude Code</span><span class="k-tab">${I('plus')}</span><span class="r"><span class="k-ro">${t}</span>${I('term')}</span></div>`;
-const TUI={
- working:`<span class="d">satellite/worktree-safety</span>
+const SX=c=>PX(c,c==='uv'?'s-px blink':'s-px');
+const P=d=>`<svg class="icon" viewBox="0 0 16 16"><path d="${d}"/></svg>`;
+const DOWN=P('M3.5 6 8 10.5 12.5 6'),RIGHT=P('m6 3.5 4.5 4.5L6 12.5');
+const XI='<svg class="icon x" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
+const PANE=x=>`<svg class="icon" viewBox="0 0 16 16"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5"/><path d="M${x} 2.75v10.5"/></svg>`;
+const CNT=(a,d,c='')=>`<span class="s-cnt ${c}"><span class="k-ro add">+${a}</span>${d?`<span class="k-ro del">−${d}</span>`:''}</span>`;
+const SIDE=()=>{
+  const ws=(name,px,ro='',on='')=>`<div class="s-ws ${on}">${SX(px)}<span>${name}</span>${ro?`<span class="k-ro">${ro}</span>`:''}</div>`;
+  return`<aside class="s-side"><div class="s-top"><i></i><i></i><i></i>${PANE(6.25)}</div>
+  <div class="s-lock"><svg height="14" width="17"><use href="#mk-twin"/></svg>satellite</div>
+  <span class="k-btn pri s-new">${I('plus')}New workspace<span class="k-kbd">⌘N</span></span>
+  <div class="s-row">${I('search')}Search or run a command<span class="k-kbd">⌘K</span></div>
+  <div class="s-sec">Needs you<span class="k-ro sig">2</span></div>
+  <div class="s-need">${PX('sig')}<b>pr-tab <span>satellite</span></b><p>Claude Code needs you.</p></div>
+  <div class="s-need">${PX('sig')}<b>rate-limits <span>atlas-api</span></b><p>Checks failed on the pull request.</p></div>
+  <div class="s-sec">Repos${I('plus')}</div>
+  <div class="s-repo">${DOWN}satellite</div>
+  ${ws('main','')}
+  ${ws('worktree-safety','lil',SX('volt')+'Ready','on')}
+  ${ws('pr-tab','sig','↑3')}
+  ${ws('pty-resize','uv',SX('uv')+'#17')}
+  <div class="s-repo">${DOWN}atlas-api</div>
+  ${ws('main','')}
+  ${ws('rate-limits','sig',SX('sig')+'#151')}
+  ${ws('typed-errors','uv',I('run')+'1')}
+  <div class="s-foot">${I('agents')}Agents<span class="k-kbd">⌘G</span>${I('sliders')}</div></aside>`};
+const RAIL=()=>{
+  const head=(open,name,count='',right='')=>`<div class="s-ph">${open?DOWN:RIGHT}${name}${count?`<span class="k-ro">${count}</span>`:''}${right}</div>`;
+  const ok=(text,ro='')=>`<div class="s-rr">${I('check')}${text}${ro?`<span class="k-ro">${ro}</span>`:''}</div>`;
+  const file=(letter,name,a,d)=>`<div class="s-fr"><i class="${letter==='A'?'add':''}">${letter}</i>${name}${CNT(a,d)}</div>`;
+  const right=text=>`<span class="r">${text}</span>`;
+  return`<aside class="s-rail"><div class="s-rt">Workspace${PANE(9.75)}</div>
+  ${head(true,'Ready','',right(SX('volt')+'Nothing blocks the merge'))}
+  <div class="s-pb"><div class="s-ok">${PX('volt')}<b>Nothing blocks the merge</b><p>#18 · worktree-safety → main</p></div>
+  ${ok('Checks passed','12/12')}${ok('Approved by octo')}${ok('No conflicts with main')}${ok('Every thread resolved')}
+  <span class="k-btn sec">Open on GitHub</span></div>
+  ${head(true,'Changes','3',CNT(22,4))}
+  <div class="s-pb"><div class="s-vs"><span class="on">Branch</span><span>Uncommitted</span></div>
+  <p class="s-dir">from origin/main</p><p class="s-dir">src/workspaces/</p>
+  ${file('A','delete.test.ts',11)}${file('M','delete.ts',8,2)}${file('M','status.ts',3,2)}</div>
+  ${head(false,'Commits','2',right('since origin/main'))}
+  ${head(false,'Files','',right('No uncommitted files'))}</aside>`};
+const TUI=`<div class="s-tui"><span class="d">satellite/worktree-safety</span>
 
 <b>&gt; Add a safety check before deleting a worktree.
   Never lose unpushed work.</b>
 
-<b>⏺</b> I'll check how workspaces get deleted first.
-
-<span class="g">⏺</span> <b>Read</b>(src/workspaces/delete.ts)
-  <span class="d">⎿  Read 48 lines</span>
-
-<span class="g">⏺</span> <b>Read</b>(src/git/status.ts)
+<b>⏺ Read</b>(src/workspaces/status.ts)
   <span class="d">⎿  Read 31 lines</span>
 
-<span class="g">⏺</span> <b>Update</b>(src/workspaces/delete.ts)
-  <span class="d">⎿  Updated with <span class="a">12 additions</span> and <span class="r">3 removals</span></span>
+<b>⏺ Update</b>(src/workspaces/delete.ts)
+  <span class="d">⎿  Updated with <span class="a">8 additions</span> and <span class="r">2 removals</span></span>
 
-<span class="g">⏺</span> <b>Bash</b>(pnpm test src/workspaces)
+<b>⏺ Write</b>(src/workspaces/delete.test.ts)
+  <span class="d">⎿  Wrote 11 lines</span>
+
+<b>⏺ Bash</b>(npm test)
   <span class="d">⎿  2 passed</span>
 
-<b>⏺</b> The guard asks before removing a worktree that has
-  unpushed commits. Now the branch rule.
-
-<span class="c">✻ Writing the branch rule…</span> <span class="d">(24s · esc to interrupt)</span>
-<span class="bx"><span class="d">&gt;</span> </span><span class="d">  ⏵⏵ accept edits on (shift+tab to cycle)</span>`,
- ask:`<span class="d">satellite/pr-tab</span>
-
-<b>&gt; Open the pull request for this branch.</b>
-
-<span class="g">⏺</span> <b>Bash</b>(pnpm check)
-  <span class="d">⎿  All checks passed</span>
-
-<b>⏺</b> Checks are green. Pushing the branch so I can open
-  the pull request.
-
-<span class="bx ask"><b>Bash command</b>
-
-  git push -u origin pr-tab
-  <span class="d">Push the branch to GitHub</span>
-
-Do you want to proceed?
-<span class="sel">❯ 1. Yes</span>
-  2. Yes, and don't ask again for <b>git push</b> commands
-  3. No, and tell Claude what to do differently <span class="d">(esc)</span></span>`,
- review:`<span class="d">satellite/worktree-safety</span>
-
-<b>&gt; Review from maria-k on src/workspaces/delete.ts:16
-  Keep the branch when it has open review comments,
-  not only when it's unpushed.</b>
-
-<b>⏺</b> Good catch. I'll read the review state from the
-  pull request before deciding.
-
-<span class="g">⏺</span> <b>Bash</b>(gh pr view 18 --json reviewThreads)
-  <span class="d">⎿  1 unresolved thread</span>
-
-<span class="g">⏺</span> <b>Update</b>(src/workspaces/delete.ts)
-  <span class="d">⎿  Updated with <span class="a">4 additions</span> and <span class="r">1 removal</span></span>
-
-<span class="c">✻ Running the tests…</span> <span class="d">(8s · esc to interrupt)</span>
-<span class="bx"><span class="d">&gt;</span> </span><span class="d">  ⏵⏵ accept edits on (shift+tab to cycle)</span>`,
- idle:`<span class="d">atlas-api/fix-login-redirect</span>
-
-<b>&gt; Fix #142. Login redirect loops on Safari.</b>
-
-<span class="g">⏺</span> <b>Update</b>(src/auth/redirect.ts)
-  <span class="d">⎿  Updated with <span class="a">6 additions</span> and <span class="r">2 removals</span></span>
-
-<b>⏺</b> Fixed. Safari kept the old cookie because the
-  redirect set it on the wrong path. The dev server is
-  running, try signing in at localhost:3001.
-
-<span class="bx"><span class="d">&gt;</span> </span><span class="d">  ? for shortcuts</span>`};
-const BAR=(l='worktree-safety')=>`<footer class="s-bar"><span>${PX('uv','blink')}4 working</span><span>${PX('sig')}3 need you</span><span>${I('branch')}${l}</span><span class="r"><span>GitHub · octo-dev</span><span>Claude Code · your setup</span></span></footer>`;
-const HEAD=(name,proj,git,actions)=>`<div class="s-hd"><h5>${name}</h5><span class="crumb">${proj}</span><span class="s-git">${I('branch')}${git}</span><span class="r">${actions}</span></div>`;
-const TABS=(on,pr='#18',prpx='volt')=>{const t=[['diff','Changes','<span class="k-ro">4</span>'],['files','Files',''],['pr','Pull request',`<span class="k-ro">${pr}</span>${PX(prpx)}`],['globe','Browser','<span class="k-ro">:3001</span>']];
-  return`<div class="s-tabs">${t.map(([i,n,x])=>`<span class="k-tab ${on===n?'on':''}">${I(i)}${n}${x}</span>`).join('')}<span class="r"><span class="k-btn ghost sm">${I('term')}Terminal</span></span></div>`};
-const SHELL=({sel,inbox,main,cc,bar})=>`<div class="s-app">${SIDE(sel,inbox)}<main class="s-main">${main}</main><section class="s-cc">${cc}</section>${BAR(bar)}</div>`;
-const DIFF=`<div class="s-diff">
-<div><span>14</span><span></span><span><span class="kw">export async function</span> deleteWorkspace(ws) {</span></div>
-<div><span>15</span><span></span><span>  <span class="kw">const</span> state = <span class="kw">await</span> git.status(ws.path)</span></div>
-<div class="d"><span>16</span><span>−</span><span>  <span class="kw">await</span> git.worktreeRemove(ws.path)</span></div>
-<div class="a"><span>16</span><span>+</span><span>  <span class="kw">if</span> (state.unpushed) {</span></div>
-<div class="a"><span>17</span><span>+</span><span>    <span class="kw">const</span> ok = <span class="kw">await</span> confirm(<span class="str">'Work isn’t pushed'</span>)</span></div>
-<div class="a"><span>18</span><span>+</span><span>    <span class="kw">if</span> (!ok) <span class="kw">return</span></span></div>
-<div class="a"><span>19</span><span>+</span><span>  }</span></div>
-</div>`;
-const AVS='width:16px;height:16px;padding:2px;border-radius:4px';
+<b>⏺</b> Deleting a worktree now asks first when it has
+  unpushed commits. The pull request is up to date.
+<span class="bx"><span class="d">&gt;</span> </span></div>`;
+const SHELL=main=>`<div class="s-app">${SIDE()}<main class="s-main">${main}</main>${RAIL()}</div>`;
 const SCR={
- work:()=>SHELL({sel:'worktree-safety',
-  main:HEAD('worktree-safety','satellite','worktree-safety → main <span class="k-ro">↑2</span>',`<span class="k-btn sec ic sm">${I('files')}</span><span class="k-btn sec sm">${I('run')}Run</span><span class="k-btn uv sm">${I('pr')}View pull request</span>`)+TABS('Changes')+
-  `<div class="s-body"><div class="s-tool"><span class="k-seg"><span class="on">All</span><span>Uncommitted</span><span>By commit</span></span><span class="k-ro add">+12</span><span class="k-ro">−3</span><span class="r"><span class="k-btn sec sm">Commit</span><span class="k-btn sec sm">Push<span class="k-ro">↑2</span></span></span></div>
-  <div class="s-file">${CHEV}src/workspaces/delete.ts<span class="r"><span class="k-ro add">+8</span><span class="k-ro">−1</span><span class="k-lab" style="font-size:12px"><span class="k-cb"></span>Viewed</span></span></div>${DIFF}
-  <div class="s-cmt"><p>Use the same wording as the archive dialog, "has work that isn’t pushed"</p><div class="f"><span class="k-help">Line 17 · goes into this Claude Code prompt</span><span class="k-btn ghost sm">Cancel</span><span class="k-btn pri sm">Send to Claude Code<span class="k-kbd">⌘↵</span></span></div></div>
-  <div class="s-file cl">${CHEV}src/git/status.ts<span class="r"><span class="k-ro add">+3</span><span class="k-ro">−2</span></span></div>
-  <div class="s-file cl">${CHEV}src/workspaces/delete.test.ts<span class="r"><span class="k-ro add">+1</span><span class="k-ro">−0</span></span></div>
-  <div class="s-file cl">${CHEV}docs/workspaces.md<span class="r"><span class="k-ro add">+0</span><span class="k-ro">−0</span></span></div></div>`,
-  cc:CCH('working')+`<div class="s-tui">${TUI.working}</div>`}),
- pr:()=>SHELL({sel:'worktree-safety',
-  main:HEAD('worktree-safety','satellite','worktree-safety → main <span class="k-ro">↓3</span>',`<span class="k-btn sec sm">${I('run')}Run</span><span class="k-btn sec sm">Open on GitHub</span>`)+TABS('Pull request')+
-  `<div class="s-body"><div class="s-pr"><h3>Add a safety check before deleting a worktree<span class="k-ro">#18</span></h3>
-  <div class="meta"><span class="k-tag uv">Open</span>${I('branch')}worktree-safety → main<span>·</span>opened by Claude Code for octo-dev</div>
-  <div class="s-warn">${I('branch')}main moved 3 commits ahead, no conflicts<span class="k-btn sec sm">Update branch</span></div>
-  <div class="s-h6">Checks<span class="k-ro">2/3</span></div>
-  <div class="k-checks"><div>${PX('volt')}Format and lint<span class="k-ro">12s</span></div><div>${PX('volt')}Typecheck<span class="k-ro">31s</span></div><div>${PX('uv','blink')}Tests · macOS<span class="k-ro">T+01:04</span></div></div>
-  <div class="s-h6">Review</div>
-  <div class="s-rev"><div class="h">${AV('maria-k','#C7B9FF')}<b>maria-k</b> requested changes on src/workspaces/delete.ts<span class="k-ro">2h</span></div>
-  <div class="q">16 + if (state.unpushed) {</div><p>Keep the branch when it has open review comments too, not only when it’s unpushed.</p>
-  <div class="f"><span class="k-btn sec sm">${I('check')}Sent to Claude Code</span><span class="k-btn sec sm">Reply on GitHub</span><span class="k-btn ghost sm">Resolve</span></div></div>
-  <div class="s-merge"><span class="k-seg"><span class="on">Squash</span><span>Merge</span><span>Rebase</span></span><span class="k-lab"><span class="k-cb on">${I('check')}</span>Archive the workspace after merging</span><span class="k-btn uv ds">${I('check')}Merge</span></div></div></div>`,
-  cc:CCH('working','T+00:38')+`<div class="s-tui">${TUI.review}</div>`}),
- browser:()=>SHELL({sel:'fix-login-redirect',bar:'fix-login-redirect',
-  main:HEAD('fix-login-redirect','atlas-api','fix-login-redirect → main <span class="k-ro">↑1</span>',`<span class="k-btn sec sm">${SPIN}Running</span><span class="k-btn sec sm">${I('agent')}Ask for a pull request</span>`)+TABS('Browser','#142','out')+
-  `<div class="s-body"><div class="s-url">${I('run','style="transform:scaleX(-1)"')}${I('run')}<div class="k-in">localhost:3001/login<span class="k-tag" style="margin-left:auto">fix-login-redirect</span></div><span class="k-btn sec sm">Pick element</span></div>
-  <div class="s-page"><div class="s-site"><h4>Sign in to Atlas</h4><p>Use your work email</p><div class="f">maria@atlas.dev</div><div class="f">••••••••••</div><div class="b">Continue<div class="s-pick"><span>button.primary · 300×36</span></div>
-  <div class="s-pop"><b style="font-weight:600">Ask about this element</b><div class="k-in" style="--side:#F6F6F3;--ctl:#D6D6D1;--fg:#0A0A0B;--dim:#68686F;height:30px;font-size:12.5px">Make it full width on mobile</div><span class="k-btn pri sm" style="--pri-bg:#0A0A0B;--pri-fg:#F4F4F1;align-self:flex-end">Send to Claude Code<span class="k-kbd">↵</span></span></div></div></div></div></div>
-  <div class="s-drawer"><div class="s-dt"><span class="k-tab on">${PX('uv','blink')}Run · pnpm dev</span><span class="k-tab">${I('term')}zsh</span><span class="r"><span class="k-btn ghost sm">Stop</span></span></div>
-<pre><span class="d">$ pnpm dev</span>
-  <span class="u">▲</span> ready in 812ms
-  <span class="u">→</span> Local   http://localhost:3001  <span class="d">SATELLITE_PORT, unique to this workspace</span>
-  <span class="d">GET /login 200 · GET /auth/callback 302 · GET /home 200</span></pre></div>`,
-  cc:CCH('idle','T+11:52')+`<div class="s-tui">${TUI.idle}</div>`}),
- inbox:()=>SHELL({sel:'',inbox:true,bar:'inbox',
-  main:`<div class="s-hd"><h5>Inbox</h5><span class="crumb">every agent, every project</span><span class="r"><span class="k-seg"><span class="on">All 9</span><span>Needs you 3</span><span>Ready 2</span><span>Working 4</span></span></span></div>
-  <div class="s-ib"><div class="s-ibg">${PX('sig')}Needs you</div>
-  <div class="s-ibr on">${PX('sig')}<div class="t">pr-tab<span>satellite</span></div><div class="m">Claude Code asks to run <code>git push -u origin pr-tab</code></div><div class="x"><span class="k-ro">now</span><span class="k-kbd">↵</span></div></div>
-  <div class="s-ibr">${PX('sig')}<div class="t">rate-limits<span>atlas-api</span></div><div class="m">Checks failed · typecheck, 2 errors in src/limits.ts</div><div class="x"><span class="k-ro">4m</span><span class="k-btn sec sm">Send to Claude Code</span></div></div>
-  <div class="s-ibr">${PX('sig')}<div class="t">search-index<span>docs-site</span></div><div class="m">Conflicts with main in 2 files</div><div class="x"><span class="k-ro">12m</span><span class="k-btn sec sm">Resolve</span></div></div>
-  <div class="s-ibg">${PX('volt')}Ready to review</div>
-  <div class="s-ibr">${PX('volt')}<div class="t">inbox-view<span>satellite</span><span class="k-tag volt">12/12</span></div><div class="m">Pull request #21 · group agents that need you, across projects</div><div class="x"><span class="k-ro add">+214</span><span class="k-btn uv sm">Review</span></div></div>
-  <div class="s-ibr">${PX('lil')}<div class="t">pty-resize<span>satellite</span><span class="k-tag lil">Approved</span></div><div class="m">Pull request #17 · ready to merge</div><div class="x"><span class="k-btn uv sm">${I('check')}Merge</span></div></div>
-  <div class="s-ibg">${PX('uv','blink')}Working</div>
-  <div class="s-ibr">${PX('uv','blink')}<div class="t">worktree-safety<span>satellite</span></div><div class="m">Update src/workspaces/delete.ts</div><div class="x"><span class="k-ro">T+04:12</span></div></div>
-  <div class="s-ibr">${PX('uv','blink')}<div class="t">typed-errors<span>atlas-api</span></div><div class="m">Bash pnpm test src/errors</div><div class="x"><span class="k-ro">T+11:52</span></div></div></div>`,
-  cc:CCH('ask','T+02:31')+`<div class="s-tui">${TUI.ask}</div>`}),
- onboard:()=>`<div class="s-onb"><canvas data-mz="dark" data-cell="14"></canvas><div class="s-card mz-clear">
-  <svg height="34" width="41" style="color:var(--fg)"><use href="#mk-twin"/></svg><h2>welcome to satellite</h2><p>Three checks, then launch your first agent</p>
-  <div class="s-chk"><div>${PX('volt')}<b>Git</b><span>2.47 found</span><span class="k-ro">✓</span></div>
-  <div>${PX('volt')}<b>Claude Code</b><span>found, runs with your own setup</span><span class="k-ro">✓</span></div>
-  <div>${PX('sig')}<b>GitHub</b><span>for repos, checks and reviews</span><span class="k-btn pri sm">Sign in with GitHub</span></div></div>
-  <div class="f"><span class="k-ro">02 / 03</span><span class="k-btn ghost">Skip GitHub for now</span><span class="k-btn uv ds">Add your first project</span></div></div></div>`,
- settings:()=>`<div class="s-set"><aside class="s-side"><div class="s-top"><i></i><i></i><i></i></div>
-  <div class="s-row">${I('run','style="transform:scaleX(-1)"')}Back to workspaces</div>
-  <div class="s-sec">App</div><div class="s-row">General</div><div class="s-row">Appearance</div><div class="s-row">Notifications</div><div class="s-row">Shortcuts</div>
-  <div class="s-sec">Connections</div><div class="s-row">${I('agent')}Claude Code</div><div class="s-row">${I('pr')}Git and GitHub</div>
-  <div class="s-sec">Projects</div><div class="s-row on">${AV('satellite','#6A4BFF',AVS)}satellite</div><div class="s-row">${AV('atlas-api','#C7B9FF',AVS)}atlas-api</div><div class="s-row">${AV('docs-site','#DCFF3D',AVS)}docs-site</div></aside>
-  <div class="s-setc"><h3>satellite</h3><p>How every workspace of this project is set up, run and cleaned up</p>
-  <div class="k-tabs"><span class="k-tab on">Scripts</span><span class="k-tab">Files</span><span class="k-tab">Git</span></div>
-  <div class="s-fld"><div><b>Setup</b><span>Runs once in every new worktree</span></div><div class="k-in">pnpm install</div></div>
-  <div class="s-fld"><div><b>Run</b><span>Starts with the Run button</span></div><div style="display:flex;flex-direction:column;gap:8px"><div class="k-in">pnpm dev --port $SATELLITE_PORT</div><span class="k-help">Each workspace gets a free port and a link in its Browser tab</span></div></div>
-  <div class="s-fld"><div><b>Archive</b><span>Runs before a worktree is removed</span></div><div class="k-in"><span class="ph">Optional, like stopping a database</span></div></div>
-  <div class="s-fld"><div><b>Files to copy</b><span>Not in Git, copied into every new worktree</span></div><div class="s-chips"><span class="k-tag out code">local.config.json</span><span class="k-tag out code">certs/localhost.pem</span><span class="k-btn ghost sm">${I('plus')}Add</span></div></div>
-  <div class="s-note">${I('files')}Saved on this Mac, never in the repository. Files listed in .worktreeinclude are copied too</div></div></div>`,
- addProject:()=>`<div class="k-dlg"><div class="k-dlg-h"><h4>Add a project</h4><span class="k-btn ghost ic sm">${XI}</span></div>
-  <div class="k-dlg-b"><span class="k-seg"><span class="on">From GitHub</span><span>From a URL</span><span>Open a folder</span></span>
-  <div class="k-in fc">${I('search')}atl<span class="car"></span><span class="k-kbd" style="margin-left:auto">octo-dev</span></div>
-  <div class="s-list"><div class="on">${AV('atlas-api','#C7B9FF')}atlas/atlas-api<span class="k-tag">Private</span><span class="k-ro">2h</span></div><div>${AV('atlas-web','#DCFF3D')}atlas/atlas-web<span class="k-tag">Private</span><span class="k-ro">1d</span></div><div>${AV('atlas-cli')}octo-dev/atlas-cli<span class="k-ro">3w</span></div></div>
-  <div class="k-fl"><b>Clone into</b><div class="k-in">${I('files')}~/Code/atlas-api<span class="k-btn ghost sm" style="margin-left:auto">Change</span></div></div></div>
-  <div class="k-dlg-f"><span class="k-lab"><span class="k-kbd">Esc</span>to close</span><span class="k-btn ghost">Cancel</span><span class="k-btn pri">Clone and open<span class="k-kbd">↵</span></span></div></div>`,
- newWs:()=>`<div class="k-dlg"><div class="k-dlg-h"><h4>New workspace</h4><span class="k-btn ghost ic sm">${XI}</span></div>
-  <div class="k-dlg-b"><span class="k-seg"><span>New branch</span><span>Pull request</span><span class="on">Issue</span></span>
-  <div class="s-list"><div class="on"><span class="k-ro">#142</span>Login redirect loops on Safari<span class="k-tag sig" style="margin-left:auto">bug</span></div><div><span class="k-ro">#139</span><span>Rate limit per API key</span><span class="k-tag" style="margin-left:auto">feature</span></div></div>
-  <div class="k-dlg-2"><div class="k-fl"><b>Name</b><div class="k-in">fix-login-redirect</div></div><div class="k-fl"><b>From</b><div class="k-in">${I('branch')}main<span class="k-ro" style="margin-left:auto">fetched now</span></div></div></div>
-  <div class="k-fl"><b>First prompt for Claude Code</b><div class="s-ta">Fix #142. Login redirect loops on Safari after the session expires. Steps and logs are in the issue.</div></div>
-  <span class="k-lab"><span class="k-tg on"></span>Run the setup script first</span></div>
-  <div class="k-dlg-f"><span class="k-lab"><span class="k-kbd">Esc</span>to close</span><span class="k-btn ghost">Cancel</span><span class="k-btn pri">Create workspace<span class="k-kbd">⌘↵</span></span></div></div>`,
- archive:()=>`<div class="k-dlg"><div class="k-dlg-h"><h4>Archive fix-login-redirect</h4></div><p class="k-dlg-p">Here is what happens to the work in this worktree</p>
-  <div class="k-dlg-b"><div class="s-loss"><div>${PX('sig')}2 commits aren’t pushed<span class="k-ro">↑2</span></div><div>${PX('uv','blink')}The dev server is running on :3001<span class="k-ro">stops</span></div><div>${PX('lil')}Pull request #142 isn’t merged yet<span class="k-ro">stays open</span></div></div>
-  <span class="k-lab"><span class="k-cb"></span>Delete the branch too</span><span class="k-help" style="margin-top:-8px">Kept by default because it has work that isn’t pushed</span></div>
-  <div class="k-dlg-f"><span class="k-btn ghost" style="margin-right:auto">Cancel</span><span class="k-btn dng">Archive anyway</span><span class="k-btn pri">Push, then archive<span class="k-kbd">⌘↵</span></span></div></div>`,
- empty:()=>`<div class="s-onb"><canvas data-mz="dark" data-cell="12"></canvas><div class="s-card mz-clear" style="width:420px"><h2 style="font-size:32px">atlas-api is ready</h2><p>Start a workspace and hand it to Claude Code. Each one gets its own worktree and branch.</p>
-  <div class="s-list"><div><span class="k-ro">#142</span><span>Login redirect loops on Safari</span><span class="k-btn sec sm" style="margin-left:auto">Start</span></div><div><span class="k-ro">#139</span><span>Rate limit per API key</span><span class="k-btn sec sm" style="margin-left:auto">Start</span></div></div>
-  <div class="f"><span class="k-btn pri">${I('plus')}New workspace<span class="k-kbd">⌘N</span></span><span class="k-btn ghost">Start from a pull request</span></div></div></div>`
+ work:()=>SHELL(`<div class="s-hd"><span>satellite / <b>worktree-safety</b></span>${CNT(22,4,'wide')}<span class="s-chip volt">${SX('volt')}<span class="k-ro">#18<span class="wide"> open · all 12 passed</span></span></span><span class="k-btn pri">Merge on GitHub</span>${I('more')}</div>
+  <div class="s-tabs"><span class="on">${SX('lil')}Session 1${XI}</span><span>${I('diff')}delete.ts</span><span>${I('plus')}</span></div>${TUI}`),
+ agents:()=>{
+  const row=(px,name,place,state,pr,age)=>`<div class="s-ar">${PX(px,px==='uv'?'blink':'')}<span><b>${name}</b><small>${place} · Session 1</small></span><span>${state}</span><span><span class="s-chip ${pr?px:''}">${pr?`<span class="k-ro">${pr}</span>`:'no PR'}</span></span><span class="k-ro">${age}</span></div>`;
+  const group=(px,title,...rows)=>`<div class="s-gh">${PX(px,'s-px')}${title}<span class="k-ro">${rows.length}</span></div>${rows.join('')}`;
+  return SHELL(`<div class="s-hd s-back"><b>Back</b><span class="k-kbd">Esc</span></div>
+  <div class="s-page"><h5>agents</h5><p>5 sessions in 2 repos. 2 need you.</p>
+  ${group('sig','Needs you',row('sig','pr-tab','satellite','Claude Code needs you','','12M'),row('sig','rate-limits','atlas-api','The pull request needs you','#151','4M'))}
+  ${group('volt','Nothing blocks',row('volt','worktree-safety','satellite','Nothing blocks the merge','#18','1M'))}
+  ${group('uv','Working',row('uv','typed-errors','atlas-api','Working','','11M'),row('uv','pty-resize','satellite','Working','#17','3M'))}</div>`)}
 };
-/* ── Screens, second round. Same shell, more moments ── */
-const PROG=(n,t=24)=>`<span class="k-prog">${Array.from({length:t},(_,i)=>`<i class="${i<n?'on':''}"></i>`).join('')}</span>`;
-/* activity strip, one cell per 5 minutes over the last two hours. u working, s waiting on you, . idle */
-const ACT=s=>`<span class="s-act">${[...s].map(c=>`<i class="${c==='u'?'u':c==='s'?'s':c==='v'?'v':''}"></i>`).join('')}</span>`;
-const SHELLF=({sel,inbox,main,bar,extra})=>`<div class="s-app full">${SIDE(sel,inbox,extra)}<main class="s-main">${main}</main>${BAR(bar)}</div>`;
-const SHELLX=({sel,inbox,main,cc,bar,extra})=>`<div class="s-app">${SIDE(sel,inbox,extra)}<main class="s-main">${main}</main><section class="s-cc">${cc}</section>${BAR(bar)}</div>`;
-const CCT=(tabs,t='T+04:12',menu='')=>`<div class="s-cc-h">${tabs.map(([px,b,n,on])=>`<span class="k-tab ${on?'on':''}">${PX(px,b)}${n}</span>`).join('')}<span class="k-tab ${menu?'on':''}">${I('plus')}</span><span class="r"><span class="k-ro">${t}</span>${I('term')}</span></div>${menu}`;
-const SETSIDE=on=>{const r=(n,ic='')=>`<div class="s-row ${on===n?'on':''}">${ic}${n}</div>`;
-  return`<aside class="s-side"><div class="s-top"><i></i><i></i><i></i></div>
-  <div class="s-row">${I('run','style="transform:scaleX(-1)"')}Back to workspaces</div>
-  <div class="s-sec">App</div>${r('General')}${r('Appearance')}${r('Notifications')}${r('Shortcuts')}
-  <div class="s-sec">Connections</div>${r('Claude Code',I('agent'))}${r('Git and GitHub',I('pr'))}
-  <div class="s-sec">Projects</div><div class="s-row">${AV('satellite','#6A4BFF',AVS)}satellite</div><div class="s-row">${AV('atlas-api','#C7B9FF',AVS)}atlas-api</div><div class="s-row">${AV('docs-site','#DCFF3D',AVS)}docs-site</div></aside>`};
-
-Object.assign(TUI,{
- conflict:`<span class="d">docs-site/search-index</span>
-
-<b>&gt; Add fuzzy search to the docs index.</b>
-
-<span class="g">⏺</span> <b>Update</b>(src/search/index.ts)
-  <span class="d">⎿  Updated with <span class="a">9 additions</span> and <span class="r">2 removals</span></span>
-
-<b>⏺</b> Fuzzy search is in and the tests pass. Ready
-  for review.
-
-<span class="bx"><span class="d">&gt;</span> Resolve the conflicts with main in
-  src/search/index.ts. Keep fuzzy search and the
-  new locale argument from main.<span class="cur"> </span></span><span class="d">  Typed by Satellite · ↵ to send</span>`,
- fix:`<span class="d">atlas-api/rate-limits</span>
-
-<b>&gt; Checks failed on #151. Typecheck found 2 errors
-  in src/limits.ts, log below.
-  <span class="d">42:18 TS2345 string | undefined to string
-  57:9  TS2322 number to Duration</span></b>
-
-<b>⏺</b> Two small type fixes. The key can be missing
-  on public routes, and the window needs a Duration.
-
-<span class="g">⏺</span> <b>Read</b>(src/limits.ts)
-  <span class="d">⎿  Read 88 lines</span>
-
-<span class="g">⏺</span> <b>Update</b>(src/limits.ts)
-  <span class="d">⎿  Updated with <span class="a">3 additions</span> and <span class="r">2 removals</span></span>
-
-<span class="g">⏺</span> <b>Bash</b>(pnpm typecheck)
-  <span class="d">⎿  No errors</span>
-
-<span class="c">✻ Pushing the fix…</span> <span class="d">(6s · esc to interrupt)</span>
-<span class="bx"><span class="d">&gt;</span> </span><span class="d">  ⏵⏵ accept edits on (shift+tab to cycle)</span>`,
- tests:`<span class="d">satellite/worktree-safety · session 2</span>
-
-<b>&gt; Write tests for the archive dialog. Cover the
-  unpushed, running server and open PR cases.</b>
-
-<span class="g">⏺</span> <b>Read</b>(src/workspaces/archive.tsx)
-  <span class="d">⎿  Read 120 lines</span>
-
-<span class="g">⏺</span> <b>Write</b>(src/workspaces/archive.test.tsx)
-  <span class="d">⎿  Wrote 64 lines</span>
-
-<span class="c">✻ Running the tests…</span> <span class="d">(12s · esc to interrupt)</span>
-<span class="bx"><span class="d">&gt;</span> </span><span class="d">  ⏵⏵ accept edits on (shift+tab to cycle)</span>`,
- login:`<span class="d">atlas-api/fix-login-redirect</span>
-
-<b> Welcome to Claude Code</b>
-
- Select login method
-
-<span class="sel"> ❯ 1. Claude account with
-      subscription</span>
-   2. Anthropic Console account
-
-`,
- ended:`<span class="d">docs-site/search-index</span>
-
-<b>⏺</b> Fuzzy search is in and the
-  tests pass. Ready for review.
-
-<b>&gt; /exit</b>
-
-<span class="d">$ </span>`
-});
-
-const CONFLICT=`<div class="s-cf">
-<div class="s-cf-h"><b>src/search/index.ts</b><span class="k-tag sig">Conflict</span><span class="r"><span class="k-ro">Lines 12–16</span></span></div>
-<div class="s-diff">
-<div><span>12</span><span></span><span><span class="kw">export function</span> buildIndex(docs, locale) {</span></div>
-</div>
-<div class="s-cf-side y"><span class="s-cf-l">Yours · search-index</span><div class="s-diff">
-<div><span>13</span><span></span><span>  <span class="kw">const</span> tokens = docs.flatMap(tokenize)</span></div>
-<div><span>14</span><span></span><span>  <span class="kw">return</span> createIndex(tokens, { fuzzy: <span class="kw">true</span> })</span></div></div></div>
-<div class="s-cf-side m"><span class="s-cf-l">main · 5 commits ahead</span><div class="s-diff">
-<div><span>13</span><span></span><span>  <span class="kw">const</span> tokens = docs.flatMap(d =&gt; tokenize(d, locale))</span></div>
-<div><span>14</span><span></span><span>  <span class="kw">return</span> createIndex(tokens)</span></div></div></div>
-<div class="s-cf-f"><span class="k-btn sec sm">Keep yours</span><span class="k-btn sec sm">Keep main</span><span class="k-btn sec sm">Keep both</span><span class="k-btn uv sm">${I('agent')}Ask Claude Code</span><span class="k-help">Writes the request into the prompt on the right, you press enter</span></div>
-<div class="s-diff"><div><span>15</span><span></span><span>}</span></div></div>
-</div>`;
-
-const SESMENU=`<div class="k-menu s-sesm">
-<a class="k-hov">${I('agent')}New Claude Code session<span class="k-kbd">⌘T</span></a>
-<a>${I('run')}Continue the last session</a>
-<a>${I('search')}Resume a session…</a>
-<hr><a>${I('term')}Terminal in this worktree<span class="k-kbd">⌃\`</span></a>
-<hr><span class="s-mh">Recent in this worktree</span>
-<a class="dim">${PX('')}Plan the branch rule<span class="k-ro">1h</span></a>
-<a class="dim">${PX('')}Read how archive works<span class="k-ro">3h</span></a></div>`;
-
-Object.assign(SCR,{
- conflict:()=>SHELLX({sel:'search-index',bar:'search-index',
-  main:HEAD('search-index','docs-site','search-index ← main <span class="k-ro">↓5</span>',`<span class="k-btn ghost sm">Abort update</span><span class="k-btn uv sm ds">${I('check')}Finish update</span>`)+TABS('Changes','#24','sig')+
-  `<div class="s-body"><div class="s-band sig">${PX('sig')}<b>Updating from main</b>2 files conflict, 1 resolved<span class="r">${PROG(12,24)}<span class="k-ro">1 / 2</span></span></div>
-  <div class="s-file">${I('check')}src/search/rank.ts<span class="r"><span class="k-tag volt">Resolved</span></span></div>
-  ${CONFLICT}
-  <div class="s-file cl">${CHEV}src/search/tokenize.ts<span class="r"><span class="k-ro">from main</span><span class="k-ro add">+14</span></span></div></div>`,
-  cc:CCH('idle','T+00:00')+`<div class="s-tui">${TUI.conflict}</div>`}),
-
- checks:()=>SHELLX({sel:'rate-limits',bar:'rate-limits',
-  main:HEAD('rate-limits','atlas-api','rate-limits → main <span class="k-ro">↑4</span>',`<span class="k-btn sec sm">${I('run')}Run</span><span class="k-btn sec sm">Open on GitHub</span>`)+TABS('Pull request','#151','sig')+
-  `<div class="s-body"><div class="s-pr"><h3>Rate limit per API key<span class="k-ro">#151</span></h3>
-  <div class="meta"><span class="k-tag uv">Open</span>${I('branch')}rate-limits → main<span>·</span>closes #139</div>
-  <div class="s-h6">Checks<span class="k-ro">2/3</span></div>
-  <div class="k-checks"><div>${PX('volt')}Format and lint<span class="k-ro">9s</span></div><div class="s-ck-open">${PX('sig')}<b>Typecheck</b><span class="dim">2 errors in src/limits.ts</span><span class="k-ro">41s</span></div>
-  <div class="s-ck-log"><pre><span class="d">$ pnpm typecheck</span>
-<span class="e">src/limits.ts:42:18</span> error TS2345 Argument of type 'string | undefined'
-  is not assignable to parameter of type 'string'.
-<span class="e">src/limits.ts:57:9</span>  error TS2322 Type 'number' is not assignable to type 'Duration'.
-<span class="d">Found 2 errors in 1 file.</span></pre>
-  <div class="f"><span class="k-btn sec sm">${I('check')}Sent to Claude Code</span><span class="k-btn ghost sm">${I('refresh')}Re-run</span><span class="k-btn ghost sm">Full log</span><span class="k-help">The errors and a link to the log went into the session on the right</span></div></div>
-  <div>${PX('volt')}Tests · macOS<span class="k-ro">1m 12s</span></div></div>
-  <div class="s-h6">Review</div>
-  <div class="s-empty">${I('pr')}No reviews yet<span class="k-btn ghost sm">Request review</span></div></div></div>`,
-  cc:CCH('working','T+01:46')+`<div class="s-tui">${TUI.fix}</div>`}),
-
- board:()=>{const card=(px,b,ws,proj,c,line,meta,act,extra='')=>`<div class="s-bc ${extra}"><div class="t">${PX(px,b)}<b>${ws}</b>${AV(proj,c,AVS)}</div><div class="l">${line}</div>${ACT(act)}<div class="m">${meta}</div></div>`;
-  return SHELLF({sel:'',inbox:'all',bar:'all agents',
-  main:`<div class="s-hd"><h5>All agents</h5><span class="crumb">8 workspaces in 3 projects</span><span class="r"><span class="k-seg"><span class="on">Board</span><span>List</span></span><span class="k-btn sec sm">All projects${CHEV}</span><span class="k-btn pri sm">${I('plus')}New workspace<span class="k-kbd">⌘N</span></span></span></div>
-  <div class="s-board">
-  <div class="s-col"><div class="s-colh">${PX('sig')}Needs you<span class="k-ro">3</span></div>
-   ${card('sig','','pr-tab','satellite','#6A4BFF','Asks to run <code>git push -u origin pr-tab</code>','<span>'+I('branch')+'↑3</span><span class="k-ro">now</span>','uuuuuuuuuuuuuuuuuuuuuuss','on')}
-   ${card('sig','','rate-limits','atlas-api','#C7B9FF','Checks failed · typecheck, 2 errors','<span>'+I('pr')+'#151</span><span class="s-cks">'+PX('volt')+PX('sig')+PX('volt')+'</span><span class="k-ro">4m</span>','.....uuuuuuuuuuuuu.ssss')}
-   ${card('sig','','search-index','docs-site','#DCFF3D','Conflicts with main in 2 files','<span>'+I('branch')+'↓5</span><span class="k-ro">12m</span>','uuuuuuuuuu......ssssssss')}</div>
-  <div class="s-col"><div class="s-colh">${PX('uv','blink')}Working<span class="k-ro">3</span></div>
-   ${card('uv','blink','worktree-safety','satellite','#6A4BFF','Update src/workspaces/delete.ts','<span>'+I('branch')+'↑2</span><span>'+I('pr')+'#18</span><span class="k-ro">T+04:12</span>','..........uuuuuuuuuuuuuu')}
-   ${card('uv','blink','fix-login-redirect','atlas-api','#C7B9FF','Bash pnpm dev','<span>'+I('branch')+'↑1</span><span class="k-ro">T+11:52</span>','...uuuuuuu.uuuuuuuuuuuuu')}
-   ${card('uv','blink','typed-errors','atlas-api','#C7B9FF','Bash pnpm test src/errors','<span>'+I('branch')+'↓3</span><span class="k-ro">T+00:52</span>','uuuuuuuuuuuuuuuuuuuuuuuu')}</div>
-  <div class="s-col"><div class="s-colh">${PX('volt')}Ready to review<span class="k-ro">2</span></div>
-   ${card('volt','','inbox-view','satellite','#6A4BFF','Group agents that need you, across projects','<span>'+I('pr')+'#21</span><span class="s-cks">'+PX('volt')+PX('volt')+PX('volt')+'</span><span class="k-ro add">+214</span>','uuuuuuuuuuuuuu.vvvvvvvvv')}
-   ${card('lil','','pty-resize','satellite','#6A4BFF','Approved by maria-k · ready to merge','<span>'+I('pr')+'#17</span><span class="s-cks">'+PX('volt')+PX('volt')+PX('volt')+'</span><span class="k-ro">1h</span>','uuuuuu..................')}</div>
-  <div class="s-col dim"><div class="s-colh">${PX('')}Merged today<span class="k-ro">2</span></div>
-   ${card('','','docs-nav','docs-site','#DCFF3D','Merged #22 · archived, branch deleted','<span>'+I('archive')+'archived</span><span class="k-ro">3h</span>','........................','gh')}
-   ${card('','','retry-fetch','atlas-api','#C7B9FF','Merged #148 · archived, branch kept','<span>'+I('archive')+'archived</span><span class="k-ro">5h</span>','........................','gh')}</div>
-  </div>
-  <div class="s-legend"><span>${ACT('u')}working</span><span>${ACT('s')}waiting on you</span><span>${ACT('v')}ready</span><span>${ACT('.')}idle</span><span class="k-ro">last 2 hours · 1 cell per 5 minutes</span></div>`})},
-
- files:()=>SHELL({sel:'worktree-safety',
-  main:HEAD('worktree-safety','satellite','worktree-safety → main <span class="k-ro">↑2</span>',`<span class="k-btn sec sm">${I('ext')}Open in editor</span>`)+TABS('Files')+
-  `<div class="s-body s-fx"><div class="s-tree"><div class="k-in" style="height:28px;font-size:12px">${I('search')}<span class="ph">Go to file</span><span class="k-kbd" style="margin-left:auto">⌘P</span></div>
-  <div class="s-tr">${CHEV}<b>src</b></div>
-  <div class="s-tr i1">${CHEV}<b>git</b></div><div class="s-tr i2">status.ts<span class="st m">M</span></div><div class="s-tr i2">worktree.ts</div>
-  <div class="s-tr i1">${CHEV}<b>workspaces</b></div><div class="s-tr i2">archive.tsx</div><div class="s-tr i2 on">delete.ts<span class="st m">M</span></div><div class="s-tr i2">delete.test.ts<span class="st a">A</span></div><div class="s-tr i2">create.ts</div>
-  <div class="s-tr i1">${CHEV}<b>terminal</b></div>
-  <div class="s-tr">${CHEV}<b>docs</b></div><div class="s-tr i1">workspaces.md<span class="st m">M</span></div>
-  <div class="s-tr">package.json</div><div class="s-tr">.worktreeinclude</div></div>
-  <div class="s-view"><div class="s-file">src/workspaces/delete.ts<span class="r"><span class="k-seg"><span>File</span><span class="on">Blame</span></span></span></div>
-  <div class="s-code">
-  <div><i></i><span>10</span><span><span class="kw">import</span> { git } <span class="kw">from</span> <span class="str">'../git'</span></span><em>maria-k · 3w</em></div>
-  <div><i></i><span>11</span><span><span class="kw">import</span> { confirm } <span class="kw">from</span> <span class="str">'../ui/confirm'</span></span></div>
-  <div><i></i><span>12</span><span></span></div>
-  <div><i></i><span>13</span><span><span class="cm">// Keep work that isn't on GitHub</span></span></div>
-  <div><i></i><span>14</span><span><span class="kw">export async function</span> deleteWorkspace(ws) {</span></div>
-  <div><i></i><span>15</span><span>  <span class="kw">const</span> state = <span class="kw">await</span> git.status(ws.path)</span></div>
-  <div class="c"><i></i><span>16</span><span>  <span class="kw">if</span> (state.unpushed) {</span><em>Claude Code · 4m</em></div>
-  <div class="c"><i></i><span>17</span><span>    <span class="kw">const</span> ok = <span class="kw">await</span> confirm(<span class="str">'Work isn’t pushed'</span>)</span></div>
-  <div class="c"><i></i><span>18</span><span>    <span class="kw">if</span> (!ok) <span class="kw">return</span></span></div>
-  <div class="c"><i></i><span>19</span><span>  }</span></div>
-  <div><i></i><span>20</span><span>  <span class="kw">await</span> git.worktreeRemove(ws.path)</span><em>maria-k · 2w</em></div>
-  <div><i></i><span>21</span><span>  <span class="kw">await</span> ports.release(ws.port)</span></div>
-  <div><i></i><span>22</span><span>}</span></div></div></div></div>`,
-  cc:CCH('working')+`<div class="s-tui">${TUI.working}</div>`}),
-
- sessions:()=>SHELL({sel:'worktree-safety',
-  main:HEAD('worktree-safety','satellite','worktree-safety → main <span class="k-ro">↑2</span>',`<span class="k-btn sec sm">${I('run')}Run</span><span class="k-btn sec sm">Push<span class="k-ro">↑2</span></span><span class="k-btn uv sm">${I('pr')}View pull request</span>`)+TABS('Changes')+
-  `<div class="s-body"><div class="s-tool"><span class="k-seg"><span>All</span><span>Uncommitted</span><span class="on">By commit</span></span><span class="r"><span class="k-btn ghost sm">${I('refresh')}Fetch</span></span></div>
-  <div class="s-cm-g">${PX('sig')}Not on GitHub yet<span class="k-ro">2</span></div>
-  <div class="s-cm on">${I('commit')}<div><b>Ask before removing a worktree with unpushed work</b><span>octo-dev · 4m · session 1</span></div><span class="k-ro h">a3f91c2</span><span class="k-ro add">+12</span><span class="k-ro">−3</span></div>
-  <div class="s-cm">${I('commit')}<div><b>Read the unpushed count from git status</b><span>octo-dev · 18m · session 1</span></div><span class="k-ro h">7be04d9</span><span class="k-ro add">+3</span><span class="k-ro">−2</span></div>
-  <div class="s-cm-g">${PX('lil')}On GitHub<span class="k-ro">3</span></div>
-  <div class="s-cm">${I('commit')}<div><b>Move worktree removal into its own module</b><span>octo-dev · 1h</span></div><span class="k-ro h">e19a7f0</span><span class="k-ro add">+40</span><span class="k-ro">−38</span></div>
-  <div class="s-cm">${I('commit')}<div><b>Add the archive dialog</b><span>octo-dev · 2h</span></div><span class="k-ro h">51cd2b8</span><span class="k-ro add">+96</span><span class="k-ro">−0</span></div>
-  <div class="s-cm">${I('commit')}<div><b>Start worktree-safety from main</b><span>main · 2h</span></div><span class="k-ro h">0f3e6aa</span></div>
-  <div class="s-cm-n">Commits use your own Git name and keys. Claude Code commits as you, and the session that made each one is kept on this Mac only.</div></div>`,
-  cc:CCT([['uv','blink','Claude Code',false],['uv','blink','Claude Code 2',true]],'T+00:41',SESMENU)+`<div class="s-tui">${TUI.tests}</div>`}),
-
- creating:()=>SHELLX({sel:'session-timeout',bar:'session-timeout',
-  extra:`<div class="s-ws on">${SPIN}<b>session-timeout</b><span class="mt">setup</span></div>`,
-  main:HEAD('session-timeout','atlas-api','session-timeout ← main',`<span class="k-btn ghost sm">Cancel</span>`)+
-  `<div class="s-body"><div class="s-mk"><span class="lbl">Setting up · from issue #144</span><h3>session-timeout gets its own room</h3>
-  <div class="s-steps">
-  <div class="ok">${I('check')}<b>Fetched main</b><span class="k-ro">0.8s</span></div>
-  <div class="ok">${I('check')}<b>Made the worktree and branch</b><span class="d">~/.satellite/worktrees/atlas-api/session-timeout</span><span class="k-ro">0.3s</span></div>
-  <div class="ok">${I('check')}<b>Copied 2 files</b><span class="d">local.config.json, certs/localhost.pem</span><span class="k-ro">0.1s</span></div>
-  <div class="go">${SPIN}<b>Running setup</b><span class="d">pnpm install</span>${PROG(15)}<span class="k-ro">T+00:19</span></div>
-  <div>${PX('out')}<b>Reserve a port</b><span class="d">:3003</span></div>
-  <div>${PX('out')}<b>Start Claude Code with your first prompt</b></div></div></div>
-  <div class="s-drawer"><div class="s-dt"><span class="k-tab on">${SPIN}Setup · pnpm install</span><span class="r"><span class="k-btn ghost sm">Hide</span></span></div>
-<pre><span class="d">$ pnpm install</span>
-Lockfile is up to date, resolution step is skipped
-Progress: resolved 1214, reused 1180, downloaded 34, added 902
-<span class="d">node_modules/.pnpm/esbuild@0.24.0 postinstall…</span></pre></div></div>`,
-  cc:`<div class="s-cc-h"><span class="k-tab on">${PX('out')}Claude Code</span><span class="r"><span class="k-ro">queued</span></span></div>
-  <div class="s-wait"><div class="k-spin-w">${SPIN}</div><b>Claude Code starts when setup is done</b><p>It opens right here, in this worktree, with your own settings. Your first prompt goes in as you wrote it.</p>
-  <div class="s-ta">Fix #144. Sessions time out after 5 minutes instead of 30. The config and a failing request are in the issue.</div>
-  <div class="f"><span class="k-btn ghost sm">Edit prompt</span><span class="k-btn sec sm">Start now, skip setup</span></div></div>`}),
-
- prOpened:()=>`<div class="k-dlg"><div class="k-dlg-h"><h4>${PX('volt')}Claude Code opened #18</h4><span class="k-btn ghost ic sm">${XI}</span></div>
-  <div class="k-dlg-b"><div class="s-prf">${I('branch')}<b>worktree-safety</b><span>into</span><b>main</b><span class="k-ro" style="margin-left:auto">↑2 · 4 files</span></div>
-  <div class="s-pv"><b>Add a safety check before deleting a worktree</b><p>Asks before removing a worktree that has unpushed commits, and keeps the branch when it does. Closes #12.</p></div>
-  <div class="k-checks"><div>${PX('volt')}Format and lint<span class="k-ro">12s</span></div><div>${PX('uv','blink')}Typecheck<span class="k-ro">T+00:18</span></div><div class="dim">${PX('out')}Tests · macOS<span class="k-ro">Queued</span></div></div>
-  <div class="s-prf" style="font-family:var(--sans)">${AV('maria-k','#C7B9FF',AVS)}<span>Review requested from</span><b>maria-k</b><span class="k-ro" style="margin-left:auto">by your agent</span></div></div>
-  <div class="k-dlg-f"><span class="k-lab"><span class="k-kbd">Esc</span>to close</span><span class="k-btn ghost">Open on GitHub</span><span class="k-btn uv">${I('pr')}Review it here<span class="k-kbd">⌘↵</span></span></div></div>`,
- toasts:()=>SCR.board()+`<div class="s-toasts">
-  <div class="k-toast">${PX('lil')}Pull request #17 merged · pty-resize archived<span class="k-btn ghost sm">Undo</span></div>
-  <div class="k-toast">${I('check')}Pushed 2 commits to worktree-safety<span class="k-btn ghost sm">Open on GitHub</span></div>
-  <div class="k-toast">${PX('sig')}Push rejected, main has new commits<span class="k-btn sec sm">Update from main</span></div></div>`,
- newWsPr:()=>`<div class="k-dlg"><div class="k-dlg-h"><h4>New workspace</h4><span class="k-btn ghost ic sm">${XI}</span></div>
-  <div class="k-dlg-b"><span class="k-seg"><span>New branch</span><span class="on">Pull request</span><span>Issue</span></span>
-  <div class="s-list"><div class="on"><span class="k-ro">#155</span><span>Pull a fresh token on 401</span><span class="k-tag sig" style="margin-left:auto">Review requested</span></div><div><span class="k-ro">#150</span><span>Typed errors for the API client</span><span class="k-ro">maria-k</span></div><div><span class="k-ro">#148</span><span>Retry fetch with backoff</span><span class="k-tag lil" style="margin-left:auto">Approved</span></div></div>
-  <div class="k-dlg-2"><div class="k-fl"><b>Name</b><div class="k-in">review-155</div></div><div class="k-fl"><b>Branch</b><div class="k-in">${I('branch')}pull-retry<span class="k-ro" style="margin-left:auto">by maria-k</span></div></div></div>
-  <span class="k-lab"><span class="k-tg on"></span>Ask Claude Code to review it first</span>
-  <div class="s-ta">Review #155. Focus on the token refresh path and tell me what could break.</div></div>
-  <div class="k-dlg-f"><span class="k-lab"><span class="k-kbd">Esc</span>to close</span><span class="k-btn ghost">Cancel</span><span class="k-btn pri">Create workspace<span class="k-kbd">⌘↵</span></span></div></div>`,
- palette:()=>`<div class="k-pal" style="max-width:560px">
-  <div class="k-in fc" style="box-shadow:none">${I('search')}pu<span class="car"></span><span class="k-kbd" style="margin-left:auto">Esc</span></div>
-  <div class="k-pal-l"><div class="k-grp">Git · worktree-safety</div>
-  <div class="k-ws sel">${I('run','style="transform:rotate(-90deg)"')}<b>Push 2 commits</b><span class="k-kbd" style="margin-left:auto">⌘⇧P</span></div>
-  <div class="k-ws">${I('refresh')}<b>Pull from main</b><span class="k-ro">↓0</span></div>
-  <div class="k-ws">${I('pr')}<b>Ask Claude Code for a pull request</b></div>
-  <div class="k-grp">Workspaces</div>
-  <div class="k-ws">${PX('sig')}<b>pr-tab</b><span class="k-ro">satellite</span></div>
-  <div class="k-ws">${PX('volt')}<b>pull-retry</b><span class="k-ro">atlas-api</span></div>
-  <div class="k-grp">Pull requests on GitHub</div>
-  <div class="k-ws">${I('pr')}<b>#155 Pull a fresh token on 401</b><span class="k-ro">atlas-api</span></div></div>
-  <div class="k-pal-f"><span><span class="k-kbd">↑↓</span>Move</span><span><span class="k-kbd">↵</span>Run</span><span><span class="k-kbd">⇥</span>Search everywhere</span></div></div>`,
-
- notify:()=>`<div class="s-desk"><div class="s-mbar"><b></b><span>Satellite</span><span>File</span><span>Workspace</span><span>View</span><span class="r"><span class="s-mx on"><svg height="12" width="15"><use href="#mk-twin"/></svg><i></i>3</span><span>Thu 14:32</span></span></div>
-  <div class="s-mpop tok"><div class="h"><svg height="14" width="17"><use href="#mk-twin"/></svg><b>Satellite</b><span class="k-ro">3 need you · 3 working</span></div>
-   <div class="s-mrow">${PX('sig')}<b>pr-tab</b><span>git push</span><span class="k-ro">now</span></div>
-   <div class="s-mrow">${PX('sig')}<b>rate-limits</b><span>checks failed</span><span class="k-ro">4m</span></div>
-   <div class="s-mrow">${PX('sig')}<b>search-index</b><span>conflicts</span><span class="k-ro">12m</span></div>
-   <div class="s-mrow">${PX('uv','blink')}<b>worktree-safety</b><span>working</span><span class="k-ro">T+04:12</span></div>
-   <div class="s-mf"><span>Open Satellite</span><span class="k-kbd">⌘⇧0</span></div></div>
-  <div class="s-nots">
-   <div class="s-not"><canvas class="ic" data-ic="dark"></canvas><div><b>pr-tab needs you</b><p>Claude Code asks to run git push -u origin pr-tab</p></div><span class="t">now</span></div>
-   <div class="s-not"><canvas class="ic" data-ic="dark"></canvas><div><b>rate-limits · checks failed</b><p>Typecheck, 2 errors in src/limits.ts</p></div><span class="t">4m</span></div>
-   <div class="s-not sm"><canvas class="ic" data-ic="dark"></canvas><div><b>inbox-view is ready to review</b><p>Pull request #21, checks passed</p></div><span class="t">20m</span></div></div>
-  <div class="s-dock"><i></i><i></i><span class="s-dk"><canvas class="ic" data-ic="dark"></canvas><b>3</b></span><i></i><i></i></div></div>`,
-
- settingsNotify:()=>`<div class="s-set">${SETSIDE('Notifications')}
-  <div class="s-setc"><h3>Notifications</h3><p>Satellite pings you only when an agent can't go on without you</p>
-  <div class="s-fld"><div><b>Tell me when</b><span>A banner, the dock badge and the menu bar</span></div><div class="s-opts">
-   <span class="k-lab"><span class="k-cb on">${I('check')}</span>Claude Code asks a question or a permission</span>
-   <span class="k-lab"><span class="k-cb on">${I('check')}</span>Checks fail or a review asks for changes</span>
-   <span class="k-lab"><span class="k-cb on">${I('check')}</span>A branch conflicts with main</span>
-   <span class="k-lab"><span class="k-cb on">${I('check')}</span>A pull request is ready to review or merge</span>
-   <span class="k-lab"><span class="k-cb"></span>An agent finishes a turn</span></div></div>
-  <div class="s-fld"><div><b>Sound</b><span>Plays with a banner</span></div><div><span class="k-seg"><span class="on">Blip</span><span>Soft</span><span>Off</span></span></div></div>
-  <div class="s-fld"><div><b>When Satellite is in front</b><span>You can already see it</span></div><div class="s-opts"><span class="k-lab"><span class="k-tg on"></span>Skip banners, keep the inbox count</span></div></div>
-  <div class="s-fld"><div><b>Menu bar</b><span>Agents at a glance, even with the window closed</span></div><div class="s-opts"><span class="k-lab"><span class="k-tg on"></span>Show Satellite in the menu bar</span></div></div>
-  <div class="s-note">${PX('sig')}Working agents never ping you. Orange is kept for the moments you are the blocker</div></div></div>`,
-
- settingsClaude:()=>`<div class="s-set">${SETSIDE('Claude Code')}
-  <div class="s-setc"><h3>Claude Code</h3><p>Satellite runs your own claude, as it is, in a terminal per worktree</p>
-  <div class="s-fld"><div><b>Found</b><span>On your PATH</span></div><div class="s-opts"><span class="s-found">${PX('volt')}<b>claude</b><span class="k-ro">on PATH</span><span class="k-btn ghost sm">Choose another</span></span></div></div>
-  <div class="s-fld"><div><b>Start with</b><span>Flags go to every new session as they are</span></div><div style="display:flex;flex-direction:column;gap:8px"><div class="k-in">claude</div><span class="k-help">Add your own flags here, like a model or a permission mode</span></div></div>
-  <div class="s-fld"><div><b>Your setup</b><span>Read by Claude Code itself, never copied</span></div><div class="s-used">
-   <span>${PX('volt')}Settings and permissions<em>used as is</em></span><span>${PX('volt')}CLAUDE.md and memory<em>used as is</em></span>
-   <span>${PX('volt')}Plugins and skills<em>used as is</em></span><span>${PX('volt')}MCP servers<em>used as is</em></span><span>${PX('volt')}Hooks<em>used as is</em></span></div></div>
-  <div class="s-fld"><div><b>Session state</b><span>How Satellite knows who needs you</span></div><div class="s-opts"><span class="k-help" style="margin:0">Read from Claude Code's own hooks. Satellite never edits your settings files and never sees your sign-in.</span></div></div></div></div>`,
-
- shortcuts:()=>`<div class="k-dlg" style="max-width:760px"><div class="k-dlg-h"><h4>Keyboard shortcuts</h4><span class="k-btn ghost ic sm">${XI}</span></div>
-  <div class="k-dlg-b"><div class="s-keys">
-  <div><span class="s-h6">Move</span>${[['Search everything','⌘K'],['Inbox','⌘⇧I'],['Workspace 1 to 9','⌘1–9'],['Next that needs you','⌘⇧↓'],['Focus Claude Code','⌘L'],['Focus the center','⌘E']].map(([a,k])=>`<p>${a}<span class="k-kbd">${k}</span></p>`).join('')}</div>
-  <div><span class="s-h6">Git</span>${[['Commit','⌘⇧C'],['Push','⌘⇧P'],['Pull from main','⌘⇧U'],['Pull request tab','⌘⇧R'],['Open on GitHub','⌘⇧G'],['New workspace','⌘N']].map(([a,k])=>`<p>${a}<span class="k-kbd">${k}</span></p>`).join('')}</div>
-  <div><span class="s-h6">Review</span>${[['Next file','J'],['Previous file','K'],['Mark viewed','V'],['Comment on line','C'],['Send to Claude Code','⌘↵'],['Run drawer','⌘J']].map(([a,k])=>`<p>${a}<span class="k-kbd">${k}</span></p>`).join('')}</div></div>
-  <div class="s-note">${I('agent')}When Claude Code has focus every key goes to it, only ⌘ shortcuts reach Satellite</div></div></div>`,
-
- ccStates:()=>{const pane=(h,body,foot='')=>`<div class="s-cst"><div class="s-cc-h">${h}</div>${body}${foot}</div>`;
-  return`<div class="s-csts">
-  ${pane(`<span class="k-tab on">${PX('sig')}Claude Code</span>`,`<div class="s-wait"><b>Claude Code isn't installed yet</b><p>Satellite runs your own claude and looks for it on your PATH. Install it once, every workspace uses it.</p><div class="f"><span class="k-btn pri sm">How to install</span><span class="k-btn ghost sm">Choose a path</span><span class="k-btn ghost sm">${I('refresh')}Check again</span></div></div>`)}
-  ${pane(`<span class="k-tab on">${PX('sig')}Claude Code</span>`,`<div class="s-tui">${TUI.login}</div>`)}
-  ${pane(`<span class="k-tab on">${PX('')}Claude Code</span>`,`<div class="s-tui">${TUI.ended}</div>`,`<div class="s-ended"><span>${PX('')}Session ended</span><span class="k-btn sec sm">Continue it</span><span class="k-btn pri sm">New session</span></div>`)}
-  ${pane(`<span class="k-tab on">${PX('sig')}Claude Code</span>`,`<div class="s-wait"><b>Claude Code stopped unexpectedly</b><p>The worktree and its changes are safe. The last lines it printed are below.</p><pre class="s-err">Error: ENOSPC no space left on device</pre><div class="f"><span class="k-btn pri sm">Restart</span><span class="k-btn ghost sm">Copy log</span></div></div>`)}
-  </div>`}
-});
-
-/* ── First run guide. The window as built, one card that follows what the user really does ── */
-const GLEG=`<div class="s-g-lg"><span>${PX('')}idle</span><span>${PX('uv')}working</span><span>${PX('sig')}needs you</span><span>${PX('lil')}done</span></div>`;
-const GCARD=(n,side,title,text,extra='')=>`<div class="s-ga"><div class="s-g at-${side}"><div class="s-g-h"><span class="k-ro">0${n} / 04</span><span class="k-btn ghost ic sm">${XI}</span></div><h4>${title}</h4><p>${text}</p>${extra}<div class="s-g-f"><span class="k-btn ${n<4?'sec':'pri'}">${n<4?'Next':'Done'}</span></div></div></div>`;
-const GSTEP=[,
- GCARD(1,'r','make a workspace','A workspace is a git worktree and a branch made in one step, so agents work side by side and never in each other’s files.'),
- GCARD(2,'l','start Claude Code','This is your own Claude Code in a real terminal, with your settings and skills, and its prompt is the only place you type.'),
- GCARD(3,'b','read what it did','Changes, Files and Pull request show the work in this workspace, read only, because your agent does the writing.'),
- GCARD(4,'r','orange means you','A square pixel shows the state of each session, and signal orange means one cannot go on without you, so it waits in the inbox.',GLEG)];
-const GAT=(step,n)=>step===n?GSTEP[n]:'';
-const GSIDE=({ws,sel,step})=>`<aside class="s-side"><div class="s-row">${I('keys')}Commands<span class="k-kbd">⌘K</span></div>
-  <div class="s-row">${I('search')}Go to a workspace<span class="k-kbd">⌘P</span></div>
-  <div class="s-sec s-gi ${step===4?'s-gt':''}">${I('bell')}<span>Inbox</span><span class="k-ro">0</span>${GAT(step,4)}</div>
-  <p class="s-gn">Nothing needs you right now.</p>
-  <div class="s-sec">Projects${I('plus')}</div>
-  ${ws?`<div class="s-proj">${AV('atlas-api','#C7B9FF')}atlas-api<span class="s-gp ${step===1?'s-gt':''}">${I('plus')}${GAT(step,1)}</span></div>`+ws.map(([n,px,mt=''])=>`<div class="s-ws ${sel===n?'on':''}">${PX(px,px==='uv'?'blink':'')}<b>${n}</b><span class="mt">${mt}</span></div>`).join(''):'<p class="s-gn">No projects yet.</p>'}</aside>`;
-const GHEAD=sel=>`<div class="s-hd"><h5>${sel==='main'?'atlas-api':sel}</h5>${sel==='main'?'':'<span class="crumb">atlas-api</span>'}<span class="s-git">${I('branch')}${sel==='main'?'main':sel+' from origin/main'}</span><span class="r">${sel==='main'?'':`<span class="k-btn ghost sm">${I('archive')}Archive</span>`}<span class="k-btn ghost sm">Remove this project</span></span></div>`;
-const GBAR=step=>`<div class="s-tabs s-gb"><span class="s-gtabs ${step===3?'s-gt':''}"><span class="k-tab on">Changes</span><span class="k-tab">Files</span><span class="k-tab">Pull request</span>${GAT(step,3)}</span><span class="s-gfrom">from origin/main</span><span class="r"><span class="k-seg"><span class="on">Branch</span><span>Uncommitted</span></span></span></div>`;
-const GSAY=`<div class="s-body s-gsay"><p>Nothing changed against origin/main.</p></div>`;
-const GCHG=`<div class="s-body s-gch"><div class="s-gfl"><div><i>M</i>README.md<u>+1</u></div><div class="on"><i>M</i><span>src/auth/</span><b>redirect.ts</b><u>+3</u><u>−2</u></div><div><i class="a">A</i><span>src/auth/</span><b>redirect.test.ts</b><u>+18</u></div></div>
-<div class="s-diff">
-<div><span>11</span><span></span><span><span class="kw">export function</span> redirectAfterLogin(req, res) {</span></div>
-<div><span>12</span><span></span><span>  <span class="kw">const</span> next = safePath(req.query.next)</span></div>
-<div class="d"><span>13</span><span>−</span><span>  res.cookie(<span class="str">'session'</span>, req.session.id)</span></div>
-<div class="d"><span>14</span><span>−</span><span>  <span class="kw">return</span> res.redirect(next)</span></div>
-<div class="a"><span>13</span><span>+</span><span>  <span class="kw">const</span> cookie = { path: <span class="str">'/'</span>, sameSite: <span class="str">'lax'</span> }</span></div>
-<div class="a"><span>14</span><span>+</span><span>  res.cookie(<span class="str">'session'</span>, req.session.id, cookie)</span></div>
-<div class="a"><span>15</span><span>+</span><span>  <span class="kw">return</span> res.redirect(303, next)</span></div>
-<div><span>16</span><span></span><span>}</span></div>
-</div></div>`;
-const GNONE=step=>`<div class="s-gmo"><p>No Claude Code session here yet.</p><span class="k-btn pri ${step===2?'s-gt':''}">Start Claude Code${GAT(step,2)}</span></div>`;
-const GTUI=`<div class="s-cc-h s-gb"><span class="k-tab on">${PX('uv','blink')}Session 1${XI}</span><span class="k-tab">${I('plus')}</span></div><div class="s-tui"><span class="d">atlas-api/first-look</span>
-
-<b>&gt; Fix the login redirect loop on Safari.</b>
-
-<span class="g">⏺</span> <b>Read</b>(src/auth/redirect.ts)
-  <span class="d">⎿  Read 42 lines</span>
-
-<span class="g">⏺</span> <b>Update</b>(src/auth/redirect.ts)
-  <span class="d">⎿  Updated with <span class="a">3 additions</span> and <span class="r">2 removals</span></span>
-
-<span class="g">⏺</span> <b>Write</b>(src/auth/redirect.test.ts)
-  <span class="d">⎿  Wrote 18 lines</span>
-
-<span class="c">✻ Running the tests…</span> <span class="d">(12s · esc to interrupt)</span>
-<span class="bx"><span class="d">&gt;</span> </span><span class="d">  ⏵⏵ accept edits on (shift+tab to cycle)</span></div>`;
-const GWS=[['main',''],['first-look','uv',I('files')+'<span>3</span>']];
-const GAPP=(side,main,cc,extra='',cls='')=>`<div class="s-app gd">${GSIDE(side)}<main class="s-main ${cls}">${main}</main><section class="s-cc">${cc}</section>${extra}</div>`;
-const GWORK=(step,extra)=>GAPP({ws:GWS,sel:'first-look',step},GHEAD('first-look')+GBAR(step)+GCHG,GTUI,extra);
-Object.assign(SCR,{
- gd0:()=>GAPP({},`<div class="s-card">
-  <h2>welcome to satellite</h2><p>Three checks, then add your first project.</p>
-  <div class="s-chk"><div>${PX('volt')}<b>Git</b><span>2.47 found</span><span class="k-ro">✓</span></div>
-  <div>${PX('volt')}<b>GitHub CLI</b><span>Signed in as octo-dev</span><span class="k-ro">✓</span></div>
-  <div>${PX('volt')}<b>Claude Code</b><span>2.1 found</span><span class="k-ro">✓</span></div></div>
-  <div class="f"><span class="k-ro">03 / 03</span><span class="k-btn ghost">${I('refresh')}Check again</span><span class="k-btn pri">Add your first project<span class="k-kbd">⌘O</span></span></div></div>`,`<div class="s-gmo"><p>Pick a workspace to start Claude Code there.</p></div>`,'','s-gw'),
- gdMapWin:()=>`<div class="s-app gd">${GSIDE({})}<div class="s-onb"><canvas data-mz="light" data-cell="14"></canvas><div class="s-card mz-clear">
-  <svg height="34" width="41" style="color:var(--fg)"><use href="#mk-twin"/></svg><h2>welcome to satellite</h2><p>Three checks, then add your first project.</p>
-  <div class="s-chk"><div>${PX('volt')}<b>Git</b><span>2.47 found</span><span class="k-ro">✓</span></div>
-  <div>${PX('volt')}<b>GitHub CLI</b><span>Signed in as octo-dev</span><span class="k-ro">✓</span></div>
-  <div>${PX('volt')}<b>Claude Code</b><span>2.1 found</span><span class="k-ro">✓</span></div></div>
-  <div class="f"><span class="k-ro">03 / 03</span><span class="k-btn ghost">${I('refresh')}Check again</span><span class="k-btn pri">Add your first project</span></div></div></div></div>`,
- gd1:()=>GAPP({ws:[['main','']],sel:'main',step:1},GHEAD('main')+GBAR(1)+GSAY,GNONE(1)),
- gd2:()=>GAPP({ws:[['main',''],['first-look','']],sel:'first-look',step:2},GHEAD('first-look')+GBAR(2)+GSAY,GNONE(2)),
- gd3:()=>GWORK(3),
- gd4:()=>GWORK(4),
- gd5:()=>GWORK(0,`<div class="k-toast s-gtoast"><span>The guide is closed. Show the guide in the command menu opens it again.</span><span class="k-btn ghost ic sm">${XI}</span></div>`),
- gd6:()=>GWORK(0),
- gdWin:()=>GWORK(0),
- gdPal:()=>`<div class="k-pal" style="max-width:560px">
-  <div class="k-in fc" style="box-shadow:none">${I('search')}guide<span class="car"></span><span class="k-kbd" style="margin-left:auto">Esc</span></div>
-  <div class="k-pal-l"><div class="k-grp">Commands</div>
-  <div class="k-ws sel">${I('keys')}<b>Show the guide</b><span class="k-kbd" style="margin-left:auto">↵</span></div>
-  <div class="k-ws">${I('check')}<b>Check git, gh and Claude Code</b></div></div>
-  <div class="k-pal-f"><span><span class="k-kbd">↑↓</span>Move</span><span><span class="k-kbd">↵</span>Run</span></div></div>`,
- gdTour:()=>`<div class="k-dlg" style="max-width:300px;margin-left:120px"><div class="k-dlg-h"><h4>the sidebar</h4><span class="k-ro" style="margin-left:auto;font-size:12px">1 / 6</span></div>
-  <div class="k-dlg-b" style="padding-top:6px"><p style="color:var(--fg2)">Projects, their workspaces and the inbox live on the left. Every row tells its state with one pixel.</p></div>
-  <div class="k-dlg-f"><span class="k-btn ghost" style="margin-right:auto">Skip the tour</span><span class="k-btn pri">Next</span></div></div>`,
- gdMap:()=>`<div class="k-dlg" style="max-width:520px;margin:0 auto"><div class="k-dlg-h"><h4>Three columns that never move</h4><span class="k-btn ghost ic sm">${XI}</span></div>
-  <div class="k-dlg-b"><div class="s-gmap"><div><span class="k-ro">Left</span><b>where</b><p>Projects, their workspaces and the inbox.</p></div><div><span class="k-ro">Centre</span><b>what happened</b><p>Changes, Files and Pull request for the selected workspace.</p></div><div><span class="k-ro">Right</span><b>who's working</b><p>Your own Claude Code in a terminal.</p></div></div></div>
-  <div class="k-dlg-f"><span class="k-lab"><span class="k-kbd">Esc</span>to close</span><span class="k-btn pri">Add your first project</span></div></div>`
-});
 document.querySelectorAll('[data-mock]').forEach(m=>m.innerHTML=SCR.work());
 document.querySelectorAll('[data-scr]').forEach(m=>m.innerHTML=SCR[m.dataset.scr]());
 
