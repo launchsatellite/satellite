@@ -154,6 +154,28 @@ describe("a copy that comes late", { timeout: 30_000 }, () => {
     expect(copyText).toHaveBeenCalledTimes(1);
   });
 
+  it("waits for a write to end and then a second more, however long it takes", async () => {
+    const { copy, slow } = copier();
+    const written = Promise.withResolvers<undefined>();
+    const begun = Promise.withResolvers<undefined>();
+    vi.mocked(copyText).mockImplementationOnce(() => {
+      begun.resolve(undefined);
+      return written.promise;
+    });
+    const first = slow();
+    first.release();
+    await begun.promise;
+    vi.advanceTimersByTime(5000);
+    await expect(slow().copying).rejects.toMatchObject({ code: "limit" });
+    written.resolve(undefined);
+    await first.copying;
+    vi.advanceTimersByTime(999);
+    await expect(copy()).rejects.toMatchObject({ code: "limit" });
+    vi.advanceTimersByTime(1000);
+    await copy();
+    expect(copyText).toHaveBeenCalledTimes(2);
+  });
+
   it("writes nothing once its page is gone or the window is behind", async () => {
     let front = true;
     const { copy, slow, reload } = copier(() => front);

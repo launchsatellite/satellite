@@ -111,6 +111,8 @@ export function workspaceHandlers({
   const copies = new Map<string, Promise<BridgeResponse<"workspaces.copy-branch">>>();
   let lastCopy = Number.NEGATIVE_INFINITY;
   let lastWrite = Number.NEGATIVE_INFINITY;
+  let writing = false;
+  const tooSoon = (now: number, last: number) => writing || now - last < copyGapMs;
   const pagesGone = new WeakMap<BridgeOwner, AbortSignal>();
   const goneSignal = (owner: BridgeOwner) => {
     const known = pagesGone.get(owner);
@@ -161,7 +163,7 @@ export function workspaceHandlers({
   const copyBranch = async (workspace: WorkspaceRef, owner: BridgeOwner) => {
     const started = performance.now();
     if (!inFront()) throw new BridgeFailure("refused", copySentences.behind);
-    if (started - lastCopy < copyGapMs) throw new BridgeFailure("limit", copySentences.often);
+    if (tooSoon(started, lastCopy)) throw new BridgeFailure("limit", copySentences.often);
     lastCopy = started;
     const signal = AbortSignal.any([quitting.signal, goneSignal(owner)]);
     const folder = await sessionFolder(home, store, workspace, copySentences);
@@ -172,14 +174,17 @@ export function workspaceHandlers({
     const now = performance.now();
     if (lastCopy !== started) throw new BridgeFailure("refused", copySentences.replaced);
     if (now - started > copyWithinMs) throw new BridgeFailure("failed", copySentences.late);
-    if (now - lastWrite < copyGapMs) throw new BridgeFailure("limit", copySentences.often);
+    if (tooSoon(now, lastWrite)) throw new BridgeFailure("limit", copySentences.often);
     if (!inFront()) throw new BridgeFailure("refused", copySentences.behind);
-    lastWrite = now;
+    writing = true;
     try {
       await copyText(branch);
     } catch (error) {
       console.error("A branch name could not be copied", error);
       throw new BridgeFailure("failed", "Satellite couldn't copy the branch name. Try again.");
+    } finally {
+      writing = false;
+      lastWrite = performance.now();
     }
     return {};
   };
