@@ -1361,35 +1361,38 @@ describe("createTerminalSessions", () => {
     expect(exits()[0]?.[2]).toEqual({ id: terminalId(1), exitCode: 1, ending: "ended" });
   });
 
-  it.each(["close", "quit"])("leaves nothing after a %s before the process is ready", async (by) => {
-    const post = vi.fn();
-    const client = createTerminals(() => ({
-      pid: 4000,
-      post,
-      onMessage: vi.fn(),
-      onExit: vi.fn(),
-      kill: vi.fn(),
-    }));
-    spawnPty.mockImplementationOnce((options) => client.start(options));
-    const last = fakeLast();
-    const sessions = create({ last });
-    const { mine } = owners();
-    const logged = vi.spyOn(console, "error").mockReturnValue(undefined);
-    const id = terminalId(1);
-    const starting = sessions.handlers["terminal.start"]({ id, ...size }, mine);
-    const refused = expect(starting).rejects.toMatchObject({ code: "failed" });
-    await vi.waitFor(() => {
-      expect(spawnPty).toHaveBeenCalledTimes(1);
-    });
-    if (by === "quit") await sessions.closeAll();
-    else await sessions.handlers["terminal.close"]({ id }, mine);
-    await refused;
-    logged.mockRestore();
-    expect(sessions.quitStates()).toEqual({ sessions: 0, midTask: 0, unseen: 0, lost: 0 });
-    expect(sessions.sessionsInside.countInside(folders.get("main") ?? "")).toBe(0);
-    expect(last.hold).not.toHaveBeenCalled();
-    expect(post).not.toHaveBeenCalled();
-  });
+  it.each(["close", "quit"])(
+    "leaves nothing after a %s before the process is ready",
+    async (by) => {
+      const post = vi.fn();
+      const client = createTerminals(() => ({
+        pid: 4000,
+        post,
+        onMessage: vi.fn(),
+        onExit: vi.fn(),
+        kill: vi.fn(),
+      }));
+      spawnPty.mockImplementationOnce((options) => client.start(options));
+      const last = fakeLast();
+      const sessions = create({ last });
+      const { mine } = owners();
+      const logged = vi.spyOn(console, "error").mockReturnValue(undefined);
+      const id = terminalId(1);
+      const starting = sessions.handlers["terminal.start"]({ id, ...size }, mine);
+      const refused = expect(starting).rejects.toMatchObject({ code: "failed" });
+      await vi.waitFor(() => {
+        expect(spawnPty).toHaveBeenCalledTimes(1);
+      });
+      if (by === "quit") await sessions.closeAll();
+      else await sessions.handlers["terminal.close"]({ id }, mine);
+      await refused;
+      logged.mockRestore();
+      expect(sessions.quitStates()).toEqual({ sessions: 0, midTask: 0, unseen: 0, lost: 0 });
+      expect(sessions.sessionsInside.countInside(folders.get("main") ?? "")).toBe(0);
+      expect(last.hold).not.toHaveBeenCalled();
+      expect(post).not.toHaveBeenCalled();
+    },
+  );
 
   it("never tries to end a session whose launch times are unknown", async () => {
     const usual = spawnPty.getMockImplementation();
