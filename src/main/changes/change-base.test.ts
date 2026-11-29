@@ -67,7 +67,7 @@ describe("resolveBase", { timeout: 30_000 }, () => {
     const oid = await git(clone, "rev-parse", "refs/remotes/origin/main");
     const expected = {
       kind: "base",
-      base: { ref: "refs/remotes/origin/main", name: "origin/main", oid },
+      base: { ref: "refs/remotes/origin/main", name: "origin/main", branch: "main", oid },
     };
     expect(await resolveBase(clone, folder)).toEqual(expected);
     expect(await resolveBase(clone, clone)).toEqual(expected);
@@ -84,7 +84,12 @@ describe("resolveBase", { timeout: 30_000 }, () => {
     await git(folder, "commit", "-q", "-am", "work");
     expect(await resolveBase(root, folder)).toEqual({
       kind: "base",
-      base: { ref: "refs/heads/main", name: "main", oid: await git(root, "rev-parse", "main") },
+      base: {
+        ref: "refs/heads/main",
+        name: "main",
+        branch: "main",
+        oid: await git(root, "rev-parse", "main"),
+      },
     });
     expect(await currentBranch(folder)).toBe("work");
     await git(root, "switch", "-q", "--detach");

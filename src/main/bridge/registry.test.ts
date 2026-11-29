@@ -105,6 +105,7 @@ function spies() {
         ahead: null,
         behind: null,
         conflict: null,
+        commits: null,
         changes: { kind: "files", files: [], more: 0, longPaths: 0, untrackedLeftOut: false },
       }),
     ),

@@ -91,6 +91,13 @@ describe("readTracking", { timeout: 30_000 }, () => {
         ["w2", { ahead: 1, behind: 0 }],
       ]),
     );
+    const { stdout: tip } = await git(["rev-parse", "main"]);
+    const all = Array.from({ length: 51 }, (_, index) => `many/${String(index)}`);
+    await writeFile(
+      join(repo, ".git", "packed-refs"),
+      all.map((branch) => `${tip.trim()} refs/heads/${branch}\n`).join(""),
+    );
+    expect([...(await readTracking(repo, all)).keys()].sort()).toEqual([...all].sort());
     expect(await readTracking(repo, [])).toEqual(new Map());
     expect(await readTracking(join(base, "absent"), ["main"])).toEqual(new Map());
   });

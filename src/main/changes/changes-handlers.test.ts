@@ -137,6 +137,18 @@ describe("changes handlers", { timeout: 30_000 }, () => {
     );
   });
 
+  it("lists the recent commits of a main workspace that has no base", async () => {
+    const { changes } = await repository();
+    const list = changes.handlers["changes.list"];
+    expect(await list({ workspace, view: "branch" }, ownerOf(1))).toMatchObject({
+      commits: { entries: [{ subject: "one" }], more: false, recent: true },
+      changes: { kind: "unavailable", reason: "main-workspace" },
+    });
+    expect(await list({ workspace, view: "uncommitted" }, ownerOf(1))).toMatchObject({
+      commits: null,
+    });
+  });
+
   it("answers a file only from the folder its list read", async () => {
     const first = await repository();
     const second = await repository();

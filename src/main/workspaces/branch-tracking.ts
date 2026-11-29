@@ -1,3 +1,4 @@
+import { bridgeLimits } from "../../shared/bridge-contract.ts";
 import type { ToolRun } from "../platform/tools.ts";
 import { gitReadMs, runGit, storedObjects } from "./git-command.ts";
 
@@ -7,7 +8,8 @@ interface Tracking {
 }
 
 const countCap = 1_000_000;
-const branchesPerRead = 21;
+const branchesPerRead =
+  bridgeLimits.workspacesPerProject + bridgeLimits.outsideWorktreesPerProject + 1;
 const countShape = /^\d+\n?$/;
 const trackShape = /^(?:ahead (\d+)(?:, behind (\d+))?|behind (\d+))$/;
 

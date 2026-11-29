@@ -78,6 +78,8 @@ export const changesLimits = {
   linkChars: 4096,
   stampChars: 200,
   conflictNames: 5,
+  commits: 50,
+  subjectChars: 200,
 };
 
 export const filesLimits = {
@@ -513,6 +515,20 @@ export const bridgeRequests = {
           z.strictObject({ kind: z.literal("slow") }),
           z.strictObject({ kind: z.literal("unchecked") }),
         ])
+        .nullable(),
+      commits: z
+        .strictObject({
+          entries: z
+            .array(
+              z.strictObject({
+                oid: shortOid,
+                subject: z.string().max(changesLimits.subjectChars),
+              }),
+            )
+            .max(changesLimits.commits),
+          more: z.boolean(),
+          recent: z.boolean(),
+        })
         .nullable(),
       changes: z.discriminatedUnion("kind", [
         z.strictObject({

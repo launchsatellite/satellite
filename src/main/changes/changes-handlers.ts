@@ -14,6 +14,7 @@ import { sessionFolder } from "../sessions/session-folder.ts";
 import { countUnpushed, hasRemote, readTracking } from "../workspaces/branch-tracking.ts";
 import { currentBranch, headOid, mergeBase, resolveBase } from "./change-base.ts";
 import { readChangeList, type ChangeRecord } from "./change-list.ts";
+import { readCommits } from "./commit-list.ts";
 import { conflictCheck, knownConflict, type ConflictCheck } from "./conflict-check.ts";
 import { asGitStores, readBlobSide, readWorktreeSide, type SideRead } from "./file-sides.ts";
 import { createReadQueue } from "./read-queue.ts";
@@ -286,31 +287,33 @@ export function createChanges({ home, store }: { home: string; store: ProjectSto
       base: shortName(base?.name),
       ...(await tracking(project.path, branch ?? null, remotes, signal)),
       conflict: null,
+      commits: null,
     };
     const unavailable = (reason: Unavailable): { answer: ChangesList } => ({
       answer: { ...header, changes: { kind: "unavailable", reason } },
     });
     if (head === undefined) return unavailable("failed");
     if (head === null) return unavailable("no-commits");
-    let compareWith = head;
-    let trial: Trial | undefined;
     if (view === "branch" && lookup.kind === "failed") return unavailable("failed");
+    signal.throwIfAborted();
+    const fork = base === null ? null : await mergeBase(folder, head, base.oid, signal);
+    signal.throwIfAborted();
+    if (view === "branch" && branch !== undefined && fork !== undefined) {
+      const start = branch === base?.branch ? null : fork;
+      header.commits = await readCommits(folder, head, start, signal);
+      signal.throwIfAborted();
+    }
     if (view === "branch" && base === null) {
       const own = lookup.kind === "none" && lookup.why === "main-workspace";
       return unavailable(own ? "main-workspace" : "no-base");
     }
-    if (base !== null) {
-      signal.throwIfAborted();
-      const fork = await mergeBase(folder, head, base.oid, signal);
-      if (view === "branch") {
-        if (fork === null) return unavailable("unrelated");
-        if (fork === undefined) return unavailable("failed");
-        compareWith = fork;
-      }
-      if (typeof fork === "string" && fork !== base.oid) {
-        trial = { folder, head, base: base.oid };
-      }
-    }
+    if (view === "branch" && fork === null) return unavailable("unrelated");
+    if (view === "branch" && fork === undefined) return unavailable("failed");
+    const compareWith = view === "branch" && typeof fork === "string" ? fork : head;
+    const trial =
+      base !== null && typeof fork === "string" && fork !== base.oid
+        ? { folder, head, base: base.oid }
+        : undefined;
     signal.throwIfAborted();
     const list = await readChangeList(folder, compareWith, signal);
     if (list.kind === "unavailable") return unavailable(list.reason);
