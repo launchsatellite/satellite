@@ -48,10 +48,10 @@ describe("quitQuestion", () => {
   it("asks about a lost session and never says quitting stops it", () => {
     expect(asksToQuit({ ...quiet, lost: 1 })).toBe(true);
     expect(quitQuestion({ ...quiet, lost: 1 }).message).toBe(
-      "Quitting doesn't stop 1 session whose status Satellite can't see.",
+      "Quitting doesn't stop 1 lost session, which may still be running.",
     );
-    expect(quitQuestion({ ...quiet, midTask: 1, lost: 2 }).message).toBe(
-      "Quitting stops 1 Claude Code session mid-task. Quitting doesn't stop 2 sessions whose status Satellite can't see.",
+    expect(quitQuestion({ ...quiet, unseen: 1, lost: 2 }).message).toBe(
+      "Quitting stops 1 session whose status Satellite can't see. Quitting doesn't stop 2 lost sessions, which may still be running.",
     );
   });
 

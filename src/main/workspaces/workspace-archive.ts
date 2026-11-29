@@ -380,7 +380,7 @@ export async function archiveWorkspace(
   }
   const unconfirmed = new BridgeFailure(
     "refused",
-    `Satellite can't confirm that every Claude Code session in ${name} ended, so it won't archive it yet. Nothing was deleted. Try again, and restart your computer if this stays.`,
+    `Satellite can't confirm that every Claude Code session in ${name} ended, so this workspace can't be archived yet. Nothing was deleted. Try again, and restart your computer if this stays.`,
   );
   if (sessions.lostInside(path)) throw unconfirmed;
   if (!(await sessions.stopInside(path))) throw unconfirmed;

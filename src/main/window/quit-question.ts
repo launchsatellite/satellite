@@ -20,14 +20,6 @@ function listed(parts: readonly string[]): string {
     : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1) ?? ""}`;
 }
 
-function unseenSessions(count: number): string {
-  return counted(
-    count,
-    "session whose status Satellite can't see",
-    "sessions whose status Satellite can't see",
-  );
-}
-
 export function asksToQuit({ sessions, midTask, unseen, lost, processes }: QuitFacts): boolean {
   if (sessions === 0) return false;
   return midTask > 0 || unseen > 0 || lost > 0 || processes !== 0;
@@ -38,7 +30,15 @@ export function quitQuestion({ midTask, unseen, lost, processes }: QuitFacts): M
     ...(midTask > 0
       ? [counted(midTask, "Claude Code session mid-task", "Claude Code sessions mid-task")]
       : []),
-    ...(unseen > 0 ? [unseenSessions(unseen)] : []),
+    ...(unseen > 0
+      ? [
+          counted(
+            unseen,
+            "session whose status Satellite can't see",
+            "sessions whose status Satellite can't see",
+          ),
+        ]
+      : []),
     ...(processes === null
       ? ["anything Claude Code started, which Satellite couldn't check in time"]
       : processes > 0
@@ -47,12 +47,17 @@ export function quitQuestion({ midTask, unseen, lost, processes }: QuitFacts): M
   ];
   const sentences = [
     ...(parts.length > 0 ? [`Quitting stops ${listed(parts)}.`] : []),
-    ...(lost > 0 ? [`Quitting doesn't stop ${unseenSessions(lost)}.`] : []),
+    ...(lost > 0
+      ? [
+          `Quitting doesn't stop ${counted(lost, "lost session", "lost sessions")}, which may still be running.`,
+        ]
+      : []),
   ];
   return {
     type: "warning",
     message: sentences.join(" "),
-    detail: "Each workspace picks up the conversation last prompted there when you next open it.",
+    detail:
+      "Each workspace picks up the conversation last prompted there when you next open it, once Satellite knows its last session ended.",
     buttons: ["Quit Satellite", "Cancel"],
     defaultId: 1,
     cancelId: 1,
