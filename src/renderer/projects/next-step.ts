@@ -20,7 +20,7 @@ export interface NextStepFacts extends PullRequestFacts {
   archivable: boolean;
   holds: boolean;
   unopened: boolean | null;
-  unreadable: boolean;
+  undrawn: boolean;
   whole: boolean;
   settledHead: string | null;
 }
@@ -62,7 +62,7 @@ export function nextStep(facts: NextStepFacts): NextStepKind | null {
   if (current && needs.length > 0) return "blocked";
   if (nestedAlone) return null;
   if (unopened === true) return "review";
-  const reviewed = unopened === false && !facts.unreadable && facts.whole;
+  const reviewed = unopened === false && !facts.undrawn && facts.whole;
   const settled = facts.settledHead !== null && facts.settledHead === facts.headOid;
   return current && facts.clear && reviewed && settled ? "merge" : null;
 }

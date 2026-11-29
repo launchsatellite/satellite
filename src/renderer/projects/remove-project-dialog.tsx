@@ -47,7 +47,7 @@ export function RemoveProjectDialog({
       title={`Remove ${visibleText(name)}`}
       description="Satellite forgets this repo. Its folder stays where it is."
       testId="remove-project-dialog"
-      returnFocusTo="workspace-menu"
+      returnFocusTo={["workspace-menu", "remove-project"]}
       onClose={onClose}
       closable
       footer={
