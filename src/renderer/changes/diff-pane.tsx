@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { ChangedFile, FileSides } from "../../shared/bridge-contract.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { KeyHint } from "../ui/key-hint.tsx";
 import { Segmented } from "../ui/segmented.tsx";
@@ -20,7 +19,6 @@ interface DiffPaneProps {
   inline: boolean;
   onInline: (inline: boolean) => void;
   onNarrow: (narrow: boolean) => void;
-  onSeen: (file: ChangedFile, shown: FileSides["kind"]) => void;
   review: Review;
 }
 
@@ -46,7 +44,6 @@ export function DiffPane({
   inline,
   onInline,
   onNarrow,
-  onSeen,
   review,
 }: DiffPaneProps) {
   const pane = useRef<HTMLDivElement>(null);
@@ -159,7 +156,7 @@ export function DiffPane({
             handle={review.onHandle}
             onMoved={review.onMoved}
             onShown={review.onShown}
-            onSeen={onSeen}
+            onSeen={review.onSeen}
           />
         )}
       </div>
