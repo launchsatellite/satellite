@@ -159,7 +159,7 @@ const secondId = "1c9d6c1e-2f3a-4b5c-8d7e-9f0a1b2c3d4e";
 const first: WorkspaceRef = { projectId: firstId, workspace: "main" };
 const second: WorkspaceRef = { projectId: secondId, workspace: "main" };
 
-async function setup(options: { push?: boolean } = {}) {
+async function setup(options: { push?: boolean; pushOther?: boolean } = {}) {
   const base = await realpath(await mkdtemp(join(tmpdir(), "satellite-pr-")));
   const dir = join(base, "gh");
   await mkdir(dir);
@@ -168,7 +168,7 @@ async function setup(options: { push?: boolean } = {}) {
   await writeFile(join(dir, "threads.json"), JSON.stringify({ stdout: threadsJson() }));
   process.env["SATELLITE_GH"] = JSON.stringify([process.execPath, file, dir]);
   const repo = await repository(base, "one", options.push ?? true);
-  const other = await repository(base, "two", true);
+  const other = await repository(base, "two", options.pushOther ?? true);
   let time = 1_000_000;
   const needing = vi.fn<(list: readonly Needing[]) => void>();
   let lookups = Promise.resolve();
@@ -419,6 +419,13 @@ describe("pull request reads", { timeout: 30_000 }, () => {
     expect(await read(first)).toEqual({ kind: "absent", reason: "target", offer: false });
   });
 
+  it("offers nothing from a detached main workspace without a remote", async () => {
+    const { read, repo } = await setup({ push: false, pushOther: false });
+    await inRepo(repo, "remote", "remove", "origin");
+    await inRepo(repo, "checkout", "-q", "--detach");
+    expect(await read(first)).toEqual({ kind: "absent", reason: "not-pushed", offer: false });
+  });
+
   it("offers to open a pull request from the main workspace only when the default is known", async () => {
     const { read, repo } = await setup({ push: false });
     await inRepo(repo, "switch", "-q", "-c", "topic");
@@ -530,6 +537,37 @@ describe("pull request reads", { timeout: 30_000 }, () => {
     advance(1);
     await read(second);
     expect(await calls()).toHaveLength(2);
+  });
+
+  it("answers what git alone knows while a rate limit pauses gh", async () => {
+    const { answer, read, calls, advance, repo, other } = await setup({
+      push: false,
+      pushOther: false,
+    });
+    await inRepo(other, "config", "branch.main.remote", "origin");
+    await inRepo(other, "config", "branch.main.merge", "refs/heads/main");
+    const limited = { kind: "unavailable", reason: "rate-limited" };
+    const target = { kind: "absent", reason: "target", offer: false };
+    await inRepo(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
+    await answer("view", { exitCode: 1, stderr: "API rate limit exceeded for user" });
+    expect(await read(second)).toEqual(limited);
+    expect(await read(first)).toEqual(target);
+    await inRepo(repo, "remote", "remove", "origin");
+    expect(await read(first, false, true)).toEqual(target);
+    for (let index = 0; index < 8; index += 1) {
+      expect(await read(second, false, true)).toEqual(limited);
+    }
+    expect(await calls()).toHaveLength(1);
+    advance(899_999);
+    expect(await read(second, false, true)).toEqual(limited);
+    expect(await calls()).toHaveLength(1);
+    advance(10_000);
+    await answer("view", { exitCode: 1, stderr: "boom" });
+    expect(await read(second)).toEqual({ kind: "unavailable", reason: "failed" });
+    expect(await calls()).toHaveLength(2);
+    advance(60_000);
+    await read(second);
+    expect(await calls()).toHaveLength(3);
   });
 
   it("shows no pull request it could not check the author of", async () => {

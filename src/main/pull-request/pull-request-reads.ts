@@ -125,8 +125,7 @@ async function settledAbsence(
       ? start.branch
       : null;
   if (typeof target === "string" && target === branch) return absent("target");
-  const known = local || typeof target === "string";
-  return { ...found, offer: known || workspace.workspace !== "main" };
+  return { ...found, offer: typeof target === "string" || workspace.workspace !== "main" };
 }
 
 function troubleOf(failure: Failure): PullRequestTrouble {
@@ -240,14 +239,16 @@ export function createPullRequests({
     }: Pick<Remembered, "answer" | "place" | "verified" | "branch">,
   ) => {
     const before = memory.get(key);
-    const failed = answer.kind === "unavailable";
+    const limited = answer.kind === "unavailable" && answer.reason === "rate-limited";
+    const failed = answer.kind === "unavailable" && !limited;
     const keeps =
       answer.kind === "unavailable" &&
       transient.has(answer.reason) &&
       before !== undefined &&
       (branch === null || before.branch === branch);
     const kept = answer.kind === "found" ? answer : keeps ? before.kept : null;
-    const failures = failed ? (before?.failures ?? 0) + 1 : 0;
+    const held = limited ? (before?.failures ?? 0) : 0;
+    const failures = failed ? (before?.failures ?? 0) + 1 : held;
     const hold = Math.min(firstHoldMs * 2 ** (failures - 1), longestHoldMs);
     memory.set(key, {
       ...base,
@@ -264,7 +265,7 @@ export function createPullRequests({
             ? before.jobs
             : new Set(),
       failures,
-      holdUntil: failed ? now() + hold : 0,
+      holdUntil: failed ? now() + hold : limited ? (before?.holdUntil ?? 0) : 0,
     });
     tellNeeding();
   };
@@ -343,7 +344,6 @@ export function createPullRequests({
     });
     const viewed = await pace.run(
       async () => {
-        if (pace.paused()) return { failure: "rate-limited" as const };
         const current = await currentBranch(folder, signal);
         if (current === undefined) return { failure: "failed" as const };
         branch = current;
@@ -353,6 +353,7 @@ export function createPullRequests({
         const pushed = await isPushed(folder, branch, signal);
         if (pushed === undefined) return { failure: "failed" as const };
         if (!pushed) return { failure: "not-pushed" as const };
+        if (pace.paused()) return { failure: "rate-limited" as const };
         const result = await runGh(viewArguments(), folder, viewMs, signal);
         if ("failure" in result) return result;
         return { run: result.run, branch, facts };
@@ -570,7 +571,6 @@ export function createPullRequests({
           const reused = answerFrom(held, detail, fresh);
           if (reused !== undefined) return reused;
         }
-        if (pace.paused()) return unavailable("rate-limited");
         return start(key, workspace, folder, detail).answer;
       },
       "pullRequest.log": async ({ workspace, job }) => {
