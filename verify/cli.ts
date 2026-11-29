@@ -313,28 +313,6 @@ function parseStep(raw: string): Step {
       const testId = needsValue();
       return step(({ session }) => session.drag(name === "drag-over" ? "over" : "drop", testId));
     }
-    case "diff-lines": {
-      const match = /^(original|modified):(\d+)-(\d+)$/.exec(needsValue());
-      const [, side, first, last] = match ?? [];
-      if (side !== "original" && side !== "modified") {
-        throw new Error(
-          "step diff-lines needs <side>:<start>-<end>, as in diff-lines=modified:2-3",
-        );
-      }
-      const start = boundedInt(first ?? "", name, 1, 1_000_000);
-      const end = boundedInt(last ?? "", name, start, 1_000_000);
-      return step(({ session }) => session.selectDiffLines(side, start, end));
-    }
-    case "file-lines": {
-      const match = /^(\d+)-(\d+)$/.exec(needsValue());
-      const [, first, last] = match ?? [];
-      if (first === undefined || last === undefined) {
-        throw new Error("step file-lines needs <start>-<end>, as in file-lines=2-3");
-      }
-      const start = boundedInt(first, name, 1, 1_000_000);
-      const end = boundedInt(last, name, start, 1_000_000);
-      return step(({ session }) => session.selectFileLines(start, end));
-    }
     case "mark":
       return step(({ session }) => session.mark(needsValue()));
     case "log":

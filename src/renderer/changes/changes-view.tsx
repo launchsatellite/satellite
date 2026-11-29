@@ -5,7 +5,6 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
-  type RefObject,
 } from "react";
 import type {
   ChangesList,
@@ -13,7 +12,6 @@ import type {
   WorkspaceRef,
 } from "../../shared/bridge-contract.ts";
 import type { DiffHandle } from "../diff/read-only-editor.tsx";
-import { CommandButton } from "../commands/commands-context.tsx";
 import { visibleText } from "../../shared/visible-text.ts";
 import { KeyHint } from "../ui/key-hint.tsx";
 import { Segmented } from "../ui/segmented.tsx";
@@ -35,7 +33,6 @@ interface ChangesViewProps {
   onInline: (inline: boolean) => void;
   list: ChangesList | undefined;
   error: string | null;
-  diffHandle: RefObject<DiffHandle | null>;
   onShown: (shown: ShownText | null) => void;
   onNarrow: (narrow: boolean) => void;
   picked: Picked | null;
@@ -93,7 +90,6 @@ export function ChangesView({
   onInline,
   list,
   error,
-  diffHandle,
   onShown,
   onNarrow,
   picked,
@@ -103,6 +99,7 @@ export function ChangesView({
   const [layoutShown, setLayoutShown] = useState(false);
   const [pane, setPane] = useState<HTMLDivElement | null>(null);
   const [narrow, setNarrow] = useState(true);
+  const diffHandle = useRef<DiffHandle>(null);
   const inside = useRef(false);
   const panel = useRef<HTMLDivElement>(null);
   const listHost = useRef<HTMLDivElement>(null);
@@ -264,7 +261,6 @@ export function ChangesView({
                 workspace={workspace}
                 view={view}
                 file={file}
-                base={list.base}
                 inline={inline || narrow}
                 handle={diffHandle}
                 onShown={show}
@@ -329,19 +325,11 @@ export function ChangesView({
       >
         {body()}
       </div>
-      <div className="flex flex-none items-center gap-3 border-t border-line p-2">
-        <CommandButton
-          command="changes.send-lines"
-          variant="secondary"
-          size="small"
-          testId="diff-send-lines"
-        >
-          Send lines
-        </CommandButton>
-        {selectedPath !== undefined && (
+      {selectedPath !== undefined && (
+        <div className="flex min-h-10 flex-none items-center justify-end border-t border-line p-2">
           <p
             data-testid="changes-keys"
-            className="ml-auto flex min-w-0 items-center gap-[6px] truncate text-[12px] text-dim"
+            className="flex min-w-0 items-center gap-[6px] truncate text-[12px] text-dim"
           >
             <span aria-hidden className="flex items-center gap-[6px]">
               <KeyHint keys="j k" /> files <KeyHint keys="n p" /> changes
@@ -355,11 +343,11 @@ export function ChangesView({
             </span>
             <span className="sr-only">{reviewKeysSentence}</span>
           </p>
-        )}
-        <span role="status" data-testid="changes-moved" className="sr-only">
-          <span key={said.count}>{said.text}</span>
-        </span>
-      </div>
+        </div>
+      )}
+      <span role="status" data-testid="changes-moved" className="sr-only">
+        <span key={said.count}>{said.text}</span>
+      </span>
     </div>
   );
 }

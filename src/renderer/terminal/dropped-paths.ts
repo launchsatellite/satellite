@@ -3,7 +3,7 @@ import { holdsHiddenText } from "../../shared/prompt-text.ts";
 const plainPath = /^[A-Za-z0-9._/:@%+=,~-]+$/;
 const quoteOrEnd = /(\\*)("|$)/g;
 
-export function quotedPath(path: string): string {
+function quotedPath(path: string): string {
   if (plainPath.test(path)) return path;
   const escaped = path.replace(
     quoteOrEnd,

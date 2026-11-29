@@ -1,4 +1,4 @@
-import { useEffect, useMemo, type RefObject } from "react";
+import { useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
 import type {
   ChangedFile,
@@ -8,7 +8,6 @@ import type {
 } from "../../shared/bridge-contract.ts";
 import { CommandButton } from "../commands/commands-context.tsx";
 import { railPanelId, railTabId } from "../rail/rail.tsx";
-import type { DiffHandle } from "../diff/read-only-editor.tsx";
 import { FilePane } from "./file-pane.tsx";
 import { FileTree } from "./file-tree.tsx";
 import type { useFileTabs } from "./use-file-tabs.ts";
@@ -21,7 +20,6 @@ interface FilesViewProps {
   tabs: ReturnType<typeof useFileTabs>;
   list: ChangesList | undefined;
   finished: string;
-  handle: RefObject<DiffHandle | null>;
   paneHost: HTMLElement | null;
   onShown: (shown: ShownFile | null) => void;
 }
@@ -31,15 +29,7 @@ export interface ShownFile {
   kind: FileRead["kind"];
 }
 
-export function FilesView({
-  workspace,
-  tabs,
-  list,
-  finished,
-  handle,
-  paneHost,
-  onShown,
-}: FilesViewProps) {
+export function FilesView({ workspace, tabs, list, finished, paneHost, onShown }: FilesViewProps) {
   const activePath = tabs.active === null ? undefined : tabs.paths[tabs.active];
   const { open, setOpen, closeAll } = useFolders(workspace);
   const { listings, file, listError, fileError } = useFiles(workspace, open, activePath, finished);
@@ -71,14 +61,6 @@ export function FilesView({
     <div data-testid="files" className="flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-10 flex-none flex-wrap items-center gap-x-2 border-b border-line pr-2 pl-4">
         <div className="ml-auto flex flex-wrap items-center justify-end gap-x-2 gap-y-1 py-[5px]">
-          <CommandButton
-            command="changes.send-lines"
-            variant="ghost"
-            size="small"
-            testId="file-send-lines"
-          >
-            Send lines
-          </CommandButton>
           <CommandButton
             command="files.open"
             variant="secondary"
@@ -128,7 +110,7 @@ export function FilesView({
               </p>
             )}
             <div className="min-h-0 flex-1">
-              <FilePane file={file} path={activePath} handle={handle} />
+              <FilePane file={file} path={activePath} />
             </div>
           </>,
           paneHost,

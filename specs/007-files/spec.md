@@ -13,7 +13,6 @@ Sometimes the user needs to read the code as it is, not as it changed. Files is 
 - Open a file by clicking it, or by name with one shortcut and fuzzy matching.
 - Files open read-only with syntax highlighting. Several can stay open as tabs, remembered per workspace.
 - The tree and open files update when an agent changes them on disk.
-- Selecting lines and pressing one key sends a reference to those lines into the Claude Code prompt.
 - Images are shown. Other binary files and very large files show a sentence instead.
 - Files sits in the rail as the tree with Find a file on Cmd+F, and a file opens as a tab in the centre's strip beside the sessions.
 
@@ -23,6 +22,7 @@ Sometimes the user needs to read the code as it is, not as it changed. Files is 
 | --- | --- | --- |
 | Read-only | Editing and file operations | Agents write. See `SATELLITE.md`. |
 | The chosen rail tab stays across workspaces, unless a Needs you row opens Ready because the pull request needs you | The same tab again on every switch | Keeping the chosen tab lets you compare one view across workspaces. |
+| Copy lines from the file and paste them into the prompt | A button and a key that type a reference to the selected lines | People who need a few lines copy and paste them into the prompt, so a button, a command and a shortcut for it are not worth their place. |
 | The tree in the rail, an opened file in the centre | Tree and file side by side in the centre | Claude Code keeps the centre, and a file is read beside it as a tab. |
 
 ## Not in scope
@@ -36,6 +36,5 @@ Diffs belong to spec 006.
 - [x] Open by name finds a file deep in the tree. Proof, the driver.
 - [x] A file changed on disk updates in its open tab. Proof, journey `files`.
 - [x] No path from the interface can read outside the workspace folder, including through a symlink. Proof, unit tests on the path check.
-- [x] Selected lines arrive in the prompt as a reference. Proof, the driver.
 - [x] Typing in an open file changes nothing. Proof, the driver.
 

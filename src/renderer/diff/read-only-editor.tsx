@@ -2,22 +2,14 @@ import { editor } from "monaco-editor/editor/editor.api";
 import { revealLines, type RevealedRange } from "../../shared/visible-text.ts";
 import { AmbiguousCharacters } from "monaco-editor/base/common/strings";
 import { drawnColumns } from "./read-only-options.ts";
-import { lineRange } from "./line-range.ts";
 import { changeAnchors, stepChange, type ChangeStep, type SideChange } from "./change-steps.ts";
 import { confusableColumns, lookAlikeColumns, type ColumnRange } from "./look-alikes.ts";
 
-export interface DiffSelection {
-  side: "original" | "modified";
-  start: number;
-  end: number;
-}
-
 export interface DiffHandle {
-  selection(): DiffSelection | null;
   step(direction: 1 | -1): ChangeStep | null;
 }
 
-export type DiffSide = DiffSelection["side"];
+export type DiffSide = "original" | "modified";
 
 const noBracketColours = { enabled: false, independentColorPoolPerBracketType: false };
 const longLineSentence =
@@ -70,22 +62,6 @@ export function lineMarks(
 export function gitLineCount(model: editor.ITextModel): number {
   const last = model.getLineCount();
   return last - (model.getLineLength(last) === 0 ? 1 : 0);
-}
-
-export function selectedLines(sideEditor: editor.ICodeEditor, side: DiffSide) {
-  const model = sideEditor.getModel();
-  const selection = sideEditor.getSelection();
-  if (model === null || selection === null) return null;
-  const range = lineRange(
-    {
-      startLine: selection.startLineNumber,
-      endLine: selection.endLineNumber,
-      endColumn: selection.endColumn,
-      empty: selection.isEmpty(),
-    },
-    gitLineCount(model),
-  );
-  return range === null ? null : { side, ...range };
 }
 
 export function stepTo(
