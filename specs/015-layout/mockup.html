@@ -34,15 +34,7 @@ svg.i.s{width:14px;height:14px}
 .sec-h .ro{color:#5C5C63;font-size:13px;padding-top:6px}
 .sec-h h2{font:700 36px/1.05 "Funnel Display";letter-spacing:-.01em}
 .sec-h p{grid-column:2;margin-top:12px;max-width:760px;color:#B4B4B8;font-size:15px;line-height:1.55}
-.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:#1C1C1F;border:1px solid #1C1C1F}
-.cards.two{grid-template-columns:repeat(2,1fr)}
-.cards.four{grid-template-columns:repeat(4,1fr)}
-.card{background:#08080A;padding:22px 22px 24px}
-.card .ro{font-size:12px;color:#5C5C63}
-.card h3{font:600 17px "Funnel Sans";margin:10px 0 8px}
-.card p{font-size:14px;line-height:1.55;color:#B4B4B8}
-.card p + p{margin-top:8px}
-.card.bad h3::before{content:"";display:inline-block;width:8px;height:8px;background:#FF5A1F;margin-right:10px;vertical-align:1px}
+
 .cap{display:flex;justify-content:space-between;gap:24px;margin:14px 0 0;font-size:13px;color:#8E8E95;line-height:1.5}
 .cap b{color:#EDEDEA;font-weight:600}
 .note{margin-top:18px;display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
@@ -54,7 +46,7 @@ svg.i.s{width:14px;height:14px}
 
 .win{width:1280px;height:800px;margin:0 auto;border-radius:12px;overflow:hidden;background:var(--win);color:var(--fg);font-size:13px;display:grid;grid-template-columns:252px 1fr var(--rw,348px);grid-template-rows:100%;border:1px solid var(--line2);box-shadow:0 40px 120px rgb(0 0 0/.5);position:relative}
 .lt.win{box-shadow:0 40px 120px rgb(0 0 0/.35)}
-.win.norail{--rw:0px}
+
 .railset .win{width:auto;margin:0}
 .frame{overflow-x:auto;padding:8px 0 24px}
 
@@ -85,8 +77,7 @@ svg.i.s{width:14px;height:14px}
 .grp{display:flex;align-items:center;gap:6px;height:26px;padding:0 8px;color:var(--dim);font-size:11.5px;font-weight:600;margin-top:6px}
 .grp .ro{font-size:11px;margin-left:auto}
 .grp .ro.sig{color:var(--sigfg)}
-.grp .add{margin-left:auto;opacity:0}
-.side:hover .grp .add{opacity:1}
+.grp .add{margin-left:auto}
 .row{display:flex;align-items:center;gap:8px;height:28px;padding:0 8px;border-radius:6px;color:var(--fg2);cursor:pointer;min-width:0;position:relative}
 .row:hover{background:var(--hover)}
 .row.sel{background:var(--sel);color:var(--fg)}
@@ -125,31 +116,28 @@ svg.i.s{width:14px;height:14px}
 .lt .chip.d{color:#6A50C8}
 
 .main{background:var(--bg);margin:8px 0 8px;border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;min-width:0;overflow:hidden}
-.norail .main{margin-right:8px}
+
 .hd{height:48px;display:flex;align-items:center;gap:10px;padding:0 10px 0 16px;border-bottom:1px solid var(--line);flex:none}
 .hd .ttl{font:600 14px "Funnel Sans";white-space:nowrap}
 .hd .crumb{color:var(--dim);font-weight:400}
 .hd .sp{flex:1}
-.hd .br{display:flex;align-items:center;gap:6px;color:var(--dim);font-size:12px}
-.hd .br .mono{color:var(--fg2);font-size:11.5px}
+
 .tabs{height:36px;display:flex;align-items:center;gap:2px;padding:0 8px;border-bottom:1px solid var(--line);flex:none}
 .tab{height:28px;display:flex;align-items:center;gap:7px;padding:0 9px;border-radius:6px;color:var(--dim);font-weight:500;font-size:12px;cursor:pointer}
 .tab:hover{background:var(--hover);color:var(--fg2)}
 .tab.on{background:var(--sel);color:var(--fg)}
 .tab .x{color:var(--faint);margin-left:2px}
-.tabs .sp{flex:1}
 
 .term{flex:1;background:var(--term);padding:14px 18px 10px;font:12.5px/1.45 "Geist Mono",Menlo,monospace;color:var(--fg);overflow:hidden;display:flex;flex-direction:column;min-height:0}
 .term .lines{flex:1;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
 .term .l{white-space:pre;min-height:1.45em}
-.o{color:var(--tc-o)}.g{color:var(--tc-g)}.rd{color:var(--tc-r)}.b{color:var(--tc-b)}.dm{color:var(--tc-d)}.bo{font-weight:500}
+.o{color:var(--tc-o)}.g{color:var(--tc-g)}.rd{color:var(--tc-r)}.dm{color:var(--tc-d)}.bo{font-weight:500}
 .dl{background:var(--del);color:var(--delfg)}.al{background:var(--add);color:var(--addfg)}
 .ubox{background:color-mix(in srgb,var(--fg) 6%,transparent)}
 .prompt{border:1px solid var(--tc-d);border-radius:6px;padding:6px 10px;margin-top:8px;color:var(--fg)}
 .prompt .cur{display:inline-block;width:7.5px;height:15px;background:var(--fg);vertical-align:-3px}
 .hint{color:var(--tc-d);margin-top:4px;display:flex;justify-content:space-between}
 .perm{border:1px solid var(--tc-o);border-radius:6px;padding:8px 12px;margin-top:8px}
-.ask{border-top:1px solid var(--line);padding:8px 10px;display:flex;gap:8px;align-items:center;flex:none;background:var(--bg)}
 
 .rail{display:flex;flex-direction:column;min-width:0;padding:0 8px 8px 8px}
 .rail .rtop{height:44px;display:flex;align-items:center;gap:2px;padding:0 2px;flex:none}
@@ -162,8 +150,9 @@ svg.i.s{width:14px;height:14px}
 .pn .sm{margin-left:auto;display:flex;align-items:center;gap:7px;min-width:0;white-space:nowrap;overflow:hidden;font-size:12px}
 .pn .a{color:var(--addfg)}.pn .r{color:var(--delfg)}
 .pn.open+*{margin-top:4px}
-.fd{font:11.5px "Geist Mono";color:var(--dim);padding:6px 8px 2px;flex:none}
-.seg{display:flex;height:28px;padding:2px;border-radius:7px;background:var(--hover);gap:2px;flex:none;margin:0 4px 10px}
+.from{font:11.5px "Geist Mono";color:var(--dim);padding:0 4px 6px;flex:none}
+.fd{font-size:11.5px;color:var(--dim);padding:6px 4px 2px;flex:none}
+.seg{display:flex;height:28px;padding:2px;border-radius:7px;background:var(--hover);gap:2px;flex:none;margin:0 4px 6px}
 .seg span{flex:1;border-radius:5px;display:grid;place-items:center;color:var(--dim);font-size:12px;font-weight:500;cursor:pointer}
 .seg span.on{background:var(--bg);color:var(--fg);box-shadow:0 0 0 1px var(--line2)}
 .lt .seg span.on{box-shadow:0 1px 2px rgb(0 0 0/.08),0 0 0 1px var(--line2)}
@@ -173,18 +162,16 @@ svg.i.s{width:14px;height:14px}
 .f:hover{background:var(--hover)}
 .f.sel{background:var(--sel);color:var(--fg)}
 .f .un{width:5px;height:5px;flex:none;background:var(--fg)}.f .un.no{background:none}
-.f .lt2{font:500 11px "Geist Mono";width:10px;flex:none}
+.f .lt2{font:12px "Geist Mono";width:10px;flex:none}
 .f .lt2.M{color:var(--dim)}
 .f .lt2.A{color:var(--addfg)}
 .f .p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;direction:rtl;text-align:left}
-.f .p bdi{direction:ltr}
-.f .p .d{color:var(--dim)}
-.f .n{margin-left:auto;font:11px "Geist Mono";display:flex;gap:6px;flex:none}
+.f .p bdi{direction:ltr;font:12px "Geist Mono";color:var(--fg)}
+.f .n{margin-left:auto;font:12px "Geist Mono";display:flex;gap:6px;flex:none}
 .f .n .a{color:var(--addfg)}.f .n .r{color:var(--delfg)}
-.b{color:var(--tc-b)}
-.pfoot{margin-top:auto;padding:10px 4px 0;display:flex;gap:6px;flex:none}
+
+.pfoot{padding:8px 4px 12px;display:flex;flex:none}
 .pfoot .btn{flex:1;justify-content:center}
-.pfoot[style*="column"] .btn{flex:none}
 
 .ready{margin:0 4px 12px;border:1px solid var(--line);border-radius:10px;padding:14px 14px 12px;background:var(--bg)}
 .ready .st{display:flex;align-items:center;gap:10px;font:600 15px "Funnel Sans"}
@@ -196,44 +183,35 @@ svg.i.s{width:14px;height:14px}
 .chk .t small{display:block;color:var(--dim);font-size:11.5px;margin-top:1px}
 .chk .v{color:var(--dim);font-size:11px}
 .chk.bad .t{color:var(--fg)}
-.thread{margin:4px 4px 0;padding:10px;border:1px solid var(--line);border-radius:8px;font-size:12.5px;line-height:1.5;color:var(--fg2);background:var(--bg)}
-.thread .who{display:flex;align-items:center;gap:7px;color:var(--fg);font-weight:600;font-size:12px;margin-bottom:4px}
-.thread .who .mono{color:var(--dim);font-weight:400;font-size:11px;margin-left:auto}
+
 .log{margin:6px 4px 0;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:11px/1.6 "Geist Mono";color:var(--fg2);background:var(--bg);white-space:pre;overflow:hidden}
 .log .rd{color:var(--delfg)}
 
-.tree .f{height:26px}
-.tree .f .p{direction:ltr;font:12px "Geist Mono"}
-.tree .f.ign .p{color:var(--faint)}
-.find{height:30px;border:1px solid var(--ctl);border-radius:8px;display:flex;align-items:center;gap:8px;padding:0 10px;color:var(--dim);margin:0 4px 8px;font-size:12.5px}
-.find.on{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent);color:var(--fg)}
+.tree .f{gap:6px}
+.tree .f svg{color:var(--dim)}
+.tree .cv{width:16px;flex:none}
+.tree .f .p{direction:ltr;font:12px "Geist Mono";color:var(--fg)}
+.tree .f.ign .p{color:var(--dim)}
+.tree .f.ign .cv + svg{opacity:.5}
 
-.ov{flex:1;overflow:hidden;padding:32px;max-width:760px;width:100%;margin:0 auto}
-.ov h3{font:700 22px "Funnel Display";letter-spacing:-.01em}
-.ov .lead{color:var(--dim);margin-top:4px}
-.ovg{display:flex;align-items:center;gap:8px;padding:14px 4px 6px;font-size:12px;font-weight:600;color:var(--dim);border-bottom:1px solid var(--line)}
-.ovg .ro{font-size:11px}
-.ovr{display:grid;grid-template-columns:8px minmax(0,1fr) minmax(0,.8fr) 72px 64px;align-items:center;gap:12px;height:48px;padding:0 12px;border-bottom:1px solid var(--line);color:var(--fg2)}
+.ov{flex:1;overflow:hidden;padding:32px 32px 48px;max-width:760px;width:100%;margin:0 auto}
+.ov h3{font:700 22px/28px "Funnel Display";letter-spacing:-.02em}
+.ov .lead{color:var(--fg2);margin:4px 0 16px}
+.ovg{display:flex;align-items:center;gap:8px;padding:8px 8px 4px;font-size:12px;font-weight:600;color:var(--dim)}
+.ovr + .ovg{margin-top:16px}
+.ovr{display:grid;grid-template-columns:8px minmax(0,1fr) minmax(0,.8fr) 72px 64px;align-items:center;gap:12px;height:48px;padding:0 12px;border-radius:6px;color:var(--fg2)}
 .ovr:hover{background:var(--hover)}
 .ovr .w b{color:var(--fg);font-weight:600;display:block}
 .ovr .w span{color:var(--dim);font-size:12px}
 .ovr .ro{font-size:12px;color:var(--dim);text-align:right}
-.ovr .btn{justify-self:end}
 
 .inp{height:32px;border:1px solid var(--ctl);border-radius:8px;display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--win);color:var(--fg)}
 .inp.on{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
 .inp .mono{font-size:12px}
-.inp .sp{flex:1}
 
 .toast{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);width:max-content;max-width:420px;align-items:center;background:var(--raised);border:1px solid var(--line2);border-radius:10px;box-shadow:var(--shadow);padding:12px 12px 10px;display:flex;gap:10px}
-.toast .px{margin-top:0}
-.toast b{display:block;font-weight:600}
-.toast span{color:var(--dim);font-size:12.5px}
 
-.split{flex:1;display:grid;grid-template-columns:1fr 1fr;min-height:0}
-.split > div{display:flex;flex-direction:column;min-width:0;min-height:0}
-.split > div + div{border-left:1px solid var(--line)}
-.split .term{font-size:12px}
+.toast span{color:var(--dim);font-size:12.5px}
 
 .sys{background:#08080A;border:1px solid #1C1C1F;display:grid;grid-template-columns:1fr 1fr;gap:1px;background:#1C1C1F}
 .sys > div{padding:24px;background:#08080A}
@@ -244,79 +222,82 @@ svg.i.s{width:14px;height:14px}
 .sw i{display:block;height:44px;border-radius:8px;margin-bottom:6px;border:1px solid #2E2E33}
 .sw b{display:block;color:#EDEDEA;font-weight:600}
 .sw span{font:11px "Geist Mono";color:#82828A}
-.kit{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+
 .ts div{display:flex;align-items:baseline;gap:18px;padding:8px 0;border-bottom:1px solid #1C1C1F}
 .ts span{width:150px;flex:none;font:11px "Geist Mono";color:#82828A}
 table.cmp{width:100%;border-collapse:collapse;font-size:13.5px}
-table.cmp th,table.cmp td{text-align:left;padding:10px 12px;border-bottom:1px solid #1C1C1F;vertical-align:top;line-height:1.5}
-table.cmp th{color:#82828A;font-weight:600;font-size:12px}
+table.cmp td{text-align:left;padding:10px 12px;border-bottom:1px solid #1C1C1F;vertical-align:top;line-height:1.5}
+
 table.cmp td:first-child{color:#EDEDEA;font-weight:600;width:180px}
 table.cmp td{color:#B4B4B8}
 
-.win.pgw{grid-template-columns:252px minmax(0,1fr);justify-content:stretch}
+.win.pgw{grid-template-columns:248px minmax(0,1fr);justify-content:stretch}
 .win.pgw .main{margin-right:8px}
-.win.norail{grid-template-columns:252px minmax(0,1fr)}
+
 .pg{flex:1;overflow:hidden;display:flex;flex-direction:column}
-.pg .in{max-width:640px;width:100%;margin:0 auto;padding:40px 32px}
-.pg h3{font:700 22px "Funnel Display";letter-spacing:-.01em}
-.pg .lead{color:var(--dim);margin-top:6px;font-size:13.5px}
-.sgrp{margin-top:28px}
-.sgrp h5{font:700 15px "Funnel Display";margin-bottom:10px}
-.scard{border:1px solid var(--line);border-radius:10px;background:var(--bg)}
-.srow{display:flex;align-items:center;gap:16px;padding:12px 14px;min-height:56px}
-.srow + .srow{border-top:1px solid var(--line)}
+.pg .in{max-width:640px;width:100%;margin:0 auto;padding:48px 32px}
+.pg h3{font:700 22px/28px "Funnel Display";letter-spacing:-.02em}
+.pg .lead{color:var(--fg2);margin-top:4px;font-size:13px}
+.sgrp{margin-top:32px}
+.sgrp h5{font:700 15px/20px "Funnel Display";letter-spacing:-.02em;margin-bottom:8px}
+.scard{border:1px solid var(--line);border-radius:10px;background:var(--raised);padding:16px;display:flex;flex-direction:column;gap:12px}
+.srow{display:flex;align-items:center;gap:16px}
 .srow .t{flex:1;min-width:0}
-.srow .t b{display:block;font-weight:500;color:var(--fg)}
-.srow .t span{display:block;color:var(--dim);font-size:12px;margin-top:2px}
-.sel2{height:28px;border:1px solid var(--ctl);border-radius:6px;display:inline-flex;align-items:center;gap:8px;padding:0 8px 0 10px;background:var(--win);font-size:12.5px;color:var(--fg)}
+.srow .t b{display:block;font-weight:400;color:var(--fg)}
+.scard .d{display:block;color:var(--dim);font-size:12px;line-height:18px}
+.srow .t .d{margin-top:4px}
+.sel2{height:32px;border:1px solid var(--ctl);border-radius:8px;display:inline-flex;align-items:center;justify-content:space-between;gap:8px;padding:0 12px;background:var(--win);font-size:13px;color:var(--fg)}
 .sel2 svg{color:var(--dim)}
+.keys{list-style:none}
+.keys li{display:flex;align-items:center;justify-content:space-between;height:28px;color:var(--fg2)}
+.checks{border:1px solid var(--line);border-radius:10px}
+.check{display:flex;align-items:center;gap:12px;height:48px;padding:0 12px}
+.check + .check{border-top:1px solid var(--line)}
+.check b{font-weight:600}
+.check span{color:var(--dim);font-size:12px}
+.check .ro,.cfoot .ro{font-size:13px;color:var(--dim)}
+.check .ro{margin-left:auto}
+.cfoot{display:flex;align-items:center;gap:10px}
+.cfoot .ro{margin:0 auto 0 0}
+.hello{margin:auto;width:500px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:34px 34px 30px;display:flex;flex-direction:column;gap:18px}
+.hello h3{font:700 40px/.95 "Funnel Display";letter-spacing:-.045em}
+.hello .lead{margin-top:-8px;font-size:14px;color:var(--fg2)}
 .tool{display:flex;align-items:center;gap:10px}
-.tool .mono{font-size:11.5px;color:var(--dim)}
-.snav .row{color:var(--fg2)}
-.snav .row svg{color:var(--dim)}
-.back{display:flex;align-items:center;gap:8px;height:28px;padding:0 8px;border-radius:6px;color:var(--fg2);margin-bottom:12px}
+.snav{gap:2px;padding-bottom:12px}
+.snav .row{height:32px;flex:none;color:var(--fg);font-weight:500}
+.back{display:flex;align-items:center;gap:8px;height:28px;padding:0 13px;border-radius:6px;color:var(--fg2);font-weight:600}
 .back:hover{background:var(--hover)}
-.back .k{margin-left:auto}
 
-.cmp-wrap{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 48px 60px}
-.cmp-wrap h3{font:700 30px "Funnel Display";letter-spacing:-.01em;text-align:center}
-.cmp-wrap .lead{text-align:center;color:var(--dim);margin:6px 0 22px}
-.composer{width:100%;max-width:640px;border:1px solid var(--ctl);border-radius:12px;background:var(--win);overflow:hidden}
-.composer.on{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
-.composer .ta{padding:14px 14px 6px;min-height:92px;font-size:14px;line-height:1.5}
-.composer .bar{display:flex;align-items:center;gap:6px;padding:8px 8px 8px 10px}
-.composer .bar .sp{flex:1}
-.pick{height:26px;display:inline-flex;align-items:center;gap:6px;padding:0 8px;border-radius:6px;color:var(--fg2);font-size:12px;border:1px solid transparent}
-.pick:hover{background:var(--hover);border-color:var(--line2)}
-.pick svg{color:var(--dim)}
-.pick .mono{font-size:11.5px}
-.under{width:100%;max-width:640px;margin-top:18px}
+.composer{border:1px solid var(--accent);border-radius:10px;background:var(--win);overflow:hidden}
+.composer .ta{padding:12px;min-height:130px;font-size:14px;line-height:21px}
+.composer .bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;border-top:1px solid var(--line)}
+.composer .sel2{height:28px}
+.composer .inp{width:200px;height:28px}
 
-.pal{width:600px;background:var(--raised);border:1px solid var(--line2);border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
+.pal{width:560px;font-size:13px;background:var(--raised);border:1px solid var(--line2);border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
 .pal .pin{height:44px;display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid var(--line);font-size:14px}
 .pal .pin svg{color:var(--dim)}
-.pal .pin .cur{display:inline-block;width:1.5px;height:17px;background:var(--fg)}
+.pal .pin .cur{margin-left:-9px;display:inline-block;width:1.5px;height:17px;background:var(--fg)}
 .pal .pin .k{margin-left:auto}
 .pal .pg2{padding:6px}
 .pal .pl{font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);padding:8px 8px 4px}
-.pal .po{display:flex;align-items:center;gap:10px;height:32px;padding:0 8px;border-radius:6px;color:var(--fg2)}
-.pal .po.act{background:var(--sel);color:var(--fg);box-shadow:inset 0 0 0 1px var(--accent)}
-.pal .po .rr{margin-left:auto;color:var(--dim);font-size:11.5px;display:flex;gap:8px;align-items:center}
-.pal .pf{display:flex;gap:16px;padding:8px 14px;border-top:1px solid var(--line);color:var(--dim);font-size:11.5px;background:var(--win)}
+.pal .po{display:flex;align-items:center;gap:9px;height:32px;padding:0 9px;border-radius:6px;color:var(--fg);font-weight:500}
+.pal .po.act{background:var(--sel);font-weight:600;box-shadow:inset 0 0 0 1px var(--accent)}
+.pal .po .rr{margin-left:auto;color:var(--dim);font-size:12px;font-weight:500;display:flex;gap:8px;align-items:center}
+.pal .pf{display:flex;gap:14px;padding:8px 14px;border-top:1px solid var(--line);color:var(--dim);font-size:11px;background:var(--win)}
 .pal .pf .k{margin-right:4px}
-.cdlg{width:420px;background:var(--raised);border:1px solid var(--line2);border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
+.cdlg{width:480px;font-size:13px;background:var(--raised);border:1px solid var(--line2);border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
 .cdlg .db{padding:18px}
 .cdlg h4{font:600 17px "Funnel Sans"}
-.cdlg p{color:var(--fg2);margin-top:6px;font-size:13px;line-height:1.5}
+.cdlg p{color:var(--dim);margin-top:6px;font-size:13px;line-height:1.5}
 .cdlg ul{list-style:none;margin-top:10px}
 .cdlg li{display:flex;gap:10px;padding:6px 0;font-size:13px;color:var(--fg)}
 .cdlg li .px{width:8px;height:8px;margin-top:6px}
 .cdlg li.mono{padding:0 0 0 16px;font-size:12px;color:var(--fg2)}
 .cdlg .df{display:flex;align-items:center;gap:8px;padding:10px 12px 10px 18px;background:var(--win);border-top:1px solid var(--line)}
 .cdlg .df .sp{flex:1}
-.cdlg .df small{color:var(--dim);font-size:12px}
-.backdrop{border-radius:12px;padding:40px;display:flex;gap:28px;justify-content:center;align-items:flex-start;background:repeating-linear-gradient(0deg,transparent 0 27px,color-mix(in srgb,var(--fg) 4%,transparent) 27px 28px),var(--win);border:1px solid var(--line2);width:1280px;margin:0 auto}
 
+.backdrop{border-radius:12px;padding:40px;display:flex;gap:28px;justify-content:center;align-items:flex-start;background:repeating-linear-gradient(0deg,transparent 0 27px,color-mix(in srgb,var(--fg) 4%,transparent) 27px 28px),var(--win);border:1px solid var(--line2);width:1280px;margin:0 auto}
 
 .kitwrap{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:#1C1C1F;border:1px solid #1C1C1F}
 .kitp{background:var(--bg);color:var(--fg);padding:24px 24px 8px;font-size:13px}
@@ -328,14 +309,13 @@ table.cmp td{color:#B4B4B8}
 .btn.hov{background:var(--hover)}
 .btn.foc{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--accent)}
 .btn.dis{opacity:.38}
-.btn.pri.hov{filter:brightness(.92)}
+
 .menu{width:220px;background:var(--raised);border:1px solid var(--line2);border-radius:10px;box-shadow:var(--shadow);padding:4px}
 .menu .mi{display:flex;align-items:center;gap:8px;height:28px;padding:0 8px;border-radius:6px;color:var(--fg);font-size:13px}
 .menu .mi svg{color:var(--dim)}
 .menu .mi.hl{background:var(--accent);color:#fff}
 .menu .mi.hl svg{color:#fff}
-.menu .mi .k{margin-left:auto}
-.menu .mi.hl .k{color:#fff;opacity:.7}
+
 .menu .mi.dz{color:var(--sigfg)}
 .menu .sep{height:1px;background:var(--line);margin:4px -4px}
 .tip{display:inline-flex;align-items:center;gap:8px;background:var(--raised);border:1px solid var(--line2);border-radius:6px;padding:4px 8px;font-size:12px}
@@ -357,13 +337,13 @@ table.cmp td{color:#B4B4B8}
 .tile .th{height:30px;display:flex;align-items:center;gap:7px;padding:0 4px 0 10px;border-bottom:1px solid var(--line);font-size:12px;flex:none;background:var(--bg)}
 .tile .th b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile .th .mono{font-size:11px;color:var(--dim)}
-.tile .th .ro{font-size:10.5px;color:var(--dim)}
+
 .tile .th .sp{flex:1}
 .tile .th .st{font-size:11.5px;color:var(--dim)}
 .tile .th .st.sg{color:var(--sigfg);font-weight:600}
 .tile .term{font-size:11.5px;padding:8px 10px 8px}
 .tile:not(.foc) .prompt{border-color:var(--line2);color:var(--dim)}
-.tile:not(.foc) .prompt .cur{display:none}
+
 .tile .perm{padding:6px 10px}
 .strip{display:flex;flex-direction:column;gap:6px;min-height:0;overflow:hidden}
 .tile.mtile{flex:none}
@@ -373,9 +353,10 @@ table.cmp td{color:#B4B4B8}
 @media (max-width:640px){
   .page{padding:0 20px}.top nav{overflow-x:auto}
   .hero h1{font-size:48px}
-  .sec-h,.note,.cards,.rule,.sys{grid-template-columns:minmax(0,1fr)!important}
+  .sec-h,.note,.rule,.sys{grid-template-columns:minmax(0,1fr)!important}
   .sec-h p{grid-column:1}.cap{flex-direction:column}
   .kitwrap{grid-template-columns:repeat(2,600px);overflow-x:auto}
+  .ts div{display:block}.ts span{display:block;width:auto}
 }
 </style>
 </head>
@@ -384,12 +365,13 @@ table.cmp td{color:#B4B4B8}
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <symbol id="mk-twin" viewBox="-1 0 11 9"><path fill="currentColor" stroke="none" d="M3 0h3v1h-3zM1 1h7v1h-7zM3 2h7v1h-7zM0 3h9v1h-9zM0 4h9v1h-9zM0 5h9v1h-9zM-1 6h7v1h-7zM1 7h7v1h-7zM3 8h3v1h-3z"/></symbol>
   <symbol id="i-branch" viewBox="0 0 16 16"><circle cx="5" cy="3.75" r="1.5"/><circle cx="5" cy="12.25" r="1.5"/><circle cx="11" cy="5.5" r="1.5"/><path d="M5 5.25v5.5M11 7c0 2.5-2 3-6 3.75"/></symbol>
-  <symbol id="i-pr" viewBox="0 0 16 16"><circle cx="4.5" cy="3.75" r="1.5"/><circle cx="4.5" cy="12.25" r="1.5"/><circle cx="11.5" cy="12.25" r="1.5"/><path d="M4.5 5.25v5.5M11.5 10.75V7a2 2 0 0 0-2-2H7M8.5 3.5 7 5l1.5 1.5"/></symbol>
   <symbol id="i-diff" viewBox="0 0 16 16"><rect x="2.75" y="1.75" width="10.5" height="12.5" rx="2"/><path d="M8 4.5v4M6 6.5h4M6 11h4"/></symbol>
   <symbol id="i-files" viewBox="0 0 16 16"><path d="M1.75 4.5c0-.7.55-1.25 1.25-1.25h3l1.5 1.5H13c.7 0 1.25.55 1.25 1.25v6c0 .7-.55 1.25-1.25 1.25H3c-.7 0-1.25-.55-1.25-1.25z"/></symbol>
   <symbol id="i-file" viewBox="0 0 16 16"><path d="M4 1.75h5l3.25 3.25v8.25c0 .55-.45 1-1 1H4c-.55 0-1-.45-1-1V2.75c0-.55.45-1 1-1zM9 1.75V5h3.25"/></symbol>
   <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.25"/><path d="m10.25 10.25 3.5 3.5"/></symbol>
   <symbol id="i-bell" viewBox="0 0 16 16"><path d="M4 10.75V7a4 4 0 0 1 8 0v3.75l1.25 1.5H2.75zM6.5 14h3"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.46-3.54M13 2.75v2.5h-2.5"/></symbol>
+  <symbol id="i-keys" viewBox="0 0 16 16"><rect x="1.75" y="4" width="12.5" height="8" rx="1.5"/><path d="M4.5 6.75h.01M7 6.75h.01M9.5 6.75h.01M12 6.75h.01M5 9.5h6"/></symbol>
   <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
   <symbol id="i-check" viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-7"/></symbol>
   <symbol id="i-x" viewBox="0 0 16 16"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7"/></symbol>
@@ -401,7 +383,6 @@ table.cmp td{color:#B4B4B8}
   <symbol id="i-rside" viewBox="0 0 16 16"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2"/><path d="M10 2.75v10.5"/></symbol>
   <symbol id="i-chev" viewBox="0 0 16 16"><path d="m6 4 4 4-4 4"/></symbol>
   <symbol id="i-chevd" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4"/></symbol>
-  <symbol id="i-send" viewBox="0 0 16 16"><path d="M2.5 8h9M8 4.5 11.5 8 8 11.5M13.5 3v10"/></symbol>
   <symbol id="i-dots" viewBox="0 0 16 16"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2"/></symbol>
 </defs></svg>
 
@@ -450,12 +431,12 @@ table.cmp td{color:#B4B4B8}
       <div class="row proj"><svg class="i chev"><use href="#i-chevd"/></svg><span class="nm">satellite</span></div>
       <div class="row ws mn"><span class="px"></span><span class="nm">main</span></div>
       <div class="row ws sel"><span class="px w"></span><span class="nm">fix-login</span><span class="rt"><span class="ro">↑2</span></span></div>
-      <div class="row ws"><span class="px n"></span><span class="nm">pr-tab</span><span class="rt"><span class="ro">#51</span></span></div>
+      <div class="row ws"><span class="px n"></span><span class="nm">pr-tab</span><span class="rt"><span class="px r"></span><span class="ro">#51</span></span></div>
       <div class="row ws"><span class="px d"></span><span class="nm">theme-picker</span><span class="rt"><span class="px r"></span><span class="ro">ready</span></span></div>
       <div class="row ws"><span class="px w"></span><span class="nm">folder-watch-windows</span><span class="rt"><span class="ro"><svg class="i s" style="width:10px;height:10px;vertical-align:-1px"><use href="#i-run"/></svg> 1</span></span></div>
       <div class="row proj" style="margin-top:4px"><svg class="i chev"><use href="#i-chevd"/></svg><span class="nm">website</span></div>
       <div class="row ws"><span class="px d"></span><span class="nm">hero-copy</span><span class="rt"><span class="ro">merged</span></span></div>
-      <div class="row ws"><span class="px n"></span><span class="nm">billing-webhook</span><span class="rt"><span class="ro">#18</span></span></div>
+      <div class="row ws"><span class="px n"></span><span class="nm">billing-webhook</span><span class="rt"><span class="px n"></span><span class="ro">#18</span></span></div>
       <div class="row proj" style="margin-top:4px"><svg class="i chev"><use href="#i-chev"/></svg><span class="nm">api</span><span class="rt"><span class="px w"></span><span class="ro">3</span></span></div>
       <div class="fill"></div>
       <div class="foot"><span class="row"><svg class="i s"><use href="#i-agents"/></svg>Agents<span class="rt"><span class="k">⌘G</span></span></span><span class="ib"><svg class="i"><use href="#i-sliders"/></svg></span></div>
@@ -464,7 +445,6 @@ table.cmp td{color:#B4B4B8}
     <main class="main">
       <div class="hd">
         <span class="ttl"><span class="crumb">satellite /</span> fix-login</span>
-        <span class="ro a">+14</span><span class="ro r">−3</span>
         <span class="btn sm ghost" title="1 running process"><svg class="i s"><use href="#i-run"/></svg><span class="ro">1</span></span>
         <span class="sp"></span>
         <span class="ib"><svg class="i"><use href="#i-dots"/></svg></span>
@@ -511,13 +491,14 @@ table.cmp td{color:#B4B4B8}
         <div class="pn"><svg class="i s"><use href="#i-chev"/></svg><b>Ready</b><span class="sm">No pull request</span></div>
         <div class="pn open"><svg class="i s"><use href="#i-chevd"/></svg><b>Changes</b><span class="ro">3</span><span class="sm"><span class="ro a">+14</span><span class="ro r">−3</span></span></div>
         <div class="seg"><span class="on">Branch</span><span>Uncommitted</span></div>
+        <div class="from">from origin/main</div>
         <div class="fd">.changeset/</div>
         <div class="f"><span class="un"></span><span class="lt2 A">A</span><span class="p"><bdi>quiet-owls.md</bdi></span><span class="n"><span class="a">+1</span></span></div>
         <div class="fd">src/auth/</div>
         <div class="f"><span class="un"></span><span class="lt2 M">M</span><span class="p"><bdi>session.test.ts</bdi></span><span class="n"><span class="a">+11</span><span class="r">−2</span></span></div>
         <div class="f sel"><span class="un no"></span><span class="lt2 M">M</span><span class="p"><bdi>session.ts</bdi></span><span class="n"><span class="a">+2</span><span class="r">−1</span></span></div>
         <div style="height:12px;flex:none"></div>
-        <div class="pn"><svg class="i s"><use href="#i-chev"/></svg><b>Commits</b><span class="ro">2</span><span class="sm">since main</span></div>
+        <div class="pn"><svg class="i s"><use href="#i-chev"/></svg><b>Commits</b><span class="ro">2</span><span class="sm">since origin/main</span></div>
         <div class="pn"><svg class="i s"><use href="#i-chev"/></svg><b>Files</b><span class="sm">3 uncommitted files</span></div>
       </div>
     </aside>
@@ -526,7 +507,7 @@ table.cmp td{color:#B4B4B8}
   <div class="note">
     <div><b>The agent owns the middle</b>The terminal is Claude Code exactly as it draws itself. Satellite adds only the main bar and the tabs. No chat UI to maintain, every Claude Code release works the day it ships.</div>
     <div><b>The sidebar triages</b>Needs you sits on top with a sentence that says why. Repos follow with one line per workspace, pixel left, the one fact that matters right, ahead count, pull request number, Ready, merged or running processes, the rest in its tooltip. A folded repo shows its most urgent pixel and how many of its workspaces have a session.</div>
-    <div><b>The rail reviews</b>Changes is a compact list, with a dot on every file not opened since it last changed. Picking one opens its diff in the centre, in one tab beside the sessions that the next file reuses, and a session's tab brings the agent back.</div>
+    <div><b>The rail reviews</b>Changes is a compact list, with a 5px square on every file not opened since it last changed. Picking one opens its diff in the centre, in one tab beside the sessions that the next file reuses, and a session's tab brings the agent back.</div>
   </div>
 </section>
 
@@ -536,7 +517,7 @@ table.cmp td{color:#B4B4B8}
   <div class="frame">
   <div class="dk railset" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;width:1280px;margin:0 auto">
 
-    <div class="win dk" style="width:auto;height:640px;display:flex;--rw:auto;background:var(--win)">
+    <div class="win dk" style="width:auto;height:760px;display:flex;--rw:auto;background:var(--win)">
       <aside class="rail" style="flex:1">
         <div class="rtop"><b>Workspace</b><span class="sp"></span><span class="ib" title="Hide the rail"><svg class="i"><use href="#i-rside"/></svg></span></div>
         <div class="pane">
@@ -549,9 +530,9 @@ table.cmp td{color:#B4B4B8}
           <div class="chk"><svg class="i s" style="color:var(--voltfg)"><use href="#i-check"/></svg><span class="t">Approved by alex</span></div>
           <div class="chk"><svg class="i s" style="color:var(--voltfg)"><use href="#i-check"/></svg><span class="t">No conflicts with main</span></div>
           <div class="chk"><svg class="i s" style="color:var(--voltfg)"><use href="#i-check"/></svg><span class="t">Every thread resolved</span></div>
-          <div class="pfoot" style="flex-direction:column;margin:0;padding-bottom:12px"><span class="btn" style="justify-content:center">Open on GitHub</span></div>
+          <div class="pfoot"><span class="btn" style="justify-content:center">Open on GitHub</span></div>
           <div class="pn"><svg class="i s"><use href="#i-chev"/></svg><b>Changes</b><span class="ro">5</span><span class="sm"><span class="ro a">+96</span><span class="ro r">−3</span></span></div>
-          <div class="pn open"><svg class="i s"><use href="#i-chevd"/></svg><b>Commits</b><span class="ro">3</span><span class="sm">since main</span></div>
+          <div class="pn open"><svg class="i s"><use href="#i-chevd"/></svg><b>Commits</b><span class="ro">3</span><span class="sm">since origin/main</span></div>
           <div class="f"><span class="mono" style="color:var(--dim);font-size:11px">a1f09c2</span><span class="p" style="direction:ltr">feat(themes): pick a theme from the menu</span></div>
           <div class="f"><span class="mono" style="color:var(--dim);font-size:11px">7c2e41b</span><span class="p" style="direction:ltr">fix(themes): keep focus ring at 3 to 1</span></div>
           <div class="f"><span class="mono" style="color:var(--dim);font-size:11px">e90d3a7</span><span class="p" style="direction:ltr">docs: themes in DESIGN.md</span></div>
@@ -561,7 +542,7 @@ table.cmp td{color:#B4B4B8}
       </aside>
     </div>
 
-    <div class="win dk" style="width:auto;height:640px;display:flex;background:var(--win)">
+    <div class="win dk" style="width:auto;height:760px;display:flex;background:var(--win)">
       <aside class="rail" style="flex:1">
         <div class="rtop"><b>Workspace</b><span class="sp"></span><span class="ib" title="Hide the rail"><svg class="i"><use href="#i-rside"/></svg></span></div>
         <div class="pane">
@@ -571,56 +552,58 @@ table.cmp td{color:#B4B4B8}
             <div class="sub"><span class="ro">#18</span> · <span class="mono">billing-webhook → main</span></div>
           </div>
           <div class="chk bad"><svg class="i s" style="color:var(--sigfg)"><use href="#i-x"/></svg><span class="t">2 checks failed</span><span class="ro v">10/12</span></div>
-          <div style="padding:6px 4px 0;font-size:12px">test (ubuntu) <span style="color:var(--dim)">CI</span></div>
-          <div style="padding:6px 4px;display:flex;flex-wrap:wrap;gap:6px"><span class="btn sm">Hide failing lines</span><span class="btn sm"><svg class="i s"><use href="#i-send"/></svg>Send to Claude Code</span><span class="btn sm ghost">Open check details</span></div>
-          <div class="log"><span class="dm">webhook.test.ts:48</span>
+          <div style="padding:6px 4px 0 30px;font-size:12px;color:var(--fg2)">test (ubuntu) <span style="color:var(--dim)">CI</span></div>
+          <div style="padding:6px 4px 6px 30px;display:flex;flex-wrap:wrap;gap:6px"><span class="btn sm">Hide failing lines</span><span class="btn sm">Send to Claude Code</span><span class="btn sm ghost">Open on GitHub</span></div>
+          <div class="log" style="margin:0 4px 6px 30px"><span class="dm">webhook.test.ts:48</span>
 <span class="rd">✕ retries a 502 three times</span>
   Expected 3 calls, got 1</div>
-          <div style="padding:6px 4px 0;font-size:12px">test (windows) <span style="color:var(--dim)">CI</span></div>
-          <div style="padding:6px 4px;display:flex;flex-wrap:wrap;gap:6px"><span class="btn sm">Show failing lines</span><span class="btn sm"><svg class="i s"><use href="#i-send"/></svg>Send to Claude Code</span><span class="btn sm ghost">Open check details</span></div>
+          <div style="padding:6px 4px 0 30px;font-size:12px;color:var(--fg2)">test (windows) <span style="color:var(--dim)">CI</span></div>
+          <div style="padding:6px 4px 6px 30px;display:flex;flex-wrap:wrap;gap:6px"><span class="btn sm">Show failing lines</span><span class="btn sm">Send to Claude Code</span><span class="btn sm ghost">Open on GitHub</span></div>
           <div class="chk bad" style="margin-top:6px"><svg class="i s" style="color:var(--sigfg)"><use href="#i-x"/></svg><span class="t">Changes requested by alex<small>On the latest commit</small></span></div>
-          <div style="padding:2px 4px 0 30px;display:flex;gap:6px"><span class="btn sm"><svg class="i s"><use href="#i-send"/></svg>Send to Claude Code</span></div>
-          <div class="chk" style="margin-top:6px"><svg class="i s" style="color:var(--dim)"><use href="#i-pr"/></svg><span class="t">1 open thread</span></div>
-          <div style="padding:2px 4px 0 30px;display:flex;gap:6px"><span class="btn sm"><svg class="i s"><use href="#i-send"/></svg>Send to Claude Code</span></div>
+          <div style="padding:2px 4px 0 30px;display:flex;gap:6px"><span class="btn sm">Send to Claude Code</span></div>
           <div class="chk"><svg class="i s" style="color:var(--voltfg)"><use href="#i-check"/></svg><span class="t">No conflicts with main</span></div>
-          <div class="pfoot" style="flex-direction:column"><span class="btn" style="justify-content:center">Open on GitHub</span></div>
+          <div class="chk"><svg class="i s" style="color:var(--dim)"><use href="#i-x"/></svg><span class="t">1 open thread</span></div>
+          <div style="padding:2px 4px 0 30px;display:flex;gap:6px"><span class="btn sm">Send to Claude Code</span></div>
+          <div class="pfoot"><span class="btn" style="justify-content:center">Open on GitHub</span></div>
+          <div class="pn"><svg class="i s"><use href="#i-chev"/></svg><b>Changes</b><span class="ro">4</span><span class="sm"><span class="ro a">+42</span><span class="ro r">−8</span></span></div>
+          <div class="pn"><svg class="i s"><use href="#i-chev"/></svg><b>Commits</b><span class="ro">2</span><span class="sm">since origin/main</span></div>
+          <div class="pn"><svg class="i s"><use href="#i-chev"/></svg><b>Files</b><span class="sm">No uncommitted files</span></div>
         </div>
       </aside>
     </div>
 
-    <div class="win dk" style="width:auto;height:640px;display:flex;background:var(--win)">
+    <div class="win dk" style="width:auto;height:760px;display:flex;background:var(--win)">
       <aside class="rail" style="flex:1">
         <div class="rtop"><b>Workspace</b><span class="sp"></span><span class="ib" title="Hide the rail"><svg class="i"><use href="#i-rside"/></svg></span></div>
         <div class="pane tree">
           <div class="pn"><svg class="i s"><use href="#i-chev"/></svg><b>Changes</b><span class="ro">3</span><span class="sm"><span class="ro a">+14</span><span class="ro r">−3</span></span></div>
           <div class="pn open"><svg class="i s"><use href="#i-chevd"/></svg><b>Worktrees</b><span class="ro">2</span><span class="sm"><span class="px n"></span>1 needs you</span></div>
-          <div class="f" style="height:40px"><span class="px n" style="margin:0"></span><span class="t" style="line-height:1.3">retry-tests<small style="display:block;color:var(--dim);font-size:11.5px">2 uncommitted files, 3 commits ahead</small></span><span class="n"><span class="ro">#19 2 failed</span></span></div>
+          <div class="f" style="height:40px"><span class="px n" style="margin:0"></span><span class="t" style="line-height:1.3">retry-tests<small style="display:block;color:var(--dim);font-size:11.5px">2 uncommitted files, 3 commits ahead</small></span><span class="n"><span class="ro" style="font-size:11px;color:var(--dim)">#19 2 failed</span></span></div>
           <div class="f" style="height:40px"><span style="width:8px;flex:none"></span><span class="t" style="line-height:1.3">docs-pass<small style="display:block;color:var(--dim);font-size:11.5px">1 commit not on a remote</small></span></div>
           <div style="height:12px;flex:none"></div>
           <div class="pn"><svg class="i s"><use href="#i-chev"/></svg><b>Running</b><span class="ro">1</span><span class="sm">:5173</span></div>
           <div class="pn open"><svg class="i s"><use href="#i-chevd"/></svg><b>Files</b><span class="sm">2 uncommitted files</span></div>
-          <div class="find"><svg class="i s"><use href="#i-search"/></svg>Find a file<span class="k" style="margin-left:auto">⌘F</span></div>
-          <div class="f"><svg class="i s" style="color:var(--faint)"><use href="#i-chev"/></svg><span class="p">.github</span></div>
-          <div class="f"><svg class="i s" style="color:var(--faint)"><use href="#i-chevd"/></svg><span class="p">src</span></div>
-          <div class="f" style="padding-left:22px"><svg class="i s" style="color:var(--faint)"><use href="#i-chevd"/></svg><span class="p">auth</span></div>
-          <div class="f sel" style="padding-left:40px"><svg class="i s" style="color:var(--dim)"><use href="#i-file"/></svg><span class="p">session.ts</span><span class="n"><span class="lt2 M">M</span></span></div>
-          <div class="f" style="padding-left:40px"><svg class="i s" style="color:var(--dim)"><use href="#i-file"/></svg><span class="p">session.test.ts</span><span class="n"><span class="lt2 M">M</span></span></div>
-          <div class="f" style="padding-left:40px"><svg class="i s" style="color:var(--dim)"><use href="#i-file"/></svg><span class="p">tokens.ts</span></div>
-          <div class="f" style="padding-left:22px"><svg class="i s" style="color:var(--faint)"><use href="#i-chev"/></svg><span class="p">billing</span></div>
-          <div class="f" style="padding-left:22px"><svg class="i s" style="color:var(--faint)"><use href="#i-chev"/></svg><span class="p">ui</span></div>
-          <div class="f ign"><svg class="i s" style="color:var(--faint)"><use href="#i-chev"/></svg><span class="p">node_modules</span></div>
-          <div class="f"><svg class="i s" style="color:var(--faint)"><use href="#i-chev"/></svg><span class="p">tests</span></div>
-          <div class="f"><svg class="i s" style="color:var(--dim)"><use href="#i-file"/></svg><span class="p">package.json</span></div>
-          <div class="f"><svg class="i s" style="color:var(--dim)"><use href="#i-file"/></svg><span class="p">README.md</span></div>
-          <div class="f"><svg class="i s" style="color:var(--dim)"><use href="#i-file"/></svg><span class="p">tsconfig.json</span></div>
-          <div class="pfoot"><span class="btn ghost" style="justify-content:flex-start;flex:1;color:var(--dim);font-weight:500">A file opens as a tab in the centre</span></div>
+          <div style="padding:0 4px 4px"><span class="btn sm">Find a file<span class="k">⌘F</span></span></div>
+          <div class="f" style="padding-left:4px"><svg class="i cv"><use href="#i-chev"/></svg><svg class="i"><use href="#i-files"/></svg><span class="p">.github</span></div>
+          <div class="f" style="padding-left:4px"><svg class="i cv"><use href="#i-chevd"/></svg><svg class="i"><use href="#i-files"/></svg><span class="p">src</span></div>
+          <div class="f" style="padding-left:16px"><svg class="i cv"><use href="#i-chevd"/></svg><svg class="i"><use href="#i-files"/></svg><span class="p">auth</span></div>
+          <div class="f sel" style="padding-left:28px"><span class="cv"></span><svg class="i"><use href="#i-file"/></svg><span class="p">session.ts</span><span class="n"><span class="lt2 M">M</span></span></div>
+          <div class="f" style="padding-left:28px"><span class="cv"></span><svg class="i"><use href="#i-file"/></svg><span class="p">session.test.ts</span><span class="n"><span class="lt2 M">M</span></span></div>
+          <div class="f" style="padding-left:28px"><span class="cv"></span><svg class="i"><use href="#i-file"/></svg><span class="p">tokens.ts</span></div>
+          <div class="f" style="padding-left:16px"><svg class="i cv"><use href="#i-chev"/></svg><svg class="i"><use href="#i-files"/></svg><span class="p">billing</span></div>
+          <div class="f" style="padding-left:16px"><svg class="i cv"><use href="#i-chev"/></svg><svg class="i"><use href="#i-files"/></svg><span class="p">ui</span></div>
+          <div class="f ign" style="padding-left:4px"><svg class="i cv"><use href="#i-chev"/></svg><svg class="i"><use href="#i-files"/></svg><span class="p">node_modules</span></div>
+          <div class="f" style="padding-left:4px"><svg class="i cv"><use href="#i-chev"/></svg><svg class="i"><use href="#i-files"/></svg><span class="p">tests</span></div>
+          <div class="f" style="padding-left:4px"><span class="cv"></span><svg class="i"><use href="#i-file"/></svg><span class="p">package.json</span></div>
+          <div class="f" style="padding-left:4px"><span class="cv"></span><svg class="i"><use href="#i-file"/></svg><span class="p">README.md</span></div>
+          <div class="f" style="padding-left:4px"><span class="cv"></span><svg class="i"><use href="#i-file"/></svg><span class="p">tsconfig.json</span></div>
         </div>
       </aside>
     </div>
 
   </div>
   </div>
-  <div class="cap"><span><b>Nothing blocks.</b> Said plainly, never "safe". Green checks are not a review, so merging stays your decision on GitHub.</span><span><b>Blocked.</b> Signal only on failed checks, changes requested and conflicts. Open threads stay grey.</span><span><b>Worktrees and Files.</b> Worktrees an agent made inside this one sit in their own panel, each with only what is known about it, and their changes never count here. Files is a quiet tree with Find a file on Cmd+F. A file opens in the centre as a tab beside the sessions.</span></div>
+  <div class="cap"><span><b>Nothing blocks.</b> Said plainly, never "safe". Green checks are not a review, so merging stays your decision on GitHub.</span><span><b>Blocked.</b> Signal only on failed checks, changes requested and conflicts. Open threads stay grey.</span><span><b>Worktrees and Files.</b> Worktrees an agent made inside this one sit in their own panel, each with only what is known about it, and their changes never count here. Files is a quiet tree with Find a file on Cmd+F. Its icons are plain outlines here, and in the app they keep the colours of their icon set. A file opens in the centre as a tab beside the sessions.</span></div>
 </section>
 
 <section class="sec" id="needs">
@@ -640,7 +623,7 @@ table.cmp td{color:#B4B4B8}
       <div class="row proj"><svg class="i chev"><use href="#i-chevd"/></svg><span class="nm">satellite</span></div>
       <div class="row ws mn"><span class="px"></span><span class="nm">main</span></div>
       <div class="row ws"><span class="px w"></span><span class="nm">fix-login</span><span class="rt"><span class="ro">↑2</span></span></div>
-      <div class="row ws sel"><span class="px n"></span><span class="nm">pr-tab</span><span class="rt"><span class="ro">#51</span></span></div>
+      <div class="row ws sel"><span class="px n"></span><span class="nm">pr-tab</span><span class="rt"><span class="px r"></span><span class="ro">#51</span></span></div>
       <div class="row ws"><span class="px d"></span><span class="nm">theme-picker</span><span class="rt"><span class="px r"></span><span class="ro">ready</span></span></div>
       <div class="row proj" style="margin-top:4px"><svg class="i chev"><use href="#i-chev"/></svg><span class="nm">website</span><span class="rt"><span class="px n"></span><span class="ro">1</span></span></div>
       <div class="row proj"><svg class="i chev"><use href="#i-chev"/></svg><span class="nm">api</span><span class="rt"><span class="px w"></span><span class="ro">3</span></span></div>
@@ -650,7 +633,7 @@ table.cmp td{color:#B4B4B8}
     <main class="main">
       <div class="hd">
         <span class="ttl"><span class="crumb">satellite /</span> pr-tab</span>
-        <span class="chip r"><span class="px r"></span><span class="ro">#51 open · all 12 passed</span></span>
+        <span class="chip r"><span class="px r"></span><span class="ro">#51</span></span>
         <span class="sp"></span>
         <span class="ib"><svg class="i"><use href="#i-dots"/></svg></span>
       </div>
@@ -690,9 +673,13 @@ table.cmp td{color:#B4B4B8}
         <div class="pn open"><svg class="i s"><use href="#i-chevd"/></svg><b>Ready</b><span class="sm"><span class="px r"></span>Nothing blocks the merge</span></div>
         <div class="ready"><div class="st"><span class="px r lg"></span>Nothing blocks the merge</div><div class="sub"><span class="ro">#51</span> · <span class="mono">pr-tab → main</span></div></div>
         <div class="chk"><svg class="i s" style="color:var(--voltfg)"><use href="#i-check"/></svg><span class="t">Checks passed</span><span class="ro v">12/12</span></div>
+        <div class="chk"><svg class="i s" style="color:var(--voltfg)"><use href="#i-check"/></svg><span class="t">Approved by alex</span></div>
         <div class="chk"><svg class="i s" style="color:var(--voltfg)"><use href="#i-check"/></svg><span class="t">No conflicts with main</span></div>
         <div class="chk"><svg class="i s" style="color:var(--voltfg)"><use href="#i-check"/></svg><span class="t">Every thread resolved</span></div>
         <div class="pfoot"><span class="btn" style="justify-content:center">Open on GitHub</span></div>
+          <div class="pn"><svg class="i s"><use href="#i-chev"/></svg><b>Changes</b><span class="ro">1</span><span class="sm"><span class="ro a">+6</span><span class="ro r">−2</span></span></div>
+          <div class="pn"><svg class="i s"><use href="#i-chev"/></svg><b>Commits</b><span class="ro">2</span><span class="sm">since origin/main</span></div>
+          <div class="pn"><svg class="i s"><use href="#i-chev"/></svg><b>Files</b><span class="sm">No uncommitted files</span></div>
       </div>
     </aside>
   </div>
@@ -703,7 +690,7 @@ table.cmp td{color:#B4B4B8}
   <div class="sec-h"><span class="ro">04</span><h2>every agent, one list</h2>
     <p>Agents opens in the centre. It is the home screen once you run more than three, grouped by what you do next, needs you, nothing blocks, working, done, then idle or stopped. One row per session across every repo, with its state and how long it has been in it. Satellite never reads what a session prints, so the row says what the hooks and gh say, nothing more.</p></div>
   <div class="frame">
-  <div class="win dk norail">
+  <div class="win dk">
     <aside class="side">
       <div class="tl"><i></i><i></i><i></i><span class="sp"></span><span class="ib"><svg class="i"><use href="#i-side"/></svg></span></div>
       <div class="brand"><svg style="color:var(--fg)"><use href="#mk-twin"/></svg>satellite</div>
@@ -720,21 +707,38 @@ table.cmp td{color:#B4B4B8}
       <div class="foot"><span class="row sel"><svg class="i s"><use href="#i-agents"/></svg>Agents<span class="rt"><span class="k">⌘G</span></span></span><span class="ib"><svg class="i"><use href="#i-sliders"/></svg></span></div>
     </aside>
     <main class="main">
-      <div class="hd" style="border:0;justify-content:flex-end"><span class="btn sm ghost">Back<span class="k">esc</span></span></div>
+      <div class="hd" style="border:0;justify-content:flex-end"><span class="btn sm ghost">Back<span class="k">Esc</span></span></div>
       <div class="ov">
         <h3>agents</h3>
         <div class="lead">6 sessions in 3 repos. 2 need you.</div>
         <div class="ovg"><span class="px n"></span>Needs you<span class="ro">2</span></div>
-        <div class="ovr"><span class="px n"></span><span class="w"><b>pr-tab</b><span>satellite · Session 1</span></span><span>Claude Code needs you</span><span><span class="chip n"><span class="ro">#51</span></span></span><span class="ro">1M</span></div>
-        <div class="ovr"><span class="px n"></span><span class="w"><b>billing-webhook</b><span>website · Session 1</span></span><span>The pull request needs you</span><span><span class="chip n"><span class="ro">#18</span></span></span><span class="ro">12M</span></div>
+        <div class="ovr"><span class="px lg n"></span><span class="w"><b>pr-tab</b><span>satellite · Session 1</span></span><span>Claude Code needs you</span><span><span class="chip n"><span class="ro">#51</span></span></span><span class="ro">1M</span></div>
+        <div class="ovr"><span class="px lg n"></span><span class="w"><b>billing-webhook</b><span>website · Session 1</span></span><span>The pull request needs you</span><span><span class="chip n"><span class="ro">#18</span></span></span><span class="ro">12M</span></div>
         <div class="ovg"><span class="px r"></span>Nothing blocks<span class="ro">1</span></div>
-        <div class="ovr"><span class="px r"></span><span class="w"><b>theme-picker</b><span>satellite · Session 1</span></span><span>Nothing blocks the merge</span><span><span class="chip r"><span class="ro">#52</span></span></span><span class="ro">1H 20M</span></div>
+        <div class="ovr"><span class="px lg r"></span><span class="w"><b>theme-picker</b><span>satellite · Session 1</span></span><span>Nothing blocks the merge</span><span><span class="chip r"><span class="ro">#52</span></span></span><span class="ro">1H 20M</span></div>
         <div class="ovg"><span class="px w"></span>Working<span class="ro">3</span></div>
-        <div class="ovr"><span class="px w"></span><span class="w"><b>fix-login</b><span>satellite · Session 1</span></span><span>Working</span><span><span class="chip">no PR</span></span><span class="ro">4M</span></div>
-        <div class="ovr"><span class="px w"></span><span class="w"><b>folder-watch-windows</b><span>satellite · Session 1</span></span><span>Working</span><span><span class="chip w"><span class="ro">#53</span></span></span><span class="ro">18M</span></div>
-        <div class="ovr"><span class="px w"></span><span class="w"><b>pagination</b><span>api · Session 1</span></span><span>Working</span><span><span class="chip">no PR</span></span><span class="ro">52S</span></div>
+        <div class="ovr"><span class="px lg w"></span><span class="w"><b>fix-login</b><span>satellite · Session 1</span></span><span>Working</span><span><span class="chip">no PR</span></span><span class="ro">4M</span></div>
+        <div class="ovr"><span class="px lg w"></span><span class="w"><b>folder-watch-windows</b><span>satellite · Session 1</span></span><span>Working</span><span><span class="chip w"><span class="ro">#53</span></span></span><span class="ro">18M</span></div>
+        <div class="ovr"><span class="px lg w"></span><span class="w"><b>pagination</b><span>api · Session 1</span></span><span>Working</span><span><span class="chip">no PR</span></span><span class="ro">52S</span></div>
       </div>
     </main>
+    <aside class="rail">
+      <div class="rtop"><b>Workspace</b><span class="sp"></span><span class="ib" title="Hide the rail"><svg class="i"><use href="#i-rside"/></svg></span></div>
+      <div class="pane">
+        <div class="pn"><svg class="i s"><use href="#i-chev"/></svg><b>Ready</b><span class="sm">No pull request</span></div>
+        <div class="pn open"><svg class="i s"><use href="#i-chevd"/></svg><b>Changes</b><span class="ro">3</span><span class="sm"><span class="ro a">+14</span><span class="ro r">−3</span></span></div>
+        <div class="seg"><span class="on">Branch</span><span>Uncommitted</span></div>
+        <div class="from">from origin/main</div>
+        <div class="fd">.changeset/</div>
+        <div class="f"><span class="un"></span><span class="lt2 A">A</span><span class="p"><bdi>quiet-owls.md</bdi></span><span class="n"><span class="a">+1</span></span></div>
+        <div class="fd">src/auth/</div>
+        <div class="f"><span class="un"></span><span class="lt2 M">M</span><span class="p"><bdi>session.test.ts</bdi></span><span class="n"><span class="a">+11</span><span class="r">−2</span></span></div>
+        <div class="f sel"><span class="un no"></span><span class="lt2 M">M</span><span class="p"><bdi>session.ts</bdi></span><span class="n"><span class="a">+2</span><span class="r">−1</span></span></div>
+        <div style="height:12px;flex:none"></div>
+        <div class="pn"><svg class="i s"><use href="#i-chev"/></svg><b>Commits</b><span class="ro">2</span><span class="sm">since origin/main</span></div>
+        <div class="pn"><svg class="i s"><use href="#i-chev"/></svg><b>Files</b><span class="sm">3 uncommitted files</span></div>
+      </div>
+    </aside>
   </div>
   </div>
 </section>
@@ -757,7 +761,7 @@ table.cmp td{color:#B4B4B8}
       <div class="row ws mn"><span class="px"></span><span class="nm">main</span></div>
       <div class="row ws"><span class="px w"></span><span class="nm">pagination</span><span class="rt"><span class="ro">↑1</span></span></div>
       <div class="row ws"><span class="px d"></span><span class="nm">pagination-docs</span><span class="rt"><span class="ro">↑3</span></span></div>
-      <div class="row ws"><span class="px n"></span><span class="nm">rate-limit</span><span class="rt"><span class="ro">#204</span></span></div>
+      <div class="row ws"><span class="px n"></span><span class="nm">rate-limit</span><span class="rt"><span class="px n"></span><span class="ro">#204</span></span></div>
       <div class="row ws"><span class="px w"></span><span class="nm">auth-refactor</span><span class="rt"><span class="ro">↑5</span></span></div>
       <div class="row proj" style="margin-top:4px"><svg class="i chev"><use href="#i-chev"/></svg><span class="nm">satellite</span><span class="rt"><span class="px w"></span><span class="ro">3</span></span></div>
       <div class="row proj"><svg class="i chev"><use href="#i-chev"/></svg><span class="nm">website</span><span class="rt"><span class="px d"></span><span class="ro">1</span></span></div>
@@ -812,7 +816,8 @@ table.cmp td{color:#B4B4B8}
       </div>
     </main>
     <aside class="rail" style="padding:0 6px 8px">
-      <div class="rtop" style="flex-direction:column;height:auto;gap:4px;padding-top:9px">
+      <div class="rtop"></div>
+      <div style="display:grid;place-items:center">
         <span class="ib"><svg class="i"><use href="#i-rside"/></svg></span>
       </div>
     </aside>
@@ -827,6 +832,8 @@ table.cmp td{color:#B4B4B8}
       <div class="brand"><svg style="color:var(--fg)"><use href="#mk-twin"/></svg>satellite</div>
       <div class="newws"><span class="btn pri wide"><svg class="i s"><use href="#i-plus"/></svg>New workspace<span class="k">⌘N</span></span></div>
       <div class="search"><svg class="i s"><use href="#i-search"/></svg>Search or run a command<span class="k">⌘K</span></div>
+      <div class="grp">Needs you<span class="ro sig">1</span></div>
+      <div class="row two"><span class="px n"></span><span class="txt"><span>rate-limit <i class="rp">api</i></span><span>Claude Code needs you.</span></span></div>
       <div class="grp">Repos<span class="ib add" style="width:22px;height:22px"><svg class="i s"><use href="#i-plus"/></svg></span></div>
       <div class="row proj sel"><svg class="i chev"><use href="#i-chevd"/></svg><span class="nm">api</span></div>
       <div class="row ws mn"><span class="px"></span><span class="nm">main</span></div>
@@ -874,12 +881,17 @@ table.cmp td{color:#B4B4B8}
     <aside class="rail">
       <div class="rtop"><b>Workspace</b><span class="sp"></span><span class="ib" title="Hide the rail"><svg class="i"><use href="#i-rside"/></svg></span></div>
       <div class="pane">
+          <div class="pn"><svg class="i s"><use href="#i-chev"/></svg><b>Ready</b><span class="sm">No pull request</span></div>
         <div class="pn open"><svg class="i s"><use href="#i-chevd"/></svg><b>Changes</b><span class="ro">2</span><span class="sm"><span class="ro a">+59</span><span class="ro r">−9</span></span></div>
         <div class="seg"><span class="on">Branch</span><span>Uncommitted</span></div>
+        <div class="from">from origin/main</div>
         <div class="fd">src/lib/</div>
         <div class="f"><span class="un"></span><span class="lt2 A">A</span><span class="p"><bdi>cursor.ts</bdi></span><span class="n"><span class="a">+41</span></span></div>
         <div class="fd">src/routes/</div>
         <div class="f"><span class="un"></span><span class="lt2 M">M</span><span class="p"><bdi>orders.ts</bdi></span><span class="n"><span class="a">+18</span><span class="r">−9</span></span></div>
+        <div style="height:12px;flex:none"></div>
+          <div class="pn"><svg class="i s"><use href="#i-chev"/></svg><b>Commits</b><span class="ro">1</span><span class="sm">since origin/main</span></div>
+          <div class="pn"><svg class="i s"><use href="#i-chev"/></svg><b>Files</b><span class="sm">No uncommitted files</span></div>
       </div>
     </aside>
   </div>
@@ -897,40 +909,59 @@ table.cmp td{color:#B4B4B8}
   <div class="sec-h"><span class="ro">06</span><h2>new workspace is a page</h2>
     <p>Not a dialog. Cmd+N turns the centre into a calm page with one large request box. The repo and the starting point sit on the box as quiet pickers, the branch name fills itself from the request. Create and start makes the worktree and starts Claude Code with the request as its first message. Escape goes back to where you were.</p></div>
   <div class="frame">
-  <div class="win dk norail">
+  <div class="win dk">
     <aside class="side">
       <div class="tl"><i></i><i></i><i></i><span class="sp"></span><span class="ib"><svg class="i"><use href="#i-side"/></svg></span></div>
       <div class="brand"><svg style="color:var(--fg)"><use href="#mk-twin"/></svg>satellite</div>
-      <div class="newws"><span class="btn pri wide" style="box-shadow:0 0 0 2px var(--win),0 0 0 3px var(--fg2)"><svg class="i s"><use href="#i-plus"/></svg>New workspace<span class="k">⌘N</span></span></div>
+      <div class="newws"><span class="btn pri wide"><svg class="i s"><use href="#i-plus"/></svg>New workspace<span class="k">⌘N</span></span></div>
       <div class="search"><svg class="i s"><use href="#i-search"/></svg>Search or run a command<span class="k">⌘K</span></div>
       <div class="grp">Needs you<span class="ro sig">1</span></div>
       <div class="row two"><span class="px n"></span><span class="txt"><span>billing-webhook <i class="rp">website</i></span><span>Checks failed on the pull request.</span></span></div>
       <div class="grp">Repos<span class="ib add" style="width:22px;height:22px"><svg class="i s"><use href="#i-plus"/></svg></span></div>
       <div class="row proj"><svg class="i chev"><use href="#i-chevd"/></svg><span class="nm">satellite</span></div>
       <div class="row ws mn"><span class="px"></span><span class="nm">main</span></div>
-      <div class="row ws"><span class="px w"></span><span class="nm">fix-login</span><span class="rt"><span class="ro">↑2</span></span></div>
+      <div class="row ws sel"><span class="px w"></span><span class="nm">fix-login</span><span class="rt"><span class="ro">↑2</span></span></div>
       <div class="row ws"><span class="px d"></span><span class="nm">theme-picker</span><span class="rt"><span class="px r"></span><span class="ro">ready</span></span></div>
       <div class="row proj" style="margin-top:4px"><svg class="i chev"><use href="#i-chev"/></svg><span class="nm">website</span><span class="rt"><span class="px n"></span><span class="ro">1</span></span></div>
       <div class="fill"></div>
       <div class="foot"><span class="row"><svg class="i s"><use href="#i-agents"/></svg>Agents<span class="rt"><span class="k">⌘G</span></span></span><span class="ib"><svg class="i"><use href="#i-sliders"/></svg></span></div>
     </aside>
     <main class="main">
-      <div class="hd"><span class="ttl"><span class="crumb">satellite /</span> new workspace</span><span class="sp"></span><span class="btn sm ghost">Cancel<span class="k">esc</span></span></div>
-      <div class="cmp-wrap">
+      <div class="hd" style="border:0"><span class="ttl" style="font-size:13px"><span class="crumb" style="font-weight:600">satellite /</span> new workspace</span><span class="sp"></span><span class="btn sm ghost">Cancel<span class="k">Esc</span></span></div>
+      <div class="ov">
         <h3>what should claude code do</h3>
         <div class="lead">A fresh worktree and branch in satellite, with its own Claude Code session.</div>
-        <div class="composer on">
+        <div class="composer">
           <div class="ta">Add a keyboard shortcut to open settings on Windows and Linux, matching Cmd+Comma on macOS<span style="display:inline-block;width:1.5px;height:17px;background:var(--fg);vertical-align:-3px;margin-left:1px"></span></div>
           <div class="bar">
-            <span class="pick"><svg class="i s"><use href="#i-files"/></svg>satellite<svg class="i s"><use href="#i-chevd"/></svg></span>
-            <span class="pick"><svg class="i s"><use href="#i-branch"/></svg>from latest main<svg class="i s"><use href="#i-chevd"/></svg></span>
-            <span class="pick"><span class="mono">settings-shortcut</span></span>
-            <span class="sp"></span>
-            <span class="btn pri">Create and start<span class="k">⌘⏎</span></span>
+            <span class="sel2">satellite<svg class="i s"><use href="#i-chevd"/></svg></span>
+            <span class="sel2">Latest main from origin<svg class="i s"><use href="#i-chevd"/></svg></span>
+            <span class="inp"><span class="mono">settings-shortcut</span></span>
+            <span style="flex:1"></span>
+            <span class="btn pri">Create and start<span class="k">⌘↵</span></span>
           </div>
         </div>
+        <div class="kn" style="margin:16px 0 0;font-size:12px">The branch takes the name too. Claude Code starts in it with your words as its first message.</div>
+        <div class="kn" style="margin:16px 0 0;font-size:12px">git runs the repository's own checkout hooks and filters, as it does in your terminal.</div>
       </div>
     </main>
+    <aside class="rail">
+      <div class="rtop"><b>Workspace</b><span class="sp"></span><span class="ib" title="Hide the rail"><svg class="i"><use href="#i-rside"/></svg></span></div>
+      <div class="pane">
+        <div class="pn"><svg class="i s"><use href="#i-chev"/></svg><b>Ready</b><span class="sm">No pull request</span></div>
+        <div class="pn open"><svg class="i s"><use href="#i-chevd"/></svg><b>Changes</b><span class="ro">3</span><span class="sm"><span class="ro a">+14</span><span class="ro r">−3</span></span></div>
+        <div class="seg"><span class="on">Branch</span><span>Uncommitted</span></div>
+        <div class="from">from origin/main</div>
+        <div class="fd">.changeset/</div>
+        <div class="f"><span class="un"></span><span class="lt2 A">A</span><span class="p"><bdi>quiet-owls.md</bdi></span><span class="n"><span class="a">+1</span></span></div>
+        <div class="fd">src/auth/</div>
+        <div class="f"><span class="un"></span><span class="lt2 M">M</span><span class="p"><bdi>session.test.ts</bdi></span><span class="n"><span class="a">+11</span><span class="r">−2</span></span></div>
+        <div class="f sel"><span class="un no"></span><span class="lt2 M">M</span><span class="p"><bdi>session.ts</bdi></span><span class="n"><span class="a">+2</span><span class="r">−1</span></span></div>
+        <div style="height:12px;flex:none"></div>
+        <div class="pn"><svg class="i s"><use href="#i-chev"/></svg><b>Commits</b><span class="ro">2</span><span class="sm">since origin/main</span></div>
+        <div class="pn"><svg class="i s"><use href="#i-chev"/></svg><b>Files</b><span class="sm">3 uncommitted files</span></div>
+      </div>
+    </aside>
   </div>
   </div>
   <div class="note">
@@ -965,13 +996,12 @@ table.cmp td{color:#B4B4B8}
     <main class="main">
       <div class="hd">
         <span class="ttl"><span class="crumb">satellite /</span> theme-picker</span>
-        <span class="ro a">+96</span><span class="ro r">−3</span>
-        <span class="chip r"><span class="px r"></span><span class="ro">#52 open · all 12 passed</span></span>
+        <span class="chip r"><span class="px r"></span><span class="ro">#52</span></span>
         <span class="sp"></span>
         <span class="btn sm pri">Merge on GitHub</span>
         <span class="ib"><svg class="i"><use href="#i-dots"/></svg></span>
       </div>
-      <div class="tabs"><span class="tab on"><span class="px d"></span>Session 1</span><span class="ib" style="width:24px;height:24px"><svg class="i s"><use href="#i-plus"/></svg></span></div>
+      <div class="tabs"><span class="tab on"><span class="px d"></span>Session 1<span class="x"><svg class="i s" style="width:12px;height:12px"><use href="#i-x"/></svg></span></span><span class="ib" style="width:24px;height:24px"><svg class="i s"><use href="#i-plus"/></svg></span></div>
       <div class="term"><div class="lines">
 <div class="l ubox"><span class="dm">&gt;</span> Open the PR for the theme picker and fix whatever the review finds</div>
 <div class="l"> </div>
@@ -998,9 +1028,9 @@ table.cmp td{color:#B4B4B8}
         <div class="chk"><svg class="i s" style="color:var(--voltfg)"><use href="#i-check"/></svg><span class="t">Approved by alex</span></div>
         <div class="chk"><svg class="i s" style="color:var(--voltfg)"><use href="#i-check"/></svg><span class="t">No conflicts with main</span></div>
         <div class="chk"><svg class="i s" style="color:var(--voltfg)"><use href="#i-check"/></svg><span class="t">Every thread resolved</span></div>
-        <div class="pfoot" style="flex-direction:column;margin:0;padding-bottom:12px"><span class="btn" style="justify-content:center">Open on GitHub</span></div>
+        <div class="pfoot"><span class="btn" style="justify-content:center">Open on GitHub</span></div>
         <div class="pn"><svg class="i s"><use href="#i-chev"/></svg><b>Changes</b><span class="ro">5</span><span class="sm"><span class="ro a">+96</span><span class="ro r">−3</span></span></div>
-        <div class="pn"><svg class="i s"><use href="#i-chev"/></svg><b>Commits</b><span class="ro">3</span><span class="sm">since main</span></div>
+        <div class="pn"><svg class="i s"><use href="#i-chev"/></svg><b>Commits</b><span class="ro">3</span><span class="sm">since origin/main</span></div>
         <div class="pn"><svg class="i s"><use href="#i-chev"/></svg><b>Files</b><span class="sm">No uncommitted files</span></div>
       </div>
     </aside>
@@ -1010,20 +1040,20 @@ table.cmp td{color:#B4B4B8}
 
 <section class="sec" id="settings">
   <div class="sec-h"><span class="ro">08</span><h2>settings is a page</h2>
-    <p>Settings takes the whole window. The sidebar becomes the section list with a way back at its top, the content is one readable column of setting cards, every choice applies at once, so there is no Save and no Done. Sessions keep running behind it, and a needs you still reaches you as a toast.</p></div>
+    <p>Settings takes the whole window. The sidebar becomes the section list with a way back at its top, the content is one readable column of setting cards, every choice applies at once, so there is no Save and no Done. It is drawn tall here to show every section, and in the app the column scrolls. Sessions keep running behind it, and a needs you still reaches you as a toast.</p></div>
   <div class="frame">
-  <div class="win dk pgw">
+  <div class="win dk pgw" style="height:1522px">
     <aside class="side snav">
-      <div class="tl"><i></i><i></i><i></i><span class="sp"></span></div>
-      <div class="back"><svg class="i s" style="transform:scaleX(-1)"><use href="#i-chev"/></svg>Back to work<span class="k">esc</span></div>
-      <div class="grp" style="margin-top:0">Settings</div>
+      <div class="tl"><i></i><i></i><i></i></div>
+      <div class="back"><svg class="i s" style="transform:scaleX(-1)"><use href="#i-chev"/></svg>Back to work<span class="k">Esc</span></div>
+      <div style="padding:16px 8px 4px;font-size:11px;font-weight:600;color:var(--dim)">Settings</div>
       <div class="row sel"><svg class="i s"><use href="#i-sliders"/></svg>Appearance</div>
       <div class="row"><svg class="i s"><use href="#i-bell"/></svg>Notifications</div>
-            <div class="row"><svg class="i s"><use href="#i-check"/></svg>Tools</div>
+      <div class="row"><svg class="i s"><use href="#i-check"/></svg>Tools</div>
       <div class="row"><svg class="i s"><use href="#i-chev"/></svg>Guide</div>
-      <div class="row"><svg class="i s"><use href="#i-agents"/></svg>Keyboard shortcuts</div>
+      <div class="row"><svg class="i s"><use href="#i-keys"/></svg>Keyboard shortcuts</div>
       <div class="fill"></div>
-      <div class="row" style="color:var(--dim)"><svg class="i s" style="width:17px"><use href="#mk-twin"/></svg>About Satellite</div>
+      <div class="row" style="color:var(--dim);font-size:12px">About Satellite<span class="rt"><span class="ro" style="font-size:12px">x.y.z</span></span></div>
     </aside>
     <main class="main">
       <div class="pg"><div class="in">
@@ -1032,22 +1062,53 @@ table.cmp td{color:#B4B4B8}
         <div class="sgrp">
           <h5>appearance</h5>
           <div class="scard">
-            <div class="srow"><div class="t"><b>Theme</b><span>The terminal, the code and the window follow it at once.</span></div><span class="sel2">System<svg class="i s"><use href="#i-chevd"/></svg></span></div>
+            <div class="srow"><div class="t"><b>Theme</b><span class="d">The terminal, the code and the window follow it at once.</span></div><span class="sel2" style="min-width:160px">System<svg class="i s"><use href="#i-chevd"/></svg></span></div>
           </div>
         </div>
         <div class="sgrp">
           <h5>notifications</h5>
           <div class="scard">
-            <div class="srow"><div class="t"><b>System notifications</b><span>Only when a workspace needs you and the window is out of sight. Needs you fills either way, and your system's settings for Satellite still decide whether they show.</span></div><span class="seg inl"><span class="on">On</span><span>Off</span></span></div>
+            <div class="srow"><div class="t"><b>System notifications</b><span class="d">Only when a workspace needs you and the window is out of sight. Needs you fills either way, and your system's settings for Satellite still decide whether they show.</span></div><span class="seg inl"><span class="on">On</span><span>Off</span></span></div>
           </div>
         </div>
         <div class="sgrp">
           <h5>tools</h5>
-          <div class="lead" style="margin:0 0 10px">Satellite runs your own git, gh and Claude Code.</div>
           <div class="scard">
-            <div class="srow"><div class="tool"><span class="px r"></span><b style="font-weight:500">Claude Code</b><span class="mono">2.4.1</span></div><span class="sp" style="flex:1"></span></div>
-            <div class="srow"><div class="tool"><span class="px r"></span><b style="font-weight:500">git</b><span class="mono">2.51.0</span></div><span style="flex:1"></span></div>
-            <div class="srow"><div class="tool"><span class="px r"></span><b style="font-weight:500">GitHub CLI</b><span class="mono">2.83.0</span></div><span style="flex:1"></span><span class="tool"><span class="mono">signed in</span></span><span class="btn sm">Check again</span></div>
+            <span class="d">Satellite runs your own git, gh and Claude Code.</span>
+            <div class="checks"><div class="check"><span class="px lg r"></span><b>Git</b><span>x.y.z found</span><span class="ro">✓</span></div><div class="check"><span class="px lg r"></span><b>GitHub CLI</b><span>Signed in as alex</span><span class="ro">✓</span></div><div class="check"><span class="px lg r"></span><b>Claude Code</b><span>x.y.z found</span><span class="ro">✓</span></div></div>
+            <div class="cfoot"><span class="ro">03 / 03</span><span class="btn ghost"><svg class="i s"><use href="#i-refresh"/></svg>Check again</span></div>
+          </div>
+        </div>
+        <div class="sgrp">
+          <h5>guide</h5>
+          <div class="scard">
+            <div class="srow"><div class="t"><b>The guide</b><span class="d">Four cards beside the controls nobody guesses, from the first step that still applies.</span></div><span class="btn sm">Show the guide</span></div>
+          </div>
+        </div>
+        <div class="sgrp">
+          <h5>keyboard shortcuts</h5>
+          <div class="scard">
+            <ul class="keys">
+              <li>Open the command menu<span class="k">⌘K</span></li>
+              <li>Add a repo<span class="k">⌘O</span></li>
+              <li>New workspace<span class="k">⌘N</span></li>
+              <li>New Claude Code session<span class="k">⌘T</span></li>
+              <li>Go to what needs you<span class="k">⌘J</span></li>
+              <li>Show every agent<span class="k">⌘G</span></li>
+              <li>Go to a workspace<span class="k">⌘P</span></li>
+              <li>Hide the sidebar<span class="k">⌘B</span></li>
+              <li>Hide the rail<span class="k">⌘E</span></li>
+              <li>Open settings<span class="k">⌘,</span></li>
+              <li>Open a file by name<span class="k">⌘F</span></li>
+              <li>Fill the centre with this tile<span class="k">⌘Enter</span></li>
+            </ul>
+          </div>
+        </div>
+        <div class="sgrp">
+          <h5>about</h5>
+          <div class="scard">
+            <div class="t"><div>Satellite x.y.z</div><span class="d" style="margin-top:4px">Open source under the MIT licence. The licences of the parts inside ship beside it in third-party-licenses.md.</span></div>
+            <div style="display:flex;gap:8px"><span class="btn sm">Open the repository</span><span class="btn sm">Read the security policy</span></div>
           </div>
         </div>
       </div></div>
@@ -1066,7 +1127,7 @@ table.cmp td{color:#B4B4B8}
       <div class="pg2">
         <div class="pl">Workspaces and commands</div>
         <div class="po act"><span class="px d"></span>search-index<span class="rr">satellite</span></div>
-                <div class="po">Archive this workspace</div>
+        <div class="po">Archive this workspace</div>
         <div class="po">Archive merged workspaces</div>
       </div>
       <div class="pf"><span><span class="k">↑↓</span>Move</span><span><span class="k">↵</span>Run</span><span><span class="k">Esc</span>Close</span></div>
@@ -1078,8 +1139,10 @@ table.cmp td{color:#B4B4B8}
         <div class="df"><span class="sp"></span><span class="btn ghost">Cancel</span><span class="btn dan">Archive anyway</span></div>
       </div>
       <div class="cdlg">
-        <div class="db"><h4>Open this link</h4><p style="margin-top:8px"><span style="color:var(--dim)">Site</span> github.com</p><p style="margin-top:2px"><span style="color:var(--dim)">Address</span> <span class="mono" style="font-size:12px;word-break:break-all">https://github.com/launchsatellite/satellite/actions/runs/1914</span></p></div>
-        <div class="df"><span class="sp"></span><span class="btn">Cancel</span><span class="btn pri">Open in browser</span></div>
+        <div class="db"><h4>Open this link</h4><p>This address comes from the pull request. Check it before you open it.</p>
+          <p style="margin-top:14px;font-size:12px">Site</p><div class="mono" style="font-size:12px;font-weight:500;margin-top:4px">github.com</div>
+          <p style="margin-top:14px;font-size:12px">Address</p><div class="mono" style="font-size:12px;margin-top:4px;padding:5px 8px;border:1px solid var(--ctl);border-radius:6px;background:var(--win);overflow-wrap:anywhere">https://github.com/launchsatellite/satellite/pull/52</div></div>
+        <div class="df"><span class="sp"></span><span class="btn ghost">Cancel</span><span class="btn pri">Open in browser</span></div>
       </div>
     </div>
   </div>
@@ -1090,25 +1153,27 @@ table.cmp td{color:#B4B4B8}
   <div class="sec-h"><span class="ro">10</span><h2>first run</h2>
     <p>One card in the middle checks git, gh and Claude Code, then offers one action, add your first repo. Once a repo is in, the guide cards walk through the four things nobody guesses beside the real controls.</p></div>
   <div class="frame">
-  <div class="win dk norail">
+  <div class="win dk">
     <aside class="side">
       <div class="tl"><i></i><i></i><i></i><span class="sp"></span><span class="ib"><svg class="i"><use href="#i-side"/></svg></span></div>
       <div class="brand"><svg style="color:var(--fg)"><use href="#mk-twin"/></svg>satellite</div>
-      <div class="newws"><span class="btn wide dis" style="opacity:.38"><svg class="i s"><use href="#i-plus"/></svg>New workspace<span class="k">⌘N</span></span></div>
+      <div class="newws"><span class="btn pri wide dis"><svg class="i s"><use href="#i-plus"/></svg>New workspace<span class="k">⌘N</span></span></div>
       <div class="search"><svg class="i s"><use href="#i-search"/></svg>Search or run a command<span class="k">⌘K</span></div>
+      <div class="grp">Needs you<span class="ro">0</span></div>
       <div class="grp">Repos<span class="ib" style="width:22px;height:22px;margin-left:auto"><svg class="i s"><use href="#i-plus"/></svg></span></div>
       <div class="row" style="color:var(--dim)">No repos yet</div>
       <div class="fill"></div>
       <div class="foot"><span class="row"><svg class="i s"><use href="#i-agents"/></svg>Agents<span class="rt"><span class="k">⌘G</span></span></span><span class="ib"><svg class="i"><use href="#i-sliders"/></svg></span></div>
     </aside>
     <main class="main">
-      <div class="cmp-wrap">
+      <div class="hello">
         <h3>welcome to satellite</h3>
         <div class="lead">Three checks, then add your first repo.</div>
-        <div style="display:flex;gap:8px;align-items:center"><span class="btn pri"><svg class="i s"><use href="#i-plus"/></svg>Add your first repo<span class="k">⌘O</span></span></div>
-        <div style="display:flex;gap:16px;margin-top:18px;font-size:12px;color:var(--dim)"><span class="tool"><span class="px r"></span>Claude Code 2.4.1</span><span class="tool"><span class="px r"></span>git 2.51.0</span><span class="tool"><span class="px r"></span>GitHub CLI signed in</span></div>
+        <div class="checks"><div class="check"><span class="px lg r"></span><b>Git</b><span>x.y.z found</span><span class="ro">✓</span></div><div class="check"><span class="px lg r"></span><b>GitHub CLI</b><span>Signed in as alex</span><span class="ro">✓</span></div><div class="check"><span class="px lg r"></span><b>Claude Code</b><span>x.y.z found</span><span class="ro">✓</span></div></div>
+        <div class="cfoot"><span class="ro">03 / 03</span><span class="btn ghost"><svg class="i s"><use href="#i-refresh"/></svg>Check again</span><span class="btn pri">Add your first repo<span class="k">⌘O</span></span></div>
       </div>
     </main>
+    <aside class="rail"></aside>
   </div>
   </div>
 </section>
@@ -1119,20 +1184,20 @@ table.cmp td{color:#B4B4B8}
   <div class="kitwrap">
   <div class="kitp dk" id="kitd">
     <div class="kg"><span class="ro">BUTTONS</span>
-      <div class="kr"><span class="btn pri">Create and start<span class="k">⌘⏎</span></span><span class="btn">Secondary</span><span class="btn ghost">Ghost</span><span class="btn dan">Archive anyway</span></div>
-      <div class="kr"><span class="btn hov">Hover</span><span class="btn foc">Focus</span><span class="btn dis">Disabled</span><span class="btn sm">Small 24</span><span class="btn sm"><svg class="i s"><use href="#i-send"/></svg>Send to Claude Code</span></div>
+      <div class="kr"><span class="btn pri">Create and start<span class="k">⌘↵</span></span><span class="btn">Secondary</span><span class="btn ghost">Ghost</span><span class="btn dan">Archive anyway</span></div>
+      <div class="kr"><span class="btn hov">Hover</span><span class="btn foc">Focus</span><span class="btn dis">Disabled</span><span class="btn sm">Small 24</span><span class="btn sm">Send to Claude Code</span></div>
       <div class="kn">Primary is the one way forward on a view. Danger is text, never a fill.</div>
     </div>
     <div class="kg"><span class="ro">ICON BUTTONS</span>
-      <div class="kr"><span class="ib"><svg class="i"><use href="#i-run"/></svg></span><span class="ib hov" style="background:var(--hover);color:var(--fg)"><svg class="i"><use href="#i-dots"/></svg></span><span class="ib on"><svg class="i"><use href="#i-diff"/></svg></span><span class="ib"><svg class="i"><use href="#i-files"/></svg></span><span class="ib"><svg class="i"><use href="#i-pr"/></svg><span style="position:absolute;top:2px;right:1px;width:6px;height:6px;background:var(--signal)"></span></span></div>
+      <div class="kr"><span class="ib"><svg class="i"><use href="#i-run"/></svg></span><span class="ib hov" style="background:var(--hover);color:var(--fg)"><svg class="i"><use href="#i-dots"/></svg></span><span class="ib on"><svg class="i"><use href="#i-diff"/></svg></span><span class="ib"><svg class="i"><use href="#i-files"/></svg></span><span class="ib"><svg class="i"><use href="#i-rside"/></svg><span style="position:absolute;top:2px;right:1px;width:6px;height:6px;background:var(--signal)"></span></span></div>
       <div class="kn">24 square, 6 corner, each with its name as tooltip and label. A signal pixel at the corner of the folded rail's button means Ready holds what needs you.</div>
     </div>
     <div class="kg"><span class="ro">INPUTS</span>
-      <div class="kr" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-        <div class="inp"><svg class="i s" style="color:var(--dim)"><use href="#i-search"/></svg><span style="color:var(--dim)">Find a file</span></div>
+      <div class="kr" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start">
+        <div class="inp"><span class="mono">fix-login</span></div>
         <div class="inp on"><span class="mono">settings-shortcut</span></div>
         <div><div class="inp"><span class="mono">fix login</span></div><div class="err">Use lowercase letters, digits and single hyphens, like fix-login.</div></div>
-        <div><span class="sel2" style="height:32px;width:100%;border-radius:8px">satellite<span style="flex:1"></span><svg class="i s"><use href="#i-chevd"/></svg></span></div>
+        <div><span class="sel2" style="width:100%">satellite<svg class="i s"><use href="#i-chevd"/></svg></span></div>
       </div>
     </div>
     <div class="kg"><span class="ro">CHOICES</span>
@@ -1154,19 +1219,19 @@ table.cmp td{color:#B4B4B8}
         <div class="row two"><span class="px n"></span><span class="txt"><span>pr-tab <i class="rp">satellite</i></span><span>Claude Code needs you.</span></span></div>
       </div>
       <div style="width:330px;margin-top:10px">
-        <div class="f"><span class="lt2 M">M</span><span class="p"><bdi><span class="d">src/auth/</span>session.ts</bdi></span><span class="n"><span class="a">+2</span><span class="r">−1</span></span></div>
+        <div class="f"><span class="lt2 M">M</span><span class="p"><bdi>session.ts</bdi></span><span class="n"><span class="a">+2</span><span class="r">−1</span></span></div>
         <div class="chk"><svg class="i s" style="color:var(--voltfg)"><use href="#i-check"/></svg><span class="t">Checks passed</span><span class="ro v">12/12</span></div>
         <div class="chk bad"><svg class="i s" style="color:var(--sigfg)"><use href="#i-x"/></svg><span class="t">2 checks failed</span><span class="ro v">10/12</span></div>
       </div>
     </div>
     <div class="kg"><span class="ro">MENU AND TOOLTIP</span>
       <div class="kr" style="align-items:flex-start;gap:18px">
-        <div class="menu"><div class="mi hl"><svg class="i s"><use href="#i-branch"/></svg>Copy branch name</div><div class="mi" style="height:auto;padding:4px 8px 4px 32px;flex-direction:column;align-items:flex-start;color:var(--dim);font-size:12px"><span>from <span class="mono">main</span></span><span>2 ahead of its remote, 1 behind</span></div><div class="sep"></div><div class="mi"><svg class="i s"><use href="#i-archive"/></svg>Archive</div><div class="mi dz" style="padding-left:32px">Remove this repo</div></div>
+        <div class="menu"><div class="mi hl"><svg class="i s"><use href="#i-branch"/></svg>Copy branch name</div><div class="mi" style="height:auto;padding:4px 8px 4px 32px;flex-direction:column;align-items:flex-start;color:var(--dim);font-size:12px"><span>from <span class="mono">origin/main</span></span><span>2 ahead of its remote, 1 behind</span><span>As of the last fetch</span></div><div class="sep"></div><div class="mi"><svg class="i s"><use href="#i-archive"/></svg>Archive</div><div class="mi dz" style="padding-left:32px">Remove this repo</div></div>
         <span class="tip">Hide the rail<span class="k">⌘E</span></span>
       </div>
     </div>
     <div class="kg"><span class="ro">FEEDBACK</span>
-      <div class="banner"><svg class="i s" style="color:var(--dim)"><use href="#i-branch"/></svg>origin/main moved, and 2 files conflict with this branch.<span class="sp"></span><span class="btn sm"><svg class="i s"><use href="#i-send"/></svg>Send to Claude Code</span></div>
+      <div class="banner"><svg class="i s" style="color:var(--dim)"><use href="#i-branch"/></svg>origin/main moved, and 2 files conflict with this branch.<span class="sp"></span><span class="btn sm">Send to Claude Code</span></div>
       <div style="display:flex;gap:10px;margin-top:10px;align-items:flex-start">
         <div class="toast" style="position:static;transform:none"><div>A workspace needs you. Back to work shows it under Needs you.</div><span class="ib"><svg class="i s"><use href="#i-x"/></svg></span></div>
         
@@ -1259,7 +1324,7 @@ table.cmp td{color:#B4B4B8}
         <tr><td>Hide the rail</td><td><span class="mono">⌘E · Ctrl+Shift+E</span></td></tr>
         <tr><td>Go to what needs you</td><td><span class="mono">⌘J · Ctrl+Shift+J</span></td></tr>
         <tr><td>Focus tile 1 to 9</td><td><span class="mono">⌘1–9 · Ctrl+Shift+1–9</span></td></tr>
-        <tr><td>Fill the centre, and back</td><td><span class="mono">⌘⏎ · Ctrl+Shift+Enter</span></td></tr>
+        <tr><td>Fill the centre, and back</td><td><span class="mono">⌘Enter · Ctrl+Shift+Enter</span></td></tr>
         <tr><td>The rest</td><td><span class="mono">⌘K ⌘P ⌘N ⌘T ⌘G ⌘O ⌘B ⌘F ⌘,</span></td></tr>
         <tr><td>Never taken</td><td>Escape, plain Ctrl keys and anything with Alt, they belong to Claude Code.</td></tr>
       </table>
