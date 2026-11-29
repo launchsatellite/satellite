@@ -104,6 +104,13 @@ export async function visible(
     });
 }
 
+export async function openPanel(session: AppSession, id: string, when: string): Promise<void> {
+  const header = session.page.getByTestId(`panel-${id}`);
+  await visible(session, `panel-${id}`, when);
+  if ((await header.getAttribute("aria-expanded")) !== "true") await header.click();
+  await visible(session, `panel-${id}-body`, when);
+}
+
 export async function stateIs(
   session: AppSession,
   testId: string,

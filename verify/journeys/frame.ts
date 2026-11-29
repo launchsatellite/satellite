@@ -96,6 +96,41 @@ async function checkHostileProject(session: AppSession): Promise<void> {
   await textIs(session, "workspace-title", shownHostileProject, "on the hostile repo");
 }
 
+async function showFromMenu(session: AppSession, words: string, command: string): Promise<void> {
+  await session.page.keyboard.press(`${commandModifier}+K`);
+  await session.page.getByTestId("palette-input").fill(words);
+  await visible(session, `command-${command}`, "in the command menu");
+  await session.page.keyboard.press("Enter");
+}
+
+async function panelFocused(session: AppSession, id: string, when: string): Promise<void> {
+  await waitUntil(
+    () =>
+      session.page.evaluate((header) => {
+        const focused = document.activeElement;
+        return focused?.id === header && focused.getAttribute("aria-expanded") === "true";
+      }, `panel-${id}`),
+    waitMs,
+    `${id} was not open with its header focused ${when}`,
+  );
+}
+
+async function checkRail(session: AppSession): Promise<void> {
+  const { page } = session;
+  await page.getByTestId("workspace-repo-hostile").click();
+  await page.getByTestId("panel-files").click();
+  await page.getByTestId("rail-hide").click();
+  await visible(session, "rail-show", "once the rail was hidden");
+  await showFromMenu(session, "show the files", "files-show");
+  await panelFocused(session, "files", "from a hidden rail");
+  await page.getByTestId("workspace-repo-main").click();
+  await page.getByTestId("panel-files").click();
+  await page.getByTestId("open-project-repo").click();
+  await visible(session, "rail-open", "in the repo view");
+  await showFromMenu(session, "show the files", "files-show");
+  await panelFocused(session, "files", "from a folded rail");
+}
+
 async function sidebarShown(session: AppSession): Promise<boolean> {
   return session.page.getByTestId("column-sidebar").isVisible();
 }
@@ -136,6 +171,7 @@ export const frameJourney: Journey = {
     await visible(session, "sidebar-top", "at launch");
     await checkCommands(session);
     await checkInbox(session);
+    await checkRail(session);
     await checkHostileProject(session);
     await checkSidebar(session);
     assert.deepEqual(session.consoleErrors, [], "the window logged console errors");

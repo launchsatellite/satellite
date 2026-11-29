@@ -7,7 +7,7 @@ import { promisify } from "node:util";
 import type { AppSession } from "../driver.ts";
 import type { Journey } from "../journeys.ts";
 import { withoutGitVariables } from "../repo-recipe.ts";
-import { gone, promptTimeoutMs, toastReads, visible, waitUntil } from "./conditions.ts";
+import { gone, openPanel, promptTimeoutMs, toastReads, visible, waitUntil } from "./conditions.ts";
 
 interface Entry {
   path: string;
@@ -232,8 +232,11 @@ async function run(session: AppSession): Promise<void> {
     waitMs,
     "the worktree an agent made never led back to the workspace that holds it",
   );
-  await session.page.getByTestId("workspace-beta-agent-one").click();
-  await session.page.getByTestId("rail-tab-files").click();
+  await openPanel(session, "worktrees", "in the workspace that holds a worktree");
+  await session.page.getByTestId("worktree-0").click();
+  await session.page.getByTestId("rail-holder").click();
+  await visible(session, "worktree-0", "back in the workspace that holds it");
+  await session.page.getByTestId("worktree-0").click();
   await waitUntil(
     async () =>
       (await session.page.getByTestId("files-tree").locator('[data-path="README.md"]').count()) > 0,

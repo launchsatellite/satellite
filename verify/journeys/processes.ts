@@ -57,7 +57,7 @@ async function startOf(pid: number): Promise<number> {
 
 async function openList(session: AppSession): Promise<void> {
   await session.page.getByTestId("header-processes").click();
-  await visible(session, "processes-popover", "after the header count was pressed");
+  await visible(session, "panel-running-body", "after the header count was pressed");
 }
 
 async function forged(
@@ -198,8 +198,8 @@ async function run(session: AppSession): Promise<void> {
       `after Stop the dev server ${processGone(server.pid) ? "was gone" : "still ran"} and its child ${processGone(server.child) ? "was gone" : "still ran"}`,
   );
   assert.ok(!processGone(claudePid), "Stop ended the stand-in Claude Code too");
-  await visible(session, "processes-empty", "after Stop", stopWaitMs);
-  await page.getByTestId("processes-close").click();
+  await gone(session, "panel-running", "after Stop");
+  await page.waitForFunction(() => document.activeElement?.id === "panel-commits");
 
   const stranger = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000);"], {
     stdio: "ignore",

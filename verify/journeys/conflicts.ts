@@ -72,7 +72,6 @@ async function leavesNothing(session: AppSession, when: string): Promise<void> {
 
 async function namesTheConflict(session: AppSession): Promise<void> {
   await session.page.getByTestId("workspace-repo-alpha").click();
-  await session.page.getByTestId("rail-tab-changes").click();
   await bannerReads(session, bannerSentence, "on opening the workspace");
   let files = "";
   await waitUntil(
@@ -130,9 +129,9 @@ async function goesWhenResolved(session: AppSession): Promise<void> {
 async function saysItNeedsANewerGit(session: AppSession): Promise<void> {
   await session.relaunch(async () => {
     await writeFile(join(session.home, "git-version"), "2.35.0\n");
+    await writeFile(join(worktree(session), "fresh.txt"), "still to compare\n");
   });
   await session.page.getByTestId("workspace-repo-alpha").click();
-  await session.page.getByTestId("rail-tab-changes").click();
   await bannerReads(session, oldGitSentence, "on a git older than 2.38");
   assert.equal(
     await session.page.getByTestId("changes-banner-send").count(),
