@@ -7,7 +7,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import type { ChangedFile, FolderListing, WorkspaceRef } from "../../shared/bridge-contract.ts";
+import type { ChangedFile, FolderListing } from "../../shared/bridge-contract.ts";
 import { letterColours } from "../changes/change-words.ts";
 import { Icon } from "../ui/icon.tsx";
 import { rowLook, rowReach } from "../ui/row-look.ts";
@@ -15,7 +15,6 @@ import { useListTooltip } from "../ui/tooltip.tsx";
 import { VisibleName } from "../ui/visible-name.tsx";
 import { FileIcon, useIcons, type LoadedIcons } from "./file-icon.tsx";
 import { emptyWorkspaceSentence, rowLabel } from "./file-words.ts";
-import { recallTree, rememberTree } from "./tree-memory.ts";
 import {
   isFolderKind,
   matchTyped,
@@ -26,7 +25,6 @@ import {
 } from "./tree-rows.ts";
 
 interface FileTreeProps {
-  workspace: WorkspaceRef;
   open: readonly string[];
   listings: ReadonlyMap<string, FolderListing>;
   changed: ReadonlyMap<string, ChangedFile>;
@@ -113,7 +111,6 @@ function Note({ folder, level, sentence }: { folder: string; level: number; sent
 }
 
 export function FileTree({
-  workspace,
   open,
   listings,
   changed,
@@ -139,16 +136,6 @@ export function FileTree({
   const holding = useRef(false);
   const root = listings.get("");
   const stop = Math.max(0, paths.indexOf(focused ?? ""));
-  const { projectId, workspace: key } = workspace;
-
-  useLayoutEffect(() => {
-    const element = tree.current;
-    if (element === null) return;
-    element.scrollTop = recallTree({ projectId, workspace: key }).scroll;
-    return () => {
-      rememberTree({ projectId, workspace: key }, { scroll: element.scrollTop });
-    };
-  }, [projectId, key]);
 
   useLayoutEffect(() => {
     const element = tree.current;
@@ -304,8 +291,8 @@ export function FileTree({
   };
   const top = branch("", 1);
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div ref={tree} className="min-h-0 flex-1 overflow-y-auto py-1 [scrollbar-gutter:stable]">
+    <>
+      <div ref={tree}>
         <div
           role="tree"
           aria-label="Files"
@@ -322,6 +309,6 @@ export function FileTree({
         {rootNotes}
       </div>
       {tips.tip}
-    </div>
+    </>
   );
 }

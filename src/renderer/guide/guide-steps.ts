@@ -31,7 +31,7 @@ export const guideSteps: Record<GuideStep, GuideStepDetail> = {
     anchor: "views",
     side: "left",
     title: "read what it did",
-    text: "Changes, Files and Ready show the work in this workspace, read only, because your agent does the writing.",
+    text: "The panels here show the work in this workspace, read only, because your agent does the writing.",
   },
   4: {
     anchor: "inbox",

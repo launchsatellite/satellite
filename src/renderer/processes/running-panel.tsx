@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import type { ProcessRow } from "../../shared/bridge-contract.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { Button } from "../ui/button.tsx";
@@ -9,12 +9,10 @@ import {
   ageWords,
   detachedSentence,
   moreSentence,
-  nothingRunning,
   portLabel,
 } from "./process-words.ts";
 
-interface ProcessesPopoverProps {
-  label: string;
+interface RunningPanelProps {
   rows: readonly ProcessRow[];
   more: number;
   sessionNumber: (terminalId: string) => number | undefined;
@@ -22,11 +20,9 @@ interface ProcessesPopoverProps {
   problem: string | null;
   onStop: (row: ProcessRow) => void;
   onPort: (url: string) => void;
-  onClose: () => void;
 }
 
 const note = "text-[12px] text-dim";
-const keptOpenBy = "[role='dialog'], [data-stays-live], [data-testid='header-processes']";
 const separatorEnd = /(?<=[^\s/\\][/\\])(?=[^/\\])/;
 function sessionName(number: number | undefined): string {
   return number === undefined ? "A session" : `Session ${String(number)}`;
@@ -132,8 +128,13 @@ function Row({
   );
 }
 
-export function ProcessesPopover({
-  label,
+export function RunningSummary({ rows }: { rows: readonly ProcessRow[] }) {
+  const port = rows.flatMap((row) => row.ports)[0]?.port;
+  if (rows.length === 0) return <>Couldn&apos;t stop it</>;
+  return port === undefined ? <>No port</> : <span className="font-pixel">:{port}</span>;
+}
+
+export function RunningPanel({
   rows,
   more,
   sessionNumber,
@@ -141,9 +142,7 @@ export function ProcessesPopover({
   problem,
   onStop,
   onPort,
-  onClose,
-}: ProcessesPopoverProps) {
-  const panel = useRef<HTMLDivElement>(null);
+}: RunningPanelProps) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => {
@@ -153,55 +152,9 @@ export function ProcessesPopover({
       clearInterval(timer);
     };
   }, []);
-  useLayoutEffect(() => {
-    const element = panel.current;
-    if (element === null) return;
-    const opener = document.activeElement;
-    element.querySelector<HTMLElement>("button")?.focus();
-    const outside = (event: PointerEvent) => {
-      if (!(event.target instanceof Element)) return;
-      if (element.contains(event.target) || event.target.closest(keptOpenBy) !== null) return;
-      onClose();
-    };
-    const press = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || !element.contains(document.activeElement)) return;
-      event.preventDefault();
-      event.stopPropagation();
-      onClose();
-    };
-    window.addEventListener("pointerdown", outside, { capture: true });
-    element.addEventListener("keydown", press);
-    return () => {
-      window.removeEventListener("pointerdown", outside, { capture: true });
-      element.removeEventListener("keydown", press);
-      requestAnimationFrame(() => {
-        if (document.activeElement !== document.body) return;
-        if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
-        else document.querySelector<HTMLElement>("[data-testid='workspace-header']")?.focus();
-      });
-    };
-  }, [onClose]);
   return (
-    <div
-      ref={panel}
-      role="dialog"
-      aria-modal="false"
-      aria-label="Running processes"
-      aria-description={`What the agents in ${visibleText(label)} started and left running.`}
-      data-testid="processes-popover"
-      className="absolute top-12 right-2 z-30 flex max-h-[calc(100%-56px)] w-[min(420px,calc(100%-16px))] flex-col gap-3 overflow-y-auto rounded-[10px] border border-line bg-raised p-3 shadow-raised"
-    >
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-[13px] font-semibold">Running processes</h2>
-        <Button variant="ghost" size="small" onClick={onClose} testId="processes-close">
-          Done
-        </Button>
-      </div>
-      {rows.length === 0 ? (
-        <p data-testid="processes-empty" role="status" className={note}>
-          {nothingRunning}
-        </p>
-      ) : (
+    <div className="flex flex-col gap-2 px-4">
+      {rows.length > 0 && (
         <ul aria-label="Running processes" className="flex flex-col">
           {rows.map((row, index) => (
             <Row

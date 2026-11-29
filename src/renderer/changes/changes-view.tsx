@@ -1,7 +1,6 @@
 import { useEffect, useRef, type KeyboardEvent } from "react";
 import type { ChangesView as View, WorkspaceRef } from "../../shared/bridge-contract.ts";
 import { visibleText } from "../../shared/visible-text.ts";
-import { railPanelId, railTabId } from "../rail/rail.tsx";
 import { Segmented } from "../ui/segmented.tsx";
 import { Tooltip } from "../ui/tooltip.tsx";
 import { VisibleName } from "../ui/visible-name.tsx";
@@ -56,8 +55,7 @@ export function ChangesView({
   };
   useEffect(() => {
     if (!inside.current || !isLost()) return;
-    const row = panel.current?.querySelector<HTMLElement>("[role='option'][tabindex='0']");
-    (row ?? panel.current)?.focus();
+    panel.current?.querySelector<HTMLElement>("[role='option'][tabindex='0']")?.focus();
   });
 
   const body = () => {
@@ -76,8 +74,9 @@ export function ChangesView({
       return <Sentence testId="changes-empty" text={emptySentence(view, list.base)} />;
     }
     return (
-      <div className="flex h-full min-h-0 flex-col" onKeyDown={press}>
+      <div onKeyDown={press}>
         <ChangeList
+          key={view}
           files={files}
           more={changes.more}
           longPaths={changes.longPaths}
@@ -91,7 +90,7 @@ export function ChangesView({
           }}
         />
         {error !== null && (
-          <p data-testid="changes-error" className="px-3 py-2 text-[12px] text-fg2">
+          <p data-testid="changes-error" className="px-4 py-2 text-[12px] text-fg2">
             {error}
           </p>
         )}
@@ -102,7 +101,7 @@ export function ChangesView({
   return (
     <div
       data-testid="changes"
-      className="flex min-h-0 flex-1 flex-col"
+      className="flex flex-col"
       onFocus={() => {
         inside.current = true;
       }}
@@ -111,7 +110,7 @@ export function ChangesView({
         if (!(next instanceof Node) || !event.currentTarget.contains(next)) inside.current = false;
       }}
     >
-      <div className="flex flex-none flex-col gap-[6px] border-b border-line px-2 pb-2">
+      <div className="flex flex-none flex-col gap-[2px] px-2 pb-1">
         <Segmented label="Changes to show" value={view} options={views} onChange={onView} wide />
         {list?.base != null && (
           <div className="flex min-h-6 items-center px-1">
@@ -130,16 +129,7 @@ export function ChangesView({
       {list !== undefined && (
         <ConflictBanner base={list.base} conflict={listed.fresh ? list.conflict : null} />
       )}
-      <div
-        ref={panel}
-        role="tabpanel"
-        id={railPanelId("changes")}
-        aria-labelledby={railTabId("changes")}
-        tabIndex={files.length === 0 ? 0 : undefined}
-        className="min-h-0 flex-1 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
-      >
-        {body()}
-      </div>
+      <div ref={panel}>{body()}</div>
     </div>
   );
 }

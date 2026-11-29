@@ -12,7 +12,10 @@ import {
   type WorkspaceView,
 } from "../../shared/bridge-contract.ts";
 import { subscribe } from "../bridge/bridge-client.ts";
+import { branchIsCalm, hasChanges } from "../changes/change-totals.ts";
+import { ChangesSummary, changeCount } from "../changes/changes-summary.tsx";
 import { ChangesView } from "../changes/changes-view.tsx";
+import { CommitsPanel, CommitsSummary, commitCount } from "../changes/commits-panel.tsx";
 import { DiffPane } from "../changes/diff-pane.tsx";
 import { sideOnly } from "../changes/file-diff.tsx";
 import { conflictRequest } from "../changes/prompt-requests.ts";
@@ -41,7 +44,8 @@ import {
 import type { ShownFile } from "../files/files-view.tsx";
 import { useFileSearch } from "../files/use-file-search.ts";
 import { useFileTabs } from "../files/use-file-tabs.ts";
-import { ProcessesPopover } from "../processes/processes-popover.tsx";
+import { forgetTrees } from "../files/tree-memory.ts";
+import { RunningPanel, RunningSummary } from "../processes/running-panel.tsx";
 import { portLinkSentence } from "../processes/process-words.ts";
 import { useProcesses } from "../processes/use-processes.ts";
 import { Palette, type PaletteMode, type SwitcherItem } from "../palette/palette.tsx";
@@ -49,7 +53,7 @@ import { focusColumn } from "./focus-column.ts";
 import { folderDropLabel, useFolderDrop } from "../projects/folder-drop.ts";
 import { Sidebar } from "../projects/sidebar.tsx";
 import { linkSentence } from "../pull-request/pull-request-words.ts";
-import { ReadyView } from "../pull-request/ready-view.tsx";
+import { ReadySummary, ReadyView } from "../pull-request/ready-view.tsx";
 import {
   foundOf,
   usePullRequests,
@@ -59,7 +63,9 @@ import { repeatedNames, shownParent, shownProject } from "../../shared/project-n
 import { curatedThemes } from "../../shared/themes/curated-themes.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { useProjects, workspaceLabel } from "../projects/use-projects.ts";
-import { holderOf } from "../projects/workspace-groups.ts";
+import { holderOf, workspaceGroups } from "../projects/workspace-groups.ts";
+import { uncommittedWords } from "../projects/worktree-words.ts";
+import { WorktreesPanel, WorktreesSummary } from "../projects/worktrees-panel.tsx";
 import { RemoveProjectDialog } from "../projects/remove-project-dialog.tsx";
 import { runningHere } from "../projects/running-here.ts";
 import { WorkspaceHeader } from "../projects/workspace-header.tsx";
@@ -82,7 +88,10 @@ import {
   type MergedWorkspace,
 } from "../workspaces/archive-merged-dialog.tsx";
 import { NewWorkspacePage } from "../workspaces/new-workspace-page.tsx";
-import { Rail, type RailView } from "../rail/rail.tsx";
+import type { PanelView } from "../rail/panel.tsx";
+import { Rail } from "../rail/rail.tsx";
+import { openByDefault, type PanelId } from "../rail/rail-panels.ts";
+import { useRailPanels } from "../rail/use-rail-panels.ts";
 import {
   RepoHeader,
   focusedTile,
@@ -249,16 +258,12 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     processes: number;
   } | null>(null);
   const [added, setAdded] = useState<string>();
-  const [processesOpen, setProcessesOpen] = useState(false);
   const [asking, setAsking] = useState<{ address: string; description: string } | null>(null);
   const askTerminalLink = useCallback((address: string) => {
     setAsking({ address, description: terminalLinkSentence });
   }, []);
   const askPullRequestLink = useCallback((address: string) => {
     setAsking({ address, description: linkSentence });
-  }, []);
-  const closeProcesses = useCallback(() => {
-    setProcessesOpen(false);
   }, []);
   const closeLink = useCallback(() => {
     setAsking(null);
@@ -378,15 +383,10 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   const railOpen = railShape === "open";
   const columns = fitColumns(state.columns, width, sidebarShown, railShape);
   const reachable = reachableColumns(columns, width, railShape);
-  const [railView, setRailView] = useState<RailView>("changes");
-  const openRail = useCallback(
-    (view: RailView) => {
-      setRailView(view);
-      if (railShape !== "open" && railFolds) setRailUnfolded(true);
-      if (railShape === "hidden") update((current) => ({ ...current, rail: "shown" }), true);
-    },
-    [railShape, railFolds, update],
-  );
+  const showRail = useCallback(() => {
+    if (railShape !== "open" && railFolds) setRailUnfolded(true);
+    if (railShape === "hidden") update((current) => ({ ...current, rail: "shown" }), true);
+  }, [railShape, railFolds, update]);
   const [palette, setPalette] = useState<PaletteMode | null>(null);
   const [checking, setChecking] = useState(false);
   const guideUnplaced = useCallback(() => {
@@ -398,7 +398,6 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   const choose = useCallback(
     (ref: WorkspaceRef) => {
       setChecking(false);
-      setProcessesOpen(false);
       setPage((shown) => (creating ? shown : null));
       update((current) => ({ ...current, selected: ref }), true);
     },
@@ -461,7 +460,6 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
       const kept = focusedTile(shown, sessions, state.selected);
       if (kept === undefined) {
         setChecking(false);
-        setProcessesOpen(false);
         return;
       }
       focusTile(kept);
@@ -535,9 +533,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     },
     [hereText],
   );
-  const changesShown = shownHere && railOpen && railView === "changes";
-  const filesShown = shownHere && railOpen && railView === "files";
-  const pullRequestShown = shownHere && railOpen && railView === "ready";
+  const mainHere = changesHere?.workspace === "main";
   const activeSession = sessionHere === undefined ? undefined : sessions.activeOf(sessionHere);
   const tabsHere = sessionHere === undefined ? [] : sessions.tabsOf(sessionHere);
   const sessionsShown =
@@ -590,11 +586,26 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     }
     return new Map([...done].map(([place, keys]) => [place, keys.join(" ")]));
   }, [allSessions]);
+  const isListed = useCallback((place: string) => listedBranches.has(place), [listedBranches]);
+  useEffect(() => {
+    if (projects !== undefined) forgetTrees(isListed);
+  }, [projects, isListed]);
+  const panels = useRailPanels(hereText, isListed);
+  const askPanel = panels.show;
+  const showPanel = useCallback(
+    (id: PanelId, ref: WorkspaceRef | null, focus = false) => {
+      showRail();
+      if (ref !== null) askPanel({ place: workspacePlace(ref), id, focus });
+    },
+    [showRail, askPanel],
+  );
+  const railReads = shownHere && railOpen;
+  const filesShown = railReads && panels.isOpen("files");
   const pullRequests = usePullRequests({
     listed: listedRefs,
     branches: listedBranches,
     shown: changesHere,
-    detail: pullRequestShown,
+    detail: railReads && panels.isOpen("ready"),
     finished: finishedHere,
     finishedElsewhere,
   });
@@ -621,7 +632,6 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
         : [],
     );
   }, [projects, pullRequests]);
-  const isListed = useCallback((place: string) => listedBranches.has(place), [listedBranches]);
   const {
     diff,
     opened,
@@ -635,28 +645,53 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   const diffShown = diffFront && sessionsShown && page === null && repoProject === undefined;
   const visit = useVisit(diff, diffShown);
   const visitIn = (view: ChangesShown) => (diff?.view === view ? visit : null);
+  const branchChanges = useChanges(changesHere, "branch", true, finishedHere, visitIn("branch"));
   const uncommittedRead =
-    filesShown || changesView === "uncommitted" || diff?.view === "uncommitted";
-  const branchChanges = useChanges(changesHere, "branch", finishedHere, visitIn("branch"));
+    diff?.view === "uncommitted" ||
+    (railReads && (filesShown || changesView === "uncommitted" || branchIsCalm(branchChanges)));
   const uncommittedChanges = useChanges(
-    uncommittedRead ? changesHere : null,
+    changesHere,
     "uncommitted",
+    uncommittedRead,
     finishedHere,
     visitIn("uncommitted"),
   );
   const changesIn = { branch: branchChanges, uncommitted: uncommittedChanges };
   const changes = changesIn[changesView];
+  const changed = hasChanges(branchChanges, uncommittedChanges);
+  if (hereText !== null && !panels.settled) {
+    if (!mainHere) panels.settle(openByDefault(false, true));
+    else if (changed !== undefined) panels.settle(openByDefault(true, changed));
+  }
+  const changesListed = shownHere && changed !== false;
+  const changesShown = railReads && changesListed && panels.isOpen("changes");
+  const answerHere = shownEntry?.answer ?? null;
+  const readyListed =
+    shownHere &&
+    (answerHere === null
+      ? !mainHere || shownPullRequest !== null
+      : answerHere.kind !== "absent" || answerHere.reason !== "target");
+  const changesCount = changeCount(changes);
+  const branchList = branchChanges.list;
+  const commits = branchList?.commits ?? null;
+  const commitsCount = commits === null || commits.recent ? undefined : commitCount(commits);
   const header = branchChanges.header;
   const branchReason =
     branchChanges.list?.changes.kind === "unavailable"
       ? branchChanges.list.changes.reason
       : undefined;
+  const commitsListed =
+    branchList === undefined
+      ? branchChanges.error !== null
+      : commits === null
+        ? branchReason !== "no-commits"
+        : commits.entries.length > 0;
   const listedBase = header?.base;
   const knownNoBase = hereText === null ? undefined : noBase.get(hereText);
   if (hereText !== null) {
     if (
       knownNoBase === undefined &&
-      changesShown &&
+      railReads &&
       changesView === "branch" &&
       (branchReason === "no-base" || branchReason === "main-workspace")
     ) {
@@ -787,7 +822,6 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     tabsHere.length < 2 ? undefined : tabsHere.at((activeAt + step) % tabsHere.length)?.key;
   const nextSession = neighbour(1);
   const previousSession = neighbour(-1);
-  const showingProcesses = processesOpen && changesHere !== null && page === null;
   const settingsShown = page?.kind === "settings";
   const modal =
     archiving !== null ||
@@ -808,10 +842,14 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     if (finishedTabs !== "") refresh();
   }, [finishedTabs, refresh]);
   const refreshProcesses = processes.refresh;
-  useEffect(() => {
-    if (processesOpen) refreshProcesses();
-  }, [processesOpen, refreshProcesses]);
   const processesHere = changesHere === null ? [] : processes.rowsOf(changesHere);
+  const stopProblem = changesHere === null ? null : processes.stopProblemOf(changesHere);
+  const moreProcesses = changesHere === null ? 0 : processes.moreOf(changesHere);
+  const runningListed = processesHere.length > 0 || stopProblem !== null;
+  const runningShown = railReads && runningListed && panels.isOpen("running");
+  useEffect(() => {
+    if (runningShown) refreshProcesses();
+  }, [runningShown, refreshProcesses]);
   const processesFor = useCallback(
     (ref: WorkspaceRef) => processes.rowsOf(ref).length,
     [processes],
@@ -870,13 +908,6 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     seenNeeding.current = new Set(now);
   }, [needing, settingsShown, notify]);
   const nextNeed = nextInboxTarget(inbox, selection);
-  const readyNeedsYou =
-    changesHere !== null &&
-    pullRequests.needing.some(
-      ({ workspace }) =>
-        workspace.projectId === changesHere.projectId &&
-        workspace.workspace === changesHere.workspace,
-    );
   const pixelFor = useCallback(
     (projectId: string, workspace: WorkspaceKey) =>
       pullRequests.needing.some(
@@ -886,6 +917,17 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
         : sessions.pixelFor(projectId, workspace),
     [pullRequests, sessions],
   );
+  const nested = useMemo(
+    () =>
+      workspaceGroups(selectedProject?.workspaces ?? []).find(
+        ({ workspace }) => workspace.key === hereKey,
+      )?.nested ?? [],
+    [selectedProject, hereKey],
+  );
+  const nestedNeeding =
+    hereId === undefined
+      ? 0
+      : nested.filter(({ key }) => pixelFor(hereId, key) === "needs-you").length;
   const switcher = useMemo<SwitcherItem[]>(() => {
     const listed = projects ?? [];
     const repeated = repeatedNames(listed);
@@ -922,13 +964,13 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
       if (tiles.some((tile) => sameRef(target.workspace, tile.ref))) choose(target.workspace);
       else select(target.workspace);
       if (target.kind === "pull-request") {
-        openRail("ready");
+        showPanel("ready", target.workspace);
         return;
       }
       activateSession(target.tab);
       focusSession(target.terminalId);
     },
-    [modal, tiles, choose, select, activateSession, openRail],
+    [modal, tiles, choose, select, activateSession, showPanel],
   );
   const fromNotice = useRef({ inbox, openFromInbox });
   useEffect(() => {
@@ -947,7 +989,6 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     (projectId: string) => {
       if (creating) return;
       setPalette(null);
-      setProcessesOpen(false);
       setPage({ kind: "new-workspace", projectId });
     },
     [creating],
@@ -1158,7 +1199,6 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
             available: true,
             run: () => {
               setPalette(null);
-              setProcessesOpen(false);
               setPage((shown) => (shown?.kind === "agents" ? null : { kind: "agents" }));
             },
           },
@@ -1197,9 +1237,12 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
             shortcut: { key: "e" },
             available: true,
             run: () => {
-              if (railShape === "folded") setRailUnfolded(true);
-              else if (railShape === "hidden") openRail(railView);
-              else {
+              if (!railOpen) {
+                const opener = "[data-testid='rail-open'], [data-testid='rail-show']";
+                const showing = document.activeElement?.closest(opener) != null;
+                showRail();
+                if (showing) focusAfterToggle({ target: "rail-hide" });
+              } else {
                 const inside =
                   document.activeElement?.closest("[data-testid='column-rail']") != null;
                 update((current) => ({ ...current, rail: "hidden" }), true);
@@ -1231,9 +1274,9 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
             run: () => {
               if (!railOpen)
                 flushSync(() => {
-                  openRail(railView);
+                  showRail();
                 });
-              focusColumn("column-rail", '[role="tab"][aria-selected="true"]');
+              focusColumn("column-rail", '[data-panel] h2 > [aria-expanded="true"]');
             },
           },
           {
@@ -1254,7 +1297,6 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
             available: true,
             run: () => {
               setPalette(null);
-              setProcessesOpen(false);
               setPage((shown) => (shown?.kind === "settings" ? null : { kind: "settings" }));
             },
           },
@@ -1304,35 +1346,33 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
           {
             id: "files.show",
             title: "Show the files",
-            available: shownHere && !(railOpen && railView === "files"),
+            available: shownHere,
             run: () => {
-              openRail("files");
+              showPanel("files", changesHere, true);
             },
           },
           {
             id: "changes.show",
             title: "Show the changes",
-            available: shownHere && !(railOpen && railView === "changes"),
+            available: changesListed,
             run: () => {
-              openRail("changes");
+              showPanel("changes", changesHere, true);
             },
           },
           {
             id: "pull-request.show",
             title: "Show what blocks the merge",
-            available: shownHere && !(railOpen && railView === "ready"),
+            available: readyListed,
             run: () => {
-              openRail("ready");
+              showPanel("ready", changesHere, true);
             },
           },
           {
             id: "processes.show",
             title: "Show running processes",
-            available: shownHere,
+            available: runningListed,
             run: () => {
-              setPalette(null);
-              setPage(null);
-              setProcessesOpen(true);
+              showPanel("running", changesHere, true);
             },
           },
           {
@@ -1455,10 +1495,13 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     openFromInbox,
     changesShown,
     shownHere,
-    railView,
+    changesHere,
+    changesListed,
+    readyListed,
+    runningListed,
     railOpen,
-    railShape,
-    openRail,
+    showRail,
+    showPanel,
     changesView,
     setChangesView,
     layoutShown,
@@ -1486,7 +1529,6 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
       subscribe("window.settings", () => {
         if (latestRegistry.current.get("settings.show")?.available === true) {
           setPalette(null);
-          setProcessesOpen(false);
           setPage({ kind: "settings" });
         }
       }),
@@ -1576,12 +1618,11 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
           behind={header === undefined ? selectedWorkspace.behind : header.behind}
           pullRequest={shownPullRequest}
           processes={processesHere.length}
-          processesOpen={showingProcesses}
           onShowProcesses={() => {
-            setProcessesOpen((open) => !open);
+            showPanel("running", changesHere);
           }}
           onShowPullRequest={() => {
-            openRail("ready");
+            showPanel("ready", changesHere);
           }}
           railHidden={railShape === "hidden"}
           frame={frameLook}
@@ -1604,47 +1645,104 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
       </>
     );
   };
-  const railBody = () => {
-    if (changesHere === null) return null;
-    const place = `${changesHere.projectId}/${changesHere.workspace}`;
-    return (
-      <>
-        {changesShown && (
-          <ChangesView
-            workspace={changesHere}
-            view={changesView}
-            onView={setChangesView}
-            listed={changes}
-            diff={diff}
-            opened={opened}
-            onOpen={openDiff}
-            review={review}
-          />
-        )}
-        {pullRequestShown && (
-          <ReadyView
-            key={place}
-            entry={shownEntry}
-            workspace={changesHere}
-            onLink={askPullRequestLink}
-          />
-        )}
-        {(filesShown || fileFront) && (
-          <div hidden={!filesShown} className="flex min-h-0 flex-1 flex-col">
-            <FilesView
-              key={place}
-              workspace={changesHere}
-              tabs={{ ...fileTabs, open: openFile }}
-              list={filesShown ? uncommittedChanges.list : undefined}
-              finished={finishedHere}
-              paneHost={fileHost}
-              onShown={setFileShown}
-            />
-          </div>
-        )}
-      </>
-    );
-  };
+  const holderInRail =
+    selectedProject === undefined || holderHere === undefined
+      ? null
+      : {
+          label: workspaceLabel(selectedProject, holderHere),
+          onGo: () => {
+            select({ projectId: selectedProject.id, workspace: holderHere.key });
+          },
+        };
+  const reads = (id: PanelId) => railReads && panels.isOpen(id);
+  const panelViews: readonly (PanelView | false)[] =
+    changesHere === null || selectedProject === undefined || selectedWorkspace === undefined
+      ? []
+      : [
+          readyListed && {
+            id: "ready",
+            summary: <ReadySummary entry={shownEntry} />,
+            body: reads("ready") && (
+              <ReadyView
+                key={hereText}
+                entry={shownEntry}
+                workspace={changesHere}
+                onLink={askPullRequestLink}
+              />
+            ),
+          },
+          changesListed && {
+            id: "changes",
+            count: changesCount,
+            summary: <ChangesSummary listed={changes} />,
+            body: reads("changes") && (
+              <ChangesView
+                key={hereText}
+                workspace={changesHere}
+                view={changesView}
+                onView={setChangesView}
+                listed={changes}
+                diff={diff}
+                opened={opened}
+                onOpen={openDiff}
+                review={review}
+              />
+            ),
+          },
+          nested.length > 0 && {
+            id: "worktrees",
+            count: String(nested.length),
+            summary: <WorktreesSummary needing={nestedNeeding} />,
+            body: reads("worktrees") && (
+              <WorktreesPanel
+                project={selectedProject}
+                worktrees={nested}
+                pixelFor={pixelFor}
+                pullRequestFor={pullRequestFor}
+                hasSession={hasSession}
+                onOpen={select}
+              />
+            ),
+          },
+          runningListed && {
+            id: "running",
+            count: String(processesHere.length + moreProcesses),
+            summary: <RunningSummary rows={processesHere} />,
+            body: reads("running") && (
+              <RunningPanel
+                rows={processesHere}
+                more={moreProcesses}
+                sessionNumber={sessionNumber}
+                stopping={processes.stopping}
+                problem={stopProblem ?? processes.readProblem}
+                onStop={processes.stop}
+                onPort={askProcessPort}
+              />
+            ),
+          },
+          commitsListed && {
+            id: "commits",
+            count: commitsCount,
+            summary: <CommitsSummary commits={commits} base={branchList?.base ?? null} />,
+            body: reads("commits") && <CommitsPanel commits={commits} />,
+          },
+          {
+            id: "files",
+            summary: uncommittedWords(selectedWorkspace.changed),
+            body: (filesShown || fileFront) && (
+              <FilesView
+                key={hereText}
+                workspace={changesHere}
+                treeShown={filesShown}
+                tabs={{ ...fileTabs, open: openFile }}
+                list={uncommittedChanges.list}
+                finished={finishedHere}
+                paneHost={fileHost}
+                onShown={setFileShown}
+              />
+            ),
+          },
+        ];
 
   return (
     <CommandsProvider registry={registry}>
@@ -1759,16 +1857,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
               <SessionsPane
                 sessions={sessions}
                 selected={sessionsShown ? (sessionHere ?? null) : null}
-                holder={
-                  selectedProject === undefined || holderHere === undefined
-                    ? null
-                    : {
-                        label: workspaceLabel(selectedProject, holderHere),
-                        onGo: () => {
-                          select({ projectId: selectedProject.id, workspace: holderHere.key });
-                        },
-                      }
-                }
+                holder={holderInRail}
                 repo={sessionsShown ? repoShown : null}
                 files={centreFiles}
                 fileHost={setFileHost}
@@ -1793,22 +1882,6 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
                 notify={notify}
               />
             </div>
-            {showingProcesses &&
-              selectedProject !== undefined &&
-              selectedWorkspace !== undefined && (
-                <ProcessesPopover
-                  key={`${changesHere.projectId}/${changesHere.workspace}`}
-                  label={workspaceLabel(selectedProject, selectedWorkspace)}
-                  rows={processesHere}
-                  more={processes.moreOf(changesHere)}
-                  sessionNumber={sessionNumber}
-                  stopping={processes.stopping}
-                  problem={processes.problem}
-                  onStop={processes.stop}
-                  onPort={askProcessPort}
-                  onClose={closeProcesses}
-                />
-              )}
             {folderOver === "centre" && <DropTarget label={folderDropLabel} testId="drop-folder" />}
           </main>
           <section
@@ -1820,16 +1893,18 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
             <Rail
               frame={frameLook}
               frameLeft={width - columns.rail}
-              view={railView}
               folded={railShape === "folded"}
-              pullRequest={shownPullRequest?.number ?? null}
-              readyNeedsYou={readyNeedsYou}
-              shown={changesHere !== null}
-              onView={setRailView}
-              onUnfold={openRail}
-            >
-              {railBody()}
-            </Rail>
+              open={railOpen}
+              needsYou={
+                changesHere !== null &&
+                pixelFor(changesHere.projectId, changesHere.workspace) === "needs-you"
+              }
+              holder={holderInRail}
+              place={hereText}
+              settled={panels.settled && answerHere !== null && branchChanges.list !== undefined}
+              views={panelViews}
+              panels={panels}
+            />
             {railOpen && (
               <ColumnDivider
                 side="right"

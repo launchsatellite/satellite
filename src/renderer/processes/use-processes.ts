@@ -9,7 +9,8 @@ export interface Processes {
   rowsOf: (ref: WorkspaceRef) => readonly ProcessRow[];
   moreOf: (ref: WorkspaceRef) => number;
   stopping: ReadonlySet<string>;
-  problem: string | null;
+  readProblem: string | null;
+  stopProblemOf: (ref: WorkspaceRef) => string | null;
   refresh: () => void;
   stop: (row: ProcessRow) => void;
 }
@@ -19,6 +20,11 @@ interface ProcessesInput {
   notify: Notify;
 }
 type ProcessesMore = readonly { workspace: WorkspaceRef; count: number }[];
+interface StopProblem {
+  workspace: WorkspaceRef;
+  key: string;
+  text: string;
+}
 interface Shown {
   rows: readonly ProcessRow[];
   more: ProcessesMore;
@@ -44,7 +50,7 @@ export function useProcesses({ live, finished, notify }: ProcessesInput): Proces
   const [shown, setShown] = useState<Shown>(nothing);
   const [stopping, setStopping] = useState<ReadonlySet<string>>(new Set());
   const [ended, setEnded] = useState<ReadonlySet<string>>(new Set());
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<StopProblem | null>(null);
   const [readProblem, setReadProblem] = useState<string | null>(null);
   const refreshNow = useRef<() => void>(() => undefined);
   const endedAt = useRef(new Map<string, number>());
@@ -82,6 +88,7 @@ export function useProcesses({ live, finished, notify }: ProcessesInput): Proces
           if (!stopped) {
             setReadProblem(null);
             const listed = new Set(rows.map(stopKey));
+            setProblem((current) => (current === null || listed.has(current.key) ? current : null));
             setEnded((current) => {
               const back = heldAgain(current, endedAt.current, listed, at);
               return back.length === 0
@@ -144,7 +151,7 @@ export function useProcesses({ live, finished, notify }: ProcessesInput): Proces
           endedAt.current.set(key, Date.now());
           setEnded((current) => new Set(current).add(key));
         } else {
-          setProblem(result.error.message);
+          setProblem({ workspace: row.workspace, key, text: result.error.message });
           notify(result.error.message, "error");
         }
         setStopping((current) => {
@@ -173,11 +180,21 @@ export function useProcesses({ live, finished, notify }: ProcessesInput): Proces
     [shown.more],
   );
 
+  const stopProblemOf = useCallback(
+    (ref: WorkspaceRef) =>
+      problem?.workspace.projectId === ref.projectId &&
+      problem.workspace.workspace === ref.workspace
+        ? problem.text
+        : null,
+    [problem],
+  );
+
   return {
     rowsOf,
     moreOf,
     stopping,
-    problem: problem ?? readProblem,
+    readProblem,
+    stopProblemOf,
     refresh,
     stop,
   };

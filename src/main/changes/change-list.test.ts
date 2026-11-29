@@ -663,8 +663,8 @@ describe("readChangeList", { timeout: 60_000 }, () => {
     }
     const list = await listed(repo, await git("rev-parse", "HEAD"));
     expect(list.records).toHaveLength(changesLimits.files);
-    expect(list.records.at(-1)?.path).toBe("z.txt");
-    expect(list.records[0]?.path).toBe("a/0000.out");
+    expect(list.records[0]?.path).toBe("z.txt");
+    expect(list.records[1]?.path).toBe("a/0000.out");
     expect(list.more).toBe(1);
   });
 

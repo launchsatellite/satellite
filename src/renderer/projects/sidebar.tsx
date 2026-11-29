@@ -24,6 +24,7 @@ import { visibleText } from "../../shared/visible-text.ts";
 import { checksState, readoutLabel, readoutPixel } from "../pull-request/pull-request-words.ts";
 import { readsReady, rowReadout } from "./row-readout.ts";
 import { countLabel } from "../processes/process-words.ts";
+import { counted, uncommittedLabel } from "./worktree-words.ts";
 import { workspaceLabel } from "./use-projects.ts";
 import { workspaceGroups } from "./workspace-groups.ts";
 
@@ -67,7 +68,6 @@ interface ProjectRow {
   showParent: boolean;
 }
 
-const countCap = 1_000_000;
 const projectDrag = "application/x-satellite-project";
 const hoverAction = "opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100";
 
@@ -104,15 +104,6 @@ function CommandRow({
       )}
     </button>
   );
-}
-
-function counted(count: number | null): string | undefined {
-  if (count === null || count <= 0) return undefined;
-  return count >= countCap ? `${String(countCap)}+` : String(count);
-}
-
-function uncommittedLabel(count: string): string {
-  return count === "1" ? "1 uncommitted file" : `${count} uncommitted files`;
 }
 
 function readoutParts(

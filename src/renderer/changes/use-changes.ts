@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isWatched, onWatchedChange } from "../bridge/watch-news.ts";
-import type {
-  BridgeResult,
-  ChangedFile,
-  ChangesList,
-  ChangesView,
-  WorkspaceRef,
+import {
+  bridgeLimits,
+  type BridgeResult,
+  type ChangedFile,
+  type ChangesList,
+  type ChangesView,
+  type WorkspaceRef,
 } from "../../shared/bridge-contract.ts";
 import { invoke } from "../bridge/bridge-client.ts";
 import { createSchedule } from "../ui/refresh-schedule.ts";
@@ -23,7 +24,7 @@ interface ListedPlace {
   error: string | null;
 }
 
-const keptLists = 16;
+const keptLists = bridgeLimits.workspacesPerProject + bridgeLimits.outsideWorktreesPerProject + 1;
 const noFiles: readonly ChangedFile[] = [];
 const transientReasons = new Set(["hung", "failed"]);
 
@@ -120,6 +121,7 @@ export function filesOf(list: ChangesList | undefined): readonly ChangedFile[] {
 export function useChanges(
   workspace: WorkspaceRef | null,
   view: ChangesView,
+  reading: boolean,
   finished: string,
   visit: number | null,
 ): ListedChanges & { header: Header | undefined } {
@@ -136,9 +138,10 @@ export function useChanges(
   const key = workspace?.workspace;
   const place = workspace === null ? null : changesPlace(workspace, view);
   const here = workspace === null ? null : workspacePlace(workspace);
-  const [askedPlace, setAskedPlace] = useState(place);
-  if (askedPlace !== place) {
-    setAskedPlace(place);
+  const readPlace = reading ? place : null;
+  const [askedPlace, setAskedPlace] = useState(readPlace);
+  if (askedPlace !== readPlace) {
+    setAskedPlace(readPlace);
     setFreshPlace(null);
   }
 
@@ -147,7 +150,7 @@ export function useChanges(
   }, [visit]);
 
   useEffect(() => {
-    if (projectId === undefined || key === undefined || place === null) return;
+    if (projectId === undefined || key === undefined || readPlace === null) return;
     let stopped = false;
     const schedule = createSchedule({
       visible: isVisible,
@@ -167,10 +170,10 @@ export function useChanges(
           view,
         });
         if (!stopped) {
-          setKept((current) => withAnswer(current, place, result));
+          setKept((current) => withAnswer(current, readPlace, result));
           if (result.ok) {
             const files = result.value.changes.kind === "files";
-            setFreshPlace(files ? place : null);
+            setFreshPlace(files ? readPlace : null);
             if (files) {
               setAnsweredVisit(visitAtStart);
               for (const listen of listeners.current) listen();
@@ -207,7 +210,7 @@ export function useChanges(
       window.removeEventListener("focus", schedule.refresh);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [projectId, key, view, place]);
+  }, [projectId, key, view, readPlace]);
 
   useEffect(() => {
     const before = seen.current;
@@ -234,7 +237,7 @@ export function useChanges(
   return {
     list: listed?.list,
     error: listed?.error ?? null,
-    fresh: place !== null && freshPlace === place,
+    fresh: readPlace !== null && freshPlace === readPlace,
     answeredVisit,
     onAnswer,
     header: shownHeader,
