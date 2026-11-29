@@ -61,12 +61,9 @@ export function useRailPanels(
     },
     [pick],
   );
-  const keepScroll = useCallback(
-    (at: string, top: number) => {
-      if (isListed(at)) scrolls.current.set(at, top);
-    },
-    [isListed],
-  );
+  const keepScroll = useCallback((at: string, top: number) => {
+    scrolls.current.set(at, top);
+  }, []);
   const scrollOf = useCallback((at: string) => scrolls.current.get(at) ?? 0, []);
   return {
     settled: here.start !== undefined,

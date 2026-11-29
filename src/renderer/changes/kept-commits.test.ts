@@ -32,6 +32,13 @@ describe("commitsAfter", () => {
     }
   });
 
+  it("keeps no empty list through a failed read, so its error can show", () => {
+    const empty = commitsAfter(undefined, answer({ commits: { ...commits, entries: [] } }));
+    for (const failed of [answer({}), broken]) {
+      expect(commitsAfter(empty, failed)).toMatchObject({ list: null, stale: false });
+    }
+  });
+
   it("drops the list for another branch and for one with no commits", () => {
     const none = answer({ changes: { kind: "unavailable", reason: "no-commits" } });
     for (const other of [answer({ branch: "other" }), none]) {

@@ -117,7 +117,12 @@ export async function openPanel(session: AppSession, id: string, when: string): 
   await visible(session, `panel-${id}`, when);
   await session.page
     .locator('[data-testid="rail-page"][data-settled="true"]')
-    .waitFor({ timeout: shownTimeoutMs });
+    .waitFor({ timeout: shownTimeoutMs })
+    .catch((error: unknown) => {
+      throw new Error(`the rail's layout never settled before panel-${id} ${when}`, {
+        cause: error,
+      });
+    });
   if ((await header.getAttribute("aria-expanded")) !== "true") await header.click();
   await visible(session, `panel-${id}-body`, when);
 }

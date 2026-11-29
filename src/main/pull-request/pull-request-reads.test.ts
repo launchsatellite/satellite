@@ -560,6 +560,12 @@ describe("pull request reads", { timeout: 30_000 }, () => {
     expect(await read(first, false, true)).toEqual(target);
     await track(".");
     expect(await read(first, false, true)).toEqual(target);
+    await inRepo(repo, "checkout", "-q", "--detach");
+    expect(await read(first, false, true)).toEqual({
+      kind: "absent",
+      reason: "not-pushed",
+      offer: false,
+    });
     for (let index = 0; index < 8; index += 1) {
       expect(await read(second, false, true)).toEqual(limited);
     }
