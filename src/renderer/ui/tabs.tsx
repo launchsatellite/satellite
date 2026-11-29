@@ -54,14 +54,7 @@ function focusSelectedIfLost(list: Element | null): void {
   });
 }
 
-export function Tabs({
-  label,
-  value,
-  onChange,
-  testId,
-  className,
-  children,
-}: TabsProps) {
+export function Tabs({ label, value, onChange, testId, className, children }: TabsProps) {
   const list = useRef<HTMLDivElement>(null);
   const [focusInside, setFocusInside] = useState(false);
   useEffect(() => {
