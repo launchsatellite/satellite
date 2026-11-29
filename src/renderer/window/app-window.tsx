@@ -800,7 +800,9 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
             selectedProject?.workspaces.some(({ inside }) => inside === selectedWorkspace.key) ===
             true,
           unopened: unopenedFiles === null ? null : toReview !== undefined,
-          unreadable: barFiles?.some(({ stamped }) => !stamped) === true,
+          undrawn:
+            barPlace === null ||
+            barFiles?.some((file) => isUnopened(opened, barPlace, file, false)) === true,
           whole: listHere !== undefined && isWhole(listHere),
           settledHead: listHere?.settledHead ?? null,
         });
@@ -1686,6 +1688,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
           lines={barLines}
           step={step}
           onShowChanges={() => {
+            setChangesView(barView);
             showPanel("changes", changesHere);
           }}
           onStep={takeStep}

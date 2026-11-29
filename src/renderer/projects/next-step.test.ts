@@ -18,7 +18,7 @@ const clear: NextStepFacts = {
   needs: [],
   clear: true,
   unopened: false,
-  unreadable: false,
+  undrawn: false,
   whole: true,
   settledHead: head,
 };
@@ -81,7 +81,7 @@ describe("nextStep", () => {
   it("holds back Merge on GitHub while any one condition is unmet or unknown", () => {
     expect(step({ clear: false })).toBeNull();
     expect(step({ unopened: null })).toBeNull();
-    expect(step({ unreadable: true })).toBeNull();
+    expect(step({ undrawn: true })).toBeNull();
     expect(step({ whole: false })).toBeNull();
     for (const other of [null, "b".repeat(40)]) {
       expect(step({ settledHead: other })).toBeNull();
