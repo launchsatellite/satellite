@@ -1049,10 +1049,17 @@ describe("createTerminalSessions", () => {
       await handlers["terminal.start"]({ id: terminalId(index), ...size }, mine);
     }
     ptys[0]?.kill.mockImplementation(() => new Promise<void>(() => undefined));
-    await handlers["terminal.close"]({ id: terminalId(1) }, mine);
-    await expect(
-      handlers["terminal.start"]({ id: terminalId(17), ...size }, mine),
-    ).rejects.toMatchObject({ code: "limit" });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], fakeNodeBuiltins: true });
+    try {
+      await handlers["terminal.close"]({ id: terminalId(1) }, mine);
+      const refused = expect(
+        handlers["terminal.start"]({ id: terminalId(17), ...size }, mine),
+      ).rejects.toMatchObject({ code: "limit" });
+      await vi.advanceTimersByTimeAsync(quitBoundMs);
+      await refused;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("refuses a new terminal once quitting has begun", async () => {
