@@ -1,10 +1,10 @@
 import { appendFile } from "node:fs/promises";
 import { isAbsolute } from "node:path";
 import { clipboard } from "electron";
-import { underVerification } from "../window/verification.ts";
+import { startedByDriver } from "../window/verification.ts";
 
 export async function copyText(text: string): Promise<void> {
-  if (!underVerification()) {
+  if (!startedByDriver()) {
     await clipboard.writeText(text);
     return;
   }

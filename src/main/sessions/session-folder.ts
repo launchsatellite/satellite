@@ -17,7 +17,7 @@ const sessionSentences: FolderSentences = {
   archiving: "Satellite is archiving that workspace, so Claude Code can't start there.",
 };
 
-async function recordedFolder(store: ProjectStore, ref: WorkspaceRef, archiving: string) {
+export async function recordedFolder(store: ProjectStore, ref: WorkspaceRef, archiving: string) {
   const project = await store.project(ref.projectId);
   if (ref.workspace === "main") return { project, path: project.path, record: undefined };
   const record = project.workspaces.find((workspace) => workspace.id === ref.workspace);

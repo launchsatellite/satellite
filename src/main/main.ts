@@ -59,7 +59,7 @@ import { workspaceHandlers, type Workspaces } from "./workspaces/workspace-handl
 import { createQuitGate } from "./window/quit-gate.ts";
 import type { QuitFacts } from "./window/quit-question.ts";
 import { settleForQuit } from "./window/quit-settle.ts";
-import { prepareVerification, underVerification } from "./window/verification.ts";
+import { prepareVerification, startedByDriver, underVerification } from "./window/verification.ts";
 
 function allowedOrigin(entryUrl: string): string {
   return entryUrl.startsWith(`${appOrigin}/`) ? appOrigin : new URL(entryUrl).origin;
@@ -270,6 +270,7 @@ function assemble(home: string): Parts {
       home,
       store: projects.store,
       sessions: sessionsInside,
+      inFront: () => startedByDriver() || windowInFront(),
     }),
   };
 }

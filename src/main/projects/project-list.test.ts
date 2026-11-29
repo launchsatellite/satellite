@@ -333,7 +333,7 @@ describe("createProjects", () => {
     );
     const { store } = projectsIn(home);
     const sessions = { countInside: () => 0, stopInside: () => Promise.resolve() };
-    const { handlers } = workspaceHandlers({ home, store, sessions });
+    const { handlers } = workspaceHandlers({ home, store, sessions, inFront: () => true });
     const unavailable = {
       code: "refused",
       message: "hung isn't available right now, so Satellite can't make a workspace in it.",
@@ -387,7 +387,7 @@ describe("createProjects", () => {
         ahead: null,
         behind: null,
         changed: 0,
-        changedLate: false,
+        changedAt: null,
         outside: false,
         inside: null,
       },
@@ -398,7 +398,7 @@ describe("createProjects", () => {
         ahead: null,
         behind: null,
         changed: 1,
-        changedLate: false,
+        changedAt: null,
         outside: false,
         inside: null,
       },

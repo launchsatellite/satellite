@@ -3,6 +3,12 @@ import { isBranchName } from "../../shared/workspace-name.ts";
 import { BridgeFailure } from "../bridge/registry.ts";
 import { gitReadMs, runGit } from "./git-command.ts";
 
+const shellSyntax = /[\s$`;|&<>()'"!{}%,=\u2018-\u201e]|^[#@\u2013-\u2015]/u;
+
+export function isShellSafe(branch: string): boolean {
+  return !shellSyntax.test(branch);
+}
+
 export function isCopyable(branch: string): boolean {
   return isBranchName(branch) && visibleText(branch) === branch && !branch.includes("\ufffd");
 }
@@ -23,6 +29,12 @@ export async function branchToCopy(folder: string, signal: AbortSignal): Promise
     throw new BridgeFailure(
       "refused",
       "This branch's name holds characters that don't show or that git doesn't allow, so Satellite copied nothing.",
+    );
+  }
+  if (!isShellSafe(branch)) {
+    throw new BridgeFailure(
+      "refused",
+      "This branch's name holds characters a shell can act on, so Satellite copied nothing.",
     );
   }
   return branch;
