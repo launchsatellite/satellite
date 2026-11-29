@@ -162,17 +162,17 @@ export function ChangeList({
       </div>
       {tips.tip}
       {more > 0 && (
-        <p data-testid="changes-more" className="px-4 pt-2 text-[12px] text-dim">
+        <p data-testid="changes-more" className="px-3 pt-2 text-[12px] text-dim">
           {moreSentence(more)}
         </p>
       )}
       {longPaths > 0 && (
-        <p data-testid="changes-long-paths" className="px-4 pt-2 text-[12px] text-dim">
+        <p data-testid="changes-long-paths" className="px-3 pt-2 text-[12px] text-dim">
           {longPathsSentence(longPaths)}
         </p>
       )}
       {untrackedLeftOut && (
-        <p data-testid="changes-left-out" className="px-4 pt-2 text-[12px] text-dim">
+        <p data-testid="changes-left-out" className="px-3 pt-2 text-[12px] text-dim">
           {leftOutSentence}
         </p>
       )}

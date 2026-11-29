@@ -153,7 +153,7 @@ export function RunningPanel({
     };
   }, []);
   return (
-    <div className="flex flex-col gap-2 px-4">
+    <div className="flex flex-col gap-2 px-3">
       {rows.length > 0 && (
         <ul aria-label="Running processes" className="flex flex-col">
           {rows.map((row, index) => (

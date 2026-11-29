@@ -90,7 +90,7 @@ export function ChangesView({
           }}
         />
         {error !== null && (
-          <p data-testid="changes-error" className="px-4 py-2 text-[12px] text-fg2">
+          <p data-testid="changes-error" className="px-3 py-2 text-[12px] text-fg2">
             {error}
           </p>
         )}

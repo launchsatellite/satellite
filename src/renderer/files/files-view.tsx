@@ -72,7 +72,7 @@ export function FilesView({
     <>
       {treeShown && (
         <div data-testid="files" className="flex flex-col">
-          <div className="flex flex-none px-4 pb-1">
+          <div className="flex flex-none px-3 pb-1">
             <CommandButton
               command="files.open"
               variant="secondary"
@@ -84,7 +84,7 @@ export function FilesView({
             </CommandButton>
           </div>
           {listError !== null && (
-            <p data-testid="files-error" role="status" className="px-4 py-1 text-[12px] text-fg2">
+            <p data-testid="files-error" role="status" className="px-3 py-1 text-[12px] text-fg2">
               {listError}
             </p>
           )}

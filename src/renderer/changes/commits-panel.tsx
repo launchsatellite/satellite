@@ -26,7 +26,7 @@ export function CommitsSummary({
 export function CommitsPanel({ commits }: { commits: CommitList | null }) {
   if (commits === null) {
     return (
-      <p data-testid="commits-unavailable" className="px-4 py-1 text-[12px] text-fg2">
+      <p data-testid="commits-unavailable" className="px-3 py-1 text-[12px] text-fg2">
         Satellite couldn&apos;t read the commits. It tries again shortly.
       </p>
     );
@@ -38,7 +38,7 @@ export function CommitsPanel({ commits }: { commits: CommitList | null }) {
           <li
             key={`${oid}-${String(index)}`}
             data-testid={`commit-${String(index)}`}
-            className="flex h-7 min-w-0 items-center gap-[10px] px-4 text-[12.5px]"
+            className="flex h-7 min-w-0 items-center gap-[10px] px-3 text-[12.5px]"
           >
             <span className="flex-none font-mono text-[11px] text-dim">{oid}</span>
             <span dir="ltr" className="min-w-0 truncate text-fg2 [unicode-bidi:isolate]">
@@ -48,7 +48,7 @@ export function CommitsPanel({ commits }: { commits: CommitList | null }) {
         ))}
       </ul>
       {commits.more && !commits.recent && (
-        <p data-testid="commits-more" className="px-4 pt-1 text-[12px] text-dim">
+        <p data-testid="commits-more" className="px-3 pt-1 text-[12px] text-dim">
           Older commits on this branch aren&apos;t listed.
         </p>
       )}

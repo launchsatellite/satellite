@@ -31,7 +31,7 @@ export function Panel({
   const header = panelHeaderId(id);
   return (
     <section data-panel={id}>
-      <h2 className="sticky top-0 z-10 border-t border-line bg-win">
+      <h2 className="sticky top-0 z-10 border-t border-line bg-win [container-type:scroll-state]">
         <button
           type="button"
           id={header}
@@ -40,7 +40,7 @@ export function Panel({
           aria-expanded={open}
           aria-controls={`${header}-body`}
           onClick={onToggle}
-          className={`flex h-9 w-full items-center gap-2 px-3 text-left text-[12.5px] font-semibold text-fg hover:bg-hover ${rowRing}`}
+          className={`flex h-9 w-full items-center gap-2 border-b border-transparent px-3 text-left text-[12.5px] font-semibold text-fg hover:bg-hover [@container_scroll-state(stuck:top)]:border-line ${rowRing}`}
         >
           <span className="flex flex-none text-dim">
             <Icon name={open ? "chevron-down" : "chevron-right"} size={13} />

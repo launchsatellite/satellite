@@ -10,7 +10,7 @@ export function Sentence({
   children?: ReactNode;
 }) {
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-3 p-8">
+    <div className="flex h-full flex-col items-center justify-center gap-3 px-6 py-3">
       <p
         data-testid={testId}
         role="status"
