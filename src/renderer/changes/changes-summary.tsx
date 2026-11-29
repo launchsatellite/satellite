@@ -1,4 +1,5 @@
 import { changeTotals } from "./change-totals.ts";
+import { LineCounts, lineWords } from "./line-counts.tsx";
 import type { ListedChanges } from "./use-changes.ts";
 
 export function changeCount({ list, error }: ListedChanges): string | undefined {
@@ -16,16 +17,9 @@ export function ChangesSummary({ listed }: { listed: ListedChanges }) {
   if (totals === null) return <>Not all counted</>;
   if (list.changes.files.length === 0) return <>No changes</>;
   return (
-    <span data-testid="changes-totals" className="flex gap-[6px] font-mono">
-      <span className="sr-only">
-        {String(totals.added)} added, {String(totals.removed)} removed
-      </span>
-      <span aria-hidden="true" className="text-addfg">
-        +{totals.added}
-      </span>
-      <span aria-hidden="true" className="text-delfg">
-        −{totals.removed}
-      </span>
+    <span data-testid="changes-totals">
+      <span className="sr-only">{lineWords(totals)}</span>
+      <LineCounts lines={totals} />
     </span>
   );
 }

@@ -172,12 +172,3 @@ export function longPathsSentence(longPaths: number): string {
     ? "1 file has a path too long to show."
     : `${String(longPaths)} files have paths too long to show.`;
 }
-
-export function trackingWords(ahead: number | null, behind: number | null): string {
-  return [
-    ahead === null ? undefined : `${String(ahead)} ahead`,
-    behind === null ? undefined : `${String(behind)} behind`,
-  ]
-    .filter((part) => part !== undefined)
-    .join(", ");
-}

@@ -36,7 +36,12 @@ describe("nextStep", () => {
 
   it("offers nothing once any session works, asks or has its hooks off", () => {
     const idle = { status: "idle", hooksOff: false } as const;
-    for (const facts of [{}, { merged: true }, { needs: ["checks"] as const }, { unopened: true }]) {
+    for (const facts of [
+      {},
+      { merged: true },
+      { needs: ["checks"] as const },
+      { unopened: true },
+    ]) {
       expect(step({ ...facts, sessions: [idle] })).not.toBeNull();
       expect(step({ ...facts, sessions: [] })).not.toBeNull();
       expect(step({ ...facts, sessions: [idle, { ...idle, status: "working" }] })).toBeNull();

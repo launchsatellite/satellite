@@ -161,7 +161,6 @@ function Found({
   onLink: (address: string) => void;
 }) {
   const card = readyCard(found);
-  const merge = card.look === "clear";
   return (
     <>
       <Card found={found} look={card.look} title={card.title} />
@@ -175,14 +174,14 @@ function Found({
       {isHttps(found.url) && (
         <div className="flex flex-col px-1 pt-2">
           <Button
-            variant={merge ? "primary" : "secondary"}
-            testId={merge ? "ready-merge" : "ready-open"}
+            variant="secondary"
+            testId="ready-open"
             className="justify-center"
             onClick={() => {
               onLink(found.url);
             }}
           >
-            {merge ? "Merge on GitHub" : "Open on GitHub"}
+            Open on GitHub
           </Button>
         </div>
       )}

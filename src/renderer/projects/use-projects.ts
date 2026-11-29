@@ -19,6 +19,7 @@ export function workspaceLabel(project: ProjectView, workspace: WorkspaceView): 
 
 export function useProjects(notify: Notify): {
   projects: ProjectView[] | undefined;
+  fresh: boolean;
   add: () => Promise<WorkspaceRef | undefined>;
   drop: (path: string) => Promise<WorkspaceRef | undefined>;
   remove: (projectId: string) => Promise<number | undefined>;
@@ -28,6 +29,7 @@ export function useProjects(notify: Notify): {
   refresh: () => void;
 } {
   const [projects, setProjects] = useState<ProjectView[]>();
+  const [fresh, setFresh] = useState(false);
   const changes = useRef(0);
   const removing = useRef(new Set<string>());
   const moving = useRef(0);
@@ -47,6 +49,7 @@ export function useProjects(notify: Notify): {
         if (!result.ok) {
           if (!failing) notify(listFailure, "error");
           failing = true;
+          setFresh(false);
           return { files: false, key: "" };
         }
         failing = false;
@@ -56,6 +59,7 @@ export function useProjects(notify: Notify): {
         if (startedAt === changes.current) {
           watchedIds.current = result.value.projects.map(({ id }) => id);
           const key = JSON.stringify(result.value.projects);
+          setFresh(true);
           setProjects((current) =>
             current !== undefined && JSON.stringify(current) === key
               ? current
@@ -187,5 +191,5 @@ export function useProjects(notify: Notify): {
     },
     [notify],
   );
-  return { projects, add, drop, remove, move, upsertWorkspace, dropWorkspace, refresh };
+  return { projects, fresh, add, drop, remove, move, upsertWorkspace, dropWorkspace, refresh };
 }
