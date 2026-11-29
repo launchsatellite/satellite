@@ -1,5 +1,5 @@
 import { lstat, realpath } from "node:fs/promises";
-import { join, posix, win32 } from "node:path";
+import { join } from "node:path";
 import { bridgeLimits } from "../../shared/bridge-contract.ts";
 import {
   confinedFolder,
@@ -10,6 +10,7 @@ import {
   withinTime,
 } from "../changes/file-sides.ts";
 import { isSafeFileName, isShortName } from "../platform/file-system.ts";
+import { pathsOf, plainPath, spelledPath } from "../platform/paths.ts";
 import { gitReadMs } from "./git-command.ts";
 import { commonFolderPath, type WorktreeList } from "./worktree-list.ts";
 
@@ -22,27 +23,8 @@ type Stopped = () => boolean;
 const checkedEntries = bridgeLimits.outsideWorktreesPerProject;
 const linkBytes = 8192n;
 const pointerLine = /^gitdir: ([^\r\n]+)\r?\n?$/;
-const driveRelative = /^[a-z]:(?![\\/])/i;
 const recordLine = /^([^\r\n]+)\r?\n?$/;
 const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-
-function pathsOf(platform: NodeJS.Platform) {
-  return platform === "win32" ? win32 : posix;
-}
-
-export function spelledPath(path: string, platform: NodeJS.Platform = process.platform): string {
-  const full = pathsOf(platform).resolve(path);
-  if (platform === "darwin") return full.normalize("NFC");
-  return platform === "win32" ? full.replace(/^[a-z]:/, (drive) => drive.toUpperCase()) : full;
-}
-
-function plainPath(from: string, text: string, platform: NodeJS.Platform): string | undefined {
-  if (platform === "win32" && driveRelative.test(text)) return undefined;
-  const parts = text.split(platform === "win32" ? /[\\/]/ : "/");
-  const down = parts.findIndex((part) => part !== "..");
-  if (down !== -1 && parts.includes("..", down)) return undefined;
-  return pathsOf(platform).resolve(from, text);
-}
 
 export function recordName(
   worktree: string,

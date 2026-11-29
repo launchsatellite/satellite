@@ -15,7 +15,7 @@ import { promisify } from "node:util";
 import { describe, expect, it, vi } from "vitest";
 import { readChangeList } from "../changes/change-list.ts";
 import { changedCount, readStatus } from "./changed-files.ts";
-import { namesLink, ownWorktreeEntries, recordName, spelledPath } from "./own-worktrees.ts";
+import { namesLink, ownWorktreeEntries, recordName } from "./own-worktrees.ts";
 import { gitReadMs } from "./git-command.ts";
 import { markStuck, rootsWithStuckReads } from "../changes/file-sides.ts";
 import { listWorktrees } from "./worktree-list.ts";
@@ -329,14 +329,6 @@ describe("worktrees inside the folder", { timeout: 60_000 }, () => {
 describe("the text of a link", () => {
   const here = "C:\\work\\repo\\trees\\a";
   const records = ["C:\\work\\repo\\.git\\worktrees"];
-
-  it("tells apart paths that differ by more than a drive letter or a form of one name", () => {
-    expect(spelledPath("c:/work/Repo", "win32")).toBe(spelledPath("C:\\work\\Repo", "win32"));
-    expect(spelledPath("C:/work/repo", "win32")).not.toBe(spelledPath("C:/WORK/repo", "win32"));
-    expect(spelledPath("/cafe\u0301", "darwin")).toBe(spelledPath("/caf\u00e9", "darwin"));
-    expect(spelledPath("/cafe\u0301", "linux")).not.toBe(spelledPath("/caf\u00e9", "linux"));
-    expect(spelledPath("/vol/WS", "darwin")).not.toBe(spelledPath("/vol/ws", "darwin"));
-  });
 
   it("takes a record by its name only, in the trusted folder or its alias", () => {
     const named = (text: string) => recordName(here, text, records, "win32");
