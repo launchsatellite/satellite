@@ -219,15 +219,22 @@ describe("createTerminalSessions", () => {
     expect(ptys).toHaveLength(1);
   });
 
-  it("refuses to resume a session still being ended", { timeout: 15_000 }, async () => {
+  it("refuses to resume a session still being ended", async () => {
     const { handlers } = create({ listener: fakeListener(), last: fakeLast(recorded) });
     const { mine } = owners();
     await handlers["terminal.start"]({ id: terminalId(1), ...size, resume: true }, mine);
     ptys[0]?.kill.mockImplementation(() => new Promise<void>(() => undefined));
-    await handlers["terminal.close"]({ id: terminalId(1) }, mine);
-    await expect(
-      handlers["terminal.start"]({ id: terminalId(2), ...size, resume: true }, mine),
-    ).rejects.toMatchObject({ code: "refused" });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], fakeNodeBuiltins: true });
+    try {
+      await handlers["terminal.close"]({ id: terminalId(1) }, mine);
+      const refused = expect(
+        handlers["terminal.start"]({ id: terminalId(2), ...size, resume: true }, mine),
+      ).rejects.toMatchObject({ code: "refused" });
+      await vi.advanceTimersByTimeAsync(quitBoundMs);
+      await refused;
+    } finally {
+      vi.useRealTimers();
+    }
     expect(ptys).toHaveLength(1);
   });
 
