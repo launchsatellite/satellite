@@ -50,9 +50,13 @@ describe("createSavedAgents", () => {
       cancelId: 1,
       buttons: ["Save agent", "Cancel"],
     });
-    expect(question?.detail).toContain(`Start\n${program}\n"--say"  "two words"  ""`);
-    expect(question?.detail).toContain(`Start with a message\n${program}\n"--"  "{message}"`);
-    expect(question?.detail).toContain(`Resume\n${program}\n"resume"`);
+    expect(question?.detail).toContain(
+      `Start\n${JSON.stringify(program)}\n"--say"  "two words"  ""`,
+    );
+    expect(question?.detail).toContain(
+      `Start with a message\n${JSON.stringify(program)}\n"--"  "{message}"`,
+    );
+    expect(question?.detail).toContain(`Resume\n${JSON.stringify(program)}\n"resume"`);
     const [listed] = answer.agents;
     const again = create();
     expect(await again.get(listed?.id ?? missing)).toMatchObject({
@@ -83,6 +87,28 @@ describe("createSavedAgents", () => {
     expect(confirm).toHaveBeenCalledTimes(2);
     expect(confirm.mock.calls[1]?.[0].message).toBe("Let Satellite run Renamed?");
     expect(confirm.mock.calls[1]?.[0].detail).toContain(String.raw`"a[U+202E]b"  "c\\"`);
+  });
+
+  it("writes look-alike, right-to-left and stacked characters and padding as codes", async () => {
+    await save(create(), {
+      name: "\u0421odex",
+      start: `${quoted} "\u0441laude" "\u05d0" "e\u0301\u0301" "a  b" " c "`,
+    });
+    const [question] = confirm.mock.calls[0] ?? [];
+    expect(question?.message).toBe("Let Satellite run [U+0421]odex?");
+    expect(question?.detail).toContain(
+      '"[U+0441]laude"  "[U+05D0]"  "e[U+0301][U+0301]"  "a[U+0020][U+0020]b"  "[U+0020]c[U+0020]"',
+    );
+  });
+
+  it("takes as many arguments as a terminal starts with, and refuses one more", async () => {
+    const saved = create();
+    const start = `${quoted}${" a".repeat(100)}`;
+    expect((await save(saved, { start })).saved).toBe(true);
+    await expect(save(saved, { name: "More", start: `${start} a` })).rejects.toMatchObject({
+      code: "refused",
+    });
+    expect(confirm).toHaveBeenCalledTimes(1);
   });
 
   it("holds one question at a time, and no change gets in while it waits", async () => {

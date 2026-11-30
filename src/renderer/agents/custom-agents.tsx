@@ -111,7 +111,7 @@ function AgentForm({
             spellCheck={false}
             autoComplete="off"
             autoCapitalize="off"
-            disabled={saving}
+            readOnly={saving}
             aria-describedby={detail === null ? undefined : `${baseId}-${field}-detail`}
             onChange={(event) => {
               setDraft({ ...draft, [field]: event.target.value });

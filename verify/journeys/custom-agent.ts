@@ -64,7 +64,7 @@ export const customAgentJourney: Journey = {
     assert.equal(asked.length, 1, "a refused command asked too, or the save asked twice");
     assert.match(asked[0] ?? "", /^Let Satellite run Mine\?/u);
     const question = asked[0] ?? "";
-    assert.ok(question.includes(`Start\n${process.execPath}\n`), question);
+    assert.ok(question.includes(`Start\n${JSON.stringify(process.execPath)}\n`), question);
     assert.ok(question.includes('"chat"  "two words"'), question);
     const unsaved = `custom:${crypto.randomUUID()}`;
     assert.equal(
@@ -94,6 +94,11 @@ export const customAgentJourney: Journey = {
     await page.keyboard.press(newWorkspaceKeys);
     await page.getByTestId("workspace-request").fill("--yolo now");
     await page.getByTestId("workspace-name").fill("login");
+    await waitUntil(
+      () => page.getByTestId("create-menu").isEnabled(),
+      promptTimeoutMs,
+      "New workspace never got ready",
+    );
     await page.getByTestId("workspace-name").press("Enter");
     assert.match(
       await page.getByTestId("workspace-name-problem").innerText(),

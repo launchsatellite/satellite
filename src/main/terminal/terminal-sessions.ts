@@ -26,7 +26,7 @@ import {
   type LostProcess,
 } from "../platform/session-process.ts";
 import type { Terminal, Terminals } from "../platform/terminal-client.ts";
-import { findProgram, mayRunRequest } from "../platform/saved-program.ts";
+import { findProgram, wordThatRunsRequest } from "../platform/saved-program.ts";
 import { windowsPty } from "../platform/windows-pty.ts";
 import {
   childEnvironment,
@@ -673,12 +673,11 @@ export function createTerminalSessions({
         `Satellite can't find ${visibleText(saved.name)} at ${visibleText(start.program)}. Change it in Settings, then start it again.`,
       );
     }
-    if (
-      session.firstMessage !== undefined &&
-      (await mayRunRequest(saved.message ?? [], messageWord))
-    ) {
-      throw new BridgeFailure("refused", runsRequest);
-    }
+    const running =
+      session.firstMessage === undefined
+        ? undefined
+        : await wordThatRunsRequest(saved.message ?? [], messageWord);
+    if (running !== undefined) throw new BridgeFailure("refused", runsRequest(running));
     if (isEnded(session)) return undefined;
     session.sessionId = randomUUID();
     return { command: { file, args: [] }, args: start.args, prompted: false };

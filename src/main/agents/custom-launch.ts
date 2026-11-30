@@ -5,8 +5,9 @@ import type { SavedAgent } from "./saved-agents.ts";
 
 type CustomStart = { program: string; args: string[] } | { problem: string };
 
-export const runsRequest =
-  "Start with a message can't use a shell, or a program that could run your request as code. Name the agent's own program, or put its script's full path right after Node, Python or the like.";
+export function runsRequest(word: string): string {
+  return `Start with a message can't use ${visibleText(word)} there, since it could run your request as code. Name the agent's own program, or put its script's full path right after Node, Python or the like.`;
+}
 
 export function customStart(
   { name, start, message, resume }: SavedAgent,

@@ -138,8 +138,9 @@ function inPlace(tab: Pick<OpenTab, "workspace">, place: string): boolean {
   return placeOf(tab.workspace) === place;
 }
 
-function statusOf({ program, status }: OpenTab): ShownStatus {
-  return program === "custom" && status !== "stopped" ? "running" : status;
+function statusOf({ program, status, ending }: OpenTab): ShownStatus {
+  if (program !== "custom") return status;
+  return status === "stopped" || ending !== null ? "stopped" : "running";
 }
 
 function withoutTabs(state: State, dropped: (tab: OpenTab) => boolean): State {

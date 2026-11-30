@@ -5,7 +5,7 @@ import { curatedLook, curatedTheme, themeSource } from "../../shared/themes/cura
 import { overlayStyle, titleBarSetup } from "../platform/title-bar.ts";
 import { saveButton } from "../agents/agent-question.ts";
 import { asksToQuit, quitButton, quitQuestion, type QuitFacts } from "./quit-question.ts";
-import { recordQuestion } from "../platform/system-notices.ts";
+import { noticesRecorded, recordQuestion } from "../platform/system-notices.ts";
 import { runsQuietly, startedByDriver } from "./verification.ts";
 import { secureWebPreferences } from "./web-preferences.ts";
 import { setWindowFrame } from "./window-frame.ts";
@@ -58,7 +58,7 @@ export async function askToQuit(facts: QuitFacts): Promise<boolean> {
 export async function askToSaveAgent(question: MessageBoxOptions): Promise<boolean> {
   const window = mainWindow();
   if (window === undefined) return false;
-  if (startedByDriver()) {
+  if (startedByDriver() && noticesRecorded()) {
     await recordQuestion(`${question.message}\n${question.detail ?? ""}`);
     return true;
   }

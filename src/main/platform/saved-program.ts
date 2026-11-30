@@ -5,12 +5,12 @@ import { isFullyQualified, isNetworkPath, pathsOf } from "./paths.ts";
 import { userEnvironment } from "./user-environment.ts";
 
 const shells =
-  "sh ash bash dash rbash zsh ksh mksh csh tcsh fish nu elvish xonsh cmd command powershell pwsh wsl";
+  "sh ash bash dash rbash zsh ksh mksh csh tcsh fish nu elvish xonsh yash cmd command powershell pwsh wsl";
 const wrappers =
-  "env busybox toybox nice nohup setsid timeout xargs sudo doas su ssh builtin eval fc caffeinate stdbuf time ionice chrt taskset watch script parallel flock tmux screen unbuffer";
+  "env busybox toybox nice nohup setsid timeout xargs sudo doas su ssh builtin eval fc caffeinate stdbuf time ionice chrt taskset watch script parallel flock tmux screen unbuffer hyperfine nix-shell awk gawk mawk nawk";
 const runners = new Set(`${shells} ${wrappers}`.split(" "));
 const interpreters = new Set(
-  "python pythonw pypy node nodejs deno bun tsx perl ruby php lua luajit osascript awk gawk mawk nawk tclsh expect wscript cscript".split(
+  "python pythonw py pyw pypy node nodejs deno bun tsx perl ruby php lua luajit osascript tclsh expect wscript cscript".split(
     " ",
   ),
 );
@@ -60,20 +60,19 @@ async function programNames(word: string, platform: NodeJS.Platform): Promise<st
   return [word, real].map((path) => programName(path, platform));
 }
 
-export async function mayRunRequest(
+export async function wordThatRunsRequest(
   command: readonly string[],
   placeholder: string,
   platform: NodeJS.Platform = process.platform,
-): Promise<boolean> {
+): Promise<string | undefined> {
   const before = command[command.indexOf(placeholder) - 1] ?? "";
-  if (codeFlags.has(before.toLowerCase())) return true;
+  if (codeFlags.has(before.toLowerCase())) return before;
   for (const [index, word] of command.entries()) {
     const names = await programNames(word, platform);
-    if (names.some((name) => runners.has(name))) return true;
+    if (names.some((name) => runners.has(name))) return word;
     const script = command[index + 1] ?? "";
-    if (names.some((name) => interpreters.has(name)) && !isFullyQualified(script, platform)) {
-      return true;
-    }
+    const named = isFullyQualified(script, platform) && !isNetworkPath(script, platform);
+    if (!named && names.some((name) => interpreters.has(name))) return word;
   }
-  return false;
+  return undefined;
 }

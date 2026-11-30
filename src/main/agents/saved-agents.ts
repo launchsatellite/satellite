@@ -11,8 +11,9 @@ import {
 } from "../../shared/bridge-contract.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { BridgeFailure, type BridgeHandlers } from "../bridge/registry.ts";
-import { findProgram, mayRunRequest, programProblem } from "../platform/saved-program.ts";
+import { findProgram, programProblem, wordThatRunsRequest } from "../platform/saved-program.ts";
 import { isFullyQualified } from "../platform/paths.ts";
+import { maxArguments } from "../platform/terminal-messages.ts";
 import { createJsonWriter, readJsonFile, type JsonReadOutcome } from "../state/json-file.ts";
 import { agentQuestion, fitsQuestion, messageWord, type AgentCommands } from "./agent-question.ts";
 import { formatCommand, parseCommand } from "./command-line.ts";
@@ -54,7 +55,7 @@ const words = z
       .refine((word) => !controlCharacter.test(word)),
   )
   .min(1)
-  .max(bridgeLimits.agentCommandChars)
+  .max(maxArguments + 1)
   .refine(([program = ""]) => isFullyQualified(program))
   .refine((command) => formatCommand(command).length <= bridgeLimits.agentCommandChars);
 const fileSchema = z
@@ -151,7 +152,11 @@ async function checkedCommand(kind: Kind, text: string): Promise<string[]> {
   const foundProblem = programProblem(file);
   if (foundProblem !== undefined) refuse(`${labels[kind]} can't run. ${foundProblem}`);
   const command = [file, ...args];
-  if (kind === "message" && (await mayRunRequest(command, messageWord))) refuse(runsRequest);
+  if (args.length > maxArguments) {
+    refuse(`${labels[kind]} can have ${String(maxArguments)} arguments at most.`);
+  }
+  const running = kind === "message" ? await wordThatRunsRequest(command, messageWord) : undefined;
+  if (running !== undefined) refuse(runsRequest(running));
   if (formatCommand(command).length > bridgeLimits.agentCommandChars) {
     refuse(`${labels[kind]} is too long to show you in full. Make it shorter.`);
   }

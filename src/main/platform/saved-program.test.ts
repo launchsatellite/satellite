@@ -2,7 +2,7 @@ import { mkdtemp, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { mayRunRequest, programProblem } from "./saved-program.ts";
+import { programProblem, wordThatRunsRequest } from "./saved-program.ts";
 
 describe("programProblem", () => {
   it.each([
@@ -45,7 +45,7 @@ describe("programProblem", () => {
   });
 });
 
-describe("mayRunRequest", () => {
+describe("wordThatRunsRequest", () => {
   const word = "{message}";
 
   it.each([
@@ -58,6 +58,9 @@ describe("mayRunRequest", () => {
     [["/usr/bin/node", "--eval", word], "linux"],
     [["/usr/bin/deno", "eval", word], "linux"],
     [["/usr/bin/awk", word], "linux"],
+    [["/usr/bin/awk", "/x/{};BEGIN{system(ARGV[1])}", word], "darwin"],
+    [[String.raw`C:\Windows\cscript.exe`, "//NoLogo", word], "win32"],
+    [[String.raw`C:\Windows\py.exe`, "-m", "timeit", word], "win32"],
     [["/usr/bin/command", "eval", word], "darwin"],
     [["/usr/bin/caffeinate", "python3", "-c", word], "darwin"],
     [["/opt/uv", "run", "python", "-c", word], "linux"],
@@ -74,7 +77,7 @@ describe("mayRunRequest", () => {
     [[String.raw`C:\Windows\System32\CMD.EXE`, "/c", word], "win32"],
     [[String.raw`C:\Tools\run.exe`, "pwsh.exe", "-Command", word], "win32"],
   ] as const)("refuses %j on %s", async (command, platform) => {
-    expect(await mayRunRequest(command, word, platform)).toBe(true);
+    expect(await wordThatRunsRequest(command, word, platform)).toBeDefined();
   });
 
   it.each([
@@ -85,7 +88,7 @@ describe("mayRunRequest", () => {
     [["/opt/agent", "exec", word], "linux"],
     [[String.raw`C:\Tools\agent.exe`, word], "win32"],
   ] as const)("takes %j on %s", async (command, platform) => {
-    expect(await mayRunRequest(command, word, platform)).toBe(false);
+    expect(await wordThatRunsRequest(command, word, platform)).toBeUndefined();
   });
 
   it.skipIf(process.platform === "win32")("follows a link to a shell", async () => {
@@ -94,6 +97,6 @@ describe("mayRunRequest", () => {
     const agent = join(folder, "agent");
     await writeFile(shell, "");
     await symlink(shell, agent);
-    expect(await mayRunRequest([agent, "-c", word], word)).toBe(true);
+    expect(await wordThatRunsRequest([agent, word], word)).toBe(agent);
   });
 });
