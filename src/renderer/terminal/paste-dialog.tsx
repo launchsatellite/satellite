@@ -10,11 +10,10 @@ interface PasteDialogProps {
 }
 
 export function PasteDialog({ text, onClose, onConfirm }: PasteDialogProps) {
-  const lines = pastedLines(text);
   return (
     <Dialog
-      title={`Paste ${String(lines.length)} lines into the terminal?`}
-      description="The terminal can run each line as soon as it is pasted. This is all of it."
+      title="Paste this into the terminal?"
+      description="Its line breaks or tabs can run commands before you press Enter. This is all of it, with each tab as [U+0009]."
       testId="paste-dialog"
       returnFocusTo={["terminal"]}
       onClose={onClose}
@@ -37,7 +36,7 @@ export function PasteDialog({ text, onClose, onConfirm }: PasteDialogProps) {
         aria-label="Text to paste"
         className="max-h-[240px] overflow-y-auto rounded-[6px] border border-ctl bg-side px-2 py-1 font-mono text-[12px] text-fg focus-visible:outline-2 focus-visible:outline-accent"
       >
-        {lines.map((line, index) => (
+        {pastedLines(text).map((line, index) => (
           <div key={index} dir="ltr" className="min-h-[1lh] break-all whitespace-pre-wrap">
             <VisibleName text={line} />
           </div>

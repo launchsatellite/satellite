@@ -67,7 +67,8 @@ const shellEndings: Record<SessionEnding, string> = {
 };
 
 const longPaste =
-  "That is too much text to check before this terminal could run it. Save it to a file and run that instead.";
+  "That is too much text to check before the terminal could run it. Save it to a file instead.";
+const endedPaste = "That terminal ended, so nothing was pasted.";
 
 function holdsOnlyFiles(data: DataTransfer | null): boolean {
   if (data === null || data.types.includes("text/plain")) return false;
@@ -218,7 +219,7 @@ export function TerminalView({
     const pasteIntoShell = (raw: string) => {
       const open = () => current && terminal.options.disableStdin !== true;
       if (!open()) return;
-      const { text, asks } = shellPaste(raw, terminal.modes.bracketedPasteMode);
+      const { text, asks } = shellPaste(raw);
       if (text === "") return;
       if (!asks) {
         terminal.paste(text);
@@ -231,6 +232,7 @@ export function TerminalView({
       }
       ask(text, () => {
         if (open()) terminal.paste(text);
+        else outward.current.notify(endedPaste, "error");
       });
     };
     const pasteClipboard = (event: ClipboardEvent) => {

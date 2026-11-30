@@ -522,7 +522,11 @@ export function SessionsPane({
               data-testid={tile === undefined ? undefined : `tile-${tile.testKey}`}
               data-state={tile?.tab.status}
               hidden={!shown}
-              onPointerDownCapture={tile === undefined || focused ? undefined : chooseTile(tile)}
+              onPointerDownCapture={
+                tile === undefined || (focused && sessions.activeOf(tile.ref) === tab.key)
+                  ? undefined
+                  : chooseTile(tile)
+              }
               onFocusCapture={tile === undefined || focused ? undefined : chooseTile(tile)}
               style={place === null ? undefined : { gridColumn: place.column, gridRow: place.row }}
               className={
