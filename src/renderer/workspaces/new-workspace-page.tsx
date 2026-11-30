@@ -365,7 +365,7 @@ export function NewWorkspacePage({
         <AgentMenu
           label="Create and start another agent"
           testId="create-menu"
-          agent={lastAgent}
+          agent={agent}
           disabled={!canCreate}
           onAgent={create}
         />

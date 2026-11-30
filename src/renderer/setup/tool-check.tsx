@@ -11,7 +11,7 @@ import { invoke } from "../bridge/bridge-client.ts";
 import { Button } from "../ui/button.tsx";
 import { StatusPixel } from "../ui/status-pixel.tsx";
 
-type CheckedTool = Exclude<keyof ToolCheck, "codex">;
+type CheckedTool = keyof ToolCheck;
 type Row =
   | { ready: true; detail: string }
   | { ready: false; detail: string; fix?: { lead: string; text: string } };

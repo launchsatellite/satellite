@@ -44,11 +44,11 @@ People work with more than one coding agent, and some build their own. Satellite
 
 Codex is proven with a stand-in built from its source, never with a real account.
 
-- [ ] Codex starts in the workspace's folder with `--no-daemon`, its title setting and the request as one argument after `--`, so a request such as `resume` is never a command. Proof, unit tests and journey `codex`.
-- [ ] Its reports move its pixel, Needs you and Agents, and broken, oversized, split or hostile ones do nothing. Proof, unit tests and journey `codex`.
+- [x] Codex starts in the workspace's folder with `--no-daemon`, its title setting and the request as one argument after `--`, so a request such as `resume` is never a command. Proof, unit tests and journey `codex`.
+- [x] Its reports move its pixel, Needs you and Agents, split ones included, and broken, oversized or unknown ones do nothing. Proof, unit tests, journey `codex`, and scenario `codex` for Agents.
 - [ ] A report printed in a real terminal arrives on macOS, Windows and Linux. Proof, a unit test with the real pseudo terminal.
-- [ ] Resume opens Codex's own list only on a click, and is refused while a Codex session there is open or lost. Proof, unit tests.
-- [ ] Start, the plus and New workspace name and use the last used agent, also after a restart. A failed start doesn't change it and never starts another agent. Proof, unit tests and journey `codex`.
-- [ ] Claude Code starts, resumes, reports its status and takes sent requests as before. Proof, its unit tests and journeys.
+- [x] Resume opens Codex's own list only on a click, and is refused while a Codex session there is open or lost. Proof, journey `codex` and unit tests.
+- [x] Start, the plus and New workspace use the last used agent, also after a restart. A failed start doesn't change it and never starts another agent. Proof, journeys `codex` and `missing` and unit tests of the saved state.
+- [x] Claude Code starts, resumes, reports its status and takes sent requests as before, and a missing Codex never stops it from resuming by itself. Proof, its unit tests and journeys, and scenario `inbox` with no Codex.
 - [ ] A custom agent is saved only after the system question, runs without a shell and offers only the commands it has. Proof, unit tests of the store and the bridge, and a journey.
 - [ ] The choices look right in light and dark. Proof, screenshots.

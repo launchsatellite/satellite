@@ -73,7 +73,7 @@ export function AgentMenu({
                 key={choice.agent}
                 icon={choice.agent === agent ? "check" : undefined}
                 label={choice.label}
-                note={choice.agent === agent ? "last used" : undefined}
+                note={choice.agent === agent ? "selected" : undefined}
                 testId={`new-${choice.agent}`}
                 onClick={() => {
                   choose(() => {

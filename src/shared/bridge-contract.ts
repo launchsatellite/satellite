@@ -367,7 +367,6 @@ const toolCheck = z.strictObject({
   git: toolState,
   gh: ghState,
   claude: agentState,
-  codex: agentState,
 });
 export const defaultInterfaceState: InterfaceState = {
   selected: null,
@@ -412,6 +411,7 @@ const startBranch = z.strictObject({ ref: refName, label: z.string().min(1).max(
 
 export const bridgeRequests = {
   "tools.check": { request: empty, response: toolCheck },
+  "tools.check-codex": { request: empty, response: agentState },
   "interface.load": {
     request: empty,
     response: z.strictObject({ state: interfaceState, notice: z.string().max(300).nullable() }),

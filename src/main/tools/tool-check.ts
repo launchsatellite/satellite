@@ -13,6 +13,7 @@ const codexMinimum = [0, 172, 0];
 export const claudeAnswerMs = 60_000;
 
 let running: Promise<ToolCheck> | undefined;
+let runningCodex: Promise<AgentState> | undefined;
 
 function logFailure(error: unknown, fallback: string): void {
   console.error(error instanceof Error ? error.message : fallback);
@@ -92,13 +93,8 @@ export const launchableClaude = keptAnswer(checkClaude);
 export const launchableCodex = keptAnswer(checkCodex);
 
 async function readTools(): Promise<ToolCheck> {
-  const [git, gh, claude, codex] = await Promise.all([
-    versionOf("git"),
-    checkGh(),
-    checkClaude(),
-    checkCodex(),
-  ]);
-  return { git, gh, claude, codex };
+  const [git, gh, claude] = await Promise.all([versionOf("git"), checkGh(), checkClaude()]);
+  return { git, gh, claude };
 }
 
 function atLeast(version: string, minimum: readonly number[]): boolean {
@@ -113,6 +109,13 @@ export function authStatusArguments(ghVersion: string): string[] {
 
 export function versionNumber(line: string): string {
   return (/\d+(?:\.\d+)+/.exec(line)?.[0] ?? "").slice(0, versionLimit);
+}
+
+export function checkCodexAlone(): Promise<AgentState> {
+  runningCodex ??= checkCodex().finally(() => {
+    runningCodex = undefined;
+  });
+  return runningCodex;
 }
 
 export function checkTools(): Promise<ToolCheck> {

@@ -7,7 +7,12 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { AgentId, InstallFix, WorkspaceRef } from "../../shared/bridge-contract.ts";
+import type {
+  AgentId,
+  AgentState,
+  InstallFix,
+  WorkspaceRef,
+} from "../../shared/bridge-contract.ts";
 import { promptText } from "../../shared/prompt-text.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { invoke } from "../bridge/bridge-client.ts";
@@ -58,6 +63,7 @@ export interface Holder {
 interface Missing {
   agent: AgentId;
   sentence: string;
+  workspace: WorkspaceRef;
 }
 interface SessionsPaneProps {
   agent: AgentId;
@@ -112,9 +118,16 @@ function InstallStep({ agent }: { agent: AgentId }) {
   const [fix, setFix] = useState<InstallFix>();
   useEffect(() => {
     let current = true;
-    void invoke("tools.check", {}).then((check) => {
-      if (!current || !check.ok) return;
-      const found = check.value[agent];
+    const check = async (): Promise<AgentState | undefined> => {
+      if (agent === "codex") {
+        const codex = await invoke("tools.check-codex", {});
+        return codex.ok ? codex.value : undefined;
+      }
+      const all = await invoke("tools.check", {});
+      return all.ok ? all.value.claude : undefined;
+    };
+    void check().then((found) => {
+      if (!current || found === undefined) return;
       if (found.state === "missing") setFix(found.fix);
       if (found.state === "too-old") setFix(updateFixes[agent]);
     });
@@ -358,6 +371,14 @@ export function SessionsPane({
   const shownTab = tabs.find((tab) => tab.key === active);
   const targets = useRef(new Map<string, PromptTarget>());
   const [missing, setMissing] = useState<Missing>();
+  const [claudeMissing, setClaudeMissing] = useState(false);
+  const missingHere =
+    missing !== undefined &&
+    (missing.agent === agent ||
+      (missing.workspace.projectId === selected?.projectId &&
+        missing.workspace.workspace === selected.workspace))
+      ? missing
+      : undefined;
   const pane = useRef<HTMLDivElement>(null);
   const elsewhere =
     shownTab !== undefined &&
@@ -498,11 +519,11 @@ export function SessionsPane({
             agent={agent}
             workspace={selected}
             holder={holder}
-            missing={missing}
+            missing={missingHere}
             atLimit={sessions.all.length >= tabLimit}
             onOpen={(chosen, resume) => sessions.open(selected, chosen, resume)}
             onResumeQuietly={
-              resumeAllowed && missing === undefined && sessions.resumesQuietly(selected)
+              resumeAllowed && !claudeMissing && sessions.resumesQuietly(selected)
                 ? resumeHere
                 : undefined
             }
@@ -588,13 +609,17 @@ export function SessionsPane({
                 onStarted={() => {
                   if (tab.program === "shell") return;
                   setMissing(undefined);
+                  if (tab.program === "claude") setClaudeMissing(false);
                   if (tab.chosen) onAgentUsed(tab.program);
                 }}
                 onTitle={(title) => {
                   sessions.retitle(tab.terminalId, title);
                 }}
                 onMissing={(sentence) => {
-                  if (tab.program !== "shell") setMissing({ agent: tab.program, sentence });
+                  if (tab.program !== "shell") {
+                    setMissing({ agent: tab.program, sentence, workspace: tab.workspace });
+                  }
+                  if (tab.program === "claude") setClaudeMissing(true);
                   if (sessions.tabsOf(tab.workspace).length > 1) notify(sentence, "error");
                   sessions.close(tab.key);
                 }}

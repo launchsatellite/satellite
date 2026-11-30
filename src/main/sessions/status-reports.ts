@@ -6,7 +6,7 @@ const opening = "\u001b]7501;";
 const escape = "\u001b";
 const bell = "\u0007";
 const reportChars = 4096;
-const pairPattern = /^([a-z]{1,16})=([A-Za-z0-9_.,+/=-]*)$/;
+const pairPattern = /^([a-z]{1,16})\s*=\s*([A-Za-z0-9_.,+/=-]*)$/;
 const statuses: ReadonlyMap<string, ReportedStatus> = new Map([
   ["idle", "idle"],
   ["working", "working"],

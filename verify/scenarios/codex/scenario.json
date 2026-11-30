@@ -1,5 +1,5 @@
 {
-  "description": "A fresh repo with Claude Code and a Codex that prints its title and status reports as the real one does, and Satellite set to the light theme.",
+  "description": "A fresh repo with Claude Code and a Codex stand-in whose status reports follow the real one's source and whose title is always its request, and Satellite set to the light theme.",
   "repo": [
     {
       "write": {

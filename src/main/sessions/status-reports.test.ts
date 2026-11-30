@@ -16,6 +16,7 @@ describe("createReportReader", () => {
     ["state=error:app=codex", "idle"],
     ["state=clear", "unseen"],
     ["state=idle:broken:state=working", "working"],
+    ["state=working : state = done ", "done"],
   ])("reads %s as %s", (body, status) => {
     expect(read(report(body))).toBe(status);
     expect(read(`text${report(body, "\u0007")}more`)).toBe(status);
@@ -40,6 +41,7 @@ describe("createReportReader", () => {
     ["no state", report("app=codex")],
     ["a support question", report("?")],
     ["another record", report("state=done:id=child")],
+    ["a spaced record id", report("state=done: id = child")],
     ["a malformed record id", report("state=done:id=a b")],
     ["a name from an object's prototype", report("state=constructor")],
     ["a control character inside", report("state=\ndone")],

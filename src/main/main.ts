@@ -38,7 +38,7 @@ import {
   quitBoundMs,
   type TerminalSessions,
 } from "./terminal/terminal-sessions.ts";
-import { checkTools } from "./tools/tool-check.ts";
+import { checkCodexAlone, checkTools } from "./tools/tool-check.ts";
 import {
   appOrigin,
   handleAppProtocol,
@@ -125,6 +125,7 @@ async function start({
   registerBridge(
     {
       "tools.check": checkTools,
+      "tools.check-codex": checkCodexAlone,
       ...interfaceHandlers(interfaceFile, applyInterface, async () => {
         const recorded = await projects.store.list();
         return new Set(

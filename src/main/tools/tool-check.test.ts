@@ -6,6 +6,7 @@ import { join } from "node:path";
 import {
   authStatusArguments,
   checkClaude,
+  checkCodexAlone,
   checkTools,
   claudeAnswerMs,
   launchableClaude,
@@ -96,16 +97,18 @@ describe("checkTools", () => {
     run.mockReset();
     run.mockResolvedValue({ exitCode: 0, stdout: "tool 2.80.0\n", stderr: "" });
     const answers = await Promise.all(Array.from({ length: 50 }, () => checkTools()));
-    expect(run).toHaveBeenCalledTimes(5);
+    expect(run).toHaveBeenCalledTimes(4);
     expect(run).toHaveBeenCalledWith("gh", ["auth", "status", "--active"], expect.anything());
     expect(answers[49]).toEqual({
       git: { state: "ready", version: "2.80.0" },
       gh: { state: "ready", version: "2.80.0", account: null, host: null },
       claude: { state: "ready", version: "2.80.0" },
-      codex: { state: "ready", version: "2.80.0" },
     });
     await checkTools();
-    expect(run).toHaveBeenCalledTimes(10);
+    expect(run).toHaveBeenCalledTimes(8);
+    expect(run).not.toHaveBeenCalledWith("codex", expect.anything(), expect.anything());
+    await Promise.all(Array.from({ length: 50 }, () => checkCodexAlone()));
+    expect(run).toHaveBeenCalledTimes(9);
   });
 
   it("reads a sign-in check that runs out of time as unconfirmed", async () => {
