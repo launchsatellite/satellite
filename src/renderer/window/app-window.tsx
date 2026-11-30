@@ -254,7 +254,10 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   } = sessions;
   const closing = useCloseSession(sessions);
   const askToCloseSession = closing.ask;
-  const [page, setPage] = useState<Shown | null>(null);
+  const [openPage, setPage] = useState<Shown | null>(null);
+  const pageRepo =
+    openPage?.kind === "repo" ? projects?.find(({ id }) => id === openPage.projectId) : undefined;
+  const page = openPage?.kind === "repo" && pageRepo === undefined ? null : openPage;
   const [creating, setCreating] = useState(false);
   const [archiving, setArchiving] = useState<{
     project: ProjectView;
@@ -487,8 +490,6 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     (workspace) => workspace.key === selectedKey,
   );
   const removable = selectedWorkspace === undefined ? undefined : selectedProject;
-  const pageRepo =
-    page?.kind === "repo" ? projects?.find(({ id }) => id === page.projectId) : undefined;
   const aboutRepo = pageRepo ?? repoProject ?? removable;
   const removableAt = removable === undefined ? -1 : (projects?.indexOf(removable) ?? -1);
   const above = removableAt < 1 ? undefined : projects?.[removableAt - 1]?.id;
