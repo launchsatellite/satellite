@@ -12,7 +12,7 @@ import {
   waitUntil,
 } from "./conditions.ts";
 
-const columns = ["column-sidebar", "column-centre", "column-rail"];
+const columns = ["column-sidebar", "column-centre"];
 const pasteSize = 100_000;
 const newlineSequence = "\u001b\r";
 const box = "│ ok │";
@@ -39,15 +39,12 @@ async function checkWindow(page: Page): Promise<void> {
       });
   }
   await page
-    .getByTestId("check-git")
-    .filter({ hasText: /\d+\.\d+/ })
+    .getByTestId("check-ready")
     .waitFor({ timeout: promptTimeoutMs })
     .catch(async () => {
-      const git = await page.getByTestId("check-git").innerText();
-      throw new Error(`check-git names no version, it reads "${git}"`);
+      const read = await page.getByTestId("start-page").innerText();
+      throw new Error(`the start page never found every tool ready, it reads "${read}"`);
     });
-  const gh = await page.getByTestId("check-gh").innerText();
-  assert.ok(gh.includes("octo-verify"), `check-gh does not name the account, it reads "${gh}"`);
 }
 
 async function checkDrawn(session: AppSession): Promise<void> {
@@ -93,6 +90,7 @@ async function run(session: AppSession): Promise<void> {
   await session.answerFolderDialog(session.repo);
   await page.getByTestId("add-first-project").click();
   await page.getByTestId("start-claude").waitFor({ timeout: promptTimeoutMs });
+  await page.getByTestId("column-rail").waitFor();
   const firstPid = await startClaude(session, 1);
   const widths = await page.evaluate(() => ({
     page: document.documentElement.scrollWidth,

@@ -8,7 +8,7 @@ A new user sees three columns and no agent, and has to guess that a workspace is
 
 ## Scope
 
-- The guide starts once the first repo is added. The welcome screen stays as it is.
+- The guide starts once the first repo is added. The start page never holds it.
 - One small card sits beside the control it explains, with a grey ring around that control. Nothing is dimmed, nothing is blocked and the card takes no focus by itself. Show the guide moves focus into the card, the card draws the standard focus ring while it holds keyboard focus, and the card and ring step aside while a dialog or the command menu is open.
 - Four steps, each a readout, a lowercase title, one sentence and one action. Step 01 sits beside New workspace in the sidebar, 02 beside Start Claude Code in the centre, 03 beside the top of the rail and 04 beside the Needs you group.
   - 01 make a workspace. "A workspace is a git worktree and a branch made in one step with Claude Code started in it, so agents work side by side and never in each other's files."

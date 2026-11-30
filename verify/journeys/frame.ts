@@ -40,7 +40,7 @@ async function dragsIn(session: AppSession, testId: string): Promise<void> {
 }
 
 async function checkCommands(session: AppSession): Promise<void> {
-  await visible(session, "nothing-selected", "with nothing selected");
+  await visible(session, "start-page", "with nothing selected");
   await dragsIn(session, "sidebar-top");
   await session.page.getByTestId("workspace-repo-hostile").click();
   await textIs(session, "workspace-title", "repo / hostile", "on the hostile workspace");

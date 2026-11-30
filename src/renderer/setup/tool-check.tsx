@@ -8,7 +8,6 @@ import type {
   ToolState,
 } from "../../shared/bridge-contract.ts";
 import { invoke } from "../bridge/bridge-client.ts";
-import { CommandButton } from "../commands/commands-context.tsx";
 import { Button } from "../ui/button.tsx";
 import { StatusPixel } from "../ui/status-pixel.tsx";
 
@@ -16,11 +15,6 @@ type CheckedTool = keyof ToolCheck;
 type Row =
   | { ready: true; detail: string }
   | { ready: false; detail: string; fix?: { lead: string; text: string } };
-
-interface ToolCheckCardProps {
-  firstRun: boolean;
-  onClose?: () => void;
-}
 
 const tools: readonly { tool: CheckedTool; name: string }[] = [
   { tool: "git", name: "Git" },
@@ -131,20 +125,29 @@ function CheckRow({
   );
 }
 
+function readyTools(checked: ToolCheck): number {
+  return tools.filter(({ tool }) => rowOf(tool, checked[tool]).ready).length;
+}
+
 export function ToolChecks({
   testPrefix = "check",
+  quiet = false,
   children,
 }: {
   testPrefix?: string;
+  quiet?: boolean;
   children?: ReactNode;
 }) {
   const [result, setResult] = useState<BridgeResult<ToolCheck>>();
+  const [listed, setListed] = useState(!quiet);
   const latest = useRef(0);
   const request = useCallback(() => {
     latest.current += 1;
     const asked = latest.current;
     void invoke("tools.check", {}).then((answer) => {
-      if (asked === latest.current) setResult(answer);
+      if (asked !== latest.current) return;
+      setResult(answer);
+      if (!answer.ok || readyTools(answer.value) < tools.length) setListed(true);
     });
   }, []);
   useEffect(request, [request]);
@@ -154,17 +157,25 @@ export function ToolChecks({
   };
   const settled = result !== undefined;
   const rows = result?.ok === true ? result.value : undefined;
-  const readyCount = tools.filter(
-    ({ tool }) => rows !== undefined && rowOf(tool, rows[tool]).ready,
-  ).length;
+  const readyCount = rows === undefined ? 0 : readyTools(rows);
   return (
     <>
       <div
         aria-live="polite"
         aria-busy={!settled}
-        className="overflow-hidden rounded-[10px] border border-line"
+        className={listed ? "overflow-hidden rounded-[10px] border border-line" : undefined}
       >
-        {result?.ok === false ? (
+        {!listed ? (
+          <p
+            data-testid={settled ? `${testPrefix}-ready` : undefined}
+            className="flex items-center justify-center gap-2 text-[12px] text-dim"
+          >
+            <StatusPixel state={settled ? "ready" : "idle"} />
+            {settled
+              ? "Git, GitHub CLI and Claude Code are ready"
+              : "Checking Git, GitHub CLI and Claude Code"}
+          </p>
+        ) : result?.ok === false ? (
           <p className="px-3 py-3 text-[12px] text-fg2">{result.error.message}</p>
         ) : (
           tools.map(({ tool, name }, index) => (
@@ -178,38 +189,40 @@ export function ToolChecks({
           ))
         )}
       </div>
-      <div className="flex flex-wrap items-center justify-end gap-[10px]">
-        <span
-          data-testid={settled ? `${testPrefix}-count` : undefined}
-          className="mr-auto whitespace-nowrap"
-        >
-          <span aria-hidden className="font-pixel text-[13px] text-dim uppercase">
-            {`0${String(readyCount)} / 03`}
-          </span>
-          <span className="sr-only">{`${String(readyCount)} of 3 tools ready`}</span>
-        </span>
-        <span className="contents">
-          <Button
-            variant="ghost"
-            icon="refresh"
-            onClick={checkAgain}
-            disabled={!settled}
-            testId={`${testPrefix}-again`}
+      {listed && (
+        <div className="flex flex-wrap items-center justify-end gap-[10px]">
+          <span
+            data-testid={settled ? `${testPrefix}-count` : undefined}
+            className="mr-auto whitespace-nowrap"
           >
-            Check again
-          </Button>
-          {children}
-        </span>
-      </div>
+            <span aria-hidden className="font-pixel text-[13px] text-dim uppercase">
+              {`0${String(readyCount)} / 03`}
+            </span>
+            <span className="sr-only">{`${String(readyCount)} of 3 tools ready`}</span>
+          </span>
+          <span className="contents">
+            <Button
+              variant="ghost"
+              icon="refresh"
+              onClick={checkAgain}
+              disabled={!settled}
+              testId={`${testPrefix}-again`}
+            >
+              Check again
+            </Button>
+            {children}
+          </span>
+        </div>
+      )}
     </>
   );
 }
 
-export function ToolCheckCard({ firstRun, onClose }: ToolCheckCardProps) {
+export function ToolCheckCard({ onClose }: { onClose: () => void }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (!firstRun) heading.current?.focus();
-  }, [firstRun]);
+    heading.current?.focus();
+  }, []);
   return (
     <div className="h-full overflow-y-auto p-6">
       <div className="@container flex min-h-full items-center justify-center">
@@ -222,29 +235,15 @@ export function ToolCheckCard({ firstRun, onClose }: ToolCheckCardProps) {
             tabIndex={-1}
             className="font-display text-[40px] leading-[0.95] font-bold tracking-[-0.045em] outline-none"
           >
-            {firstRun ? "welcome to satellite" : "your tools"}
+            your tools
           </h2>
           <p className="-mt-2 text-[14px] text-fg2">
-            {firstRun
-              ? "Three checks, then add your first repo."
-              : "Satellite runs your own git, gh and Claude Code."}
+            Satellite runs your own git, gh and Claude Code.
           </p>
           <ToolChecks>
-            {firstRun ? (
-              <CommandButton command="project.add" testId="add-first-project">
-                Add your first repo
-              </CommandButton>
-            ) : (
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  onClose?.();
-                }}
-                testId="close-check"
-              >
-                Close
-              </Button>
-            )}
+            <Button variant="ghost" onClick={onClose} testId="close-check">
+              Close
+            </Button>
           </ToolChecks>
         </div>
       </div>

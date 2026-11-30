@@ -10,7 +10,7 @@ Work is spread over several repositories, each in its own editor window. Satelli
 
 - The three columns from `SATELLITE.md`, with the left and right columns resizable within limits and remembered.
 - Add a project by choosing a folder or dropping one on the sidebar, or on the centre while no session shows there. The column that takes it lights up with Drop a folder to add it as a repo. The folder must be a git repository. Satellite records its path and writes nothing into it.
-- Projects are called Repos in every word the interface shows, the sidebar group, Add a repo, Remove this repo, the first-run sentence, dialogs, notifications and accessible names. Code names and test ids stay.
+- Projects are called Repos in every word the interface shows, the sidebar group, Add a repo, Remove this repo, the start page, dialogs, notifications and accessible names. Code names and test ids stay.
 - The sidebar opens with Satellite's lockup at 17px, the Twin mark beside the wordmark, then New workspace as the primary button, one row that opens the command menu, Needs you, then every repo by name with its main workspace, which is the repo's own folder on its current branch, and Agents and Settings in its footer. Labels are sentence case.
 - A repo's chevron folds its workspaces for the rest of the run, and its name opens the repo view from [015 Layout](../015-layout/spec.md). A folded repo shows its most urgent pixel, needs you, then nothing blocks, working and done, and how many of its workspaces have a session.
 - A worktree made outside Satellite whose folder sits inside another workspace's folder is nested one level under that workspace, `main` included, dimmed, with a pixel only while it has a session of its own or something there needs you, its pull request included, and the same readout as any row. Its tooltip starts with Inside and the workspace's name, and its accessible name says so after its own. The workspace's chevron folds them for the rest of the run, and folded it shows how many it hides and their most urgent pixel, ranked as in a folded repo. The workspace open in the centre always keeps its row, which the repo view has none of. Workspaces made in Satellite and worktrees anywhere else stay at the top level.
@@ -28,8 +28,9 @@ Work is spread over several repositories, each in its own editor window. Satelli
 - One command registry. Every action is registered once with a plain title, and the command menu, shortcuts and buttons all call it.
 - The command menu on Cmd+K, or Ctrl+Shift+K on Windows and Linux, lists every command available at that moment, except the one that opens the menu, together with the workspaces of every repo that isn't missing. The quick switcher jumps to any workspace in any project by typing part of its name.
 - Light and dark, following the system, with a command to switch.
-- A first run check for `git`, `gh` and `claude`. Each is checked for real, and each failing row shows what is wrong and the next step that fixes it, a command where one exists.
-- Empty states for no projects and for a project with nothing selected.
+- A check for `git`, `gh` and `claude`, on the start page with no repos, from the command menu and in Settings. Each is checked for real, and each failing row shows what is wrong and the next step that fixes it, a command where one exists.
+- The start page, in the centre whenever nothing is open, with the rail hidden. With no repos it welcomes, offers Add a repo and says its folder can be dropped there, over one line once all three tools are ready or the full check as soon as one isn't. With repos it offers New workspace, Go to a workspace and Add a repo, each with its shortcut, New workspace only while a repo is there to take one.
+- Removing a repo leads to the start page, with focus on its first action unless something else holds it. From the command menu its About page stays open behind the question. Leaving the repo while the removal runs keeps what was opened instead, and sessions in other repos keep running.
 
 ## Decisions
 
@@ -40,6 +41,9 @@ Work is spread over several repositories, each in its own editor window. Satelli
 | Plain JSON files in `~/.satellite`, validated on read | A database | Readable, small and enough for a list of paths and a few preferences. |
 | Removing a repo lives on its page and in the command menu | A button on the sidebar row and an item in the workspace's menu | It is rare, so it stays a step away from daily work. |
 | The path as text to select | Copy path and Open in Finder buttons | Selecting copies it with no new power for the page. |
+| The start page after removing a repo, whatever was open before its page | Going back to the workspace that was open | One place to land every time, and that workspace is one click away with its sessions still running. |
+| The start page lists the tools only when one isn't ready | The three rows every time | Adding a repo is the one thing to do there, and a problem is the only news. |
+| What is on screen when the removal ends decides, the repo's page, its repo view or its workspace | Comparing everything on screen with how it was before | Every way to move on already leaves the repo, so nothing has to be listed. |
 | A repo's row shows its name alone | A generated pixel avatar beside it | The avatar told projects apart by noise, and the name already does. |
 | Removing always asks first | Asking only while something runs | One click on a row's small button should never forget a project by surprise. |
 | The order is the order of `projects.json` | A separate order field | The list is already ordered, so moving a project changes no data format. |
@@ -77,7 +81,8 @@ Worktree workspaces belong to spec 003. The agent pane belongs to spec 004.
 - [x] A command found in the command menu runs from it. Proof, the `projects` journey, which runs Move this repo down and Remove this repo from the menu.
 - [x] The command menu lists every command available at that moment except the one that opens it, and the workspaces of every repo that isn't missing. Proof, a run of the built app in scenario `two-projects` that compared the open menu with the window's own command registry, with no repo, with alpha selected beside beta, and again once beta's folder was moved away, which left only alpha's workspace listed.
 - [x] The quick switcher reaches a workspace in another project. Proof, the driver, and the `projects` journey selecting alpha from the switcher after beta was added.
-- [x] With `claude` missing or `gh` signed out, the first run check names the problem and the next step that fixes it. Proof, scenarios `claude-missing` and `not-signed-in`, and `gh-auth.test.ts`.
+- [x] With `claude` missing or `gh` signed out, the check names the problem and the next step that fixes it. Proof, scenario `claude-missing` on the start page, scenario `not-signed-in` from the command menu, and `gh-auth.test.ts`.
+- [x] With nothing open the start page shows with no rail, and removing a repo leads there as Scope says. Proof, the `launch`, `frame` and `projects` journeys, the last removing alpha and then the last repo. Focus, and the look in light, in dark and at 960 by 600, by the agent in the real window in scenario `two-projects`, also removing a repo from its page while another repo's workspace was open.
 - [x] A corrupt state file never stops the app from starting. Proof, `json-file.test.ts` and `interface-file.test.ts` on the reader, and scenario `corrupt-state`, which starts with both files cut off and sets each aside.
 
 ## Next

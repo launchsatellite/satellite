@@ -192,6 +192,7 @@ async function run(session: AppSession): Promise<void> {
     "after removing alpha",
   );
   await gone(session, "project-alpha", "after removing it");
+  await visible(session, "start-new-workspace", "after removing alpha");
   await session.screenshot("projects-removed");
 
   compareSnapshots(before, await snapshot(session.folder("alpha")));

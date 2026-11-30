@@ -6,12 +6,11 @@ import type {
   WorkspaceRef,
   WorkspaceView,
 } from "../../shared/bridge-contract.ts";
-import type { CommandId } from "../commands/command-registry.ts";
-import { CommandButton, commandShortcut, useCommands } from "../commands/commands-context.tsx";
+import { CommandRow } from "../commands/command-row.tsx";
+import { CommandButton } from "../commands/commands-context.tsx";
 import { TopRow, type Frame } from "../window/top-row.tsx";
 import { Button } from "../ui/button.tsx";
-import { Icon, type IconName } from "../ui/icon.tsx";
-import { KeyHint } from "../ui/key-hint.tsx";
+import { Icon } from "../ui/icon.tsx";
 import { Lockup } from "../ui/lockup.tsx";
 import { rowLook, rowRing } from "../ui/row-look.ts";
 import { Tooltip } from "../ui/tooltip.tsx";
@@ -70,41 +69,6 @@ interface ProjectRow {
 
 const projectDrag = "application/x-satellite-project";
 const hoverAction = "opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100";
-
-function CommandRow({
-  command,
-  icon,
-  text,
-  testId,
-  className,
-}: {
-  command: CommandId;
-  icon: IconName;
-  text: string;
-  testId: string;
-  className: string;
-}) {
-  const found = useCommands().get(command);
-  const shortcut = found === undefined ? undefined : commandShortcut(found);
-  return (
-    <button
-      type="button"
-      data-testid={testId}
-      onClick={found?.run}
-      className={`flex h-7 min-w-0 items-center gap-2 rounded-[6px] px-2 text-[12.5px] whitespace-nowrap text-fg2 ${rowRing} ${className}`}
-    >
-      <span className="flex-none text-dim">
-        <Icon name={icon} size={14} />
-      </span>
-      <span className="min-w-0 truncate">{text}</span>
-      {shortcut !== undefined && (
-        <span className="ml-auto flex-none">
-          <KeyHint keys={shortcut} />
-        </span>
-      )}
-    </button>
-  );
-}
 
 function readoutParts(
   workspace: WorkspaceView,
