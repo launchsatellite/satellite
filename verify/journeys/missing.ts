@@ -8,6 +8,7 @@ import { claudePids, promptTimeoutMs, toastReads, visible, waitUntil } from "./c
 
 const commandModifier = process.platform === "darwin" ? "Meta" : "Control+Shift";
 const missing = "Satellite can't find Claude Code. Install it, then start it again.";
+const missingCodex = "Satellite can't find Codex. Install it, then start it again.";
 const noSession = "No Claude Code session here yet.";
 const tooOld =
   "Claude Code 2.1.10 is older than the 2.1.78 Satellite needs. Update it, then start it again.";
@@ -52,6 +53,15 @@ async function run(session: AppSession): Promise<void> {
   await emptyReads(session, missing, "with Claude Code missing,");
   await visible(session, "agent-missing-fix", "with Claude Code missing");
   await tabCount(session, 0, "with Claude Code missing,");
+  await page.getByTestId("start-menu").click();
+  await page.getByTestId("new-codex").click();
+  await emptyReads(session, missingCodex, "with Codex missing too,");
+  await tabCount(session, 0, "with Codex missing too,");
+  assert.equal(
+    await page.getByTestId("start-session").innerText(),
+    "Start Claude Code",
+    "a Codex that never started became the last used agent",
+  );
   if (process.platform === "win32") return;
 
   const claude = join(session.home, "..", "missing-claude");

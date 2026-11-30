@@ -17,7 +17,7 @@ Layout owns the frame of the window, the rail, the repo view and the kit. Each f
 - Columns are the sidebar at 252, the centre and the rail at 348. Both side columns resize within limits and hide, the sidebar on Cmd+B and the rail on Cmd+E, Ctrl+Shift+E on Windows and Linux. Under 1100px of window the rail folds to one button, and the window never goes under 960. Widths and hidden states come back after a restart. With the sidebar hidden, the centre header becomes the top row. On macOS it keeps 76px clear at its left for the traffic lights, and its empty space is the drag area. On Windows and Linux the window buttons sit wherever the system puts them, on the right or, on some Linux desktops, the left, and the top row they overlap, sidebar, rail or centre header, keeps its content inside the free area the system reports through `env(titlebar-area-*)`, so nothing sits under the buttons.
 
 **Centre**
-- The selected workspace shows a 48px header, the main bar ([011](../011-title-bar/spec.md)), then one tab strip holding its Claude Code sessions, then any file opened from the rail, then the one diff tab. One of them is in front at a time.
+- The selected workspace shows a 48px header, the main bar ([011](../011-title-bar/spec.md)), then one tab strip holding its sessions, then any file opened from the rail, then the one diff tab. One of them is in front at a time.
 - Clicking a repo's name opens the repo view, while its chevron folds it. Every open session of that repo is a live tile, so sessions that share a workspace show together. Tiles follow the sidebar's order, nested worktrees included, then each workspace's tab order. Focusing a tile selects its workspace and its session, and moving between tiles of one workspace leaves the rail as it is. Grid lays tiles out side by side and two by two while each keeps at least 64 columns and 24 rows. Otherwise Focus gives one tile the stage and lists the others in a 230px strip as state cells, needs you first. The focused tile has an ultraviolet edge, is named to screen readers and takes the typing. Cmd+1 to 9 focus a tile, Cmd+Enter makes the focused tile fill the centre and brings the view back, Ctrl+Shift with the same keys on Windows and Linux. Opening the repo view starts nothing. Focusing a tile from its shortcut, going to what needs you or starting a session closes an open command menu, quick switcher or file finder, so typing never goes to a tile that isn't focused.
 
 **Rail**
@@ -60,7 +60,7 @@ Layout owns the frame of the window, the rail, the repo view and the kit. Each f
 
 ## Not in scope
 
-Other agents than Claude Code, merging from Satellite, renaming a workspace after it exists, a board, a browser, a chat interface, content search, bulk archive and notifications other than needs you.
+Merging from Satellite, renaming a workspace after it exists, a board, a browser, a chat interface, content search, bulk archive and notifications other than needs you.
 
 ## Acceptance
 

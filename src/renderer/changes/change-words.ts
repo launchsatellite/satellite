@@ -104,7 +104,7 @@ export function sideSentence(sides: SideSentenceKind): string {
     case "mode":
       return "Only this file's mode changed, so there is no diff to show.";
     case "unmerged":
-      return "This file is in the middle of a merge. Claude Code can resolve it.";
+      return "This file is in the middle of a merge. Your agent can resolve it.";
     case "changing":
       return "This file changed while Satellite read it. It shows again on the next refresh.";
     case "hung":

@@ -301,7 +301,31 @@ describe("createBridgeRouter", () => {
       const result = await route("terminal.start", { ...shell, ...extra }, owner);
       expect(result).toMatchObject({ ok: false, error: { code: "invalid-request" } });
     }
+    const codex = { ...shell, program: "codex", resume: false };
+    const codexExtras = [
+      { resume: undefined },
+      { resume: "--last" },
+      { firstMessage: "two\0words" },
+      { firstMessage: ["two", "words"] },
+      { sessionId: terminalId },
+      { config: "sandbox_mode=danger-full-access" },
+      { args: ["--yolo"] },
+      { command: "/bin/sh" },
+      { cwd: "/" },
+      { env: { PATH: "/" } },
+      { program: "codex-nightly" },
+      { program: ["codex"] },
+    ];
+    for (const extra of codexExtras) {
+      const result = await route("terminal.start", { ...codex, ...extra }, owner);
+      expect(result, JSON.stringify(extra)).toMatchObject({
+        ok: false,
+        error: { code: "invalid-request" },
+      });
+    }
     noHandlerRan(handlers);
+    expect(await route("terminal.start", codex, owner)).toMatchObject({ ok: true });
+    expect(handlers["terminal.start"]).toHaveBeenCalledWith(codex, owner);
     expect(await route("terminal.start", valid, owner)).toMatchObject({ ok: true });
     expect(handlers["terminal.start"]).toHaveBeenCalledWith(valid, owner);
     expect(await route("terminal.start", shell, owner)).toMatchObject({ ok: true });

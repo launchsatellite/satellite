@@ -1,12 +1,12 @@
 # Satellite
 
-The development environment for coding agents. One desktop app holds all your repos and every parallel piece of work inside them, and each piece of work gets its own git worktree, its own Claude Code sessions and its own view of changes, files and what blocks its pull request.
+The development environment for coding agents. One desktop app holds all your repos and every parallel piece of work inside them, and each piece of work gets its own git worktree, its own agent sessions and its own view of changes, files and what blocks its pull request.
 
 Agents stay in orbit and do the work. You stay at the centre.
 
 ## Status
 
-Early. Satellite holds your repos in one window and gives each piece of work a workspace, a worktree and branch made in one step with Claude Code started in it, and archived once you have seen what would be lost. The real Claude Code runs in a terminal in the centre, the rail beside it reads the workspace's changes, files and what still blocks its pull request, and Needs you says when an agent waits on you. One click on a repo shows every live agent in it at once. A short guide walks a first repo through it. [SATELLITE.md](SATELLITE.md) says what the product is, and the [specs index](specs/README.md) shows what is built.
+Early. Satellite holds your repos in one window and gives each piece of work a workspace, a worktree and branch made in one step with your agent started in it, and archived once you have seen what would be lost. The real Claude Code, or Codex as a preview, runs in a terminal in the centre, the rail beside it reads the workspace's changes, files and what still blocks its pull request, and Needs you says when an agent waits on you. One click on a repo shows every live agent in it at once. A short guide walks a first repo through it. [SATELLITE.md](SATELLITE.md) says what the product is, and the [specs index](specs/README.md) shows what is built.
 
 ## Install
 

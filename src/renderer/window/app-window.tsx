@@ -136,7 +136,7 @@ interface AppWindowProps {
 
 const commandFailure = "Satellite couldn't finish that. Try again.";
 const terminalLinkSentence =
-  "The text Claude Code showed points to this address. Check it before you open it.";
+  "The text in the terminal points to this address. Check it before you open it.";
 const notificationsOff = "Notifications are off. The sidebar still shows what needs you.";
 const notificationsOn = "Notifications are on for every workspace that needs you.";
 const sidebarId = "sidebar";

@@ -30,7 +30,7 @@ export const codexJourney: Journey = {
   name: "codex",
   scenario: "codex",
   async run(session) {
-    const { page } = session;
+    let { page } = session;
     await page.getByTestId("workspace-repo-main").click();
     await visible(session, "start-session", "in the main workspace");
     assert.equal(await page.getByTestId("start-session").innerText(), "Start Claude Code");
@@ -46,6 +46,10 @@ export const codexJourney: Journey = {
     await page.getByTestId("close-session-1").click();
     await visible(session, "codex-note", "with Codex as the last used agent");
     assert.equal(await page.getByTestId("start-session").innerText(), "Start Codex");
+    await session.relaunch();
+    ({ page } = session);
+    await visible(session, "codex-note", "after a restart with Codex as the last used agent");
+    assert.equal((await starts(session)).length, 1, "a restart started an agent by itself");
 
     await page.keyboard.press(process.platform === "darwin" ? "Meta+N" : "Control+Shift+N");
     await page.getByTestId("workspace-request").fill(request);
@@ -64,6 +68,7 @@ export const codexJourney: Journey = {
     await terminalFocused(session);
     await says(session, "ask");
     await stateIs(session, "session-tab-1", "needs-you", "once Codex asked");
+    assert.match(await page.getByTestId("inbox-repo-login").innerText(), /Codex needs you\./u);
     await says(session, "finish");
     await stateIs(session, "session-tab-1", "done", "once Codex finished");
     await says(session, "work");
