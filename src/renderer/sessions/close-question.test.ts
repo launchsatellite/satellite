@@ -14,14 +14,23 @@ describe("the close question", () => {
   });
 
   it("names everything that stops", () => {
-    expect(closeSentence({ ...quiet, midTask: true, processes: 1 })).toBe(
+    expect(closeSentence({ ...quiet, midTask: true, processes: 1 }, "claude")).toBe(
       "Claude Code is mid-task. Closing stops it and 1 process it started.",
     );
-    expect(closeSentence({ ...quiet, processes: 2 })).toBe(
+    expect(closeSentence({ ...quiet, processes: 2 }, "claude")).toBe(
       "Closing stops Claude Code and 2 processes it started.",
     );
-    expect(closeSentence(unknownFacts)).toBe(
+    expect(closeSentence(unknownFacts, "claude")).toBe(
       "Satellite can't see whether Claude Code is mid-task. Closing stops it and anything it started, which Satellite couldn't check.",
+    );
+  });
+
+  it("never says Claude Code stops when a terminal closes", () => {
+    expect(closeSentence({ ...quiet, processes: 1 }, "shell")).toBe(
+      "Closing stops the terminal and 1 process it started.",
+    );
+    expect(closeSentence(unknownFacts, "shell")).toBe(
+      "Closing stops the terminal and anything it started, which Satellite couldn't check.",
     );
   });
 });

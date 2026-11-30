@@ -27,6 +27,7 @@ import { repoViewJourney } from "./journeys/repo-view.ts";
 import { sessionsJourney } from "./journeys/sessions.ts";
 import { settingsJourney } from "./journeys/settings.ts";
 import { workspacesJourney } from "./journeys/workspaces.ts";
+import { terminalJourney } from "./journeys/terminal.ts";
 
 export interface Journey {
   name: string;
@@ -62,6 +63,7 @@ const journeys: Journey[] = [
   processesJourney,
   repoViewJourney,
   crashJourney,
+  terminalJourney,
 ];
 const journeyTimeoutMs = 180_000;
 const stepTimeoutMs = 15_000;

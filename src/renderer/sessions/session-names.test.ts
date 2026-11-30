@@ -51,8 +51,8 @@ describe("sessionNames", () => {
     opened: number,
     title: string | null = null,
     workspace = alpha,
-  ) => ({ key, opened, title, workspace });
-  const named = (sessions: readonly ReturnType<typeof session>[]) =>
+  ) => ({ key, program: "claude" as const, opened, title, workspace });
+  const named = (sessions: Parameters<typeof sessionNames>[0]) =>
     Object.fromEntries(sessionNames(sessions));
 
   it("numbers equal names by the order they were opened, wherever their tabs are", () => {
@@ -65,6 +65,11 @@ describe("sessionNames", () => {
     ] as const;
     expect(named([a, b, c, d])).toEqual(names);
     expect(named([d, c, b, a])).toEqual(names);
+  });
+
+  it("always calls a terminal Terminal, outside the numbering", () => {
+    const terminal = { ...session("a", 1, "Login"), program: "shell" as const };
+    expect(named([terminal, session("b", 2, "Login")])).toEqual({ a: "Terminal", b: "Login" });
   });
 
   it("never gives two sessions one name when a title already ends in a number", () => {

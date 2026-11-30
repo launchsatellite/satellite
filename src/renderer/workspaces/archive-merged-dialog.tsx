@@ -269,7 +269,7 @@ export function ArchiveMergedDialog({
   return (
     <Dialog
       title="Archive merged workspaces"
-      description="Their pull requests are merged. Archiving removes each checked worktree and keeps its branch, and Claude Code sessions running in one stop first."
+      description="Their pull requests are merged. Archiving removes each checked worktree and keeps its branch, and sessions and terminals running in one stop first."
       testId="archive-merged-dialog"
       onClose={onClose}
       closable={!archiving}

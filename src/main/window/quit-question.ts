@@ -34,22 +34,22 @@ export function quitQuestion({ midTask, unseen, lost, processes }: QuitFacts): M
       ? [
           counted(
             unseen,
-            "session whose status Satellite can't see",
-            "sessions whose status Satellite can't see",
+            "session or terminal whose status Satellite can't see",
+            "sessions or terminals whose status Satellite can't see",
           ),
         ]
       : []),
     ...(processes === null
-      ? ["anything Claude Code started, which Satellite couldn't check in time"]
+      ? ["anything still running, which Satellite couldn't check in time"]
       : processes > 0
-        ? [counted(processes, "process Claude Code started", "processes Claude Code started")]
+        ? [counted(processes, "running process", "running processes")]
         : []),
   ];
   const sentences = [
     ...(parts.length > 0 ? [`Quitting stops ${listed(parts)}.`] : []),
     ...(lost > 0
       ? [
-          `Quitting doesn't stop ${counted(lost, "lost session", "lost sessions")}, which may still be running.`,
+          `Quitting doesn't stop ${counted(lost, "lost session or terminal", "lost sessions or terminals")}, which may still be running.`,
         ]
       : []),
   ];
@@ -57,7 +57,7 @@ export function quitQuestion({ midTask, unseen, lost, processes }: QuitFacts): M
     type: "warning",
     message: sentences.join(" "),
     detail:
-      "Each workspace picks up the conversation last prompted there when you next open it, once Satellite knows its last session ended.",
+      "A workspace with a conversation picks it up when you next open it, once Satellite knows its last session ended. Terminals don't come back.",
     buttons: ["Quit Satellite", "Cancel"],
     defaultId: 1,
     cancelId: 1,

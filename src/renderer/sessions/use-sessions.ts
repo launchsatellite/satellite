@@ -12,11 +12,12 @@ import { needsSince } from "../inbox/inbox.ts";
 import { nextNeed } from "../inbox/need-order.ts";
 import type { PixelState } from "../ui/status-pixel.tsx";
 import type { Notify } from "../ui/toast.tsx";
-import { sessionNames } from "./session-names.ts";
+import { sessionNames, type Program } from "./session-names.ts";
 import { mostUrgent, shownStatus, type SeenTurns } from "./session-pixel.ts";
 
 interface OpenTab {
   key: string;
+  program: Program;
   terminalId: string;
   number: number;
   opened: number;
@@ -37,10 +38,15 @@ export interface SessionTab extends OpenTab {
 }
 export interface Sessions {
   tabsOf: (ref: WorkspaceRef) => SessionTab[];
+  agentsOf: (ref: WorkspaceRef) => SessionTab[];
   all: SessionTab[];
+  agents: SessionTab[];
   listed: SessionTab[];
   activeOf: (ref: WorkspaceRef) => string | undefined;
+  activeAgentOf: (ref: WorkspaceRef) => string | undefined;
   open: (ref: WorkspaceRef, resume: boolean, firstMessage?: string) => boolean;
+  openTerminal: (ref: WorkspaceRef) => boolean;
+  showStart: (ref: WorkspaceRef) => void;
   resumesQuietly: (ref: WorkspaceRef) => boolean;
   resumeQuietly: (ref: WorkspaceRef) => string | undefined;
   resumeOnClick: (ref: WorkspaceRef) => void;
@@ -63,16 +69,37 @@ interface State {
 }
 
 export const tabLimit = bridgeLimits.terminals;
-export const tabLimitSentence = `Satellite keeps ${String(tabLimit)} Claude Code sessions open at most. Close one first.`;
+export const tabLimitSentence = `Satellite keeps ${String(tabLimit)} sessions and terminals open at most. Close one first.`;
 
 function stoppedSentence(names: readonly string[]): string {
   if (names.length === 1)
-    return `Claude Code stopped in ${names.join("")}, since its folder is gone.`;
+    return `Everything open in ${names.join("")} stopped, since its folder is gone.`;
   const named =
     names.length > 3
       ? `${String(names.length)} workspaces`
       : `${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""}`;
-  return `Claude Code stopped in ${named}, since their folders are gone.`;
+  return `Everything open in ${named} stopped, since their folders are gone.`;
+}
+
+function newTab(program: Program, ref: WorkspaceRef, number: number, opened: number): OpenTab {
+  return {
+    key: crypto.randomUUID(),
+    program,
+    terminalId: crypto.randomUUID(),
+    number,
+    opened,
+    title: null,
+    workspace: { projectId: ref.projectId, workspace: ref.workspace },
+    resume: false,
+    status: "idle",
+    failure: null,
+    ending: null,
+    ready: false,
+    hooksOff: false,
+    needsSince: null,
+    since: Date.now(),
+    firstMessage: undefined,
+  };
 }
 
 export function turnEnded(tab: OpenTab): boolean {
@@ -81,6 +108,10 @@ export function turnEnded(tab: OpenTab): boolean {
 
 function placeOf(ref: WorkspaceRef): string {
   return `${ref.projectId}/${ref.workspace}`;
+}
+
+function isAgent(tab: OpenTab): boolean {
+  return tab.program === "claude";
 }
 
 function inPlace(tab: OpenTab, place: string): boolean {
@@ -131,10 +162,12 @@ export function useSessions(notify: Notify): Sessions {
   const numbers = useRef(new Map<string, number>());
   const quietTried = useRef(new Set<string>());
   const count = useRef(0);
+  const tabs = useRef(state.tabs);
   const opened = useRef(0);
   useLayoutEffect(() => {
     count.current = state.tabs.length;
-  }, [state.tabs.length]);
+    tabs.current = state.tabs;
+  }, [state.tabs]);
   useEffect(
     () =>
       subscribe("sessions.status", ({ id, status, failure, ready, hooksOff }) => {
@@ -190,23 +223,7 @@ export function useSessions(notify: Notify): Sessions {
     const number = (numbers.current.get(place) ?? 0) + 1;
     numbers.current.set(place, number);
     opened.current += 1;
-    const tab: OpenTab = {
-      key: crypto.randomUUID(),
-      terminalId: crypto.randomUUID(),
-      number,
-      opened: opened.current,
-      title: null,
-      workspace: { projectId: ref.projectId, workspace: ref.workspace },
-      resume,
-      status: "idle",
-      failure: null,
-      ending: null,
-      ready: false,
-      hooksOff: false,
-      needsSince: null,
-      since: Date.now(),
-      firstMessage,
-    };
+    const tab = { ...newTab("claude", ref, number, opened.current), resume, firstMessage };
     setState((current) => ({
       ...current,
       tabs: [...current.tabs, tab],
@@ -214,6 +231,44 @@ export function useSessions(notify: Notify): Sessions {
       quiet: new Set(current.quiet).add(place),
     }));
     return tab.key;
+  }, []);
+  const activate = useCallback((key: string) => {
+    setState((current) => {
+      const tab = current.tabs.find((listed) => listed.key === key);
+      if (tab === undefined) return current;
+      return { ...current, active: new Map(current.active).set(placeOf(tab.workspace), key) };
+    });
+  }, []);
+  const openTerminal = useCallback(
+    (ref: WorkspaceRef) => {
+      const place = placeOf(ref);
+      const there = tabs.current.find((tab) => !isAgent(tab) && inPlace(tab, place));
+      if (there !== undefined) {
+        activate(there.key);
+        return true;
+      }
+      if (count.current >= tabLimit) return false;
+      count.current += 1;
+      opened.current += 1;
+      quietTried.current.add(place);
+      const tab = newTab("shell", ref, 0, opened.current);
+      tabs.current = [...tabs.current, tab];
+      setState((current) => ({
+        ...current,
+        tabs: [...current.tabs, tab],
+        active: new Map(current.active).set(place, tab.key),
+        quiet: new Set(current.quiet).add(place),
+      }));
+      return true;
+    },
+    [activate],
+  );
+  const showStart = useCallback((ref: WorkspaceRef) => {
+    setState((current) => {
+      const active = new Map(current.active);
+      active.delete(placeOf(ref));
+      return { ...current, active };
+    });
   }, []);
   const open = useCallback(
     (ref: WorkspaceRef, resume: boolean, firstMessage?: string) =>
@@ -255,13 +310,6 @@ export function useSessions(notify: Notify): Sessions {
   }, []);
   const close = useCallback((key: string) => {
     setState((current) => withoutTabs(current, (tab) => tab.key === key));
-  }, []);
-  const activate = useCallback((key: string) => {
-    setState((current) => {
-      const tab = current.tabs.find((listed) => listed.key === key);
-      if (tab === undefined) return current;
-      return { ...current, active: new Map(current.active).set(placeOf(tab.workspace), key) };
-    });
   }, []);
   const retitle = useCallback((terminalId: string, title: string | null) => {
     setState((current) =>
@@ -321,13 +369,24 @@ export function useSessions(notify: Notify): Sessions {
     return state.tabs.map((tab): SessionTab => ({ ...tab, name: names.get(tab.key) ?? "" }));
   }, [state.tabs]);
   return useMemo(() => {
+    const agents = named.filter(isAgent);
     const tabsOf = (ref: WorkspaceRef) => named.filter((tab) => inPlace(tab, placeOf(ref)));
+    const agentsOf = (ref: WorkspaceRef) => agents.filter((tab) => inPlace(tab, placeOf(ref)));
     return {
       tabsOf,
+      agentsOf,
       all: named,
-      listed: named.map((tab) => ({ ...tab, status: shownStatus(tab, state.seen) })),
+      agents,
+      listed: agents.map((tab) => ({ ...tab, status: shownStatus(tab, state.seen) })),
       activeOf: (ref) => state.active.get(placeOf(ref)),
+      activeAgentOf: (ref) => {
+        const here = agentsOf(ref);
+        const active = state.active.get(placeOf(ref));
+        return (here.find((tab) => tab.key === active) ?? here[0])?.key;
+      },
       open,
+      openTerminal,
+      showStart,
       resumesQuietly: (ref) => !state.quiet.has(placeOf(ref)),
       resumeQuietly,
       resumeOnClick,
@@ -341,12 +400,14 @@ export function useSessions(notify: Notify): Sessions {
       forgetProject,
       see,
       pixelFor: (projectId, workspace) =>
-        mostUrgent(tabsOf({ projectId, workspace }).map((tab) => shownStatus(tab, state.seen))),
+        mostUrgent(agentsOf({ projectId, workspace }).map((tab) => shownStatus(tab, state.seen))),
     };
   }, [
     state,
     named,
     open,
+    openTerminal,
+    showStart,
     resumeQuietly,
     resumeOnClick,
     restart,

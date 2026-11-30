@@ -41,6 +41,7 @@ import {
   sentText,
   type PromptTarget,
 } from "./send-to-claude-code.ts";
+import { CommandButton } from "../commands/commands-context.tsx";
 import { diffTabId, diffTabPanelId } from "../changes/diff-tab.tsx";
 import { fileTabId, fileTabPanelId } from "../files/file-tabs.tsx";
 import { stopSentence } from "./stop-reasons.ts";
@@ -65,10 +66,12 @@ interface SessionsPaneProps {
   onMoveSession: (key: string, before: string | null) => void;
   resumeAllowed: boolean;
   onAskLink: (address: string) => void;
+  onAskPaste: (text: string, paste: () => void) => void;
   notify: Notify;
 }
 
 const noSession = "Start a Claude Code session in this workspace first.";
+const notSelected = "Select a Claude Code session first, then send this again.";
 const answerFirst = "Answer Claude Code first, then send this again.";
 const notReady =
   "Satellite sends here only after Claude Code reports your first request. Type this one yourself.";
@@ -287,6 +290,14 @@ function EmptyWorkspace({
           </>
         )}
       </div>
+      <CommandButton
+        command="terminal.open"
+        variant="ghost"
+        icon="terminal"
+        testId="open-terminal-here"
+      >
+        Open a terminal
+      </CommandButton>
     </div>
   );
 }
@@ -305,21 +316,25 @@ export function SessionsPane({
   onMoveSession,
   resumeAllowed,
   onAskLink,
+  onAskPaste,
   notify,
 }: SessionsPaneProps) {
   const fileFront = repo === null && files.front && files.active !== null;
   const diffFront = repo === null && files.diff?.front === true;
   const covered = fileFront || diffFront;
   const tabs = selected === null ? [] : sessions.tabsOf(selected);
-  const active = selected === null ? undefined : sessions.activeOf(selected);
+  const agents = selected === null ? [] : sessions.agentsOf(selected);
+  const activeIn = repo === null ? sessions.activeOf : sessions.activeAgentOf;
+  const active = selected === null ? undefined : activeIn(selected);
   const shownTab = tabs.find((tab) => tab.key === active);
   const targets = useRef(new Map<string, PromptTarget>());
   const [missing, setMissing] = useState<string>();
   const pane = useRef<HTMLDivElement>(null);
-  const latest = useRef({ shownTab, notify, onSessionsFront });
+  const elsewhere = shownTab?.program === "shell" && agents.length > 0;
+  const latest = useRef({ shownTab, elsewhere, notify, onSessionsFront });
   useEffect(() => {
-    latest.current = { shownTab, notify, onSessionsFront };
-  }, [shownTab, notify, onSessionsFront]);
+    latest.current = { shownTab, elsewhere, notify, onSessionsFront };
+  }, [shownTab, elsewhere, notify, onSessionsFront]);
   useEffect(() => {
     const receive = (event: Event) => {
       const raw = sentText(event);
@@ -329,7 +344,7 @@ export function SessionsPane({
       const { shownTab: tab, notify: tell, onSessionsFront: front } = latest.current;
       const target = tab === undefined ? undefined : targets.current.get(tab.terminalId);
       if (tab === undefined || target === undefined) {
-        tell(noSession, "error");
+        tell(latest.current.elsewhere ? notSelected : noSession, "error");
         return;
       }
       if (!tab.ready) {
@@ -431,29 +446,37 @@ export function SessionsPane({
             onSessionsFront();
             sessions.activate(key);
           }}
+          onStart={() => {
+            onSessionsFront();
+            sessions.showStart(selected);
+          }}
           closing={closing}
           onClose={onCloseSession}
           onMove={onMoveSession}
         />
       )}
-      {repo === null && selected !== null && tabs.length === 0 && !covered && (
-        <EmptyWorkspace
-          key={`${selected.projectId}/${selected.workspace}`}
-          workspace={selected}
-          holder={holder}
-          missing={missing}
-          atLimit={sessions.all.length >= tabLimit}
-          onOpen={(resume) => sessions.open(selected, resume)}
-          onResumeQuietly={
-            resumeAllowed && missing === undefined && sessions.resumesQuietly(selected)
-              ? resumeHere
-              : undefined
-          }
-          onCheckAgain={() => {
-            sessions.resumeOnClick(selected);
-          }}
-        />
-      )}
+      {repo === null &&
+        selected !== null &&
+        agents.length === 0 &&
+        shownTab === undefined &&
+        !covered && (
+          <EmptyWorkspace
+            key={`${selected.projectId}/${selected.workspace}`}
+            workspace={selected}
+            holder={holder}
+            missing={missing}
+            atLimit={sessions.all.length >= tabLimit}
+            onOpen={(resume) => sessions.open(selected, resume)}
+            onResumeQuietly={
+              resumeAllowed && missing === undefined && sessions.resumesQuietly(selected)
+                ? resumeHere
+                : undefined
+            }
+            onCheckAgain={() => {
+              sessions.resumeOnClick(selected);
+            }}
+          />
+        )}
       <div
         ref={fileHost}
         role="tabpanel"
@@ -473,7 +496,7 @@ export function SessionsPane({
       </div>
       <div
         ref={setStage}
-        hidden={repo === null ? tabs.length === 0 || covered : tiles.length === 0}
+        hidden={repo === null ? shownTab === undefined || covered : tiles.length === 0}
         className={repo === null ? "min-h-0 flex-1" : "grid min-h-0 flex-1 p-[6px]"}
         style={
           repo === null
@@ -499,7 +522,11 @@ export function SessionsPane({
               data-testid={tile === undefined ? undefined : `tile-${tile.testKey}`}
               data-state={tile?.tab.status}
               hidden={!shown}
-              onPointerDownCapture={tile === undefined || focused ? undefined : chooseTile(tile)}
+              onPointerDownCapture={
+                tile === undefined || (focused && sessions.activeOf(tile.ref) === tab.key)
+                  ? undefined
+                  : chooseTile(tile)
+              }
               onFocusCapture={tile === undefined || focused ? undefined : chooseTile(tile)}
               style={place === null ? undefined : { gridColumn: place.column, gridRow: place.row }}
               className={
@@ -514,6 +541,7 @@ export function SessionsPane({
               <TerminalView
                 key={tab.terminalId}
                 terminalId={tab.terminalId}
+                program={tab.program}
                 workspace={tab.workspace}
                 resume={tab.resume}
                 firstMessage={tab.firstMessage}
@@ -524,7 +552,7 @@ export function SessionsPane({
                   sessions.restart(tab.key);
                 }}
                 onStarted={() => {
-                  setMissing(undefined);
+                  if (tab.program === "claude") setMissing(undefined);
                 }}
                 onTitle={(title) => {
                   sessions.retitle(tab.terminalId, title);
@@ -535,6 +563,7 @@ export function SessionsPane({
                   sessions.close(tab.key);
                 }}
                 onAskLink={onAskLink}
+                onAskPaste={onAskPaste}
                 onPromptTarget={offerTarget}
                 notify={notify}
               />

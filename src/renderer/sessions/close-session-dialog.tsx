@@ -2,8 +2,10 @@ import { visibleText } from "../../shared/visible-text.ts";
 import { Button } from "../ui/button.tsx";
 import { Dialog } from "../ui/dialog.tsx";
 import { closeSentence, type CloseFacts } from "./close-question.ts";
+import type { Program } from "./session-names.ts";
 
 interface CloseSessionDialogProps {
+  program: Program;
   name: string;
   place: string | undefined;
   facts: CloseFacts;
@@ -12,6 +14,7 @@ interface CloseSessionDialogProps {
 }
 
 export function CloseSessionDialog({
+  program,
   name,
   place,
   facts,
@@ -32,13 +35,13 @@ export function CloseSessionDialog({
             Cancel
           </Button>
           <Button onClick={onConfirm} testId="close-session-confirm">
-            Close session
+            {program === "shell" ? "Close terminal" : "Close session"}
           </Button>
         </>
       }
     >
       <p data-testid="close-session-sentence" className="text-[13px] break-words">
-        {closeSentence(facts)}
+        {closeSentence(facts, program)}
       </p>
     </Dialog>
   );

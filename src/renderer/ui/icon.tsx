@@ -12,6 +12,7 @@ export type IconName =
   | "archive"
   | "bell"
   | "running"
+  | "terminal"
   | "agents"
   | "chevron-right"
   | "chevron-left"
@@ -73,6 +74,7 @@ const shapes: Record<IconName, ReactNode> = {
   ),
   bell: <path d="M4 11V7a4 4 0 0 1 8 0v4l1.25 1.5H2.75zM6.5 14.25h3" />,
   running: <path d="M5.5 3.5v9l7-4.5z" />,
+  terminal: <path d="m3.5 4.5 3.5 3.5-3.5 3.5M8.5 11.5h4" />,
   agents: (
     <>
       <rect x="2.25" y="2.25" width="4.5" height="4.5" rx="1" />

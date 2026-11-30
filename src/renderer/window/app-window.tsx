@@ -51,6 +51,7 @@ import { RunningPanel, RunningSummary } from "../processes/running-panel.tsx";
 import { portLinkSentence } from "../processes/process-words.ts";
 import { useProcesses } from "../processes/use-processes.ts";
 import { Palette, type PaletteMode, type SwitcherItem } from "../palette/palette.tsx";
+import { PasteDialog } from "../terminal/paste-dialog.tsx";
 import { focusColumn } from "./focus-column.ts";
 import { folderDropLabel, useFolderDrop } from "../projects/folder-drop.ts";
 import { Sidebar } from "../projects/sidebar.tsx";
@@ -249,6 +250,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   const sessions = useSessions(notify);
   const {
     open: openSession,
+    openTerminal,
     activate: activateSession,
     forgetWorkspace,
     forgetGone,
@@ -281,6 +283,13 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   } | null>(null);
   const askTerminalLink = useCallback((address: string) => {
     setAsking({ address, description: terminalLinkSentence });
+  }, []);
+  const [pasting, setPasting] = useState<{ text: string; paste: () => void } | null>(null);
+  const askPaste = useCallback((text: string, paste: () => void) => {
+    setPasting({ text, paste });
+  }, []);
+  const closePaste = useCallback(() => {
+    setPasting(null);
   }, []);
   const askPullRequestLink = useCallback((address: string) => {
     setAsking({ address, description: linkSentence });
@@ -341,6 +350,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     );
   }, [projects, selectedId, selectedKey, update]);
   const allSessions = sessions.all;
+  const openAgents = sessions.agents;
   const listedNames = useRef(new Map<string, string | null>());
   useEffect(() => {
     if (projects === undefined) return;
@@ -367,9 +377,9 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
           count + project.workspaces.filter((workspace) => workspace.key !== "main").length,
         0,
       ),
-      sessions: allSessions.length,
+      sessions: openAgents.length,
     }),
-    [projects, allSessions],
+    [projects, openAgents],
   );
   const guideListed = projects !== undefined && projects.length > 0;
   const markGuideSeen = useCallback(() => {
@@ -489,9 +499,11 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
         setPage((page) => (creating ? page : null));
         return;
       }
-      focusTile(kept);
+      setPalette(null);
+      choose(kept.ref);
+      focusSession(kept.tab.terminalId);
     },
-    [projects, sessions, state.selected, focusTile, creating],
+    [projects, sessions, state.selected, choose, creating],
   );
   const selectedProject = projects?.find((project) => project.id === selectedId);
   const selectedWorkspace = selectedProject?.workspaces.find(
@@ -562,8 +574,13 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     [hereText],
   );
   const mainHere = changesHere?.workspace === "main";
-  const activeSession = sessionHere === undefined ? undefined : sessions.activeOf(sessionHere);
-  const tabsHere = sessionHere === undefined ? [] : sessions.tabsOf(sessionHere);
+  const activeIn = repoProject === undefined ? sessions.activeOf : sessions.activeAgentOf;
+  const activeSession = sessionHere === undefined ? undefined : activeIn(sessionHere);
+  const agentsHere = sessionHere === undefined ? [] : sessions.agentsOf(sessionHere);
+  const tabsHere =
+    sessionHere === undefined || repoProject !== undefined
+      ? agentsHere
+      : sessions.tabsOf(sessionHere);
   const sessionsShown =
     !checking &&
     (repoProject !== undefined ||
@@ -743,13 +760,17 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   const openFileTab = fileTabs.open;
   const activateFileTab = fileTabs.activate;
   const fileFront = frontHere === "file" && fileTabs.active !== null;
-  const sessionMark = { place: hereText, active: activeSession, count: tabsHere.length };
+  const sessionMark = {
+    place: hereText,
+    active: sessionHere === undefined ? undefined : sessions.activeOf(sessionHere),
+    count: sessionHere === undefined ? 0 : sessions.tabsOf(sessionHere).length,
+  };
   const [seenMark, setSeenMark] = useState(sessionMark);
-  const closedOne = seenMark.place === hereText && tabsHere.length < seenMark.count;
+  const closedOne = seenMark.place === hereText && sessionMark.count < seenMark.count;
   if (
     seenMark.place !== hereText ||
-    seenMark.active !== activeSession ||
-    seenMark.count !== tabsHere.length
+    seenMark.active !== sessionMark.active ||
+    seenMark.count !== sessionMark.count
   ) {
     setSeenMark(sessionMark);
     if (!closedOne) setFront(null);
@@ -814,9 +835,9 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
       : nextStep({
           ...pullRequestFacts(shownEntry, branchHere),
           agreed: sameBranch,
-          sessions: tabsHere,
+          sessions: agentsHere,
           nestedAlone:
-            holderHere !== undefined && tabsHere.every(({ status }) => status === "stopped"),
+            holderHere !== undefined && agentsHere.every(({ status }) => status === "stopped"),
           archivable: archivableWorkspace !== undefined,
           holds:
             selectedProject?.workspaces.some(({ inside }) => inside === selectedWorkspace.key) ===
@@ -922,6 +943,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     removing !== null ||
     closing.question !== null ||
     asking !== null ||
+    pasting !== null ||
     creating;
   const liveTerminals = allSessions
     .filter((tab) => tab.status !== "stopped")
@@ -952,11 +974,11 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   );
   const hasSession = useCallback(
     (ref: WorkspaceRef) =>
-      allSessions.some(
+      openAgents.some(
         (tab) =>
           tab.workspace.projectId === ref.projectId && tab.workspace.workspace === ref.workspace,
       ),
-    [allSessions],
+    [openAgents],
   );
 
   const askRemove = useCallback(
@@ -990,14 +1012,14 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   }, []);
   const inbox = useMemo(
     () =>
-      inboxRows(inboxReasons(allSessions, pullRequests.needing), ({ projectId, workspace }) =>
+      inboxRows(inboxReasons(openAgents, pullRequests.needing), ({ projectId, workspace }) =>
         (projects ?? []).some(
           (project) =>
             project.id === projectId &&
             project.workspaces.some((listed) => listed.key === workspace),
         ),
       ),
-    [allSessions, pullRequests.needing, projects],
+    [openAgents, pullRequests.needing, projects],
   );
   const needing = useMemo(
     () => inbox.map(({ workspace }) => `${workspace.projectId}/${workspace.workspace}`).join("\n"),
@@ -1288,6 +1310,27 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
               if (sessionHere === undefined) return;
               if (openSession(sessionHere, false)) setPalette(null);
               else notify(tabLimitSentence, "error");
+            },
+          },
+          {
+            id: "terminal.open",
+            title: "Open the terminal",
+            available: sessionHere !== undefined && folderHere,
+            run: () => {
+              if (sessionHere === undefined) return;
+              if (!openTerminal(sessionHere)) {
+                notify(tabLimitSentence, "error");
+                return;
+              }
+              flushSync(() => {
+                setPalette(null);
+                setFront(null);
+                select(sessionHere);
+              });
+              focusColumn(
+                "column-centre",
+                '[data-testid="restart-terminal"], [data-testid="terminal"]:not(:has([data-testid="restart-terminal"])) textarea',
+              );
             },
           },
           {
@@ -1646,6 +1689,8 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     pastRightSession,
     moveSession,
     openSession,
+    openTerminal,
+    select,
     askToCloseSession,
     activateSession,
     nextNeed,
@@ -2026,7 +2071,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
               <RepoPage
                 key={pageRepo.id}
                 project={pageRepo}
-                sessions={runningHere(pageRepo, allSessions, () => 0).sessions}
+                sessions={runningHere(pageRepo, openAgents, () => 0).sessions}
                 onRemove={() => {
                   askRemove(pageRepo);
                 }}
@@ -2080,6 +2125,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
                 onMoveSession={moveSession}
                 resumeAllowed={guide.step === null && !checking}
                 onAskLink={askTerminalLink}
+                onAskPaste={askPaste}
                 notify={notify}
               />
             </div>
@@ -2198,9 +2244,20 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
             notify={notify}
           />
         )}
+        {pasting !== null && (
+          <PasteDialog
+            text={pasting.text}
+            onClose={closePaste}
+            onConfirm={() => {
+              pasting.paste();
+              closePaste();
+            }}
+          />
+        )}
         {closing.question !== null && (
           <CloseSessionDialog
             key={closing.question.tab.terminalId}
+            program={closing.question.tab.program}
             name={closing.question.tab.name}
             place={closingPlace(
               closing.question.tab.workspace,

@@ -214,8 +214,8 @@ export function ArchiveLosses({ view }: { view: Inspected }) {
       {view.sessions > 0 && (
         <Row pixel="idle" testId="archive-sessions">
           {view.sessions === 1
-            ? "1 Claude Code session running here stops first."
-            : `${String(view.sessions)} Claude Code sessions running here stop first.`}
+            ? "1 session or terminal running here stops first."
+            : `${String(view.sessions)} sessions and terminals running here stop first.`}
         </Row>
       )}
     </>

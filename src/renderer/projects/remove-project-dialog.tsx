@@ -14,8 +14,8 @@ interface RemoveProjectDialogProps {
 
 function sessionsSentence(count: number): string {
   return count === 1
-    ? "1 Claude Code session running here stops first."
-    : `${String(count)} Claude Code sessions running here stop first.`;
+    ? "1 session or terminal running here stops first."
+    : `${String(count)} sessions and terminals running here stop first.`;
 }
 
 function processesSentence(count: number): string {

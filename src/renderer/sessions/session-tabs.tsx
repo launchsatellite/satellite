@@ -3,9 +3,11 @@ import { visibleText } from "../../shared/visible-text.ts";
 import { CommandButton } from "../commands/commands-context.tsx";
 import { DiffTab, diffTabValue } from "../changes/diff-tab.tsx";
 import { FileTabs, fileTabValue } from "../files/file-tabs.tsx";
+import { Icon } from "../ui/icon.tsx";
 import { StatusPixel } from "../ui/status-pixel.tsx";
 import { Tab, Tabs } from "../ui/tabs.tsx";
 import { VisibleName } from "../ui/visible-name.tsx";
+import { NewSessionMenu } from "./new-session-menu.tsx";
 import { hooksOffNote } from "./send-to-claude-code.ts";
 import { agentName } from "./session-names.ts";
 import { pixelLabel, pixelOf } from "./session-pixel.ts";
@@ -27,6 +29,7 @@ interface SessionTabsProps {
   closing: ReadonlySet<string>;
   files: CentreFiles;
   onActivate: (key: string) => void;
+  onStart: () => void;
   onClose: (key: string) => void;
   onMove: (key: string, before: string | null) => void;
 }
@@ -62,6 +65,7 @@ export function SessionTabs({
   closing,
   files,
   onActivate,
+  onStart,
   onClose,
   onMove,
 }: SessionTabsProps) {
@@ -72,7 +76,8 @@ export function SessionTabs({
     setDropAt(undefined);
   };
   const frontPath = files.front && files.active !== null ? files.paths[files.active] : undefined;
-  const sessionValue = active ?? (tabs.length === 0 ? startValue : null);
+  const noAgent = tabs.every((tab) => tab.program === "shell");
+  const sessionValue = active ?? (noAgent ? startValue : null);
   const fileValue = frontPath === undefined ? sessionValue : fileTabValue(frontPath);
   const value = files.diff?.front === true ? diffTabValue : fileValue;
   const activeAt = tabs.findIndex((tab) => tab.key === active);
@@ -84,24 +89,27 @@ export function SessionTabs({
   return (
     <div className="flex h-9 flex-none items-center gap-1 border-b border-line px-2">
       <Tabs
-        label="Claude Code sessions, open files and the diff"
+        label="Sessions, the terminal, open files and the diff"
         value={value}
         onChange={(next) => {
           const index = files.paths.findIndex((path) => fileTabValue(path) === next);
           if (next === diffTabValue) files.diff?.onActivate();
           else if (index !== -1) files.onActivate(index);
+          else if (next === startValue) onStart();
           else onActivate(next);
         }}
         testId="session-tabs"
         className="min-w-0 self-stretch overflow-x-auto [scrollbar-width:none]"
       >
-        {tabs.length === 0 && (
+        {noAgent && (
           <Tab value={startValue} id="session-tab-start" testId="session-tab-start">
             Claude Code
           </Tab>
         )}
         {tabs.map((tab, index) => {
           const pixel = pixelOf(tab.status);
+          const shell = tab.program === "shell";
+          const testKey = shell ? "terminal" : String(tab.number);
           const name = visibleText(tab.name);
           const note = stopSentence(tab) ?? (tab.hooksOff ? hooksOffNote : undefined);
           const full = tab.title === null ? name : `${name} · ${agentName}`;
@@ -150,12 +158,12 @@ export function SessionTabs({
                 value={tab.key}
                 id={sessionTabId(tab.key)}
                 panel={sessionPanelId(tab.key)}
-                testId={`session-tab-${String(tab.number)}`}
+                testId={`session-tab-${testKey}`}
                 tooltip={note === undefined ? full : `${full} · ${note}`}
                 description={tab.hooksOff ? hooksOffNote : undefined}
                 close={{
                   label: `Close ${name}`,
-                  testId: `close-session-${String(tab.number)}`,
+                  testId: `close-session-${testKey}`,
                   onClose: () => {
                     onClose(tab.key);
                   },
@@ -168,7 +176,11 @@ export function SessionTabs({
                 data-state={tab.status}
                 data-hooks-off={tab.hooksOff ? "" : undefined}
               >
-                <StatusPixel state={pixel} size={6} label={stopState(tab) ?? pixelLabel(pixel)} />
+                {shell ? (
+                  <Icon name="terminal" />
+                ) : (
+                  <StatusPixel state={pixel} size={6} label={stopState(tab) ?? pixelLabel(pixel)} />
+                )}
                 <span dir="ltr" className="min-w-0 truncate [unicode-bidi:isolate]">
                   <VisibleName text={tab.name} />
                 </span>
@@ -188,6 +200,7 @@ export function SessionTabs({
         testId="new-session"
         className="flex-none"
       />
+      <NewSessionMenu />
     </div>
   );
 }
