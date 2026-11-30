@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { MessageBoxOptions } from "electron";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { BridgeFailure } from "../bridge/registry.ts";
 import { createSavedAgents } from "./saved-agents.ts";
 
 const missing = "custom:6f1c2a7e-3b4d-4c5e-9f60-000000000001";
@@ -109,6 +110,15 @@ describe("createSavedAgents", () => {
       code: "refused",
     });
     expect(confirm).toHaveBeenCalledTimes(1);
+  });
+
+  it("names a long refused word by its end, short enough for the bridge", async () => {
+    const message = `${quoted} /${"a".repeat(600)}/bash {message}`;
+    const refused: unknown = await save(create(), { message }).catch((error: unknown) => error);
+    expect(refused).toBeInstanceOf(BridgeFailure);
+    const said = refused instanceof BridgeFailure ? refused.message : "";
+    expect(said).toContain("a/bash there");
+    expect(said.length).toBeLessThan(1000);
   });
 
   it("holds one question at a time, and no change gets in while it waits", async () => {

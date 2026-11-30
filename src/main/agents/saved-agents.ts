@@ -17,7 +17,7 @@ import { maxArguments } from "../platform/terminal-messages.ts";
 import { createJsonWriter, readJsonFile, type JsonReadOutcome } from "../state/json-file.ts";
 import { agentQuestion, fitsQuestion, messageWord, type AgentCommands } from "./agent-question.ts";
 import { formatCommand, parseCommand } from "./command-line.ts";
-import { runsRequest } from "./custom-launch.ts";
+import { runsRequest, shortWord } from "./custom-launch.ts";
 
 export interface SavedAgent extends AgentCommands {
   id: CustomAgent["id"];
@@ -146,7 +146,7 @@ async function checkedCommand(kind: Kind, text: string): Promise<string[]> {
   const file = await findProgram(program);
   if (file === undefined) {
     refuse(
-      `${labels[kind]} can't run, since Satellite can't find ${visibleText(program)}. Check it, or use its full path.`,
+      `${labels[kind]} can't run, since Satellite can't find ${shortWord(program)}. Check it, or use its full path.`,
     );
   }
   const foundProblem = programProblem(file);
@@ -227,7 +227,9 @@ export function createSavedAgents({ home, confirm }: SavedAgentsOptions): SavedA
       resume: resume === null ? null : await checkedCommand("resume", resume),
     };
     if (!fitsQuestion(next)) {
-      refuse("These commands are too long to show you in full. Make them shorter.");
+      refuse(
+        "These commands are too long to show you in full, and characters beyond plain ASCII take more room. Make them shorter.",
+      );
     }
     if (!(await confirm(agentQuestion(next.name, next)))) return false;
     await write(

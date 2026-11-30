@@ -7,7 +7,7 @@ import { userEnvironment } from "./user-environment.ts";
 const shells =
   "sh ash bash dash rbash zsh ksh mksh csh tcsh fish nu elvish xonsh yash cmd command powershell pwsh wsl";
 const wrappers =
-  "env busybox toybox nice nohup setsid timeout xargs sudo doas su ssh builtin eval fc caffeinate stdbuf time ionice chrt taskset watch script parallel flock tmux screen unbuffer hyperfine nix-shell awk gawk mawk nawk";
+  "env busybox toybox nice nohup setsid timeout xargs sudo doas su ssh builtin eval fc caffeinate stdbuf time ionice chrt taskset watch script parallel flock tmux screen unbuffer hyperfine nix-shell awk gawk mawk nawk original-awk";
 const runners = new Set(`${shells} ${wrappers}`.split(" "));
 const interpreters = new Set(
   "python pythonw py pyw pypy node nodejs deno bun tsx perl ruby php lua luajit osascript tclsh expect wscript cscript".split(

@@ -12,7 +12,7 @@ import { agentNames } from "../../shared/agent-names.ts";
 import { needsYou } from "../../shared/needs-you.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { messageWord } from "../agents/agent-question.ts";
-import { customStart, runsRequest } from "../agents/custom-launch.ts";
+import { customStart, runsRequest, shortWord } from "../agents/custom-launch.ts";
 import type { SavedAgents } from "../agents/saved-agents.ts";
 import { BridgeFailure, type BridgeHandlers, type BridgeOwner } from "../bridge/registry.ts";
 import type { Needing } from "../inbox/notices.ts";
@@ -670,7 +670,7 @@ export function createTerminalSessions({
     if (file === undefined) {
       throw new BridgeFailure(
         "tool-missing",
-        `Satellite can't find ${visibleText(saved.name)} at ${visibleText(start.program)}. Change it in Settings, then start it again.`,
+        `Satellite can't find ${visibleText(saved.name)} at ${shortWord(start.program)}. Change it in Settings, then start it again.`,
       );
     }
     const running =

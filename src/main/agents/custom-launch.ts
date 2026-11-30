@@ -5,8 +5,15 @@ import type { SavedAgent } from "./saved-agents.ts";
 
 type CustomStart = { program: string; args: string[] } | { problem: string };
 
+const wordChars = 200;
+
+export function shortWord(word: string): string {
+  const shown = Array.from(visibleText(word));
+  return shown.length <= wordChars ? shown.join("") : `…${shown.slice(1 - wordChars).join("")}`;
+}
+
 export function runsRequest(word: string): string {
-  return `Start with a message can't use ${visibleText(word)} there, since it could run your request as code. Name the agent's own program, or put its script's full path right after Node, Python or the like.`;
+  return `Start with a message can't use ${shortWord(word)} there, since it could run your request as code. Name the agent's own program, or put its script's full local path right after Node, Python or the like.`;
 }
 
 export function customStart(

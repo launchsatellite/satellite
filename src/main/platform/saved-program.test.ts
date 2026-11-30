@@ -58,6 +58,7 @@ describe("wordThatRunsRequest", () => {
     [["/usr/bin/node", "--eval", word], "linux"],
     [["/usr/bin/deno", "eval", word], "linux"],
     [["/usr/bin/awk", word], "linux"],
+    [["/usr/bin/original-awk", word], "linux"],
     [["/usr/bin/awk", "/x/{};BEGIN{system(ARGV[1])}", word], "darwin"],
     [[String.raw`C:\Windows\cscript.exe`, "//NoLogo", word], "win32"],
     [[String.raw`C:\Windows\py.exe`, "-m", "timeit", word], "win32"],
