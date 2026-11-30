@@ -191,6 +191,41 @@ describe("createNotices", () => {
     expect(badges).toEqual([1]);
   });
 
+  it("keeps a pull request's notification while a session there still waits", async () => {
+    const { shown, notices } = setup();
+    const pullRequest: Needing = { ...need("1"), reason: "pull-request" };
+    notices.update([pullRequest]);
+    await settle();
+    notices.update([need("1"), pullRequest]);
+    notices.update([need("1")]);
+    await settle(noticeGapMs * 2);
+    expect(shown).toHaveLength(1);
+    expect(shown[0]?.close).not.toHaveBeenCalled();
+  });
+
+  it("keeps a notification that counts several while a pull request it counted needs you", async () => {
+    const { shown, notices } = setup();
+    const pullRequest: Needing = { ...need("2"), reason: "pull-request" };
+    notices.update([need("1"), pullRequest]);
+    await settle();
+    notices.update([pullRequest]);
+    expect(shown[0]?.close).not.toHaveBeenCalled();
+    notices.update([]);
+    expect(shown[0]?.close).toHaveBeenCalledTimes(1);
+  });
+
+  it("says why the workspace needs you now when its reason changed during the lookup", async () => {
+    const { state, shown, notices } = setup();
+    const pullRequest: Needing = { ...need("1"), reason: "pull-request" };
+    state.slow.set("1", 1000);
+    notices.update([need("1"), pullRequest]);
+    notices.update([pullRequest]);
+    await settle(1000);
+    notices.update([pullRequest]);
+    expect(shown.map(({ text }) => text.body)).toEqual(["The pull request needs you in repo."]);
+    expect(shown[0]?.close).not.toHaveBeenCalled();
+  });
+
   it("opens the workspace the notification named on a click", async () => {
     const { shown, opened, notices } = setup();
     const asking = need("main", 3);
