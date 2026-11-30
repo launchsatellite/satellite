@@ -234,7 +234,7 @@ export function TerminalView({
       else if (pane.current?.contains(document.activeElement) === false) pane.current.focus();
     };
     hide.current = () => {
-      gpu.release();
+      gpu.rest();
       sight.unobserve(element);
       sight.observe(element);
     };
