@@ -1,6 +1,6 @@
 # 016 Terminal
 
-Status **In progress** · Depends on **004, 009**
+Status **Done** · Depends on **004, 009**
 
 ## Why
 
@@ -52,4 +52,4 @@ Some things are quicker to type than to ask for, such as a look at a log, a one-
 - [x] A terminal is in none of Agents, Needs you, the repo view and the status pixels. Proof, a check in the real app.
 - [x] A pasted line break at the end never runs a command, and anything left but one line of printable ASCII asks first and shows all of it, whether bracketed paste is on or off. Proof, unit tests and a check in the real app.
 - [x] The menu, the tab, the paste question and an ended terminal look right in light and dark. Proof, screenshots.
-- [ ] It works on macOS, Windows and Linux. Proof, journey `terminal` in the platforms workflow on `main`.
+- [x] It works on macOS, Windows and Linux. Proof, journey `terminal` in the platforms workflow on `main`.
