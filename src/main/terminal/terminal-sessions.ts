@@ -577,21 +577,22 @@ export function createTerminalSessions({
     await stopListenerOnceIdle();
   };
 
+  const openBeside = (session: Session) =>
+    [...alive()].filter(
+      ({ id, program, agent, workspace }) =>
+        program === session.program &&
+        agent === session.agent &&
+        id !== session.id &&
+        workspace.projectId === session.workspace.projectId &&
+        workspace.workspace === session.workspace.workspace,
+    );
+
   const refuseOpenResume = async (session: Session, cwd: string, name: string) => {
-    const open = () =>
-      [...alive()].filter(
-        ({ id, program, agent, workspace }) =>
-          program === session.program &&
-          agent === session.agent &&
-          id !== session.id &&
-          workspace.projectId === session.workspace.projectId &&
-          workspace.workspace === session.workspace.workspace,
-      );
-    const before = open();
+    const before = openBeside(session);
     if (before.length > 0 && before.every(isEnded)) await settled(before);
     const saved = await last.held();
     freeGone();
-    const left = open();
+    const left = openBeside(session);
     if (left.some((other) => !other.ended)) {
       throw new BridgeFailure(
         "refused",
@@ -707,6 +708,12 @@ export function createTerminalSessions({
     const failure = startFailures[session.program];
     const env = claudeEnvironment(await childEnvironment());
     if (isEnded(session)) return;
+    if (session.resumed && session.program !== "claude" && openBeside(session).length > 0) {
+      throw new BridgeFailure(
+        "refused",
+        "Another session of this agent opened in this workspace. Close it, then resume.",
+      );
+    }
     let pty: Terminal;
     try {
       pty = terminals.start({

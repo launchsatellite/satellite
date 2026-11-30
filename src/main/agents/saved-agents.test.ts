@@ -4,7 +4,13 @@ import { join } from "node:path";
 import type { MessageBoxOptions } from "electron";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BridgeFailure } from "../bridge/registry.ts";
+import { findProgram } from "../platform/saved-program.ts";
 import { createSavedAgents } from "./saved-agents.ts";
+
+vi.mock("../platform/saved-program.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../platform/saved-program.ts")>();
+  return { ...actual, findProgram: vi.fn(actual.findProgram) };
+});
 
 const missing = "custom:6f1c2a7e-3b4d-4c5e-9f60-000000000001";
 const page = { id: 1, emit: () => undefined, onGone: () => undefined };
@@ -111,6 +117,21 @@ describe("createSavedAgents", () => {
     });
     expect(confirm).toHaveBeenCalledTimes(1);
   });
+
+  it.skipIf(process.platform === "win32")(
+    "refuses a program found in a folder whose name holds a newline, so the file still loads",
+    async () => {
+      const folder = await mkdtemp(join(home, "bin\n"));
+      const file = join(folder, "satellite-odd-agent");
+      await writeFile(file, "");
+      await chmod(file, 0o755);
+      vi.mocked(findProgram).mockResolvedValueOnce(file);
+      await expect(save(create(), { start: "satellite-odd-agent" })).rejects.toMatchObject({
+        code: "refused",
+      });
+      expect(confirm).not.toHaveBeenCalled();
+    },
+  );
 
   it("names a long refused word by its end, short enough for the bridge", async () => {
     const message = `${quoted} /${"a".repeat(600)}/bash {message}`;

@@ -45,8 +45,7 @@ export async function findProgram(program: string): Promise<string | undefined> 
   if (!isName(program, process.platform)) {
     return (await isRunnableFile(program)) ? program : undefined;
   }
-  const name = process.platform === "win32" ? program.replace(windowsProgram, "") : program;
-  return findExecutable(name, await userEnvironment());
+  return findExecutable(program, await userEnvironment());
 }
 
 function programName(program: string, platform: NodeJS.Platform): string {

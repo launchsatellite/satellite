@@ -67,7 +67,7 @@ export function AgentMenu({
           <Menu.Popup
             data-testid={`${testId}-items`}
             finalFocus={() => returnsFocus.current}
-            className={menuLook}
+            className={`${menuLook} max-h-(--available-height) overflow-y-auto`}
           >
             {choices.map((choice) => (
               <MenuItem

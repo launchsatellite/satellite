@@ -547,6 +547,22 @@ describe("createTerminalSessions", () => {
       expect(ptys).toHaveLength(3);
     });
 
+    it("refuses a resume when a new session opens there while it gets ready", async () => {
+      const { handlers } = create();
+      const { mine } = owners();
+      const checked = Promise.withResolvers<Awaited<ReturnType<typeof launchableCodex>>>();
+      vi.mocked(launchableCodex).mockClear().mockReturnValueOnce(checked.promise);
+      const resume = { ...codex, resume: true };
+      const resumed = handlers["terminal.start"]({ id: terminalId(1), ...resume }, mine);
+      await vi.waitFor(() => {
+        expect(launchableCodex).toHaveBeenCalledTimes(1);
+      });
+      await handlers["terminal.start"]({ id: terminalId(2), ...codex }, mine);
+      checked.resolve({ state: "ready", version: "0.172.0" });
+      await expect(resumed).rejects.toMatchObject({ code: "refused" });
+      expect(spawnPty).toHaveBeenCalledTimes(1);
+    });
+
     it("holds a lost Codex session, and resumes nothing there until it is gone", async () => {
       const last = fakeLast();
       const { handlers } = create({ last });

@@ -44,6 +44,7 @@ export const statusWords: Record<ShownStatus, string> = {
   idle: "Idle",
   stopped: "Stopped",
 };
+const busy: readonly ShownStatus[] = ["needs-you", "working", "running"];
 const groupOf: Record<ShownStatus, AgentGroup> = {
   "needs-you": "needs-you",
   working: "working",
@@ -71,7 +72,7 @@ function placed(
       order: needing.since,
     };
   }
-  if (nothingBlocks(found) && tab.status !== "needs-you" && tab.status !== "working") {
+  if (nothingBlocks(found) && !busy.includes(tab.status)) {
     return {
       group: "nothing-blocks",
       state: "Nothing blocks the merge",

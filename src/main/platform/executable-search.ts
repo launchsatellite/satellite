@@ -33,7 +33,8 @@ export function executableCandidates(
   const windows = platform === "win32";
   const paths = windows ? win32 : posix;
   const searchPath = (windows ? windowsPathValue(env) : env["PATH"]) ?? "";
-  const fileNames = windows ? [`${name}.exe`, `${name}.com`] : [name];
+  const bare = windows && !/\.(?:exe|com)$/i.test(name);
+  const fileNames = bare ? [`${name}.exe`, `${name}.com`] : [name];
   return searchFolders(searchPath, windows).flatMap((folder) =>
     fileNames.map((fileName) => paths.join(folder, fileName)),
   );

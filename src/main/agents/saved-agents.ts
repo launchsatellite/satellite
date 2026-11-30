@@ -149,6 +149,9 @@ async function checkedCommand(kind: Kind, text: string): Promise<string[]> {
       `${labels[kind]} can't run, since Satellite can't find ${shortWord(program)}. Check it, or use its full path.`,
     );
   }
+  if (controlCharacter.test(file)) {
+    refuse(`${labels[kind]} can't run, since its program's path holds a hidden character.`);
+  }
   const foundProblem = programProblem(file);
   if (foundProblem !== undefined) refuse(`${labels[kind]} can't run. ${foundProblem}`);
   const command = [file, ...args];

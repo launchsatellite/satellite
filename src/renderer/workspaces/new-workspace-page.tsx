@@ -554,6 +554,7 @@ export function NewWorkspacePage({
           rows={4}
           placeholder="Describe the change, or leave it empty to start a blank session"
           aria-invalid={!wordy || unsendable !== null}
+          aria-describedby={problemId}
           onChange={(event) => {
             setRequest(event.target.value);
           }}
