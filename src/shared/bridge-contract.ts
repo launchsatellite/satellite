@@ -198,6 +198,7 @@ const projectView = z.strictObject({
   id: z.uuid(),
   name: z.string().min(1).max(255),
   parent: z.string().max(255),
+  folder: z.string().min(1).max(4096),
   missing: z.enum(["folder", "repository"]).nullable(),
   worktrees: z.string().min(1).max(300).optional(),
   workspaces: z

@@ -275,8 +275,12 @@ async function run(session: AppSession): Promise<void> {
   assert.ok(centre.endsWith(kept), `folder-missing read "${centre}" without "${kept}"`);
   await session.screenshot("projects-missing");
   await session.page.getByTestId("project-beta").hover();
-  await session.page.getByTestId("remove-project-beta").click();
-  await visible(session, "remove-project-dialog", "after Remove beta in the sidebar");
+  await session.page.getByTestId("about-project-beta").click();
+  await visible(session, "repo-page", "after About beta in the sidebar");
+  const told = await session.page.getByTestId("repo-folder").innerText();
+  assert.equal(told, session.folder("beta"), "About this repo told another folder");
+  await session.page.getByTestId("remove-project").click();
+  await visible(session, "remove-project-dialog", "after Remove this repo on the page");
   await session.page.getByTestId("remove-project-confirm").click();
   await toastReads(
     session,

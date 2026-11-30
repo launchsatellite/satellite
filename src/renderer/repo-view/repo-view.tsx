@@ -3,6 +3,7 @@ import type { ProjectView, SessionStatus, WorkspaceRef } from "../../shared/brid
 import { visibleText } from "../../shared/visible-text.ts";
 import type { CommandId } from "../commands/command-registry.ts";
 import { CommandButton, commandShortcut, useCommands } from "../commands/commands-context.tsx";
+import { AboutButton } from "../projects/about-button.tsx";
 import { workspaceLabel } from "../projects/use-projects.ts";
 import { workspaceGroups } from "../projects/workspace-groups.ts";
 import { statusWords } from "../sessions/agent-list.ts";
@@ -240,6 +241,7 @@ export function RepoHeader({
         </span>
       </h1>
       <span className="flex-1" />
+      <AboutButton />
       {railHidden && (
         <CommandButton
           command="rail.toggle"

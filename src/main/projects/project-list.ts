@@ -113,6 +113,7 @@ function unread(project: StoredProject, missing: Missing | null, home: string): 
     id: project.id,
     name: shownProjectName(project.path),
     parent: parentName(project.path),
+    folder: shownFolder(project.path),
     missing,
     ...(own.length === 0 ? {} : { worktrees: `worktrees/${projectSegment(project.path)}` }),
     workspaces: [
@@ -177,6 +178,18 @@ export function shownProjectName(path: string, home = userHomeFolder()): string 
 export function parentName(path: string, home = userHomeFolder()): string {
   const parent = dirname(path);
   return isHomeFolder(parent, home) ? homeFolderWords : projectName(parent);
+}
+
+export function shownFolder(path: string, home = userHomeFolder()): string {
+  const below: string[] = [];
+  let folder = path;
+  while (!isHomeFolder(folder, home)) {
+    const parent = dirname(folder);
+    if (parent === folder) return path;
+    below.unshift(basename(folder));
+    folder = parent;
+  }
+  return join("~", ...below);
 }
 
 export function projectName(path: string): string {
