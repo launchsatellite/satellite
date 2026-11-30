@@ -2089,7 +2089,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
             number={closing.question.tab.number}
             place={closingPlace(
               closing.question.tab.workspace,
-              page?.kind === "agents" || repoShown !== null ? undefined : sessionHere,
+              page === null && repoShown === null ? sessionHere : undefined,
               projects ?? [],
             )}
             facts={closing.question.facts}
