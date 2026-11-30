@@ -55,6 +55,7 @@ export function RepoPage({ project, sessions, onRemove, onBack, frame, edges }: 
       lead="Where this repo is and what Satellite keeps for it."
       testId="repo-page"
       back="Back"
+      returnTo="about-repo"
       onBack={onBack}
       frame={frame}
       edges={edges}

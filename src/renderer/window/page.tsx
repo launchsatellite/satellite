@@ -7,6 +7,7 @@ interface PageProps {
   lead?: string;
   testId: string;
   back: string;
+  returnTo?: string;
   onBack: () => void;
   frame: Frame;
   edges: { left: number; right: number };
@@ -68,6 +69,7 @@ export function Page({
   lead,
   testId,
   back,
+  returnTo = "sidebar-new-workspace",
   onBack,
   frame,
   edges,
@@ -77,7 +79,7 @@ export function Page({
 }: PageProps) {
   const body = useRef<HTMLElement>(null);
   usePageEscape(onBack);
-  useReturnFocus(body, focusFirst, "sidebar-new-workspace");
+  useReturnFocus(body, focusFirst, returnTo);
   return (
     <section
       ref={body}
