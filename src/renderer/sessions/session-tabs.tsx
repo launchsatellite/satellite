@@ -75,11 +75,12 @@ export function SessionTabs({
   const sessionValue = active ?? (tabs.length === 0 ? startValue : null);
   const fileValue = frontPath === undefined ? sessionValue : fileTabValue(frontPath);
   const value = files.diff?.front === true ? diffTabValue : fileValue;
+  const activeAt = tabs.findIndex((tab) => tab.key === active);
   useEffect(() => {
     document
       .querySelector("[data-testid='session-tabs'] [role='tab'][aria-selected='true']")
       ?.parentElement?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [value]);
+  }, [value, activeAt]);
   return (
     <div className="flex h-9 flex-none items-center gap-1 border-b border-line px-2">
       <Tabs

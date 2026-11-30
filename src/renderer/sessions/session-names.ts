@@ -1,4 +1,5 @@
 import { promptText } from "../../shared/prompt-text.ts";
+import { visibleText } from "../../shared/visible-text.ts";
 
 interface NamedSession {
   key: string;
@@ -11,8 +12,19 @@ export const agentName = "Claude Code";
 
 const nameChars = 80;
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-const statusSymbol = /^[\u{b7}\u{2500}-\u{25ff}\u{2700}-\u{27bf}\u{2800}-\u{28ff}]\u{fe0f}?\s+/u;
+const statusSymbol =
+  /^[\u{b7}\u{2500}-\u{25ff}\u{2700}-\u{27bf}\u{2800}-\u{28ff}]\u{fe0f}?(?:\s+|$)/u;
 const windowsPath = /(?:^|[\s"])[a-z]:[\\/]|\\\\/iu;
+
+function shortened(name: string): string | undefined {
+  if (visibleText(name).length <= nameChars) return name;
+  let kept = "";
+  for (const { segment } of graphemes.segment(name)) {
+    if (visibleText(kept + segment).length >= nameChars) break;
+    kept += segment;
+  }
+  return kept === "" ? undefined : `${kept}…`;
+}
 
 export function titleName(raw: string): string | null | undefined {
   const text = promptText(raw).trim();
@@ -20,8 +32,7 @@ export function titleName(raw: string): string | null | undefined {
   const name = text.replace(statusSymbol, "").replace(/\s+/gu, " ").trim();
   if (name === "") return undefined;
   if (name === agentName) return null;
-  const letters = Array.from(graphemes.segment(name), ({ segment }) => segment);
-  return letters.length > nameChars ? `${letters.slice(0, nameChars - 1).join("")}…` : name;
+  return shortened(name);
 }
 
 export function sessionNames(sessions: readonly NamedSession[]): ReadonlyMap<string, string> {

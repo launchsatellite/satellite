@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { visibleText } from "../../shared/visible-text.ts";
 import { sessionNames, titleName } from "./session-names.ts";
 
 const alpha = { projectId: "repo", workspace: "alpha" };
@@ -19,6 +20,8 @@ describe("titleName", () => {
     expect(titleName("✳ Claude Code")).toBeNull();
     expect(titleName("")).toBeUndefined();
     expect(titleName(" \u{200b} ")).toBeUndefined();
+    expect(titleName("✳ ")).toBeUndefined();
+    expect(titleName("⠂")).toBeUndefined();
   });
 
   it.each([
@@ -32,7 +35,13 @@ describe("titleName", () => {
 
   it("removes hidden characters and line breaks, and cuts a long title between letters", () => {
     expect(titleName("✳ Fix\u{202e} the\n\u{1b}login\u{200b}")).toBe("Fix the login");
-    expect(titleName("🚀".repeat(5000))).toBe(`${"🚀".repeat(79)}…`);
+    expect(titleName("🚀".repeat(5000))).toBe(`${"🚀".repeat(39)}…`);
+  });
+
+  it("bounds the text as it is drawn, so revealed characters can't fill a dialog", () => {
+    expect(visibleText(titleName("\u{3164}".repeat(5000)) ?? "").length).toBeLessThanOrEqual(80);
+    expect(visibleText(titleName(`Fix a${"\u{34f}".repeat(5000)}`) ?? "")).toBe("Fix …");
+    expect(titleName(`a${"\u{301}".repeat(5000)}`)).toBeUndefined();
   });
 });
 

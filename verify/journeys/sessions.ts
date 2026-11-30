@@ -289,10 +289,9 @@ async function moveLeft(session: AppSession): Promise<void> {
       .locator('[data-testid="session-tabs"] [role="tab"]')
       .evaluateAll((found) => found.map((tab) => tab.getAttribute("data-testid")));
   assert.deepEqual(await tabIds(), ["session-tab-1", "session-tab-2"], "the tabs' first order");
-  const changes = async () =>
-    (await session.standInEvents()).filter(({ type }) => type === "start" || type === "resize")
-      .length;
-  const before = await changes();
+  const panels = await page.evaluateHandle(() => [
+    ...document.querySelectorAll('[id^="session-panel-"]'),
+  ]);
   await page.keyboard.press(`${commandModifier}+K`);
   await visible(session, "palette", "before moving the second tab");
   await page.getByTestId("palette-input").fill("Move this session left");
@@ -300,7 +299,13 @@ async function moveLeft(session: AppSession): Promise<void> {
   await page.keyboard.press("Enter");
   await reads(session, "session-moved", "Login button bug 2 moved, 1 of 2");
   assert.deepEqual(await tabIds(), ["session-tab-2", "session-tab-1"], "the tabs' moved order");
-  assert.equal(await changes(), before, "moving a tab started or resized a session");
+  assert.ok(
+    await page.evaluate((before) => {
+      const now = [...document.querySelectorAll('[id^="session-panel-"]')];
+      return now.length === before.length && now.every((panel, at) => panel === before[at]);
+    }, panels),
+    "moving a tab moved or replaced a terminal",
+  );
   await terminalFocused(session);
 }
 

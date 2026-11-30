@@ -580,6 +580,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   const finishedHere = tabsHere
     .filter(turnEnded)
     .map((tab) => tab.key)
+    .sort()
     .join(" ");
   const listedBranches = useMemo(
     () =>
@@ -925,10 +926,12 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   const liveTerminals = allSessions
     .filter((tab) => tab.status !== "stopped")
     .map((tab) => tab.terminalId)
+    .sort()
     .join(" ");
   const finishedTabs = allSessions
     .filter(turnEnded)
     .map((tab) => tab.key)
+    .sort()
     .join(" ");
   const processes = useProcesses({ live: liveTerminals, finished: finishedTabs, notify });
   useEffect(() => {
