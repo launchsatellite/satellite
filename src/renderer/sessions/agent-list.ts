@@ -1,20 +1,15 @@
-import type {
-  ProjectView,
-  PullRequestFound,
-  SessionStatus,
-  WorkspaceRef,
-} from "../../shared/bridge-contract.ts";
+import type { ProjectView, PullRequestFound, WorkspaceRef } from "../../shared/bridge-contract.ts";
 import { repeatedNames, shownParent } from "../../shared/project-names.ts";
 import type { PullRequestNeeding } from "../inbox/inbox.ts";
 import { workspaceLabel } from "../projects/use-projects.ts";
 import { nothingBlocks } from "../pull-request/ready-rows.ts";
 import type { PixelState } from "../ui/status-pixel.tsx";
-import { pixelOf } from "./session-pixel.ts";
+import { pixelOf, type ShownStatus } from "./session-pixel.ts";
 import { stopState } from "./stop-reasons.ts";
-import { agentNames } from "../../shared/agent-names.ts";
 import type { SessionTab } from "./use-sessions.ts";
 
-export type AgentGroup = "needs-you" | "nothing-blocks" | "working" | "done" | "resting";
+export type AgentGroup =
+  "needs-you" | "nothing-blocks" | "working" | "running" | "done" | "resting";
 export interface AgentItem {
   key: string;
   tab: string;
@@ -37,28 +32,29 @@ export const agentGroups: readonly { group: AgentGroup; title: string; pixel: Pi
   { group: "needs-you", title: "Needs you", pixel: "needs-you" },
   { group: "nothing-blocks", title: "Nothing blocks", pixel: "ready" },
   { group: "working", title: "Working", pixel: "working" },
+  { group: "running", title: "Running", pixel: "running" },
   { group: "done", title: "Done", pixel: "done" },
   { group: "resting", title: "Idle or stopped", pixel: "idle" },
 ];
-export const statusWords: Record<SessionStatus, string> = {
+export const statusWords: Record<ShownStatus, string> = {
   "needs-you": "Needs you",
   working: "Working",
+  running: "Running",
   done: "Done",
   idle: "Idle",
   stopped: "Stopped",
 };
-const groupOf: Record<SessionStatus, AgentGroup> = {
+const groupOf: Record<ShownStatus, AgentGroup> = {
   "needs-you": "needs-you",
   working: "working",
+  running: "running",
   done: "done",
   idle: "resting",
   stopped: "resting",
 };
 
-function stateWords({ program, status }: SessionTab): string {
-  return status === "needs-you" && program !== "shell"
-    ? `${agentNames[program]} needs you`
-    : statusWords[status];
+function stateWords({ agentName, status }: SessionTab): string {
+  return status === "needs-you" ? `${agentName} needs you` : statusWords[status];
 }
 
 function placed(

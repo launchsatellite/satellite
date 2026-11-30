@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState, type ReactNode } from "react";
-import type { ProjectView, SessionStatus, WorkspaceRef } from "../../shared/bridge-contract.ts";
+import type { ProjectView, WorkspaceRef } from "../../shared/bridge-contract.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import type { CommandId } from "../commands/command-registry.ts";
 import { CommandButton, commandShortcut, useCommands } from "../commands/commands-context.tsx";
@@ -7,7 +7,7 @@ import { AboutButton } from "../projects/about-button.tsx";
 import { workspaceLabel } from "../projects/use-projects.ts";
 import { workspaceGroups } from "../projects/workspace-groups.ts";
 import { statusWords } from "../sessions/agent-list.ts";
-import { pixelOf } from "../sessions/session-pixel.ts";
+import { pixelOf, type ShownStatus } from "../sessions/session-pixel.ts";
 import type { SessionTab, Sessions } from "../sessions/use-sessions.ts";
 import { codeType } from "../ui/code-type.ts";
 import { KeyHint } from "../ui/key-hint.tsx";
@@ -122,7 +122,7 @@ export function useSettledSize(element: HTMLElement | null): Size | undefined {
   return size;
 }
 
-function StateWord({ status }: { status: SessionStatus }) {
+function StateWord({ status }: { status: ShownStatus }) {
   return (
     <span
       className={`flex-none text-[11.5px] ${status === "needs-you" ? "font-semibold text-sigfg" : "text-dim"}`}

@@ -31,7 +31,7 @@ export function MenuItem({
       <span className="flex size-4 flex-none items-center justify-center">
         {icon !== undefined && <Icon name={icon} />}
       </span>
-      {label}
+      <span className="min-w-0 truncate">{label}</span>
       {note !== undefined && <span className="sr-only">, {note}</span>}
     </Menu.Item>
   );

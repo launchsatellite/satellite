@@ -1,6 +1,7 @@
-import type { PullRequestNeed, SessionStatus } from "../../shared/bridge-contract.ts";
+import type { PullRequestNeed } from "../../shared/bridge-contract.ts";
 import { nothingBlocks } from "../pull-request/ready-rows.ts";
 import { foundOf, type PullRequestEntry } from "../pull-request/use-pull-requests.ts";
+import type { ShownStatus } from "../sessions/session-pixel.ts";
 
 export type NextStepKind = "archive" | "failed" | "blocked" | "review" | "merge";
 
@@ -14,7 +15,7 @@ interface PullRequestFacts {
 }
 
 export interface NextStepFacts extends PullRequestFacts {
-  sessions: readonly { status: SessionStatus; hooksOff: boolean }[];
+  sessions: readonly { status: ShownStatus; hooksOff: boolean }[];
   agreed: boolean;
   nestedAlone: boolean;
   archivable: boolean;
@@ -52,7 +53,10 @@ export function nextStep(facts: NextStepFacts): NextStepKind | null {
   const { current, nestedAlone, needs, unopened } = facts;
   const busy = facts.sessions.some(
     ({ status, hooksOff }) =>
-      (hooksOff && status !== "stopped") || status === "working" || status === "needs-you",
+      (hooksOff && status !== "stopped") ||
+      status === "running" ||
+      status === "working" ||
+      status === "needs-you",
   );
   if (busy || !facts.answered || !facts.agreed) return null;
   if (facts.merged) {

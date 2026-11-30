@@ -14,11 +14,12 @@ const fontFamilies = [
   "Geist Pixel",
 ];
 
-const [, loaded, frame] = await Promise.all([
+const [, loaded, agents, frame] = await Promise.all([
   Promise.allSettled(
     fontFamilies.map((family) => document.fonts.load(`13px "${family}"`, " \u2588")),
   ),
   invoke("interface.load", {}),
+  invoke("agents.list", {}),
   invoke("window.frame", {}),
 ]);
 
@@ -34,7 +35,11 @@ createRoot(rootElement).render(
       <AppWindow
         initial={initial}
         frame={frame.ok ? frame.value : null}
-        notice={loaded.ok ? loaded.value.notice : loaded.error.message}
+        agents={agents.ok ? agents.value.agents : []}
+        notices={[
+          loaded.ok ? loaded.value.notice : loaded.error.message,
+          agents.ok ? agents.value.notice : agents.error.message,
+        ].filter((notice) => notice !== null)}
       />
     </TooltipProvider>
   </StrictMode>,

@@ -1,16 +1,16 @@
 import { Menu } from "@base-ui/react/menu";
 import { useRef } from "react";
-import type { AgentId } from "../../shared/bridge-contract.ts";
+import type { AgentKey } from "../../shared/bridge-contract.ts";
+import { useAgentChoices } from "../agents/agents-context.tsx";
 import { Icon, type IconName } from "../ui/icon.tsx";
 import { MenuItem, menuLine, menuLook } from "../ui/menu.tsx";
-import { agentChoices } from "./session-names.ts";
 
 interface AgentMenuProps {
   label: string;
   testId: string;
-  agent: AgentId;
-  onAgent: (agent: AgentId) => void;
-  last?: { icon?: IconName; label: string; testId: string; run: () => void };
+  agent: AgentKey;
+  onAgent: (agent: AgentKey) => void;
+  last?: readonly { icon?: IconName; label: string; testId: string; run: () => void }[];
   disabled?: boolean;
   size?: "default" | "small";
 }
@@ -22,10 +22,11 @@ export function AgentMenu({
   testId,
   agent,
   onAgent,
-  last,
+  last = [],
   disabled = false,
   size = "default",
 }: AgentMenuProps) {
+  const choices = useAgentChoices();
   const chosen = useRef<() => void>(undefined);
   const returnsFocus = useRef(true);
   const choose = (run: () => void) => {
@@ -68,13 +69,13 @@ export function AgentMenu({
             finalFocus={() => returnsFocus.current}
             className={menuLook}
           >
-            {agentChoices.map((choice) => (
+            {choices.map((choice) => (
               <MenuItem
                 key={choice.agent}
                 icon={choice.agent === agent ? "check" : undefined}
                 label={choice.label}
                 note={choice.agent === agent ? "selected" : undefined}
-                testId={`new-${choice.agent}`}
+                testId={`new-${choice.testKey}`}
                 onClick={() => {
                   choose(() => {
                     onAgent(choice.agent);
@@ -82,19 +83,18 @@ export function AgentMenu({
                 }}
               />
             ))}
-            {last !== undefined && (
-              <>
-                {menuLine}
-                <MenuItem
-                  icon={last.icon}
-                  label={last.label}
-                  testId={last.testId}
-                  onClick={() => {
-                    choose(last.run);
-                  }}
-                />
-              </>
-            )}
+            {last.length > 0 && menuLine}
+            {last.map((item) => (
+              <MenuItem
+                key={item.testId}
+                icon={item.icon}
+                label={item.label}
+                testId={item.testId}
+                onClick={() => {
+                  choose(item.run);
+                }}
+              />
+            ))}
           </Menu.Popup>
         </Menu.Positioner>
       </Menu.Portal>
