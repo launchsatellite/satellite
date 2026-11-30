@@ -178,6 +178,7 @@ export function NewWorkspacePage({
   const requestId = useId();
   const nameId = useId();
   const problemId = useId();
+  const requestProblemId = useId();
   const failure = useRef<HTMLDivElement>(null);
   const submitting = useRef(false);
   const stopping = useRef(false);
@@ -333,6 +334,11 @@ export function NewWorkspacePage({
   const locked = phase.kind !== "form";
   const shownProblem =
     refusal ?? (phase.kind === "reading" || phase.kind === "unavailable" ? null : problem);
+  const shownRequestProblem = wordy
+    ? unsendable
+    : `Write a few words for ${agentName}, or leave the box empty to start a blank session.`;
+  const blocked = shownProblem ?? full;
+  const nameNoted = blocked !== null || shownRequestProblem === null;
   const prepared = phase.kind === "reading" || phase.kind === "unavailable" ? null : phase.prepared;
   const startView = prepared?.start;
   const action =
@@ -428,7 +434,7 @@ export function NewWorkspacePage({
           autoCapitalize="off"
           disabled={locked}
           aria-invalid={shownProblem !== null}
-          aria-describedby={problemId}
+          aria-describedby={nameNoted ? problemId : undefined}
           onChange={(event) => {
             setName(event.target.value);
             setRefusal(null);
@@ -446,22 +452,29 @@ export function NewWorkspacePage({
 
   const below = (
     <>
-      <p
-        key={refusal ?? "typed"}
-        id={problemId}
-        data-testid="workspace-name-problem"
-        role={refusal === null ? undefined : "alert"}
-        className={`text-center text-[12px] ${shownProblem === null && wordy && unsendable === null && full === null ? "text-dim" : "text-danger"}`}
-      >
-        {visibleText(
-          shownProblem ??
-            full ??
-            unsendable ??
-            (wordy
-              ? `The branch takes the name too. ${agentName} starts in it${trimmed === "" ? "" : " with your words as its first message"}.`
-              : `Write a few words for ${agentName}, or leave the box empty to start a blank session.`),
-        )}
-      </p>
+      {shownRequestProblem !== null && (
+        <p
+          id={requestProblemId}
+          data-testid="workspace-request-problem"
+          className="text-center text-[12px] text-danger"
+        >
+          {visibleText(shownRequestProblem)}
+        </p>
+      )}
+      {nameNoted && (
+        <p
+          key={refusal ?? "typed"}
+          id={problemId}
+          data-testid="workspace-name-problem"
+          role={refusal === null ? undefined : "alert"}
+          className={`text-center text-[12px] ${blocked === null ? "text-dim" : "text-danger"}`}
+        >
+          {visibleText(
+            blocked ??
+              `The branch takes the name too. ${agentName} starts in it${trimmed === "" ? "" : " with your words as its first message"}.`,
+          )}
+        </p>
+      )}
       {agent === "codex" && (
         <p data-testid="codex-note" className="text-center text-[12px] text-dim">
           {codexNote}
@@ -553,8 +566,8 @@ export function NewWorkspacePage({
           disabled={phase.kind === "running"}
           rows={4}
           placeholder="Describe the change, or leave it empty to start a blank session"
-          aria-invalid={!wordy || unsendable !== null}
-          aria-describedby={problemId}
+          aria-invalid={shownRequestProblem !== null}
+          aria-describedby={shownRequestProblem === null ? undefined : requestProblemId}
           onChange={(event) => {
             setRequest(event.target.value);
           }}

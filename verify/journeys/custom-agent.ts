@@ -101,7 +101,7 @@ export const customAgentJourney: Journey = {
     );
     await page.getByTestId("workspace-name").press("Enter");
     assert.match(
-      await page.getByTestId("workspace-name-problem").innerText(),
+      await page.getByTestId("workspace-request-problem").innerText(),
       /^Start the request with a letter or a number/u,
     );
     assert.ok(await page.getByTestId("create-workspace").isDisabled());
