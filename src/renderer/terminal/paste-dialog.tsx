@@ -13,7 +13,7 @@ export function PasteDialog({ text, onClose, onConfirm }: PasteDialogProps) {
   return (
     <Dialog
       title="Paste this into the terminal?"
-      description="Its line breaks or tabs can run commands before you press Enter. This is all of it, with each tab as [U+0009]."
+      description="Some of its characters can act as keys and run commands before you press Enter. This is all of it, with each tab as [U+0009]."
       testId="paste-dialog"
       returnFocusTo={["terminal"]}
       onClose={onClose}

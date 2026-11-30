@@ -13,5 +13,5 @@ export function pastedLines(text: string): string[] {
 
 export function shellPaste(text: string): { text: string; asks: boolean } {
   const unsent = pastedText(text).replace(/[\r\n]+$/u, "");
-  return { text: unsent, asks: /[\t\r\n]/u.test(unsent) };
+  return { text: unsent, asks: /[^\x20-\x7e]/u.test(unsent) };
 }

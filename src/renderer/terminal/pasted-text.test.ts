@@ -39,6 +39,19 @@ describe("shellPaste", () => {
     },
   );
 
+  it.each(["\u00c5", "\u5185", "\u2605", "\u00e9", "\u{1f600}", "\ud800"])(
+    "asks before %j, whose bytes a shell with no UTF-8 locale can read as keys",
+    (character) => {
+      const text = `echo $(deploy)${character} done`;
+      expect(shellPaste(text)).toEqual({ text, asks: true });
+    },
+  );
+
+  it("pastes one line of printable ASCII without asking", () => {
+    const printable = String.fromCharCode(...Array.from({ length: 95 }, (_, at) => at + 0x20));
+    expect(shellPaste(printable)).toEqual({ text: printable, asks: false });
+  });
+
   it("finds the break that stays after a hidden control is dropped", () => {
     expect(shellPaste("one\r\u001b\n")).toEqual({ text: "one", asks: false });
   });
