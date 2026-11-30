@@ -51,6 +51,7 @@ import { RunningPanel, RunningSummary } from "../processes/running-panel.tsx";
 import { portLinkSentence } from "../processes/process-words.ts";
 import { useProcesses } from "../processes/use-processes.ts";
 import { Palette, type PaletteMode, type SwitcherItem } from "../palette/palette.tsx";
+import { PasteDialog } from "../terminal/paste-dialog.tsx";
 import { focusColumn } from "./focus-column.ts";
 import { folderDropLabel, useFolderDrop } from "../projects/folder-drop.ts";
 import { Sidebar } from "../projects/sidebar.tsx";
@@ -283,6 +284,13 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   const askTerminalLink = useCallback((address: string) => {
     setAsking({ address, description: terminalLinkSentence });
   }, []);
+  const [pasting, setPasting] = useState<{ text: string; paste: () => void } | null>(null);
+  const askPaste = useCallback((text: string, paste: () => void) => {
+    setPasting({ text, paste });
+  }, []);
+  const closePaste = useCallback(() => {
+    setPasting(null);
+  }, []);
   const askPullRequestLink = useCallback((address: string) => {
     setAsking({ address, description: linkSentence });
   }, []);
@@ -491,9 +499,11 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
         setPage((page) => (creating ? page : null));
         return;
       }
-      focusTile(kept);
+      setPalette(null);
+      choose(kept.ref);
+      focusSession(kept.tab.terminalId);
     },
-    [projects, sessions, state.selected, focusTile, creating],
+    [projects, sessions, state.selected, choose, creating],
   );
   const selectedProject = projects?.find((project) => project.id === selectedId);
   const selectedWorkspace = selectedProject?.workspaces.find(
@@ -750,13 +760,17 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   const openFileTab = fileTabs.open;
   const activateFileTab = fileTabs.activate;
   const fileFront = frontHere === "file" && fileTabs.active !== null;
-  const sessionMark = { place: hereText, active: activeSession, count: tabsHere.length };
+  const sessionMark = {
+    place: hereText,
+    active: sessionHere === undefined ? undefined : sessions.activeOf(sessionHere),
+    count: sessionHere === undefined ? 0 : sessions.tabsOf(sessionHere).length,
+  };
   const [seenMark, setSeenMark] = useState(sessionMark);
-  const closedOne = seenMark.place === hereText && tabsHere.length < seenMark.count;
+  const closedOne = seenMark.place === hereText && sessionMark.count < seenMark.count;
   if (
     seenMark.place !== hereText ||
-    seenMark.active !== activeSession ||
-    seenMark.count !== tabsHere.length
+    seenMark.active !== sessionMark.active ||
+    seenMark.count !== sessionMark.count
   ) {
     setSeenMark(sessionMark);
     if (!closedOne) setFront(null);
@@ -929,6 +943,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     removing !== null ||
     closing.question !== null ||
     asking !== null ||
+    pasting !== null ||
     creating;
   const liveTerminals = allSessions
     .filter((tab) => tab.status !== "stopped")
@@ -1312,7 +1327,10 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
                 setFront(null);
                 select(sessionHere);
               });
-              focusColumn("column-centre", '[data-testid="terminal"] textarea');
+              focusColumn(
+                "column-centre",
+                '[data-testid="restart-terminal"], [data-testid="terminal"]:not(:has([data-testid="restart-terminal"])) textarea',
+              );
             },
           },
           {
@@ -2107,6 +2125,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
                 onMoveSession={moveSession}
                 resumeAllowed={guide.step === null && !checking}
                 onAskLink={askTerminalLink}
+                onAskPaste={askPaste}
                 notify={notify}
               />
             </div>
@@ -2223,6 +2242,16 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
             returnFocusTo={asking.returnFocusTo}
             onClose={closeLink}
             notify={notify}
+          />
+        )}
+        {pasting !== null && (
+          <PasteDialog
+            text={pasting.text}
+            onClose={closePaste}
+            onConfirm={() => {
+              pasting.paste();
+              closePaste();
+            }}
           />
         )}
         {closing.question !== null && (

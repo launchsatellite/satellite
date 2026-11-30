@@ -12,13 +12,13 @@ Some things are quicker to type than to ask for, such as a look at a log, a one-
 - The plus starts Claude Code, as New session does. The arrow beside it opens a menu with Claude Code, ticked as what the plus starts, then a line and Terminal. Open the terminal in the command menu and Open a terminal in a workspace with no session do the same. With a terminal already open, all of them show it.
 - On macOS and Linux it is the first of `$SHELL`, the account's shell and `/bin/sh` that is an absolute path to a runnable file and not `false` or `nologin`, as a login shell on macOS. On Windows it is PowerShell 7 in its usual folder under Program Files, else the Windows PowerShell that ships with the system. Neither `PATH` nor the repo is searched.
 - It keeps running while something else is shown, and moves among the session tabs like any of them. Its tab shows a terminal icon and is always called Terminal, whatever title the shell sets. It is not restored after a restart, and it is one of the 16 terminals that run at once.
-- Opening one never counts as starting or resuming Claude Code. While a workspace has a terminal and no session, a Claude Code tab stays beside it with the offer to resume or start one.
-- It is not an agent. Agents, Needs you, notifications, the status pixels, the repo view, the guide and the main bar's next step leave it out. Send to Claude Code never types into it, and nothing else in Satellite does on its own.
+- Opening one never counts as starting or resuming Claude Code. While a workspace has a terminal and no session, a Claude Code tab stays beside it with the offer to resume or start one. Once a terminal has been opened there, nothing resumes by itself in that workspace until the window loads again, so neither that tab nor closing the terminal starts Claude Code unasked.
+- It is not an agent. Agents, Needs you, notifications, the status pixels, the repo view, the guide and the main bar's next step leave it out. Send to Claude Code never types into it and asks for a session to be selected when there is one, and nothing else in Satellite types into it on its own.
 - Running processes lists what it runs under the name Terminal, commands started straight from its prompt included, once they are 10 seconds old.
 - Closing it and quitting ask by the rule sessions use, when Running processes lists something it runs, while it is still starting, or when that can't be known. The questions don't say Claude Code started what it didn't. Archiving its workspace or removing its repo stops it, and both count it before they ask.
-- When the shell ends, the tab says so and offers a new one. An exit code is never a crash, since a shell ends with its last command's code. A signal Satellite didn't send, a shell that never started and a crash of the terminal process read as stopped unexpectedly.
+- When the shell ends, the tab says so and offers a new one. An exit code is never a crash, since a shell ends with its last command's code. A signal Satellite didn't send, a start the system reports as failed and a crash of the terminal process read as stopped unexpectedly.
 - After such a crash, a shell that may still run counts for the limit and in the quit question, and blocks archive, until its end is confirmed or Satellite closes.
-- Keys go to the shell as any terminal sends them, Shift+Enter included. Text pastes, and images and dropped files don't. Links ask before they open, as in a session.
+- Keys go to the shell as any terminal sends them, Shift+Enter included. Images and dropped files don't paste. Text pastes as it is while the terminal has bracketed paste on. While it is off, line breaks at the end are left out, so nothing runs before Enter, and text with several lines asks first. The question shows all of it with hidden and look-alike characters marked, and starts on Cancel. Above 20,000 characters such a paste is refused with a sentence. Links ask before they open, as in a session.
 
 ## Decisions
 
@@ -31,6 +31,7 @@ Some things are quicker to type than to ask for, such as a look at a log, a one-
 | Accepting that a hostile script in the page could type into a shell | Asking before each start | It can already start Claude Code and use its `!` shell. A shell makes that simpler, with no sign-in or folder trust question first, but reaches nothing more than the user can. A question at each start would be clicked away. The sandbox, the content security policy, no remote content and terminal output drawn as text are the protection. |
 | Fixed PowerShell folders | Finding it on `PATH` | A `pwsh.exe` planted on `PATH` never starts. A PowerShell 7 installed elsewhere gives way to the one that ships with Windows. |
 | No dropped files | Typing their paths as in a session | Those are quoted for Claude Code. A shell still runs `$(...)` inside double quotes, and quoting differs between shells, so a file's name could become a command. |
+| Asking before several lines paste while bracketed paste is off | Pasting them, a preview cut short | Each line break then acts as Enter, so a page that changes what is copied could run a command. A cut preview could hide the line that matters. |
 | Counting what the shell starts itself | The rule for Claude Code, which lists only what runs below a shell it started | Here the first process is the shell, so a dev server typed at its prompt would be missed and closed without a question. |
 | No saved hold after a crash | Holding it like a conversation | There is no conversation to protect. After a restart of Satellite, a surviving shell no longer blocks archive, which still checks the folder for work that would be lost. |
 
@@ -42,12 +43,13 @@ Some things are quicker to type than to ask for, such as a look at a log, a one-
 
 ## Acceptance
 
-- [ ] The arrow's menu opens a terminal in the selected workspace's folder, a command typed there prints that folder, and choosing Terminal again shows the same shell. Proof, journey `terminal`.
-- [ ] A command started straight from its prompt shows in Running processes under Terminal, and closing the terminal asks first. Proof, journey `terminal` and unit tests of the listing rule.
-- [ ] With only a terminal open, the Claude Code tab still offers to start a session. Proof, journey `terminal`.
-- [ ] A shell that ends with an error code reads as ended, its tab offers a new one, and its output never sets a status. Proof, unit tests of the terminal sessions and journey `terminal`.
-- [ ] A start that asks for a shell with a resume, a first message, a program, a folder or an argument is refused and runs nothing. Proof, unit tests of the bridge.
-- [ ] The shell is picked from the fixed places above on each system. Proof, unit tests.
-- [ ] A terminal is in none of Agents, Needs you, the repo view and the status pixels. Proof, a check in the real app.
-- [ ] The menu, the tab and an ended terminal look right in light and dark. Proof, screenshots.
-- [ ] It works on macOS, Windows and Linux. Proof, journey `terminal` in the platforms workflow.
+- [x] The arrow's menu opens a terminal in the selected workspace's folder, a command typed there prints that folder, and choosing Terminal again shows the same shell. Proof, journey `terminal`.
+- [x] A command started straight from its prompt shows in Running processes under Terminal, and closing the terminal asks first. Proof, journey `terminal` and unit tests of the listing rule.
+- [x] With only a terminal open, the Claude Code tab still offers to start a session. Proof, journey `terminal`.
+- [x] A shell that ends with an error code reads as ended, its tab offers a new one, and its output never sets a status. Proof, unit tests of the terminal sessions and journey `terminal`.
+- [x] A start that asks for a shell with a resume, a first message, a program, a folder or an argument is refused and runs nothing. Proof, unit tests of the bridge.
+- [x] The shell is picked from the fixed places above on each system. Proof, unit tests.
+- [x] A terminal is in none of Agents, Needs you, the repo view and the status pixels. Proof, a check in the real app.
+- [x] With bracketed paste off, a line break at the end never runs a command and several lines ask first, showing all of them. With it on, text pastes whole. Proof, unit tests and a check in the real app.
+- [x] The menu, the tab, the paste question and an ended terminal look right in light and dark. Proof, screenshots.
+- [ ] It works on macOS, Windows and Linux. Proof, journey `terminal` in the platforms workflow on `main`.

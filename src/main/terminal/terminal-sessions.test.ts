@@ -1418,10 +1418,13 @@ describe("createTerminalSessions", () => {
       expect(last.release).toHaveBeenCalledWith(saved.launch);
     });
 
-    it("tries to end the survivor twice, 1 and 10 seconds after the loss", async () => {
+    it.each([
+      ["Claude Code", size],
+      ["a shell", shell],
+    ])("tries to end a surviving %s twice, 1 and 10 seconds after the loss", async (_, start) => {
       const { handlers } = create();
       const { mine } = owners();
-      await handlers["terminal.start"]({ id: terminalId(1), ...size }, mine);
+      await handlers["terminal.start"]({ id: terminalId(1), ...start }, mine);
       vi.useFakeTimers({
         toFake: ["setTimeout", "clearTimeout", "hrtime", "Date"],
         fakeNodeBuiltins: true,

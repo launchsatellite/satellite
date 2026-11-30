@@ -22,7 +22,7 @@ import { droppedPaths } from "./dropped-paths.ts";
 import { gpuRenderer } from "./gpu-renderer.ts";
 import { createHeldKeyGate } from "./held-keys.ts";
 import { linkFollow } from "./link-follow.ts";
-import { pastedText } from "./pasted-text.ts";
+import { checkedPasteChars, pastedText, shellPaste } from "./pasted-text.ts";
 import { imagePasteSequence, isShiftEnter, newlineSequence, opensLink } from "./terminal-keys.ts";
 import { terminalTheme } from "./terminal-theme.ts";
 
@@ -40,6 +40,7 @@ interface TerminalViewProps {
   onTitle: (title: string | null) => void;
   onMissing: (sentence: string) => void;
   onAskLink: (address: string) => void;
+  onAskPaste: (text: string, paste: () => void) => void;
   onPromptTarget: (id: string, target: PromptTarget) => () => void;
   notify: Notify;
 }
@@ -65,6 +66,9 @@ const shellEndings: Record<SessionEnding, string> = {
   unexpected: "The terminal stopped unexpectedly. The workspace and its changes are safe.",
 };
 
+const longPaste =
+  "That is too much text to check before this terminal could run it. Save it to a file and run that instead.";
+
 function holdsOnlyFiles(data: DataTransfer | null): boolean {
   if (data === null || data.types.includes("text/plain")) return false;
   return [...data.items].some((item) => item.kind === "file");
@@ -84,6 +88,7 @@ export function TerminalView({
   onTitle,
   onMissing,
   onAskLink,
+  onAskPaste,
   onPromptTarget,
   notify,
 }: TerminalViewProps) {
@@ -95,7 +100,7 @@ export function TerminalView({
   const wake = useRef<() => void>(undefined);
   const prompt = useRef<PromptTarget>(undefined);
   const noticedNow = useRef(false);
-  const outward = useRef({ onAskLink, notify, onMissing, onStarted, onTitle });
+  const outward = useRef({ onAskLink, onAskPaste, notify, onMissing, onStarted, onTitle });
   const [notice, setNotice] = useState<string>();
   const noticed = notice !== undefined;
   const shell = program === "shell";
@@ -210,6 +215,24 @@ export function TerminalView({
     const paste = (text: string) => {
       terminal.paste(pastedText(text));
     };
+    const pasteIntoShell = (raw: string) => {
+      const open = () => current && terminal.options.disableStdin !== true;
+      if (!open()) return;
+      const { text, asks } = shellPaste(raw, terminal.modes.bracketedPasteMode);
+      if (text === "") return;
+      if (!asks) {
+        terminal.paste(text);
+        return;
+      }
+      const { onAskPaste: ask, notify: tell } = outward.current;
+      if (text.length > checkedPasteChars) {
+        tell(longPaste, "error");
+        return;
+      }
+      ask(text, () => {
+        if (open()) terminal.paste(text);
+      });
+    };
     const pasteClipboard = (event: ClipboardEvent) => {
       const data = event.clipboardData;
       if (data === null) return;
@@ -217,7 +240,8 @@ export function TerminalView({
       event.stopPropagation();
       if (holdsOnlyFiles(data)) {
         if (program === "claude") send(imagePasteSequence());
-      } else paste(data.getData("text/plain"));
+      } else if (program === "shell") pasteIntoShell(data.getData("text/plain"));
+      else paste(data.getData("text/plain"));
     };
     element.addEventListener("paste", pasteClipboard, true);
     const held = createHeldKeyGate();
@@ -341,8 +365,8 @@ export function TerminalView({
   }, [terminalId, shell, projectId, key, resume, noticed, onPromptTarget]);
 
   useEffect(() => {
-    outward.current = { onAskLink, notify, onMissing, onStarted, onTitle };
-  }, [onAskLink, notify, onMissing, onStarted, onTitle]);
+    outward.current = { onAskLink, onAskPaste, notify, onMissing, onStarted, onTitle };
+  }, [onAskLink, onAskPaste, notify, onMissing, onStarted, onTitle]);
 
   useLayoutEffect(() => {
     if (shown) return;

@@ -41,23 +41,23 @@ describe("quitQuestion", () => {
     expect(
       quitQuestion({ sessions: 4, midTask: 2, unseen: 1, lost: 0, processes: 1 }).message,
     ).toBe(
-      "Quitting stops 2 Claude Code sessions mid-task, 1 session whose status Satellite can't see and 1 running process.",
+      "Quitting stops 2 Claude Code sessions mid-task, 1 session or terminal whose status Satellite can't see and 1 running process.",
     );
   });
 
   it("asks about a lost session and never says quitting stops it", () => {
     expect(asksToQuit({ ...quiet, lost: 1 })).toBe(true);
     expect(quitQuestion({ ...quiet, lost: 1 }).message).toBe(
-      "Quitting doesn't stop 1 lost session, which may still be running.",
+      "Quitting doesn't stop 1 lost session or terminal, which may still be running.",
     );
     expect(quitQuestion({ ...quiet, unseen: 1, lost: 2 }).message).toBe(
-      "Quitting stops 1 session whose status Satellite can't see. Quitting doesn't stop 2 lost sessions, which may still be running.",
+      "Quitting stops 1 session or terminal whose status Satellite can't see. Quitting doesn't stop 2 lost sessions or terminals, which may still be running.",
     );
   });
 
   it("says when it could not check for running processes", () => {
     expect(quitQuestion({ ...quiet, unseen: 2, processes: null }).message).toBe(
-      "Quitting stops 2 sessions whose status Satellite can't see and anything still running, which Satellite couldn't check in time.",
+      "Quitting stops 2 sessions or terminals whose status Satellite can't see and anything still running, which Satellite couldn't check in time.",
     );
   });
 });

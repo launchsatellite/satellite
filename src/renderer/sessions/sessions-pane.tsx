@@ -66,10 +66,12 @@ interface SessionsPaneProps {
   onMoveSession: (key: string, before: string | null) => void;
   resumeAllowed: boolean;
   onAskLink: (address: string) => void;
+  onAskPaste: (text: string, paste: () => void) => void;
   notify: Notify;
 }
 
 const noSession = "Start a Claude Code session in this workspace first.";
+const notSelected = "Select a Claude Code session first, then send this again.";
 const answerFirst = "Answer Claude Code first, then send this again.";
 const notReady =
   "Satellite sends here only after Claude Code reports your first request. Type this one yourself.";
@@ -314,6 +316,7 @@ export function SessionsPane({
   onMoveSession,
   resumeAllowed,
   onAskLink,
+  onAskPaste,
   notify,
 }: SessionsPaneProps) {
   const fileFront = repo === null && files.front && files.active !== null;
@@ -327,10 +330,11 @@ export function SessionsPane({
   const targets = useRef(new Map<string, PromptTarget>());
   const [missing, setMissing] = useState<string>();
   const pane = useRef<HTMLDivElement>(null);
-  const latest = useRef({ shownTab, notify, onSessionsFront });
+  const elsewhere = shownTab?.program === "shell" && agents.length > 0;
+  const latest = useRef({ shownTab, elsewhere, notify, onSessionsFront });
   useEffect(() => {
-    latest.current = { shownTab, notify, onSessionsFront };
-  }, [shownTab, notify, onSessionsFront]);
+    latest.current = { shownTab, elsewhere, notify, onSessionsFront };
+  }, [shownTab, elsewhere, notify, onSessionsFront]);
   useEffect(() => {
     const receive = (event: Event) => {
       const raw = sentText(event);
@@ -340,7 +344,7 @@ export function SessionsPane({
       const { shownTab: tab, notify: tell, onSessionsFront: front } = latest.current;
       const target = tab === undefined ? undefined : targets.current.get(tab.terminalId);
       if (tab === undefined || target === undefined) {
-        tell(noSession, "error");
+        tell(latest.current.elsewhere ? notSelected : noSession, "error");
         return;
       }
       if (!tab.ready) {
@@ -544,7 +548,7 @@ export function SessionsPane({
                   sessions.restart(tab.key);
                 }}
                 onStarted={() => {
-                  setMissing(undefined);
+                  if (tab.program === "claude") setMissing(undefined);
                 }}
                 onTitle={(title) => {
                   sessions.retitle(tab.terminalId, title);
@@ -555,6 +559,7 @@ export function SessionsPane({
                   sessions.close(tab.key);
                 }}
                 onAskLink={onAskLink}
+                onAskPaste={onAskPaste}
                 onPromptTarget={offerTarget}
                 notify={notify}
               />

@@ -44,7 +44,7 @@ const plainLink = "https://example.com/docs";
 const hyperlink = "https://example.com/real";
 const answerFirst = "Answer Claude Code first, then send this again.";
 const ended = "Claude Code ended.";
-const betaGone = "Claude Code stopped in beta, since its folder is gone.";
+const betaGone = "Everything open in beta stopped, since its folder is gone.";
 const unexpected = "Claude Code stopped unexpectedly. The workspace and its changes are safe.";
 const resumeFailed =
   "Claude Code couldn't resume that session, so Satellite let it go. Start a new one.";

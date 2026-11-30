@@ -17,7 +17,9 @@ export function NewSessionMenu() {
     <Menu.Root
       modal={false}
       onOpenChange={(open) => {
-        if (open) returnsFocus.current = true;
+        if (!open) return;
+        chosen.current = undefined;
+        returnsFocus.current = true;
       }}
       onOpenChangeComplete={(open) => {
         if (open || chosen.current === undefined) return;

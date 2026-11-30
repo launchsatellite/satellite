@@ -73,12 +73,12 @@ export const tabLimitSentence = `Satellite keeps ${String(tabLimit)} sessions an
 
 function stoppedSentence(names: readonly string[]): string {
   if (names.length === 1)
-    return `Claude Code stopped in ${names.join("")}, since its folder is gone.`;
+    return `Everything open in ${names.join("")} stopped, since its folder is gone.`;
   const named =
     names.length > 3
       ? `${String(names.length)} workspaces`
       : `${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""}`;
-  return `Claude Code stopped in ${named}, since their folders are gone.`;
+  return `Everything open in ${named} stopped, since their folders are gone.`;
 }
 
 function newTab(program: Program, ref: WorkspaceRef, number: number, opened: number): OpenTab {
@@ -250,12 +250,14 @@ export function useSessions(notify: Notify): Sessions {
       if (count.current >= tabLimit) return false;
       count.current += 1;
       opened.current += 1;
+      quietTried.current.add(place);
       const tab = newTab("shell", ref, 0, opened.current);
       tabs.current = [...tabs.current, tab];
       setState((current) => ({
         ...current,
         tabs: [...current.tabs, tab],
         active: new Map(current.active).set(place, tab.key),
+        quiet: new Set(current.quiet).add(place),
       }));
       return true;
     },

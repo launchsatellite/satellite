@@ -5,7 +5,9 @@ import { terminalText } from "../terminal-screen.ts";
 import { promptTimeoutMs, visible, waitUntil } from "./conditions.ts";
 
 const windows = process.platform === "win32";
-const printFolder = windows ? "(Get-Location).Path" : "pwd";
+const setMark = windows ? '$mark="kept"' : "mark=kept";
+const printFolder = 'echo "at:$PWD"';
+const printMark = 'echo "mark:$mark"';
 const runLong = windows ? "ping -n 120 127.0.0.1" : "sleep 120";
 const listedTimeoutMs = 60_000;
 
@@ -26,6 +28,10 @@ async function prompted(session: AppSession, when: string): Promise<void> {
   );
 }
 
+async function printed(session: AppSession, text: string, problem: string): Promise<void> {
+  await waitUntil(async () => (await screen(session)).includes(text), promptTimeoutMs, problem);
+}
+
 export const terminalJourney: Journey = {
   name: "terminal",
   scenario: "terminal",
@@ -36,19 +42,17 @@ export const terminalJourney: Journey = {
     await visible(session, "terminal", "after Open a terminal");
     await prompted(session, "when it opened");
     await run(session, printFolder);
-    const folder = session.repo.replace(/\s/gu, "");
-    await waitUntil(
-      async () => (await screen(session)).includes(folder),
-      promptTimeoutMs,
-      "the shell never printed the workspace's folder",
-    );
+    const folder = `at:${session.repo}`.replace(/\s/gu, "");
+    await printed(session, folder, "the shell never printed the workspace's folder");
+    await run(session, setMark);
 
     await page.getByTestId("session-tab-start").click();
     await visible(session, "start-claude", "on the Claude Code tab beside a terminal");
     await page.getByTestId("new-session-menu").click();
     await page.getByTestId("open-terminal").click();
     await visible(session, "terminal", "after Terminal in the menu");
-    assert.ok((await screen(session)).includes(folder), "Terminal opened another shell");
+    await run(session, printMark);
+    await printed(session, "mark:kept", "Terminal opened another shell");
     assert.equal(await page.getByTestId("session-tab-terminal").count(), 1);
 
     await run(session, runLong);
@@ -63,8 +67,11 @@ export const terminalJourney: Journey = {
     );
     await page.getByTestId("close-session-cancel").click();
 
+    await page.getByTestId("process-row-0-stop").click();
+    await page.getByTestId("header-processes").waitFor({ state: "hidden" });
     await page.locator('[data-testid="terminal"] textarea').focus();
-    await page.keyboard.press("Control+C");
+    await run(session, printMark.replace("mark:", "stopped:"));
+    await printed(session, "stopped:kept", "Stop on a command ended its shell too");
     await run(session, "exit 3");
     await visible(session, "restart-terminal", "after the shell exited with a code");
     assert.equal(await page.getByTestId("terminal-notice").innerText(), "The terminal ended.");

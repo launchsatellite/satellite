@@ -146,6 +146,14 @@ describe("readProcessTable", () => {
       child.kill("SIGKILL");
     }
   });
+
+  it.skipIf(process.platform !== "win32")(
+    "leaves out the PowerShell that reads it, which a failed shell start would take for its own",
+    async () => {
+      const children = (await readProcessTable()).filter(({ parent }) => parent === process.pid);
+      expect(children.filter(({ name }) => /^powershell/iu.test(name))).toEqual([]);
+    },
+  );
 });
 
 describe("parsePsCommands", () => {
