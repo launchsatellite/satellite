@@ -1093,10 +1093,10 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
       ])?.focus();
     });
   }, []);
-  const onScreen = useRef({ selected: state.selected, repoView, openPage, checking });
+  const onScreen = useRef({ selected: state.selected, repoView, openPage, checking, front });
   useEffect(() => {
-    onScreen.current = { selected: state.selected, repoView, openPage, checking };
-  }, [state.selected, repoView, openPage, checking]);
+    onScreen.current = { selected: state.selected, repoView, openPage, checking, front };
+  }, [state.selected, repoView, openPage, checking, front]);
   useEffect(() => {
     if (landed > 0) focusIfLost();
   }, [landed, focusIfLost]);
@@ -1112,6 +1112,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
         now.openPage === before.openPage &&
         now.repoView === before.repoView &&
         now.checking === before.checking &&
+        now.front === before.front &&
         now.selected === before.selected;
       if (stayed) {
         setRepoView((shown) => (shown === before.repoView ? null : shown));
