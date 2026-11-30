@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { Button } from "../ui/button.tsx";
+import { Twin } from "../ui/lockup.tsx";
 import { TopRow, type Frame } from "./top-row.tsx";
 
 interface PageProps {
@@ -12,6 +13,7 @@ interface PageProps {
   edges: { left: number; right: number };
   start?: ReactNode;
   focusFirst: string;
+  below?: ReactNode;
   children: ReactNode;
 }
 
@@ -73,6 +75,7 @@ export function Page({
   edges,
   start,
   focusFirst,
+  below,
   children,
 }: PageProps) {
   const body = useRef<HTMLElement>(null);
@@ -99,15 +102,33 @@ export function Page({
         </Button>
       </TopRow>
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-[760px] flex-col gap-4 px-8 pt-8 pb-12">
-          <div className="flex flex-col gap-1">
-            <h2 className="font-display text-[22px] leading-7 font-bold tracking-[-0.02em]">
-              {title}
-            </h2>
-            {lead !== undefined && <p className="text-[13px] text-fg2">{lead}</p>}
+        {below === undefined ? (
+          <div className="mx-auto flex w-full max-w-[760px] flex-col gap-4 px-8 pt-8 pb-12">
+            <div className="flex flex-col gap-1">
+              <h2 className="font-display text-[22px] leading-7 font-bold tracking-[-0.02em]">
+                {title}
+              </h2>
+              {lead !== undefined && <p className="text-[13px] text-fg2">{lead}</p>}
+            </div>
+            {children}
           </div>
-          {children}
-        </div>
+        ) : (
+          <div className="mx-auto grid h-full w-full max-w-[760px] grid-cols-[minmax(0,1fr)] grid-rows-[minmax(32px,1fr)_auto_minmax(min-content,1fr)] px-8">
+            <div className="row-start-2 flex flex-col gap-8">
+              <div className="flex flex-col items-center text-center">
+                <Twin height={36} />
+                <h2 className="mt-6 font-display text-[32px] leading-9 font-bold tracking-[-0.03em] text-balance">
+                  {title}
+                </h2>
+                {lead !== undefined && (
+                  <p className="mt-2 max-w-full text-[13px] break-words text-fg2">{lead}</p>
+                )}
+              </div>
+              {children}
+            </div>
+            <div className="row-start-3 flex min-w-0 flex-col gap-3 pt-4 pb-12">{below}</div>
+          </div>
+        )}
       </div>
     </section>
   );
