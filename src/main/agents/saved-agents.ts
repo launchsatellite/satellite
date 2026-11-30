@@ -35,6 +35,17 @@ type Kind = keyof AgentCommands;
 
 const fileVersion = 1;
 const controlCharacter = /\p{Cc}/u;
+function isPlainName(name: string): boolean {
+  return name !== "" && name.trim() === name && visibleText(name) === name;
+}
+
+function placeholderFits(kind: Kind, args: readonly string[]): boolean {
+  const holding = args.filter((arg) => arg.includes(messageWord));
+  return kind === "message"
+    ? holding.length === 1 && holding[0] === messageWord
+    : holding.length === 0;
+}
+
 const words = z
   .array(
     z
@@ -53,10 +64,10 @@ const fileSchema = z
       .array(
         z.strictObject({
           id: customAgentId,
-          name: z.string().min(1).max(bridgeLimits.agentNameChars),
-          start: words,
-          message: words.nullable(),
-          resume: words.nullable(),
+          name: z.string().max(bridgeLimits.agentNameChars).refine(isPlainName),
+          start: words.refine(([, ...args]) => placeholderFits("start", args)),
+          message: words.refine(([, ...args]) => placeholderFits("message", args)).nullable(),
+          resume: words.refine(([, ...args]) => placeholderFits("resume", args)).nullable(),
         }),
       )
       .max(bridgeLimits.customAgents),
@@ -103,7 +114,7 @@ function shown(agent: SavedAgent): CustomAgent {
 
 function checkedName(raw: string, others: readonly SavedAgent[]): string {
   const name = raw.trim();
-  if (name === "" || visibleText(name) !== name) {
+  if (!isPlainName(name)) {
     refuse("Give the agent a name with no hidden characters.");
   }
   if (reserved.has(folded(name))) refuse("Satellite already uses that name. Choose another.");
@@ -114,12 +125,12 @@ function checkedName(raw: string, others: readonly SavedAgent[]): string {
 }
 
 function checkPlaceholder(kind: Kind, args: readonly string[]): void {
-  const holding = args.filter((arg) => arg.includes(messageWord));
-  if (kind !== "message") {
-    if (holding.length > 0) refuse(`Only ${labels.message} can hold ${messageWord}.`);
-  } else if (holding.length !== 1 || holding[0] !== messageWord) {
-    refuse(`${labels.message} needs ${messageWord} once, as an argument of its own.`);
-  }
+  if (placeholderFits(kind, args)) return;
+  refuse(
+    kind === "message"
+      ? `${labels.message} needs ${messageWord} once, as an argument of its own.`
+      : `Only ${labels.message} can hold ${messageWord}.`,
+  );
 }
 
 async function checkedCommand(kind: Kind, text: string): Promise<string[]> {
@@ -137,6 +148,8 @@ async function checkedCommand(kind: Kind, text: string): Promise<string[]> {
       `${labels[kind]} can't run, since Satellite can't find ${visibleText(program)}. Check it, or use its full path.`,
     );
   }
+  const foundProblem = programProblem(file);
+  if (foundProblem !== undefined) refuse(`${labels[kind]} can't run. ${foundProblem}`);
   const command = [file, ...args];
   if (kind === "message" && (await mayRunRequest(command, messageWord))) refuse(runsRequest);
   if (formatCommand(command).length > bridgeLimits.agentCommandChars) {

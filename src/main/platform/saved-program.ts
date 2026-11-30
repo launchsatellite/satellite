@@ -4,17 +4,18 @@ import { isSafeFileName } from "./file-system.ts";
 import { isFullyQualified, isNetworkPath, pathsOf } from "./paths.ts";
 import { userEnvironment } from "./user-environment.ts";
 
-const runners = new Set(
-  "sh ash bash dash rbash zsh ksh mksh csh tcsh fish nu elvish xonsh cmd powershell pwsh wsl env busybox toybox nice nohup setsid timeout xargs sudo doas su ssh".split(
-    " ",
-  ),
-);
+const shells =
+  "sh ash bash dash rbash zsh ksh mksh csh tcsh fish nu elvish xonsh cmd command powershell pwsh wsl";
+const wrappers =
+  "env busybox toybox nice nohup setsid timeout xargs sudo doas su ssh builtin eval fc caffeinate stdbuf time ionice chrt taskset watch script parallel flock tmux screen unbuffer";
+const runners = new Set(`${shells} ${wrappers}`.split(" "));
 const interpreters = new Set(
-  "python pythonw pypy node nodejs deno bun perl ruby php lua luajit osascript awk gawk mawk nawk tclsh expect wscript cscript".split(
+  "python pythonw pypy node nodejs deno bun tsx perl ruby php lua luajit osascript awk gawk mawk nawk tclsh expect wscript cscript".split(
     " ",
   ),
 );
-const version = /[-.\d]+$/;
+const codeFlags = new Set("-c -e -r --call --command --eval --exec -command /c /k".split(" "));
+const build = /[-.]?(?:\d.*|dbg)$/;
 const windowsProgram = /\.(?:exe|com)$/i;
 const nameOrPath = "Start the command with a program's name or its full path.";
 const networkPath = "Satellite doesn't run a program from a network path.";
@@ -50,22 +51,29 @@ export async function findProgram(program: string): Promise<string | undefined> 
 
 function programName(program: string, platform: NodeJS.Platform): string {
   const name = pathsOf(platform).basename(program).toLowerCase();
-  return name.replace(windowsProgram, "").replace(version, "");
+  return name.replace(windowsProgram, "").replace(build, "");
+}
+
+async function programNames(word: string, platform: NodeJS.Platform): Promise<string[]> {
+  const local = isFullyQualified(word, platform) && !isNetworkPath(word, platform);
+  const real = local ? await realpath(word).catch(() => word) : word;
+  return [word, real].map((path) => programName(path, platform));
 }
 
 export async function mayRunRequest(
-  [program = "", ...args]: readonly string[],
+  command: readonly string[],
   placeholder: string,
   platform: NodeJS.Platform = process.platform,
 ): Promise<boolean> {
-  const real = await realpath(program).catch(() => program);
-  const names = [program, real].map((path) => programName(path, platform));
-  const [first = ""] = args;
-  const readsCode =
-    first === placeholder || first === "eval" || (first.startsWith("-") && first !== "-m");
-  return (
-    names.some((name) => runners.has(name)) ||
-    args.some((arg) => runners.has(programName(arg, platform))) ||
-    (readsCode && names.some((name) => interpreters.has(name)))
-  );
+  const before = command[command.indexOf(placeholder) - 1] ?? "";
+  if (codeFlags.has(before.toLowerCase())) return true;
+  for (const [index, word] of command.entries()) {
+    const names = await programNames(word, platform);
+    if (names.some((name) => runners.has(name))) return true;
+    const script = command[index + 1] ?? "";
+    if (names.some((name) => interpreters.has(name)) && !isFullyQualified(script, platform)) {
+      return true;
+    }
+  }
+  return false;
 }

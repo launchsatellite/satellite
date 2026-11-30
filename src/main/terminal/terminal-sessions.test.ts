@@ -293,12 +293,13 @@ describe("createTerminalSessions", () => {
     const id = `custom:${terminalId(700)}` as const;
     const otherId = `custom:${terminalId(701)}` as const;
     const program = process.execPath;
+    const script = join(tmpdir(), "agent.js");
     const custom = { ...size, program: "custom", agent: id } as const;
     const saved: SavedAgent = {
       id,
       name: "Mine",
       start: [program, "chat"],
-      message: [program, "agent.js", "--ask", "{message}"],
+      message: [program, script, "--ask", "{message}"],
       resume: [program, "resume"],
     };
     const bare = { ...saved, id: otherId, name: "Bare", message: null, resume: null };
@@ -316,7 +317,7 @@ describe("createTerminalSessions", () => {
       );
       expect(spawnPty.mock.calls.map(([{ command, args }]) => ({ command, args }))).toEqual([
         { command: { file: program, args: [] }, args: ["chat"] },
-        { command: { file: program, args: [] }, args: ["agent.js", "--ask", request] },
+        { command: { file: program, args: [] }, args: [script, "--ask", request] },
       ]);
       expect(listener.open).not.toHaveBeenCalled();
       expect(last.get).not.toHaveBeenCalled();

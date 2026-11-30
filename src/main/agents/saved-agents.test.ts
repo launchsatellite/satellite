@@ -162,12 +162,28 @@ describe("createSavedAgents", () => {
     await expect(save(saved, { name: "Agent 21" })).rejects.toMatchObject({ code: "limit" });
   });
 
-  it("sets aside a file with a relative program, and leaves a newer one alone", async () => {
-    const file = join(home, "agents.json");
-    const entry = { id: missing, name: "Planted", start: ["agent"], message: null, resume: null };
-    await writeFile(file, JSON.stringify({ version: 1, agents: [entry] }));
+  it.each([
+    { start: ["agent"] },
+    { name: "Mine\u202e" },
+    { message: [process.execPath, "no request"] },
+    { resume: [process.execPath, "{message}"] },
+  ])("sets aside a file holding %j, which no save could have written", async (fields) => {
+    const entry = {
+      id: missing,
+      name: "Planted",
+      start: [program],
+      message: null,
+      resume: null,
+      ...fields,
+    };
+    const text = JSON.stringify({ version: 1, agents: [entry] });
+    await writeFile(join(home, "agents.json"), text);
     expect(await create().get(missing)).toBeUndefined();
     expect((await readdir(home)).some((name) => name.startsWith("agents.unreadable-"))).toBe(true);
+  });
+
+  it("leaves a newer file alone", async () => {
+    const file = join(home, "agents.json");
     const newer = JSON.stringify({ version: 2, agents: [] });
     await writeFile(file, newer);
     await expect(save(create())).rejects.toMatchObject({ code: "refused" });
