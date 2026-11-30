@@ -62,6 +62,12 @@ async function run(session: AppSession): Promise<void> {
     "Start Claude Code",
     "a Codex that never started became the last used agent",
   );
+  await session.answerFolderDialog(session.folder("second"));
+  await page.keyboard.press(`${commandModifier}+O`);
+  await page.getByTestId("workspace-second-main").click({ timeout: promptTimeoutMs });
+  await emptyReads(session, missing, "in another repo with both missing,");
+  await page.getByTestId("workspace-repo-main").click();
+  await emptyReads(session, missingCodex, "back where Codex was missing last,");
   if (process.platform === "win32") return;
 
   const claude = join(session.home, "..", "missing-claude");

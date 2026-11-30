@@ -21,9 +21,46 @@ async function shows(session: AppSession, text: string, when: string): Promise<v
   );
 }
 
+async function startedTools(session: AppSession, tools: string[], when: string): Promise<void> {
+  await waitUntil(
+    async () => (await starts(session)).length >= tools.length,
+    promptTimeoutMs,
+    `no new agent started ${when}`,
+  );
+  assert.deepEqual(
+    (await starts(session)).map(({ tool }) => tool),
+    tools,
+    `the wrong agent started ${when}`,
+  );
+}
+
 async function says(session: AppSession, word: string): Promise<void> {
   await session.page.keyboard.type(word);
   await session.page.keyboard.press("Enter");
+}
+
+async function withoutCodex(session: AppSession): Promise<void> {
+  let { page } = session;
+  await page.getByTestId("workspace-repo-alpha").click();
+  await page.getByTestId("start-session").click();
+  await shows(session, "Claude Code stand-in", "in alpha");
+  await terminalFocused(session);
+  await says(session, "hello");
+  await stateIs(session, "session-tab-1", "working", "after the first prompt");
+  await page.getByTestId("workspace-repo-main").click();
+  await visible(session, "start-session", "in the main workspace");
+  await session.relaunch();
+  ({ page } = session);
+
+  await page.getByTestId("workspace-repo-main").click();
+  await page.getByTestId("start-menu").click();
+  await page.getByTestId("new-codex").click();
+  await visible(session, "agent-missing-fix", "with no Codex");
+  assert.equal(await page.getByTestId("start-session").innerText(), "Start Claude Code");
+  await startedTools(session, ["claude"], "with no Codex");
+  await page.getByTestId("workspace-repo-alpha").click();
+  await shows(session, "Resumed session", "in alpha with no Codex");
+  await startedTools(session, ["claude", "claude"], "once alpha resumed");
 }
 
 export const codexJourney: Journey = {
@@ -50,6 +87,16 @@ export const codexJourney: Journey = {
     ({ page } = session);
     await visible(session, "codex-note", "after a restart with Codex as the last used agent");
     assert.equal((await starts(session)).length, 1, "a restart started an agent by itself");
+
+    await page.getByTestId("start-session").click();
+    await startedTools(session, ["codex", "codex"], "after Start with Codex last used");
+    assert.equal(
+      await page.getByTestId("new-session").getAttribute("aria-label"),
+      "New Codex session",
+    );
+    await page.getByTestId("new-session").click();
+    await startedTools(session, ["codex", "codex", "codex"], "after the plus with Codex last used");
+    assert.deepEqual((await starts(session)).at(-1)?.args, own);
 
     await page.keyboard.press(process.platform === "darwin" ? "Meta+N" : "Control+Shift+N");
     await page.getByTestId("workspace-request").fill(request);
@@ -87,15 +134,11 @@ export const codexJourney: Journey = {
     await terminalFocused(session);
     await page.getByTestId("new-session").click();
     await visible(session, "session-tab-3", "after the plus");
-    await waitUntil(
-      async () => (await starts(session)).length === 4,
-      promptTimeoutMs,
-      "the plus never started a session",
-    );
-    assert.deepEqual(
-      (await starts(session)).map(({ tool }) => tool),
-      ["codex", "codex", "claude", "claude"],
-      "the plus didn't start the last used agent",
+    await startedTools(
+      session,
+      ["codex", "codex", "codex", "codex", "claude", "claude"],
+      "after the plus with Claude Code last used",
     );
   },
+  then: [{ name: "codex", scenario: "inbox", run: withoutCodex }],
 };

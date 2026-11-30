@@ -370,15 +370,13 @@ export function SessionsPane({
   const active = selected === null ? undefined : activeIn(selected);
   const shownTab = tabs.find((tab) => tab.key === active);
   const targets = useRef(new Map<string, PromptTarget>());
-  const [missing, setMissing] = useState<Missing>();
+  const [missing, setMissing] = useState<readonly Missing[]>([]);
   const [claudeMissing, setClaudeMissing] = useState(false);
   const missingHere =
-    missing !== undefined &&
-    (missing.agent === agent ||
-      (missing.workspace.projectId === selected?.projectId &&
-        missing.workspace.workspace === selected.workspace))
-      ? missing
-      : undefined;
+    missing.find(
+      ({ workspace }) =>
+        workspace.projectId === selected?.projectId && workspace.workspace === selected.workspace,
+    ) ?? missing.find((one) => one.agent === agent);
   const pane = useRef<HTMLDivElement>(null);
   const elsewhere =
     shownTab !== undefined &&
@@ -608,7 +606,7 @@ export function SessionsPane({
                 }}
                 onStarted={() => {
                   if (tab.program === "shell") return;
-                  setMissing(undefined);
+                  setMissing([]);
                   if (tab.program === "claude") setClaudeMissing(false);
                   if (tab.chosen) onAgentUsed(tab.program);
                 }}
@@ -617,7 +615,11 @@ export function SessionsPane({
                 }}
                 onMissing={(sentence) => {
                   if (tab.program !== "shell") {
-                    setMissing({ agent: tab.program, sentence, workspace: tab.workspace });
+                    const found = { agent: tab.program, sentence, workspace: tab.workspace };
+                    setMissing((current) => [
+                      found,
+                      ...current.filter((one) => one.agent !== found.agent),
+                    ]);
                   }
                   if (tab.program === "claude") setClaudeMissing(true);
                   if (sessions.tabsOf(tab.workspace).length > 1) notify(sentence, "error");

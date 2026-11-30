@@ -1,10 +1,21 @@
 {
-  "description": "A fresh repo where Claude Code is not installed.",
+  "description": "A fresh repo and a second one, second, where Claude Code is not installed.",
   "repo": [
     { "write": { "path": "README.md", "content": "# Verify repo\n" } },
     { "git": ["init", "-b", "main"] },
     { "git": ["add", "."] },
     { "git": ["commit", "-m", "first commit"] }
+  ],
+  "folders": [
+    {
+      "name": "second",
+      "steps": [
+        { "write": { "path": "README.md", "content": "# Second repo\n" } },
+        { "git": ["init", "-b", "main"] },
+        { "git": ["add", "."] },
+        { "git": ["commit", "-m", "first commit"] }
+      ]
+    }
   ],
   "home": [
     {
