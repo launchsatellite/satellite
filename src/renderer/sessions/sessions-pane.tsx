@@ -204,7 +204,9 @@ function EmptyWorkspace({
         last={choices
           .filter((choice) => choice.listsSessions)
           .map((choice) => ({
-            label: `Resume a ${choice.name} session`,
+            label: isCustomAgent(choice.agent)
+              ? `Resume ${choice.name}`
+              : `Resume a ${choice.name} session`,
             testId: `resume-${choice.testKey}`,
             run: () => {
               open(choice.agent, true);

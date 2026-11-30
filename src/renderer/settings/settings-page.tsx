@@ -223,7 +223,7 @@ export function SettingsPage({
         className="my-2 mr-2 flex min-h-0 flex-col overflow-hidden rounded-[10px] border border-line bg-bg"
       >
         <TopRow frame={frame} left={sidebar} right={0} className="h-12" />
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="relative min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto flex w-full max-w-[640px] flex-col gap-8 px-8 pb-12">
             <div className="flex flex-col gap-1">
               <h2 className="font-display text-[22px] leading-7 font-bold tracking-[-0.02em]">
