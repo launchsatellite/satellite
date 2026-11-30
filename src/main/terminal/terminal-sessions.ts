@@ -57,6 +57,7 @@ export interface TerminalSessions {
   sessionsInside: WorkspaceSessions;
   hookEvent(launchId: string, event: SessionEvent, sessionId: string | null): void;
   roots(): RunningRoot[];
+  closeState(id: string, owner: BridgeOwner): { midTask: boolean; unseen: boolean } | undefined;
   quitStates(): { sessions: number; midTask: number; unseen: number; lost: number };
   closeAll(): Promise<void>;
 }
@@ -149,6 +150,14 @@ function holdOf(session: Session): Hold | undefined {
   const lost = Date.now();
   const timer = steadyMs();
   return { launch, sessionId, folder: cwd, pid, host, before, after, lost, timer };
+}
+
+function isMidTask({ hooks, hooksOff, state }: Session): boolean {
+  return hooks !== undefined && !hooksOff && (state.status === "working" || needsYou(state.status));
+}
+
+function isUnseen({ hooks, hooksOff, pty }: Session): boolean {
+  return hooks === undefined || hooksOff || pty?.before === null;
 }
 
 function isEnded(session: Session): boolean {
@@ -706,6 +715,13 @@ export function createTerminalSessions({
           : [{ owner, root: { session: id, workspace, pid: pty.pid, spawnedAt: pty.before } }],
       );
     },
+    closeState(id, owner) {
+      const session = sessions.get(id);
+      if (session?.owner !== owner || session.ended) return undefined;
+      if (session.pty === undefined) return { midTask: false, unseen: true };
+      if (!running.has(session)) return undefined;
+      return { midTask: isMidTask(session), unseen: isUnseen(session) };
+    },
     quitStates() {
       freeGone();
       const live = [...running].filter(({ ended }) => !ended);
@@ -713,15 +729,8 @@ export function createTerminalSessions({
       return {
         sessions: live.length + lost,
         lost,
-        midTask: live.filter(
-          ({ hooks, hooksOff, state }) =>
-            hooks !== undefined &&
-            !hooksOff &&
-            (state.status === "working" || needsYou(state.status)),
-        ).length,
-        unseen: live.filter(
-          ({ hooks, hooksOff, pty }) => hooks === undefined || hooksOff || pty?.before === null,
-        ).length,
+        midTask: live.filter(isMidTask).length,
+        unseen: live.filter(isUnseen).length,
       };
     },
     async closeAll() {

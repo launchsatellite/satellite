@@ -4,6 +4,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -105,19 +106,28 @@ export function Tab({
   const shown = useContext(Shown);
   const selected = shown.value === value;
   const stop = shown.focusInside || shown.value === null ? {} : { tabIndex: selected ? 0 : -1 };
-  const closeTab = (from: Element) => {
+  const root = useRef<HTMLDivElement>(null);
+  const closing = useRef(false);
+  useLayoutEffect(() => {
+    const element = root.current;
+    return () => {
+      if (!closing.current || element?.contains(document.activeElement) !== true) return;
+      focusSelectedIfLost(element.closest("[role='tablist']"));
+    };
+  }, []);
+  const closeTab = () => {
     if (close === undefined) return;
-    const list = from.closest("[role='tablist']");
+    closing.current = true;
     close.onClose();
-    focusSelectedIfLost(list);
   };
   const press = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (event.key !== "Delete" || close === undefined) return;
     event.preventDefault();
-    closeTab(event.currentTarget);
+    closeTab();
   };
   return (
     <div
+      ref={root}
       role="presentation"
       className={cn(
         "group flex h-7 flex-none items-center rounded-[6px] text-[12px] font-medium whitespace-nowrap",
@@ -152,9 +162,7 @@ export function Tab({
           aria-hidden
           aria-label={close.label}
           data-testid={close.testId}
-          onClick={(event) => {
-            closeTab(event.currentTarget);
-          }}
+          onClick={closeTab}
           className={`group/close flex size-6 flex-none items-center rounded-[4px] text-dim outline-none ${selected ? "" : "opacity-0 group-hover:opacity-100"}`}
         >
           <span className="flex size-5 items-center justify-center rounded-[4px] group-hover/close:bg-fg/20 group-hover/close:text-fg group-focus-visible/close:outline-2 group-focus-visible/close:outline-offset-2 group-focus-visible/close:outline-accent">

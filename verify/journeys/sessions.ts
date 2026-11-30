@@ -292,6 +292,18 @@ async function tabs(session: AppSession): Promise<void> {
   const settings = await settingsFileOf(session, pid);
   assert.ok(await exists(settings), "the second tab's settings file was missing while it ran");
   await page.getByTestId("close-session-2").click();
+  await visible(session, "close-session-dialog", "after closing a working session");
+  assert.match(
+    (await page.getByTestId("close-session-sentence").textContent()) ?? "",
+    /^Claude Code is mid-task\. Closing stops it/,
+    "the close question did not say Claude Code is mid-task",
+  );
+  await page.getByTestId("close-session-cancel").click();
+  await page.getByTestId("close-session-dialog").waitFor({ state: "hidden" });
+  assert.ok(!processGone(pid), "cancelling the close question ended the session");
+  await visible(session, "session-tab-2", "after cancelling the close question");
+  await page.getByTestId("close-session-2").click();
+  await page.getByTestId("close-session-confirm").click();
   await waitUntil(
     () => processGone(pid),
     goneTimeoutMs,
@@ -562,6 +574,7 @@ async function closedStaysClosed(session: AppSession): Promise<void> {
     "sessions.json never recorded alpha's conversation",
   );
   await session.page.getByTestId("close-session-1").click();
+  await session.page.getByTestId("close-session-confirm").click();
   await waitUntil(
     () => processGone(pid),
     goneTimeoutMs,

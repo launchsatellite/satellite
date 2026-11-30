@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 import { describe, expect, it, vi } from "vitest";
-import { processRow } from "../../shared/bridge-contract.ts";
+import { processesLimits, processRow } from "../../shared/bridge-contract.ts";
 import type { BridgeOwner } from "../bridge/registry.ts";
 import { parseLsof } from "../platform/listening-ports.ts";
 import { fixtureNow, lsofMacos, psMacos } from "../platform/process.test-fixture.ts";
@@ -62,6 +62,7 @@ function setup(
     stop: (pid: number, started: number, owner: BridgeOwner = pageOne) =>
       processes.handlers["processes.stop"]({ pid, started }, owner),
     count: () => processes.count(),
+    countOf: (session: string) => processes.countOf(session),
     readTable,
     readPorts,
     readCommandLines,
@@ -115,6 +116,33 @@ describe("processes.list", () => {
     empty.readTable.mockResolvedValueOnce([]);
     await expect(empty.count()).rejects.toMatchObject({ code: "failed" });
     expect(readTable).toHaveBeenCalledTimes(1);
+  });
+
+  it("counts one session's own processes for its close, and answers a doubt for one it can't find", async () => {
+    const roots = [
+      { owner: pageOne, root: root(sessionOne, 4100) },
+      { owner: pageOne, root: root(sessionTwo, 999_999) },
+    ];
+    const { countOf, list } = setup({ roots });
+    const { rows } = await list();
+    expect(rows.length).toBeGreaterThan(0);
+    expect(await countOf(sessionOne)).toBe(rows.length);
+    expect(await countOf(sessionTwo)).toBe(0);
+    expect(await countOf(project)).toBeNull();
+  });
+
+  it("answers a doubt for a close once the workspace holds more than its rows", async () => {
+    const table = parsePsTable(psMacos);
+    const shell = table.find(({ pid }) => pid === 4200);
+    if (shell === undefined) throw new Error("the fixture lost its shell");
+    const servers = Array.from({ length: processesLimits.rows + 1 }, (_, index) => ({
+      ...shell,
+      pid: 50_000 + index,
+      parent: shell.pid,
+      name: "node",
+    }));
+    const { countOf } = setup({ table: [...table, ...servers] });
+    expect(await countOf(sessionOne)).toBeNull();
   });
 
   it("shows the home folder as a tilde before anything crosses", async () => {

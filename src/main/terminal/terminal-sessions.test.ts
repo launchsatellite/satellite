@@ -670,6 +670,23 @@ describe("createTerminalSessions", () => {
         await vi.advanceTimersByTimeAsync(500);
       }
       expect(sessions.quitStates()).toEqual({ sessions: 5, midTask: 2, unseen: 1, lost: 0 });
+      const closing = (index: number) => sessions.closeState(terminalId(index), mine);
+      expect(closing(1)).toEqual({ midTask: true, unseen: false });
+      expect(closing(2)).toEqual({ midTask: true, unseen: false });
+      expect(closing(3)).toEqual({ midTask: false, unseen: false });
+      expect(closing(4)).toBeUndefined();
+      expect(closing(5)).toEqual({ midTask: false, unseen: true });
+      expect(closing(6)).toEqual({ midTask: false, unseen: false });
+    });
+
+    it("tells a close nothing about another page's session, and that one still starting can't be seen", async () => {
+      const sessions = create({ listener: fakeListener() });
+      const { mine, theirs } = owners();
+      const starting = sessions.handlers["terminal.start"]({ id: terminalId(1), ...size }, mine);
+      expect(sessions.closeState(terminalId(1), mine)).toEqual({ midTask: false, unseen: true });
+      await starting;
+      expect(sessions.closeState(terminalId(1), mine)).toEqual({ midTask: false, unseen: false });
+      expect(sessions.closeState(terminalId(1), theirs)).toBeUndefined();
     });
 
     it("counts a session launched without a hook listener as unseen from its first moment", async () => {
@@ -1480,6 +1497,7 @@ describe("createTerminalSessions", () => {
       await starting;
       expect(sessions.roots()).toEqual([]);
       expect(sessions.quitStates()).toEqual({ sessions: 1, midTask: 0, unseen: 1, lost: 0 });
+      expect(sessions.closeState(terminalId(1), mine)).toEqual({ midTask: false, unseen: true });
     } finally {
       vi.useRealTimers();
     }

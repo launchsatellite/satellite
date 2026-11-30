@@ -21,6 +21,7 @@ import { portUrl } from "./port-address.ts";
 export interface Processes {
   handlers: Pick<BridgeHandlers, "processes.list" | "processes.stop">;
   count(): Promise<number>;
+  countOf(session: string): Promise<number | null>;
 }
 
 export interface RunningRoot {
@@ -177,6 +178,16 @@ export function createProcesses({
     async count() {
       const { rows, more } = await snapshot();
       return rows.length + more.reduce((total, { count }) => total + count, 0);
+    },
+    async countOf(session) {
+      const { rows, more } = await snapshot();
+      const found = roots().find(({ root }) => root.session === session);
+      if (found === undefined) return null;
+      const { projectId, workspace } = found.root.workspace;
+      const cut = more.some(
+        (left) => left.workspace.projectId === projectId && left.workspace.workspace === workspace,
+      );
+      return cut ? null : rows.filter(({ row }) => row.session === session).length;
     },
     handlers: {
       "processes.list": async (_request, owner) => {

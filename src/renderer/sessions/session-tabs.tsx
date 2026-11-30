@@ -21,6 +21,7 @@ export interface CentreFiles {
 interface SessionTabsProps {
   tabs: readonly SessionTab[];
   active: string | undefined;
+  closing: ReadonlySet<string>;
   files: CentreFiles;
   onActivate: (key: string) => void;
   onClose: (key: string) => void;
@@ -36,7 +37,14 @@ export function sessionPanelId(key: string): string {
   return `session-panel-${key}`;
 }
 
-export function SessionTabs({ tabs, active, files, onActivate, onClose }: SessionTabsProps) {
+export function SessionTabs({
+  tabs,
+  active,
+  closing,
+  files,
+  onActivate,
+  onClose,
+}: SessionTabsProps) {
   const frontPath = files.front && files.active !== null ? files.paths[files.active] : undefined;
   const sessionValue = active ?? (tabs.length === 0 ? startValue : null);
   const fileValue = frontPath === undefined ? sessionValue : fileTabValue(frontPath);
@@ -85,6 +93,9 @@ export function SessionTabs({ tabs, active, files, onActivate, onClose }: Sessio
                   onClose(tab.key);
                 },
               }}
+              className={
+                closing.has(tab.terminalId) ? "opacity-60 transition-opacity delay-200" : undefined
+              }
               data-state={tab.status}
               data-hooks-off={tab.hooksOff ? "" : undefined}
             >

@@ -75,8 +75,10 @@ import { WorkspaceHeader } from "../projects/workspace-header.tsx";
 import { agentList, type AgentItem } from "../sessions/agent-list.ts";
 import { AgentsPage } from "../sessions/agents-page.tsx";
 import { focusSession } from "../sessions/focus-session.ts";
+import { CloseSessionDialog } from "../sessions/close-session-dialog.tsx";
 import { LinkDialog } from "../sessions/link-dialog.tsx";
 import { SessionsPane } from "../sessions/sessions-pane.tsx";
+import { useCloseSession } from "../sessions/use-close-session.ts";
 import { tabLimit, tabLimitSentence, turnEnded, useSessions } from "../sessions/use-sessions.ts";
 import { SettingsPage } from "../settings/settings-page.tsx";
 import { ToolCheckCard } from "../setup/tool-check.tsx";
@@ -240,12 +242,13 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   const sessions = useSessions(notify);
   const {
     open: openSession,
-    close: closeSession,
     activate: activateSession,
     forgetWorkspace,
     forgetGone,
     forgetProject,
   } = sessions;
+  const closing = useCloseSession(sessions);
+  const askToCloseSession = closing.ask;
   const [page, setPage] = useState<Shown | null>(null);
   const [creating, setCreating] = useState(false);
   const [archiving, setArchiving] = useState<{
@@ -876,6 +879,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     archiving !== null ||
     archivingMerged !== null ||
     removing !== null ||
+    closing.question !== null ||
     asking !== null ||
     creating;
   const liveTerminals = allSessions
@@ -1213,7 +1217,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
             title: "Close this session",
             available: activeSession !== undefined,
             run: () => {
-              if (activeSession !== undefined) closeSession(activeSession);
+              if (activeSession !== undefined) askToCloseSession(activeSession);
             },
           },
           {
@@ -1538,7 +1542,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     nextSession,
     previousSession,
     openSession,
-    closeSession,
+    askToCloseSession,
     activateSession,
     nextNeed,
     openFromInbox,
@@ -1957,6 +1961,8 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
                   )
                 }
                 onSessionsFront={showSessions}
+                closing={closing.checking}
+                onCloseSession={askToCloseSession}
                 resumeAllowed={guide.step === null && !checking}
                 onAskLink={askTerminalLink}
                 notify={notify}
@@ -2041,6 +2047,16 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
               setRemoving(null);
               void removeProject(removing.projectId, removing.name, removing.worktrees);
             }}
+          />
+        )}
+        {closing.question !== null && (
+          <CloseSessionDialog
+            key={closing.question.tab.terminalId}
+            number={closing.question.tab.number}
+            place={repoShown?.tiles.find(({ tab }) => tab.key === closing.question?.tab.key)?.label}
+            facts={closing.question.facts}
+            onClose={closing.cancel}
+            onConfirm={closing.confirm}
           />
         )}
         {settingsShown && (

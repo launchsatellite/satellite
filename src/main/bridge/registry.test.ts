@@ -98,6 +98,9 @@ function spies() {
     "sessions.resumable": vi.fn<BridgeHandler<"sessions.resumable">>(() =>
       Promise.resolve({ resumable: false, unconfirmed: null }),
     ),
+    "sessions.closing": vi.fn<BridgeHandler<"sessions.closing">>(() =>
+      Promise.resolve({ midTask: false, unseen: false, processes: 0 }),
+    ),
     "changes.list": vi.fn<BridgeHandler<"changes.list">>(() =>
       Promise.resolve({
         branch: "main",
