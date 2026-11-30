@@ -1090,6 +1090,34 @@ describe("createTerminalSessions", () => {
     expect(ptys).toHaveLength(17);
   });
 
+  it("asks about, and never starts, a session closed while its start waits at the limit", async () => {
+    const sessions = create();
+    const { handlers } = sessions;
+    const { mine } = owners();
+    for (let index = 1; index <= 16; index += 1) {
+      await handlers["terminal.start"]({ id: terminalId(index), ...size }, mine);
+    }
+    await handlers["terminal.close"]({ id: terminalId(1) }, mine);
+    const starting = handlers["terminal.start"]({ id: terminalId(17), ...size }, mine);
+    expect(sessions.closeState(terminalId(17), mine)).toEqual({ midTask: false, unseen: true });
+    await handlers["terminal.close"]({ id: terminalId(17) }, mine);
+    await starting;
+    expect(ptys).toHaveLength(16);
+    expect(sessions.closeState(terminalId(17), mine)).toBeUndefined();
+  });
+
+  it("never starts more than the limit when starts arrive together", async () => {
+    const { handlers } = create();
+    const { mine } = owners();
+    const starts = await Promise.allSettled(
+      Array.from({ length: 18 }, (_, index) =>
+        handlers["terminal.start"]({ id: terminalId(index + 1), ...size }, mine),
+      ),
+    );
+    expect(starts.filter(({ status }) => status === "rejected")).toHaveLength(2);
+    expect(ptys).toHaveLength(16);
+  });
+
   it("starts nothing for a page that is gone while its start waits at the limit", async () => {
     const { handlers } = create();
     const { pages, first, mine } = owners();

@@ -566,25 +566,24 @@ export function createTerminalSessions({
     }
   };
 
-  const start = async (request: StartRequest, owner: BridgeOwner) => {
-    const { id, workspace, resume, firstMessage, cols, rows } = request;
-    if (resume && firstMessage !== undefined) {
-      throw new BridgeFailure("invalid-request", "A resumed session takes no first message.");
-    }
-    if (unsettled.size >= bridgeLimits.terminals) {
-      await settled([...unsettled].filter(isEnded));
-      freeGone();
-    }
+  const refuseWithoutRoom = (owner: BridgeOwner) => {
     if (closed) throw new BridgeFailure("failed", "Satellite is quitting.");
     if (goneOwners.has(owner)) throw new BridgeFailure("failed", "That window is gone.");
-    if (sessions.has(id)) {
-      throw new BridgeFailure("invalid-request", "That terminal is already running.");
-    }
     if (unsettled.size >= bridgeLimits.terminals) {
       throw new BridgeFailure(
         "limit",
         `Satellite already runs ${String(bridgeLimits.terminals)} terminals. Close one first.`,
       );
+    }
+  };
+
+  const start = async (request: StartRequest, owner: BridgeOwner) => {
+    const { id, workspace, resume, firstMessage, cols, rows } = request;
+    if (resume && firstMessage !== undefined) {
+      throw new BridgeFailure("invalid-request", "A resumed session takes no first message.");
+    }
+    if (sessions.has(id)) {
+      throw new BridgeFailure("invalid-request", "That terminal is already running.");
     }
     const session: Session = {
       id,
@@ -611,6 +610,20 @@ export function createTerminalSessions({
       closedByPage: false,
     };
     sessions.set(id, session);
+    try {
+      if (unsettled.size >= bridgeLimits.terminals) {
+        await settled([...unsettled].filter(isEnded));
+        freeGone();
+      }
+      refuseWithoutRoom(owner);
+    } catch (error) {
+      end(id, session);
+      throw error;
+    }
+    if (isEnded(session)) {
+      tellExit(session, 0, "ended");
+      return { windowsPty: windowsPty(), driven: drivenByVerify() };
+    }
     unsettled.add(session);
     watch(owner);
     try {

@@ -76,6 +76,7 @@ import { agentList, type AgentItem } from "../sessions/agent-list.ts";
 import { AgentsPage } from "../sessions/agents-page.tsx";
 import { focusSession } from "../sessions/focus-session.ts";
 import { CloseSessionDialog } from "../sessions/close-session-dialog.tsx";
+import { closingPlace } from "../sessions/closing-place.ts";
 import { LinkDialog } from "../sessions/link-dialog.tsx";
 import { SessionsPane } from "../sessions/sessions-pane.tsx";
 import { useCloseSession } from "../sessions/use-close-session.ts";
@@ -2049,16 +2050,6 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
             }}
           />
         )}
-        {closing.question !== null && (
-          <CloseSessionDialog
-            key={closing.question.tab.terminalId}
-            number={closing.question.tab.number}
-            place={repoShown?.tiles.find(({ tab }) => tab.key === closing.question?.tab.key)?.label}
-            facts={closing.question.facts}
-            onClose={closing.cancel}
-            onConfirm={closing.confirm}
-          />
-        )}
         {settingsShown && (
           <SettingsPage
             theme={state.theme}
@@ -2090,6 +2081,20 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
             returnFocusTo={asking.returnFocusTo}
             onClose={closeLink}
             notify={notify}
+          />
+        )}
+        {closing.question !== null && (
+          <CloseSessionDialog
+            key={closing.question.tab.terminalId}
+            number={closing.question.tab.number}
+            place={closingPlace(
+              closing.question.tab.workspace,
+              repoShown === null ? sessionHere : undefined,
+              projects ?? [],
+            )}
+            facts={closing.question.facts}
+            onClose={closing.cancel}
+            onConfirm={closing.confirm}
           />
         )}
         <span role="status" data-testid="changes-moved" className="sr-only">
