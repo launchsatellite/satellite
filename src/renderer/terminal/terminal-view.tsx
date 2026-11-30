@@ -80,6 +80,7 @@ export function TerminalView({
   const pane = useRef<HTMLDivElement>(null);
   const show = useRef<() => void>(undefined);
   const hide = useRef<() => void>(undefined);
+  const wake = useRef<() => void>(undefined);
   const prompt = useRef<PromptTarget>(undefined);
   const noticedNow = useRef(false);
   const outward = useRef({ onAskLink, notify, onMissing, onStarted });
@@ -233,6 +234,7 @@ export function TerminalView({
       if (!noticedNow.current) terminal.focus();
       else if (pane.current?.contains(document.activeElement) === false) pane.current.focus();
     };
+    wake.current = gpu.wake;
     hide.current = () => {
       gpu.rest();
       sight.unobserve(element);
@@ -247,12 +249,14 @@ export function TerminalView({
 
     const stopTheme = onThemeChange(() => {
       terminal.options.theme = terminalTheme();
+      gpu.forget();
     });
 
     return () => {
       current = false;
       show.current = undefined;
       hide.current = undefined;
+      wake.current = undefined;
       prompt.current = undefined;
       element.removeEventListener("paste", pasteClipboard, true);
       element.removeEventListener("focusin", tookFocus);
@@ -312,7 +316,11 @@ export function TerminalView({
   }, [onAskLink, notify, onMissing, onStarted]);
 
   useLayoutEffect(() => {
-    if (!shown) hide.current?.();
+    if (shown) return;
+    hide.current?.();
+    return () => {
+      wake.current?.();
+    };
   }, [shown]);
 
   useEffect(() => {

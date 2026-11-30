@@ -6,6 +6,8 @@ export type TerminalRenderer = "webgl" | "dom";
 export interface GpuRenderer {
   take: () => void;
   rest: () => void;
+  wake: () => void;
+  forget: () => void;
   end: () => void;
 }
 
@@ -27,9 +29,11 @@ function letGo(canvases: HTMLCanvasElement[]): void {
   }
 }
 
-function wake(release: () => void): void {
+function leaveResting(release: () => void): boolean {
   const at = resting.indexOf(release);
-  if (at !== -1) resting.splice(at, 1);
+  if (at === -1) return false;
+  resting.splice(at, 1);
+  return true;
 }
 
 export function gpuRenderer(
@@ -60,14 +64,20 @@ export function gpuRenderer(
     release();
     conceal();
   };
+  const wake = () => {
+    leaveResting(releaseHidden);
+  };
+  const forget = () => {
+    if (leaveResting(releaseHidden)) releaseHidden();
+  };
   const rest = () => {
     if (addon === undefined) return;
-    wake(releaseHidden);
+    wake();
     resting.push(releaseHidden);
     if (resting.length > restingLimit) resting.shift()?.();
   };
   const take = () => {
-    wake(releaseHidden);
+    wake();
     if (refused) reveal();
     else if (terminal.element?.style.opacity === "0") drawn ??= terminal.onRender(reveal);
     if (addon !== undefined || refused) return;
@@ -83,22 +93,19 @@ export function gpuRenderer(
     }
     addon = candidate;
     candidate.onContextLoss(() => {
-      if (!resting.includes(releaseHidden)) {
-        release();
-        return;
-      }
-      wake(releaseHidden);
-      releaseHidden();
+      wake();
+      if (terminal.element?.checkVisibility() === true) release();
+      else releaseHidden();
     });
     drawnBy("webgl");
   };
   const end = () => {
-    wake(releaseHidden);
+    wake();
     const canvases = screenCanvases(terminal);
     addon = undefined;
     terminal.dispose();
     letGo(canvases);
   };
   drawnBy("dom");
-  return { take, rest, end };
+  return { take, rest, wake, forget, end };
 }
