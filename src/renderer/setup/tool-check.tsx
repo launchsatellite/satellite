@@ -158,28 +158,24 @@ export function ToolChecks({
   const settled = result !== undefined;
   const rows = result?.ok === true ? result.value : undefined;
   const readyCount = rows === undefined ? 0 : readyTools(rows);
-  if (!listed) {
-    return (
-      <p
-        role="status"
-        data-testid={settled ? `${testPrefix}-ready` : undefined}
-        className="flex items-center justify-center gap-2 text-[12px] text-dim"
-      >
-        <StatusPixel state={settled ? "ready" : "idle"} />
-        {settled
-          ? "Git, GitHub CLI and Claude Code are ready"
-          : "Checking Git, GitHub CLI and Claude Code"}
-      </p>
-    );
-  }
   return (
     <>
       <div
         aria-live="polite"
         aria-busy={!settled}
-        className="overflow-hidden rounded-[10px] border border-line"
+        className={listed ? "overflow-hidden rounded-[10px] border border-line" : undefined}
       >
-        {result?.ok === false ? (
+        {!listed ? (
+          <p
+            data-testid={settled ? `${testPrefix}-ready` : undefined}
+            className="flex items-center justify-center gap-2 text-[12px] text-dim"
+          >
+            <StatusPixel state={settled ? "ready" : "idle"} />
+            {settled
+              ? "Git, GitHub CLI and Claude Code are ready"
+              : "Checking Git, GitHub CLI and Claude Code"}
+          </p>
+        ) : result?.ok === false ? (
           <p className="px-3 py-3 text-[12px] text-fg2">{result.error.message}</p>
         ) : (
           tools.map(({ tool, name }, index) => (
@@ -193,29 +189,31 @@ export function ToolChecks({
           ))
         )}
       </div>
-      <div className="flex flex-wrap items-center justify-end gap-[10px]">
-        <span
-          data-testid={settled ? `${testPrefix}-count` : undefined}
-          className="mr-auto whitespace-nowrap"
-        >
-          <span aria-hidden className="font-pixel text-[13px] text-dim uppercase">
-            {`0${String(readyCount)} / 03`}
-          </span>
-          <span className="sr-only">{`${String(readyCount)} of 3 tools ready`}</span>
-        </span>
-        <span className="contents">
-          <Button
-            variant="ghost"
-            icon="refresh"
-            onClick={checkAgain}
-            disabled={!settled}
-            testId={`${testPrefix}-again`}
+      {listed && (
+        <div className="flex flex-wrap items-center justify-end gap-[10px]">
+          <span
+            data-testid={settled ? `${testPrefix}-count` : undefined}
+            className="mr-auto whitespace-nowrap"
           >
-            Check again
-          </Button>
-          {children}
-        </span>
-      </div>
+            <span aria-hidden className="font-pixel text-[13px] text-dim uppercase">
+              {`0${String(readyCount)} / 03`}
+            </span>
+            <span className="sr-only">{`${String(readyCount)} of 3 tools ready`}</span>
+          </span>
+          <span className="contents">
+            <Button
+              variant="ghost"
+              icon="refresh"
+              onClick={checkAgain}
+              disabled={!settled}
+              testId={`${testPrefix}-again`}
+            >
+              Check again
+            </Button>
+            {children}
+          </span>
+        </div>
+      )}
     </>
   );
 }

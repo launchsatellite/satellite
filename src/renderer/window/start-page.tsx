@@ -1,6 +1,6 @@
 import type { CommandId } from "../commands/command-registry.ts";
 import { CommandRow } from "../commands/command-row.tsx";
-import { CommandButton, useCommands } from "../commands/commands-context.tsx";
+import { CommandButton } from "../commands/commands-context.tsx";
 import { ToolChecks } from "../setup/tool-check.tsx";
 import type { IconName } from "../ui/icon.tsx";
 import { Centred } from "./centred.tsx";
@@ -37,8 +37,7 @@ function FirstRepo() {
   );
 }
 
-function WhereNext() {
-  const commands = useCommands();
+function WhereNext({ canCreate }: { canCreate: boolean }) {
   return (
     <Centred
       title="where to next"
@@ -47,7 +46,7 @@ function WhereNext() {
     >
       <div className="mx-auto flex w-full max-w-[320px] flex-col gap-px">
         {actions
-          .filter(({ command }) => commands.get(command)?.available === true)
+          .filter(({ command }) => canCreate || command !== "workspace.new")
           .map((action) => (
             <CommandRow
               key={action.command}
@@ -60,10 +59,10 @@ function WhereNext() {
   );
 }
 
-export function StartPage({ empty }: { empty: boolean }) {
+export function StartPage({ empty, canCreate }: { empty: boolean; canCreate: boolean }) {
   return (
     <div data-testid="start-page" className="h-full overflow-y-auto">
-      {empty ? <FirstRepo /> : <WhereNext />}
+      {empty ? <FirstRepo /> : <WhereNext canCreate={canCreate} />}
     </div>
   );
 }

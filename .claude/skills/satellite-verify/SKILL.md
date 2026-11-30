@@ -61,7 +61,7 @@ Steps run in order. The first failure stops the run, and its entry carries `erro
 | `drag-drop=<testid>` | drops that file there | |
 | `restart` | closes the app and launches it again on the same home, repo and log, so saved state can be read back | |
 
-A command shortcut is `press=Meta+K` on macOS and `press=Control+Shift+K` on Windows and Linux, apart from Settings on `press=Control+Comma` there, so a journey picks the modifier from the platform, as `projects` does. The driver emulates `prefers-reduced-motion: reduce` from launch, so transitions are off and a screenshot never catches one halfway. Wait for a settled state with `wait-for` rather than a fixed `wait`, as `check-count` appears only once the first run check has answered.
+A command shortcut is `press=Meta+K` on macOS and `press=Control+Shift+K` on Windows and Linux, apart from Settings on `press=Control+Comma` there, so a journey picks the modifier from the platform, as `projects` does. The driver emulates `prefers-reduced-motion: reduce` from launch, so transitions are off and a screenshot never catches one halfway. Wait for a settled state with `wait-for` rather than a fixed `wait`, as `check-ready` appears on the start page once every tool is ready, and `check-count` once the full list has its answer.
 
 `consoleErrors` holds console errors, uncaught errors and unhandled rejections from the first render on, because the driver attaches before the page runs or, when the page already ran, the protocol replays what it buffered.
 

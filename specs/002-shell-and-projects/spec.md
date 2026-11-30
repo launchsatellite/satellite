@@ -29,8 +29,8 @@ Work is spread over several repositories, each in its own editor window. Satelli
 - The command menu on Cmd+K, or Ctrl+Shift+K on Windows and Linux, lists every command available at that moment, except the one that opens the menu, together with the workspaces of every repo that isn't missing. The quick switcher jumps to any workspace in any project by typing part of its name.
 - Light and dark, following the system, with a command to switch.
 - A check for `git`, `gh` and `claude`, on the start page with no repos, from the command menu and in Settings. Each is checked for real, and each failing row shows what is wrong and the next step that fixes it, a command where one exists.
-- The start page, in the centre whenever nothing is open, with the rail hidden. With no repos it welcomes, offers Add a repo and says its folder can be dropped there, over one line once all three tools are ready or the full check as soon as one isn't. With repos it offers New workspace, Go to a workspace and Add a repo, each with its shortcut and only while it is available.
-- Removing a repo leads to the start page, with focus on its first action unless something else holds it. Opening something else while the removal runs stays open, and sessions in other repos keep running.
+- The start page, in the centre whenever nothing is open, with the rail hidden. With no repos it welcomes, offers Add a repo and says its folder can be dropped there, over one line once all three tools are ready or the full check as soon as one isn't. With repos it offers New workspace, Go to a workspace and Add a repo, each with its shortcut, New workspace only while a repo is there to take one.
+- Removing a repo leads to the start page, with focus on its first action unless something else holds it. Whatever is opened while the removal runs stays open, and sessions in other repos keep running.
 
 ## Decisions
 

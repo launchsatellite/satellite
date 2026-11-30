@@ -1093,10 +1093,10 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
       ])?.focus();
     });
   }, []);
-  const onScreen = useRef({ selected: state.selected, repoView, openPage });
+  const onScreen = useRef({ selected: state.selected, repoView, openPage, checking });
   useEffect(() => {
-    onScreen.current = { selected: state.selected, repoView, openPage };
-  }, [state.selected, repoView, openPage]);
+    onScreen.current = { selected: state.selected, repoView, openPage, checking };
+  }, [state.selected, repoView, openPage, checking]);
   useEffect(() => {
     if (landed > 0) focusIfLost();
   }, [landed, focusIfLost]);
@@ -1111,8 +1111,12 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
       const stayed =
         now.openPage === before.openPage &&
         now.repoView === before.repoView &&
+        now.checking === before.checking &&
         now.selected === before.selected;
-      if (stayed) setRepoView(null);
+      if (stayed) {
+        setRepoView(null);
+        setChecking(false);
+      }
       update(
         (current) => ({
           ...current,
@@ -1695,7 +1699,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   const centreAlone = () => {
     if (checking) return <ToolCheckCard onClose={closeCheck} />;
     if (projects === undefined) return null;
-    return <StartPage empty={projects.length === 0} />;
+    return <StartPage empty={projects.length === 0} canCreate={newWorkspaceIn !== undefined} />;
   };
   const centre = () => {
     if (!checking && repoProject !== undefined) {
