@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import type { ProjectView } from "../../shared/bridge-contract.ts";
-import { commandShortcut, useCommands } from "../commands/commands-context.tsx";
 
 function Centred({
   testId,
@@ -18,20 +17,6 @@ function Centred({
         {children}
       </div>
     </div>
-  );
-}
-
-export function NothingSelected() {
-  const switcher = useCommands().get("palette.switcher");
-  const shortcut = switcher === undefined ? undefined : commandShortcut(switcher);
-  return (
-    <Centred testId="nothing-selected" title="Pick a workspace">
-      <p className="mt-1 text-[13px] text-fg2">
-        {shortcut === undefined
-          ? "Choose one on the left."
-          : `Choose one on the left, or press ${shortcut} to jump straight to it.`}
-      </p>
-    </Centred>
   );
 }
 

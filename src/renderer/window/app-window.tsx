@@ -112,8 +112,9 @@ import {
 import type { CentreFiles } from "../sessions/session-tabs.tsx";
 import { ColumnDivider } from "./column-divider.tsx";
 import { fitColumns, railFoldsBelow, reachableColumns, type RailShape } from "./columns.ts";
-import { FolderMissing, NothingSelected } from "./empty-states.tsx";
+import { FolderMissing } from "./empty-states.tsx";
 import { useInterfaceState } from "./interface-state.ts";
+import { StartPage } from "./start-page.tsx";
 import { TopRow, useWindowFrame } from "./top-row.tsx";
 
 type CommandSpec = Omit<Command, "run"> & { run: () => void | Promise<void> };
@@ -396,8 +397,13 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   }, [sidebarShown, update]);
   const narrow = width < railFoldsBelow;
   const railFolds = narrow || repoProject !== undefined;
+  const nothingOpen = selection === null && repoProject === undefined;
   const railShape: RailShape =
-    state.rail === "hidden" ? "hidden" : railFolds && !railUnfolded ? "folded" : "open";
+    nothingOpen || state.rail === "hidden"
+      ? "hidden"
+      : railFolds && !railUnfolded
+        ? "folded"
+        : "open";
   const railOpen = railShape === "open";
   const columns = fitColumns(state.columns, width, sidebarShown, railShape);
   const reachable = reachableColumns(columns, width, railShape);
@@ -413,6 +419,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   const closeCheck = useCallback(() => {
     setChecking(false);
   }, []);
+  const [landed, setLanded] = useState(0);
   const choose = useCallback(
     (ref: WorkspaceRef) => {
       setChecking(false);
@@ -1074,35 +1081,50 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   const closeArchive = useCallback(() => {
     setArchiving(null);
   }, []);
-  const focusSidebarIfLost = useCallback(() => {
+  const focusIfLost = useCallback(() => {
     requestAnimationFrame(() => {
       const active = document.activeElement;
       if (active !== null && active !== document.body && active.isConnected) return;
       firstVisible([
+        "[data-testid='start-page'] button",
         "[aria-label='Sidebar'] nav button",
         "[aria-label='Sidebar'] button[aria-label='Add a repo']",
         "[data-testid='sidebar-show']",
       ])?.focus();
     });
   }, []);
+  const onScreen = useRef({ selected: state.selected, repoView, openPage });
+  useEffect(() => {
+    onScreen.current = { selected: state.selected, repoView, openPage };
+  }, [state.selected, repoView, openPage]);
+  useEffect(() => {
+    if (landed > 0) focusIfLost();
+  }, [landed, focusIfLost]);
   const removeProject = useCallback(
     async (projectId: string, name: string, worktrees: string | undefined) => {
+      const before = onScreen.current;
       const forgot = await remove(projectId);
       if (forgot === undefined) return;
       forgetProject(projectId);
       setPage((shown) => (shown?.kind === "repo" && shown.projectId === projectId ? null : shown));
+      const now = onScreen.current;
+      const stayed =
+        now.openPage === before.openPage &&
+        now.repoView === before.repoView &&
+        now.selected === before.selected;
+      if (stayed) setRepoView(null);
       update(
         (current) => ({
           ...current,
-          selected: current.selected?.projectId === projectId ? null : current.selected,
+          selected: stayed || current.selected?.projectId === projectId ? null : current.selected,
         }),
         true,
       );
+      setLanded((count) => count + 1);
       refresh();
       notify(forgotSentence(name, forgot, worktrees), "notice");
-      focusSidebarIfLost();
     },
-    [remove, forgetProject, update, refresh, notify, focusSidebarIfLost],
+    [remove, forgetProject, update, refresh, notify],
   );
   const closeRemoving = useCallback(() => {
     setRemoving(null);
@@ -1124,7 +1146,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     leaveArchived(archiving.project.id, key);
     notify(archivedSentence(String(name), branch, leftover), leftover === null ? "info" : "error");
     setArchiving(null);
-    focusSidebarIfLost();
+    focusIfLost();
   };
   const closeArchiveMerged = useCallback(() => {
     setArchivingMerged(null);
@@ -1136,7 +1158,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     }
     if (failed > 0) return;
     setArchivingMerged(null);
-    focusSidebarIfLost();
+    focusIfLost();
   };
   const registry = useMemo(() => {
     const theme = (choice: ThemeChoice) => () => {
@@ -1314,7 +1336,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
             id: "rail.toggle",
             title: railOpen ? "Hide the rail" : "Show the rail",
             shortcut: { key: "e" },
-            available: true,
+            available: !nothingOpen,
             run: () => {
               if (!railOpen) {
                 const opener = "[data-testid='rail-open'], [data-testid='rail-show']";
@@ -1349,7 +1371,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
           {
             id: "focus.repository",
             title: "Focus the repository",
-            available: true,
+            available: !nothingOpen,
             run: () => {
               if (!railOpen)
                 flushSync(() => {
@@ -1581,6 +1603,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     readyListed,
     runningListed,
     railOpen,
+    nothingOpen,
     showRail,
     showPanel,
     changesView,
@@ -1670,10 +1693,9 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     />
   );
   const centreAlone = () => {
-    if (checking) return <ToolCheckCard key="revisit" firstRun={false} onClose={closeCheck} />;
+    if (checking) return <ToolCheckCard onClose={closeCheck} />;
     if (projects === undefined) return null;
-    if (projects.length === 0) return <ToolCheckCard key="first-run" firstRun />;
-    return <NothingSelected />;
+    return <StartPage empty={projects.length === 0} />;
   };
   const centre = () => {
     if (!checking && repoProject !== undefined) {
@@ -1696,17 +1718,15 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     ) {
       return (
         <>
-          {sidebarLead !== null && (
-            <TopRow
-              frame={frameLook}
-              left={centreEdges.left}
-              right={centreEdges.right}
-              pad={[16, 10]}
-              className="h-12"
-            >
-              {sidebarLead}
-            </TopRow>
-          )}
+          <TopRow
+            frame={frameLook}
+            left={centreEdges.left}
+            right={centreEdges.right}
+            pad={[16, 10]}
+            className="h-12"
+          >
+            {sidebarLead}
+          </TopRow>
           <div className="min-h-0 flex-1">{centreAlone()}</div>
         </>
       );

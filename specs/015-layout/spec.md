@@ -29,7 +29,7 @@ Layout owns the frame of the window, the rail, the repo view and the kit. Each f
 - News never opens a folded panel. Pressing something that points at a panel does, from a readout in the header, a Needs you row or a command, and it also shows a hidden or folded rail. Only a command also moves focus to the panel's header.
 - When a panel that holds focus goes, focus moves to the next panel's header. Opening a nested worktree from its panel moves focus to the Inside button, and that button moves it back to Worktrees.
 - A nested worktree's rail starts with Inside and its workspace's name, a button that opens that workspace.
-- Under 1100px of window, and in the repo view, the rail folds to one button with a signal pixel while the workspace needs you, which opens the same page.
+- Under 1100px of window, and in the repo view, the rail folds to one button with a signal pixel while the workspace needs you, which opens the same page. With nothing open the rail is hidden and its commands wait, and the saved choice comes back with the next workspace.
 
 **Pages and overlays**
 - Anything with sections or forms is a page in the centre or, for Settings, the whole window. A page keeps a way back and lets a needs you through as a toast.

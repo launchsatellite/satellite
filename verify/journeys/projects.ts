@@ -136,6 +136,14 @@ async function centreReads(session: AppSession, title: string, when: string): Pr
   );
 }
 
+async function focusOn(session: AppSession, testId: string, when: string): Promise<void> {
+  await waitUntil(
+    () => session.page.getByTestId(testId).evaluate((element) => element.matches(":focus")),
+    waitMs,
+    `${testId} never took focus ${when}`,
+  );
+}
+
 async function run(session: AppSession): Promise<void> {
   const before = await snapshot(session.folder("alpha"));
 
@@ -192,6 +200,7 @@ async function run(session: AppSession): Promise<void> {
     "after removing alpha",
   );
   await gone(session, "project-alpha", "after removing it");
+  await focusOn(session, "start-new-workspace", "after removing alpha");
   await session.screenshot("projects-removed");
 
   compareSnapshots(before, await snapshot(session.folder("alpha")));
@@ -288,6 +297,7 @@ async function run(session: AppSession): Promise<void> {
     "after removing the moved beta",
   );
   await visible(session, "no-projects", "after removing the moved beta");
+  await focusOn(session, "add-first-project", "after removing the last repo");
 
   assert.equal(
     session.consoleErrors.length,

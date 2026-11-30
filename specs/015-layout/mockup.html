@@ -259,9 +259,6 @@ table.cmp td{color:#B4B4B8}
 .check .ro{margin-left:auto}
 .cfoot{display:flex;align-items:center;gap:10px}
 .cfoot .ro{margin:0 auto 0 0}
-.hello{margin:auto;width:500px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:34px 34px 30px;display:flex;flex-direction:column;gap:18px}
-.hello h3{font:700 40px/.95 "Funnel Display";letter-spacing:-.045em}
-.hello .lead{margin-top:-8px;font-size:14px;color:var(--fg2)}
 .tool{display:flex;align-items:center;gap:10px}
 .snav{gap:2px;padding-bottom:12px}
 .snav .row{height:32px;flex:none;color:var(--fg);font-weight:500}
@@ -1160,9 +1157,9 @@ table.cmp td{color:#B4B4B8}
 
 <section class="sec" id="first">
   <div class="sec-h"><span class="ro">10</span><h2>first run</h2>
-    <p>One card in the middle checks git, gh and Claude Code, then offers one action, add your first repo. Once a repo is in, the guide cards walk through the four things nobody guesses beside the real controls.</p></div>
+    <p>The start page offers one action, add a repo, and says in one line that the tools are ready. It lists them only when one needs a fix. Once a repo is in, the guide cards walk through the four things nobody guesses beside the real controls.</p></div>
   <div class="frame">
-  <div class="win dk">
+  <div class="win dk" style="--rw:8px">
     <aside class="side">
       <div class="tl"><i></i><i></i><i></i><span class="sp"></span><span class="ib"><svg class="i"><use href="#i-side"/></svg></span></div>
       <div class="brand"><svg style="color:var(--fg)"><use href="#mk-twin"/></svg>satellite</div>
@@ -1175,14 +1172,15 @@ table.cmp td{color:#B4B4B8}
       <div class="foot"><span class="row"><svg class="i s"><use href="#i-agents"/></svg>Agents<span class="rt"><span class="k">⌘G</span></span></span><span class="ib"><svg class="i"><use href="#i-sliders"/></svg></span></div>
     </aside>
     <main class="main">
-      <div class="hello">
+      <div class="ov mid">
+        <svg width="44" height="36"><use href="#mk-twin"/></svg>
         <h3>welcome to satellite</h3>
-        <div class="lead">Three checks, then add your first repo.</div>
-        <div class="checks"><div class="check"><span class="px lg r"></span><b>Git</b><span>x.y.z found</span><span class="ro">✓</span></div><div class="check"><span class="px lg r"></span><b>GitHub CLI</b><span>Signed in as alex</span><span class="ro">✓</span></div><div class="check"><span class="px lg r"></span><b>Claude Code</b><span>x.y.z found</span><span class="ro">✓</span></div></div>
-        <div class="cfoot"><span class="ro">03 / 03</span><span class="btn ghost"><svg class="i s"><use href="#i-refresh"/></svg>Check again</span><span class="btn pri">Add your first repo<span class="k">⌘O</span></span></div>
+        <div class="lead">Add a repo, then start Claude Code in it.</div>
+        <div><span class="btn pri">Add a repo<span class="k">⌘O</span></span></div>
+        <div style="margin-top:12px;font-size:12px;color:var(--dim)">or drop its folder here</div>
+        <div style="margin-top:16px;font-size:12px;color:var(--dim)"><span class="px lg r" style="display:inline-block;margin-right:8px"></span>Git, GitHub CLI and Claude Code are ready</div>
       </div>
     </main>
-    <aside class="rail"></aside>
   </div>
   </div>
 </section>
