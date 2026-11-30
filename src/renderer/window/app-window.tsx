@@ -1114,13 +1114,17 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
         now.checking === before.checking &&
         now.selected === before.selected;
       if (stayed) {
-        setRepoView(null);
-        setChecking(false);
+        setRepoView((shown) => (shown === before.repoView ? null : shown));
+        setChecking((shown) => shown && !before.checking);
       }
       update(
         (current) => ({
           ...current,
-          selected: stayed || current.selected?.projectId === projectId ? null : current.selected,
+          selected:
+            (stayed && current.selected === before.selected) ||
+            current.selected?.projectId === projectId
+              ? null
+              : current.selected,
         }),
         true,
       );
