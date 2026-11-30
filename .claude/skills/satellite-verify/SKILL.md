@@ -205,6 +205,7 @@ Before trusting a new check, turn its guard off for one run and see the journey 
 | 008 Pull request, a hostile failed check whose name starts with `--repo evil/x` and holds markup and a direction override, a reviewer login with a direction override and a review id carrying text | `hostile-description` | `pull-request` |
 | 008 Pull request, the signed out sentence | `not-signed-in` | `pull-request` |
 | 008 Pull request, the sentence with its prepared request for a branch with no pull request | `mixed-changes` | |
+| 016 Terminal, opening from a workspace with no session and from the menu, the folder it starts in, the same shell again, the Claude Code tab beside it, a command typed at its prompt listed and asked about at close, an exit code read as its end, and both menu choices taking the keyboard | `terminal` | `terminal` |
 | 009 Running processes, the count in the header, the list with command and port, and a port link that asks first and opens only a loopback address | `dev-server` | `processes` |
 | 009 Running processes, the count on the row, the session and age in the list, and a process younger than 10 seconds left out | `dev-server` | |
 | 009 Running processes, Stop ending a process and its child, and stop requests for a stranger, the session or a start five seconds off refused | `dev-server` | `processes` |
