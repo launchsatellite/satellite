@@ -309,11 +309,42 @@ export function NewWorkspacePage({
   };
 
   const locked = phase.kind !== "form";
-  const shownProblem = refusal ?? problem;
+  const shownProblem =
+    refusal ?? (phase.kind === "reading" || phase.kind === "unavailable" ? null : problem);
   const prepared = phase.kind === "reading" || phase.kind === "unavailable" ? null : phase.prepared;
   const startView = prepared?.start;
+  const action =
+    phase.kind === "running" ? (
+      <Button
+        key="stop"
+        variant="ghost"
+        disabled={phase.stopping}
+        onClick={stopCreation}
+        testId="cancel-creation"
+      >
+        Cancel
+      </Button>
+    ) : phase.kind === "failed" ? (
+      <Button
+        onClick={() => {
+          setPhase({ kind: "form", prepared: phase.prepared });
+        }}
+        testId="try-again-workspace"
+      >
+        Try again
+      </Button>
+    ) : (
+      <Button
+        onClick={create}
+        disabled={!canCreate}
+        shortcut={shortcutLabel({ key: "↵", ctrlAlone: true }, platform)}
+        testId="create-workspace"
+      >
+        Create and start
+      </Button>
+    );
   const pickers = (
-    <div className="flex flex-wrap items-center gap-2 border-t border-line px-3 py-2">
+    <div className="grid min-h-[45px] grid-cols-1 gap-2 @md:grid-cols-3 border-t border-line bg-side p-2">
       <Select
         label="Repo"
         testId="workspace-repo"
@@ -329,7 +360,7 @@ export function NewWorkspacePage({
           value: listed.id,
           label: visibleLabel(listed.name),
         }))}
-        className="h-7 max-w-[200px]"
+        className="h-7 w-full min-w-0 bg-bg"
       />
       {prepared !== null && startView !== undefined && startView.kind !== "empty" && (
         <Select
@@ -338,7 +369,7 @@ export function NewWorkspacePage({
           value={start}
           disabled={locked}
           onChange={setStart}
-          className="h-7 max-w-[260px]"
+          className="h-7 w-full min-w-0 bg-bg"
           options={[
             {
               value: defaultStart,
@@ -356,7 +387,7 @@ export function NewWorkspacePage({
           id={nameId}
           aria-label="Workspace name"
           testId="workspace-name"
-          className="h-7 w-[200px] font-mono"
+          className="h-7 w-full min-w-0 bg-bg font-mono"
           value={name}
           maxLength={workspaceNameLimit}
           spellCheck={false}
@@ -377,86 +408,17 @@ export function NewWorkspacePage({
           }}
         />
       )}
-      <span className="flex-1" />
-      {phase.kind === "running" ? (
-        <Button
-          key="stop"
-          variant="ghost"
-          disabled={phase.stopping}
-          onClick={stopCreation}
-          testId="cancel-creation"
-        >
-          Cancel
-        </Button>
-      ) : phase.kind === "failed" ? (
-        <Button
-          onClick={() => {
-            setPhase({ kind: "form", prepared: phase.prepared });
-          }}
-          testId="try-again-workspace"
-        >
-          Try again
-        </Button>
-      ) : (
-        <Button
-          onClick={create}
-          disabled={!canCreate}
-          shortcut={shortcutLabel({ key: "↵", ctrlAlone: true }, platform)}
-          testId="create-workspace"
-        >
-          Create and start
-        </Button>
-      )}
     </div>
   );
 
-  return (
-    <Page
-      title="what should claude code do"
-      lead={`A fresh worktree and branch in ${projectName}, with its own Claude Code session.`}
-      testId="new-workspace-page"
-      back="Cancel"
-      onBack={() => {
-        if (phase.kind !== "running") onBack();
-      }}
-      frame={frame}
-      edges={edges}
-      focusFirst="textarea"
-      start={
-        <span className="truncate text-[13px] font-semibold">
-          <span className="text-dim">{projectName} / </span>new workspace
-        </span>
-      }
-    >
-      <div
-        onKeyDown={press}
-        className="flex flex-col overflow-hidden rounded-[10px] border border-ctl bg-side focus-within:border-accent"
-      >
-        <label htmlFor={requestId} className="sr-only">
-          Request for Claude Code
-        </label>
-        <textarea
-          id={requestId}
-          data-testid="workspace-request"
-          value={request}
-          maxLength={bridgeLimits.firstMessageChars}
-          disabled={phase.kind === "running"}
-          rows={5}
-          placeholder="Describe the change, or leave it empty to start a blank session"
-          aria-invalid={!wordy}
-          onChange={(event) => {
-            setRequest(event.target.value);
-          }}
-          className={`${fieldLook} h-auto min-h-[120px] resize-y rounded-none border-0 bg-transparent py-3 text-[14px] leading-[21px]`}
-        />
-        {pickers}
-      </div>
+  const below = (
+    <>
       <p
         key={refusal ?? "typed"}
         id={problemId}
         data-testid="workspace-name-problem"
         role={refusal === null ? undefined : "alert"}
-        className={`text-[12px] ${shownProblem === null && wordy && full === null ? "text-dim" : "text-danger"}`}
+        className={`text-center text-[12px] ${shownProblem === null && wordy && full === null ? "text-dim" : "text-danger"}`}
       >
         {visibleText(
           shownProblem ??
@@ -467,20 +429,27 @@ export function NewWorkspacePage({
         )}
       </p>
       {phase.kind === "reading" && (
-        <p className="text-[13px] break-words text-dim">Reading {projectName}…</p>
+        <p className="text-center text-[12px] break-words text-dim">Reading {projectName}…</p>
       )}
       {phase.kind === "unavailable" && (
-        <p role="alert" data-testid="workspace-failure" className="text-[13px] text-danger">
+        <p
+          role="alert"
+          data-testid="workspace-failure"
+          className="text-center text-[13px] break-words text-danger"
+        >
           {visibleText(phase.message)}
         </p>
       )}
       {startView?.kind === "empty" && (
-        <p data-testid="workspace-start-note" className="text-[13px] text-fg2">
+        <p
+          data-testid="workspace-start-note"
+          className="text-center text-[13px] break-words text-fg2"
+        >
           {projectName} has no commits yet. Make a first commit, then make a workspace.
         </p>
       )}
       {phase.kind === "form" && (
-        <p data-testid="workspace-hooks-note" className="text-[12px] text-dim">
+        <p data-testid="workspace-hooks-note" className="text-center text-[12px] text-dim">
           git runs the repository&apos;s own checkout hooks and filters, as it does in your
           terminal.
         </p>
@@ -508,6 +477,52 @@ export function NewWorkspacePage({
           )}
         </div>
       )}
+    </>
+  );
+
+  return (
+    <Page
+      title="what should claude code do"
+      lead={`A fresh worktree and branch in ${projectName}, with its own Claude Code session.`}
+      testId="new-workspace-page"
+      back="Cancel"
+      onBack={() => {
+        if (phase.kind !== "running") onBack();
+      }}
+      frame={frame}
+      edges={edges}
+      focusFirst="textarea"
+      below={below}
+      start={
+        <span className="truncate text-[13px] font-semibold">
+          <span className="text-dim">{projectName} / </span>new workspace
+        </span>
+      }
+    >
+      <div
+        onKeyDown={press}
+        className="@container flex flex-col overflow-hidden rounded-[10px] border border-ctl bg-bg has-[textarea:focus]:border-accent has-[textarea:focus]:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_22%,transparent)]"
+      >
+        <label htmlFor={requestId} className="sr-only">
+          Request for Claude Code
+        </label>
+        <textarea
+          id={requestId}
+          data-testid="workspace-request"
+          value={request}
+          maxLength={bridgeLimits.firstMessageChars}
+          disabled={phase.kind === "running"}
+          rows={4}
+          placeholder="Describe the change, or leave it empty to start a blank session"
+          aria-invalid={!wordy}
+          onChange={(event) => {
+            setRequest(event.target.value);
+          }}
+          className={`${fieldLook} field-sizing-content h-auto max-h-[240px] min-h-[108px] resize-none rounded-none border-0 bg-transparent px-4 py-3 text-[14px] leading-[21px]`}
+        />
+        <div className="flex justify-end px-2 pb-2">{action}</div>
+        {pickers}
+      </div>
     </Page>
   );
 }
