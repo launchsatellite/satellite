@@ -42,7 +42,7 @@ export function createNotices({ inFront, subject, show, setBadge, open }: Notice
   const retry = new Map<string, Needing>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let shownAt: number | undefined;
-  let shown: { notice: ShownNotice; keys: string[] } | undefined;
+  let shown: { notice: ShownNotice; keys: string[]; forSession: boolean } | undefined;
   let failureLogged = false;
   let runs = 0;
   const quiet = () => stopped || !enabled || inFront();
@@ -72,13 +72,14 @@ export function createNotices({ inFront, subject, show, setBadge, open }: Notice
     const named = entries.flatMap((entry, index): Named[] => {
       const key = placeKey(entry.workspace);
       const found = subjects[index];
-      if (!needing.has(key) || found === undefined) return [];
+      const current = needing.get(key);
+      if (current === undefined || found === undefined) return [];
       if (found.status === "rejected" || run !== runs) {
         if (found.status === "rejected") failed(found.reason);
         retry.set(key, entry);
         return [];
       }
-      return found.value === undefined ? [] : [{ entry, subject: found.value }];
+      return found.value === undefined ? [] : [{ entry: current, subject: found.value }];
     });
     const [first, ...rest] = named;
     const target = named.at(-1);
@@ -95,7 +96,9 @@ export function createNotices({ inFront, subject, show, setBadge, open }: Notice
       const alone = single ? needing.get(keys[0] ?? "") : undefined;
       open(alone ?? [...needing.values()].at(-1) ?? target.entry);
     });
-    if (notice !== undefined) shown = { notice, keys };
+    if (notice !== undefined) {
+      shown = { notice, keys, forSession: single && first.entry.reason === "session" };
+    }
     return true;
   };
   const flush = () => {
@@ -147,7 +150,14 @@ export function createNotices({ inFront, subject, show, setBadge, open }: Notice
         if (!next.has(key)) pending.delete(key);
       }
       needing = next;
-      if (shown?.keys.every((key) => !next.has(key))) closeShown();
+      if (shown !== undefined) {
+        const { keys, forSession } = shown;
+        const waits = list.some(
+          (entry) =>
+            keys.includes(placeKey(entry.workspace)) && (!forSession || entry.reason === "session"),
+        );
+        if (!waits) closeShown();
+      }
       schedule();
     },
     setEnabled(on) {
