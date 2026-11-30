@@ -15,7 +15,7 @@ function searchFolders(searchPath: string, windows: boolean): string[] {
     .filter((folder) => /^(?:[a-zA-Z]:[\\/]|\\\\)/.test(folder));
 }
 
-async function isRunnableFile(path: string): Promise<boolean> {
+export async function isRunnableFile(path: string): Promise<boolean> {
   try {
     if (!(await stat(path)).isFile()) return false;
     await access(path, constants.X_OK);

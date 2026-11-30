@@ -31,6 +31,7 @@ export type CommandId =
   | "session.previous"
   | "session.left"
   | "session.right"
+  | "terminal.open"
   | "settings.show"
   | "tools.check"
   | "guide.show"

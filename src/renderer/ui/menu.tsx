@@ -1,0 +1,35 @@
+import { Menu } from "@base-ui/react/menu";
+import { Icon, type IconName } from "./icon.tsx";
+
+export const menuLook =
+  "max-w-[min(320px,var(--available-width))] min-w-[220px] rounded-[10px] border border-line bg-raised p-1 shadow-raised outline-none [app-region:no-drag]";
+
+export const menuLine = <Menu.Separator className="-mx-1 my-1 h-px bg-line" />;
+
+export function MenuItem({
+  icon,
+  label,
+  testId,
+  disabled = false,
+  onClick,
+}: {
+  icon?: IconName;
+  label: string;
+  testId: string;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <Menu.Item
+      data-testid={testId}
+      disabled={disabled}
+      onClick={onClick}
+      className="flex h-7 items-center gap-2 rounded-[6px] px-2 text-[13px] whitespace-nowrap outline-none select-none data-disabled:opacity-[0.38] data-highlighted:not-data-disabled:bg-accent data-highlighted:not-data-disabled:text-on-accent data-highlighted:data-disabled:bg-hover text-fg"
+    >
+      <span className="flex size-4 flex-none items-center justify-center">
+        {icon !== undefined && <Icon name={icon} />}
+      </span>
+      {label}
+    </Menu.Item>
+  );
+}

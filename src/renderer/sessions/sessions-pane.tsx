@@ -41,6 +41,7 @@ import {
   sentText,
   type PromptTarget,
 } from "./send-to-claude-code.ts";
+import { CommandButton } from "../commands/commands-context.tsx";
 import { diffTabId, diffTabPanelId } from "../changes/diff-tab.tsx";
 import { fileTabId, fileTabPanelId } from "../files/file-tabs.tsx";
 import { stopSentence } from "./stop-reasons.ts";
@@ -287,6 +288,14 @@ function EmptyWorkspace({
           </>
         )}
       </div>
+      <CommandButton
+        command="terminal.open"
+        variant="ghost"
+        icon="terminal"
+        testId="open-terminal-here"
+      >
+        Open a terminal
+      </CommandButton>
     </div>
   );
 }
@@ -311,7 +320,9 @@ export function SessionsPane({
   const diffFront = repo === null && files.diff?.front === true;
   const covered = fileFront || diffFront;
   const tabs = selected === null ? [] : sessions.tabsOf(selected);
-  const active = selected === null ? undefined : sessions.activeOf(selected);
+  const agents = selected === null ? [] : sessions.agentsOf(selected);
+  const activeIn = repo === null ? sessions.activeOf : sessions.activeAgentOf;
+  const active = selected === null ? undefined : activeIn(selected);
   const shownTab = tabs.find((tab) => tab.key === active);
   const targets = useRef(new Map<string, PromptTarget>());
   const [missing, setMissing] = useState<string>();
@@ -431,29 +442,37 @@ export function SessionsPane({
             onSessionsFront();
             sessions.activate(key);
           }}
+          onStart={() => {
+            onSessionsFront();
+            sessions.showStart(selected);
+          }}
           closing={closing}
           onClose={onCloseSession}
           onMove={onMoveSession}
         />
       )}
-      {repo === null && selected !== null && tabs.length === 0 && !covered && (
-        <EmptyWorkspace
-          key={`${selected.projectId}/${selected.workspace}`}
-          workspace={selected}
-          holder={holder}
-          missing={missing}
-          atLimit={sessions.all.length >= tabLimit}
-          onOpen={(resume) => sessions.open(selected, resume)}
-          onResumeQuietly={
-            resumeAllowed && missing === undefined && sessions.resumesQuietly(selected)
-              ? resumeHere
-              : undefined
-          }
-          onCheckAgain={() => {
-            sessions.resumeOnClick(selected);
-          }}
-        />
-      )}
+      {repo === null &&
+        selected !== null &&
+        agents.length === 0 &&
+        shownTab === undefined &&
+        !covered && (
+          <EmptyWorkspace
+            key={`${selected.projectId}/${selected.workspace}`}
+            workspace={selected}
+            holder={holder}
+            missing={missing}
+            atLimit={sessions.all.length >= tabLimit}
+            onOpen={(resume) => sessions.open(selected, resume)}
+            onResumeQuietly={
+              resumeAllowed && missing === undefined && sessions.resumesQuietly(selected)
+                ? resumeHere
+                : undefined
+            }
+            onCheckAgain={() => {
+              sessions.resumeOnClick(selected);
+            }}
+          />
+        )}
       <div
         ref={fileHost}
         role="tabpanel"
@@ -473,7 +492,7 @@ export function SessionsPane({
       </div>
       <div
         ref={setStage}
-        hidden={repo === null ? tabs.length === 0 || covered : tiles.length === 0}
+        hidden={repo === null ? shownTab === undefined || covered : tiles.length === 0}
         className={repo === null ? "min-h-0 flex-1" : "grid min-h-0 flex-1 p-[6px]"}
         style={
           repo === null
@@ -514,6 +533,7 @@ export function SessionsPane({
               <TerminalView
                 key={tab.terminalId}
                 terminalId={tab.terminalId}
+                program={tab.program}
                 workspace={tab.workspace}
                 resume={tab.resume}
                 firstMessage={tab.firstMessage}

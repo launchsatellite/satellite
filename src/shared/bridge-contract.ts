@@ -700,15 +700,24 @@ export const bridgeRequests = {
     response: empty,
   },
   "terminal.start": {
-    request: z.strictObject({
-      id: terminalId,
-      program: z.literal("claude"),
-      workspace: workspaceRef,
-      resume: z.boolean(),
-      firstMessage: firstMessage.optional(),
-      cols,
-      rows,
-    }),
+    request: z.discriminatedUnion("program", [
+      z.strictObject({
+        id: terminalId,
+        program: z.literal("claude"),
+        workspace: workspaceRef,
+        resume: z.boolean(),
+        firstMessage: firstMessage.optional(),
+        cols,
+        rows,
+      }),
+      z.strictObject({
+        id: terminalId,
+        program: z.literal("shell"),
+        workspace: workspaceRef,
+        cols,
+        rows,
+      }),
+    ]),
     response: z.strictObject({ windowsPty: windowsPty.nullable(), driven: z.boolean() }),
   },
   "terminal.write": {

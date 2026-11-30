@@ -280,9 +280,31 @@ describe("createBridgeRouter", () => {
       const result = await route("terminal.start", payload, owner);
       expect(result).toMatchObject({ ok: false, error: { code: "invalid-request" } });
     }
+    const shell = {
+      id: terminalId,
+      program: "shell",
+      workspace: { projectId: terminalId, workspace: "main" },
+      cols: 80,
+      rows: 24,
+    };
+    const extras = [
+      { resume: false },
+      { firstMessage: "two words" },
+      { command: "/bin/sh" },
+      { args: ["-c", "id"] },
+      { cwd: "/" },
+      { env: { PATH: "/" } },
+      { workspace: undefined },
+    ];
+    for (const extra of extras) {
+      const result = await route("terminal.start", { ...shell, ...extra }, owner);
+      expect(result).toMatchObject({ ok: false, error: { code: "invalid-request" } });
+    }
     noHandlerRan(handlers);
     expect(await route("terminal.start", valid, owner)).toMatchObject({ ok: true });
     expect(handlers["terminal.start"]).toHaveBeenCalledWith(valid, owner);
+    expect(await route("terminal.start", shell, owner)).toMatchObject({ ok: true });
+    expect(handlers["terminal.start"]).toHaveBeenCalledWith(shell, owner);
   });
 
   it("refuses a project id that is not a uuid", async () => {

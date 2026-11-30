@@ -249,6 +249,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   const sessions = useSessions(notify);
   const {
     open: openSession,
+    openTerminal,
     activate: activateSession,
     forgetWorkspace,
     forgetGone,
@@ -341,6 +342,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     );
   }, [projects, selectedId, selectedKey, update]);
   const allSessions = sessions.all;
+  const openAgents = sessions.agents;
   const listedNames = useRef(new Map<string, string | null>());
   useEffect(() => {
     if (projects === undefined) return;
@@ -367,9 +369,9 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
           count + project.workspaces.filter((workspace) => workspace.key !== "main").length,
         0,
       ),
-      sessions: allSessions.length,
+      sessions: openAgents.length,
     }),
-    [projects, allSessions],
+    [projects, openAgents],
   );
   const guideListed = projects !== undefined && projects.length > 0;
   const markGuideSeen = useCallback(() => {
@@ -562,8 +564,13 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     [hereText],
   );
   const mainHere = changesHere?.workspace === "main";
-  const activeSession = sessionHere === undefined ? undefined : sessions.activeOf(sessionHere);
-  const tabsHere = sessionHere === undefined ? [] : sessions.tabsOf(sessionHere);
+  const activeIn = repoProject === undefined ? sessions.activeOf : sessions.activeAgentOf;
+  const activeSession = sessionHere === undefined ? undefined : activeIn(sessionHere);
+  const agentsHere = sessionHere === undefined ? [] : sessions.agentsOf(sessionHere);
+  const tabsHere =
+    sessionHere === undefined || repoProject !== undefined
+      ? agentsHere
+      : sessions.tabsOf(sessionHere);
   const sessionsShown =
     !checking &&
     (repoProject !== undefined ||
@@ -814,9 +821,9 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
       : nextStep({
           ...pullRequestFacts(shownEntry, branchHere),
           agreed: sameBranch,
-          sessions: tabsHere,
+          sessions: agentsHere,
           nestedAlone:
-            holderHere !== undefined && tabsHere.every(({ status }) => status === "stopped"),
+            holderHere !== undefined && agentsHere.every(({ status }) => status === "stopped"),
           archivable: archivableWorkspace !== undefined,
           holds:
             selectedProject?.workspaces.some(({ inside }) => inside === selectedWorkspace.key) ===
@@ -952,11 +959,11 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   );
   const hasSession = useCallback(
     (ref: WorkspaceRef) =>
-      allSessions.some(
+      openAgents.some(
         (tab) =>
           tab.workspace.projectId === ref.projectId && tab.workspace.workspace === ref.workspace,
       ),
-    [allSessions],
+    [openAgents],
   );
 
   const askRemove = useCallback(
@@ -990,14 +997,14 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   }, []);
   const inbox = useMemo(
     () =>
-      inboxRows(inboxReasons(allSessions, pullRequests.needing), ({ projectId, workspace }) =>
+      inboxRows(inboxReasons(openAgents, pullRequests.needing), ({ projectId, workspace }) =>
         (projects ?? []).some(
           (project) =>
             project.id === projectId &&
             project.workspaces.some((listed) => listed.key === workspace),
         ),
       ),
-    [allSessions, pullRequests.needing, projects],
+    [openAgents, pullRequests.needing, projects],
   );
   const needing = useMemo(
     () => inbox.map(({ workspace }) => `${workspace.projectId}/${workspace.workspace}`).join("\n"),
@@ -1288,6 +1295,24 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
               if (sessionHere === undefined) return;
               if (openSession(sessionHere, false)) setPalette(null);
               else notify(tabLimitSentence, "error");
+            },
+          },
+          {
+            id: "terminal.open",
+            title: "Open the terminal",
+            available: sessionHere !== undefined && folderHere,
+            run: () => {
+              if (sessionHere === undefined) return;
+              if (!openTerminal(sessionHere)) {
+                notify(tabLimitSentence, "error");
+                return;
+              }
+              flushSync(() => {
+                setPalette(null);
+                setFront(null);
+                select(sessionHere);
+              });
+              focusColumn("column-centre", '[data-testid="terminal"] textarea');
             },
           },
           {
@@ -1646,6 +1671,8 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     pastRightSession,
     moveSession,
     openSession,
+    openTerminal,
+    select,
     askToCloseSession,
     activateSession,
     nextNeed,
@@ -2026,7 +2053,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
               <RepoPage
                 key={pageRepo.id}
                 project={pageRepo}
-                sessions={runningHere(pageRepo, allSessions, () => 0).sessions}
+                sessions={runningHere(pageRepo, openAgents, () => 0).sessions}
                 onRemove={() => {
                   askRemove(pageRepo);
                 }}
@@ -2201,6 +2228,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
         {closing.question !== null && (
           <CloseSessionDialog
             key={closing.question.tab.terminalId}
+            program={closing.question.tab.program}
             name={closing.question.tab.name}
             place={closingPlace(
               closing.question.tab.workspace,

@@ -63,7 +63,7 @@ export function repoTiles(project: ProjectView | undefined, sessions: Sessions):
   return listed.flatMap((workspace) => {
     const ref = { projectId: project.id, workspace: workspace.key };
     const label = workspaceLabel(project, workspace);
-    return sessions.tabsOf(ref).map((tab) => ({
+    return sessions.agentsOf(ref).map((tab) => ({
       ref,
       tab,
       label,
@@ -77,7 +77,7 @@ export function focusedTile(
   sessions: Sessions,
   selected: WorkspaceRef | null,
 ): RepoTile | undefined {
-  const active = tiles.filter((tile) => tile.tab.key === sessions.activeOf(tile.ref));
+  const active = tiles.filter((tile) => tile.tab.key === sessions.activeAgentOf(tile.ref));
   return active.find((tile) => sameRef(selected, tile.ref)) ?? active[0];
 }
 

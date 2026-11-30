@@ -1,14 +1,18 @@
+import type { BridgeRequest } from "../../shared/bridge-contract.ts";
 import { promptText } from "../../shared/prompt-text.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 
+export type Program = BridgeRequest<"terminal.start">["program"];
 interface NamedSession {
   key: string;
+  program: Program;
   opened: number;
   title: string | null;
   workspace: { projectId: string; workspace: string };
 }
 
 export const agentName = "Claude Code";
+export const terminalName = "Terminal";
 
 const nameChars = 80;
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
@@ -39,7 +43,9 @@ export function sessionNames(sessions: readonly NamedSession[]): ReadonlyMap<str
   const names = new Map<string, string>();
   const taken = new Set<string>();
   const placeOf = ({ workspace }: NamedSession) => `${workspace.projectId}/${workspace.workspace}`;
-  const ordered = [...sessions].sort((one, other) => one.opened - other.opened);
+  const ordered = sessions
+    .filter(({ program }) => program === "claude")
+    .sort((one, other) => one.opened - other.opened);
   const wanted = new Set(ordered.map((tab) => `${placeOf(tab)}/${tab.title ?? agentName}`));
   for (const session of ordered) {
     const place = placeOf(session);
@@ -51,6 +57,9 @@ export function sessionNames(sessions: readonly NamedSession[]): ReadonlyMap<str
     }
     taken.add(`${place}/${name}`);
     names.set(session.key, name);
+  }
+  for (const { key, program } of sessions) {
+    if (program === "shell") names.set(key, terminalName);
   }
   return names;
 }

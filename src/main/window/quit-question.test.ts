@@ -36,12 +36,12 @@ describe("quitQuestion", () => {
       "Quitting stops 1 Claude Code session mid-task.",
     );
     expect(quitQuestion({ ...quiet, processes: 3 }).message).toBe(
-      "Quitting stops 3 processes Claude Code started.",
+      "Quitting stops 3 running processes.",
     );
     expect(
       quitQuestion({ sessions: 4, midTask: 2, unseen: 1, lost: 0, processes: 1 }).message,
     ).toBe(
-      "Quitting stops 2 Claude Code sessions mid-task, 1 session whose status Satellite can't see and 1 process Claude Code started.",
+      "Quitting stops 2 Claude Code sessions mid-task, 1 session whose status Satellite can't see and 1 running process.",
     );
   });
 
@@ -57,7 +57,7 @@ describe("quitQuestion", () => {
 
   it("says when it could not check for running processes", () => {
     expect(quitQuestion({ ...quiet, unseen: 2, processes: null }).message).toBe(
-      "Quitting stops 2 sessions whose status Satellite can't see and anything Claude Code started, which Satellite couldn't check in time.",
+      "Quitting stops 2 sessions whose status Satellite can't see and anything still running, which Satellite couldn't check in time.",
     );
   });
 });

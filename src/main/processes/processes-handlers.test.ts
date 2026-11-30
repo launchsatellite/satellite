@@ -23,7 +23,13 @@ const pageOne = fakeOwner(1);
 const pageTwo = fakeOwner(2);
 
 function root(session: string, pid: number, spawnedAt = rootStart): SessionRoot {
-  return { session, workspace: { projectId: project, workspace: "main" }, pid, spawnedAt };
+  return {
+    session,
+    workspace: { projectId: project, workspace: "main" },
+    pid,
+    spawnedAt,
+    shell: false,
+  };
 }
 
 function setup(

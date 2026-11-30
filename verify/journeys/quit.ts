@@ -119,7 +119,7 @@ async function asksForRunningProcesses(session: AppSession): Promise<void> {
   const asked = await questionsAtQuit(session);
   assert.deepEqual(
     asked,
-    [`Quitting stops ${String(rows)} process${rows === 1 ? "" : "es"} Claude Code started.`],
+    [`Quitting stops ${String(rows)} running process${rows === 1 ? "" : "es"}.`],
     `quitting with a done session whose dev server runs asked ${JSON.stringify(asked)}`,
   );
 }

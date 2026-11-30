@@ -25,6 +25,7 @@ function tab(
 ): SessionTab {
   return {
     key: `${workspace.workspace}-${String(number)}`,
+    program: "claude",
     terminalId: `terminal-${workspace.workspace}-${String(number)}`,
     number,
     opened: number,

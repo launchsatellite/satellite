@@ -36,6 +36,9 @@ vi.mock("../platform/session-process.ts", async (importOriginal) => ({
 vi.mock("../tools/tool-check.ts", () => ({
   launchableClaude: vi.fn(() => Promise.resolve({ state: "ready", version: "2.1.78" })),
 }));
+vi.mock("../platform/user-shell.ts", () => ({
+  userShell: () => Promise.resolve({ file: "/bin/zsh", args: ["-l"] }),
+}));
 vi.mock("../platform/tools.ts", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../platform/tools.ts")>();
   return {
@@ -53,6 +56,8 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const main: WorkspaceRef = { projectId, workspace: "main" };
 const other: WorkspaceRef = { projectId, workspace: otherWorkspace };
 const size = { program: "claude", workspace: main, resume: false, cols: 80, rows: 24 } as const;
+
+const shell = { program: "shell", workspace: main, cols: 80, rows: 24 } as const;
 
 function terminalId(index: number): string {
   return `6f1c2a7e-3b4d-4c5e-9f60-${index.toString().padStart(12, "0")}`;
@@ -198,6 +203,60 @@ describe("createTerminalSessions", () => {
     const settings = await readFile(settingsFile, "utf8");
     expect(settings).toContain(`http://127.0.0.1:4321/hook/${launchId}/Stop`);
     expect(settings).toContain(`Bearer ${secret}`);
+  });
+
+  it("starts a terminal as the user's shell, with no hooks, conversation or Claude Code check", async () => {
+    const listener = fakeListener();
+    const last = fakeLast(recorded);
+    const sessions = create({ listener, last });
+    const { mine } = owners();
+    vi.mocked(launchableClaude).mockClear();
+    await sessions.handlers["terminal.start"]({ id: terminalId(1), ...shell }, mine);
+    expect(spawnPty.mock.calls[0]?.[0]).toMatchObject({
+      command: { file: "/bin/zsh", args: [] },
+      args: ["-l"],
+      cwd: folders.get("main"),
+      env: { PATH: "/usr/bin" },
+    });
+    expect(listener.open).not.toHaveBeenCalled();
+    expect(last.get).not.toHaveBeenCalled();
+    expect(launchableClaude).not.toHaveBeenCalled();
+    expect(sessions.closeState(terminalId(1), mine)).toEqual({ midTask: false, unseen: false });
+    expect(sessions.roots()).toMatchObject([{ root: { pid: 4101, shell: true } }]);
+  });
+
+  it("reads a shell's exit code as its end, and a signal or a failed start as unexpected", async () => {
+    const { handlers } = create();
+    const { mine, sent } = owners();
+    const ending = async (index: number, act: (pty: (typeof ptys)[number]) => void) => {
+      await handlers["terminal.start"]({ id: terminalId(index), ...shell }, mine);
+      const pty = ptys.at(-1);
+      if (pty === undefined) throw new Error("no terminal");
+      act(pty);
+      await vi.waitFor(() => {
+        expect(sent).toHaveBeenCalledWith(
+          expect.anything(),
+          "terminal.exit",
+          expect.objectContaining({ id: terminalId(index) }),
+        );
+      });
+      return sent.mock.calls.findLast(([, event]) => event === "terminal.exit")?.[2];
+    };
+    expect(
+      await ending(1, (pty) => {
+        pty.exit(130);
+      }),
+    ).toMatchObject({ ending: "ended" });
+    expect(
+      await ending(2, (pty) => {
+        pty.exit(0, 9);
+      }),
+    ).toMatchObject({ ending: "unexpected" });
+    const unstarted = await ending(3, (pty) => {
+      pty.pid = 0;
+      pty.exit(1);
+    });
+    expect(unstarted).toMatchObject({ ending: "unexpected" });
   });
 
   it("starts claude without settings when there is no listener", async () => {
@@ -677,6 +736,20 @@ describe("createTerminalSessions", () => {
       expect(closing(4)).toBeUndefined();
       expect(closing(5)).toEqual({ midTask: false, unseen: true });
       expect(closing(6)).toEqual({ midTask: false, unseen: false });
+    });
+
+    it("never sets a status or says hooks are off for a shell that prints after Enter", async () => {
+      const sessions = create({ listener: fakeListener() });
+      const { mine, sent } = owners();
+      await sessions.handlers["terminal.start"]({ id: terminalId(1), ...shell }, mine);
+      await sessions.handlers["terminal.write"]({ id: terminalId(1), data: "make" }, mine);
+      await sessions.handlers["terminal.write"]({ id: terminalId(1), data: "\r" }, mine);
+      for (let tick = 0; tick <= hooksOffAfterMs / 500; tick += 1) {
+        ptys[0]?.print("building");
+        await vi.advanceTimersByTimeAsync(500);
+      }
+      expect(sent.mock.calls.filter(([, event]) => event === "sessions.status")).toEqual([]);
+      expect(sessions.quitStates()).toEqual({ sessions: 1, midTask: 0, unseen: 0, lost: 0 });
     });
 
     it("tells a close nothing about another page's session, and that one still starting can't be seen", async () => {
@@ -1250,6 +1323,23 @@ describe("createTerminalSessions", () => {
       await vi.waitFor(async () => {
         expect(await exists(join(home, "sessions", `${launchId}.json`))).toBe(false);
       });
+    });
+
+    it("counts a lost shell until it is gone, saves no hold and tells its page once", async () => {
+      const last = fakeLast(recorded);
+      const sessions = create({ last });
+      const { mine, sent } = owners();
+      await sessions.handlers["terminal.start"]({ id: terminalId(1), ...shell }, mine);
+      const base = folders.get("main") ?? "";
+      ptys[0]?.lose();
+      expect(sessions.quitStates()).toEqual({ sessions: 1, midTask: 0, unseen: 0, lost: 1 });
+      expect(await sessions.sessionsInside.lostInside(base)).toBe(true);
+      vi.mocked(isGone).mockReturnValue(true);
+      expect(sessions.quitStates()).toEqual({ sessions: 0, midTask: 0, unseen: 0, lost: 0 });
+      expect(await sessions.sessionsInside.lostInside(base)).toBe(false);
+      expect(exits(sent)).toEqual([{ id: terminalId(1), exitCode: 1, ending: "unexpected" }]);
+      expect(last.hold).not.toHaveBeenCalled();
+      expect(last.release).not.toHaveBeenCalled();
     });
 
     it("resumes in no workspace until the process is gone, and starts nothing by itself", async () => {

@@ -18,9 +18,10 @@ function reasonOf({ status, failure, ending }: Pick<SessionTab, "status" | "fail
   return failure === null ? undefined : failures[failure];
 }
 
-export function stopSentence(tab: Pick<SessionTab, "status" | "failure" | "ending">) {
+export function stopSentence(tab: Pick<SessionTab, "program" | "status" | "failure" | "ending">) {
   const reason = reasonOf(tab);
-  return reason === undefined ? undefined : `Claude Code ${reason}.`;
+  const name = tab.program === "shell" ? "The terminal" : "Claude Code";
+  return reason === undefined ? undefined : `${name} ${reason}.`;
 }
 
 export function stopState(tab: Pick<SessionTab, "status" | "failure" | "ending">) {

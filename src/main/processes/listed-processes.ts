@@ -7,6 +7,7 @@ export interface SessionRoot {
   readonly workspace: WorkspaceRef;
   readonly pid: number;
   readonly spawnedAt: number;
+  readonly shell: boolean;
 }
 
 export interface OwnedProcess {
@@ -59,7 +60,14 @@ function positionsUnder(
   const found = new Map<number, Position>([
     [
       rootEntry.pid,
-      { entry: rootEntry, root, shellAbove: false, owned: false, listed: false, shadowed: false },
+      {
+        entry: rootEntry,
+        root,
+        shellAbove: root.shell,
+        owned: false,
+        listed: false,
+        shadowed: false,
+      },
     ],
   ]);
   seen.add(rootEntry.pid);

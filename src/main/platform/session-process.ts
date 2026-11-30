@@ -2,16 +2,19 @@ import { errorCode } from "./file-system.ts";
 import { type ProcessEntry, readProcessTable } from "./process-table.ts";
 import { endSubtree } from "./process-tree.ts";
 
-export interface Hold {
-  readonly launch: string;
-  readonly sessionId: string;
-  readonly folder: string;
+export interface LostProcess {
   readonly pid: number;
   readonly host: number;
   readonly before: number | null;
   readonly after: number | null;
   readonly lost: number;
   readonly timer: number;
+}
+
+export interface Hold extends LostProcess {
+  readonly launch: string;
+  readonly sessionId: string;
+  readonly folder: string;
 }
 
 interface Checks {
@@ -44,12 +47,12 @@ export function isGone(
   }
 }
 
-function clockHolds({ lost, timer }: Hold, { now, steady }: Checks): boolean {
+function clockHolds({ lost, timer }: LostProcess, { now, steady }: Checks): boolean {
   const passed = steady() - timer;
   return passed >= 0 && passed <= latestEndMs && Math.abs(now() - lost - passed) <= clockDriftMs;
 }
 
-function isLaunched(hold: Hold, entry: ProcessEntry, platform: NodeJS.Platform): boolean {
+function isLaunched(hold: LostProcess, entry: ProcessEntry, platform: NodeJS.Platform): boolean {
   const { pid, host, before, after, lost } = hold;
   if (pid <= 1 || before === null || after === null || entry.started === null) return false;
   if (lost - after <= roundingMs) return false;
@@ -57,7 +60,7 @@ function isLaunched(hold: Hold, entry: ProcessEntry, platform: NodeJS.Platform):
   return platform === "win32" ? host > 0 && entry.parent === host : entry.group === pid;
 }
 
-export async function endHeld(hold: Hold, checks: Partial<Checks> = {}): Promise<boolean> {
+export async function endHeld(hold: LostProcess, checks: Partial<Checks> = {}): Promise<boolean> {
   const used: Checks = {
     gone: isGone,
     read: readProcessTable,

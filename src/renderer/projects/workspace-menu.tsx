@@ -2,7 +2,8 @@ import { Menu } from "@base-ui/react/menu";
 import { useId, useLayoutEffect } from "react";
 import { useCommands } from "../commands/commands-context.tsx";
 import type { CommandId } from "../commands/command-registry.ts";
-import { Icon, type IconName } from "../ui/icon.tsx";
+import { Icon } from "../ui/icon.tsx";
+import { MenuItem, menuLine, menuLook } from "../ui/menu.tsx";
 import { VisibleName } from "../ui/visible-name.tsx";
 import type { RemoteWords } from "./worktree-words.ts";
 
@@ -15,36 +16,6 @@ interface WorkspaceMenuProps {
   onOpenChange: (open: boolean) => void;
   onGone: (focused: boolean) => void;
 }
-
-function Item({
-  icon,
-  label,
-  testId,
-  disabled = false,
-  onClick,
-}: {
-  icon?: IconName;
-  label: string;
-  testId: string;
-  disabled?: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <Menu.Item
-      data-testid={testId}
-      disabled={disabled}
-      onClick={onClick}
-      className="flex h-7 items-center gap-2 rounded-[6px] px-2 text-[13px] whitespace-nowrap outline-none select-none data-disabled:opacity-[0.38] data-highlighted:not-data-disabled:bg-accent data-highlighted:not-data-disabled:text-on-accent data-highlighted:data-disabled:bg-hover text-fg"
-    >
-      <span className="flex size-4 flex-none items-center justify-center">
-        {icon !== undefined && <Icon name={icon} />}
-      </span>
-      {label}
-    </Menu.Item>
-  );
-}
-
-const line = <Menu.Separator className="-mx-1 my-1 h-px bg-line" />;
 
 export function WorkspaceMenu({
   base,
@@ -85,9 +56,9 @@ export function WorkspaceMenu({
           <Menu.Popup
             data-testid="workspace-menu-items"
             aria-describedby={told ? facts : undefined}
-            className="max-w-[min(320px,var(--available-width))] min-w-[220px] rounded-[10px] border border-line bg-raised p-1 shadow-raised outline-none [app-region:no-drag]"
+            className={menuLook}
           >
-            <Item
+            <MenuItem
               icon="branch"
               label="Copy branch name"
               testId="copy-branch"
@@ -114,8 +85,8 @@ export function WorkspaceMenu({
             )}
             {archivable && (
               <>
-                {line}
-                <Item
+                {menuLine}
+                <MenuItem
                   icon="archive"
                   label="Archive"
                   testId="archive-workspace"

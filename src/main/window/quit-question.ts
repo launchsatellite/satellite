@@ -40,9 +40,9 @@ export function quitQuestion({ midTask, unseen, lost, processes }: QuitFacts): M
         ]
       : []),
     ...(processes === null
-      ? ["anything Claude Code started, which Satellite couldn't check in time"]
+      ? ["anything still running, which Satellite couldn't check in time"]
       : processes > 0
-        ? [counted(processes, "process Claude Code started", "processes Claude Code started")]
+        ? [counted(processes, "running process", "running processes")]
         : []),
   ];
   const sentences = [

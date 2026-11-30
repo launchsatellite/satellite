@@ -14,13 +14,14 @@ const rootStart = Date.UTC(2026, 10, 21, 10, 0, 0);
 
 function root(
   pid: number,
-  options: { session?: string; workspace?: string; spawnedAt?: number } = {},
+  options: { session?: string; workspace?: string; spawnedAt?: number; shell?: boolean } = {},
 ): SessionRoot {
   return {
     session: options.session ?? "first",
     workspace: { projectId: project, workspace: options.workspace ?? "main" },
     pid,
     spawnedAt: options.spawnedAt ?? rootStart,
+    shell: options.shell ?? false,
   };
 }
 
@@ -43,6 +44,24 @@ function startOf(pid: number): number {
 describe("listedProcesses", () => {
   it("lists the command under the agent's shell and not the shell, the session's program or its helpers", () => {
     expect(ids(macos, [root(4100)], fixtureNow)).toEqual([4201, 4402]);
+  });
+
+  it("lists and stops what a terminal's own shell starts, but never Claude Code's own helpers", () => {
+    const table = parsePsTable(
+      [
+        row(4100, 1, "10:00:00", "zsh"),
+        row(4101, 4100, "10:01:00", "node"),
+        row(4102, 4101, "10:01:01", "node"),
+      ].join("\n"),
+    );
+    const started = table.find((entry) => entry.pid === 4101)?.started ?? 0;
+    const stoppable = (pid: number, shell: boolean) =>
+      ownedProcess(table, [root(4100, { shell })], pid, started, fixtureNow)?.entry.pid;
+    expect(ids(table, [root(4100, { shell: true })], fixtureNow)).toEqual([4101]);
+    expect(stoppable(4101, true)).toBe(4101);
+    expect(stoppable(4100, true)).toBeUndefined();
+    expect(ids(table, [root(4100)], fixtureNow)).toEqual([]);
+    expect(stoppable(4101, false)).toBeUndefined();
   });
 
   it("lists only the topmost process of a chain", () => {

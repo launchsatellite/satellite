@@ -125,7 +125,7 @@ async function removeAsks(session: AppSession, claudePid: number): Promise<void>
   await openRemove();
   assert.equal(
     (await textOf(session, "remove-project-sessions")).trim(),
-    "1 Claude Code session running here stops first.",
+    "1 session or terminal running here stops first.",
   );
   await page.getByTestId("remove-project-cancel").click();
   await gone(session, "remove-project-dialog", "after Cancel on the remove question");
