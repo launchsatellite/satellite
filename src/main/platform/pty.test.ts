@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { tmpdir } from "node:os";
 import { createReportReader } from "../sessions/status-reports.ts";
-import { spawnPty, windowsCommandLine } from "./pty.ts";
+import { ptyArguments, spawnPty, windowsCommandLine } from "./pty.ts";
 
 function parsedCommandLine(line: string): string[] {
   const args: string[] = [];
@@ -45,6 +45,14 @@ describe("windowsCommandLine", () => {
       "\\\\server\\share\\",
     ];
     expect(parsedCommandLine(windowsCommandLine(args))).toEqual(args);
+  });
+});
+
+describe("ptyArguments", () => {
+  it("keeps no arguments a list on Windows, so node-pty quotes a program's path with spaces", () => {
+    expect(ptyArguments([], "win32")).toEqual([]);
+    expect(ptyArguments(["a b"], "win32")).toBe('"a b"');
+    expect(ptyArguments(["a b"], "linux")).toEqual(["a b"]);
   });
 });
 

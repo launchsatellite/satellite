@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { app, dialog, session } from "electron";
 import type { InterfaceState } from "../shared/bridge-contract.ts";
+import { createSavedAgents, type SavedAgents } from "./agents/saved-agents.ts";
 import { registerBridge } from "./bridge/bridge-ipc.ts";
 import { createChanges, type Changes } from "./changes/changes-handlers.ts";
 import { protectHome } from "./changes/file-sides.ts";
@@ -49,6 +50,7 @@ import { installAppMenu } from "./window/app-menu.ts";
 import { hardenSession, hardenWebContents } from "./window/hardening.ts";
 import {
   askToQuit,
+  askToSaveAgent,
   bringToFront,
   createMainWindow,
   mainWindow,
@@ -69,6 +71,7 @@ function allowedOrigin(entryUrl: string): string {
 }
 
 interface Parts {
+  agents: SavedAgents;
   changes: Changes;
   files: Files;
   interfaceFile: InterfaceFile;
@@ -97,6 +100,7 @@ async function quitFacts({ terminals, processes }: Parts): Promise<QuitFacts> {
 }
 
 async function start({
+  agents,
   changes,
   files,
   interfaceFile,
@@ -135,6 +139,7 @@ async function start({
           ]),
         );
       }),
+      ...agents.handlers,
       ...projects.handlers,
       ...workspaces.handlers,
       ...terminals.handlers,
@@ -227,8 +232,10 @@ function assemble(home: string): Parts {
   });
   let needingSessions: readonly Needing[] = [];
   let needingPullRequests: readonly Needing[] = [];
+  const agents = createSavedAgents({ home, confirm: askToSaveAgent });
   const terminals = createTerminalSessions({
     home,
+    agents,
     folder: (ref) => sessionFolder(home, projects.store, ref),
     listener: listening,
     last,
@@ -265,6 +272,7 @@ function assemble(home: string): Parts {
     },
   };
   return {
+    agents,
     changes,
     files,
     interfaceFile: createInterfaceFile(home),

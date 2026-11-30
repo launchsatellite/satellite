@@ -1,0 +1,25 @@
+import { customRequestProblem } from "../../shared/custom-request.ts";
+import { visibleText } from "../../shared/visible-text.ts";
+import { messageWord } from "./agent-question.ts";
+import type { SavedAgent } from "./saved-agents.ts";
+
+type CustomStart = { program: string; args: string[] } | { problem: string };
+
+export function customStart(
+  { name, start, message, resume }: SavedAgent,
+  resumed: boolean,
+  request: string | undefined,
+): CustomStart {
+  const shown = visibleText(name);
+  if (resumed && resume === null) return { problem: `${shown} has no command that resumes.` };
+  if (request !== undefined) {
+    const problem = customRequestProblem(shown, message !== null, request);
+    if (problem !== undefined) return { problem };
+  }
+  const command = (resumed ? resume : request === undefined ? start : message) ?? start;
+  const [program = "", ...args] = command;
+  return {
+    program,
+    args: request === undefined ? args : args.map((arg) => (arg === messageWord ? request : arg)),
+  };
+}

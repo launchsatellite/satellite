@@ -1,8 +1,9 @@
 import { join } from "node:path";
-import { app, BrowserWindow, dialog, nativeTheme } from "electron";
+import { app, BrowserWindow, dialog, nativeTheme, type MessageBoxOptions } from "electron";
 import type { ThemeChoice } from "../../shared/bridge-contract.ts";
 import { curatedLook, curatedTheme, themeSource } from "../../shared/themes/curated-themes.ts";
 import { overlayStyle, titleBarSetup } from "../platform/title-bar.ts";
+import { saveButton } from "../agents/agent-question.ts";
 import { asksToQuit, quitButton, quitQuestion, type QuitFacts } from "./quit-question.ts";
 import { recordQuestion } from "../platform/system-notices.ts";
 import { runsQuietly, startedByDriver } from "./verification.ts";
@@ -52,6 +53,17 @@ export async function askToQuit(facts: QuitFacts): Promise<boolean> {
   }
   const { response } = await dialog.showMessageBox(window, question);
   return response === quitButton;
+}
+
+export async function askToSaveAgent(question: MessageBoxOptions): Promise<boolean> {
+  const window = mainWindow();
+  if (window === undefined) return false;
+  if (startedByDriver()) {
+    await recordQuestion(`${question.message}\n${question.detail ?? ""}`);
+    return true;
+  }
+  const { response } = await dialog.showMessageBox(window, question);
+  return response === saveButton;
 }
 
 export async function createMainWindow(

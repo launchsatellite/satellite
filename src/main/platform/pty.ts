@@ -30,13 +30,20 @@ export function windowsCommandLine(args: readonly string[]): string {
     .join(" ");
 }
 
+export function ptyArguments(
+  argv: string[],
+  platform: NodeJS.Platform = process.platform,
+): string[] | string {
+  return platform === "win32" && argv.length > 0 ? windowsCommandLine(argv) : argv;
+}
+
 export function spawnPty(
   command: ResolvedCommand,
   args: readonly string[],
   options: { cwd: string; cols: number; rows: number; env: Record<string, string> },
 ): PtyProcess {
   const argv = [...command.args, ...args];
-  const pty = spawn(command.file, process.platform === "win32" ? windowsCommandLine(argv) : argv, {
+  const pty = spawn(command.file, ptyArguments(argv), {
     name: "xterm-256color",
     cwd: options.cwd,
     cols: options.cols,

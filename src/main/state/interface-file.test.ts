@@ -64,7 +64,7 @@ describe("createInterfaceFile", () => {
     await interfaceFile.flush();
     const written: unknown = JSON.parse(await readFile(join(home, "interface.json"), "utf8"));
     expect(written).toMatchObject({
-      version: 7,
+      version: 8,
       sidebar: "hidden",
       rail: "hidden",
       notifications: false,
@@ -102,7 +102,7 @@ describe("createInterfaceFile", () => {
     const next = await createInterfaceFile(home).load();
     expect(JSON.parse(await readFile(file, "utf8"))).toEqual({
       ...defaultInterfaceState,
-      version: 7,
+      version: 8,
       guideSeen: true,
     });
     expect(next).toEqual({ state: { ...defaultInterfaceState, guideSeen: true }, notice: null });
@@ -171,7 +171,7 @@ describe("createInterfaceFile", () => {
       const home = await mkdtemp(join(tmpdir(), "satellite-interface-file-"));
       await writeFile(
         join(home, "interface.json"),
-        JSON.stringify({ version: 7, ...saved, theme }),
+        JSON.stringify({ version: 8, ...saved, theme }),
       );
       const { state, notice } = await createInterfaceFile(home).load();
       expect(state).toEqual({ ...saved, theme: read });
@@ -189,6 +189,18 @@ describe("createInterfaceFile", () => {
     await file.save({ ...saved, agent: "codex" });
     await file.flush();
     expect((await createInterfaceFile(home).load()).state.agent).toBe("codex");
+  });
+
+  it("reads a version 7 file that last used Codex, and keeps a custom agent once saved", async () => {
+    const home = await mkdtemp(join(tmpdir(), "satellite-interface-file-"));
+    const older = { version: 7, ...saved, agent: "codex" };
+    await writeFile(join(home, "interface.json"), JSON.stringify(older));
+    const file = createInterfaceFile(home);
+    expect(await file.load()).toEqual({ state: { ...saved, agent: "codex" }, notice: null });
+    const agent = `custom:${randomUUID()}` as const;
+    await file.save({ ...saved, agent });
+    await file.flush();
+    expect((await createInterfaceFile(home).load()).state.agent).toBe(agent);
   });
 
   it("round-trips tabs", async () => {
@@ -222,7 +234,7 @@ describe("createInterfaceFile", () => {
     ];
     for (const files of damaged) {
       const home = await mkdtemp(join(tmpdir(), "satellite-interface-file-"));
-      const text = JSON.stringify({ version: 7, ...saved, files });
+      const text = JSON.stringify({ version: 8, ...saved, files });
       await writeFile(join(home, "interface.json"), text);
       const { state, notice } = await createInterfaceFile(home).load();
       expect(state).toEqual({ ...defaultInterfaceState, guideSeen: true });
@@ -230,11 +242,13 @@ describe("createInterfaceFile", () => {
     }
   });
 
-  it("sets aside a version 7 file with a field it does not know or an unknown agent, a version 6 file with an agent, a version 5 file with a rail and a version 8 file", async () => {
+  it("sets aside a version 8 file with a field it does not know or an unknown agent, a version 7 file with a custom agent, a version 6 file with an agent, a version 5 file with a rail and a version 9 file", async () => {
     const files = [
-      { version: 8, ...saved },
-      { version: 7, ...saved, extra: true },
-      { version: 7, ...saved, agent: "constructor" },
+      { version: 9, ...saved },
+      { version: 8, ...saved, extra: true },
+      { version: 8, ...saved, agent: "constructor" },
+      { version: 8, ...saved, agent: "custom:mine" },
+      { version: 7, ...saved, agent: `custom:${randomUUID()}` },
       { version: 6, ...saved },
       { version: 5, ...saved },
     ];
@@ -394,7 +408,7 @@ describe("saved tabs hold only what could be loaded again", () => {
 
   it("keeps the saved tabs, path checked, when the project list fails, and writes nothing on load", async () => {
     const home = await mkdtemp(join(tmpdir(), "satellite-interface-file-"));
-    const text = JSON.stringify({ version: 7, ...hostile });
+    const text = JSON.stringify({ version: 8, ...hostile });
     await writeFile(join(home, "interface.json"), text);
     const file = createInterfaceFile(home);
     const handlers = interfaceHandlers(

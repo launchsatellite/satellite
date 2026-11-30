@@ -30,6 +30,9 @@ export type LossView = z.output<typeof lossView>;
 export type ToolState = z.output<typeof toolState>;
 export type GhState = z.output<typeof ghState>;
 export type AgentId = z.output<typeof agentId>;
+export type CustomAgentId = z.output<typeof customAgentId>;
+export type AgentKey = z.output<typeof agentKey>;
+export type CustomAgent = z.output<typeof customAgent>;
 export type AgentState = z.output<typeof agentState>;
 export type ToolCheck = z.output<typeof toolCheck>;
 export type GhTokenVariable = z.output<typeof ghTokenVariable>;
@@ -61,6 +64,9 @@ export const bridgeLimits = {
   messageChars: 1000,
   linkChars: 2048,
   firstMessageChars: 8000,
+  customAgents: 20,
+  agentNameChars: 40,
+  agentCommandChars: 1000,
   cols: { min: 2, max: 500 },
   rows: { min: 1, max: 300 },
 };
@@ -166,6 +172,8 @@ const fileTabs = z
   })
   .refine(({ paths, active }) => active < paths.length && new Set(paths).size === paths.length);
 const agentId = z.enum(["claude", "codex"]);
+export const customAgentId = z.templateLiteral(["custom:", z.uuid()]);
+const agentKey = z.union([agentId, customAgentId]);
 export const interfaceState = z.strictObject({
   selected: workspaceRef.nullable(),
   columns: z.strictObject({
@@ -177,7 +185,7 @@ export const interfaceState = z.strictObject({
   theme: themeChoice,
   notifications: z.boolean(),
   guideSeen: z.boolean(),
-  agent: agentId,
+  agent: agentKey,
   files: z
     .array(fileTabs)
     .max(filesLimits.tabbedWorkspaces)
@@ -409,9 +417,35 @@ export type ProcessRow = z.output<typeof processRow>;
 const fingerprint = z.string().regex(/^[0-9a-f]{64}$/);
 const startBranch = z.strictObject({ ref: refName, label: z.string().min(1).max(255) });
 
+const agentName = z.string().min(1).max(bridgeLimits.agentNameChars);
+const agentCommand = z.string().min(1).max(bridgeLimits.agentCommandChars);
+const customAgent = z.strictObject({
+  id: customAgentId,
+  name: agentName,
+  start: agentCommand,
+  message: agentCommand.nullable(),
+  resume: agentCommand.nullable(),
+});
+const customAgents = z.array(customAgent).max(bridgeLimits.customAgents);
+
 export const bridgeRequests = {
   "tools.check": { request: empty, response: toolCheck },
   "tools.check-codex": { request: empty, response: agentState },
+  "agents.list": {
+    request: empty,
+    response: z.strictObject({
+      agents: customAgents,
+      notice: z.string().max(300).nullable(),
+    }),
+  },
+  "agents.save": {
+    request: customAgent.extend({ id: customAgentId.nullable() }),
+    response: z.strictObject({ agents: customAgents, saved: z.boolean() }),
+  },
+  "agents.remove": {
+    request: z.strictObject({ id: customAgentId }),
+    response: z.strictObject({ agents: customAgents }),
+  },
   "interface.load": {
     request: empty,
     response: z.strictObject({ state: interfaceState, notice: z.string().max(300).nullable() }),
@@ -722,6 +756,16 @@ export const bridgeRequests = {
       z.strictObject({
         id: terminalId,
         program: z.literal("codex"),
+        workspace: workspaceRef,
+        resume: z.boolean(),
+        firstMessage: firstMessage.optional(),
+        cols,
+        rows,
+      }),
+      z.strictObject({
+        id: terminalId,
+        program: z.literal("custom"),
+        agent: customAgentId,
         workspace: workspaceRef,
         resume: z.boolean(),
         firstMessage: firstMessage.optional(),
