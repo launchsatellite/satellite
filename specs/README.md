@@ -53,3 +53,4 @@ Numbers are identifiers. They are never reused or renumbered, so "spec 004" alwa
 | 013 | [Themes](013-themes/spec.md) | In progress |
 | 014 | [Agents](014-agents/spec.md) | Done |
 | 015 | [Layout](015-layout/spec.md) | In progress |
+| 016 | [Terminal](016-terminal/spec.md) | In progress |
