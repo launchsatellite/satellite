@@ -268,11 +268,16 @@ table.cmp td{color:#B4B4B8}
 .back{display:flex;align-items:center;gap:8px;height:28px;padding:0 13px;border-radius:6px;color:var(--fg2);font-weight:600}
 .back:hover{background:var(--hover)}
 
-.composer{border:1px solid var(--accent);border-radius:10px;background:var(--win);overflow:hidden}
-.composer .ta{padding:12px;min-height:130px;font-size:14px;line-height:21px}
-.composer .bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;border-top:1px solid var(--line)}
+.ov.mid{display:flex;flex-direction:column;justify-content:center;text-align:center}
+.ov.mid>svg{align-self:center;color:var(--fg);margin-bottom:24px;flex:none}
+.ov.mid h3{font-size:32px;line-height:36px;letter-spacing:-.03em}
+.ov.mid .lead{margin:8px 0 32px}
+.composer{border:1px solid var(--accent);border-radius:10px;background:var(--bg);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent);overflow:hidden;text-align:left}
+.composer .ta{padding:12px 16px;min-height:108px;font-size:14px;line-height:21px}
+.composer .act{display:flex;justify-content:flex-end;padding:0 8px 8px}
+.composer .bar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:8px;border-top:1px solid var(--line);background:var(--side)}
 .composer .sel2{height:28px}
-.composer .inp{width:200px;height:28px}
+.composer .inp{height:28px}
 
 .pal{width:560px;font-size:13px;background:var(--raised);border:1px solid var(--line2);border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
 .pal .pin{height:44px;display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid var(--line);font-size:14px}
@@ -929,17 +934,17 @@ table.cmp td{color:#B4B4B8}
     </aside>
     <main class="main">
       <div class="hd" style="border:0"><span class="ttl" style="font-size:13px"><span class="crumb" style="font-weight:600">satellite /</span> new workspace</span><span class="sp"></span><span class="btn sm ghost">Cancel<span class="k">Esc</span></span></div>
-      <div class="ov">
+      <div class="ov mid">
+        <svg width="44" height="36"><use href="#mk-twin"/></svg>
         <h3>what should claude code do</h3>
         <div class="lead">A fresh worktree and branch in satellite, with its own Claude Code session.</div>
         <div class="composer">
           <div class="ta">Add a keyboard shortcut to open settings on Windows and Linux, matching Cmd+Comma on macOS<span style="display:inline-block;width:1.5px;height:17px;background:var(--fg);vertical-align:-3px;margin-left:1px"></span></div>
+          <div class="act"><span class="btn pri">Create and start<span class="k">⌘↵</span></span></div>
           <div class="bar">
             <span class="sel2">satellite<svg class="i s"><use href="#i-chevd"/></svg></span>
             <span class="sel2">Latest main from origin<svg class="i s"><use href="#i-chevd"/></svg></span>
             <span class="inp"><span class="mono">settings-shortcut</span></span>
-            <span style="flex:1"></span>
-            <span class="btn pri">Create and start<span class="k">⌘↵</span></span>
           </div>
         </div>
         <div class="kn" style="margin:16px 0 0;font-size:12px">The branch takes the name too. Claude Code starts in it with your words as its first message.</div>
