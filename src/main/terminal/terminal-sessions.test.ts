@@ -372,6 +372,24 @@ describe("createTerminalSessions", () => {
       }
     });
 
+    it("counts a report still waiting when closing or quitting asks", async () => {
+      const sessions = create();
+      const { mine } = owners();
+      await sessions.handlers["terminal.start"]({ id: terminalId(1), ...codex }, mine);
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        ptys[0]?.print(report("done"));
+        ptys[0]?.print(report("working"));
+        expect(sessions.closeState(terminalId(1), mine)).toEqual({ midTask: true, unseen: false });
+        expect(sessions.quitStates()).toMatchObject({ midTask: 1, unseen: 0 });
+        ptys[0]?.print(report("clear"));
+        expect(sessions.closeState(terminalId(1), mine)).toEqual({ midTask: false, unseen: true });
+        expect(sessions.quitStates()).toMatchObject({ midTask: 0, unseen: 1 });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it("sets no status from what another program prints", async () => {
       const sessions = create({ listener: fakeListener() });
       const { mine, sent } = owners();

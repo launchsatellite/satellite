@@ -64,7 +64,12 @@ describe("spawnPty", () => {
       rows: 24,
       env,
     });
+    let deadline: NodeJS.Timeout | undefined;
     const seen = new Promise((resolve) => {
+      deadline = setTimeout(resolve, 20_000, "no report");
+      pty.onExit(() => {
+        resolve("ended");
+      });
       pty.onData((data) => {
         const status = read(data);
         if (status !== undefined) resolve(status);
@@ -73,6 +78,7 @@ describe("spawnPty", () => {
     try {
       expect(await seen).toBe("needs-you");
     } finally {
+      clearTimeout(deadline);
       await pty.kill();
     }
   }, 30_000);

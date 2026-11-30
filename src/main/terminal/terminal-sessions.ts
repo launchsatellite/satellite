@@ -186,14 +186,21 @@ function holdOf({ pty, sessionId, cwd }: Session): Hold | undefined {
   return { ...lostProcessOf(pty), launch: pty.launch, sessionId, folder: cwd };
 }
 
-function isMidTask({ program, hooks, hooksOff, reported, state }: Session): boolean {
-  const seen = program === "codex" ? reported : hooks !== undefined && !hooksOff;
-  return seen && (state.status === "working" || needsYou(state.status));
+function codexStatus({ reported, report, state }: Session) {
+  return report ?? (reported ? state.status : "unseen");
 }
 
-function isUnseen({ program, hooks, hooksOff, reported, pty }: Session): boolean {
+function isMidTask(session: Session): boolean {
+  const { program, hooks, hooksOff, state } = session;
+  const hooked = hooks !== undefined && !hooksOff;
+  const status = program === "codex" ? codexStatus(session) : hooked ? state.status : "unseen";
+  return status !== "unseen" && (status === "working" || needsYou(status));
+}
+
+function isUnseen(session: Session): boolean {
+  const { program, hooks, hooksOff, pty } = session;
   const unhooked = program === "claude" && (hooks === undefined || hooksOff);
-  const unreported = program === "codex" && !reported;
+  const unreported = program === "codex" && codexStatus(session) === "unseen";
   return unhooked || unreported || pty?.before === null;
 }
 

@@ -277,7 +277,7 @@ function EmptyWorkspace({
                 : `This worktree is inside ${visibleText(holder.label)}, so a session there may already be working on it.`)}
         {unchanged && <span className="mt-2 block">Still not confirmed.</span>}
       </p>
-      {missing !== undefined && <InstallStep agent={missing.agent} />}
+      {missing !== undefined && <InstallStep key={missing.agent} agent={missing.agent} />}
       {agent === "codex" && (
         <p data-testid="codex-note" className="max-w-[440px] text-[12px] text-balance text-dim">
           {codexNote}
