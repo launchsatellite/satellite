@@ -13,8 +13,8 @@ export interface FolderSentences {
 }
 
 const sessionSentences: FolderSentences = {
-  gone: "That folder is gone, so Claude Code can't start there.",
-  archiving: "Satellite is archiving that workspace, so Claude Code can't start there.",
+  gone: "That folder is gone, so nothing can start there.",
+  archiving: "Satellite is archiving that workspace, so nothing can start there.",
 };
 
 export async function recordedFolder(store: ProjectStore, ref: WorkspaceRef, archiving: string) {

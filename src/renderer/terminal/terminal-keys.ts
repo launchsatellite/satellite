@@ -1,3 +1,4 @@
+import type { AgentId } from "../../shared/bridge-contract.ts";
 import { keyboardPlatform } from "../commands/shortcuts.ts";
 
 export const newlineSequence = "\u001b\r";
@@ -12,6 +13,6 @@ export function opensLink(event: MouseEvent): boolean {
   return keyboardPlatform() === "mac" ? event.metaKey : event.ctrlKey;
 }
 
-export function imagePasteSequence(): string {
-  return navigator.userAgent.includes("Windows") ? "\u001bv" : "\u0016";
+export function imagePasteSequence(agent: AgentId): string {
+  return agent === "claude" && navigator.userAgent.includes("Windows") ? "\u001bv" : "\u0016";
 }

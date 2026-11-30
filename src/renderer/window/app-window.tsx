@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { agentNames } from "../../shared/agent-names.ts";
 import {
   interfaceLimits,
+  type AgentId,
   type ChangesView as ChangesShown,
   type InterfaceState,
   type ProjectView,
@@ -82,6 +84,7 @@ import { closingPlace } from "../sessions/closing-place.ts";
 import { LinkDialog } from "../sessions/link-dialog.tsx";
 import { SessionsPane } from "../sessions/sessions-pane.tsx";
 import { useCloseSession } from "../sessions/use-close-session.ts";
+import { agentChoices } from "../sessions/session-names.ts";
 import { tabLimit, tabLimitSentence, turnEnded, useSessions } from "../sessions/use-sessions.ts";
 import { SettingsPage } from "../settings/settings-page.tsx";
 import { ToolCheckCard } from "../setup/tool-check.tsx";
@@ -1118,14 +1121,25 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     },
     [creating],
   );
-  const created = (project: ProjectView, workspace: WorkspaceView, request: string | undefined) => {
+  const created = (
+    project: ProjectView,
+    workspace: WorkspaceView,
+    agent: AgentId,
+    request: string | undefined,
+  ) => {
     const ref = { projectId: project.id, workspace: workspace.key };
     upsertWorkspace(project.id, workspace);
     select(ref);
-    if (!openSession(ref, false, request)) notify(tabLimitSentence, "error");
+    if (!openSession(ref, agent, false, request)) notify(tabLimitSentence, "error");
     else if (workspace.name !== null)
       notify(`${workspace.name} is ready in ${project.name}.`, "info");
   };
+  const agentUsed = useCallback(
+    (agent: AgentId) => {
+      update((current) => (current.agent === agent ? current : { ...current, agent }), true);
+    },
+    [update],
+  );
   const closeArchive = useCallback(() => {
     setArchiving(null);
   }, []);
@@ -1213,6 +1227,11 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   const registry = useMemo(() => {
     const theme = (choice: ThemeChoice) => () => {
       update((current) => ({ ...current, theme: choice }), true);
+    };
+    const newSession = (agent: AgentId) => () => {
+      if (sessionHere === undefined) return;
+      if (openSession(sessionHere, agent, false)) setPalette(null);
+      else notify(tabLimitSentence, "error");
     };
     const notifications = (on: boolean) => () => {
       update((current) => ({ ...current, notifications: on }), true);
@@ -1303,15 +1322,17 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
           },
           {
             id: "session.new",
-            title: "New Claude Code session",
+            title: `New ${agentNames[state.agent]} session`,
             shortcut: { key: "t" },
             available: sessionHere !== undefined && folderHere,
-            run: () => {
-              if (sessionHere === undefined) return;
-              if (openSession(sessionHere, false)) setPalette(null);
-              else notify(tabLimitSentence, "error");
-            },
+            run: newSession(state.agent),
           },
+          ...agentChoices.map(({ agent, label }) => ({
+            id: `agent.${agent}` as const,
+            title: `Start ${label}`,
+            available: sessionHere !== undefined && folderHere,
+            run: newSession(agent),
+          })),
           {
             id: "terminal.open",
             title: "Open the terminal",
@@ -1663,6 +1684,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     closePage,
     modal,
     state.notifications,
+    state.agent,
     newWorkspaceIn,
     archivable,
     archivableWorkspace,
@@ -2086,6 +2108,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
                 projects={(projects ?? []).filter((project) => project.missing === null)}
                 first={page.projectId}
                 onBack={closePage}
+                agent={state.agent}
                 onCreated={created}
                 full={allSessions.length >= tabLimit ? tabLimitSentence : null}
                 frame={frameLook}
@@ -2099,6 +2122,8 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
               className="flex min-h-0 flex-1 flex-col"
             >
               <SessionsPane
+                agent={state.agent}
+                onAgentUsed={agentUsed}
                 sessions={sessions}
                 selected={sessionsShown ? (sessionHere ?? null) : null}
                 holder={holderInRail}

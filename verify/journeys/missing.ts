@@ -48,9 +48,9 @@ async function run(session: AppSession): Promise<void> {
   await session.answerFolderDialog(session.repo);
   await page.keyboard.press(`${commandModifier}+O`);
   await page.getByTestId("workspace-repo-main").click({ timeout: promptTimeoutMs });
-  await page.getByTestId("start-claude").click({ timeout: promptTimeoutMs });
+  await page.getByTestId("start-session").click({ timeout: promptTimeoutMs });
   await emptyReads(session, missing, "with Claude Code missing,");
-  await visible(session, "claude-missing-fix", "with Claude Code missing");
+  await visible(session, "agent-missing-fix", "with Claude Code missing");
   await tabCount(session, 0, "with Claude Code missing,");
   if (process.platform === "win32") return;
 
@@ -62,7 +62,7 @@ async function run(session: AppSession): Promise<void> {
   await page.locator('[data-testid^="close-session-"]').first().click();
   await emptyReads(session, noSession, "after a start worked,");
 
-  await page.getByTestId("start-claude").click();
+  await page.getByTestId("start-session").click();
   await bannerShown(session, "with Claude Code installed,");
   await unlink(claude);
   await page.getByTestId("new-session").click();
@@ -77,10 +77,10 @@ async function outdated(session: AppSession): Promise<void> {
   await session.answerFolderDialog(session.repo);
   await page.keyboard.press(`${commandModifier}+O`);
   await page.getByTestId("workspace-repo-main").click({ timeout: promptTimeoutMs });
-  await page.getByTestId("start-claude").click({ timeout: promptTimeoutMs });
+  await page.getByTestId("start-session").click({ timeout: promptTimeoutMs });
   await emptyReads(session, tooOld, "with Claude Code too old,");
-  const fix = page.getByTestId("claude-missing-fix");
-  await visible(session, "claude-missing-fix", "with Claude Code too old");
+  const fix = page.getByTestId("agent-missing-fix");
+  await visible(session, "agent-missing-fix", "with Claude Code too old");
   assert.equal(
     await fix.innerText(),
     "https://code.claude.com/docs/en/setup#update-claude-code",

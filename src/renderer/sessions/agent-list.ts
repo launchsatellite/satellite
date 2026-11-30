@@ -11,6 +11,7 @@ import { nothingBlocks } from "../pull-request/ready-rows.ts";
 import type { PixelState } from "../ui/status-pixel.tsx";
 import { pixelOf } from "./session-pixel.ts";
 import { stopState } from "./stop-reasons.ts";
+import { agentNames } from "../../shared/agent-names.ts";
 import type { SessionTab } from "./use-sessions.ts";
 
 export type AgentGroup = "needs-you" | "nothing-blocks" | "working" | "done" | "resting";
@@ -46,10 +47,6 @@ export const statusWords: Record<SessionStatus, string> = {
   idle: "Idle",
   stopped: "Stopped",
 };
-const words: Record<SessionStatus, string> = {
-  ...statusWords,
-  "needs-you": "Claude Code needs you",
-};
 const groupOf: Record<SessionStatus, AgentGroup> = {
   "needs-you": "needs-you",
   working: "working",
@@ -57,6 +54,12 @@ const groupOf: Record<SessionStatus, AgentGroup> = {
   idle: "resting",
   stopped: "resting",
 };
+
+function stateWords({ program, status }: SessionTab): string {
+  return status === "needs-you" && program !== "shell"
+    ? `${agentNames[program]} needs you`
+    : statusWords[status];
+}
 
 function placed(
   tab: SessionTab,
@@ -83,7 +86,7 @@ function placed(
   }
   return {
     group: groupOf[tab.status],
-    state: stopState(tab) ?? words[tab.status],
+    state: stopState(tab) ?? stateWords(tab),
     pixel: pixelOf(tab.status),
     since: tab.since,
     order: tab.status === "needs-you" ? (tab.needsSince ?? tab.since) : tab.since,

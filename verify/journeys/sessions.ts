@@ -249,7 +249,7 @@ async function firstPrompt(session: AppSession): Promise<number> {
 
 async function secondWorkspace(session: AppSession, alphaPid: number): Promise<number> {
   await select(session, "beta");
-  await visible(session, "start-claude", "in beta");
+  await visible(session, "start-session", "in beta");
   const pid = await startClaude(session, 2);
   await promptWith(session, "two", "in beta's first prompt");
   await stateIs(session, pixel("beta"), "working", "after beta's prompt");
@@ -533,7 +533,7 @@ async function endings(session: AppSession, resumedPid: number, sendFrom: number
   const { page } = session;
   const sent = await standInInput(session, sendFrom);
   assert.ok(!sent.includes("\r"), "something after the send pressed Enter");
-  await visible(session, "start-claude", "in beta after the restart");
+  await visible(session, "start-session", "in beta after the restart");
   await startClaude(session, (await claudePids(session)).length + 1);
   await page.keyboard.press("Control+D");
   await terminalShows(session, ended, "after Ctrl+D");
@@ -592,10 +592,10 @@ async function failedResume(session: AppSession): Promise<void> {
     "the failed resume never showed its sentence",
   );
   await session.page.getByTestId("close-session-1").click();
-  await visible(session, "start-claude", "after closing the failed resume");
+  await visible(session, "start-session", "after closing the failed resume");
   await select(session, "main");
   await select(session, "alpha");
-  await visible(session, "start-claude", "back in alpha after the failed resume");
+  await visible(session, "start-session", "back in alpha after the failed resume");
   const fresh = await startClaude(session, 3);
   assert.ok((await argsOf(session, fresh)).includes("--session-id"), "the new start resumed");
   const resumed = (await session.standInEvents()).filter(
@@ -622,7 +622,7 @@ async function closedStaysClosed(session: AppSession): Promise<void> {
     `alpha's stand-in (pid ${String(pid)}) still ran after its tab closed`,
   );
   await visible(session, "resume-session", "after closing a fresh session");
-  await visible(session, "start-claude", "after closing a fresh session");
+  await visible(session, "start-session", "after closing a fresh session");
   await select(session, "main");
   await select(session, "alpha");
   await visible(session, "resume-session", "back in alpha after closing its fresh session");

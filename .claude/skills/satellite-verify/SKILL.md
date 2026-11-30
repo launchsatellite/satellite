@@ -21,7 +21,7 @@ npm run --silent verify -- <scenario> [--dev | --app <executable>] [--real-claud
 | `--dev` | dev | `electron-vite dev` with hot reload, the interface served from `http://localhost` |
 | `--app <executable>` | packaged | a packaged app from `release/`, nothing is built. Name the executable itself, `mac-arm64/Satellite.app/Contents/MacOS/Satellite` on macOS, `win-unpacked/Satellite.exe` on Windows, `linux-unpacked/satellite` on Linux |
 
-Every target runs with the scenario's throwaway repo as its working folder. Claude Code starts in the selected workspace's folder, so a scenario selects a workspace, by clicking its row, before `start-claude`.
+Every target runs with the scenario's throwaway repo as its working folder. Claude Code starts in the selected workspace's folder, so a scenario selects a workspace, by clicking its row, before `start-session`.
 
 Built and dev runs in one checkout must not overlap, because each rewrites `out/`. A second run fails fast while `verify-output/run.lock` names a live run, so parallel work takes its own worktree.
 

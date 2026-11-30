@@ -16,7 +16,8 @@ export type SessionEvent =
   | { name: "Exit" }
   | { name: "AnswerKey" }
   | { name: "DeclineKey" }
-  | { name: "Interrupted" };
+  | { name: "Interrupted" }
+  | { name: "Reported"; status: Exclude<SessionStatus, "stopped"> };
 type AgentEventName = "PermissionRequest" | "PostToolUse" | "PostToolUseFailure";
 
 export const mainThread = "";
@@ -111,6 +112,8 @@ export function nextState(current: SessionState, event: SessionEvent): SessionSt
   switch (event.name) {
     case "Exit":
       return { status: "stopped", askers: [] };
+    case "Reported":
+      return { status: event.status, askers: [] };
     case "AnswerKey":
       return current.status === "needs-you" ? { status: "working", askers: [] } : current;
     case "DeclineKey":

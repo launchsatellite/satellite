@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type {
+  AgentState,
   BridgeResult,
-  ClaudeState,
   GhState,
   InstallFix,
   ToolCheck,
@@ -11,7 +11,7 @@ import { invoke } from "../bridge/bridge-client.ts";
 import { Button } from "../ui/button.tsx";
 import { StatusPixel } from "../ui/status-pixel.tsx";
 
-type CheckedTool = keyof ToolCheck;
+type CheckedTool = Exclude<keyof ToolCheck, "codex">;
 type Row =
   | { ready: true; detail: string }
   | { ready: false; detail: string; fix?: { lead: string; text: string } };
@@ -42,7 +42,7 @@ function installRow(fix: InstallFix): Row {
   };
 }
 
-function rowOf(tool: CheckedTool, state: ToolState | GhState | ClaudeState): Row {
+function rowOf(tool: CheckedTool, state: ToolState | GhState | AgentState): Row {
   switch (state.state) {
     case "too-old":
       return {

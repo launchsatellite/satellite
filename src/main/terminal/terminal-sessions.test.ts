@@ -8,7 +8,7 @@ import type { WorkspaceRef } from "../../shared/bridge-contract.ts";
 import { createPageOwners } from "../bridge/page-owners.ts";
 import { endHeld, isGone } from "../platform/session-process.ts";
 import { createTerminals, type Terminal, type Terminals } from "../platform/terminal-client.ts";
-import { launchableClaude } from "../tools/tool-check.ts";
+import { launchableClaude, launchableCodex } from "../tools/tool-check.ts";
 import type { HookListener } from "../sessions/hook-listener.ts";
 import type { LastSessions } from "../sessions/last-sessions.ts";
 import { ptyConnectBoundMs, treeKillBoundMs } from "../platform/process-tree.ts";
@@ -35,6 +35,7 @@ vi.mock("../platform/session-process.ts", async (importOriginal) => ({
 }));
 vi.mock("../tools/tool-check.ts", () => ({
   launchableClaude: vi.fn(() => Promise.resolve({ state: "ready", version: "2.1.78" })),
+  launchableCodex: vi.fn(() => Promise.resolve({ state: "ready", version: "0.172.0" })),
 }));
 vi.mock("../platform/user-shell.ts", () => ({
   userShell: () => Promise.resolve({ file: "/bin/zsh", args: ["-l"] }),
@@ -57,6 +58,7 @@ const main: WorkspaceRef = { projectId, workspace: "main" };
 const other: WorkspaceRef = { projectId, workspace: otherWorkspace };
 const size = { program: "claude", workspace: main, resume: false, cols: 80, rows: 24 } as const;
 
+const codex = { ...size, program: "codex" } as const;
 const shell = { program: "shell", workspace: main, cols: 80, rows: 24 } as const;
 
 function terminalId(index: number): string {
@@ -280,6 +282,180 @@ describe("createTerminalSessions", () => {
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+
+  describe("with Codex", () => {
+    const report = (state: string) => `\u001b]7501;state=${state}:app=codex\u001b\\`;
+
+    it("starts Codex on its own, with no hooks, recorded conversation or Claude Code check", async () => {
+      const listener = fakeListener();
+      const last = fakeLast(recorded);
+      const { handlers } = create({ listener, last });
+      const { mine } = owners();
+      vi.mocked(launchableClaude).mockClear();
+      await handlers["terminal.start"](
+        { id: terminalId(1), ...codex, workspace: other, firstMessage: "resume --last" },
+        mine,
+      );
+      expect(spawnPty.mock.calls[0]?.[0]).toMatchObject({
+        args: ["--no-daemon", "-c", 'tui.terminal_title=["thread-name"]', "--", "resume --last"],
+        cwd: folders.get(otherWorkspace),
+        env: { PATH: "/usr/bin" },
+      });
+      expect(listener.open).not.toHaveBeenCalled();
+      expect(last.get).not.toHaveBeenCalled();
+      expect(last.set).not.toHaveBeenCalled();
+      expect(launchableClaude).not.toHaveBeenCalled();
+    });
+
+    it("never runs a Codex older than Satellite needs", async () => {
+      vi.mocked(launchableCodex).mockResolvedValueOnce({
+        state: "too-old",
+        version: "0.171.0",
+        minimum: "0.172.0",
+      });
+      const { handlers } = create();
+      const { mine } = owners();
+      await expect(
+        handlers["terminal.start"]({ id: terminalId(1), ...codex }, mine),
+      ).rejects.toMatchObject({ code: "tool-missing" });
+      expect(spawnPty).not.toHaveBeenCalled();
+    });
+
+    it("can't see its status before a report or after a clear, and follows reports between", async () => {
+      const sessions = create();
+      const { mine, sent } = owners();
+      await sessions.handlers["terminal.start"]({ id: terminalId(1), ...codex }, mine);
+      const facts = () => sessions.closeState(terminalId(1), mine);
+      expect(facts()).toEqual({ midTask: false, unseen: true });
+      const whole = report("working");
+      ptys[0]?.print(whole.slice(0, 12));
+      ptys[0]?.print(whole.slice(12));
+      expect(facts()).toEqual({ midTask: true, unseen: false });
+      expect(sent).toHaveBeenCalledWith(
+        expect.anything(),
+        "sessions.status",
+        expect.objectContaining({ status: "working", ready: false, hooksOff: false }),
+      );
+      ptys[0]?.print(report("blocked"));
+      await vi.waitFor(() => {
+        expect(sent).toHaveBeenCalledWith(
+          expect.anything(),
+          "sessions.status",
+          expect.objectContaining({ status: "needs-you" }),
+        );
+      });
+      ptys[0]?.print(report("clear"));
+      await vi.waitFor(() => {
+        expect(facts()).toEqual({ midTask: false, unseen: true });
+      });
+    });
+
+    it("applies a flood of reports ten times a second and ends on the newest", async () => {
+      const onNeeding = vi.fn();
+      const { handlers } = create({ onNeeding });
+      const { mine, sent } = owners();
+      await handlers["terminal.start"]({ id: terminalId(1), ...codex }, mine);
+      onNeeding.mockClear();
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        for (let index = 0; index < 500; index += 1) {
+          ptys[0]?.print(report(index % 2 === 0 ? "blocked" : "working"));
+        }
+        ptys[0]?.print(report("done"));
+        expect(onNeeding).toHaveBeenCalledTimes(1);
+        await vi.advanceTimersByTimeAsync(300);
+        expect(onNeeding).toHaveBeenCalledTimes(2);
+        expect(sent.mock.calls.at(-1)?.[2]).toMatchObject({ status: "done" });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("sets no status from what another program prints", async () => {
+      const sessions = create({ listener: fakeListener() });
+      const { mine, sent } = owners();
+      await sessions.handlers["terminal.start"]({ id: terminalId(1), ...size }, mine);
+      await sessions.handlers["terminal.start"]({ id: terminalId(2), ...shell }, mine);
+      for (const pty of ptys) pty.print(report("blocked"));
+      expect(sent).not.toHaveBeenCalledWith(
+        expect.anything(),
+        "sessions.status",
+        expect.anything(),
+      );
+    });
+
+    it("ignores a report still waiting when Codex ends", async () => {
+      const { handlers } = create();
+      const { mine, sent } = owners();
+      await handlers["terminal.start"]({ id: terminalId(1), ...codex }, mine);
+      ptys[0]?.print(report("working"));
+      ptys[0]?.print(report("blocked"));
+      ptys[0]?.exit(0);
+      await delay(250);
+      expect(sent).not.toHaveBeenCalledWith(
+        expect.anything(),
+        "sessions.status",
+        expect.objectContaining({ status: "needs-you" }),
+      );
+    });
+
+    it("opens its own list to resume, only once no Codex session is open in that workspace", async () => {
+      const { handlers } = create();
+      const { mine } = owners();
+      const resume = { ...codex, resume: true };
+      await handlers["terminal.start"]({ id: terminalId(1), ...codex }, mine);
+      await handlers["terminal.start"]({ id: terminalId(2), ...resume, workspace: other }, mine);
+      expect(spawnPty.mock.calls[1]?.[0].args.at(-1)).toBe("resume");
+      await expect(
+        handlers["terminal.start"]({ id: terminalId(3), ...resume }, mine),
+      ).rejects.toMatchObject({ code: "refused" });
+      ptys[0]?.exit(0);
+      await handlers["terminal.start"]({ id: terminalId(4), ...resume }, mine);
+      expect(ptys).toHaveLength(3);
+    });
+
+    it("holds a lost Codex session, and resumes nothing there until it is gone", async () => {
+      const last = fakeLast();
+      const { handlers } = create({ last });
+      const { mine } = owners();
+      await handlers["terminal.start"]({ id: terminalId(1), ...codex }, mine);
+      ptys[0]?.lose();
+      expect(last.hold).toHaveBeenCalledWith(
+        expect.objectContaining({ pid: 4101, folder: folders.get("main") }),
+      );
+      const resume = { ...codex, resume: true };
+      await expect(
+        handlers["terminal.start"]({ id: terminalId(2), ...resume }, mine),
+      ).rejects.toMatchObject({ code: "refused" });
+      vi.mocked(isGone).mockReturnValue(true);
+      await handlers["terminal.start"]({ id: terminalId(3), ...resume }, mine);
+      expect(ptys).toHaveLength(2);
+    });
+
+    it("resumes nothing in a folder with a hold saved before Satellite restarted", async () => {
+      const last = fakeLast();
+      const hold = {
+        launch: terminalId(900),
+        sessionId: recorded,
+        folder: folders.get("main") ?? "",
+        pid: 4999,
+        host: 4000,
+        before: 1,
+        after: 1,
+        lost: 1,
+        timer: 1,
+      };
+      last.held.mockResolvedValue([hold]);
+      const { handlers } = create({ last });
+      const { mine } = owners();
+      const resume = { ...codex, resume: true };
+      await expect(
+        handlers["terminal.start"]({ id: terminalId(1), ...resume }, mine),
+      ).rejects.toMatchObject({ code: "refused" });
+      await handlers["terminal.start"]({ id: terminalId(2), ...resume, workspace: other }, mine);
+      expect(ptys).toHaveLength(1);
+    });
   });
 
   it("refuses to resume a session that is open", async () => {
@@ -524,13 +700,13 @@ describe("createTerminalSessions", () => {
     const [first, second] = listener.open.mock.calls.map(([launchId]) => launchId);
     sessions.hookEvent(first ?? "", { name: "PermissionRequest", agent: "" }, null);
     expect(onNeeding).toHaveBeenLastCalledWith([
-      { workspace: main, owner: mine, reason: "session" },
+      { workspace: main, owner: mine, reason: "claude" },
     ]);
     sessions.hookEvent(first ?? "", { name: "PostToolUse", agent: "" }, null);
     expect(onNeeding).toHaveBeenLastCalledWith([]);
     sessions.hookEvent(second ?? "", { name: "PermissionRequest", agent: "" }, null);
     expect(onNeeding).toHaveBeenLastCalledWith([
-      { workspace: other, owner: mine, reason: "session" },
+      { workspace: other, owner: mine, reason: "claude" },
     ]);
     await sessions.handlers["terminal.close"]({ id: terminalId(2) }, mine);
     expect(onNeeding).toHaveBeenLastCalledWith([]);

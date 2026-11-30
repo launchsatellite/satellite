@@ -12,6 +12,7 @@ const toolCheck: ToolCheck = {
     state: "missing",
     fix: { kind: "command", text: "curl -fsSL https://claude.ai/install.sh | bash" },
   },
+  codex: { state: "too-old", version: "0.171.0", minimum: "0.172.0" },
 };
 
 function spies() {

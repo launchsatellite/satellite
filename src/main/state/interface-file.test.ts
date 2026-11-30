@@ -57,14 +57,14 @@ describe("createInterfaceFile", () => {
     expect(notice).toMatch(/set that file aside and started fresh\.$/);
   });
 
-  it("writes the layout as version 6 with whether the guide was seen, the sidebar and the rail", async () => {
+  it("writes the layout as version 7 with whether the guide was seen, the sidebar and the rail", async () => {
     const home = await mkdtemp(join(tmpdir(), "satellite-interface-file-"));
     const interfaceFile = createInterfaceFile(home);
     await interfaceFile.save({ ...saved, notifications: false, sidebar: "hidden", rail: "hidden" });
     await interfaceFile.flush();
     const written: unknown = JSON.parse(await readFile(join(home, "interface.json"), "utf8"));
     expect(written).toMatchObject({
-      version: 6,
+      version: 7,
       sidebar: "hidden",
       rail: "hidden",
       notifications: false,
@@ -102,7 +102,7 @@ describe("createInterfaceFile", () => {
     const next = await createInterfaceFile(home).load();
     expect(JSON.parse(await readFile(file, "utf8"))).toEqual({
       ...defaultInterfaceState,
-      version: 6,
+      version: 7,
       guideSeen: true,
     });
     expect(next).toEqual({ state: { ...defaultInterfaceState, guideSeen: true }, notice: null });
@@ -132,6 +132,7 @@ describe("createInterfaceFile", () => {
         rail: "shown",
         theme: "dark",
         notifications,
+        agent: "claude",
         files: [],
         guideSeen,
       });
@@ -139,7 +140,7 @@ describe("createInterfaceFile", () => {
     }
   });
 
-  it("keeps a version 5 sidebar width and starts the rail of version 6 at its starting width", async () => {
+  it("keeps a version 5 sidebar width and starts the rail at its starting width", async () => {
     const rail = 348;
     const widths = [
       [200, 360, 200],
@@ -170,12 +171,24 @@ describe("createInterfaceFile", () => {
       const home = await mkdtemp(join(tmpdir(), "satellite-interface-file-"));
       await writeFile(
         join(home, "interface.json"),
-        JSON.stringify({ version: 6, ...saved, theme }),
+        JSON.stringify({ version: 7, ...saved, theme }),
       );
       const { state, notice } = await createInterfaceFile(home).load();
       expect(state).toEqual({ ...saved, theme: read });
       expect(notice).toBeNull();
     }
+  });
+
+  it("reads a version 6 file as one that last used Claude Code, and keeps Codex once saved", async () => {
+    const home = await mkdtemp(join(tmpdir(), "satellite-interface-file-"));
+    const older: Record<string, unknown> = { version: 6, ...saved };
+    delete older["agent"];
+    await writeFile(join(home, "interface.json"), JSON.stringify(older));
+    const file = createInterfaceFile(home);
+    expect(await file.load()).toEqual({ state: { ...saved, agent: "claude" }, notice: null });
+    await file.save({ ...saved, agent: "codex" });
+    await file.flush();
+    expect((await createInterfaceFile(home).load()).state.agent).toBe("codex");
   });
 
   it("round-trips tabs", async () => {
@@ -209,7 +222,7 @@ describe("createInterfaceFile", () => {
     ];
     for (const files of damaged) {
       const home = await mkdtemp(join(tmpdir(), "satellite-interface-file-"));
-      const text = JSON.stringify({ version: 6, ...saved, files });
+      const text = JSON.stringify({ version: 7, ...saved, files });
       await writeFile(join(home, "interface.json"), text);
       const { state, notice } = await createInterfaceFile(home).load();
       expect(state).toEqual({ ...defaultInterfaceState, guideSeen: true });
@@ -217,10 +230,12 @@ describe("createInterfaceFile", () => {
     }
   });
 
-  it("sets aside a version 6 file with a field it does not know, a version 5 file with a rail and a version 7 file", async () => {
+  it("sets aside a version 7 file with a field it does not know or an unknown agent, a version 6 file with an agent, a version 5 file with a rail and a version 8 file", async () => {
     const files = [
-      { version: 7, ...saved },
-      { version: 6, ...saved, extra: true },
+      { version: 8, ...saved },
+      { version: 7, ...saved, extra: true },
+      { version: 7, ...saved, agent: "constructor" },
+      { version: 6, ...saved },
       { version: 5, ...saved },
     ];
     for (const content of files) {
@@ -379,7 +394,7 @@ describe("saved tabs hold only what could be loaded again", () => {
 
   it("keeps the saved tabs, path checked, when the project list fails, and writes nothing on load", async () => {
     const home = await mkdtemp(join(tmpdir(), "satellite-interface-file-"));
-    const text = JSON.stringify({ version: 6, ...hostile });
+    const text = JSON.stringify({ version: 7, ...hostile });
     await writeFile(join(home, "interface.json"), text);
     const file = createInterfaceFile(home);
     const handlers = interfaceHandlers(

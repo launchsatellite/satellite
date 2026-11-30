@@ -26,7 +26,7 @@ interface Started {
 
 async function startWithChild(session: AppSession): Promise<Started> {
   await session.page.getByTestId("workspace-repo-main").click();
-  await session.page.getByTestId("start-claude").click();
+  await session.page.getByTestId("start-session").click();
   let started: Started | undefined;
   await waitUntil(
     async () => {
@@ -89,7 +89,7 @@ async function asksOnlyWhileUnfinished(session: AppSession): Promise<void> {
   const asked = await questionsAtQuit(session);
   assert.deepEqual(
     asked,
-    ["Quitting stops 1 Claude Code session mid-task."],
+    ["Quitting stops 1 session mid-task."],
     `quitting with one working and one idle session asked ${JSON.stringify(asked)}`,
   );
   await waitUntil(

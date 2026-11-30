@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   bridgeLimits,
+  type AgentId,
   type SessionEnding,
   type SessionStatus,
   type TurnFailure,
@@ -24,6 +25,7 @@ interface OpenTab {
   title: string | null;
   workspace: WorkspaceRef;
   resume: boolean;
+  chosen: boolean;
   status: SessionStatus;
   failure: TurnFailure | null;
   ending: SessionEnding | null;
@@ -44,7 +46,7 @@ export interface Sessions {
   listed: SessionTab[];
   activeOf: (ref: WorkspaceRef) => string | undefined;
   activeAgentOf: (ref: WorkspaceRef) => string | undefined;
-  open: (ref: WorkspaceRef, resume: boolean, firstMessage?: string) => boolean;
+  open: (ref: WorkspaceRef, agent: AgentId, resume: boolean, firstMessage?: string) => boolean;
   openTerminal: (ref: WorkspaceRef) => boolean;
   showStart: (ref: WorkspaceRef) => void;
   resumesQuietly: (ref: WorkspaceRef) => boolean;
@@ -91,6 +93,7 @@ function newTab(program: Program, ref: WorkspaceRef, number: number, opened: num
     title: null,
     workspace: { projectId: ref.projectId, workspace: ref.workspace },
     resume: false,
+    chosen: true,
     status: "idle",
     failure: null,
     ending: null,
@@ -111,7 +114,7 @@ function placeOf(ref: WorkspaceRef): string {
 }
 
 function isAgent(tab: OpenTab): boolean {
-  return tab.program === "claude";
+  return tab.program !== "shell";
 }
 
 function inPlace(tab: OpenTab, place: string): boolean {
@@ -215,23 +218,30 @@ export function useSessions(notify: Notify): Sessions {
       }),
     [],
   );
-  const openTab = useCallback((ref: WorkspaceRef, resume: boolean, firstMessage?: string) => {
-    if (count.current >= tabLimit) return undefined;
-    count.current += 1;
-    const place = placeOf(ref);
-    quietTried.current.add(place);
-    const number = (numbers.current.get(place) ?? 0) + 1;
-    numbers.current.set(place, number);
-    opened.current += 1;
-    const tab = { ...newTab("claude", ref, number, opened.current), resume, firstMessage };
-    setState((current) => ({
-      ...current,
-      tabs: [...current.tabs, tab],
-      active: new Map(current.active).set(place, tab.key),
-      quiet: new Set(current.quiet).add(place),
-    }));
-    return tab.key;
-  }, []);
+  const openTab = useCallback(
+    (
+      ref: WorkspaceRef,
+      agent: AgentId,
+      launch: Pick<OpenTab, "resume" | "chosen" | "firstMessage">,
+    ) => {
+      if (count.current >= tabLimit) return undefined;
+      count.current += 1;
+      const place = placeOf(ref);
+      quietTried.current.add(place);
+      const number = (numbers.current.get(place) ?? 0) + 1;
+      numbers.current.set(place, number);
+      opened.current += 1;
+      const tab = { ...newTab(agent, ref, number, opened.current), ...launch };
+      setState((current) => ({
+        ...current,
+        tabs: [...current.tabs, tab],
+        active: new Map(current.active).set(place, tab.key),
+        quiet: new Set(current.quiet).add(place),
+      }));
+      return tab.key;
+    },
+    [],
+  );
   const activate = useCallback((key: string) => {
     setState((current) => {
       const tab = current.tabs.find((listed) => listed.key === key);
@@ -271,12 +281,15 @@ export function useSessions(notify: Notify): Sessions {
     });
   }, []);
   const open = useCallback(
-    (ref: WorkspaceRef, resume: boolean, firstMessage?: string) =>
-      openTab(ref, resume, firstMessage) !== undefined,
+    (ref: WorkspaceRef, agent: AgentId, resume: boolean, firstMessage?: string) =>
+      openTab(ref, agent, { resume, chosen: true, firstMessage }) !== undefined,
     [openTab],
   );
   const resumeQuietly = useCallback(
-    (ref: WorkspaceRef) => (quietTried.current.has(placeOf(ref)) ? undefined : openTab(ref, true)),
+    (ref: WorkspaceRef) =>
+      quietTried.current.has(placeOf(ref))
+        ? undefined
+        : openTab(ref, "claude", { resume: true, chosen: false, firstMessage: undefined }),
     [openTab],
   );
   const resumeOnClick = useCallback((ref: WorkspaceRef) => {
@@ -295,6 +308,7 @@ export function useSessions(notify: Notify): Sessions {
               terminalId,
               title: null,
               resume: false,
+              chosen: true,
               status: "idle",
               failure: null,
               ending: null,

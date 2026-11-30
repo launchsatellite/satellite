@@ -33,7 +33,7 @@ describe("quitQuestion", () => {
 
   it("names what stops with counts in one sentence", () => {
     expect(quitQuestion({ ...quiet, midTask: 1 }).message).toBe(
-      "Quitting stops 1 Claude Code session mid-task.",
+      "Quitting stops 1 session mid-task.",
     );
     expect(quitQuestion({ ...quiet, processes: 3 }).message).toBe(
       "Quitting stops 3 running processes.",
@@ -41,7 +41,7 @@ describe("quitQuestion", () => {
     expect(
       quitQuestion({ sessions: 4, midTask: 2, unseen: 1, lost: 0, processes: 1 }).message,
     ).toBe(
-      "Quitting stops 2 Claude Code sessions mid-task, 1 session or terminal whose status Satellite can't see and 1 running process.",
+      "Quitting stops 2 sessions mid-task, 1 session or terminal whose status Satellite can't see and 1 running process.",
     );
   });
 

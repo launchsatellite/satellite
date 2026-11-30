@@ -265,8 +265,8 @@ export function NoTiles({ name }: { name: string }) {
   return (
     <div className="flex flex-1 items-center justify-center p-8 text-center">
       <p data-testid="repo-view-empty" className="max-w-[360px] text-[13px] text-fg2">
-        No workspace in {visibleText(name)} has a Claude Code session yet. Pick one on the left to
-        start one.
+        No workspace in {visibleText(name)} has an agent session yet. Pick one on the left to start
+        one.
       </p>
     </div>
   );

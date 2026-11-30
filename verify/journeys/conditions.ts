@@ -38,7 +38,7 @@ export async function claudePids(session: AppSession): Promise<number[]> {
 }
 
 export async function startClaude(session: AppSession, count: number): Promise<number> {
-  await session.page.getByTestId("start-claude").click();
+  await session.page.getByTestId("start-session").click();
   let pid: number | undefined;
   await waitUntil(
     async () => {

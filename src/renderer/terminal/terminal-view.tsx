@@ -12,6 +12,7 @@ import {
 import { textChunks } from "../../shared/text-chunks.ts";
 import { invoke, subscribe } from "../bridge/bridge-client.ts";
 import type { PromptTarget } from "../sessions/send-to-claude-code.ts";
+import { agentNames } from "../../shared/agent-names.ts";
 import { titleName, type Program } from "../sessions/session-names.ts";
 import { Button } from "../ui/button.tsx";
 import { codeType } from "../ui/code-type.ts";
@@ -53,22 +54,20 @@ const tooManyFiles = "Drop up to 20 files at a time.";
 const unreadableFile = "Satellite couldn't read where that file came from.";
 const unsafePath =
   "Satellite can't type a path that holds a line break or another control character.";
-const endings: Record<SessionEnding, string> = {
-  ended: "Claude Code ended.",
-  unexpected: "Claude Code stopped unexpectedly. The workspace and its changes are safe.",
-  "resume-failed":
-    "Claude Code couldn't resume that session, so Satellite let it go. Start a new one.",
-};
-
-const shellEndings: Record<SessionEnding, string> = {
-  ...endings,
-  ended: "The terminal ended.",
-  unexpected: "The terminal stopped unexpectedly. The workspace and its changes are safe.",
-};
+const programNames: Record<Program, string> = { ...agentNames, shell: "The terminal" };
 
 const longPaste =
   "That is too much text to check before the terminal could run it. Save it to a file instead.";
 const endedPaste = "That terminal ended, so nothing was pasted.";
+
+function endingsOf(program: Program): Record<SessionEnding, string> {
+  const name = programNames[program];
+  return {
+    ended: `${name} ended.`,
+    unexpected: `${name} stopped unexpectedly. The workspace and its changes are safe.`,
+    "resume-failed": `${name} couldn't resume that session, so Satellite let it go. Start a new one.`,
+  };
+}
 
 function holdsOnlyFiles(data: DataTransfer | null): boolean {
   if (data === null || data.types.includes("text/plain")) return false;
@@ -105,7 +104,7 @@ export function TerminalView({
   const [notice, setNotice] = useState<string>();
   const noticed = notice !== undefined;
   const shell = program === "shell";
-  const endingOf = shell ? shellEndings : endings;
+  const endingOf = endingsOf(program);
 
   useEffect(() => {
     const element = host.current;
@@ -154,7 +153,7 @@ export function TerminalView({
     let titleTimer = 0;
     const titles = terminal.onTitleChange((next) => {
       if (program === "shell") return;
-      const name = titleName(next);
+      const name = titleName(next, program);
       if (name === undefined) return;
       title = name;
       if (titleTimer !== 0) return;
@@ -175,7 +174,7 @@ export function TerminalView({
       setNotice(sentence);
     };
     const stopExit = subscribe("terminal.exit", ({ id, ending }) => {
-      if (id === terminalId) end((program === "shell" ? shellEndings : endings)[ending]);
+      if (id === terminalId) end(endingsOf(program)[ending]);
     });
     let current = true;
     let queue: Promise<unknown> = invoke("terminal.start", {
@@ -241,7 +240,7 @@ export function TerminalView({
       event.preventDefault();
       event.stopPropagation();
       if (holdsOnlyFiles(data)) {
-        if (program === "claude") send(imagePasteSequence());
+        if (program !== "shell") send(imagePasteSequence(program));
       } else if (program === "shell") pasteIntoShell(data.getData("text/plain"));
       else paste(data.getData("text/plain"));
     };
@@ -391,7 +390,10 @@ export function TerminalView({
     >
       <div ref={host} className="min-h-0 flex-1" />
       {filesOver && !noticed && (
-        <DropTarget label="Drop to add to Claude Code's prompt" testId="drop-prompt" />
+        <DropTarget
+          label={`Drop to add to ${programNames[program]}'s prompt`}
+          testId="drop-prompt"
+        />
       )}
       {shown && (
         <div className={`flex flex-col gap-2 px-1 ${noticed || note !== undefined ? "pt-2" : ""}`}>
@@ -405,11 +407,11 @@ export function TerminalView({
             </p>
             {noticed && focused && (
               <Button
-                testId={shell ? "restart-terminal" : "start-claude"}
+                testId={shell ? "restart-terminal" : "start-session"}
                 onClick={onRestart}
                 autoFocus={notice === endingOf.ended}
               >
-                {shell ? "Open a new terminal" : "Start Claude Code"}
+                {shell ? "Open a new terminal" : `Start ${programNames[program]}`}
               </Button>
             )}
           </div>

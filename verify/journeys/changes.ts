@@ -250,7 +250,7 @@ async function dotsFollowWhatWasOpened(session: AppSession, folder: string): Pro
   const path = "README.md";
   await dotIs(session, path, false, "with its diff in front");
   await page.getByTestId("session-tab-start").click();
-  await page.getByTestId("start-claude").waitFor();
+  await page.getByTestId("start-session").waitFor();
   await dotIs(session, path, false, "once it was opened");
   await appendFile(join(folder, path), "A third line.\n");
   await dotIs(session, path, true, "after it changed behind the session");

@@ -89,7 +89,7 @@ async function run(session: AppSession): Promise<void> {
   await checkWindow(page);
   await session.answerFolderDialog(session.repo);
   await page.getByTestId("add-first-project").click();
-  await page.getByTestId("start-claude").waitFor({ timeout: promptTimeoutMs });
+  await page.getByTestId("start-session").waitFor({ timeout: promptTimeoutMs });
   await page.getByTestId("column-rail").waitFor();
   const firstPid = await startClaude(session, 1);
   const widths = await page.evaluate(() => ({

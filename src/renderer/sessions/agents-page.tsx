@@ -23,7 +23,7 @@ function plural(count: number, one: string): string {
 }
 
 function leadOf(agents: readonly AgentItem[]): string {
-  if (agents.length === 0) return "No Claude Code session is open in any repo.";
+  if (agents.length === 0) return "No agent session is open in any repo.";
   const repos = new Set(agents.map((agent) => agent.ref.projectId)).size;
   const needing = agents.filter((agent) => agent.group === "needs-you").length;
   const asking =

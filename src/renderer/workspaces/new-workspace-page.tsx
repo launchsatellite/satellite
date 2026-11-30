@@ -1,7 +1,9 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { agentNames } from "../../shared/agent-names.ts";
 import {
   bridgeLimits,
   firstMessage,
+  type AgentId,
   type BridgeResponse,
   type CreationStep,
   type ProjectView,
@@ -13,6 +15,8 @@ import { visibleText } from "../../shared/visible-text.ts";
 import { workspaceNameLimit, workspaceNameProblem } from "../../shared/workspace-name.ts";
 import { invoke, subscribe } from "../bridge/bridge-client.ts";
 import { keyboardPlatform, matchesShortcut, shortcutLabel } from "../commands/shortcuts.ts";
+import { AgentMenu } from "../sessions/agent-menu.tsx";
+import { codexNote } from "../sessions/session-names.ts";
 import { Button } from "../ui/button.tsx";
 import { fieldLook, Input } from "../ui/input.tsx";
 import { Select } from "../ui/select.tsx";
@@ -36,7 +40,13 @@ interface NewWorkspacePageProps {
   first: string;
   onBack: () => void;
   onBusy: (busy: boolean) => void;
-  onCreated: (project: ProjectView, workspace: WorkspaceView, request: string | undefined) => void;
+  agent: AgentId;
+  onCreated: (
+    project: ProjectView,
+    workspace: WorkspaceView,
+    agent: AgentId,
+    request: string | undefined,
+  ) => void;
   full: string | null;
   frame: Frame;
   edges: { left: number; right: number };
@@ -45,8 +55,6 @@ interface NewWorkspacePageProps {
 const stepOrder: readonly CreationStep[] = ["start", "branch", "worktree", "files", "save"];
 const defaultStart = "default";
 const createKeys = { key: "Enter", ctrlAlone: true };
-const oneWord =
-  "Write a few words for Claude Code, or leave the box empty to start a blank session.";
 const undoneSteps: readonly CreationStep[] = ["branch", "worktree", "files"];
 const readout = "ml-auto font-pixel text-[12px] text-dim uppercase";
 const pixels: Record<StepState, PixelState> = {
@@ -160,6 +168,7 @@ export function NewWorkspacePage({
   first,
   onBack,
   onBusy,
+  agent: lastAgent,
   onCreated,
   full,
   frame,
@@ -172,6 +181,7 @@ export function NewWorkspacePage({
   const submitting = useRef(false);
   const stopping = useRef(false);
   const unsubscribe = useRef<(() => void) | undefined>(undefined);
+  const [agent, setAgent] = useState(lastAgent);
   const [projectId, setProjectId] = useState(first);
   const [phase, setPhase] = useState<Phase>({ kind: "reading" });
   const [request, setRequest] = useState("");
@@ -182,6 +192,7 @@ export function NewWorkspacePage({
   const project = projects.find((listed) => listed.id === projectId);
   const projectName = visibleText(project?.name ?? "");
   const platform = keyboardPlatform();
+  const agentName = agentNames[agent];
 
   useEffect(() => {
     let current = true;
@@ -225,8 +236,9 @@ export function NewWorkspacePage({
     full === null &&
     phase.prepared.start.kind !== "empty";
 
-  const create = () => {
+  const create = (chosenAgent: AgentId) => {
     if (!canCreate || submitting.current) return;
+    setAgent(chosenAgent);
     submitting.current = true;
     stopping.current = false;
     const operationId = crypto.randomUUID();
@@ -265,7 +277,12 @@ export function NewWorkspacePage({
       unsubscribe.current = undefined;
       onBusy(false);
       if (result.ok) {
-        onCreated(chosen, result.value.workspace, trimmed === "" ? undefined : trimmed);
+        onCreated(
+          chosen,
+          result.value.workspace,
+          chosenAgent,
+          trimmed === "" ? undefined : trimmed,
+        );
         return;
       }
       submitting.current = false;
@@ -305,7 +322,7 @@ export function NewWorkspacePage({
   const press = (event: KeyboardEvent<HTMLElement>) => {
     if (!matchesShortcut(event.nativeEvent, createKeys, platform)) return;
     event.preventDefault();
-    create();
+    create(agent);
   };
 
   const locked = phase.kind !== "form";
@@ -334,14 +351,25 @@ export function NewWorkspacePage({
         Try again
       </Button>
     ) : (
-      <Button
-        onClick={create}
-        disabled={!canCreate}
-        shortcut={shortcutLabel({ key: "↵", ctrlAlone: true }, platform)}
-        testId="create-workspace"
-      >
-        Create and start
-      </Button>
+      <span className="inline-flex items-center gap-0.5">
+        <Button
+          onClick={() => {
+            create(agent);
+          }}
+          disabled={!canCreate}
+          shortcut={shortcutLabel({ key: "↵", ctrlAlone: true }, platform)}
+          testId="create-workspace"
+        >
+          Create and start {agentName}
+        </Button>
+        <AgentMenu
+          label="Create and start another agent"
+          testId="create-menu"
+          agent={lastAgent}
+          disabled={!canCreate}
+          onAgent={create}
+        />
+      </span>
     );
   const pickers = (
     <div className="grid min-h-[45px] grid-cols-1 gap-2 @md:grid-cols-3 border-t border-line bg-side p-2">
@@ -403,7 +431,7 @@ export function NewWorkspacePage({
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.nativeEvent.isComposing) {
               event.preventDefault();
-              create();
+              create(agent);
             }
           }}
         />
@@ -424,10 +452,15 @@ export function NewWorkspacePage({
           shownProblem ??
             full ??
             (wordy
-              ? `The branch takes the name too. Claude Code starts in it${trimmed === "" ? "" : " with your words as its first message"}.`
-              : oneWord),
+              ? `The branch takes the name too. ${agentName} starts in it${trimmed === "" ? "" : " with your words as its first message"}.`
+              : `Write a few words for ${agentName}, or leave the box empty to start a blank session.`),
         )}
       </p>
+      {agent === "codex" && (
+        <p data-testid="codex-note" className="text-center text-[12px] text-dim">
+          {codexNote}
+        </p>
+      )}
       {phase.kind === "reading" && (
         <p className="text-center text-[12px] break-words text-dim">Reading {projectName}…</p>
       )}
@@ -482,8 +515,8 @@ export function NewWorkspacePage({
 
   return (
     <Page
-      title="what should claude code do"
-      lead={`A fresh worktree and branch in ${projectName}, with its own Claude Code session.`}
+      title={`what should ${agentName.toLowerCase()} do`}
+      lead={`A fresh worktree and branch in ${projectName}, with its own ${agentName} session.`}
       testId="new-workspace-page"
       back="Cancel"
       onBack={() => {
@@ -504,7 +537,7 @@ export function NewWorkspacePage({
         className="@container flex flex-col overflow-hidden rounded-[10px] border border-ctl bg-bg has-[textarea:focus]:border-accent has-[textarea:focus]:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_22%,transparent)]"
       >
         <label htmlFor={requestId} className="sr-only">
-          Request for Claude Code
+          Request for {agentName}
         </label>
         <textarea
           id={requestId}

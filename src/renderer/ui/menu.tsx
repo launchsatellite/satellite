@@ -9,12 +9,14 @@ export const menuLine = <Menu.Separator className="-mx-1 my-1 h-px bg-line" />;
 export function MenuItem({
   icon,
   label,
+  note,
   testId,
   disabled = false,
   onClick,
 }: {
-  icon?: IconName;
+  icon?: IconName | undefined;
   label: string;
+  note?: string | undefined;
   testId: string;
   disabled?: boolean;
   onClick: () => void;
@@ -30,6 +32,7 @@ export function MenuItem({
         {icon !== undefined && <Icon name={icon} />}
       </span>
       {label}
+      {note !== undefined && <span className="sr-only">, {note}</span>}
     </Menu.Item>
   );
 }

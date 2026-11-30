@@ -121,7 +121,7 @@ export async function createMainWindow(
       .showMessageBox(window, {
         type: "error",
         message: "Satellite's window stopped working again",
-        detail: "Your Claude Code sessions ended with it. Quit, then open Satellite again.",
+        detail: "Your sessions ended with it. Quit, then open Satellite again.",
         buttons: ["Quit Satellite"],
       })
       .then(() => {
