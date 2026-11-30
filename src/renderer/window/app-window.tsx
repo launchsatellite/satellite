@@ -2201,7 +2201,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
         {closing.question !== null && (
           <CloseSessionDialog
             key={closing.question.tab.terminalId}
-            name={sessionName(closing.question.tab.terminalId) ?? closing.question.tab.name}
+            name={closing.question.tab.name}
             place={closingPlace(
               closing.question.tab.workspace,
               page === null && repoShown === null ? sessionHere : undefined,

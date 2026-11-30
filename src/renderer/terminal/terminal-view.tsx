@@ -12,6 +12,7 @@ import {
 import { textChunks } from "../../shared/text-chunks.ts";
 import { invoke, subscribe } from "../bridge/bridge-client.ts";
 import type { PromptTarget } from "../sessions/send-to-claude-code.ts";
+import { titleName } from "../sessions/session-names.ts";
 import { Button } from "../ui/button.tsx";
 import { codeType } from "../ui/code-type.ts";
 import { DropTarget, useFileDrop } from "../ui/file-drop.tsx";
@@ -35,7 +36,7 @@ interface TerminalViewProps {
   focused: boolean;
   onRestart: () => void;
   onStarted: () => void;
-  onTitle: (title: string) => void;
+  onTitle: (title: string | null) => void;
   onMissing: (sentence: string) => void;
   onAskLink: (address: string) => void;
   onPromptTarget: (id: string, target: PromptTarget) => () => void;
@@ -133,10 +134,12 @@ export function TerminalView({
     fitted();
     let sent = { cols: terminal.cols, rows: terminal.rows };
 
-    let title = "";
+    let title: string | null = null;
     let titleTimer = 0;
     const titles = terminal.onTitleChange((next) => {
-      title = next;
+      const name = titleName(next);
+      if (name === undefined) return;
+      title = name;
       if (titleTimer !== 0) return;
       titleTimer = window.setTimeout(() => {
         titleTimer = 0;

@@ -35,7 +35,7 @@
       { "print": "> " },
       { "await": "\r" },
       { "hook": "UserPromptSubmit" },
-      { "print": "\u001b]0;✳ Claude Code\u0007\u001b]0;◐ Login button bug\u0007" },
+      { "print": "\u001b]0;✳ Claude Code\u0007\u001b]0;◐ Login button bug\u0007\u001b]0;\u0007" },
       { "print": "\r\nWorking on it.\r\n" },
       { "wait": 3000 },
       { "print": "Later output.\r\n" },

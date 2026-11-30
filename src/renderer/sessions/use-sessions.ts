@@ -12,7 +12,7 @@ import { needsSince } from "../inbox/inbox.ts";
 import { nextNeed } from "../inbox/need-order.ts";
 import type { PixelState } from "../ui/status-pixel.tsx";
 import type { Notify } from "../ui/toast.tsx";
-import { sessionNames, titleName } from "./session-names.ts";
+import { sessionNames } from "./session-names.ts";
 import { mostUrgent, shownStatus, type SeenTurns } from "./session-pixel.ts";
 
 interface OpenTab {
@@ -47,7 +47,7 @@ export interface Sessions {
   restart: (key: string) => void;
   close: (key: string) => void;
   activate: (key: string) => void;
-  retitle: (terminalId: string, title: string) => void;
+  retitle: (terminalId: string, title: string | null) => void;
   move: (key: string, before: string | null) => void;
   forgetWorkspace: (ref: WorkspaceRef) => void;
   forgetGone: (gone: readonly { ref: WorkspaceRef; name: string | null }[]) => void;
@@ -263,9 +263,7 @@ export function useSessions(notify: Notify): Sessions {
       return { ...current, active: new Map(current.active).set(placeOf(tab.workspace), key) };
     });
   }, []);
-  const retitle = useCallback((terminalId: string, raw: string) => {
-    const title = titleName(raw);
-    if (title === undefined) return;
+  const retitle = useCallback((terminalId: string, title: string | null) => {
     setState((current) =>
       current.tabs.some((tab) => tab.terminalId === terminalId && tab.title !== title)
         ? {
