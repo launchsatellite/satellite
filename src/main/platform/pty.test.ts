@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { windowsCommandLine } from "./pty.ts";
+import { tmpdir } from "node:os";
+import { createReportReader } from "../sessions/status-reports.ts";
+import { spawnPty, windowsCommandLine } from "./pty.ts";
 
 function parsedCommandLine(line: string): string[] {
   const args: string[] = [];
@@ -44,4 +46,34 @@ describe("windowsCommandLine", () => {
     ];
     expect(parsedCommandLine(windowsCommandLine(args))).toEqual(args);
   });
+});
+
+describe("spawnPty", () => {
+  it("passes a status report through the real pseudo terminal", async () => {
+    const read = createReportReader();
+    const env = Object.fromEntries(
+      Object.entries(process.env).flatMap(([key, value]) =>
+        value === undefined ? [] : [[key, value]],
+      ),
+    );
+    const script =
+      'process.stdout.write("\\x1b]7501;state=blocked:app=codex:kind=question\\x1b\\\\"); setInterval(() => {}, 1000);';
+    const pty = spawnPty({ file: process.execPath, args: ["-e", script] }, [], {
+      cwd: tmpdir(),
+      cols: 80,
+      rows: 24,
+      env,
+    });
+    const seen = new Promise((resolve) => {
+      pty.onData((data) => {
+        const status = read(data);
+        if (status !== undefined) resolve(status);
+      });
+    });
+    try {
+      expect(await seen).toBe("needs-you");
+    } finally {
+      await pty.kill();
+    }
+  }, 30_000);
 });
