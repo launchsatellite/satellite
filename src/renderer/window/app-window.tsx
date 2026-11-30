@@ -143,6 +143,7 @@ const keepPage = new Set<string>([
   "settings.show",
   "workspace.new",
   "project.add",
+  "project.remove",
   "focus.sidebar",
   "sidebar.toggle",
   "rail.toggle",
@@ -1093,37 +1094,30 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
       ])?.focus();
     });
   }, []);
-  const onScreen = useRef({ selected: state.selected, repoView, openPage, checking, front });
+  const reposShown = useRef<readonly (string | undefined)[]>([]);
   useLayoutEffect(() => {
-    onScreen.current = { selected: state.selected, repoView, openPage, checking, front };
-  }, [state.selected, repoView, openPage, checking, front]);
+    reposShown.current = [
+      openPage?.kind === "repo" ? openPage.projectId : undefined,
+      repoView?.projectId,
+    ];
+  }, [openPage, repoView]);
   useEffect(() => {
     if (landed > 0) focusIfLost();
   }, [landed, focusIfLost]);
   const removeProject = useCallback(
     async (projectId: string, name: string, worktrees: string | undefined) => {
-      const before = onScreen.current;
+      const before = state.selected;
       const forgot = await remove(projectId);
       if (forgot === undefined) return;
       forgetProject(projectId);
       setPage((shown) => (shown?.kind === "repo" && shown.projectId === projectId ? null : shown));
-      const now = onScreen.current;
-      const stayed =
-        now.openPage === before.openPage &&
-        now.repoView === before.repoView &&
-        now.checking === before.checking &&
-        now.front === before.front &&
-        now.selected === before.selected;
-      if (stayed) {
-        setRepoView((shown) => (shown === before.repoView ? null : shown));
-        setChecking((shown) => shown && !before.checking);
-      }
+      const shown = reposShown.current.includes(projectId);
+      if (shown) setRepoView(null);
       update(
         (current) => ({
           ...current,
           selected:
-            (stayed && current.selected === before.selected) ||
-            current.selected?.projectId === projectId
+            (shown && current.selected === before) || current.selected?.projectId === projectId
               ? null
               : current.selected,
         }),
@@ -1133,7 +1127,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
       refresh();
       notify(forgotSentence(name, forgot, worktrees), "notice");
     },
-    [remove, forgetProject, update, refresh, notify],
+    [state.selected, remove, forgetProject, update, refresh, notify],
   );
   const closeRemoving = useCallback(() => {
     setRemoving(null);
@@ -1213,7 +1207,9 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
             title: "Remove this repo",
             available: aboutRepo !== undefined,
             run: () => {
-              if (aboutRepo !== undefined) askRemove(aboutRepo);
+              if (aboutRepo === undefined) return;
+              if (pageRepo === undefined) closePage();
+              askRemove(aboutRepo);
             },
           },
           {
@@ -1589,6 +1585,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     aboutRepo,
     openAbout,
     askRemove,
+    pageRepo,
     removable,
     above,
     twoBelow,
@@ -2114,6 +2111,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
             onClose={closeRemoving}
             onRemove={() => {
               setRemoving(null);
+              setChecking(false);
               void removeProject(removing.projectId, removing.name, removing.worktrees);
             }}
           />

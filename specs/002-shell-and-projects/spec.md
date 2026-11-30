@@ -30,7 +30,7 @@ Work is spread over several repositories, each in its own editor window. Satelli
 - Light and dark, following the system, with a command to switch.
 - A check for `git`, `gh` and `claude`, on the start page with no repos, from the command menu and in Settings. Each is checked for real, and each failing row shows what is wrong and the next step that fixes it, a command where one exists.
 - The start page, in the centre whenever nothing is open, with the rail hidden. With no repos it welcomes, offers Add a repo and says its folder can be dropped there, over one line once all three tools are ready or the full check as soon as one isn't. With repos it offers New workspace, Go to a workspace and Add a repo, each with its shortcut, New workspace only while a repo is there to take one.
-- Removing a repo leads to the start page, with focus on its first action unless something else holds it. Whatever is opened while the removal runs stays open, and sessions in other repos keep running.
+- Removing a repo leads to the start page, with focus on its first action unless something else holds it. From the command menu its About page stays open behind the question. Leaving the repo while the removal runs keeps what was opened instead, and sessions in other repos keep running.
 
 ## Decisions
 
@@ -43,6 +43,7 @@ Work is spread over several repositories, each in its own editor window. Satelli
 | The path as text to select | Copy path and Open in Finder buttons | Selecting copies it with no new power for the page. |
 | The start page after removing a repo, whatever was open before its page | Going back to the workspace that was open | One place to land every time, and that workspace is one click away with its sessions still running. |
 | The start page lists the tools only when one isn't ready | The three rows every time | Adding a repo is the one thing to do there, and a problem is the only news. |
+| What is on screen when the removal ends decides, the repo's page, its repo view or its workspace | Comparing everything on screen with how it was before | Every way to move on already leaves the repo, so nothing has to be listed. |
 | A repo's row shows its name alone | A generated pixel avatar beside it | The avatar told projects apart by noise, and the name already does. |
 | Removing always asks first | Asking only while something runs | One click on a row's small button should never forget a project by surprise. |
 | The order is the order of `projects.json` | A separate order field | The list is already ordered, so moving a project changes no data format. |
@@ -81,7 +82,7 @@ Worktree workspaces belong to spec 003. The agent pane belongs to spec 004.
 - [x] The command menu lists every command available at that moment except the one that opens it, and the workspaces of every repo that isn't missing. Proof, a run of the built app in scenario `two-projects` that compared the open menu with the window's own command registry, with no repo, with alpha selected beside beta, and again once beta's folder was moved away, which left only alpha's workspace listed.
 - [x] The quick switcher reaches a workspace in another project. Proof, the driver, and the `projects` journey selecting alpha from the switcher after beta was added.
 - [x] With `claude` missing or `gh` signed out, the check names the problem and the next step that fixes it. Proof, scenario `claude-missing` on the start page, scenario `not-signed-in` from the command menu, and `gh-auth.test.ts`.
-- [x] With nothing open the start page shows with no rail, and removing a repo leads there with focus on its first action unless something else was opened meanwhile. Proof, the `launch`, `frame` and `projects` journeys, the last removing alpha and then the last repo. Focus, and the look in light, in dark and at 960 by 600, by the agent in the real window in scenario `two-projects`, also removing a repo from its page while another repo's workspace was open.
+- [x] With nothing open the start page shows with no rail, and removing a repo leads there with focus on its first action unless the repo was left meanwhile. Proof, the `launch`, `frame` and `projects` journeys, the last removing alpha and then the last repo. Focus, and the look in light, in dark and at 960 by 600, by the agent in the real window in scenario `two-projects`, also removing a repo from its page while another repo's workspace was open.
 - [x] A corrupt state file never stops the app from starting. Proof, `json-file.test.ts` and `interface-file.test.ts` on the reader, and scenario `corrupt-state`, which starts with both files cut off and sets each aside.
 
 ## Next
