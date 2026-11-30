@@ -1,4 +1,5 @@
 import type { ProjectView, WorkspaceRef } from "../../shared/bridge-contract.ts";
+import { repeatedNames, shownProject } from "../../shared/project-names.ts";
 import { workspaceLabel } from "../projects/use-projects.ts";
 
 export function closingPlace(
@@ -12,5 +13,5 @@ export function closingPlace(
   const workspace = project?.workspaces.find(({ key }) => key === closing.workspace);
   if (project === undefined || workspace === undefined) return undefined;
   const label = workspaceLabel(project, workspace);
-  return sameRepo ? label : `${project.name} / ${label}`;
+  return sameRepo ? label : `${shownProject(project, repeatedNames(projects))} / ${label}`;
 }

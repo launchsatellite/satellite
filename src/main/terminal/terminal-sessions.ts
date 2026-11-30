@@ -566,15 +566,16 @@ export function createTerminalSessions({
     }
   };
 
+  const atLimit = () =>
+    new BridgeFailure(
+      "limit",
+      `Satellite already runs ${String(bridgeLimits.terminals)} terminals. Close one first.`,
+    );
+
   const refuseWithoutRoom = (owner: BridgeOwner) => {
     if (closed) throw new BridgeFailure("failed", "Satellite is quitting.");
     if (goneOwners.has(owner)) throw new BridgeFailure("failed", "That window is gone.");
-    if (unsettled.size >= bridgeLimits.terminals) {
-      throw new BridgeFailure(
-        "limit",
-        `Satellite already runs ${String(bridgeLimits.terminals)} terminals. Close one first.`,
-      );
-    }
+    if (unsettled.size >= bridgeLimits.terminals) throw atLimit();
   };
 
   const start = async (request: StartRequest, owner: BridgeOwner) => {
@@ -585,6 +586,7 @@ export function createTerminalSessions({
     if (sessions.has(id)) {
       throw new BridgeFailure("invalid-request", "That terminal is already running.");
     }
+    if (sessions.size >= 2 * bridgeLimits.terminals) throw atLimit();
     const session: Session = {
       id,
       owner,
@@ -610,6 +612,7 @@ export function createTerminalSessions({
       closedByPage: false,
     };
     sessions.set(id, session);
+    watch(owner);
     try {
       if (unsettled.size >= bridgeLimits.terminals) {
         await settled([...unsettled].filter(isEnded));
@@ -621,11 +624,9 @@ export function createTerminalSessions({
       throw error;
     }
     if (isEnded(session)) {
-      tellExit(session, 0, "ended");
       return { windowsPty: windowsPty(), driven: drivenByVerify() };
     }
     unsettled.add(session);
-    watch(owner);
     try {
       await launch(session, { cols, rows });
     } catch (error) {

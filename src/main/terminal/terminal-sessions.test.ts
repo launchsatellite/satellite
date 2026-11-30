@@ -1106,6 +1106,25 @@ describe("createTerminalSessions", () => {
     expect(sessions.closeState(terminalId(17), mine)).toBeUndefined();
   });
 
+  it("refuses a flood of starts at once instead of letting them all wait", async () => {
+    const { handlers } = create();
+    const { mine } = owners();
+    for (let index = 1; index <= 16; index += 1) {
+      await handlers["terminal.start"]({ id: terminalId(index), ...size }, mine);
+    }
+    await handlers["terminal.close"]({ id: terminalId(1) }, mine);
+    const waiting = Array.from({ length: 17 }, (_, index) =>
+      handlers["terminal.start"]({ id: terminalId(index + 17), ...size }, mine),
+    );
+    const settledWaiting = Promise.allSettled(waiting);
+    await expect(
+      handlers["terminal.start"]({ id: terminalId(34), ...size }, mine),
+    ).rejects.toMatchObject({ code: "limit" });
+    expect(ptys).toHaveLength(16);
+    await settledWaiting;
+    expect(ptys).toHaveLength(17);
+  });
+
   it("never starts more than the limit when starts arrive together", async () => {
     const { handlers } = create();
     const { mine } = owners();
