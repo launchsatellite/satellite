@@ -344,7 +344,7 @@ export function NewWorkspacePage({
       </Button>
     );
   const pickers = (
-    <div className="grid min-h-[45px] grid-cols-3 gap-2 border-t border-line bg-side p-2">
+    <div className="grid min-h-[45px] grid-cols-1 gap-2 @md:grid-cols-3 border-t border-line bg-side p-2">
       <Select
         label="Repo"
         testId="workspace-repo"
@@ -432,12 +432,19 @@ export function NewWorkspacePage({
         <p className="text-center text-[12px] break-words text-dim">Reading {projectName}…</p>
       )}
       {phase.kind === "unavailable" && (
-        <p role="alert" data-testid="workspace-failure" className="text-[13px] text-danger">
+        <p
+          role="alert"
+          data-testid="workspace-failure"
+          className="text-center text-[13px] break-words text-danger"
+        >
           {visibleText(phase.message)}
         </p>
       )}
       {startView?.kind === "empty" && (
-        <p data-testid="workspace-start-note" className="text-center text-[13px] text-fg2">
+        <p
+          data-testid="workspace-start-note"
+          className="text-center text-[13px] break-words text-fg2"
+        >
           {projectName} has no commits yet. Make a first commit, then make a workspace.
         </p>
       )}
@@ -494,7 +501,7 @@ export function NewWorkspacePage({
     >
       <div
         onKeyDown={press}
-        className="flex flex-col overflow-hidden rounded-[10px] border border-ctl bg-bg has-[textarea:focus]:border-accent has-[textarea:focus]:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_22%,transparent)]"
+        className="@container flex flex-col overflow-hidden rounded-[10px] border border-ctl bg-bg has-[textarea:focus]:border-accent has-[textarea:focus]:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_22%,transparent)]"
       >
         <label htmlFor={requestId} className="sr-only">
           Request for Claude Code

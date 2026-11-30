@@ -113,7 +113,7 @@ export function Page({
             {children}
           </div>
         ) : (
-          <div className="mx-auto grid min-h-full w-full max-w-[760px] grid-cols-[minmax(0,1fr)] grid-rows-[minmax(32px,1fr)_auto_minmax(min-content,1fr)] px-8">
+          <div className="mx-auto grid h-full w-full max-w-[760px] grid-cols-[minmax(0,1fr)] grid-rows-[minmax(32px,1fr)_auto_minmax(min-content,1fr)] px-8">
             <div className="row-start-2 flex flex-col gap-8">
               <div className="flex flex-col items-center text-center">
                 <Twin height={36} />
