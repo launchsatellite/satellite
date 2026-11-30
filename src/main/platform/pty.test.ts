@@ -1,9 +1,12 @@
 import { copyFile, mkdir, mkdtemp } from "node:fs/promises";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
+import { stripVTControlCharacters } from "node:util";
 import { describe, expect, it } from "vitest";
 import { createReportReader } from "../sessions/status-reports.ts";
 import { ptyArguments, spawnPty, windowsCommandLine } from "./pty.ts";
+
+const title = /\p{Cc}\][^\p{Cc}]*\p{Cc}/gu;
 
 function testEnvironment(): Record<string, string> {
   return Object.fromEntries(
@@ -116,8 +119,9 @@ describe("spawnPty", () => {
       const seen = new Promise((resolve) => {
         deadline = setTimeout(resolve, 20_000, false);
         pty.onData((data) => {
-          printed += data.toLowerCase();
-          if (printed.includes(hostname().toLowerCase())) resolve(true);
+          printed += data;
+          const shown = stripVTControlCharacters(printed.replace(title, "")).toLowerCase();
+          if (shown.includes(hostname().toLowerCase())) resolve(true);
         });
       });
       try {
