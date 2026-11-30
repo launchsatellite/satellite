@@ -24,6 +24,7 @@ function workspacesWords(project: ProjectView): string {
   const others = project.workspaces.filter(({ key }) => key !== "main");
   const outside = others.filter((workspace) => workspace.outside).length;
   if (others.length === 0) return "None besides main";
+  if (outside === others.length) return `${String(outside)} made elsewhere`;
   const own = `${String(others.length - outside)} in Satellite's worktrees`;
   return outside === 0 ? own : `${own}, ${String(outside)} made elsewhere`;
 }
@@ -41,7 +42,10 @@ function Fact({ term, testId, children }: { term: string; testId: string; childr
 
 function Path({ text }: { text: string }) {
   return (
-    <span dir="ltr" className="font-mono text-[12px] break-all [unicode-bidi:isolate]">
+    <span
+      dir="ltr"
+      className="font-mono text-[12px] break-all whitespace-pre-wrap [unicode-bidi:isolate]"
+    >
       <VisibleName text={text} />
     </span>
   );

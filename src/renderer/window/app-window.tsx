@@ -475,11 +475,12 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
       const kept = focusedTile(shown, sessions, state.selected);
       if (kept === undefined) {
         setChecking(false);
+        setPage((page) => (creating ? page : null));
         return;
       }
       focusTile(kept);
     },
-    [projects, sessions, state.selected, focusTile],
+    [projects, sessions, state.selected, focusTile, creating],
   );
   const selectedProject = projects?.find((project) => project.id === selectedId);
   const selectedWorkspace = selectedProject?.workspaces.find(
@@ -936,9 +937,13 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     },
     [projects, allSessions, processes],
   );
-  const openAbout = useCallback((project: ProjectView) => {
-    setPage({ kind: "repo", projectId: project.id });
-  }, []);
+  const openAbout = useCallback(
+    (project: ProjectView) => {
+      if (creating) return;
+      setPage({ kind: "repo", projectId: project.id });
+    },
+    [creating],
+  );
   const askArchive = useCallback((project: ProjectView, workspace: WorkspaceView) => {
     setArchiving({ project, workspace });
   }, []);

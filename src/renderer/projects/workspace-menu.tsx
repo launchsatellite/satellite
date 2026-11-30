@@ -34,7 +34,7 @@ function Item({
       data-testid={testId}
       disabled={disabled}
       onClick={onClick}
-      className={`flex h-7 items-center gap-2 rounded-[6px] px-2 text-[13px] whitespace-nowrap outline-none select-none data-disabled:opacity-[0.38] data-highlighted:not-data-disabled:bg-accent data-highlighted:not-data-disabled:text-on-accent data-highlighted:data-disabled:bg-hover text-fg`}
+      className="flex h-7 items-center gap-2 rounded-[6px] px-2 text-[13px] whitespace-nowrap outline-none select-none data-disabled:opacity-[0.38] data-highlighted:not-data-disabled:bg-accent data-highlighted:not-data-disabled:text-on-accent data-highlighted:data-disabled:bg-hover text-fg"
     >
       <span className="flex size-4 flex-none items-center justify-center">
         {icon !== undefined && <Icon name={icon} />}
