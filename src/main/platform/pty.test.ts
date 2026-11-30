@@ -1,7 +1,20 @@
+import { copyFile, mkdir, mkdtemp } from "node:fs/promises";
+import { hostname, tmpdir } from "node:os";
+import { join } from "node:path";
+import { stripVTControlCharacters } from "node:util";
 import { describe, expect, it } from "vitest";
-import { tmpdir } from "node:os";
 import { createReportReader } from "../sessions/status-reports.ts";
-import { spawnPty, windowsCommandLine } from "./pty.ts";
+import { ptyArguments, spawnPty, windowsCommandLine } from "./pty.ts";
+
+const title = /\p{Cc}\][^\p{Cc}]*\p{Cc}/gu;
+
+function testEnvironment(): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(process.env).flatMap(([key, value]) =>
+      value === undefined ? [] : [[key, value]],
+    ),
+  );
+}
 
 function parsedCommandLine(line: string): string[] {
   const args: string[] = [];
@@ -48,21 +61,24 @@ describe("windowsCommandLine", () => {
   });
 });
 
+describe("ptyArguments", () => {
+  it("keeps no arguments a list on Windows, so node-pty quotes a program's path with spaces", () => {
+    expect(ptyArguments([], "win32")).toEqual([]);
+    expect(ptyArguments(["a b"], "win32")).toBe('"a b"');
+    expect(ptyArguments(["a b"], "linux")).toEqual(["a b"]);
+  });
+});
+
 describe("spawnPty", () => {
   it("passes a status report through the real pseudo terminal", async () => {
     const read = createReportReader();
-    const env = Object.fromEntries(
-      Object.entries(process.env).flatMap(([key, value]) =>
-        value === undefined ? [] : [[key, value]],
-      ),
-    );
     const script =
       'process.stdout.write("\\x1b]7501;state=blocked:app=codex:kind=question\\x1b\\\\"); setInterval(() => {}, 1000);';
     const pty = spawnPty({ file: process.execPath, args: ["-e", script] }, [], {
       cwd: tmpdir(),
       cols: 80,
       rows: 24,
-      env,
+      env: testEnvironment(),
     });
     let deadline: NodeJS.Timeout | undefined;
     const seen = new Promise((resolve) => {
@@ -82,4 +98,39 @@ describe("spawnPty", () => {
       await pty.kill();
     }
   }, 30_000);
+
+  it.runIf(process.platform === "win32")(
+    "starts a program in a folder with spaces and no arguments, never the one its path starts like",
+    async () => {
+      const root = await mkdtemp(join(tmpdir(), "satellite-pty-"));
+      const system = join(process.env["SystemRoot"] ?? "C:\\Windows", "System32");
+      const file = join(root, "agent tool", "hostname.exe");
+      await mkdir(join(root, "agent tool"));
+      await copyFile(join(system, "hostname.exe"), file);
+      await copyFile(join(system, "where.exe"), join(root, "agent.exe"));
+      const pty = spawnPty({ file, args: [] }, [], {
+        cwd: root,
+        cols: 80,
+        rows: 24,
+        env: testEnvironment(),
+      });
+      let printed = "";
+      let deadline: NodeJS.Timeout | undefined;
+      const seen = new Promise((resolve) => {
+        deadline = setTimeout(resolve, 20_000, false);
+        pty.onData((data) => {
+          printed += data;
+          const shown = stripVTControlCharacters(printed.replace(title, "")).toLowerCase();
+          if (shown.includes(hostname().toLowerCase())) resolve(true);
+        });
+      });
+      try {
+        expect(await seen, printed).toBe(true);
+      } finally {
+        clearTimeout(deadline);
+        await pty.kill();
+      }
+    },
+    30_000,
+  );
 });

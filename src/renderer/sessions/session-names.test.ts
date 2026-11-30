@@ -51,7 +51,7 @@ describe("sessionNames", () => {
     opened: number,
     title: string | null = null,
     workspace = alpha,
-  ) => ({ key, program: "claude" as const, opened, title, workspace });
+  ) => ({ key, program: "claude" as const, agentName: "Claude Code", opened, title, workspace });
   const named = (sessions: Parameters<typeof sessionNames>[0]) =>
     Object.fromEntries(sessionNames(sessions));
 

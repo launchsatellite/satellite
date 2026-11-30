@@ -5,6 +5,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { WorkspaceRef } from "../../shared/bridge-contract.ts";
+import type { SavedAgent } from "../agents/saved-agents.ts";
 import { createPageOwners } from "../bridge/page-owners.ts";
 import { endHeld, isGone } from "../platform/session-process.ts";
 import { createTerminals, type Terminal, type Terminals } from "../platform/terminal-client.ts";
@@ -119,6 +120,7 @@ describe("createTerminalSessions", () => {
     options: {
       listener?: HookListener;
       last?: LastSessions;
+      agents?: SavedAgent[];
       onNeeding?: (needing: readonly Needing[]) => void;
     } = {},
   ) =>
@@ -132,6 +134,9 @@ describe("createTerminalSessions", () => {
       },
       listener: Promise.resolve(options.listener),
       last: options.last ?? fakeLast(),
+      agents: {
+        get: (id) => Promise.resolve(options.agents?.find((agent) => agent.id === id)),
+      },
       terminals: { start: spawnPty, end: endTerminals },
       onNeeding: options.onNeeding ?? vi.fn(),
     });
@@ -284,6 +289,115 @@ describe("createTerminalSessions", () => {
     }
   });
 
+  describe("with a custom agent", () => {
+    const id = `custom:${terminalId(700)}` as const;
+    const otherId = `custom:${terminalId(701)}` as const;
+    const program = process.execPath;
+    const script = join(tmpdir(), "agent.js");
+    const custom = { ...size, program: "custom", agent: id } as const;
+    const saved: SavedAgent = {
+      id,
+      name: "Mine",
+      start: [program, "chat"],
+      message: [program, script, "--ask", "{message}"],
+      resume: [program, "resume"],
+    };
+    const bare = { ...saved, id: otherId, name: "Bare", message: null, resume: null };
+
+    it("starts the saved command with its own arguments and nothing of Claude Code's", async () => {
+      const listener = fakeListener();
+      const last = fakeLast(recorded);
+      const sessions = create({ listener, last, agents: [saved] });
+      const { mine, sent } = owners();
+      await sessions.handlers["terminal.start"]({ id: terminalId(1), ...custom }, mine);
+      const request = 'fix $(id); "this" & {message}';
+      await sessions.handlers["terminal.start"](
+        { id: terminalId(2), ...custom, firstMessage: request },
+        mine,
+      );
+      expect(spawnPty.mock.calls.map(([{ command, args }]) => ({ command, args }))).toEqual([
+        { command: { file: program, args: [] }, args: ["chat"] },
+        { command: { file: program, args: [] }, args: [script, "--ask", request] },
+      ]);
+      expect(listener.open).not.toHaveBeenCalled();
+      expect(last.get).not.toHaveBeenCalled();
+      expect(last.set).not.toHaveBeenCalled();
+      ptys[0]?.print("\u001b]7501;state=blocked:app=codex\u001b\\");
+      expect(sessions.closeState(terminalId(1), mine)).toEqual({ midTask: false, unseen: true });
+      expect(sent).not.toHaveBeenCalledWith(
+        expect.anything(),
+        "sessions.status",
+        expect.anything(),
+      );
+    });
+
+    it.each([
+      ["an agent that is gone", { agent: `custom:${terminalId(702)}` as const }, "not-found"],
+      ["a resume it doesn't have", { agent: otherId, resume: true }, "refused"],
+      ["a message it doesn't take", { agent: otherId, firstMessage: "fix this" }, "refused"],
+      ["a request that looks like an option", { firstMessage: "--yolo now" }, "refused"],
+      ["a request that starts with a space", { firstMessage: " --yolo now" }, "refused"],
+      ["a request that names a file", { firstMessage: "@secrets now" }, "refused"],
+    ])("starts nothing for %s", async (_, fields, code) => {
+      const { handlers } = create({ agents: [saved, bare] });
+      const { mine } = owners();
+      await expect(
+        handlers["terminal.start"]({ id: terminalId(1), ...custom, ...fields }, mine),
+      ).rejects.toMatchObject({ code });
+      expect(spawnPty).not.toHaveBeenCalled();
+    });
+
+    it("never hands a request to a program that could run it as code, whatever was saved", async () => {
+      const message = [program, "-e", "{message}"];
+      const { handlers } = create({ agents: [{ ...saved, message }] });
+      const { mine } = owners();
+      const request = { ...custom, firstMessage: "process exit" };
+      await expect(
+        handlers["terminal.start"]({ id: terminalId(1), ...request }, mine),
+      ).rejects.toMatchObject({ code: "refused" });
+      expect(spawnPty).not.toHaveBeenCalled();
+    });
+
+    it("says where a program that has gone was, and starts nothing else", async () => {
+      const gone = join(home, "gone.exe");
+      const { handlers } = create({ agents: [{ ...saved, start: [gone] }] });
+      const { mine } = owners();
+      const started = handlers["terminal.start"]({ id: terminalId(1), ...custom }, mine);
+      await expect(started).rejects.toMatchObject({ code: "tool-missing" });
+      await expect(started).rejects.toThrow(gone);
+      expect(spawnPty).not.toHaveBeenCalled();
+    });
+
+    it("resumes only once no session of that agent is open there, whatever other agents do", async () => {
+      const twin = { ...saved, id: otherId, name: "Twin" };
+      const { handlers } = create({ agents: [saved, twin] });
+      const { mine } = owners();
+      await handlers["terminal.start"]({ id: terminalId(1), ...custom }, mine);
+      await expect(
+        handlers["terminal.start"]({ id: terminalId(2), ...custom, resume: true }, mine),
+      ).rejects.toMatchObject({ code: "refused" });
+      await handlers["terminal.start"](
+        { id: terminalId(3), ...custom, agent: otherId, resume: true },
+        mine,
+      );
+      expect(spawnPty.mock.calls.at(-1)?.[0].args).toEqual(["resume"]);
+      expect(spawnPty).toHaveBeenCalledTimes(2);
+    });
+
+    it("holds a lost session, and resumes nothing there until it is gone", async () => {
+      const last = fakeLast();
+      const { handlers } = create({ last, agents: [saved] });
+      const { mine } = owners();
+      await handlers["terminal.start"]({ id: terminalId(1), ...custom }, mine);
+      ptys[0]?.lose();
+      expect(last.hold.mock.calls[0]?.[0].sessionId).toMatch(uuid);
+      await expect(
+        handlers["terminal.start"]({ id: terminalId(2), ...custom, resume: true }, mine),
+      ).rejects.toMatchObject({ code: "refused" });
+      expect(spawnPty).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe("with Codex", () => {
     const report = (state: string) => `\u001b]7501;state=${state}:app=codex\u001b\\`;
 
@@ -431,6 +545,22 @@ describe("createTerminalSessions", () => {
       ptys[0]?.exit(0);
       await handlers["terminal.start"]({ id: terminalId(4), ...resume }, mine);
       expect(ptys).toHaveLength(3);
+    });
+
+    it("refuses a resume when a new session opens there while it gets ready", async () => {
+      const { handlers } = create();
+      const { mine } = owners();
+      const checked = Promise.withResolvers<Awaited<ReturnType<typeof launchableCodex>>>();
+      vi.mocked(launchableCodex).mockClear().mockReturnValueOnce(checked.promise);
+      const resume = { ...codex, resume: true };
+      const resumed = handlers["terminal.start"]({ id: terminalId(1), ...resume }, mine);
+      await vi.waitFor(() => {
+        expect(launchableCodex).toHaveBeenCalledTimes(1);
+      });
+      await handlers["terminal.start"]({ id: terminalId(2), ...codex }, mine);
+      checked.resolve({ state: "ready", version: "0.172.0" });
+      await expect(resumed).rejects.toMatchObject({ code: "refused" });
+      expect(spawnPty).toHaveBeenCalledTimes(1);
     });
 
     it("holds a lost Codex session, and resumes nothing there until it is gone", async () => {

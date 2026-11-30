@@ -37,6 +37,13 @@ describe("executableCandidates", () => {
     ]);
   });
 
+  it("looks only for the Windows file named when its ending is typed", () => {
+    expect(executableCandidates("agent.com", "win32", { PATH: "C:\\A;C:\\B" })).toEqual([
+      "C:\\A\\agent.com",
+      "C:\\B\\agent.com",
+    ]);
+  });
+
   it("reads the Windows Path key whatever its case", () => {
     expect(executableCandidates("git", "win32", { Path: "D:\\Git\\cmd" })).toEqual([
       "D:\\Git\\cmd\\git.exe",

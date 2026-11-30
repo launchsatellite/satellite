@@ -1,9 +1,9 @@
-import type { AgentId } from "../../shared/bridge-contract.ts";
+import type { AgentKey } from "../../shared/bridge-contract.ts";
 import { useCommands } from "../commands/commands-context.tsx";
 import { AgentMenu } from "./agent-menu.tsx";
 import { terminalName } from "./session-names.ts";
 
-export function NewSessionMenu({ agent }: { agent: AgentId }) {
+export function NewSessionMenu({ agent }: { agent: AgentKey }) {
   const commands = useCommands();
   return (
     <AgentMenu
@@ -14,14 +14,16 @@ export function NewSessionMenu({ agent }: { agent: AgentId }) {
       onAgent={(chosen) => {
         commands.get(`agent.${chosen}`)?.run();
       }}
-      last={{
-        icon: "terminal",
-        label: terminalName,
-        testId: "open-terminal",
-        run: () => {
-          commands.get("terminal.open")?.run();
+      last={[
+        {
+          icon: "terminal",
+          label: terminalName,
+          testId: "open-terminal",
+          run: () => {
+            commands.get("terminal.open")?.run();
+          },
         },
-      }}
+      ]}
     />
   );
 }

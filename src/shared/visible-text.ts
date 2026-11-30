@@ -29,7 +29,7 @@ const hiddenInLines = new RegExp(
   "gu",
 );
 
-function codePoint(character: string): string {
+export function codePoint(character: string): string {
   const hex = (character.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, "0");
   return `[U+${hex}]`;
 }

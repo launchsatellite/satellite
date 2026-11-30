@@ -24,15 +24,18 @@ interface LoadedInterface {
   writable: boolean;
 }
 
-const fileVersion = 7;
+const fileVersion = 8;
 const storedState = interfaceState.extend({
   theme: z.string().max(100).pipe(themeChoice).catch("system"),
 });
-const version7 = storedState.extend({ version: z.literal(fileVersion) });
+const version8 = storedState.extend({ version: z.literal(fileVersion) });
+const version7 = storedState
+  .extend({ version: z.literal(7), agent: z.enum(["claude", "codex"]) })
+  .transform((file): z.output<typeof version8> => ({ ...file, version: fileVersion }));
 const version6 = storedState
   .omit({ agent: true })
   .extend({ version: z.literal(6) })
-  .transform((file): z.output<typeof version7> => ({
+  .transform((file): z.output<typeof version8> => ({
     ...file,
     version: fileVersion,
     agent: "claude",
@@ -80,7 +83,7 @@ const version1 = legacyState
   }));
 const legacyFile = z
   .union([version1, version2, version3, version4, version5])
-  .transform(({ columns, ...file }): z.output<typeof version7> => ({
+  .transform(({ columns, ...file }): z.output<typeof version8> => ({
     ...file,
     version: fileVersion,
     agent: "claude",
@@ -90,7 +93,7 @@ const legacyFile = z
     },
     rail: "shown",
   }));
-const fileSchema = z.union([version7, version6, legacyFile]);
+const fileSchema = z.union([version8, version7, version6, legacyFile]);
 const notices: Record<JsonReadOutcome["kind"], string | null> = {
   read: null,
   missing: null,

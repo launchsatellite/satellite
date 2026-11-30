@@ -1,5 +1,4 @@
 import type { BridgeResponse } from "../../shared/bridge-contract.ts";
-import { agentNames } from "../../shared/agent-names.ts";
 import { type Program } from "./session-names.ts";
 
 export type CloseFacts = BridgeResponse<"sessions.closing">;
@@ -18,9 +17,8 @@ export function asksToClose({ midTask, unseen, processes }: CloseFacts): boolean
   return midTask || unseen || processes !== 0;
 }
 
-export function closeSentence(facts: CloseFacts, program: Program): string {
+export function closeSentence(facts: CloseFacts, program: Program, name: string): string {
   if (program === "shell") return `Closing stops ${stopped(facts, "the terminal")}.`;
-  const name = agentNames[program];
   const lead = facts.midTask
     ? `${name} is mid-task. `
     : facts.unseen

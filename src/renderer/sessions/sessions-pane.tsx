@@ -9,12 +9,15 @@ import {
 } from "react";
 import type {
   AgentId,
+  AgentKey,
   AgentState,
   InstallFix,
   WorkspaceRef,
 } from "../../shared/bridge-contract.ts";
 import { promptText } from "../../shared/prompt-text.ts";
 import { visibleText } from "../../shared/visible-text.ts";
+import { choiceOf, isCustomAgent } from "../agents/agent-choices.ts";
+import { useAgentChoices } from "../agents/agents-context.tsx";
 import { invoke } from "../bridge/bridge-client.ts";
 import {
   NoTiles,
@@ -50,7 +53,6 @@ import { CommandButton } from "../commands/commands-context.tsx";
 import { diffTabId, diffTabPanelId } from "../changes/diff-tab.tsx";
 import { fileTabId, fileTabPanelId } from "../files/file-tabs.tsx";
 import { AgentMenu } from "./agent-menu.tsx";
-import { agentNames } from "../../shared/agent-names.ts";
 import { codexNote } from "./session-names.ts";
 import { stopSentence } from "./stop-reasons.ts";
 import { SessionTabs, sessionPanelId, sessionTabId, type CentreFiles } from "./session-tabs.tsx";
@@ -61,13 +63,13 @@ export interface Holder {
   onGo: () => void;
 }
 interface Missing {
-  agent: AgentId;
+  agent: AgentKey;
   sentence: string;
   workspace: WorkspaceRef;
 }
 interface SessionsPaneProps {
-  agent: AgentId;
-  onAgentUsed: (agent: AgentId) => void;
+  agent: AgentKey;
+  onAgentUsed: (agent: AgentKey) => void;
   sessions: Sessions;
   selected: WorkspaceRef | null;
   holder: Holder | null;
@@ -161,12 +163,12 @@ function EmptyWorkspace({
   onResumeQuietly,
   onCheckAgain,
 }: {
-  agent: AgentId;
+  agent: AgentKey;
   workspace: WorkspaceRef;
   holder: Holder | null;
   missing: Missing | undefined;
   atLimit: boolean;
-  onOpen: (agent: AgentId, resume: boolean) => boolean;
+  onOpen: (agent: AgentKey, resume: boolean) => boolean;
   onResumeQuietly: (() => void) | undefined;
   onCheckAgain: () => void;
 }) {
@@ -176,10 +178,11 @@ function EmptyWorkspace({
   const [unchanged, setUnchanged] = useState(false);
   const [full, setFull] = useState(false);
   const [checked, setChecked] = useState(false);
-  const open = (chosen: AgentId, resume: boolean) => {
+  const open = (chosen: AgentKey, resume: boolean) => {
     setFull(!onOpen(chosen, resume));
   };
-  const name = agentNames[agent];
+  const choices = useAgentChoices();
+  const { name } = choiceOf(choices, agent);
   const startButton = (text: string, variant: "primary" | "secondary") => (
     <span className="inline-flex items-center gap-0.5">
       <Button
@@ -198,13 +201,17 @@ function EmptyWorkspace({
         onAgent={(chosen) => {
           open(chosen, false);
         }}
-        last={{
-          label: "Resume a Codex session",
-          testId: "resume-codex",
-          run: () => {
-            open("codex", true);
-          },
-        }}
+        last={choices
+          .filter((choice) => choice.listsSessions)
+          .map((choice) => ({
+            label: isCustomAgent(choice.agent)
+              ? `Resume ${choice.name}`
+              : `Resume a ${choice.name} session`,
+            testId: `resume-${choice.testKey}`,
+            run: () => {
+              open(choice.agent, true);
+            },
+          }))}
       />
     </span>
   );
@@ -277,7 +284,9 @@ function EmptyWorkspace({
                 : `This worktree is inside ${visibleText(holder.label)}, so a session there may already be working on it.`)}
         {unchanged && <span className="mt-2 block">Still not confirmed.</span>}
       </p>
-      {missing !== undefined && <InstallStep key={missing.agent} agent={missing.agent} />}
+      {missing !== undefined && !isCustomAgent(missing.agent) && (
+        <InstallStep key={missing.agent} agent={missing.agent} />
+      )}
       {agent === "codex" && (
         <p data-testid="codex-note" className="max-w-[440px] text-[12px] text-balance text-dim">
           {codexNote}
@@ -595,6 +604,8 @@ export function SessionsPane({
                 key={tab.terminalId}
                 terminalId={tab.terminalId}
                 program={tab.program}
+                agent={tab.agent}
+                agentName={tab.agentName}
                 workspace={tab.workspace}
                 resume={tab.resume}
                 firstMessage={tab.firstMessage}
@@ -605,17 +616,20 @@ export function SessionsPane({
                   sessions.restart(tab.key);
                 }}
                 onStarted={() => {
-                  if (tab.program === "shell") return;
+                  if (tab.agent === null) return;
                   setMissing([]);
                   if (tab.program === "claude") setClaudeMissing(false);
-                  if (tab.chosen) onAgentUsed(tab.program);
+                  if (tab.chosen) onAgentUsed(tab.agent);
+                }}
+                onRefused={() => {
+                  sessions.refused(tab.terminalId);
                 }}
                 onTitle={(title) => {
                   sessions.retitle(tab.terminalId, title);
                 }}
                 onMissing={(sentence) => {
-                  if (tab.program !== "shell") {
-                    const found = { agent: tab.program, sentence, workspace: tab.workspace };
+                  if (tab.agent !== null) {
+                    const found = { agent: tab.agent, sentence, workspace: tab.workspace };
                     setMissing((current) => [
                       found,
                       ...current.filter((one) => one.agent !== found.agent),

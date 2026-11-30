@@ -7,15 +7,12 @@ export type Program = BridgeRequest<"terminal.start">["program"];
 interface NamedSession {
   key: string;
   program: Program;
+  agentName: string;
   opened: number;
   title: string | null;
   workspace: { projectId: string; workspace: string };
 }
 
-export const agentChoices: readonly { agent: AgentId; label: string }[] = [
-  { agent: "claude", label: agentNames.claude },
-  { agent: "codex", label: `${agentNames.codex} (preview)` },
-];
 export const codexNote = "Codex is a preview here. It hasn't been tested with a real account.";
 export const terminalName = "Terminal";
 
@@ -49,14 +46,12 @@ export function sessionNames(sessions: readonly NamedSession[]): ReadonlyMap<str
   const taken = new Set<string>();
   const placeOf = ({ workspace }: NamedSession) => `${workspace.projectId}/${workspace.workspace}`;
   const ordered = sessions
-    .flatMap((tab) => (tab.program === "shell" ? [] : [{ ...tab, program: tab.program }]))
+    .filter((tab) => tab.program !== "shell")
     .sort((one, other) => one.opened - other.opened);
-  const wanted = new Set(
-    ordered.map((tab) => `${placeOf(tab)}/${tab.title ?? agentNames[tab.program]}`),
-  );
+  const wanted = new Set(ordered.map((tab) => `${placeOf(tab)}/${tab.title ?? tab.agentName}`));
   for (const session of ordered) {
     const place = placeOf(session);
-    const base = session.title ?? agentNames[session.program];
+    const base = session.title ?? session.agentName;
     let name = base;
     for (let count = 2; taken.has(`${place}/${name}`); count += 1) {
       const next = `${base} ${String(count)}`;

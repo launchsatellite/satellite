@@ -6,6 +6,7 @@ import type { Program } from "./session-names.ts";
 
 interface CloseSessionDialogProps {
   program: Program;
+  agentName: string;
   name: string;
   place: string | undefined;
   facts: CloseFacts;
@@ -15,6 +16,7 @@ interface CloseSessionDialogProps {
 
 export function CloseSessionDialog({
   program,
+  agentName,
   name,
   place,
   facts,
@@ -41,7 +43,7 @@ export function CloseSessionDialog({
       }
     >
       <p data-testid="close-session-sentence" className="text-[13px] break-words">
-        {closeSentence(facts, program)}
+        {closeSentence(facts, program, agentName)}
       </p>
     </Dialog>
   );

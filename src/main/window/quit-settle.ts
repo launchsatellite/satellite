@@ -8,6 +8,7 @@ export interface QuitParts {
   watch: { stop(): void };
   terminals: { closeAll(): Promise<void> };
   last: { flush(): Promise<void> };
+  agents: { flush(): Promise<void> };
   interfaceFile: { flush(): Promise<void> };
   workspaces: { stopAll(): Promise<void> };
   projects: { flush(): Promise<void> };
@@ -25,6 +26,7 @@ export async function settleForQuit(parts: QuitParts | undefined, boundMs: numbe
         parts.terminals
           .closeAll()
           .then(() => Promise.all([parts.recorder.flush(), parts.last.flush()])),
+        parts.agents.flush(),
         parts.interfaceFile.flush(),
       ]),
     ),

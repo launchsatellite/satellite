@@ -1,4 +1,5 @@
-import type { ProjectView, SessionStatus, WorkspaceRef } from "../../shared/bridge-contract.ts";
+import type { ProjectView, WorkspaceRef } from "../../shared/bridge-contract.ts";
+import type { ShownStatus } from "../sessions/session-pixel.ts";
 
 export interface RunningHere {
   sessions: number;
@@ -7,7 +8,7 @@ export interface RunningHere {
 
 export function runningHere(
   project: Pick<ProjectView, "id" | "workspaces">,
-  tabs: readonly { workspace: WorkspaceRef; status: SessionStatus }[],
+  tabs: readonly { workspace: WorkspaceRef; status: ShownStatus }[],
   processesOf: (ref: WorkspaceRef) => number,
 ): RunningHere {
   return {

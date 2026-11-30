@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from "react";
-import type { ThemeChoice } from "../../shared/bridge-contract.ts";
+import type { CustomAgent, ThemeChoice } from "../../shared/bridge-contract.ts";
 import { curatedTheme, curatedThemes } from "../../shared/themes/curated-themes.ts";
+import { CustomAgents } from "../agents/custom-agents.tsx";
 import { commandShortcut, useCommands } from "../commands/commands-context.tsx";
 import { ToolChecks } from "../setup/tool-check.tsx";
 import { Button } from "../ui/button.tsx";
@@ -17,6 +18,8 @@ interface SettingsPageProps {
   onTheme: (theme: ThemeChoice) => void;
   notifications: boolean;
   onNotifications: (on: boolean) => void;
+  agents: readonly CustomAgent[];
+  onAgents: (agents: readonly CustomAgent[]) => void;
   guideReady: boolean;
   onShowGuide: () => void;
   onLink: (address: string, description: string) => void;
@@ -47,6 +50,7 @@ const sections: readonly [
 ] = [
   { testId: "settings-appearance", name: "Appearance", icon: "settings" },
   { testId: "settings-notifications", name: "Notifications", icon: "bell" },
+  { testId: "settings-agents", name: "Agents", icon: "agents" },
   { testId: "settings-tools", name: "Tools", icon: "check" },
   { testId: "settings-guide", name: "Guide", icon: "chevron-right" },
   { testId: "settings-shortcuts", name: "Keyboard shortcuts", icon: "keys" },
@@ -149,6 +153,8 @@ export function SettingsPage({
   onTheme,
   notifications,
   onNotifications,
+  agents,
+  onAgents,
   guideReady,
   onShowGuide,
   onLink,
@@ -217,7 +223,7 @@ export function SettingsPage({
         className="my-2 mr-2 flex min-h-0 flex-col overflow-hidden rounded-[10px] border border-line bg-bg"
       >
         <TopRow frame={frame} left={sidebar} right={0} className="h-12" />
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="relative min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto flex w-full max-w-[640px] flex-col gap-8 px-8 pb-12">
             <div className="flex flex-col gap-1">
               <h2 className="font-display text-[22px] leading-7 font-bold tracking-[-0.02em]">
@@ -264,6 +270,9 @@ export function SettingsPage({
                   }}
                 />
               </Setting>
+            </Section>
+            <Section title="agents" testId="settings-agents">
+              <CustomAgents agents={agents} onAgents={onAgents} />
             </Section>
             <Section title="tools" testId="settings-tools">
               <p className={note}>

@@ -1,5 +1,4 @@
 import type { PullRequestNeed, SessionStatus, WorkspaceRef } from "../../shared/bridge-contract.ts";
-import { agentNames } from "../../shared/agent-names.ts";
 import { needsYou } from "../../shared/needs-you.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import type { SessionTab } from "../sessions/use-sessions.ts";
@@ -60,7 +59,7 @@ function placeOf(ref: WorkspaceRef): string {
 }
 
 export function needsSince(
-  previous: Pick<SessionTab, "status" | "needsSince">,
+  previous: { status: SessionStatus; needsSince: number | null },
   status: SessionStatus,
   next: () => number,
 ): number | null {
@@ -79,7 +78,7 @@ export function inboxReasons(
     open.set(place, (open.get(place) ?? 0) + 1);
   }
   const sessions = tabs.flatMap((tab): InboxReason[] =>
-    needsYou(tab.status) && tab.needsSince !== null
+    tab.status === "needs-you" && tab.needsSince !== null
       ? [
           {
             kind: "session",
@@ -87,7 +86,7 @@ export function inboxReasons(
             tab: tab.key,
             terminalId: tab.terminalId,
             session: tab.name,
-            agent: tab.program === "shell" ? tab.name : agentNames[tab.program],
+            agent: tab.agentName,
             onlySession: open.get(placeOf(tab.workspace)) === 1,
             since: tab.needsSince,
           },

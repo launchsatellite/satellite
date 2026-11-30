@@ -1,4 +1,4 @@
-import type { AgentId } from "../../shared/bridge-contract.ts";
+import type { AgentKey } from "../../shared/bridge-contract.ts";
 import type { CuratedThemeId } from "../../shared/themes/curated-themes.ts";
 import {
   matchesShortcut,
@@ -27,7 +27,7 @@ export type CommandId =
   | "workspace.archive"
   | "workspace.archive-merged"
   | "session.new"
-  | `agent.${AgentId}`
+  | `agent.${AgentKey}`
   | "session.close"
   | "session.next"
   | "session.previous"

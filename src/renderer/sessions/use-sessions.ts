@@ -1,24 +1,27 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   bridgeLimits,
-  type AgentId,
+  type AgentKey,
   type SessionEnding,
   type SessionStatus,
   type TurnFailure,
   type WorkspaceKey,
   type WorkspaceRef,
 } from "../../shared/bridge-contract.ts";
+import { choiceOf, isCustomAgent, type AgentChoice } from "../agents/agent-choices.ts";
 import { subscribe } from "../bridge/bridge-client.ts";
 import { needsSince } from "../inbox/inbox.ts";
 import { nextNeed } from "../inbox/need-order.ts";
 import type { PixelState } from "../ui/status-pixel.tsx";
 import type { Notify } from "../ui/toast.tsx";
-import { sessionNames, type Program } from "./session-names.ts";
-import { mostUrgent, shownStatus, type SeenTurns } from "./session-pixel.ts";
+import { sessionNames, terminalName, type Program } from "./session-names.ts";
+import { mostUrgent, shownStatus, type SeenTurns, type ShownStatus } from "./session-pixel.ts";
 
 interface OpenTab {
   key: string;
   program: Program;
+  agent: AgentKey | null;
+  agentName: string;
   terminalId: string;
   number: number;
   opened: number;
@@ -35,7 +38,8 @@ interface OpenTab {
   since: number;
   firstMessage: string | undefined;
 }
-export interface SessionTab extends OpenTab {
+export interface SessionTab extends Omit<OpenTab, "status"> {
+  status: ShownStatus;
   name: string;
 }
 export interface Sessions {
@@ -46,13 +50,14 @@ export interface Sessions {
   listed: SessionTab[];
   activeOf: (ref: WorkspaceRef) => string | undefined;
   activeAgentOf: (ref: WorkspaceRef) => string | undefined;
-  open: (ref: WorkspaceRef, agent: AgentId, resume: boolean, firstMessage?: string) => boolean;
+  open: (ref: WorkspaceRef, agent: AgentKey, resume: boolean, firstMessage?: string) => boolean;
   openTerminal: (ref: WorkspaceRef) => boolean;
   showStart: (ref: WorkspaceRef) => void;
   resumesQuietly: (ref: WorkspaceRef) => boolean;
   resumeQuietly: (ref: WorkspaceRef) => string | undefined;
   resumeOnClick: (ref: WorkspaceRef) => void;
   restart: (key: string) => void;
+  refused: (terminalId: string) => void;
   close: (key: string) => void;
   activate: (key: string) => void;
   retitle: (terminalId: string, title: string | null) => void;
@@ -83,10 +88,22 @@ function stoppedSentence(names: readonly string[]): string {
   return `Everything open in ${named} stopped, since their folders are gone.`;
 }
 
-function newTab(program: Program, ref: WorkspaceRef, number: number, opened: number): OpenTab {
+function programOf(agent: AgentKey | null): Program {
+  if (agent === null) return "shell";
+  return isCustomAgent(agent) ? "custom" : agent;
+}
+
+function newTab(
+  { agent, name }: { agent: AgentKey | null; name: string },
+  ref: WorkspaceRef,
+  number: number,
+  opened: number,
+): OpenTab {
   return {
     key: crypto.randomUUID(),
-    program,
+    program: programOf(agent),
+    agent,
+    agentName: name,
     terminalId: crypto.randomUUID(),
     number,
     opened,
@@ -105,7 +122,7 @@ function newTab(program: Program, ref: WorkspaceRef, number: number, opened: num
   };
 }
 
-export function turnEnded(tab: OpenTab): boolean {
+export function turnEnded(tab: Pick<SessionTab, "status" | "failure">): boolean {
   return tab.status === "done" || tab.failure !== null;
 }
 
@@ -113,12 +130,17 @@ function placeOf(ref: WorkspaceRef): string {
   return `${ref.projectId}/${ref.workspace}`;
 }
 
-function isAgent(tab: OpenTab): boolean {
+function isAgent(tab: Pick<OpenTab, "program">): boolean {
   return tab.program !== "shell";
 }
 
-function inPlace(tab: OpenTab, place: string): boolean {
+function inPlace(tab: Pick<OpenTab, "workspace">, place: string): boolean {
   return placeOf(tab.workspace) === place;
+}
+
+function statusOf({ program, status, ending }: OpenTab): ShownStatus {
+  if (program !== "custom") return status;
+  return status === "stopped" || ending !== null ? "stopped" : "running";
 }
 
 function withoutTabs(state: State, dropped: (tab: OpenTab) => boolean): State {
@@ -155,7 +177,7 @@ function withTabMoved(state: State, key: string, before: string | null): State {
   return { ...state, tabs: rest.toSpliced(at, 0, moved) };
 }
 
-export function useSessions(notify: Notify): Sessions {
+export function useSessions(notify: Notify, choices: readonly AgentChoice[]): Sessions {
   const [state, setState] = useState<State>({
     tabs: [],
     active: new Map(),
@@ -221,7 +243,7 @@ export function useSessions(notify: Notify): Sessions {
   const openTab = useCallback(
     (
       ref: WorkspaceRef,
-      agent: AgentId,
+      agent: AgentKey,
       launch: Pick<OpenTab, "resume" | "chosen" | "firstMessage">,
     ) => {
       if (count.current >= tabLimit) return undefined;
@@ -231,7 +253,7 @@ export function useSessions(notify: Notify): Sessions {
       const number = (numbers.current.get(place) ?? 0) + 1;
       numbers.current.set(place, number);
       opened.current += 1;
-      const tab = { ...newTab(agent, ref, number, opened.current), ...launch };
+      const tab = { ...newTab(choiceOf(choices, agent), ref, number, opened.current), ...launch };
       setState((current) => ({
         ...current,
         tabs: [...current.tabs, tab],
@@ -240,7 +262,7 @@ export function useSessions(notify: Notify): Sessions {
       }));
       return tab.key;
     },
-    [],
+    [choices],
   );
   const activate = useCallback((key: string) => {
     setState((current) => {
@@ -261,7 +283,7 @@ export function useSessions(notify: Notify): Sessions {
       count.current += 1;
       opened.current += 1;
       quietTried.current.add(place);
-      const tab = newTab("shell", ref, 0, opened.current);
+      const tab = newTab({ agent: null, name: terminalName }, ref, 0, opened.current);
       tabs.current = [...tabs.current, tab];
       setState((current) => ({
         ...current,
@@ -281,7 +303,7 @@ export function useSessions(notify: Notify): Sessions {
     });
   }, []);
   const open = useCallback(
-    (ref: WorkspaceRef, agent: AgentId, resume: boolean, firstMessage?: string) =>
+    (ref: WorkspaceRef, agent: AgentKey, resume: boolean, firstMessage?: string) =>
       openTab(ref, agent, { resume, chosen: true, firstMessage }) !== undefined,
     [openTab],
   );
@@ -318,6 +340,16 @@ export function useSessions(notify: Notify): Sessions {
               since: Date.now(),
               firstMessage: undefined,
             }
+          : tab,
+      ),
+    }));
+  }, []);
+  const refused = useCallback((terminalId: string) => {
+    setState((current) => ({
+      ...current,
+      tabs: current.tabs.map((tab) =>
+        tab.terminalId === terminalId && tab.program === "custom"
+          ? { ...tab, status: "stopped" }
           : tab,
       ),
     }));
@@ -380,7 +412,11 @@ export function useSessions(notify: Notify): Sessions {
   }, []);
   const named = useMemo(() => {
     const names = sessionNames(state.tabs);
-    return state.tabs.map((tab): SessionTab => ({ ...tab, name: names.get(tab.key) ?? "" }));
+    return state.tabs.map((tab): SessionTab => ({
+      ...tab,
+      status: statusOf(tab),
+      name: names.get(tab.key) ?? "",
+    }));
   }, [state.tabs]);
   return useMemo(() => {
     const agents = named.filter(isAgent);
@@ -405,6 +441,7 @@ export function useSessions(notify: Notify): Sessions {
       resumeQuietly,
       resumeOnClick,
       restart,
+      refused,
       close,
       activate,
       retitle,
@@ -425,6 +462,7 @@ export function useSessions(notify: Notify): Sessions {
     resumeQuietly,
     resumeOnClick,
     restart,
+    refused,
     close,
     activate,
     retitle,

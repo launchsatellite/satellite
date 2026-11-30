@@ -1,6 +1,8 @@
 import { useEffect, useState, type DragEvent } from "react";
-import type { AgentId } from "../../shared/bridge-contract.ts";
+import type { AgentKey } from "../../shared/bridge-contract.ts";
 import { visibleText } from "../../shared/visible-text.ts";
+import { choiceOf } from "../agents/agent-choices.ts";
+import { useAgentChoices } from "../agents/agents-context.tsx";
 import { CommandButton } from "../commands/commands-context.tsx";
 import { DiffTab, diffTabValue } from "../changes/diff-tab.tsx";
 import { FileTabs, fileTabValue } from "../files/file-tabs.tsx";
@@ -10,7 +12,6 @@ import { Tab, Tabs } from "../ui/tabs.tsx";
 import { VisibleName } from "../ui/visible-name.tsx";
 import { NewSessionMenu } from "./new-session-menu.tsx";
 import { hooksOffNote } from "./send-to-claude-code.ts";
-import { agentNames } from "../../shared/agent-names.ts";
 import { pixelLabel, pixelOf } from "./session-pixel.ts";
 import { stopSentence, stopState } from "./stop-reasons.ts";
 import type { SessionTab } from "./use-sessions.ts";
@@ -25,7 +26,7 @@ export interface CentreFiles {
 }
 
 interface SessionTabsProps {
-  agent: AgentId;
+  agent: AgentKey;
   tabs: readonly SessionTab[];
   active: string | undefined;
   closing: ReadonlySet<string>;
@@ -72,6 +73,7 @@ export function SessionTabs({
   onClose,
   onMove,
 }: SessionTabsProps) {
+  const agentName = choiceOf(useAgentChoices(), agent).name;
   const [dragged, setDragged] = useState<string>();
   const [dropAt, setDropAt] = useState<string | null>();
   const endDrag = () => {
@@ -106,7 +108,7 @@ export function SessionTabs({
       >
         {noAgent && (
           <Tab value={startValue} id="session-tab-start" testId="session-tab-start">
-            {agentNames[agent]}
+            <span className="min-w-0 truncate">{agentName}</span>
           </Tab>
         )}
         {tabs.map((tab, index) => {
@@ -115,10 +117,7 @@ export function SessionTabs({
           const testKey = shell ? "terminal" : String(tab.number);
           const name = visibleText(tab.name);
           const note = stopSentence(tab) ?? (tab.hooksOff ? hooksOffNote : undefined);
-          const full =
-            tab.title === null || tab.program === "shell"
-              ? name
-              : `${name} · ${agentNames[tab.program]}`;
+          const full = tab.title === null || shell ? name : `${name} · ${tab.agentName}`;
           const last = index === tabs.length - 1;
           return (
             <div
@@ -202,8 +201,8 @@ export function SessionTabs({
         variant="ghost"
         size="small"
         icon="plus"
-        label={`New ${agentNames[agent]} session`}
-        tooltip={`New ${agentNames[agent]} session`}
+        label={`New ${agentName} session`}
+        tooltip={`New ${agentName} session`}
         testId="new-session"
         className="flex-none"
       />

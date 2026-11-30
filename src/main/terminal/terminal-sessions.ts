@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import {
   bridgeLimits,
+  type CustomAgentId,
   type SessionEnding,
   type SessionStatus,
   type TurnFailure,
@@ -9,6 +10,10 @@ import {
 } from "../../shared/bridge-contract.ts";
 import { agentNames } from "../../shared/agent-names.ts";
 import { needsYou } from "../../shared/needs-you.ts";
+import { visibleText } from "../../shared/visible-text.ts";
+import { messageWord } from "../agents/agent-question.ts";
+import { customStart, runsRequest, shortWord } from "../agents/custom-launch.ts";
+import type { SavedAgents } from "../agents/saved-agents.ts";
 import { BridgeFailure, type BridgeHandlers, type BridgeOwner } from "../bridge/registry.ts";
 import type { Needing } from "../inbox/notices.ts";
 import { isInsidePath, samePath } from "../platform/paths.ts";
@@ -21,6 +26,7 @@ import {
   type LostProcess,
 } from "../platform/session-process.ts";
 import type { Terminal, Terminals } from "../platform/terminal-client.ts";
+import { findProgram, wordThatRunsRequest } from "../platform/saved-program.ts";
 import { windowsPty } from "../platform/windows-pty.ts";
 import {
   childEnvironment,
@@ -81,6 +87,7 @@ interface TerminalOptions {
   folder: (ref: WorkspaceRef) => Promise<string>;
   listener: Promise<HookListener | undefined>;
   last: LastSessions;
+  agents: Pick<SavedAgents, "get">;
   terminals: Terminals;
   onNeeding: (needing: readonly Needing[]) => void;
 }
@@ -92,6 +99,7 @@ interface Launch {
 interface Session {
   readonly id: string;
   readonly program: StartRequest["program"];
+  readonly agent: CustomAgentId | undefined;
   readonly owner: BridgeOwner;
   readonly workspace: WorkspaceRef;
   readonly resumed: boolean;
@@ -132,17 +140,20 @@ interface Session {
   closedByPage: boolean;
 }
 
-const programNames = { ...agentNames, shell: "A terminal's shell" };
+const programNames = {
+  ...agentNames,
+  custom: "A custom agent",
+  shell: "A terminal's shell",
+};
 const startFailures = {
   claude:
     "Claude Code couldn't start. Nothing in your repo changed. Start it again, and reinstall Claude Code if it keeps failing.",
   codex:
     "Codex couldn't start. Nothing in your repo changed. Start it again, and reinstall Codex if it keeps failing.",
+  custom:
+    "That agent couldn't start. Nothing in your repo changed. Check its command in Settings, then start it again.",
   shell: "The terminal couldn't start. Nothing in your repo changed. Try opening it again.",
 };
-const codexOpen = "A Codex session is already open in this workspace. Close it, then resume.";
-const codexHeld =
-  "Satellite can't confirm that an earlier session here ended, so it won't resume Codex yet. Try again in a moment, or start a new session.";
 const statusGapMs = 100;
 const pasteStart = "\u001b[200~";
 export const interruptQuietMs = 3000;
@@ -201,7 +212,7 @@ function isUnseen(session: Session): boolean {
   const { program, hooks, hooksOff, pty } = session;
   const unhooked = program === "claude" && (hooks === undefined || hooksOff);
   const unreported = program === "codex" && codexStatus(session) === "unseen";
-  return unhooked || unreported || pty?.before === null;
+  return program === "custom" || unhooked || unreported || pty?.before === null;
 }
 
 function isEnded(session: Session): boolean {
@@ -217,6 +228,7 @@ export function createTerminalSessions({
   folder,
   listener,
   last,
+  agents,
   terminals,
   onNeeding,
 }: TerminalOptions): TerminalSessions {
@@ -267,7 +279,7 @@ export function createTerminalSessions({
   const tellNeeding = () => {
     onNeeding(
       [...sessions.values()].flatMap(({ ended, program, state, workspace, owner }) =>
-        !ended && program !== "shell" && needsYou(state.status)
+        !ended && program !== "shell" && program !== "custom" && needsYou(state.status)
           ? [{ workspace, owner, reason: program }]
           : [],
       ),
@@ -565,27 +577,39 @@ export function createTerminalSessions({
     await stopListenerOnceIdle();
   };
 
-  const refuseCodexResume = async (session: Session, cwd: string) => {
-    const open = () =>
-      [...alive()].filter(
-        ({ id, program, workspace }) =>
-          program === "codex" &&
-          id !== session.id &&
-          workspace.projectId === session.workspace.projectId &&
-          workspace.workspace === session.workspace.workspace,
-      );
-    const before = open();
+  const openBeside = (session: Session) =>
+    [...alive()].filter(
+      ({ id, program, agent, workspace }) =>
+        program === session.program &&
+        agent === session.agent &&
+        id !== session.id &&
+        workspace.projectId === session.workspace.projectId &&
+        workspace.workspace === session.workspace.workspace,
+    );
+
+  const refuseOpenResume = async (session: Session, cwd: string, name: string) => {
+    const before = openBeside(session);
     if (before.length > 0 && before.every(isEnded)) await settled(before);
     const saved = await last.held();
     freeGone();
-    const left = open();
-    if (left.some((other) => !other.ended)) throw new BridgeFailure("refused", codexOpen);
+    const left = openBeside(session);
+    if (left.some((other) => !other.ended)) {
+      throw new BridgeFailure(
+        "refused",
+        `A ${name} session is already open in this workspace. Close it, then resume.`,
+      );
+    }
     const held = stillHeld(saved.filter((hold) => samePath(hold.folder, cwd)));
-    if (left.length > 0 || held.length > 0) throw new BridgeFailure("refused", codexHeld);
+    if (left.length > 0 || held.length > 0) {
+      throw new BridgeFailure(
+        "refused",
+        `Satellite can't confirm that an earlier session here ended, so it won't resume ${name} yet. Try again in a moment, or start a new session.`,
+      );
+    }
   };
 
   const codexLaunch = async (session: Session, cwd: string): Promise<Launch | undefined> => {
-    if (session.resumed) await refuseCodexResume(session, cwd);
+    if (session.resumed) await refuseOpenResume(session, cwd, agentNames.codex);
     const command = await resolveTool("codex");
     if (command === undefined) {
       throw new BridgeFailure(
@@ -635,6 +659,31 @@ export function createTerminalSessions({
     };
   };
 
+  const customLaunch = async (session: Session, cwd: string): Promise<Launch | undefined> => {
+    const saved = session.agent === undefined ? undefined : await agents.get(session.agent);
+    if (saved === undefined) {
+      throw new BridgeFailure("not-found", "That agent is no longer saved. Start another one.");
+    }
+    if (session.resumed) await refuseOpenResume(session, cwd, visibleText(saved.name));
+    const start = customStart(saved, session.resumed, session.firstMessage);
+    if ("problem" in start) throw new BridgeFailure("refused", start.problem);
+    const file = await findProgram(start.program);
+    if (file === undefined) {
+      throw new BridgeFailure(
+        "tool-missing",
+        `Satellite can't find ${visibleText(saved.name)} at ${shortWord(start.program)}. Change it in Settings, then start it again.`,
+      );
+    }
+    const running =
+      session.firstMessage === undefined
+        ? undefined
+        : await wordThatRunsRequest(saved.message ?? [], messageWord);
+    if (running !== undefined) throw new BridgeFailure("refused", runsRequest(running));
+    if (isEnded(session)) return undefined;
+    session.sessionId = randomUUID();
+    return { command: { file, args: [] }, args: start.args, prompted: false };
+  };
+
   const shellLaunch = async (): Promise<Launch> => {
     const shell = await userShell();
     if (shell === undefined) {
@@ -647,13 +696,24 @@ export function createTerminalSessions({
     const cwd = await folder(session.workspace);
     if (isEnded(session)) return;
     session.cwd = cwd;
-    const plans = { claude: claudeLaunch, codex: codexLaunch, shell: shellLaunch };
+    const plans = {
+      claude: claudeLaunch,
+      codex: codexLaunch,
+      custom: customLaunch,
+      shell: shellLaunch,
+    };
     const planned = await plans[session.program](session, cwd);
     if (planned === undefined) return;
     const { command, args, prompted } = planned;
     const failure = startFailures[session.program];
     const env = claudeEnvironment(await childEnvironment());
     if (isEnded(session)) return;
+    if (session.resumed && session.program !== "claude" && openBeside(session).length > 0) {
+      throw new BridgeFailure(
+        "refused",
+        "Another session of this agent opened in this workspace. Close it, then resume.",
+      );
+    }
     let pty: Terminal;
     try {
       pty = terminals.start({
@@ -725,6 +785,7 @@ export function createTerminalSessions({
     const session: Session = {
       id,
       program,
+      agent: request.program === "custom" ? request.agent : undefined,
       owner,
       workspace,
       resumed: resume,

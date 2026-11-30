@@ -6,13 +6,14 @@ import "@xterm/xterm/css/xterm.css";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   bridgeLimits,
+  type AgentKey,
   type SessionEnding,
   type WorkspaceRef,
 } from "../../shared/bridge-contract.ts";
 import { textChunks } from "../../shared/text-chunks.ts";
+import { isCustomAgent } from "../agents/agent-choices.ts";
 import { invoke, subscribe } from "../bridge/bridge-client.ts";
 import type { PromptTarget } from "../sessions/send-to-claude-code.ts";
-import { agentNames } from "../../shared/agent-names.ts";
 import { titleName, type Program } from "../sessions/session-names.ts";
 import { Button } from "../ui/button.tsx";
 import { codeType } from "../ui/code-type.ts";
@@ -30,6 +31,8 @@ import { terminalTheme } from "./terminal-theme.ts";
 interface TerminalViewProps {
   terminalId: string;
   program: Program;
+  agent: AgentKey | null;
+  agentName: string;
   workspace: WorkspaceRef;
   resume: boolean;
   firstMessage: string | undefined;
@@ -38,6 +41,7 @@ interface TerminalViewProps {
   focused: boolean;
   onRestart: () => void;
   onStarted: () => void;
+  onRefused: () => void;
   onTitle: (title: string | null) => void;
   onMissing: (sentence: string) => void;
   onAskLink: (address: string) => void;
@@ -54,14 +58,18 @@ const tooManyFiles = "Drop up to 20 files at a time.";
 const unreadableFile = "Satellite couldn't read where that file came from.";
 const unsafePath =
   "Satellite can't type a path that holds a line break or another control character.";
-const programNames: Record<Program, string> = { ...agentNames, shell: "The terminal" };
-
 const longPaste =
   "That is too much text to check before the terminal could run it. Save it to a file instead.";
 const endedPaste = "That terminal ended, so nothing was pasted.";
 
-function endingsOf(program: Program): Record<SessionEnding, string> {
-  const name = programNames[program];
+function launchOf(agent: AgentKey | null, resume: boolean, firstMessage: string | undefined) {
+  if (agent === null) return { program: "shell" } as const;
+  return isCustomAgent(agent)
+    ? ({ program: "custom", agent, resume, firstMessage } as const)
+    : ({ program: agent, resume, firstMessage } as const);
+}
+
+function endingsOf(name: string): Record<SessionEnding, string> {
   return {
     ended: `${name} ended.`,
     unexpected: `${name} stopped unexpectedly. The workspace and its changes are safe.`,
@@ -77,6 +85,8 @@ function holdsOnlyFiles(data: DataTransfer | null): boolean {
 export function TerminalView({
   terminalId,
   program,
+  agent,
+  agentName,
   workspace,
   resume,
   firstMessage,
@@ -85,6 +95,7 @@ export function TerminalView({
   focused,
   onRestart,
   onStarted,
+  onRefused,
   onTitle,
   onMissing,
   onAskLink,
@@ -100,11 +111,21 @@ export function TerminalView({
   const wake = useRef<() => void>(undefined);
   const prompt = useRef<PromptTarget>(undefined);
   const noticedNow = useRef(false);
-  const outward = useRef({ onAskLink, onAskPaste, notify, onMissing, onStarted, onTitle });
+  const outward = useRef({
+    onAskLink,
+    onAskPaste,
+    notify,
+    onMissing,
+    onStarted,
+    onRefused,
+    onTitle,
+  });
   const [notice, setNotice] = useState<string>();
   const noticed = notice !== undefined;
   const shell = program === "shell";
-  const endingOf = endingsOf(program);
+  const plain = shell || program === "custom";
+  const name = shell ? "The terminal" : agentName;
+  const endingOf = endingsOf(name);
 
   useEffect(() => {
     const element = host.current;
@@ -152,10 +173,10 @@ export function TerminalView({
     let title: string | null = null;
     let titleTimer = 0;
     const titles = terminal.onTitleChange((next) => {
-      if (program === "shell") return;
-      const name = titleName(next, program);
-      if (name === undefined) return;
-      title = name;
+      if (program === "shell" || program === "custom") return;
+      const named = titleName(next, program);
+      if (named === undefined) return;
+      title = named;
       if (titleTimer !== 0) return;
       titleTimer = window.setTimeout(() => {
         titleTimer = 0;
@@ -174,7 +195,7 @@ export function TerminalView({
       setNotice(sentence);
     };
     const stopExit = subscribe("terminal.exit", ({ id, ending }) => {
-      if (id === terminalId) end(endingsOf(program)[ending]);
+      if (id === terminalId) end(endingsOf(name)[ending]);
     });
     let current = true;
     let queue: Promise<unknown> = invoke("terminal.start", {
@@ -182,7 +203,7 @@ export function TerminalView({
       workspace: { projectId, workspace: key },
       cols: sent.cols,
       rows: sent.rows,
-      ...(program === "shell" ? { program } : { program, resume, firstMessage }),
+      ...launchOf(agent, resume, firstMessage),
     }).then((result) => {
       if (!current) return;
       if (result.ok) {
@@ -191,8 +212,12 @@ export function TerminalView({
         outward.current.onStarted();
         return;
       }
-      if (result.error.code === "tool-missing") outward.current.onMissing(result.error.message);
-      else end(result.error.message);
+      if (result.error.code === "tool-missing") {
+        outward.current.onMissing(result.error.message);
+        return;
+      }
+      end(result.error.message);
+      outward.current.onRefused();
     });
     const send = (data: string) => {
       for (const chunk of textChunks(data, bridgeLimits.terminalWriteChars)) {
@@ -240,8 +265,8 @@ export function TerminalView({
       event.preventDefault();
       event.stopPropagation();
       if (holdsOnlyFiles(data)) {
-        if (program !== "shell") send(imagePasteSequence(program));
-      } else if (program === "shell") pasteIntoShell(data.getData("text/plain"));
+        if (program !== "shell" && program !== "custom") send(imagePasteSequence(program));
+      } else if (plain) pasteIntoShell(data.getData("text/plain"));
       else paste(data.getData("text/plain"));
     };
     element.addEventListener("paste", pasteClipboard, true);
@@ -255,7 +280,7 @@ export function TerminalView({
         event.preventDefault();
         return false;
       }
-      if (program === "shell" || !isShiftEnter(event)) return true;
+      if (plain || !isShiftEnter(event)) return true;
       if (event.type === "keydown") send(newlineSequence);
       return false;
     });
@@ -324,12 +349,12 @@ export function TerminalView({
       gpu.end();
       void invoke("terminal.close", { id: terminalId });
     };
-  }, [terminalId, program, projectId, key, resume, firstMessage]);
+  }, [terminalId, program, plain, agent, name, projectId, key, resume, firstMessage]);
 
   const dropZone = useCallback(
     (target: Node) =>
-      !noticed && !shell && pane.current?.contains(target) === true ? "prompt" : null,
-    [noticed, shell],
+      !noticed && !plain && pane.current?.contains(target) === true ? "prompt" : null,
+    [noticed, plain],
   );
   const dropFiles = useCallback(
     (files: File[]) => {
@@ -361,13 +386,21 @@ export function TerminalView({
 
   useEffect(() => {
     const target = prompt.current;
-    if (noticed || shell || target === undefined) return;
+    if (noticed || plain || target === undefined) return;
     return onPromptTarget(terminalId, target);
-  }, [terminalId, shell, projectId, key, resume, noticed, onPromptTarget]);
+  }, [terminalId, plain, projectId, key, resume, noticed, onPromptTarget]);
 
   useEffect(() => {
-    outward.current = { onAskLink, onAskPaste, notify, onMissing, onStarted, onTitle };
-  }, [onAskLink, onAskPaste, notify, onMissing, onStarted, onTitle]);
+    outward.current = {
+      onAskLink,
+      onAskPaste,
+      notify,
+      onMissing,
+      onStarted,
+      onRefused,
+      onTitle,
+    };
+  }, [onAskLink, onAskPaste, notify, onMissing, onStarted, onRefused, onTitle]);
 
   useLayoutEffect(() => {
     if (shown) return;
@@ -390,10 +423,7 @@ export function TerminalView({
     >
       <div ref={host} className="min-h-0 flex-1" />
       {filesOver && !noticed && (
-        <DropTarget
-          label={`Drop to add to ${programNames[program]}'s prompt`}
-          testId="drop-prompt"
-        />
+        <DropTarget label={`Drop to add to ${agentName}'s prompt`} testId="drop-prompt" />
       )}
       {shown && (
         <div className={`flex flex-col gap-2 px-1 ${noticed || note !== undefined ? "pt-2" : ""}`}>
@@ -411,7 +441,7 @@ export function TerminalView({
                 onClick={onRestart}
                 autoFocus={notice === endingOf.ended}
               >
-                {shell ? "Open a new terminal" : `Start ${programNames[program]}`}
+                {shell ? "Open a new terminal" : `Start ${agentName}`}
               </Button>
             )}
           </div>

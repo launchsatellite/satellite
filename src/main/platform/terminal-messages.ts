@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { bridgeLimits } from "../../shared/bridge-contract.ts";
 
+export const maxArguments = 100;
+
 const environmentChars = 64 * 1024 * 1024;
 const text = z.string().max(1024 * 1024);
 const launch = z.uuid();
@@ -25,7 +27,7 @@ export const terminalRequest = z.discriminatedUnion("kind", [
     kind: z.literal("start"),
     launch,
     command: z.strictObject({ file: text.min(1), args: z.array(text).max(1000) }),
-    args: z.array(text).max(100),
+    args: z.array(text).max(maxArguments),
     cwd: text.min(1),
     cols,
     rows,

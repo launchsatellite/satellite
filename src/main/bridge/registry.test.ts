@@ -25,6 +25,13 @@ function spies() {
     "tools.check-codex": vi.fn<BridgeHandler<"tools.check-codex">>(() =>
       Promise.resolve(codexCheck),
     ),
+    "agents.list": vi.fn<BridgeHandler<"agents.list">>(() =>
+      Promise.resolve({ agents: [], notice: null }),
+    ),
+    "agents.save": vi.fn<BridgeHandler<"agents.save">>(() =>
+      Promise.resolve({ agents: [], saved: true }),
+    ),
+    "agents.remove": vi.fn<BridgeHandler<"agents.remove">>(() => Promise.resolve({ agents: [] })),
     "interface.load": vi.fn<BridgeHandler<"interface.load">>(() =>
       Promise.resolve({ state: defaultInterfaceState, notice: null }),
     ),
@@ -330,13 +337,75 @@ describe("createBridgeRouter", () => {
         error: { code: "invalid-request" },
       });
     }
+    const custom = { ...codex, program: "custom", agent: `custom:${terminalId}` };
+    const customExtras = [
+      { agent: undefined },
+      { agent: "claude" },
+      { agent: terminalId },
+      { agent: "custom:mine" },
+      { agent: `custom:${terminalId}\n` },
+      { agent: `x custom:${terminalId}` },
+      { agent: [`custom:${terminalId}`] },
+      { resume: undefined },
+      { start: ["/bin/sh"] },
+      { command: "/bin/sh" },
+      { args: ["-c", "id"] },
+      { cwd: "/" },
+      { env: { PATH: "/" } },
+      { firstMessage: "two\0words" },
+    ];
+    for (const extra of customExtras) {
+      const result = await route("terminal.start", { ...custom, ...extra }, owner);
+      expect(result, JSON.stringify(extra)).toMatchObject({
+        ok: false,
+        error: { code: "invalid-request" },
+      });
+    }
     noHandlerRan(handlers);
+    expect(await route("terminal.start", custom, owner)).toMatchObject({ ok: true });
+    expect(handlers["terminal.start"]).toHaveBeenCalledWith(custom, owner);
     expect(await route("terminal.start", codex, owner)).toMatchObject({ ok: true });
     expect(handlers["terminal.start"]).toHaveBeenCalledWith(codex, owner);
     expect(await route("terminal.start", valid, owner)).toMatchObject({ ok: true });
     expect(handlers["terminal.start"]).toHaveBeenCalledWith(valid, owner);
     expect(await route("terminal.start", shell, owner)).toMatchObject({ ok: true });
     expect(handlers["terminal.start"]).toHaveBeenCalledWith(shell, owner);
+  });
+
+  it("takes a custom agent only as bounded text, with no arguments, confirmation or made up id", async () => {
+    const handlers = spies();
+    const route = createBridgeRouter(handlers);
+    const agent = { id: null, name: "Mine", start: "agent", message: null, resume: null };
+    const extras = [
+      { id: "claude" },
+      { id: "custom:mine" },
+      { id: undefined },
+      { name: "" },
+      { name: "x".repeat(41) },
+      { start: "" },
+      { start: "x".repeat(1001) },
+      { start: ["agent"] },
+      { start: null },
+      { message: "" },
+      { resume: ["agent"] },
+      { confirmed: true },
+      { env: { PATH: "/" } },
+    ];
+    for (const extra of extras) {
+      const result = await route("agents.save", { ...agent, ...extra }, owner);
+      expect(result, JSON.stringify(extra)).toMatchObject({
+        ok: false,
+        error: { code: "invalid-request" },
+      });
+    }
+    for (const id of ["claude", "custom:mine", "../agents", null]) {
+      expect(await route("agents.remove", { id }, owner)).toMatchObject({
+        ok: false,
+        error: { code: "invalid-request" },
+      });
+    }
+    noHandlerRan(handlers);
+    expect(await route("agents.save", agent, owner)).toMatchObject({ ok: true });
   });
 
   it("refuses a project id that is not a uuid", async () => {

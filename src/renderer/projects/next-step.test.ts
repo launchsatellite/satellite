@@ -49,6 +49,7 @@ describe("nextStep", () => {
       expect(step({ ...facts, sessions: [] })).not.toBeNull();
       expect(step({ ...facts, sessions: [idle, { ...idle, status: "working" }] })).toBeNull();
       expect(step({ ...facts, sessions: [idle, { ...idle, status: "needs-you" }] })).toBeNull();
+      expect(step({ ...facts, sessions: [idle, { ...idle, status: "running" }] })).toBeNull();
       expect(step({ ...facts, sessions: [idle, { ...idle, hooksOff: true }] })).toBeNull();
       expect(step({ ...facts, sessions: [{ status: "stopped", hooksOff: true }] })).not.toBeNull();
     }

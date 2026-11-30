@@ -1,9 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { agentNames } from "../../shared/agent-names.ts";
 import {
   bridgeLimits,
   firstMessage,
-  type AgentId,
+  type AgentKey,
   type BridgeResponse,
   type CreationStep,
   type ProjectView,
@@ -13,6 +12,8 @@ import {
 } from "../../shared/bridge-contract.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { workspaceNameLimit, workspaceNameProblem } from "../../shared/workspace-name.ts";
+import { choiceOf, requestProblem } from "../agents/agent-choices.ts";
+import { useAgentChoices } from "../agents/agents-context.tsx";
 import { invoke, subscribe } from "../bridge/bridge-client.ts";
 import { keyboardPlatform, matchesShortcut, shortcutLabel } from "../commands/shortcuts.ts";
 import { AgentMenu } from "../sessions/agent-menu.tsx";
@@ -40,11 +41,11 @@ interface NewWorkspacePageProps {
   first: string;
   onBack: () => void;
   onBusy: (busy: boolean) => void;
-  agent: AgentId;
+  agent: AgentKey;
   onCreated: (
     project: ProjectView,
     workspace: WorkspaceView,
-    agent: AgentId,
+    agent: AgentKey,
     request: string | undefined,
   ) => void;
   full: string | null;
@@ -177,6 +178,7 @@ export function NewWorkspacePage({
   const requestId = useId();
   const nameId = useId();
   const problemId = useId();
+  const requestProblemId = useId();
   const failure = useRef<HTMLDivElement>(null);
   const submitting = useRef(false);
   const stopping = useRef(false);
@@ -192,7 +194,9 @@ export function NewWorkspacePage({
   const project = projects.find((listed) => listed.id === projectId);
   const projectName = visibleText(project?.name ?? "");
   const platform = keyboardPlatform();
-  const agentName = agentNames[agent];
+  const choices = useAgentChoices();
+  const choice = choiceOf(choices, agent);
+  const agentName = choice.name;
 
   useEffect(() => {
     let current = true;
@@ -227,8 +231,9 @@ export function NewWorkspacePage({
 
   const trimmed = request.trim();
   const wordy = trimmed === "" || firstMessage.safeParse(trimmed).success;
+  const unsendable = wordy ? requestProblem(choice, trimmed) : null;
   const problem = workspaceNameProblem(name);
-  const canCreate =
+  const ready =
     project !== undefined &&
     phase.kind === "form" &&
     problem === null &&
@@ -236,9 +241,10 @@ export function NewWorkspacePage({
     full === null &&
     phase.prepared.start.kind !== "empty";
 
-  const create = (chosenAgent: AgentId) => {
-    if (!canCreate || submitting.current) return;
+  const create = (chosenAgent: AgentKey) => {
+    if (!ready || submitting.current) return;
     setAgent(chosenAgent);
+    if (requestProblem(choiceOf(choices, chosenAgent), trimmed) !== null) return;
     submitting.current = true;
     stopping.current = false;
     const operationId = crypto.randomUUID();
@@ -328,6 +334,11 @@ export function NewWorkspacePage({
   const locked = phase.kind !== "form";
   const shownProblem =
     refusal ?? (phase.kind === "reading" || phase.kind === "unavailable" ? null : problem);
+  const shownRequestProblem = wordy
+    ? unsendable
+    : `Write a few words for ${agentName}, or leave the box empty to start a blank session.`;
+  const blocked = shownProblem ?? full;
+  const nameNoted = blocked !== null || shownRequestProblem === null;
   const prepared = phase.kind === "reading" || phase.kind === "unavailable" ? null : phase.prepared;
   const startView = prepared?.start;
   const action =
@@ -356,7 +367,7 @@ export function NewWorkspacePage({
           onClick={() => {
             create(agent);
           }}
-          disabled={!canCreate}
+          disabled={!ready || unsendable !== null}
           shortcut={shortcutLabel({ key: "↵", ctrlAlone: true }, platform)}
           testId="create-workspace"
         >
@@ -366,7 +377,7 @@ export function NewWorkspacePage({
           label="Create and start another agent"
           testId="create-menu"
           agent={agent}
-          disabled={!canCreate}
+          disabled={!ready}
           onAgent={create}
         />
       </span>
@@ -423,7 +434,7 @@ export function NewWorkspacePage({
           autoCapitalize="off"
           disabled={locked}
           aria-invalid={shownProblem !== null}
-          aria-describedby={problemId}
+          aria-describedby={nameNoted ? problemId : undefined}
           onChange={(event) => {
             setName(event.target.value);
             setRefusal(null);
@@ -441,21 +452,29 @@ export function NewWorkspacePage({
 
   const below = (
     <>
-      <p
-        key={refusal ?? "typed"}
-        id={problemId}
-        data-testid="workspace-name-problem"
-        role={refusal === null ? undefined : "alert"}
-        className={`text-center text-[12px] ${shownProblem === null && wordy && full === null ? "text-dim" : "text-danger"}`}
-      >
-        {visibleText(
-          shownProblem ??
-            full ??
-            (wordy
-              ? `The branch takes the name too. ${agentName} starts in it${trimmed === "" ? "" : " with your words as its first message"}.`
-              : `Write a few words for ${agentName}, or leave the box empty to start a blank session.`),
-        )}
-      </p>
+      {shownRequestProblem !== null && (
+        <p
+          id={requestProblemId}
+          data-testid="workspace-request-problem"
+          className="text-center text-[12px] text-danger"
+        >
+          {visibleText(shownRequestProblem)}
+        </p>
+      )}
+      {nameNoted && (
+        <p
+          key={refusal ?? "typed"}
+          id={problemId}
+          data-testid="workspace-name-problem"
+          role={refusal === null ? undefined : "alert"}
+          className={`text-center text-[12px] ${blocked === null ? "text-dim" : "text-danger"}`}
+        >
+          {visibleText(
+            blocked ??
+              `The branch takes the name too. ${agentName} starts in it${trimmed === "" ? "" : " with your words as its first message"}.`,
+          )}
+        </p>
+      )}
       {agent === "codex" && (
         <p data-testid="codex-note" className="text-center text-[12px] text-dim">
           {codexNote}
@@ -547,7 +566,8 @@ export function NewWorkspacePage({
           disabled={phase.kind === "running"}
           rows={4}
           placeholder="Describe the change, or leave it empty to start a blank session"
-          aria-invalid={!wordy}
+          aria-invalid={shownRequestProblem !== null}
+          aria-describedby={shownRequestProblem === null ? undefined : requestProblemId}
           onChange={(event) => {
             setRequest(event.target.value);
           }}

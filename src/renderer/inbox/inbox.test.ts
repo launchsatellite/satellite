@@ -26,6 +26,8 @@ function tab(
   return {
     key: `${workspace.workspace}-${String(number)}`,
     program: "claude",
+    agent: "claude",
+    agentName: "Claude Code",
     terminalId: `terminal-${workspace.workspace}-${String(number)}`,
     number,
     opened: number,

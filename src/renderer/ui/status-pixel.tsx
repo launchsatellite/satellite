@@ -1,4 +1,4 @@
-export type PixelState = "idle" | "working" | "ready" | "done" | "needs-you";
+export type PixelState = "idle" | "running" | "working" | "ready" | "done" | "needs-you";
 
 interface StatusPixelProps {
   state: PixelState;
@@ -9,6 +9,7 @@ interface StatusPixelProps {
 
 const looks: Record<PixelState, string> = {
   idle: "bg-idle",
+  running: "shadow-[inset_0_0_0_1.5px_var(--idle)]",
   working: "bg-working",
   ready: "bg-volt shadow-[inset_0_0_0_1.5px_var(--volt-edge)]",
   done: "bg-lilac shadow-[inset_0_0_0_1.5px_var(--lilac-edge)]",
