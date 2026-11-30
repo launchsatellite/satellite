@@ -41,7 +41,6 @@ export function FileTabs({ paths, active, onClose }: FileTabsProps) {
           },
         }}
         data-path={path}
-        className="max-w-[200px] min-w-0"
       >
         <span aria-hidden dir="ltr" className="min-w-0 truncate [unicode-bidi:isolate]">
           <VisibleName text={name} />

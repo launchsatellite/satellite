@@ -1,10 +1,13 @@
-import { useEffect } from "react";
+import { useEffect, useState, type DragEvent } from "react";
+import { visibleText } from "../../shared/visible-text.ts";
 import { CommandButton } from "../commands/commands-context.tsx";
 import { DiffTab, diffTabValue } from "../changes/diff-tab.tsx";
 import { FileTabs, fileTabValue } from "../files/file-tabs.tsx";
 import { StatusPixel } from "../ui/status-pixel.tsx";
 import { Tab, Tabs } from "../ui/tabs.tsx";
+import { VisibleName } from "../ui/visible-name.tsx";
 import { hooksOffNote } from "./send-to-claude-code.ts";
+import { agentName } from "./session-names.ts";
 import { pixelLabel, pixelOf } from "./session-pixel.ts";
 import { stopSentence, stopState } from "./stop-reasons.ts";
 import type { SessionTab } from "./use-sessions.ts";
@@ -25,9 +28,25 @@ interface SessionTabsProps {
   files: CentreFiles;
   onActivate: (key: string) => void;
   onClose: (key: string) => void;
+  onMove: (key: string, before: string | null) => void;
 }
 
+const sessionDrag = "application/x-satellite-session";
 const startValue = "start";
+
+function dropBefore(
+  event: DragEvent<HTMLElement>,
+  tabs: readonly SessionTab[],
+  index: number,
+  dragged: string,
+): string | null | undefined {
+  const box = event.currentTarget.getBoundingClientRect();
+  const after = event.clientX > box.left + box.width / 2;
+  const before = (after ? tabs[index + 1] : tabs[index])?.key ?? null;
+  const at = tabs.findIndex((tab) => tab.key === dragged);
+  const stays = before === dragged || before === (tabs[at + 1]?.key ?? null);
+  return at === -1 || stays ? undefined : before;
+}
 
 export function sessionTabId(key: string): string {
   return `session-tab-${key}`;
@@ -44,7 +63,14 @@ export function SessionTabs({
   files,
   onActivate,
   onClose,
+  onMove,
 }: SessionTabsProps) {
+  const [dragged, setDragged] = useState<string>();
+  const [dropAt, setDropAt] = useState<string | null>();
+  const endDrag = () => {
+    setDragged(undefined);
+    setDropAt(undefined);
+  };
   const frontPath = files.front && files.active !== null ? files.paths[files.active] : undefined;
   const sessionValue = active ?? (tabs.length === 0 ? startValue : null);
   const fileValue = frontPath === undefined ? sessionValue : fileTabValue(frontPath);
@@ -73,35 +99,80 @@ export function SessionTabs({
             Claude Code
           </Tab>
         )}
-        {tabs.map((tab) => {
+        {tabs.map((tab, index) => {
           const pixel = pixelOf(tab.status);
-          const name = `Session ${String(tab.number)}`;
+          const name = visibleText(tab.name);
           const note = stopSentence(tab) ?? (tab.hooksOff ? hooksOffNote : undefined);
+          const full = tab.title === null ? name : `${name} · ${agentName}`;
+          const last = index === tabs.length - 1;
           return (
-            <Tab
+            <div
               key={tab.key}
-              value={tab.key}
-              id={sessionTabId(tab.key)}
-              panel={sessionPanelId(tab.key)}
-              testId={`session-tab-${String(tab.number)}`}
-              tooltip={note}
-              description={tab.hooksOff ? hooksOffNote : undefined}
-              close={{
-                label: `Close ${name}`,
-                testId: `close-session-${String(tab.number)}`,
-                onClose: () => {
-                  onClose(tab.key);
-                },
+              role="presentation"
+              draggable
+              onDragStart={(event) => {
+                event.dataTransfer.setData(sessionDrag, tab.key);
+                event.dataTransfer.effectAllowed = "move";
+                setDragged(tab.key);
               }}
-              className={
-                closing.has(tab.terminalId) ? "opacity-60 transition-opacity delay-200" : undefined
-              }
-              data-state={tab.status}
-              data-hooks-off={tab.hooksOff ? "" : undefined}
+              onDragEnd={endDrag}
+              onDragOver={(event) => {
+                if (dragged === undefined || !event.dataTransfer.types.includes(sessionDrag))
+                  return;
+                event.preventDefault();
+                event.dataTransfer.dropEffect = "move";
+                setDropAt(dropBefore(event, tabs, index, dragged));
+              }}
+              onDragLeave={(event) => {
+                const into = event.relatedTarget;
+                if (into instanceof Node && event.currentTarget.contains(into)) return;
+                setDropAt(undefined);
+              }}
+              onDrop={(event) => {
+                if (dragged === undefined || !event.dataTransfer.types.includes(sessionDrag))
+                  return;
+                event.preventDefault();
+                const before = dropBefore(event, tabs, index, dragged);
+                endDrag();
+                if (before !== undefined) onMove(dragged, before);
+              }}
+              className="relative flex-none"
             >
-              <StatusPixel state={pixel} size={6} label={stopState(tab) ?? pixelLabel(pixel)} />
-              {name}
-            </Tab>
+              {(dropAt === tab.key || (dropAt === null && last)) && (
+                <span
+                  aria-hidden
+                  data-testid="session-drop-line"
+                  className={`pointer-events-none absolute inset-y-0 z-10 w-0.5 bg-accent ${dropAt === null ? "right-0" : "left-0"}`}
+                />
+              )}
+              <Tab
+                value={tab.key}
+                id={sessionTabId(tab.key)}
+                panel={sessionPanelId(tab.key)}
+                testId={`session-tab-${String(tab.number)}`}
+                tooltip={note === undefined ? full : `${full} · ${note}`}
+                description={tab.hooksOff ? hooksOffNote : undefined}
+                close={{
+                  label: `Close ${name}`,
+                  testId: `close-session-${String(tab.number)}`,
+                  onClose: () => {
+                    onClose(tab.key);
+                  },
+                }}
+                className={
+                  closing.has(tab.terminalId)
+                    ? "opacity-60 transition-opacity delay-200"
+                    : undefined
+                }
+                data-state={tab.status}
+                data-hooks-off={tab.hooksOff ? "" : undefined}
+              >
+                <StatusPixel state={pixel} size={6} label={stopState(tab) ?? pixelLabel(pixel)} />
+                <span dir="ltr" className="min-w-0 truncate [unicode-bidi:isolate]">
+                  <VisibleName text={tab.name} />
+                </span>
+              </Tab>
+            </div>
           );
         })}
         <FileTabs paths={files.paths} active={files.active} onClose={files.onClose} />
@@ -114,6 +185,7 @@ export function SessionTabs({
         icon="plus"
         label="New session"
         testId="new-session"
+        className="flex-none"
       />
     </div>
   );

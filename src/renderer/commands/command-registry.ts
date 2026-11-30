@@ -29,6 +29,8 @@ export type CommandId =
   | "session.close"
   | "session.next"
   | "session.previous"
+  | "session.left"
+  | "session.right"
   | "settings.show"
   | "tools.check"
   | "guide.show"

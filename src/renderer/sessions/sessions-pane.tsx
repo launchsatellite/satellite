@@ -62,6 +62,7 @@ interface SessionsPaneProps {
   onSessionsFront: () => void;
   closing: ReadonlySet<string>;
   onCloseSession: (key: string) => void;
+  onMoveSession: (key: string, before: string | null) => void;
   resumeAllowed: boolean;
   onAskLink: (address: string) => void;
   notify: Notify;
@@ -301,6 +302,7 @@ export function SessionsPane({
   onSessionsFront,
   closing,
   onCloseSession,
+  onMoveSession,
   resumeAllowed,
   onAskLink,
   notify,
@@ -390,6 +392,10 @@ export function SessionsPane({
   }, []);
   const stripShown =
     repo === null && (tabs.length > 0 || files.paths.length > 0 || files.diff !== null);
+  const byOpening = useMemo(
+    () => sessions.all.toSorted((one, other) => one.opened - other.opened),
+    [sessions.all],
+  );
   const [stage, setStage] = useState<HTMLDivElement | null>(null);
   const area = useSettledSize(repo === null ? null : stage);
   const tiles = repo?.tiles ?? [];
@@ -427,6 +433,7 @@ export function SessionsPane({
           }}
           closing={closing}
           onClose={onCloseSession}
+          onMove={onMoveSession}
         />
       )}
       {repo === null && selected !== null && tabs.length === 0 && !covered && (
@@ -474,7 +481,7 @@ export function SessionsPane({
             : { gap: tileGap, gridTemplateColumns: tracks.columns, gridTemplateRows: tracks.rows }
         }
       >
-        {sessions.all.map((tab) => {
+        {byOpening.map((tab) => {
           const index = tileAt.get(tab.key);
           const tile = index === undefined ? undefined : tiles[index];
           const place =
@@ -518,6 +525,9 @@ export function SessionsPane({
                 }}
                 onStarted={() => {
                   setMissing(undefined);
+                }}
+                onTitle={(title) => {
+                  sessions.retitle(tab.terminalId, title);
                 }}
                 onMissing={(sentence) => {
                   setMissing(sentence);

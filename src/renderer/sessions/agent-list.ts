@@ -20,7 +20,7 @@ export interface AgentItem {
   terminalId: string;
   ref: WorkspaceRef;
   label: string;
-  session: number;
+  session: string;
   project: string;
   parent?: string;
   pixel: PixelState;
@@ -116,7 +116,7 @@ export function agentList(
           terminalId: tab.terminalId,
           ref: tab.workspace,
           label: workspaceLabel(project, workspace),
-          session: tab.number,
+          session: tab.name,
           project: project.name,
           parent: shownParent(project, repeated),
           pullRequest: found?.number ?? null,

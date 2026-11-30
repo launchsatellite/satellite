@@ -892,6 +892,28 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     tabsHere.length < 2 ? undefined : tabsHere.at((activeAt + step) % tabsHere.length)?.key;
   const nextSession = neighbour(1);
   const previousSession = neighbour(-1);
+  const [sessionMoved, setSessionMoved] = useState({ text: "", count: 0 });
+  const moveTab = sessions.move;
+  const moveSession = useCallback(
+    (key: string, before: string | null) => {
+      const moved = allSessions.find((tab) => tab.key === key);
+      if (moved === undefined) return;
+      const rest = allSessions.filter(
+        (tab) => tab !== moved && sameRef(tab.workspace, moved.workspace),
+      );
+      const at = before === null ? rest.length : rest.findIndex((tab) => tab.key === before);
+      if (at === -1) return;
+      moveTab(key, before);
+      setSessionMoved(({ count }) => ({
+        text: `${visibleText(moved.name)} moved, ${String(at + 1)} of ${String(rest.length + 1)}`,
+        count: count + 1,
+      }));
+    },
+    [allSessions, moveTab],
+  );
+  const leftSession = activeAt > 0 ? tabsHere[activeAt - 1]?.key : undefined;
+  const canMoveRight = activeAt !== -1 && activeAt < tabsHere.length - 1;
+  const pastRightSession = canMoveRight ? (tabsHere[activeAt + 2]?.key ?? null) : undefined;
   const settingsShown = page?.kind === "settings";
   const modal =
     archiving !== null ||
@@ -956,8 +978,8 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   const askArchive = useCallback((project: ProjectView, workspace: WorkspaceView) => {
     setArchiving({ project, workspace });
   }, []);
-  const sessionNumber = useCallback(
-    (terminalId: string) => allSessions.find((tab) => tab.terminalId === terminalId)?.number,
+  const sessionName = useCallback(
+    (terminalId: string) => allSessions.find((tab) => tab.terminalId === terminalId)?.name,
     [allSessions],
   );
   const askProcessPort = useCallback((url: string) => {
@@ -1290,6 +1312,26 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
             },
           },
           {
+            id: "session.left",
+            title: "Move this session left",
+            available: leftSession !== undefined,
+            run: () => {
+              if (activeSession !== undefined && leftSession !== undefined) {
+                moveSession(activeSession, leftSession);
+              }
+            },
+          },
+          {
+            id: "session.right",
+            title: "Move this session right",
+            available: pastRightSession !== undefined,
+            run: () => {
+              if (activeSession !== undefined && pastRightSession !== undefined) {
+                moveSession(activeSession, pastRightSession);
+              }
+            },
+          },
+          {
             id: "inbox.next",
             title: "Go to what needs you",
             shortcut: { key: "j" },
@@ -1597,6 +1639,9 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     activeSession,
     nextSession,
     previousSession,
+    leftSession,
+    pastRightSession,
+    moveSession,
     openSession,
     askToCloseSession,
     activateSession,
@@ -1851,7 +1896,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
               <RunningPanel
                 rows={processesHere}
                 more={moreProcesses}
-                sessionNumber={sessionNumber}
+                sessionName={sessionName}
                 stopping={processes.stopping}
                 problem={stopProblem ?? processes.readProblem}
                 onStop={processes.stop}
@@ -2029,6 +2074,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
                 onSessionsFront={showSessions}
                 closing={closing.checking}
                 onCloseSession={askToCloseSession}
+                onMoveSession={moveSession}
                 resumeAllowed={guide.step === null && !checking}
                 onAskLink={askTerminalLink}
                 notify={notify}
@@ -2152,7 +2198,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
         {closing.question !== null && (
           <CloseSessionDialog
             key={closing.question.tab.terminalId}
-            number={closing.question.tab.number}
+            name={sessionName(closing.question.tab.terminalId) ?? closing.question.tab.name}
             place={closingPlace(
               closing.question.tab.workspace,
               page === null && repoShown === null ? sessionHere : undefined,
@@ -2163,6 +2209,9 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
             onConfirm={closing.confirm}
           />
         )}
+        <span role="status" data-testid="session-moved" className="sr-only">
+          <span key={sessionMoved.count}>{sessionMoved.text}</span>
+        </span>
         <span role="status" data-testid="changes-moved" className="sr-only">
           <span key={review.said.count}>{review.said.text}</span>
         </span>

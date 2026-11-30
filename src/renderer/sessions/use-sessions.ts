@@ -12,12 +12,15 @@ import { needsSince } from "../inbox/inbox.ts";
 import { nextNeed } from "../inbox/need-order.ts";
 import type { PixelState } from "../ui/status-pixel.tsx";
 import type { Notify } from "../ui/toast.tsx";
+import { sessionNames, titleName } from "./session-names.ts";
 import { mostUrgent, shownStatus, type SeenTurns } from "./session-pixel.ts";
 
-export interface SessionTab {
+interface OpenTab {
   key: string;
   terminalId: string;
   number: number;
+  opened: number;
+  title: string | null;
   workspace: WorkspaceRef;
   resume: boolean;
   status: SessionStatus;
@@ -28,6 +31,9 @@ export interface SessionTab {
   needsSince: number | null;
   since: number;
   firstMessage: string | undefined;
+}
+export interface SessionTab extends OpenTab {
+  name: string;
 }
 export interface Sessions {
   tabsOf: (ref: WorkspaceRef) => SessionTab[];
@@ -41,6 +47,8 @@ export interface Sessions {
   restart: (key: string) => void;
   close: (key: string) => void;
   activate: (key: string) => void;
+  retitle: (terminalId: string, title: string) => void;
+  move: (key: string, before: string | null) => void;
   forgetWorkspace: (ref: WorkspaceRef) => void;
   forgetGone: (gone: readonly { ref: WorkspaceRef; name: string | null }[]) => void;
   forgetProject: (projectId: string) => void;
@@ -48,7 +56,7 @@ export interface Sessions {
   pixelFor: (projectId: string, workspace: WorkspaceKey) => PixelState;
 }
 interface State {
-  tabs: SessionTab[];
+  tabs: OpenTab[];
   active: ReadonlyMap<string, string>;
   quiet: ReadonlySet<string>;
   seen: SeenTurns;
@@ -67,7 +75,7 @@ function stoppedSentence(names: readonly string[]): string {
   return `Claude Code stopped in ${named}, since their folders are gone.`;
 }
 
-export function turnEnded(tab: SessionTab): boolean {
+export function turnEnded(tab: OpenTab): boolean {
   return tab.status === "done" || tab.failure !== null;
 }
 
@@ -75,11 +83,11 @@ function placeOf(ref: WorkspaceRef): string {
   return `${ref.projectId}/${ref.workspace}`;
 }
 
-function inPlace(tab: SessionTab, place: string): boolean {
+function inPlace(tab: OpenTab, place: string): boolean {
   return placeOf(tab.workspace) === place;
 }
 
-function withoutTabs(state: State, dropped: (tab: SessionTab) => boolean): State {
+function withoutTabs(state: State, dropped: (tab: OpenTab) => boolean): State {
   const gone = state.tabs.filter(dropped);
   if (gone.length === 0) return state;
   const active = new Map(state.active);
@@ -100,6 +108,19 @@ function withoutTabs(state: State, dropped: (tab: SessionTab) => boolean): State
   return { ...state, tabs: state.tabs.filter((tab) => !dropped(tab)), active };
 }
 
+function withTabMoved(state: State, key: string, before: string | null): State {
+  const moved = state.tabs.find((tab) => tab.key === key);
+  if (moved === undefined || key === before) return state;
+  const place = placeOf(moved.workspace);
+  const rest = state.tabs.filter((tab) => tab !== moved);
+  const at =
+    before === null
+      ? rest.findLastIndex((tab) => inPlace(tab, place)) + 1
+      : rest.findIndex((tab) => tab.key === before && inPlace(tab, place));
+  if (at === -1 || (before === null && at === 0)) return state;
+  return { ...state, tabs: rest.toSpliced(at, 0, moved) };
+}
+
 export function useSessions(notify: Notify): Sessions {
   const [state, setState] = useState<State>({
     tabs: [],
@@ -110,6 +131,7 @@ export function useSessions(notify: Notify): Sessions {
   const numbers = useRef(new Map<string, number>());
   const quietTried = useRef(new Set<string>());
   const count = useRef(0);
+  const opened = useRef(0);
   useLayoutEffect(() => {
     count.current = state.tabs.length;
   }, [state.tabs.length]);
@@ -167,10 +189,13 @@ export function useSessions(notify: Notify): Sessions {
     quietTried.current.add(place);
     const number = (numbers.current.get(place) ?? 0) + 1;
     numbers.current.set(place, number);
-    const tab: SessionTab = {
+    opened.current += 1;
+    const tab: OpenTab = {
       key: crypto.randomUUID(),
       terminalId: crypto.randomUUID(),
       number,
+      opened: opened.current,
+      title: null,
       workspace: { projectId: ref.projectId, workspace: ref.workspace },
       resume,
       status: "idle",
@@ -213,6 +238,7 @@ export function useSessions(notify: Notify): Sessions {
           ? {
               ...tab,
               terminalId,
+              title: null,
               resume: false,
               status: "idle",
               failure: null,
@@ -236,6 +262,23 @@ export function useSessions(notify: Notify): Sessions {
       if (tab === undefined) return current;
       return { ...current, active: new Map(current.active).set(placeOf(tab.workspace), key) };
     });
+  }, []);
+  const retitle = useCallback((terminalId: string, raw: string) => {
+    const title = titleName(raw);
+    if (title === undefined) return;
+    setState((current) =>
+      current.tabs.some((tab) => tab.terminalId === terminalId && tab.title !== title)
+        ? {
+            ...current,
+            tabs: current.tabs.map((tab) =>
+              tab.terminalId === terminalId ? { ...tab, title } : tab,
+            ),
+          }
+        : current,
+    );
+  }, []);
+  const move = useCallback((key: string, before: string | null) => {
+    setState((current) => withTabMoved(current, key, before));
   }, []);
   const forgetWorkspace = useCallback((ref: WorkspaceRef) => {
     const place = placeOf(ref);
@@ -275,12 +318,16 @@ export function useSessions(notify: Notify): Sessions {
       return { ...current, seen };
     });
   }, []);
+  const named = useMemo(() => {
+    const names = sessionNames(state.tabs);
+    return state.tabs.map((tab): SessionTab => ({ ...tab, name: names.get(tab.key) ?? "" }));
+  }, [state.tabs]);
   return useMemo(() => {
-    const tabsOf = (ref: WorkspaceRef) => state.tabs.filter((tab) => inPlace(tab, placeOf(ref)));
+    const tabsOf = (ref: WorkspaceRef) => named.filter((tab) => inPlace(tab, placeOf(ref)));
     return {
       tabsOf,
-      all: state.tabs,
-      listed: state.tabs.map((tab) => ({ ...tab, status: shownStatus(tab, state.seen) })),
+      all: named,
+      listed: named.map((tab) => ({ ...tab, status: shownStatus(tab, state.seen) })),
       activeOf: (ref) => state.active.get(placeOf(ref)),
       open,
       resumesQuietly: (ref) => !state.quiet.has(placeOf(ref)),
@@ -289,6 +336,8 @@ export function useSessions(notify: Notify): Sessions {
       restart,
       close,
       activate,
+      retitle,
+      move,
       forgetWorkspace,
       forgetGone,
       forgetProject,
@@ -298,12 +347,15 @@ export function useSessions(notify: Notify): Sessions {
     };
   }, [
     state,
+    named,
     open,
     resumeQuietly,
     resumeOnClick,
     restart,
     close,
     activate,
+    retitle,
+    move,
     forgetWorkspace,
     forgetGone,
     forgetProject,

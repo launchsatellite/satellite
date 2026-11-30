@@ -145,7 +145,7 @@ export function InboxList({ rows, projects, selected, onOpen }: InboxListProps) 
                       </span>
                       <span
                         data-testid={`${testId}-reason`}
-                        className="min-w-0 text-[12px] whitespace-normal text-dim"
+                        className="line-clamp-2 min-w-0 text-[12px] whitespace-normal wrap-anywhere text-dim"
                       >
                         {sentence}
                       </span>

@@ -15,7 +15,7 @@ import {
 interface RunningPanelProps {
   rows: readonly ProcessRow[];
   more: number;
-  sessionNumber: (terminalId: string) => number | undefined;
+  sessionName: (terminalId: string) => string | undefined;
   stopping: ReadonlySet<string>;
   problem: string | null;
   onStop: (row: ProcessRow) => void;
@@ -24,15 +24,12 @@ interface RunningPanelProps {
 
 const note = "text-[12px] text-dim";
 const separatorEnd = /(?<=[^\s/\\][/\\])(?=[^/\\])/;
-function sessionName(number: number | undefined): string {
-  return number === undefined ? "A session" : `Session ${String(number)}`;
-}
 
 function Row({
   row,
   index,
   now,
-  number,
+  name,
   stopping,
   busy,
   onStop,
@@ -41,7 +38,7 @@ function Row({
   row: ProcessRow;
   index: number;
   now: number;
-  number: number | undefined;
+  name: string | undefined;
   stopping: boolean;
   busy: boolean;
   onStop: () => void;
@@ -73,7 +70,9 @@ function Row({
           </p>
         </Tooltip>
         <p className={`flex flex-wrap items-center gap-x-3 gap-y-1 ${note}`}>
-          <span data-testid={`${testId}-session`}>{sessionName(number)}</span>
+          <span data-testid={`${testId}-session`} className="min-w-0 wrap-anywhere">
+            {name === undefined ? "A session" : visibleText(name)}
+          </span>
           <span data-testid={`${testId}-age`}>
             <span className="sr-only">running for {ageWords(age)}</span>
             <span aria-hidden="true" className="font-pixel uppercase tabular-nums">
@@ -137,7 +136,7 @@ export function RunningSummary({ rows }: { rows: readonly ProcessRow[] }) {
 export function RunningPanel({
   rows,
   more,
-  sessionNumber,
+  sessionName,
   stopping,
   problem,
   onStop,
@@ -162,7 +161,7 @@ export function RunningPanel({
               row={row}
               index={index}
               now={now}
-              number={sessionNumber(row.session)}
+              name={sessionName(row.session)}
               stopping={stopping.has(stopKey(row))}
               busy={stopping.size > 0}
               onStop={() => {
