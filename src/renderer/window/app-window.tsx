@@ -69,6 +69,7 @@ import { holderOf, workspaceGroups } from "../projects/workspace-groups.ts";
 import { uncommittedWords } from "../projects/worktree-words.ts";
 import { WorktreesPanel, WorktreesSummary } from "../projects/worktrees-panel.tsx";
 import { nextStep, pullRequestFacts, type NextStepKind } from "../projects/next-step.ts";
+import { RepoPage } from "../projects/repo-page.tsx";
 import { RemoveProjectDialog } from "../projects/remove-project-dialog.tsx";
 import { runningHere } from "../projects/running-here.ts";
 import { WorkspaceHeader } from "../projects/workspace-header.tsx";
@@ -117,7 +118,10 @@ import { TopRow, useWindowFrame } from "./top-row.tsx";
 
 type CommandSpec = Omit<Command, "run"> & { run: () => void | Promise<void> };
 type Shown =
-  { kind: "settings" } | { kind: "agents" } | { kind: "new-workspace"; projectId: string };
+  | { kind: "settings" }
+  | { kind: "agents" }
+  | { kind: "repo"; projectId: string }
+  | { kind: "new-workspace"; projectId: string };
 
 interface AppWindowProps {
   initial: InterfaceState;
@@ -250,7 +254,10 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
   } = sessions;
   const closing = useCloseSession(sessions);
   const askToCloseSession = closing.ask;
-  const [page, setPage] = useState<Shown | null>(null);
+  const [openPage, setPage] = useState<Shown | null>(null);
+  const pageRepo =
+    openPage?.kind === "repo" ? projects?.find(({ id }) => id === openPage.projectId) : undefined;
+  const page = openPage?.kind === "repo" && pageRepo === undefined ? null : openPage;
   const [creating, setCreating] = useState(false);
   const [archiving, setArchiving] = useState<{
     project: ProjectView;
@@ -471,17 +478,19 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
       const kept = focusedTile(shown, sessions, state.selected);
       if (kept === undefined) {
         setChecking(false);
+        setPage((page) => (creating ? page : null));
         return;
       }
       focusTile(kept);
     },
-    [projects, sessions, state.selected, focusTile],
+    [projects, sessions, state.selected, focusTile, creating],
   );
   const selectedProject = projects?.find((project) => project.id === selectedId);
   const selectedWorkspace = selectedProject?.workspaces.find(
     (workspace) => workspace.key === selectedKey,
   );
   const removable = selectedWorkspace === undefined ? undefined : selectedProject;
+  const aboutRepo = pageRepo ?? repoProject ?? removable;
   const removableAt = removable === undefined ? -1 : (projects?.indexOf(removable) ?? -1);
   const above = removableAt < 1 ? undefined : projects?.[removableAt - 1]?.id;
   const twoBelow =
@@ -929,6 +938,13 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     },
     [projects, allSessions, processes],
   );
+  const openAbout = useCallback(
+    (project: ProjectView) => {
+      if (creating) return;
+      setPage({ kind: "repo", projectId: project.id });
+    },
+    [creating],
+  );
   const askArchive = useCallback((project: ProjectView, workspace: WorkspaceView) => {
     setArchiving({ project, workspace });
   }, []);
@@ -1074,6 +1090,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
       const forgot = await remove(projectId);
       if (forgot === undefined) return;
       forgetProject(projectId);
+      setPage((shown) => (shown?.kind === "repo" && shown.projectId === projectId ? null : shown));
       update(
         (current) => ({
           ...current,
@@ -1153,11 +1170,19 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
             },
           },
           {
+            id: "project.about",
+            title: "About this repo",
+            available: aboutRepo !== undefined,
+            run: () => {
+              if (aboutRepo !== undefined) openAbout(aboutRepo);
+            },
+          },
+          {
             id: "project.remove",
             title: "Remove this repo",
-            available: removable !== undefined,
+            available: aboutRepo !== undefined,
             run: () => {
-              if (removable !== undefined) askRemove(removable);
+              if (aboutRepo !== undefined) askRemove(aboutRepo);
             },
           },
           {
@@ -1530,8 +1555,10 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     update,
     add,
     open,
-    removable,
+    aboutRepo,
+    openAbout,
     askRemove,
+    removable,
     above,
     twoBelow,
     move,
@@ -1597,7 +1624,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
         setAsking({
           address: shownPullRequestUrl,
           description: linkSentence,
-          returnFocusTo: ["workspace-menu", "remove-project"],
+          returnFocusTo: ["workspace-menu", "about-repo"],
         });
       }
     } else showPanel("ready", changesHere);
@@ -1873,7 +1900,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
               onSelect={select}
               onOpenRepo={openRepo}
               onNewWorkspace={newWorkspace}
-              onRemoveProject={askRemove}
+              onAboutRepo={openAbout}
               onArchive={askArchive}
               onMove={move}
               focusProjectId={added}
@@ -1917,6 +1944,18 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
               <AgentsPage
                 agents={agents}
                 onOpen={openAgent}
+                onBack={closePage}
+                frame={frameLook}
+                edges={centreEdges}
+              />
+            ) : pageRepo !== undefined ? (
+              <RepoPage
+                key={pageRepo.id}
+                project={pageRepo}
+                sessions={runningHere(pageRepo, allSessions, () => 0).sessions}
+                onRemove={() => {
+                  askRemove(pageRepo);
+                }}
                 onBack={closePage}
                 frame={frameLook}
                 edges={centreEdges}

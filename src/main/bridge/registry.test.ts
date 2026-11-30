@@ -33,6 +33,7 @@ function spies() {
           id: terminalId,
           name: "alpha",
           parent: "folders",
+          folder: "~/folders/app",
           missing: null,
           workspaces: [
             {

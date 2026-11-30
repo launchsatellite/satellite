@@ -18,7 +18,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import type { BridgeOwner } from "../bridge/registry.ts";
 import { workspaceHandlers } from "../workspaces/workspace-handlers.ts";
-import { createProjects, parentName, shownProjectName } from "./project-list.ts";
+import { createProjects, parentName, shownFolder, shownProjectName } from "./project-list.ts";
 import type { StoredProject, StoredWorkspace } from "./projects-file.ts";
 
 const owner: BridgeOwner = { id: 1, emit: () => undefined, onGone: () => undefined };
@@ -193,7 +193,7 @@ function projectsIn(
   });
 }
 
-describe("parentName and shownProjectName", () => {
+describe("parentName, shownProjectName and shownFolder", () => {
   it("never names the user's home folder as a project's parent", () => {
     const home = join(tmpdir(), "home-of-someone");
     expect(parentName(join(home, "app"), home)).toBe("your home folder");
@@ -210,8 +210,12 @@ describe("parentName and shownProjectName", () => {
     expect(parentName(join(real, "work", "app"), linked)).toBe("work");
     expect(shownProjectName(real, linked)).toBe("your home folder");
     expect(shownProjectName(join(real, "work"), linked)).toBe("work");
+    expect(shownFolder(join(real, "work", "app"), linked)).toBe(join("~", "work", "app"));
+    expect(shownFolder(real, linked)).toBe("~");
+    expect(shownFolder(`${real}-else`, linked)).toBe(`${real}-else`);
     if (process.platform !== "linux") {
       expect(parentName(join(real.toUpperCase(), "app"), linked)).toBe("your home folder");
+      expect(shownFolder(join(real.toUpperCase(), "app"), linked)).toBe(join("~", "app"));
     }
     const gone = join(base, "nobody");
     expect(parentName(join(gone, "app"), gone)).toBe("your home folder");

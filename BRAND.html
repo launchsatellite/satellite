@@ -377,7 +377,7 @@ footer .wrap{display:flex;align-items:center;gap:16px}
 .k-menu a{display:flex;align-items:center;gap:8px;height:28px;padding:0 8px;border-radius:6px;font:500 13px var(--sans);color:var(--fg)}
 .k-menu a .icon{width:14px;height:14px;color:var(--dim)}
 .k-menu a.k-hov{background:#6A4BFF;color:#fff}.k-menu a.k-hov .icon{color:#fff}
-.k-menu a.dng{padding-left:30px;color:var(--sigfg)}.k-menu p{padding:4px 8px 4px 30px;font-size:12px;color:var(--dim)}
+.k-menu p{padding:4px 8px 4px 30px;font-size:12px;color:var(--dim)}
 .k-menu hr{border:0;height:1px;background:var(--line);margin:4px -4px}
 .k-toast{display:flex;align-items:center;gap:10px;padding:10px 10px 10px 12px;border-radius:10px;background:var(--raised);border:1px solid var(--line);box-shadow:var(--shadow);font:500 13px var(--sans);max-width:420px}
 .k-diff{width:100%;border:1px solid var(--line);border-radius:10px;overflow:hidden;font:400 12px/22px var(--code)}
@@ -616,6 +616,7 @@ footer .wrap{display:flex;align-items:center;gap:16px}
   <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
   <symbol id="i-refresh" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.46-3.54M13 2.75v2.5h-2.5"/></symbol>
   <symbol id="i-sidebar" viewBox="0 0 16 16"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5"/><path d="M6.25 2.75v10.5"/></symbol>
+  <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.75"/><path d="M8 7.5v3.25M8 5.25h.01"/></symbol>
   <symbol id="i-more" viewBox="0 0 16 16"><g fill="currentColor" stroke="none"><circle cx="3.5" cy="8" r="1.25"/><circle cx="8" cy="8" r="1.25"/><circle cx="12.5" cy="8" r="1.25"/></g></symbol>
   <symbol id="i-agents" viewBox="0 0 16 16"><rect x="2.25" y="2.25" width="4.5" height="4.5" rx="1"/><rect x="9.25" y="2.25" width="4.5" height="4.5" rx="1"/><rect x="2.25" y="9.25" width="4.5" height="4.5" rx="1"/><rect x="9.25" y="9.25" width="4.5" height="4.5" rx="1"/></symbol>
   <symbol id="i-rail" viewBox="0 0 16 16"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5"/><path d="M9.75 2.75v10.5"/></symbol>
@@ -898,6 +899,7 @@ footer .wrap{display:flex;align-items:center;gap:16px}
     <div><svg class="icon"><use href="#i-agents"/></svg><span>Agents</span></div>
     <div><svg class="icon"><use href="#i-rail"/></svg><span>Rail</span></div>
     <div><svg class="icon"><use href="#i-keys"/></svg><span>Shortcuts</span></div>
+    <div><svg class="icon"><use href="#i-info"/></svg><span>About this repo</span></div>
     <div><svg class="icon"><use href="#i-more"/></svg><span>Workspace menu</span></div>
   </div>
 </div></section>
@@ -952,8 +954,7 @@ footer .wrap{display:flex;align-items:center;gap:16px}
       <div class="kx-r"><span class="kx-n">Menu</span><div class="kx-s"><div class="k-menu">
         <a><svg class="icon"><use href="#i-branch"/></svg>Copy branch name</a>
         <p>from origin/main</p>
-        <hr><a class="k-hov"><svg class="icon"><use href="#i-archive"/></svg>Archive</a>
-        <a class="dng">Remove this repo</a></div></div></div>
+        <hr><a class="k-hov"><svg class="icon"><use href="#i-archive"/></svg>Archive</a></div></div></div>
       <div class="kx-r"><span class="kx-n">Needs you</span><div class="kx-s"><div class="k-side">
         <div class="s-sec">Needs you<span class="k-ro sig">1</span></div>
         <div class="s-need"><i class="k-pix s-px sig"></i><b>pr-tab <span>satellite</span></b><p>Claude Code needs you.</p></div></div></div></div>

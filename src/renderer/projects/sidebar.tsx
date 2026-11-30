@@ -35,7 +35,7 @@ interface SidebarProps {
   onSelect: (ref: WorkspaceRef) => void;
   onOpenRepo: (projectId: string) => void;
   onNewWorkspace: (projectId: string) => void;
-  onRemoveProject: (project: ProjectView) => void;
+  onAboutRepo: (project: ProjectView) => void;
   onArchive: (project: ProjectView, workspace: WorkspaceView) => void;
   onMove: (projectId: string, before: string | null) => void;
   focusProjectId: string | undefined;
@@ -409,7 +409,7 @@ function ProjectRows({
   selected,
   onSelect,
   onNewWorkspace,
-  onRemoveProject,
+  onAboutRepo,
   onArchive,
   focus,
   pixelFor,
@@ -425,7 +425,7 @@ function ProjectRows({
   selected: WorkspaceRef | null;
   onSelect: (ref: WorkspaceRef) => void;
   onNewWorkspace: (projectId: string) => void;
-  onRemoveProject: SidebarProps["onRemoveProject"];
+  onAboutRepo: SidebarProps["onAboutRepo"];
   onArchive: SidebarProps["onArchive"];
   focus: boolean;
   pixelFor: SidebarProps["pixelFor"];
@@ -497,12 +497,12 @@ function ProjectRows({
             <Button
               variant="ghost"
               size="small"
-              icon="close"
-              label={`Remove ${name}`}
-              tooltip={`Remove ${name}`}
-              testId={`remove-${testId}`}
+              icon="info"
+              label={`About ${name}`}
+              tooltip={`About ${name}`}
+              testId={`about-${testId}`}
               onClick={() => {
-                onRemoveProject(project);
+                onAboutRepo(project);
               }}
             />
           </span>
@@ -582,7 +582,7 @@ export function Sidebar({
   onSelect,
   onOpenRepo,
   onNewWorkspace,
-  onRemoveProject,
+  onAboutRepo,
   onArchive,
   onMove,
   focusProjectId,
@@ -715,7 +715,7 @@ export function Sidebar({
                   selected={selected}
                   onSelect={onSelect}
                   onNewWorkspace={onNewWorkspace}
-                  onRemoveProject={onRemoveProject}
+                  onAboutRepo={onAboutRepo}
                   onArchive={onArchive}
                   focus={row.project.id === focusProjectId}
                   pixelFor={pixelFor}

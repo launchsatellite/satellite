@@ -21,7 +21,8 @@ export type IconName =
   | "diff"
   | "pull-request"
   | "settings"
-  | "more";
+  | "more"
+  | "info";
 
 const shapes: Record<IconName, ReactNode> = {
   plus: <path d="M8 3v10M3 8h10" />,
@@ -37,6 +38,12 @@ const shapes: Record<IconName, ReactNode> = {
       <circle cx="8" cy="8" r="1.25" />
       <circle cx="12.5" cy="8" r="1.25" />
     </g>
+  ),
+  info: (
+    <>
+      <circle cx="8" cy="8" r="5.75" />
+      <path d="M8 7.5v3.25M8 5.25h.01" />
+    </>
   ),
   close: <path d="M4 4l8 8M12 4l-8 8" />,
   refresh: <path d="M13 8a5 5 0 1 1-1.46-3.54M13 2.75v2.5h-2.5" />,

@@ -18,6 +18,7 @@ export type CommandId =
   | "focus.repository"
   | "focus.terminal"
   | "project.add"
+  | "project.about"
   | "project.remove"
   | "project.up"
   | "project.down"

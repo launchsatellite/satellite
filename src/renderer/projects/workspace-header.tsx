@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { ProjectView, PullRequestFound, WorkspaceView } from "../../shared/bridge-contract.ts";
 import { LineCounts, lineWords, type LineTotals } from "../changes/line-counts.tsx";
+import { AboutButton } from "./about-button.tsx";
 import { CommandButton } from "../commands/commands-context.tsx";
 import { countLabel } from "../processes/process-words.ts";
 import {
@@ -94,7 +95,7 @@ export function WorkspaceHeader({
   useLayoutEffect(() => {
     if (!menuHadFocus.current) return;
     menuHadFocus.current = false;
-    document.querySelector<HTMLElement>("[data-testid='remove-project']")?.focus();
+    document.querySelector<HTMLElement>("[data-testid='about-repo']")?.focus();
   });
   const here = project.missing === null;
   const name = workspace.name ?? "main";
@@ -196,7 +197,8 @@ export function WorkspaceHeader({
       <span className="flex-1" />
       <span className="flex flex-none items-center gap-1">
         {step !== null && <NextStep step={step} onStep={onStep} />}
-        {here ? (
+        <AboutButton />
+        {here && (
           <WorkspaceMenu
             base={base}
             remote={remoteWords(ahead, behind)}
@@ -205,13 +207,6 @@ export function WorkspaceHeader({
             onCopyBranch={onCopyBranch}
             onOpenChange={setMenuOpen}
             onGone={onMenuGone}
-          />
-        ) : (
-          <CommandButton
-            command="project.remove"
-            variant="ghost"
-            size="small"
-            testId="remove-project"
           />
         )}
         {railHidden && (

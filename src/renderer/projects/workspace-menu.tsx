@@ -20,14 +20,12 @@ function Item({
   icon,
   label,
   testId,
-  danger = false,
   disabled = false,
   onClick,
 }: {
   icon?: IconName;
   label: string;
   testId: string;
-  danger?: boolean;
   disabled?: boolean;
   onClick: () => void;
 }) {
@@ -36,7 +34,7 @@ function Item({
       data-testid={testId}
       disabled={disabled}
       onClick={onClick}
-      className={`flex h-7 items-center gap-2 rounded-[6px] px-2 text-[13px] whitespace-nowrap outline-none select-none data-disabled:opacity-[0.38] data-highlighted:not-data-disabled:bg-accent data-highlighted:not-data-disabled:text-on-accent data-highlighted:data-disabled:bg-hover ${danger ? "text-danger" : "text-fg"}`}
+      className="flex h-7 items-center gap-2 rounded-[6px] px-2 text-[13px] whitespace-nowrap outline-none select-none data-disabled:opacity-[0.38] data-highlighted:not-data-disabled:bg-accent data-highlighted:not-data-disabled:text-on-accent data-highlighted:data-disabled:bg-hover text-fg"
     >
       <span className="flex size-4 flex-none items-center justify-center">
         {icon !== undefined && <Icon name={icon} />}
@@ -114,21 +112,17 @@ export function WorkspaceMenu({
                 )}
               </div>
             )}
-            {line}
             {archivable && (
-              <Item
-                icon="archive"
-                label="Archive"
-                testId="archive-workspace"
-                onClick={command("workspace.archive")}
-              />
+              <>
+                {line}
+                <Item
+                  icon="archive"
+                  label="Archive"
+                  testId="archive-workspace"
+                  onClick={command("workspace.archive")}
+                />
+              </>
             )}
-            <Item
-              label="Remove this repo"
-              testId="remove-project"
-              danger
-              onClick={command("project.remove")}
-            />
           </Menu.Popup>
         </Menu.Positioner>
       </Menu.Portal>
