@@ -15,8 +15,8 @@ Two pull requests, each with its own review and green `main` run.
 ## 2. Custom agents
 
 1. **Store.** `src/main/agents/` keeps saved agents in the Satellite home with strict bounds, and parses a command into a program and arguments. Proof, unit tests.
-2. **Question.** Saving or changing a command asks in a system dialog that shows every argument with hidden characters marked. Proof, unit tests, and the answer file verify uses.
-3. **Start.** `terminal.start` takes a strict shape with a saved agent's id. Windows batch files are refused. Proof, unit tests of the bridge and the launch.
+2. **Question.** Every save asks in a system dialog that shows every argument with hidden characters marked. Under a live verify driver it records the question and accepts it, as the quit question does, so Cancel is proven by unit tests. Proof, unit tests and journey `custom-agent`.
+3. **Start.** `terminal.start` takes a strict shape with a saved agent's id. Windows batch files are refused, and `spawnPty` hands node-pty an empty list when there are no arguments, so it quotes a path with spaces. `interface.json` becomes version 8. Proof, unit tests of the bridge, the launch, the arguments and the saved state.
 4. **Settings and menus**, the journey, the docs and a security review.
 
 The last pull request sets Done and deletes this plan.

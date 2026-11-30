@@ -14,7 +14,12 @@ People work with more than one coding agent, and some build their own. Satellite
 - **Codex status.** It comes only from the status reports Codex prints (OSC 7501), read in the background process within bounds. Working, needs you, done and idle follow them, and an error rests at idle. Before the first report, and after one that clears it, its status can't be seen, so closing and quitting ask. Only a report's state counts, from one without a record id, and its other fields are ignored. A report only sets a status. It starts, answers and approves nothing.
 - **Codex resume.** It is offered only on a click and opens Codex's own list for the folder, since no way to choose a session's id was found. It is refused while a Codex session in that workspace is open, or is lost and not confirmed gone, and while any lost session saved for that folder may still run, Claude Code's included, since a saved hold names no agent. The id that holds a lost Codex session is Satellite's own and never reaches Codex. Nothing of Codex resumes by itself.
 - **Send.** Send to Claude Code stays with Claude Code. With a Codex session selected it says so.
-- **Custom agents.** The user adds one in Settings with a name, a start command and, optionally, one that starts with a message and one that resumes. A missing command is not offered. With no message command the request stays on the New workspace page with the reason. Each command is a program and its arguments, never a shell line, and `{message}` stands alone as one argument. It runs the agent's own interface in a session that shows running or stopped. Before a command is saved or changed the background process shows it in full in a system question that starts on Cancel. After that the page can only name a saved agent by its id. Repositories add none.
+- **Custom agents.** The user adds up to 20 in Settings, each with a name, a start command and, optionally, one that starts with a message and one that resumes. A missing command is not offered. They follow the built-in agents in every choice and run their own interface in a session that shows only running or stopped, so closing and quitting ask. Satellite reads no title or report from them, types no request into them, and pasting and dropping follow Terminal's rules ([016](../016-terminal/spec.md)). Their tab keeps the name the agent had when it opened.
+- **Custom commands.** A command is typed on one line and kept as a program and its arguments, never a shell line. Single or double quotes group words, and nothing else is special, backslashes included. `{message}` stands once, as an argument of its own, only in the command that starts with a message, which can't use a common shell. The program is a name found on the user's `PATH` or a full path, never relative, and on Windows only an `.exe` or `.com` on a local drive. Satellite saves its full path, checks it again at every start and never looks for another in its place. It checks the command, not what a script or file it names holds.
+- **Confirming a custom agent.** Every save, a new name included, first shows the name, each program's full path and every argument in a system question that starts on Cancel, with hidden characters marked. A command too long to show in full is refused. After that the page can only name a saved agent by its id. They live in Satellite's own folder, and repositories add none. Confirming doesn't make an agent safe, since it runs with the user's rights.
+- **Custom requests.** A request for a custom agent starts with a letter or a number, so its program can't read it as an option. A request it can't take stays on the New workspace page with the reason, before any workspace is made.
+- **Custom resume.** It is offered only on a click, under the same rules as Codex's, for that one agent.
+- **Removing a custom agent.** Open sessions keep running. If it was the last used agent, Claude Code takes its place.
 
 ## Decisions
 
@@ -26,7 +31,9 @@ People work with more than one coding agent, and some build their own. Satellite
 | Status reports for Codex | Codex hooks, reading its screen | Its hooks need the user's trust, which Satellite never gives for them. A screen changes with every release. |
 | Codex's own list to resume | `resume --last` | The last session can be another tab's. |
 | Last used agent | A default in Settings | One choice fewer, and it follows what the user does. |
-| A system question for each saved command | A dialog in the page | The page could press its own button. |
+| A system question for every save | A dialog in the page | The page could press its own button. |
+| The confirmed program's full path | Looking its name up at every start | What runs is what the user saw. An update that moves the program means saving the agent again. |
+| Agents named in words | Their makers' logos | The makers' rules ask for permission to use them. |
 | Commands as a program and arguments | A shell line | No quoting, expansion or second command can slip in. |
 
 ## Not in scope
@@ -36,19 +43,17 @@ People work with more than one coding agent, and some build their own. Satellite
 - Exact resume by id and resuming by itself for Codex and custom agents.
 - Work an agent runs on another machine.
 
-## Next
-
-- The agents' icons beside their names, once the maintainer has decided about their makers' logo rules.
-
 ## Acceptance
 
 Codex is proven with a stand-in built from its source, never with a real account.
 
 - [x] Codex starts in the workspace's folder with `--no-daemon`, its title setting and the request as one argument after `--`, so a request such as `resume` is never a command. Proof, unit tests and journey `codex`.
 - [x] Its reports move its pixel, Needs you and Agents, split ones included, and broken, oversized or unknown ones do nothing. Proof, unit tests, journey `codex`, and scenario `codex` for Agents.
-- [ ] A report printed in a real terminal arrives on macOS, Windows and Linux. Proof, a unit test with the real pseudo terminal.
+- [x] A report printed in a real terminal arrives on macOS, Windows and Linux. Proof, a unit test with the real pseudo terminal.
 - [x] Resume opens Codex's own list only on a click, and is refused while a Codex session there is open or lost. Proof, journey `codex` and unit tests.
 - [x] Start, the plus and New workspace name and use the last used agent, also after a restart. A failed start doesn't change it and never starts another agent. Proof, journeys `codex` and `missing` and unit tests of the saved state.
 - [x] Claude Code starts, resumes, reports its status and takes sent requests as before, and a missing Codex never stops it from resuming by itself. Proof, its unit tests and journeys, and journey `codex`.
-- [ ] A custom agent is saved only after the system question, runs without a shell and offers only the commands it has. Proof, unit tests of the store and the bridge, and a journey.
+- [ ] A custom agent is saved only after the system question, runs without a shell and offers only the commands it has. Proof, unit tests of the parser, the store, the bridge and the sessions, and journey `custom-agent`.
+- [ ] On Windows a batch file is refused, and a program in a folder with spaces starts with no arguments. Proof, unit tests.
+- [ ] A request a custom agent can't take makes no workspace and stays with the reason. Proof, journey `custom-agent` and unit tests.
 - [ ] The choices look right in light and dark. Proof, screenshots.
