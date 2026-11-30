@@ -11,11 +11,12 @@ import {
 } from "../../shared/bridge-contract.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { BridgeFailure, type BridgeHandlers } from "../bridge/registry.ts";
-import { findProgram, isShell, programProblem } from "../platform/saved-program.ts";
+import { findProgram, mayRunRequest, programProblem } from "../platform/saved-program.ts";
 import { isFullyQualified } from "../platform/paths.ts";
 import { createJsonWriter, readJsonFile, type JsonReadOutcome } from "../state/json-file.ts";
 import { agentQuestion, fitsQuestion, messageWord, type AgentCommands } from "./agent-question.ts";
 import { formatCommand, parseCommand } from "./command-line.ts";
+import { runsRequest } from "./custom-launch.ts";
 
 export interface SavedAgent extends AgentCommands {
   id: CustomAgent["id"];
@@ -136,10 +137,8 @@ async function checkedCommand(kind: Kind, text: string): Promise<string[]> {
       `${labels[kind]} can't run, since Satellite can't find ${visibleText(program)}. Check it, or use its full path.`,
     );
   }
-  if (kind === "message" && isShell(file)) {
-    refuse(`${labels.message} can't use a shell, since it could run your request as a command.`);
-  }
   const command = [file, ...args];
+  if (kind === "message" && (await mayRunRequest(command, messageWord))) refuse(runsRequest);
   if (formatCommand(command).length > bridgeLimits.agentCommandChars) {
     refuse(`${labels[kind]} is too long to show you in full. Make it shorter.`);
   }

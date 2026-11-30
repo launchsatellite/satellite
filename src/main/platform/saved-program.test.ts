@@ -1,5 +1,8 @@
+import { mkdtemp, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { isShell, programProblem } from "./saved-program.ts";
+import { mayRunRequest, programProblem } from "./saved-program.ts";
 
 describe("programProblem", () => {
   it.each([
@@ -42,14 +45,41 @@ describe("programProblem", () => {
   });
 });
 
-describe("isShell", () => {
+describe("mayRunRequest", () => {
+  const word = "{message}";
+
   it.each([
-    ["/bin/sh", "linux"],
-    ["/opt/homebrew/bin/fish", "darwin"],
-    [String.raw`C:\Windows\System32\CMD.EXE`, "win32"],
-    [String.raw`C:\Program Files\PowerShell\7\pwsh.exe`, "win32"],
-  ] as const)("knows %s on %s", (program, platform) => {
-    expect(isShell(program, platform)).toBe(true);
-    expect(isShell("/usr/bin/agent", platform)).toBe(false);
+    [["/bin/sh", "-c", word], "linux"],
+    [["/usr/local/bin/bash-5.2", "-c", word], "darwin"],
+    [["/usr/bin/env", "-S", word], "linux"],
+    [["/opt/tool", "/bin/zsh", "-c", word], "darwin"],
+    [["/usr/bin/busybox", "ash", "-c", word], "linux"],
+    [["/usr/bin/python3.13", "-c", word], "linux"],
+    [["/usr/bin/node", "--eval", word], "linux"],
+    [["/usr/bin/deno", "eval", word], "linux"],
+    [["/usr/bin/awk", word], "linux"],
+    [[String.raw`C:\Windows\System32\CMD.EXE`, "/c", word], "win32"],
+    [[String.raw`C:\Tools\run.exe`, "pwsh.exe", "-Command", word], "win32"],
+  ] as const)("refuses %j on %s", async (command, platform) => {
+    expect(await mayRunRequest(command, word, platform)).toBe(true);
+  });
+
+  it.each([
+    [["/opt/agent", "--", word], "linux"],
+    [["/opt/agent", "-p", word], "darwin"],
+    [["/usr/bin/node", "/opt/agent.js", "-p", word], "linux"],
+    [["/usr/bin/python3", "-m", "agent", word], "linux"],
+    [[String.raw`C:\Tools\agent.exe`, word], "win32"],
+  ] as const)("takes %j on %s", async (command, platform) => {
+    expect(await mayRunRequest(command, word, platform)).toBe(false);
+  });
+
+  it.skipIf(process.platform === "win32")("follows a link to a shell", async () => {
+    const folder = await mkdtemp(join(tmpdir(), "satellite-program-"));
+    const shell = join(folder, "bash");
+    const agent = join(folder, "agent");
+    await writeFile(shell, "");
+    await symlink(shell, agent);
+    expect(await mayRunRequest([agent, "-c", word], word)).toBe(true);
   });
 });

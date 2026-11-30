@@ -11,7 +11,8 @@ import {
 import { agentNames } from "../../shared/agent-names.ts";
 import { needsYou } from "../../shared/needs-you.ts";
 import { visibleText } from "../../shared/visible-text.ts";
-import { customStart } from "../agents/custom-launch.ts";
+import { messageWord } from "../agents/agent-question.ts";
+import { customStart, runsRequest } from "../agents/custom-launch.ts";
 import type { SavedAgents } from "../agents/saved-agents.ts";
 import { BridgeFailure, type BridgeHandlers, type BridgeOwner } from "../bridge/registry.ts";
 import type { Needing } from "../inbox/notices.ts";
@@ -25,7 +26,7 @@ import {
   type LostProcess,
 } from "../platform/session-process.ts";
 import type { Terminal, Terminals } from "../platform/terminal-client.ts";
-import { findProgram } from "../platform/saved-program.ts";
+import { findProgram, mayRunRequest } from "../platform/saved-program.ts";
 import { windowsPty } from "../platform/windows-pty.ts";
 import {
   childEnvironment,
@@ -671,6 +672,12 @@ export function createTerminalSessions({
         "tool-missing",
         `Satellite can't find ${visibleText(saved.name)} at ${visibleText(start.program)}. Change it in Settings, then start it again.`,
       );
+    }
+    if (
+      session.firstMessage !== undefined &&
+      (await mayRunRequest(saved.message ?? [], messageWord))
+    ) {
+      throw new BridgeFailure("refused", runsRequest);
     }
     if (isEnded(session)) return undefined;
     session.sessionId = randomUUID();

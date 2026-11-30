@@ -298,7 +298,7 @@ describe("createTerminalSessions", () => {
       id,
       name: "Mine",
       start: [program, "chat"],
-      message: [program, "--ask", "{message}"],
+      message: [program, "agent.js", "--ask", "{message}"],
       resume: [program, "resume"],
     };
     const bare = { ...saved, id: otherId, name: "Bare", message: null, resume: null };
@@ -316,7 +316,7 @@ describe("createTerminalSessions", () => {
       );
       expect(spawnPty.mock.calls.map(([{ command, args }]) => ({ command, args }))).toEqual([
         { command: { file: program, args: [] }, args: ["chat"] },
-        { command: { file: program, args: [] }, args: ["--ask", request] },
+        { command: { file: program, args: [] }, args: ["agent.js", "--ask", request] },
       ]);
       expect(listener.open).not.toHaveBeenCalled();
       expect(last.get).not.toHaveBeenCalled();
@@ -343,6 +343,17 @@ describe("createTerminalSessions", () => {
       await expect(
         handlers["terminal.start"]({ id: terminalId(1), ...custom, ...fields }, mine),
       ).rejects.toMatchObject({ code });
+      expect(spawnPty).not.toHaveBeenCalled();
+    });
+
+    it("never hands a request to a program that could run it as code, whatever was saved", async () => {
+      const message = [program, "-e", "{message}"];
+      const { handlers } = create({ agents: [{ ...saved, message }] });
+      const { mine } = owners();
+      const request = { ...custom, firstMessage: "process exit" };
+      await expect(
+        handlers["terminal.start"]({ id: terminalId(1), ...request }, mine),
+      ).rejects.toMatchObject({ code: "refused" });
       expect(spawnPty).not.toHaveBeenCalled();
     });
 

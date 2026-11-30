@@ -40,7 +40,9 @@ export function fitsQuestion(commands: AgentCommands): boolean {
 
 export function agentQuestion(name: string, commands: AgentCommands): MessageBoxOptions {
   const request =
-    commands.message === null ? "" : ` Your request takes the place of "${messageWord}".`;
+    commands.message === null
+      ? ""
+      : ` Your request takes the place of "${messageWord}", and a program that runs text as code would run it.`;
   return {
     type: "warning",
     message: `Let Satellite run ${visibleText(name)}?`,

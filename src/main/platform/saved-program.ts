@@ -1,11 +1,20 @@
+import { realpath } from "node:fs/promises";
 import { findExecutable, isRunnableFile } from "./executable-search.ts";
 import { isSafeFileName } from "./file-system.ts";
 import { isFullyQualified, isNetworkPath, pathsOf } from "./paths.ts";
 import { userEnvironment } from "./user-environment.ts";
 
-const shells = new Set(
-  "sh bash dash zsh ksh csh tcsh fish nu cmd command powershell pwsh wsl".split(" "),
+const runners = new Set(
+  "sh ash bash dash rbash zsh ksh mksh csh tcsh fish nu elvish xonsh cmd powershell pwsh wsl env busybox toybox nice nohup setsid timeout xargs sudo doas su ssh".split(
+    " ",
+  ),
 );
+const interpreters = new Set(
+  "python pythonw pypy node nodejs deno bun perl ruby php lua luajit osascript awk gawk mawk nawk tclsh expect wscript cscript".split(
+    " ",
+  ),
+);
+const version = /[-.\d]+$/;
 const windowsProgram = /\.(?:exe|com)$/i;
 const nameOrPath = "Start the command with a program's name or its full path.";
 const networkPath = "Satellite doesn't run a program from a network path.";
@@ -39,7 +48,24 @@ export async function findProgram(program: string): Promise<string | undefined> 
   return findExecutable(name, await userEnvironment());
 }
 
-export function isShell(program: string, platform: NodeJS.Platform = process.platform): boolean {
+function programName(program: string, platform: NodeJS.Platform): string {
   const name = pathsOf(platform).basename(program).toLowerCase();
-  return shells.has(name.replace(windowsProgram, ""));
+  return name.replace(windowsProgram, "").replace(version, "");
+}
+
+export async function mayRunRequest(
+  [program = "", ...args]: readonly string[],
+  placeholder: string,
+  platform: NodeJS.Platform = process.platform,
+): Promise<boolean> {
+  const real = await realpath(program).catch(() => program);
+  const names = [program, real].map((path) => programName(path, platform));
+  const [first = ""] = args;
+  const readsCode =
+    first === placeholder || first === "eval" || (first.startsWith("-") && first !== "-m");
+  return (
+    names.some((name) => runners.has(name)) ||
+    args.some((arg) => runners.has(programName(arg, platform))) ||
+    (readsCode && names.some((name) => interpreters.has(name)))
+  );
 }

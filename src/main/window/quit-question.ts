@@ -55,7 +55,7 @@ export function quitQuestion({ midTask, unseen, lost, processes }: QuitFacts): M
     type: "warning",
     message: sentences.join(" "),
     detail:
-      "Claude Code picks up a workspace's conversation when you next open it, once Satellite knows its last session ended. Codex sessions stay in Codex's own list. Terminals don't come back.",
+      "Claude Code picks up a workspace's conversation when you next open it, once Satellite knows its last session ended. Codex sessions stay in Codex's own list. Custom agents and terminals don't come back by themselves.",
     buttons: ["Quit Satellite", "Cancel"],
     defaultId: 1,
     cancelId: 1,
