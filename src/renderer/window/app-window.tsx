@@ -1094,7 +1094,7 @@ export function AppWindow({ initial, frame, notice }: AppWindowProps) {
     });
   }, []);
   const onScreen = useRef({ selected: state.selected, repoView, openPage, checking, front });
-  useEffect(() => {
+  useLayoutEffect(() => {
     onScreen.current = { selected: state.selected, repoView, openPage, checking, front };
   }, [state.selected, repoView, openPage, checking, front]);
   useEffect(() => {
