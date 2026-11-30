@@ -42,7 +42,7 @@ export function createNotices({ inFront, subject, show, setBadge, open }: Notice
   const retry = new Map<string, Needing>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let shownAt: number | undefined;
-  let shown: { notice: ShownNotice; keys: string[] } | undefined;
+  let shown: { notice: ShownNotice; keys: string[]; reason: Needing["reason"] | null } | undefined;
   let failureLogged = false;
   let runs = 0;
   const quiet = () => stopped || !enabled || inFront();
@@ -95,7 +95,9 @@ export function createNotices({ inFront, subject, show, setBadge, open }: Notice
       const alone = single ? needing.get(keys[0] ?? "") : undefined;
       open(alone ?? [...needing.values()].at(-1) ?? target.entry);
     });
-    if (notice !== undefined) shown = { notice, keys };
+    if (notice !== undefined) {
+      shown = { notice, keys, reason: single ? first.entry.reason : null };
+    }
     return true;
   };
   const flush = () => {
@@ -147,7 +149,15 @@ export function createNotices({ inFront, subject, show, setBadge, open }: Notice
         if (!next.has(key)) pending.delete(key);
       }
       needing = next;
-      if (shown?.keys.every((key) => !next.has(key))) closeShown();
+      if (shown !== undefined) {
+        const { keys, reason } = shown;
+        const waits = list.some(
+          (entry) =>
+            keys.includes(placeKey(entry.workspace)) &&
+            (reason === null || entry.reason === reason),
+        );
+        if (!waits) closeShown();
+      }
       schedule();
     },
     setEnabled(on) {

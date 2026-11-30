@@ -179,6 +179,18 @@ describe("createNotices", () => {
     expect(shown[0]?.close).toHaveBeenCalledTimes(1);
   });
 
+  it("closes a session's notification once it was answered, though its pull request still needs you", async () => {
+    const { shown, badges, notices } = setup();
+    const pullRequest: Needing = { ...need("1"), reason: "pull-request" };
+    notices.update([need("1"), pullRequest]);
+    await settle();
+    notices.update([pullRequest]);
+    expect(shown[0]?.close).toHaveBeenCalledTimes(1);
+    await settle(noticeGapMs * 2);
+    expect(shown).toHaveLength(1);
+    expect(badges).toEqual([1]);
+  });
+
   it("opens the workspace the notification named on a click", async () => {
     const { shown, opened, notices } = setup();
     const asking = need("main", 3);
