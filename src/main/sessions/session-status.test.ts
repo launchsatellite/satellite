@@ -158,8 +158,8 @@ function run(start: SessionStatus, events: readonly SessionEvent[]): SessionStat
 }
 
 describe("answersQuestion", () => {
-  it("takes Enter and a digit pressed alone as an answer", () => {
-    expect(["\r", "1", "3"].map(answersQuestion)).toEqual([true, true, true]);
+  it("takes Enter, a digit or Shift+Tab pressed alone as an answer", () => {
+    expect(["\r", "1", "3", "\u001b[Z"].map(answersQuestion)).toEqual([true, true, true, true]);
   });
 
   it("takes no Escape, arrow, letter, paste or typed text as an answer", () => {

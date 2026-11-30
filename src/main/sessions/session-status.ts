@@ -58,7 +58,8 @@ const failures: Record<z.output<typeof stopErrors>, TurnFailure> = {
 const answers = new Set(["elicitation_complete", "elicitation_response"]);
 const escape = "\u001b";
 const ctrlC = "\u0003";
-const answerKeys = new Set(["\r", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]);
+const shiftTab = "\u001b[Z";
+const answerKeys = new Set(["\r", shiftTab, "0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]);
 
 function asking(current: SessionState, agent: Agent): SessionState {
   const askers = current.status === "needs-you" ? current.askers : [];
