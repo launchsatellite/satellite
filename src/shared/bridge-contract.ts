@@ -500,6 +500,14 @@ export const bridgeRequests = {
       unconfirmed: z.enum(["check", "restart"]).nullable(),
     }),
   },
+  "sessions.closing": {
+    request: z.strictObject({ id: terminalId }),
+    response: z.strictObject({
+      midTask: z.boolean(),
+      unseen: z.boolean(),
+      processes: z.int().min(0).max(processesLimits.rows).nullable(),
+    }),
+  },
   "changes.list": {
     request: z.strictObject({
       workspace: workspaceRef,

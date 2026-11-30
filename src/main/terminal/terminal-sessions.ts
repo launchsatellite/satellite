@@ -57,6 +57,7 @@ export interface TerminalSessions {
   sessionsInside: WorkspaceSessions;
   hookEvent(launchId: string, event: SessionEvent, sessionId: string | null): void;
   roots(): RunningRoot[];
+  closeState(id: string, owner: BridgeOwner): { midTask: boolean; unseen: boolean } | undefined;
   quitStates(): { sessions: number; midTask: number; unseen: number; lost: number };
   closeAll(): Promise<void>;
 }
@@ -149,6 +150,14 @@ function holdOf(session: Session): Hold | undefined {
   const lost = Date.now();
   const timer = steadyMs();
   return { launch, sessionId, folder: cwd, pid, host, before, after, lost, timer };
+}
+
+function isMidTask({ hooks, hooksOff, state }: Session): boolean {
+  return hooks !== undefined && !hooksOff && (state.status === "working" || needsYou(state.status));
+}
+
+function isUnseen({ hooks, hooksOff, pty }: Session): boolean {
+  return hooks === undefined || hooksOff || pty?.before === null;
 }
 
 function isEnded(session: Session): boolean {
@@ -557,26 +566,27 @@ export function createTerminalSessions({
     }
   };
 
+  const atLimit = () =>
+    new BridgeFailure(
+      "limit",
+      `Satellite already runs ${String(bridgeLimits.terminals)} terminals. Close one first.`,
+    );
+
+  const refuseWithoutRoom = (owner: BridgeOwner) => {
+    if (closed) throw new BridgeFailure("failed", "Satellite is quitting.");
+    if (goneOwners.has(owner)) throw new BridgeFailure("failed", "That window is gone.");
+    if (unsettled.size >= bridgeLimits.terminals) throw atLimit();
+  };
+
   const start = async (request: StartRequest, owner: BridgeOwner) => {
     const { id, workspace, resume, firstMessage, cols, rows } = request;
     if (resume && firstMessage !== undefined) {
       throw new BridgeFailure("invalid-request", "A resumed session takes no first message.");
     }
-    if (unsettled.size >= bridgeLimits.terminals) {
-      await settled([...unsettled].filter(isEnded));
-      freeGone();
-    }
-    if (closed) throw new BridgeFailure("failed", "Satellite is quitting.");
-    if (goneOwners.has(owner)) throw new BridgeFailure("failed", "That window is gone.");
     if (sessions.has(id)) {
       throw new BridgeFailure("invalid-request", "That terminal is already running.");
     }
-    if (unsettled.size >= bridgeLimits.terminals) {
-      throw new BridgeFailure(
-        "limit",
-        `Satellite already runs ${String(bridgeLimits.terminals)} terminals. Close one first.`,
-      );
-    }
+    if (sessions.size >= 2 * bridgeLimits.terminals) throw atLimit();
     const session: Session = {
       id,
       owner,
@@ -602,8 +612,21 @@ export function createTerminalSessions({
       closedByPage: false,
     };
     sessions.set(id, session);
-    unsettled.add(session);
     watch(owner);
+    try {
+      if (unsettled.size >= bridgeLimits.terminals) {
+        await settled([...unsettled].filter(isEnded));
+        freeGone();
+      }
+      refuseWithoutRoom(owner);
+    } catch (error) {
+      end(id, session);
+      throw error;
+    }
+    if (isEnded(session)) {
+      return { windowsPty: windowsPty(), driven: drivenByVerify() };
+    }
+    unsettled.add(session);
     try {
       await launch(session, { cols, rows });
     } catch (error) {
@@ -706,6 +729,13 @@ export function createTerminalSessions({
           : [{ owner, root: { session: id, workspace, pid: pty.pid, spawnedAt: pty.before } }],
       );
     },
+    closeState(id, owner) {
+      const session = sessions.get(id);
+      if (session?.owner !== owner || session.ended) return undefined;
+      if (session.pty === undefined) return { midTask: false, unseen: true };
+      if (!running.has(session)) return undefined;
+      return { midTask: isMidTask(session), unseen: isUnseen(session) };
+    },
     quitStates() {
       freeGone();
       const live = [...running].filter(({ ended }) => !ended);
@@ -713,15 +743,8 @@ export function createTerminalSessions({
       return {
         sessions: live.length + lost,
         lost,
-        midTask: live.filter(
-          ({ hooks, hooksOff, state }) =>
-            hooks !== undefined &&
-            !hooksOff &&
-            (state.status === "working" || needsYou(state.status)),
-        ).length,
-        unseen: live.filter(
-          ({ hooks, hooksOff, pty }) => hooks === undefined || hooksOff || pty?.before === null,
-        ).length,
+        midTask: live.filter(isMidTask).length,
+        unseen: live.filter(isUnseen).length,
       };
     },
     async closeAll() {

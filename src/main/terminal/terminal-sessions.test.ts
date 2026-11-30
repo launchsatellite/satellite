@@ -670,6 +670,23 @@ describe("createTerminalSessions", () => {
         await vi.advanceTimersByTimeAsync(500);
       }
       expect(sessions.quitStates()).toEqual({ sessions: 5, midTask: 2, unseen: 1, lost: 0 });
+      const closing = (index: number) => sessions.closeState(terminalId(index), mine);
+      expect(closing(1)).toEqual({ midTask: true, unseen: false });
+      expect(closing(2)).toEqual({ midTask: true, unseen: false });
+      expect(closing(3)).toEqual({ midTask: false, unseen: false });
+      expect(closing(4)).toBeUndefined();
+      expect(closing(5)).toEqual({ midTask: false, unseen: true });
+      expect(closing(6)).toEqual({ midTask: false, unseen: false });
+    });
+
+    it("tells a close nothing about another page's session, and that one still starting can't be seen", async () => {
+      const sessions = create({ listener: fakeListener() });
+      const { mine, theirs } = owners();
+      const starting = sessions.handlers["terminal.start"]({ id: terminalId(1), ...size }, mine);
+      expect(sessions.closeState(terminalId(1), mine)).toEqual({ midTask: false, unseen: true });
+      await starting;
+      expect(sessions.closeState(terminalId(1), mine)).toEqual({ midTask: false, unseen: false });
+      expect(sessions.closeState(terminalId(1), theirs)).toBeUndefined();
     });
 
     it("counts a session launched without a hook listener as unseen from its first moment", async () => {
@@ -1071,6 +1088,53 @@ describe("createTerminalSessions", () => {
       handlers["terminal.start"]({ id: terminalId(17), ...size }, mine),
     ).resolves.toBeDefined();
     expect(ptys).toHaveLength(17);
+  });
+
+  it("asks about, and never starts, a session closed while its start waits at the limit", async () => {
+    const sessions = create();
+    const { handlers } = sessions;
+    const { mine } = owners();
+    for (let index = 1; index <= 16; index += 1) {
+      await handlers["terminal.start"]({ id: terminalId(index), ...size }, mine);
+    }
+    await handlers["terminal.close"]({ id: terminalId(1) }, mine);
+    const starting = handlers["terminal.start"]({ id: terminalId(17), ...size }, mine);
+    expect(sessions.closeState(terminalId(17), mine)).toEqual({ midTask: false, unseen: true });
+    await handlers["terminal.close"]({ id: terminalId(17) }, mine);
+    await starting;
+    expect(ptys).toHaveLength(16);
+    expect(sessions.closeState(terminalId(17), mine)).toBeUndefined();
+  });
+
+  it("refuses a flood of starts at once instead of letting them all wait", async () => {
+    const { handlers } = create();
+    const { mine } = owners();
+    for (let index = 1; index <= 16; index += 1) {
+      await handlers["terminal.start"]({ id: terminalId(index), ...size }, mine);
+    }
+    await handlers["terminal.close"]({ id: terminalId(1) }, mine);
+    const waiting = Array.from({ length: 17 }, (_, index) =>
+      handlers["terminal.start"]({ id: terminalId(index + 17), ...size }, mine),
+    );
+    const settledWaiting = Promise.allSettled(waiting);
+    await expect(
+      handlers["terminal.start"]({ id: terminalId(34), ...size }, mine),
+    ).rejects.toMatchObject({ code: "limit" });
+    expect(ptys).toHaveLength(16);
+    await settledWaiting;
+    expect(ptys).toHaveLength(17);
+  });
+
+  it("never starts more than the limit when starts arrive together", async () => {
+    const { handlers } = create();
+    const { mine } = owners();
+    const starts = await Promise.allSettled(
+      Array.from({ length: 18 }, (_, index) =>
+        handlers["terminal.start"]({ id: terminalId(index + 1), ...size }, mine),
+      ),
+    );
+    expect(starts.filter(({ status }) => status === "rejected")).toHaveLength(2);
+    expect(ptys).toHaveLength(16);
   });
 
   it("starts nothing for a page that is gone while its start waits at the limit", async () => {
@@ -1480,6 +1544,7 @@ describe("createTerminalSessions", () => {
       await starting;
       expect(sessions.roots()).toEqual([]);
       expect(sessions.quitStates()).toEqual({ sessions: 1, midTask: 0, unseen: 1, lost: 0 });
+      expect(sessions.closeState(terminalId(1), mine)).toEqual({ midTask: false, unseen: true });
     } finally {
       vi.useRealTimers();
     }

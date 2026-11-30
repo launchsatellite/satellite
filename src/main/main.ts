@@ -1,4 +1,3 @@
-import { setTimeout as delay } from "node:timers/promises";
 import { join } from "node:path";
 import { app, dialog, session } from "electron";
 import type { InterfaceState } from "../shared/bridge-contract.ts";
@@ -20,6 +19,7 @@ import {
 } from "./platform/system-notices.ts";
 import { forkTerminals } from "./platform/terminal-child.ts";
 import { createTerminals, type Terminals } from "./platform/terminal-client.ts";
+import { boundedCount } from "./processes/bounded-count.ts";
 import { createProcesses, type Processes } from "./processes/processes-handlers.ts";
 import { createProjects, type Projects } from "./projects/project-list.ts";
 import { createPullRequests, type PullRequests } from "./pull-request/pull-request-reads.ts";
@@ -31,6 +31,7 @@ import {
   interfaceHandlers,
   type InterfaceFile,
 } from "./state/interface-file.ts";
+import { closeFactsHandlers } from "./terminal/close-facts.ts";
 import { linkHandlers } from "./terminal/link-handlers.ts";
 import {
   createTerminalSessions,
@@ -85,17 +86,13 @@ interface Parts {
 }
 
 const ptyKillAgent = "conpty_console_list_agent";
-const quitReadMs = 2000;
 
 let leaving = false;
 
 async function quitFacts({ terminals, processes }: Parts): Promise<QuitFacts> {
   const states = terminals.quitStates();
   if (states.sessions === 0) return { ...states, processes: 0 };
-  const counted = await Promise.race([
-    processes.count().catch(() => null),
-    delay(quitReadMs, null, { ref: false }),
-  ]);
+  const counted = await boundedCount(() => processes.count());
   return { ...terminals.quitStates(), processes: counted };
 }
 
@@ -140,6 +137,10 @@ async function start({
       ...projects.handlers,
       ...workspaces.handlers,
       ...terminals.handlers,
+      ...closeFactsHandlers({
+        closeState: (id, owner) => terminals.closeState(id, owner),
+        countOf: (id) => processes.countOf(id),
+      }),
       ...changes.handlers,
       ...files.handlers,
       ...pullRequests.handlers,

@@ -60,6 +60,8 @@ interface SessionsPaneProps {
   fileHost: (host: HTMLDivElement | null) => void;
   diffPane: ReactNode;
   onSessionsFront: () => void;
+  closing: ReadonlySet<string>;
+  onCloseSession: (key: string) => void;
   resumeAllowed: boolean;
   onAskLink: (address: string) => void;
   notify: Notify;
@@ -297,6 +299,8 @@ export function SessionsPane({
   fileHost,
   diffPane,
   onSessionsFront,
+  closing,
+  onCloseSession,
   resumeAllowed,
   onAskLink,
   notify,
@@ -421,7 +425,8 @@ export function SessionsPane({
             onSessionsFront();
             sessions.activate(key);
           }}
-          onClose={sessions.close}
+          closing={closing}
+          onClose={onCloseSession}
         />
       )}
       {repo === null && selected !== null && tabs.length === 0 && !covered && (
