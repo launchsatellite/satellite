@@ -79,6 +79,7 @@ export const scenarioSchema = z.strictObject({
     .optional(),
   gitStandIn: z.literal(true).optional(),
   gh: z.array(ghAnswerSchema),
+  codex: z.strictObject({ version: z.string() }).optional(),
   claude: z.union([
     z.strictObject({
       version: z.string(),

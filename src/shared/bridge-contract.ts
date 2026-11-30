@@ -29,7 +29,8 @@ export type CreationStep = z.output<typeof creationStep>;
 export type LossView = z.output<typeof lossView>;
 export type ToolState = z.output<typeof toolState>;
 export type GhState = z.output<typeof ghState>;
-export type ClaudeState = z.output<typeof claudeState>;
+export type AgentId = z.output<typeof agentId>;
+export type AgentState = z.output<typeof agentState>;
 export type ToolCheck = z.output<typeof toolCheck>;
 export type GhTokenVariable = z.output<typeof ghTokenVariable>;
 export type InstallFix = z.output<typeof installFix>;
@@ -164,6 +165,7 @@ const fileTabs = z
       .max(filesLimits.tabsPerWorkspace - 1),
   })
   .refine(({ paths, active }) => active < paths.length && new Set(paths).size === paths.length);
+const agentId = z.enum(["claude", "codex"]);
 export const interfaceState = z.strictObject({
   selected: workspaceRef.nullable(),
   columns: z.strictObject({
@@ -175,6 +177,7 @@ export const interfaceState = z.strictObject({
   theme: themeChoice,
   notifications: z.boolean(),
   guideSeen: z.boolean(),
+  agent: agentId,
   files: z
     .array(fileTabs)
     .max(filesLimits.tabbedWorkspaces)
@@ -354,13 +357,17 @@ const ghState = z.discriminatedUnion("state", [
   z.strictObject({ state: z.literal("signed-out"), reason: z.enum(["none", "failed"]) }),
   z.strictObject({ state: z.literal("token-refused"), variable: ghTokenVariable }),
 ]);
-const claudeState = z.discriminatedUnion("state", [
+const agentState = z.discriminatedUnion("state", [
   toolReady,
   toolMissing,
   toolBroken,
   toolReady.extend({ state: z.literal("too-old"), minimum: z.string().min(1).max(20) }),
 ]);
-const toolCheck = z.strictObject({ git: toolState, gh: ghState, claude: claudeState });
+const toolCheck = z.strictObject({
+  git: toolState,
+  gh: ghState,
+  claude: agentState,
+});
 export const defaultInterfaceState: InterfaceState = {
   selected: null,
   columns: { sidebar: interfaceLimits.sidebar.initial, rail: interfaceLimits.rail.initial },
@@ -369,6 +376,7 @@ export const defaultInterfaceState: InterfaceState = {
   theme: "system",
   notifications: true,
   guideSeen: false,
+  agent: "claude",
   files: [],
 };
 
@@ -403,6 +411,7 @@ const startBranch = z.strictObject({ ref: refName, label: z.string().min(1).max(
 
 export const bridgeRequests = {
   "tools.check": { request: empty, response: toolCheck },
+  "tools.check-codex": { request: empty, response: agentState },
   "interface.load": {
     request: empty,
     response: z.strictObject({ state: interfaceState, notice: z.string().max(300).nullable() }),
@@ -704,6 +713,15 @@ export const bridgeRequests = {
       z.strictObject({
         id: terminalId,
         program: z.literal("claude"),
+        workspace: workspaceRef,
+        resume: z.boolean(),
+        firstMessage: firstMessage.optional(),
+        cols,
+        rows,
+      }),
+      z.strictObject({
+        id: terminalId,
+        program: z.literal("codex"),
         workspace: workspaceRef,
         resume: z.boolean(),
         firstMessage: firstMessage.optional(),

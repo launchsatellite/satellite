@@ -19,13 +19,13 @@ export const guideSteps: Record<GuideStep, GuideStepDetail> = {
     anchor: "workspace",
     side: "right",
     title: "make a workspace",
-    text: "A workspace is a git worktree and a branch made in one step with Claude Code started in it, so agents work side by side and never in each other's files.",
+    text: "A workspace is a git worktree and a branch made in one step with your agent started in it, so agents work side by side and never in each other's files.",
   },
   2: {
     anchor: "session",
     side: "left",
-    title: "start Claude Code",
-    text: "This is your own Claude Code in a real terminal, with your settings and skills, and its prompt is the only place you type.",
+    title: "start your agent",
+    text: "This is your own agent in a real terminal, with your settings and skills, and its prompt is the only place you type.",
   },
   3: {
     anchor: "views",

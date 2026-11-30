@@ -1,11 +1,11 @@
-import type { WorkspaceRef } from "../../shared/bridge-contract.ts";
+import type { AgentId, WorkspaceRef } from "../../shared/bridge-contract.ts";
 import type { BridgeOwner } from "../bridge/registry.ts";
 import { noticeText, type NoticeSubject, type NoticeText } from "./notice-text.ts";
 
 export interface Needing {
   workspace: WorkspaceRef;
   owner: BridgeOwner;
-  reason: "session" | "pull-request";
+  reason: AgentId | "pull-request";
 }
 export interface ShownNotice {
   close(): void;
@@ -97,7 +97,7 @@ export function createNotices({ inFront, subject, show, setBadge, open }: Notice
       open(alone ?? [...needing.values()].at(-1) ?? target.entry);
     });
     if (notice !== undefined) {
-      shown = { notice, keys, forSession: single && first.entry.reason === "session" };
+      shown = { notice, keys, forSession: single && first.entry.reason !== "pull-request" };
     }
     return true;
   };
@@ -154,7 +154,8 @@ export function createNotices({ inFront, subject, show, setBadge, open }: Notice
         const { keys, forSession } = shown;
         const waits = list.some(
           (entry) =>
-            keys.includes(placeKey(entry.workspace)) && (!forSession || entry.reason === "session"),
+            keys.includes(placeKey(entry.workspace)) &&
+            (!forSession || entry.reason !== "pull-request"),
         );
         if (!waits) closeShown();
       }

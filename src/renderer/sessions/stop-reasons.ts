@@ -1,4 +1,5 @@
 import type { SessionEnding, TurnFailure } from "../../shared/bridge-contract.ts";
+import { agentNames } from "../../shared/agent-names.ts";
 import type { SessionTab } from "./use-sessions.ts";
 
 const failures: Record<TurnFailure, string> = {
@@ -20,7 +21,7 @@ function reasonOf({ status, failure, ending }: Pick<SessionTab, "status" | "fail
 
 export function stopSentence(tab: Pick<SessionTab, "program" | "status" | "failure" | "ending">) {
   const reason = reasonOf(tab);
-  const name = tab.program === "shell" ? "The terminal" : "Claude Code";
+  const name = tab.program === "shell" ? "The terminal" : agentNames[tab.program];
   return reason === undefined ? undefined : `${name} ${reason}.`;
 }
 

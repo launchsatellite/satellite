@@ -1,4 +1,5 @@
 import type { PullRequestNeed, SessionStatus, WorkspaceRef } from "../../shared/bridge-contract.ts";
+import { agentNames } from "../../shared/agent-names.ts";
 import { needsYou } from "../../shared/needs-you.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import type { SessionTab } from "../sessions/use-sessions.ts";
@@ -9,6 +10,7 @@ interface SessionReason {
   tab: string;
   terminalId: string;
   session: string;
+  agent: string;
   onlySession: boolean;
   since: number;
 }
@@ -42,7 +44,8 @@ const needSentences: Record<PullRequestNeed, string> = {
 
 function sessionSentence([first, ...rest]: readonly SessionReason[]): string {
   if (rest.length > 0) return `${String(rest.length + 1)} sessions need you.`;
-  if (first === undefined || first.onlySession) return "Claude Code needs you.";
+  if (first === undefined) return "A session needs you.";
+  if (first.onlySession) return `${first.agent} needs you.`;
   return `${visibleText(first.session)} needs you.`;
 }
 
@@ -84,6 +87,7 @@ export function inboxReasons(
             tab: tab.key,
             terminalId: tab.terminalId,
             session: tab.name,
+            agent: tab.program === "shell" ? tab.name : agentNames[tab.program],
             onlySession: open.get(placeOf(tab.workspace)) === 1,
             since: tab.needsSince,
           },

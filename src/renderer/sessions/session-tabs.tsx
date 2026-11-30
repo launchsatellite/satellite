@@ -1,4 +1,5 @@
 import { useEffect, useState, type DragEvent } from "react";
+import type { AgentId } from "../../shared/bridge-contract.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { CommandButton } from "../commands/commands-context.tsx";
 import { DiffTab, diffTabValue } from "../changes/diff-tab.tsx";
@@ -9,7 +10,7 @@ import { Tab, Tabs } from "../ui/tabs.tsx";
 import { VisibleName } from "../ui/visible-name.tsx";
 import { NewSessionMenu } from "./new-session-menu.tsx";
 import { hooksOffNote } from "./send-to-claude-code.ts";
-import { agentName } from "./session-names.ts";
+import { agentNames } from "../../shared/agent-names.ts";
 import { pixelLabel, pixelOf } from "./session-pixel.ts";
 import { stopSentence, stopState } from "./stop-reasons.ts";
 import type { SessionTab } from "./use-sessions.ts";
@@ -24,6 +25,7 @@ export interface CentreFiles {
 }
 
 interface SessionTabsProps {
+  agent: AgentId;
   tabs: readonly SessionTab[];
   active: string | undefined;
   closing: ReadonlySet<string>;
@@ -60,6 +62,7 @@ export function sessionPanelId(key: string): string {
 }
 
 export function SessionTabs({
+  agent,
   tabs,
   active,
   closing,
@@ -103,7 +106,7 @@ export function SessionTabs({
       >
         {noAgent && (
           <Tab value={startValue} id="session-tab-start" testId="session-tab-start">
-            Claude Code
+            {agentNames[agent]}
           </Tab>
         )}
         {tabs.map((tab, index) => {
@@ -112,7 +115,10 @@ export function SessionTabs({
           const testKey = shell ? "terminal" : String(tab.number);
           const name = visibleText(tab.name);
           const note = stopSentence(tab) ?? (tab.hooksOff ? hooksOffNote : undefined);
-          const full = tab.title === null ? name : `${name} · ${agentName}`;
+          const full =
+            tab.title === null || tab.program === "shell"
+              ? name
+              : `${name} · ${agentNames[tab.program]}`;
           const last = index === tabs.length - 1;
           return (
             <div
@@ -196,11 +202,12 @@ export function SessionTabs({
         variant="ghost"
         size="small"
         icon="plus"
-        label="New session"
+        label={`New ${agentNames[agent]} session`}
+        tooltip={`New ${agentNames[agent]} session`}
         testId="new-session"
         className="flex-none"
       />
-      <NewSessionMenu />
+      <NewSessionMenu agent={agent} />
     </div>
   );
 }

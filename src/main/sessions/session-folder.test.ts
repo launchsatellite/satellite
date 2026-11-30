@@ -13,7 +13,7 @@ const projectId = "0b9d6c1e-2f3a-4b5c-8d7e-9f0a1b2c3d4e";
 const workspaceId = "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
 const gone = {
   code: "not-found",
-  message: "That folder is gone, so Claude Code can't start there.",
+  message: "That folder is gone, so nothing can start there.",
 };
 
 async function setUp() {

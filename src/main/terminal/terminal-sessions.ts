@@ -7,10 +7,11 @@ import {
   type TurnFailure,
   type WorkspaceRef,
 } from "../../shared/bridge-contract.ts";
+import { agentNames } from "../../shared/agent-names.ts";
 import { needsYou } from "../../shared/needs-you.ts";
 import { BridgeFailure, type BridgeHandlers, type BridgeOwner } from "../bridge/registry.ts";
 import type { Needing } from "../inbox/notices.ts";
-import { isInsidePath } from "../platform/paths.ts";
+import { isInsidePath, samePath } from "../platform/paths.ts";
 import { ptyConnectBoundMs, treeKillBoundMs } from "../platform/process-tree.ts";
 import {
   endHeld,
@@ -32,7 +33,9 @@ import { claudeArgs, hookSettings, type ClaudeStart } from "../sessions/claude-l
 import type { HookListener } from "../sessions/hook-listener.ts";
 import type { LastSessions } from "../sessions/last-sessions.ts";
 import type { RunningRoot } from "../processes/processes-handlers.ts";
-import { launchableClaude } from "../tools/tool-check.ts";
+import { launchableClaude, launchableCodex } from "../tools/tool-check.ts";
+import { codexArgs } from "../sessions/codex-launch.ts";
+import { createReportReader, type ReportedStatus } from "../sessions/status-reports.ts";
 import { drivenByVerify } from "../window/verification.ts";
 import {
   answersQuestion,
@@ -115,6 +118,9 @@ interface Session {
   quietTimer?: NodeJS.Timeout;
   hooked: boolean;
   hooksOff: boolean;
+  reported: boolean;
+  report?: ReportedStatus | undefined;
+  reportTimer?: NodeJS.Timeout | undefined;
   typed: boolean;
   submittedAt?: number;
   prompted?: boolean;
@@ -126,11 +132,17 @@ interface Session {
   closedByPage: boolean;
 }
 
-const spawnFailed =
-  "Claude Code couldn't start. Nothing in your repo changed. Start it again, and reinstall Claude Code if it keeps failing.";
-const shellFailed =
-  "The terminal couldn't start. Nothing in your repo changed. Try opening it again.";
-const programNames = { claude: "Claude Code", shell: "A terminal's shell" };
+const programNames = { ...agentNames, shell: "A terminal's shell" };
+const startFailures = {
+  claude:
+    "Claude Code couldn't start. Nothing in your repo changed. Start it again, and reinstall Claude Code if it keeps failing.",
+  codex:
+    "Codex couldn't start. Nothing in your repo changed. Start it again, and reinstall Codex if it keeps failing.",
+  shell: "The terminal couldn't start. Nothing in your repo changed. Try opening it again.",
+};
+const codexOpen = "A Codex session is already open in this workspace. Close it, then resume.";
+const codexHeld =
+  "Satellite can't confirm that an earlier session here ended, so it won't resume Codex yet. Try again in a moment, or start a new session.";
 const statusGapMs = 100;
 const pasteStart = "\u001b[200~";
 export const interruptQuietMs = 3000;
@@ -157,7 +169,7 @@ function answered(act: () => void): Promise<Record<string, never>> {
 
 function endingOf(session: Session, exitCode: number, signal: number | undefined): SessionEnding {
   const started = session.pty?.pid !== 0;
-  const codeFails = exitCode !== 0 && (session.program === "claude" || !started);
+  const codeFails = exitCode !== 0 && (session.program !== "shell" || !started);
   const failed = codeFails || signal !== undefined;
   if (!failed || session.endedBySatellite) return "ended";
   return started && session.resumed && session.hooks !== undefined && !session.hooked
@@ -174,13 +186,22 @@ function holdOf({ pty, sessionId, cwd }: Session): Hold | undefined {
   return { ...lostProcessOf(pty), launch: pty.launch, sessionId, folder: cwd };
 }
 
-function isMidTask({ hooks, hooksOff, state }: Session): boolean {
-  return hooks !== undefined && !hooksOff && (state.status === "working" || needsYou(state.status));
+function codexStatus({ reported, report, state }: Session) {
+  return report ?? (reported ? state.status : "unseen");
 }
 
-function isUnseen({ program, hooks, hooksOff, pty }: Session): boolean {
+function isMidTask(session: Session): boolean {
+  const { program, hooks, hooksOff, state } = session;
+  const hooked = hooks !== undefined && !hooksOff;
+  const status = program === "codex" ? codexStatus(session) : hooked ? state.status : "unseen";
+  return status !== "unseen" && (status === "working" || needsYou(status));
+}
+
+function isUnseen(session: Session): boolean {
+  const { program, hooks, hooksOff, pty } = session;
   const unhooked = program === "claude" && (hooks === undefined || hooksOff);
-  return unhooked || pty?.before === null;
+  const unreported = program === "codex" && codexStatus(session) === "unseen";
+  return unhooked || unreported || pty?.before === null;
 }
 
 function isEnded(session: Session): boolean {
@@ -245,8 +266,10 @@ export function createTerminalSessions({
 
   const tellNeeding = () => {
     onNeeding(
-      [...sessions.values()].flatMap(({ ended, state, workspace, owner }) =>
-        !ended && needsYou(state.status) ? [{ workspace, owner, reason: "session" as const }] : [],
+      [...sessions.values()].flatMap(({ ended, program, state, workspace, owner }) =>
+        !ended && program !== "shell" && needsYou(state.status)
+          ? [{ workspace, owner, reason: program }]
+          : [],
       ),
     );
   };
@@ -255,6 +278,19 @@ export function createTerminalSessions({
     session.state = nextState(session.state, event);
     tellNeeding();
     showStatus(session);
+  };
+
+  const showReport = (session: Session) => {
+    const { report } = session;
+    if (report === undefined || session.reportTimer !== undefined || session.ended) return;
+    session.report = undefined;
+    session.reported = report !== "unseen";
+    const status = report === "unseen" ? "idle" : report;
+    if (session.state.status !== status) move(session, { name: "Reported", status });
+    session.reportTimer = setTimeout(() => {
+      session.reportTimer = undefined;
+      showReport(session);
+    }, statusGapMs);
   };
 
   const awaitQuiet = (session: Session) => {
@@ -364,6 +400,7 @@ export function createTerminalSessions({
     if (session.ended) return;
     session.ended = true;
     clearTimeout(session.quietTimer);
+    clearTimeout(session.reportTimer);
     tellNeeding();
     session.endedBySatellite = true;
     const killing = session.pty?.kill();
@@ -476,6 +513,7 @@ export function createTerminalSessions({
     if (sessions.get(session.id) === session) sessions.delete(session.id);
     session.ended = true;
     clearTimeout(session.quietTimer);
+    clearTimeout(session.reportTimer);
     session.state = nextState(session.state, { name: "Exit" });
     tellNeeding();
     clearTimeout(session.statusTimer);
@@ -527,6 +565,51 @@ export function createTerminalSessions({
     await stopListenerOnceIdle();
   };
 
+  const refuseCodexResume = async (session: Session, cwd: string) => {
+    const open = () =>
+      [...alive()].filter(
+        ({ id, program, workspace }) =>
+          program === "codex" &&
+          id !== session.id &&
+          workspace.projectId === session.workspace.projectId &&
+          workspace.workspace === session.workspace.workspace,
+      );
+    const before = open();
+    if (before.length > 0 && before.every(isEnded)) await settled(before);
+    const saved = await last.held();
+    freeGone();
+    const left = open();
+    if (left.some((other) => !other.ended)) throw new BridgeFailure("refused", codexOpen);
+    const held = stillHeld(saved.filter((hold) => samePath(hold.folder, cwd)));
+    if (left.length > 0 || held.length > 0) throw new BridgeFailure("refused", codexHeld);
+  };
+
+  const codexLaunch = async (session: Session, cwd: string): Promise<Launch | undefined> => {
+    if (session.resumed) await refuseCodexResume(session, cwd);
+    const command = await resolveTool("codex");
+    if (command === undefined) {
+      throw new BridgeFailure(
+        "tool-missing",
+        "Satellite can't find Codex. Install it, then start it again.",
+      );
+    }
+    const installed = await launchableCodex(command);
+    if (installed.state === "too-old") {
+      throw new BridgeFailure(
+        "tool-missing",
+        `Codex ${installed.version} is older than the ${installed.minimum} Satellite needs. Update it, then start it again.`,
+      );
+    }
+    if (isEnded(session)) return undefined;
+    session.sessionId = randomUUID();
+    const { firstMessage } = session;
+    return {
+      command,
+      args: codexArgs(session.resumed ? { kind: "resume" } : { kind: "new", firstMessage }),
+      prompted: false,
+    };
+  };
+
   const claudeLaunch = async (session: Session): Promise<Launch | undefined> => {
     const start = await startOf(session);
     const command = await resolveTool("claude");
@@ -564,10 +647,11 @@ export function createTerminalSessions({
     const cwd = await folder(session.workspace);
     if (isEnded(session)) return;
     session.cwd = cwd;
-    const planned = await (session.program === "shell" ? shellLaunch() : claudeLaunch(session));
+    const plans = { claude: claudeLaunch, codex: codexLaunch, shell: shellLaunch };
+    const planned = await plans[session.program](session, cwd);
     if (planned === undefined) return;
     const { command, args, prompted } = planned;
-    const failure = session.program === "shell" ? shellFailed : spawnFailed;
+    const failure = startFailures[session.program];
     const env = claudeEnvironment(await childEnvironment());
     if (isEnded(session)) return;
     let pty: Terminal;
@@ -586,8 +670,11 @@ export function createTerminalSessions({
     session.prompted = prompted;
     session.pty = pty;
     running.add(session);
+    const readReport = session.program === "codex" ? createReportReader() : undefined;
     pty.onData((data) => {
       if (session.ended) return;
+      session.report = readReport?.(data) ?? session.report;
+      showReport(session);
       if (session.program === "claude") heardOutput(session);
       session.owner.emit("terminal.data", { id: session.id, data });
     });
@@ -627,7 +714,7 @@ export function createTerminalSessions({
   const start = async (request: StartRequest, owner: BridgeOwner) => {
     const { id, program, workspace, cols, rows } = request;
     const { resume, firstMessage } =
-      request.program === "claude" ? request : { resume: false, firstMessage: undefined };
+      request.program !== "shell" ? request : { resume: false, firstMessage: undefined };
     if (resume && firstMessage !== undefined) {
       throw new BridgeFailure("invalid-request", "A resumed session takes no first message.");
     }
@@ -653,6 +740,7 @@ export function createTerminalSessions({
       shownHooksOff: false,
       hooked: false,
       hooksOff: false,
+      reported: false,
       typed: false,
       outputAt: 0,
       writesFreeAt: 0,

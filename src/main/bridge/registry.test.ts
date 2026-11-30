@@ -1,6 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
-import { defaultInterfaceState, type ToolCheck } from "../../shared/bridge-contract.ts";
+import {
+  defaultInterfaceState,
+  type AgentState,
+  type ToolCheck,
+} from "../../shared/bridge-contract.ts";
 import type { BridgeHandler, BridgeHandlers, BridgeOwner } from "./registry.ts";
 import { BridgeFailure, createBridgeRouter } from "./registry.ts";
 
@@ -13,10 +17,14 @@ const toolCheck: ToolCheck = {
     fix: { kind: "command", text: "curl -fsSL https://claude.ai/install.sh | bash" },
   },
 };
+const codexCheck: AgentState = { state: "too-old", version: "0.171.0", minimum: "0.172.0" };
 
 function spies() {
   const handlers = {
     "tools.check": vi.fn<BridgeHandler<"tools.check">>(() => Promise.resolve(toolCheck)),
+    "tools.check-codex": vi.fn<BridgeHandler<"tools.check-codex">>(() =>
+      Promise.resolve(codexCheck),
+    ),
     "interface.load": vi.fn<BridgeHandler<"interface.load">>(() =>
       Promise.resolve({ state: defaultInterfaceState, notice: null }),
     ),
@@ -300,7 +308,31 @@ describe("createBridgeRouter", () => {
       const result = await route("terminal.start", { ...shell, ...extra }, owner);
       expect(result).toMatchObject({ ok: false, error: { code: "invalid-request" } });
     }
+    const codex = { ...shell, program: "codex", resume: false };
+    const codexExtras = [
+      { resume: undefined },
+      { resume: "--last" },
+      { firstMessage: "two\0words" },
+      { firstMessage: ["two", "words"] },
+      { sessionId: terminalId },
+      { config: "sandbox_mode=danger-full-access" },
+      { args: ["--yolo"] },
+      { command: "/bin/sh" },
+      { cwd: "/" },
+      { env: { PATH: "/" } },
+      { program: "codex-nightly" },
+      { program: ["codex"] },
+    ];
+    for (const extra of codexExtras) {
+      const result = await route("terminal.start", { ...codex, ...extra }, owner);
+      expect(result, JSON.stringify(extra)).toMatchObject({
+        ok: false,
+        error: { code: "invalid-request" },
+      });
+    }
     noHandlerRan(handlers);
+    expect(await route("terminal.start", codex, owner)).toMatchObject({ ok: true });
+    expect(handlers["terminal.start"]).toHaveBeenCalledWith(codex, owner);
     expect(await route("terminal.start", valid, owner)).toMatchObject({ ok: true });
     expect(handlers["terminal.start"]).toHaveBeenCalledWith(valid, owner);
     expect(await route("terminal.start", shell, owner)).toMatchObject({ ok: true });
@@ -706,6 +738,7 @@ describe("createBridgeRouter", () => {
     expect(result).toEqual({ ok: true, value: {} });
     expect(handlers["terminal.resize"]).toHaveBeenCalledWith(request, owner);
     expect(await route("tools.check", {}, owner)).toEqual({ ok: true, value: toolCheck });
+    expect(await route("tools.check-codex", {}, owner)).toEqual({ ok: true, value: codexCheck });
   });
 
   it("turns a BridgeFailure into its code and message and any other error into failed without its stack", async () => {

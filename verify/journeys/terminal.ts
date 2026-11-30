@@ -47,7 +47,7 @@ export const terminalJourney: Journey = {
     await run(session, setMark);
 
     await page.getByTestId("session-tab-start").click();
-    await visible(session, "start-claude", "on the Claude Code tab beside a terminal");
+    await visible(session, "start-session", "on the Claude Code tab beside a terminal");
     await page.getByTestId("new-session-menu").click();
     await page.getByTestId("open-terminal").click();
     await visible(session, "terminal", "after Terminal in the menu");

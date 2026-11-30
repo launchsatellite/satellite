@@ -27,9 +27,7 @@ export function asksToQuit({ sessions, midTask, unseen, lost, processes }: QuitF
 
 export function quitQuestion({ midTask, unseen, lost, processes }: QuitFacts): MessageBoxOptions {
   const parts = [
-    ...(midTask > 0
-      ? [counted(midTask, "Claude Code session mid-task", "Claude Code sessions mid-task")]
-      : []),
+    ...(midTask > 0 ? [counted(midTask, "session mid-task", "sessions mid-task")] : []),
     ...(unseen > 0
       ? [
           counted(
@@ -57,7 +55,7 @@ export function quitQuestion({ midTask, unseen, lost, processes }: QuitFacts): M
     type: "warning",
     message: sentences.join(" "),
     detail:
-      "A workspace with a conversation picks it up when you next open it, once Satellite knows its last session ended. Terminals don't come back.",
+      "Claude Code picks up a workspace's conversation when you next open it, once Satellite knows its last session ended. Codex sessions stay in Codex's own list. Terminals don't come back.",
     buttons: ["Quit Satellite", "Cancel"],
     defaultId: 1,
     cancelId: 1,

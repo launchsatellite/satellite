@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type {
+  AgentState,
   BridgeResult,
-  ClaudeState,
   GhState,
   InstallFix,
   ToolCheck,
@@ -42,7 +42,7 @@ function installRow(fix: InstallFix): Row {
   };
 }
 
-function rowOf(tool: CheckedTool, state: ToolState | GhState | ClaudeState): Row {
+function rowOf(tool: CheckedTool, state: ToolState | GhState | AgentState): Row {
   switch (state.state) {
     case "too-old":
       return {

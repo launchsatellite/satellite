@@ -20,7 +20,7 @@ function FirstRepo() {
   return (
     <Centred
       title="welcome to satellite"
-      lead="Add a repo, then start Claude Code in it."
+      lead="Add a repo, then start an agent in it."
       below={
         <div className="mx-auto flex w-full max-w-[500px] flex-col gap-3">
           <ToolChecks quiet />

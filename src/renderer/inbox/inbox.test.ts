@@ -33,6 +33,7 @@ function tab(
     name: `Session ${String(number)}`,
     workspace,
     resume: false,
+    chosen: true,
     status,
     failure: null,
     ending: null,
@@ -62,6 +63,7 @@ function rowWith(sessions: readonly string[], onlySession = false): InboxRow {
       tab: `alpha-${session}`,
       terminalId: `terminal-alpha-${session}`,
       session,
+      agent: "Claude Code",
       onlySession,
       since: at + 1,
     })),
@@ -166,6 +168,7 @@ describe("inbox", () => {
       tab: "alpha-2",
       terminalId: "terminal-alpha-2",
       session: "Session 2",
+      agent: "Claude Code",
       onlySession: false,
       since: 1,
     });

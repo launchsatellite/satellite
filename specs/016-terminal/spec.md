@@ -1,6 +1,6 @@
 # 016 Terminal
 
-Status **In progress** · Depends on **004, 009**
+Status **Done** · Depends on **004, 009**
 
 ## Why
 
@@ -9,10 +9,10 @@ Some things are quicker to type than to ask for, such as a look at a log, a one-
 ## Scope
 
 - Each workspace has at most one terminal, a tab in the centre that runs the user's own shell in the workspace's folder. It starts only when the user asks, with the environment Claude Code gets and none of its arguments, hooks or settings.
-- The plus starts Claude Code, as New session does. The arrow beside it opens a menu with Claude Code, ticked as what the plus starts, then a line and Terminal. Open the terminal in the command menu and Open a terminal in a workspace with no session do the same. With a terminal already open, all of them show it.
+- The plus starts the last used agent, as New session does. The arrow beside it opens a menu with the agents ([017](../017-agent-choice/spec.md)), then a line and Terminal. Open the terminal in the command menu and Open a terminal in a workspace with no session do the same. With a terminal already open, all of them show it.
 - On macOS and Linux it is the first of `$SHELL`, the account's shell and `/bin/sh` that is an absolute path to a runnable file and not `false` or `nologin`, as a login shell on macOS. On Windows it is PowerShell 7 in its usual folder under Program Files, else the Windows PowerShell that ships with the system. Neither `PATH` nor the repo is searched.
 - It keeps running while something else is shown, and moves among the session tabs like any of them. Its tab shows a terminal icon and is always called Terminal, whatever title the shell sets. It is not restored after a restart, and it is one of the 16 terminals that run at once.
-- Opening one never counts as starting or resuming Claude Code. While a workspace has a terminal and no session, a Claude Code tab stays beside it with the offer to resume or start one. Once a terminal has been opened there, nothing resumes by itself in that workspace until the window loads again, so neither that tab nor closing the terminal starts Claude Code unasked.
+- Opening one never counts as starting or resuming an agent. While a workspace has a terminal and no session, the last used agent's tab stays beside it with the offer to resume or start one. Once a terminal has been opened there, nothing resumes by itself in that workspace until the window loads again, so neither that tab nor closing the terminal starts Claude Code unasked.
 - It is not an agent. Agents, Needs you, notifications, the status pixels, the repo view, the guide and the main bar's next step leave it out. Send to Claude Code never types into it and asks for a session to be selected when there is one, and nothing else in Satellite types into it on its own.
 - Running processes lists what it runs under the name Terminal, commands started straight from its prompt included, once they are 10 seconds old.
 - Closing it and quitting ask by the rule sessions use, when Running processes lists something it runs, while it is still starting, or when that can't be known. The questions don't say Claude Code started what it didn't. Archiving its workspace or removing its repo stops it, and both count it before they ask.
@@ -26,7 +26,7 @@ Some things are quicker to type than to ask for, such as a look at a log, a one-
 | --- | --- | --- |
 | The user's shell in a tab | A panel in the rail, no terminal at all | A command's output needs the centre's width, and one strip holds everything that runs in a workspace. Leaving it out sent people to another app. |
 | One per workspace | Several, splits, saved commands, a run button, shell settings | One covers the quick command. The agent still runs the rest, and the shell's own files are its settings. |
-| The plus starts Claude Code and the arrow holds the rest | A plus that always asks | Starting an agent stays one click. |
+| The plus starts the last used agent and the arrow holds the rest | A plus that always asks | Starting an agent stays one click. |
 | A start message of its own that names only a workspace, a size and an id | Optional fields on Claude Code's start, or a shell or folder from the page | The strict schema leaves nothing to resume or run, and the background process picks the shell and the folder. |
 | Accepting that a hostile script in the page could type into a shell | Asking before each start | It can already start Claude Code and use its `!` shell. A shell makes that simpler, with no sign-in or folder trust question first, but reaches nothing more than the user can. A question at each start would be clicked away. The sandbox, the content security policy, no remote content and terminal output drawn as text are the protection. |
 | Fixed PowerShell folders | Finding it on `PATH` | A `pwsh.exe` planted on `PATH` never starts. A PowerShell 7 installed elsewhere gives way to the one that ships with Windows. |
@@ -39,17 +39,16 @@ Some things are quicker to type than to ask for, such as a look at a log, a one-
 
 - Restoring a terminal, its folder or its history after a restart. The shell keeps its own history.
 - Choosing the shell, and `cmd`, Git Bash or WSL on Windows.
-- Other agents in the menu.
 
 ## Acceptance
 
 - [x] The arrow's menu opens a terminal in the selected workspace's folder, a command typed there prints that folder, and choosing Terminal again shows the same shell. Proof, journey `terminal`.
 - [x] A command started straight from its prompt shows in Running processes under Terminal, and closing the terminal asks first. Proof, journey `terminal` and unit tests of the listing rule.
-- [x] With only a terminal open, the Claude Code tab still offers to start a session. Proof, journey `terminal`.
+- [x] With only a terminal open, the agent's tab still offers to start a session. Proof, journey `terminal`.
 - [x] A shell that ends with an error code reads as ended, its tab offers a new one, and its output never sets a status. Proof, unit tests of the terminal sessions and journey `terminal`.
 - [x] A start that asks for a shell with a resume, a first message, a program, a folder or an argument is refused and runs nothing. Proof, unit tests of the bridge.
 - [x] The shell is picked from the fixed places above on each system. Proof, unit tests.
 - [x] A terminal is in none of Agents, Needs you, the repo view and the status pixels. Proof, a check in the real app.
 - [x] A pasted line break at the end never runs a command, and anything left but one line of printable ASCII asks first and shows all of it, whether bracketed paste is on or off. Proof, unit tests and a check in the real app.
 - [x] The menu, the tab, the paste question and an ended terminal look right in light and dark. Proof, screenshots.
-- [ ] It works on macOS, Windows and Linux. Proof, journey `terminal` in the platforms workflow on `main`.
+- [x] It works on macOS, Windows and Linux. Proof, journey `terminal` in the platforms workflow on `main`.

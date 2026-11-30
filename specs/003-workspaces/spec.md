@@ -8,7 +8,7 @@ Two agents in one folder overwrite each other. A workspace gives each piece of w
 
 ## Scope
 
-- New workspace is a page in the centre, never a dialog. Satellite's mark, the question and one request box for Claude Code sit in the middle of it, with the repo, the starting point and the generated name, which can be changed before creating, in one row along the box's foot, stacked where the box is too narrow for it. Notes and steps show under the box, which holds its place as long as they fit. The branch takes the same name. Create and start, on Cmd+Enter or Ctrl+Enter, makes the workspace and starts Claude Code in it with the request as its first message (spec 004), or a blank session when the box is empty. Escape goes back.
+- New workspace is a page in the centre, never a dialog. Satellite's mark, the question and one request box for the chosen agent ([017](../017-agent-choice/spec.md)) sit in the middle of it, with the repo, the starting point and the generated name, which can be changed before creating, in one row along the box's foot, stacked where the box is too narrow for it. Notes and steps show under the box, which holds its place as long as they fit. The branch takes the same name. Create and start, on Cmd+Enter or Ctrl+Enter, makes the workspace and starts the chosen agent in it with the request as its first message, or a blank session when the box is empty. Escape goes back.
 - The branch starts from the latest default branch on the remote, or as a new branch at an existing branch chosen from a list.
 - The worktree is created under `~/.satellite/worktrees/<project>/<workspace>`, never inside the repo.
 - Ignored files matching the project's `.worktreeinclude` are copied into the new worktree.

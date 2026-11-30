@@ -5,20 +5,30 @@ const claudeScript: InstallFix = {
   kind: "command",
   text: "curl -fsSL https://claude.ai/install.sh | bash",
 };
+const codexScript: InstallFix = {
+  kind: "command",
+  text: "curl -fsSL https://chatgpt.com/codex/install.sh | sh",
+};
 const macos: Record<Tool, InstallFix> = {
   git: { kind: "command", text: "xcode-select --install" },
   gh: { kind: "command", text: "brew install gh" },
   claude: claudeScript,
+  codex: codexScript,
 };
 const windows: Record<Tool, InstallFix> = {
   git: { kind: "command", text: "winget install --id Git.Git -e --source winget" },
   gh: { kind: "command", text: "winget install --id GitHub.cli --source winget" },
   claude: { kind: "command", text: "winget install Anthropic.ClaudeCode" },
+  codex: {
+    kind: "command",
+    text: 'powershell -ExecutionPolicy ByPass -c "irm https://chatgpt.com/codex/install.ps1 | iex"',
+  },
 };
 const linux: Record<Tool, InstallFix> = {
   git: { kind: "address", text: "https://git-scm.com/install/linux" },
   gh: { kind: "address", text: "https://github.com/cli/cli/blob/trunk/docs/install_linux.md" },
   claude: claudeScript,
+  codex: codexScript,
 };
 
 export function installCommand(tool: Tool): InstallFix {

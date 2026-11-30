@@ -1,3 +1,4 @@
+import { agentNames } from "../../shared/agent-names.ts";
 import { noticeName } from "../../shared/notice-name.ts";
 import type { Needing } from "./notices.ts";
 
@@ -16,7 +17,7 @@ const noticeParentLimit = 16;
 export function noticeText(
   subjects: readonly [NoticeSubject, ...NoticeSubject[]],
   waiting: number,
-  reason: Needing["reason"] = "session",
+  reason: Needing["reason"] = "claude",
 ): NoticeText {
   if (subjects.length > 1 || waiting > 1) {
     return {
@@ -34,7 +35,7 @@ export function noticeText(
       body:
         reason === "pull-request"
           ? "The pull request in the main workspace needs you."
-          : "Claude Code is waiting for you in the main workspace.",
+          : `${agentNames[reason]} is waiting for you in the main workspace.`,
     };
   }
   return {
@@ -42,6 +43,6 @@ export function noticeText(
     body:
       reason === "pull-request"
         ? `The pull request needs you in ${project}.`
-        : `Claude Code is waiting for you in ${project}.`,
+        : `${agentNames[reason]} is waiting for you in ${project}.`,
   };
 }

@@ -1,4 +1,5 @@
-import type { BridgeRequest } from "../../shared/bridge-contract.ts";
+import type { AgentId, BridgeRequest } from "../../shared/bridge-contract.ts";
+import { agentNames } from "../../shared/agent-names.ts";
 import { promptText } from "../../shared/prompt-text.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 
@@ -11,7 +12,11 @@ interface NamedSession {
   workspace: { projectId: string; workspace: string };
 }
 
-export const agentName = "Claude Code";
+export const agentChoices: readonly { agent: AgentId; label: string }[] = [
+  { agent: "claude", label: agentNames.claude },
+  { agent: "codex", label: `${agentNames.codex} (preview)` },
+];
+export const codexNote = "Codex is a preview here. It hasn't been tested with a real account.";
 export const terminalName = "Terminal";
 
 const nameChars = 80;
@@ -30,12 +35,12 @@ function shortened(name: string): string | undefined {
   return kept === "" ? undefined : `${kept}…`;
 }
 
-export function titleName(raw: string): string | null | undefined {
+export function titleName(raw: string, agent: AgentId = "claude"): string | null | undefined {
   const text = promptText(raw).trim();
   if (text === "" || windowsPath.test(text)) return undefined;
   const name = text.replace(statusSymbol, "").replace(/\s+/gu, " ").trim();
   if (name === "") return undefined;
-  if (name === agentName) return null;
+  if (name === agentNames[agent]) return null;
   return shortened(name);
 }
 
@@ -44,12 +49,14 @@ export function sessionNames(sessions: readonly NamedSession[]): ReadonlyMap<str
   const taken = new Set<string>();
   const placeOf = ({ workspace }: NamedSession) => `${workspace.projectId}/${workspace.workspace}`;
   const ordered = sessions
-    .filter(({ program }) => program === "claude")
+    .flatMap((tab) => (tab.program === "shell" ? [] : [{ ...tab, program: tab.program }]))
     .sort((one, other) => one.opened - other.opened);
-  const wanted = new Set(ordered.map((tab) => `${placeOf(tab)}/${tab.title ?? agentName}`));
+  const wanted = new Set(
+    ordered.map((tab) => `${placeOf(tab)}/${tab.title ?? agentNames[tab.program]}`),
+  );
   for (const session of ordered) {
     const place = placeOf(session);
-    const base = session.title ?? agentName;
+    const base = session.title ?? agentNames[session.program];
     let name = base;
     for (let count = 2; taken.has(`${place}/${name}`); count += 1) {
       const next = `${base} ${String(count)}`;

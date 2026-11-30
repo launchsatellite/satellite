@@ -72,6 +72,7 @@ interface AppPaths {
   copies: string;
   notices: string;
   missingClaude: string | undefined;
+  missingCodex: string | undefined;
   gitStandIn: boolean;
 }
 interface AppCommand {
@@ -102,6 +103,7 @@ const strippedVariables = new Set([
   "ELECTRON_RUN_AS_NODE",
   "NODE_OPTIONS",
   "SATELLITE_CLAUDE",
+  "SATELLITE_CODEX",
   "SATELLITE_GIT",
   "CLAUDECODE",
 ]);
@@ -213,7 +215,7 @@ function command(target: AppTarget, repo: string): AppCommand {
   };
 }
 
-function standIn(tool: "claude" | "gh" | "git"): string {
+function standIn(tool: "claude" | "codex" | "gh" | "git"): string {
   return JSON.stringify([process.execPath, join(import.meta.dirname, "stand-ins", `${tool}.ts`)]);
 }
 
@@ -236,6 +238,7 @@ function appEnvironment(
     copies,
     notices,
     missingClaude,
+    missingCodex,
     gitStandIn,
   }: AppPaths,
 ): Record<string, string | undefined> {
@@ -262,6 +265,8 @@ function appEnvironment(
     env["HOME"] = userHome;
     if (process.platform === "win32") env["USERPROFILE"] = userHome;
   }
+  env["SATELLITE_CODEX"] =
+    missingCodex === undefined ? standIn("codex") : JSON.stringify([missingCodex]);
   if (missingClaude !== undefined) env["SATELLITE_CLAUDE"] = JSON.stringify([missingClaude]);
   else if (options.realClaude !== true) env["SATELLITE_CLAUDE"] = standIn("claude");
   return env;
@@ -636,6 +641,7 @@ export async function launchApp(options: LaunchOptions): Promise<AppSession> {
   const copies = join(temp, "copies.jsonl");
   const notices = join(temp, "notices.jsonl");
   const missingClaude = "missing" in scenario.claude ? join(temp, "missing-claude") : undefined;
+  const missingCodex = scenario.codex === undefined ? join(temp, "missing-codex") : undefined;
   const gitConfig = recipeGitEnv(temp).GIT_CONFIG_GLOBAL;
   const gitStandIn = scenario.gitStandIn === true;
   const paths = {
@@ -649,6 +655,7 @@ export async function launchApp(options: LaunchOptions): Promise<AppSession> {
     copies,
     notices,
     missingClaude,
+    missingCodex,
     gitStandIn,
   };
   const shots = join(

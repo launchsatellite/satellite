@@ -23,7 +23,7 @@ const ref = (name: string): WorkspaceRef => ({
 const need = (name: string, page = 1): Needing => ({
   workspace: ref(name),
   owner: owner(page),
-  reason: "session",
+  reason: "claude",
 });
 const nameOf = (workspace: WorkspaceRef) =>
   workspace.workspace === "main" ? "main" : workspace.workspace.slice(-12).replace(/^0+/, "");

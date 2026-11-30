@@ -67,8 +67,9 @@ export function RemoveProjectDialog({
           <Row testId="remove-project-processes">{processesSentence(processes)}</Row>
         )}
         <Row>
-          Claude Code keeps each conversation, so{" "}
-          <span className="font-mono text-[12px]">claude --resume</span> in the folder picks it up
+          Claude Code and Codex keep each conversation, so{" "}
+          <span className="font-mono text-[12px]">claude --resume</span> or{" "}
+          <span className="font-mono text-[12px]">codex resume</span> in the folder picks it up
           again.
         </Row>
       </div>

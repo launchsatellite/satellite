@@ -6,6 +6,7 @@ import { join } from "node:path";
 import {
   authStatusArguments,
   checkClaude,
+  checkCodexAlone,
   checkTools,
   claudeAnswerMs,
   launchableClaude,
@@ -105,6 +106,9 @@ describe("checkTools", () => {
     });
     await checkTools();
     expect(run).toHaveBeenCalledTimes(8);
+    expect(run).not.toHaveBeenCalledWith("codex", expect.anything(), expect.anything());
+    await Promise.all(Array.from({ length: 50 }, () => checkCodexAlone()));
+    expect(run).toHaveBeenCalledTimes(9);
   });
 
   it("reads a sign-in check that runs out of time as unconfirmed", async () => {
