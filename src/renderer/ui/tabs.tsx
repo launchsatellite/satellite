@@ -130,7 +130,7 @@ export function Tab({
       ref={root}
       role="presentation"
       className={cn(
-        "group flex h-7 flex-none items-center rounded-[6px] text-[12px] font-medium whitespace-nowrap",
+        "group flex h-7 w-40 flex-none items-center rounded-[6px] text-[12px] font-medium whitespace-nowrap",
         selected ? "bg-sel text-fg" : "text-dim hover:bg-hover",
         className,
       )}
@@ -148,7 +148,7 @@ export function Tab({
           data-testid={testId}
           onKeyDown={press}
           className={cn(
-            "flex h-full min-w-0 items-center gap-[6px] rounded-[6px] pl-[9px] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
+            "flex h-full min-w-0 flex-1 items-center gap-[6px] rounded-[6px] pl-[9px] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
             close === undefined ? "pr-[9px]" : "pr-1",
           )}
         >

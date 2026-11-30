@@ -8,7 +8,7 @@ interface SessionReason {
   workspace: WorkspaceRef;
   tab: string;
   terminalId: string;
-  session: number;
+  session: string;
   onlySession: boolean;
   since: number;
 }
@@ -43,7 +43,7 @@ const needSentences: Record<PullRequestNeed, string> = {
 function sessionSentence([first, ...rest]: readonly SessionReason[]): string {
   if (rest.length > 0) return `${String(rest.length + 1)} sessions need you.`;
   if (first === undefined || first.onlySession) return "Claude Code needs you.";
-  return `Session ${String(first.session)} needs you.`;
+  return `${visibleText(first.session)} needs you.`;
 }
 
 function pullRequestSentence([first]: readonly PullRequestReason[]): string {
@@ -83,7 +83,7 @@ export function inboxReasons(
             workspace: tab.workspace,
             tab: tab.key,
             terminalId: tab.terminalId,
-            session: tab.number,
+            session: tab.name,
             onlySession: open.get(placeOf(tab.workspace)) === 1,
             since: tab.needsSince,
           },

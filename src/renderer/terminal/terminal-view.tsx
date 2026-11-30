@@ -12,6 +12,7 @@ import {
 import { textChunks } from "../../shared/text-chunks.ts";
 import { invoke, subscribe } from "../bridge/bridge-client.ts";
 import type { PromptTarget } from "../sessions/send-to-claude-code.ts";
+import { titleName } from "../sessions/session-names.ts";
 import { Button } from "../ui/button.tsx";
 import { codeType } from "../ui/code-type.ts";
 import { DropTarget, useFileDrop } from "../ui/file-drop.tsx";
@@ -35,6 +36,7 @@ interface TerminalViewProps {
   focused: boolean;
   onRestart: () => void;
   onStarted: () => void;
+  onTitle: (title: string | null) => void;
   onMissing: (sentence: string) => void;
   onAskLink: (address: string) => void;
   onPromptTarget: (id: string, target: PromptTarget) => () => void;
@@ -43,6 +45,7 @@ interface TerminalViewProps {
 
 const dropLimit = 20;
 const resizeSettleMs = 100;
+const titleSettleMs = 250;
 const dropPathChars = 4096;
 const tooManyFiles = "Drop up to 20 files at a time.";
 const unreadableFile = "Satellite couldn't read where that file came from.";
@@ -70,6 +73,7 @@ export function TerminalView({
   focused,
   onRestart,
   onStarted,
+  onTitle,
   onMissing,
   onAskLink,
   onPromptTarget,
@@ -83,7 +87,7 @@ export function TerminalView({
   const wake = useRef<() => void>(undefined);
   const prompt = useRef<PromptTarget>(undefined);
   const noticedNow = useRef(false);
-  const outward = useRef({ onAskLink, notify, onMissing, onStarted });
+  const outward = useRef({ onAskLink, notify, onMissing, onStarted, onTitle });
   const [notice, setNotice] = useState<string>();
   const noticed = notice !== undefined;
 
@@ -130,6 +134,18 @@ export function TerminalView({
     fitted();
     let sent = { cols: terminal.cols, rows: terminal.rows };
 
+    let title: string | null = null;
+    let titleTimer = 0;
+    const titles = terminal.onTitleChange((next) => {
+      const name = titleName(next);
+      if (name === undefined) return;
+      title = name;
+      if (titleTimer !== 0) return;
+      titleTimer = window.setTimeout(() => {
+        titleTimer = 0;
+        outward.current.onTitle(title);
+      }, titleSettleMs);
+    });
     const stopData = subscribe("terminal.data", ({ id, data }) => {
       if (id !== terminalId) return;
       terminal.write(data, () => {
@@ -265,6 +281,8 @@ export function TerminalView({
       sight.disconnect();
       scale.removeEventListener("change", rescaled);
       window.clearTimeout(settle);
+      window.clearTimeout(titleTimer);
+      titles.dispose();
       input.dispose();
       stopData();
       stopExit();
@@ -312,8 +330,8 @@ export function TerminalView({
   }, [terminalId, projectId, key, resume, noticed, onPromptTarget]);
 
   useEffect(() => {
-    outward.current = { onAskLink, notify, onMissing, onStarted };
-  }, [onAskLink, notify, onMissing, onStarted]);
+    outward.current = { onAskLink, notify, onMissing, onStarted, onTitle };
+  }, [onAskLink, notify, onMissing, onStarted, onTitle]);
 
   useLayoutEffect(() => {
     if (shown) return;

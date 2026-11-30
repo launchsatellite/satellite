@@ -82,7 +82,7 @@ export function focusedTile(
 }
 
 export function tileName(tile: RepoTile): string {
-  return `${visibleText(tile.label)}, Session ${String(tile.tab.number)}`;
+  return `${visibleText(tile.label)}, ${visibleText(tile.tab.name)}`;
 }
 
 export function measuredCell(): Size {
@@ -148,7 +148,9 @@ export function TileHeader({ tile, index }: { tile: RepoTile; index: number }) {
       <span dir="ltr" className="min-w-0 truncate font-semibold [unicode-bidi:isolate]">
         <VisibleName text={tile.label} />
       </span>
-      <span className="flex-none font-mono text-[11px] text-dim">Session {tile.tab.number}</span>
+      <span className="min-w-0 truncate text-[11px] text-dim">
+        <VisibleName text={tile.tab.name} />
+      </span>
       <span className="flex-1" />
       <StateWord status={tile.tab.status} />
       <TileKey index={index} />
@@ -192,8 +194,10 @@ export function TileStrip({
             <span className="flex-1" />
             <StateWord status={tile.tab.status} />
           </span>
-          <span className="flex w-full items-center gap-2 px-[10px] py-2 font-mono text-[11px] text-fg2">
-            <span className="flex-1">Session {tile.tab.number}</span>
+          <span className="flex w-full items-center gap-2 px-[10px] py-2 text-[11px] text-fg2">
+            <span className="min-w-0 flex-1 truncate">
+              <VisibleName text={tile.tab.name} />
+            </span>
             <TileKey index={tiles.indexOf(tile)} />
           </span>
         </button>

@@ -19,7 +19,6 @@ export function DiffTab({ path, onClose }: { path: string; onClose: () => void }
       tooltip={label}
       close={{ label: "Close the diff", testId: "diff-tab-close", onClose }}
       data-path={path}
-      className="max-w-[200px] min-w-0"
     >
       <span className="flex-none">
         <Icon name="diff" size={13} />

@@ -166,7 +166,11 @@ async function firstNeed(session: AppSession): Promise<void> {
 
 async function openFromAgents(session: AppSession): Promise<void> {
   await session.page.getByTestId("open-agents").click();
-  await textHolds(session, "agent-repo-alpha-1", "alpha\nrepo · Session 1\nClaude Code needs you");
+  await textHolds(
+    session,
+    "agent-repo-alpha-1",
+    "alpha\nrepo · Claude Code\nClaude Code needs you",
+  );
   await session.page.keyboard.press("Enter");
   await attributeIs(
     session,
@@ -205,7 +209,7 @@ async function doneUntilSeen(session: AppSession): Promise<void> {
   await stateIs(session, alphaPixel, "done", "after alpha finished while beta was shown");
   await textIs(session, "inbox-count", "0", "with alpha done");
   await session.page.getByTestId("open-agents").click();
-  await textHolds(session, "agent-repo-alpha-1", "alpha\nrepo · Session 1\nDone");
+  await textHolds(session, "agent-repo-alpha-1", "alpha\nrepo · Claude Code\nDone");
   await stateIs(session, alphaPixel, "done", "with Agents covering the centre");
   await session.page.keyboard.press("Enter");
   await attributeIs(session, "workspace-repo-alpha", "aria-current", "after opening alpha done");

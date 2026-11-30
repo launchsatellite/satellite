@@ -4,7 +4,7 @@ import { Dialog } from "../ui/dialog.tsx";
 import { closeSentence, type CloseFacts } from "./close-question.ts";
 
 interface CloseSessionDialogProps {
-  number: number;
+  name: string;
   place: string | undefined;
   facts: CloseFacts;
   onClose: () => void;
@@ -12,16 +12,16 @@ interface CloseSessionDialogProps {
 }
 
 export function CloseSessionDialog({
-  number,
+  name,
   place,
   facts,
   onClose,
   onConfirm,
 }: CloseSessionDialogProps) {
-  const name = `Session ${String(number)}`;
+  const shown = visibleText(name);
   return (
     <Dialog
-      title={`Close ${place === undefined ? name : `${name} in ${visibleText(place)}`}?`}
+      title={`Close ${place === undefined ? shown : `${shown} in ${visibleText(place)}`}?`}
       testId="close-session-dialog"
       returnFocusTo={["terminal", "new-session"]}
       onClose={onClose}

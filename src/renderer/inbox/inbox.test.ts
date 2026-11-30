@@ -27,6 +27,9 @@ function tab(
     key: `${workspace.workspace}-${String(number)}`,
     terminalId: `terminal-${workspace.workspace}-${String(number)}`,
     number,
+    opened: number,
+    title: null,
+    name: `Session ${String(number)}`,
     workspace,
     resume: false,
     status,
@@ -48,15 +51,15 @@ function rowsOf(tabs: readonly SessionTab[], listed: (ref: WorkspaceRef) => bool
   }));
 }
 
-function rowWith(sessions: readonly number[], onlySession = false): InboxRow {
+function rowWith(sessions: readonly string[], onlySession = false): InboxRow {
   return {
     workspace: alpha,
     since: 1,
     reasons: sessions.map((session, at) => ({
       kind: "session",
       workspace: alpha,
-      tab: `alpha-${String(session)}`,
-      terminalId: `terminal-alpha-${String(session)}`,
+      tab: `alpha-${session}`,
+      terminalId: `terminal-alpha-${session}`,
       session,
       onlySession,
       since: at + 1,
@@ -73,8 +76,8 @@ describe("inbox", () => {
         tab(alpha, 2, "needs-you", 1),
       ]),
     ).toEqual([
-      { workspace: "beta", since: 2, sessions: [1] },
-      { workspace: "alpha", since: 1, sessions: [2, 1] },
+      { workspace: "beta", since: 2, sessions: ["Session 1"] },
+      { workspace: "alpha", since: 1, sessions: ["Session 2", "Session 1"] },
     ]);
   });
 
@@ -108,13 +111,13 @@ describe("inbox", () => {
         [tab(alpha, 1, "needs-you", 1), tab(beta, 1, "needs-you", 2)],
         (ref) => ref.workspace === "alpha",
       ),
-    ).toEqual([{ workspace: "alpha", since: 1, sessions: [1] }]);
+    ).toEqual([{ workspace: "alpha", since: 1, sessions: ["Session 1"] }]);
   });
 
   it("says which session waits, or how many, short enough for the sidebar", () => {
-    expect(reasonSentence(rowWith([1], true))).toBe("Claude Code needs you.");
-    expect(reasonSentence(rowWith([2]))).toBe("Session 2 needs you.");
-    expect(reasonSentence(rowWith([1, 2, 4]))).toBe("3 sessions need you.");
+    expect(reasonSentence(rowWith(["Login"], true))).toBe("Claude Code needs you.");
+    expect(reasonSentence(rowWith(["Login\u{202e} bug"]))).toBe("Login[U+202E] bug needs you.");
+    expect(reasonSentence(rowWith(["Login", "Tests", "Docs"]))).toBe("3 sessions need you.");
   });
 
   it("names a session only when its workspace has another, and finds it by its key", () => {
@@ -161,7 +164,7 @@ describe("inbox", () => {
       workspace: alpha,
       tab: "alpha-2",
       terminalId: "terminal-alpha-2",
-      session: 2,
+      session: "Session 2",
       onlySession: false,
       since: 1,
     });

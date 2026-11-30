@@ -368,7 +368,7 @@ footer .wrap{display:flex;align-items:center;gap:16px}
 .k-ws.sel{background:var(--sel);box-shadow:inset 0 0 0 1px #6A4BFF}.k-ws.sel b{font-weight:600}
 .k-grp{display:flex;align-items:center;gap:8px;padding:10px 9px 4px;font:600 10px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
 .k-tabs{display:flex;gap:2px;align-items:center}
-.k-tab{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 9px;border-radius:6px;font:500 12px var(--sans);color:var(--dim)}
+.k-tab{display:inline-flex;box-sizing:border-box;width:160px;align-items:center;gap:6px;height:28px;padding:0 9px;border-radius:6px;font:500 12px var(--sans);color:var(--dim)}
 .k-tab .icon{width:13px;height:13px}.k-tab.on{background:var(--sel);color:var(--fg)}
 .k-seg{display:inline-flex;padding:2px;border-radius:7px;background:var(--hover);gap:2px}
 .k-seg span{height:24px;padding:0 10px;border-radius:5px;display:inline-flex;align-items:center;font:500 12px var(--sans);color:var(--dim)}
@@ -491,6 +491,7 @@ footer .wrap{display:flex;align-items:center;gap:16px}
 .s-chip.volt{border-color:color-mix(in srgb,var(--ok) 45%,transparent);color:var(--fg)}.s-chip.uv{border-color:color-mix(in srgb,#6A4BFF 45%,transparent)}.s-chip.lil{border-color:color-mix(in srgb,var(--lil,#C7B9FF) 45%,transparent);color:var(--fg)}.s-chip.sig{border-color:color-mix(in srgb,#FF5A1F 45%,transparent);color:var(--sigfg)}
 .s-tabs{display:flex;align-items:center;gap:2px;height:36px;padding:0 8px;border-bottom:1px solid var(--line);flex:none}
 .s-tabs>span{display:inline-flex;align-items:center;gap:8px;height:28px;padding:0 8px;border-radius:6px;font-weight:500;color:var(--fg2)}
+.s-tabs>span:not(:last-child){box-sizing:border-box;width:160px}.s-tabs .x{margin-left:auto}
 .s-tabs>span.on{background:var(--sel);color:var(--fg);font-weight:600}.s-tabs .x{width:12px;height:12px}
 .s-tui{flex:1;min-height:0;overflow:hidden;padding:14px 16px;font:12px/1.62 var(--code);color:var(--fg2);white-space:pre-wrap}
 .s-tui b{color:var(--fg);font-weight:500}.s-tui .d{color:var(--dim)}.s-tui .a{color:var(--addfg)}.s-tui .r{color:var(--delfg)}
@@ -950,7 +951,7 @@ footer .wrap{display:flex;align-items:center;gap:16px}
         <div class="s-ws"><i class="k-pix s-px sig"></i>pr-tab<span class="k-ro">↑3</span></div>
         <div class="s-ws"><i class="k-pix s-px uv"></i>pty-resize<span class="k-ro"><i class="k-pix s-px uv"></i>#17</span></div>
       </div></div></div>
-      <div class="kx-r"><span class="kx-n">Tabs</span><div class="kx-s" style="gap:14px"><div class="k-tabs"><span class="k-tab on"><i class="k-pix uv"></i>Session 1</span><span class="k-tab"><svg class="icon"><use href="#i-diff"/></svg>session.ts</span></div><div class="k-seg"><span class="on">Side by side</span><span>Inline</span></div></div></div>
+      <div class="kx-r"><span class="kx-n">Tabs</span><div class="kx-s" style="gap:14px"><div class="k-tabs"><span class="k-tab on"><i class="k-pix uv"></i>Login button bug</span><span class="k-tab"><svg class="icon"><use href="#i-diff"/></svg>session.ts</span></div><div class="k-seg"><span class="on">Side by side</span><span>Inline</span></div></div></div>
       <div class="kx-r"><span class="kx-n">Menu</span><div class="kx-s"><div class="k-menu">
         <a><svg class="icon"><use href="#i-branch"/></svg>Copy branch name</a>
         <p>from origin/main</p>
@@ -1204,9 +1205,9 @@ const TUI=`<div class="s-tui"><span class="d">satellite/worktree-safety</span>
 const SHELL=main=>`<div class="s-app">${SIDE()}<main class="s-main">${main}</main>${RAIL()}</div>`;
 const SCR={
  work:()=>SHELL(`<div class="s-hd"><span>satellite / <b>worktree-safety</b></span>${CNT(22,4,'wide')}<span class="s-chip volt">${SX('volt')}<span class="k-ro">#18<span class="wide"> open · all 12 passed</span></span></span><span class="k-btn pri">Merge on GitHub</span>${I('more')}</div>
-  <div class="s-tabs"><span class="on">${SX('lil')}Session 1${XI}</span><span>${I('diff')}delete.ts</span><span>${I('plus')}</span></div>${TUI}`),
+  <div class="s-tabs"><span class="on">${SX('lil')}Login button bug${XI}</span><span>${I('diff')}delete.ts</span><span>${I('plus')}</span></div>${TUI}`),
  agents:()=>{
-  const row=(px,name,place,state,pr,age)=>`<div class="s-ar">${PX(px)}<span><b>${name}</b><small>${place} · Session 1</small></span><span>${state}</span><span><span class="s-chip ${pr?px:''}">${pr?`<span class="k-ro">${pr}</span>`:'no PR'}</span></span><span class="k-ro">${age}</span></div>`;
+  const row=(px,name,place,state,pr,age)=>`<div class="s-ar">${PX(px)}<span><b>${name}</b><small>${place} · Claude Code</small></span><span>${state}</span><span><span class="s-chip ${pr?px:''}">${pr?`<span class="k-ro">${pr}</span>`:'no PR'}</span></span><span class="k-ro">${age}</span></div>`;
   const group=(px,title,...rows)=>`<div class="s-gh">${PX(px,'s-px')}${title}<span class="k-ro">${rows.length}</span></div>${rows.join('')}`;
   return SHELL(`<div class="s-hd s-back"><b>Back</b><span class="k-kbd">Esc</span></div>
   <div class="s-page"><h5>agents</h5><p>5 sessions in 2 repos. 2 need you.</p>

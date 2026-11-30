@@ -91,7 +91,7 @@ export function AgentsPage({ agents, onOpen, onBack, frame, edges }: AgentsPageP
                           {visibleLabel(agent.label)}
                         </span>
                         <span className="truncate text-[12px] text-dim">
-                          {visibleText(`${place} · Session ${String(agent.session)}`)}
+                          {visibleText(`${place} · ${agent.session}`)}
                         </span>
                       </span>
                       <span className="truncate text-fg2">{agent.state}</span>
