@@ -5,7 +5,7 @@ import { terminalText } from "../terminal-screen.ts";
 import { promptTimeoutMs, visible, waitUntil } from "./conditions.ts";
 
 const windows = process.platform === "win32";
-const setMark = windows ? '$mark="kept"' : "mark=kept";
+const setMark = windows ? '$mark="kept"' : "export mark=kept";
 const printFolder = 'echo "at:$PWD"';
 const printMark = 'echo "mark:$mark"';
 const runLong = windows ? "ping -n 120 127.0.0.1" : "sleep 120";
