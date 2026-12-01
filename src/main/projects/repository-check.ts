@@ -174,13 +174,13 @@ export async function checkRepository(folder: string, home: string): Promise<Rep
         "That folder is inside a repository's .git folder. Add the repository's own folder instead.",
       );
     case "untrusted":
-      return refuse(`git doesn't trust ${name} because another user owns it.`);
+      return refuse(`Git doesn't trust ${name} because another user owns it.`);
     case "outdated":
       return refuse(
         "Satellite needs git 2.31 or newer to read the folder. Update git, then try again.",
       );
     case "unknown":
-      return refuse(`git couldn't read ${name}. Nothing was added.`);
+      return refuse(`Git couldn't read ${name}. Nothing was added.`);
     case "work-tree":
       break;
   }

@@ -309,7 +309,7 @@ describe("checkRepository", () => {
       await makeRepository(folder);
       expect(await checkRepository(folder, home)).toEqual({
         ok: false,
-        refusal: "git couldn't read two\nlines. Nothing was added.",
+        refusal: "Git couldn't read two\nlines. Nothing was added.",
       });
     },
   );

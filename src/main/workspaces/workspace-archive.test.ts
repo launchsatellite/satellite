@@ -310,7 +310,7 @@ describe("inspectWorkspace", { timeout: realGitMs }, () => {
 
 describe("inspectWorkspace on a workspace git no longer counts", { timeout: realGitMs }, () => {
   const notCounted =
-    "git no longer counts lost as a worktree, so Satellite won't archive it. Its folder stays in worktrees/repo/lost in the Satellite home, and once you move it out of there Satellite forgets the workspace.";
+    "Git no longer counts lost as a worktree, so Satellite won't archive it. Its folder stays in worktrees/repo/lost in the Satellite home, and once you move it out of there Satellite forgets the workspace.";
 
   it("names the folder when the worktree's .git file is gone", async () => {
     const project = await repository("repo", true);
@@ -754,15 +754,15 @@ describe("archiveWorkspace", { timeout: realGitMs }, () => {
     try {
       answers.push({ exitCode: 128, stdout: "", stderr: "fatal: no\n" });
       await expect(archive()).rejects.toThrow(
-        "git couldn't remove the worktree, so fragile stays as it was.",
+        "Git couldn't remove the worktree, so fragile stays as it was.",
       );
       answers.push(unclean, { exitCode: 255, stdout: "", stderr: "error: failed\n" });
       await expect(archive()).rejects.toThrow(
-        "git couldn't finish removing the worktree, so some of fragile's files or links may be gone. The branch stays.",
+        "Git couldn't finish removing the worktree, so some of fragile's files or links may be gone. The branch stays.",
       );
       answers.push(undefined);
       await expect(archive()).rejects.toThrow(
-        "git didn't finish removing fragile within 2 minutes, so some of its files may be gone already. The branch stays.",
+        "Git didn't finish removing fragile within 2 minutes, so some of its files may be gone already. The branch stays.",
       );
       answers.push({ exitCode: 0, stdout: "", stderr: "" });
       const realList = vi.mocked(listWorktrees).getMockImplementation();

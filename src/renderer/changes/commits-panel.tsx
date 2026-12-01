@@ -15,7 +15,7 @@ export function CommitsSummary({ kept }: { kept: KeptCommits | undefined }) {
   if (commits.recent || base === null) return <>Most recent</>;
   return (
     <span dir="ltr" className="truncate [unicode-bidi:isolate]">
-      since <VisibleName text={base} />
+      Since <VisibleName text={base} />
     </span>
   );
 }

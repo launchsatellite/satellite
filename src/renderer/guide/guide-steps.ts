@@ -18,34 +18,34 @@ export const guideSteps: Record<GuideStep, GuideStepDetail> = {
   1: {
     anchor: "workspace",
     side: "right",
-    title: "make a workspace",
+    title: "Make a workspace",
     text: "A workspace is a git worktree and a branch made in one step with your agent started in it, so agents work side by side and never in each other's files.",
   },
   2: {
     anchor: "session",
     side: "left",
-    title: "start your agent",
+    title: "Start your agent",
     text: "This is your own agent in a real terminal, with your settings and skills, and its prompt is the only place you type.",
   },
   3: {
     anchor: "views",
     side: "left",
-    title: "read what it did",
+    title: "Read what it did",
     text: "The panels here show the work in this workspace, read only, because your agent does the writing.",
   },
   4: {
     anchor: "inbox",
     side: "right",
-    title: "orange means you",
+    title: "Orange means you",
     text: "A square pixel shows the state of each session, and signal orange means one cannot go on without you, so it waits under Needs you.",
     band: { height: 28, below: 2 },
   },
 };
 export const guideLegend: readonly { state: PixelState; word: string }[] = [
-  { state: "idle", word: "idle" },
-  { state: "working", word: "working" },
-  { state: "needs-you", word: "needs you" },
-  { state: "done", word: "done" },
+  { state: "idle", word: "Idle" },
+  { state: "working", word: "Working" },
+  { state: "needs-you", word: "Needs you" },
+  { state: "done", word: "Done" },
 ];
 export const guideWaitsForToolsSentence =
   "The guide shows once you close the check of git, gh and Claude Code.";

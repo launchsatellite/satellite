@@ -228,11 +228,11 @@ export function SettingsPage({
           <div className="mx-auto flex w-full max-w-[640px] flex-col gap-8 px-8 pb-12">
             <div className="flex flex-col gap-1">
               <h2 className="font-display text-[22px] leading-7 font-bold tracking-[-0.02em]">
-                settings
+                Settings
               </h2>
               <p className="text-[13px] text-fg2">Every choice applies at once.</p>
             </div>
-            <Section title="appearance" testId="settings-appearance">
+            <Section title="Appearance" testId="settings-appearance">
               <Setting
                 name="Theme"
                 detail="The terminal, the code and the window follow it at once."
@@ -257,7 +257,7 @@ export function SettingsPage({
                 </div>
               )}
             </Section>
-            <Section title="notifications" testId="settings-notifications">
+            <Section title="Notifications" testId="settings-notifications">
               <Setting
                 name="System notifications"
                 detail="Only when a workspace needs you and the window is out of sight. Needs you fills either way, and your system's settings for Satellite still decide whether they show."
@@ -272,16 +272,16 @@ export function SettingsPage({
                 />
               </Setting>
             </Section>
-            <Section title="agents" testId="settings-agents">
+            <Section title="Agents" testId="settings-agents">
               <CustomAgents agents={agents} onAgents={onAgents} />
             </Section>
-            <Section title="tools" testId="settings-tools">
+            <Section title="Tools" testId="settings-tools">
               <p className={note}>
                 Satellite runs your own git, gh and Claude Code, and Codex if you start it.
               </p>
               <ToolChecks testPrefix="settings-check" />
             </Section>
-            <Section title="guide" testId="settings-guide">
+            <Section title="Guide" testId="settings-guide">
               <Setting
                 name="The guide"
                 detail={
@@ -301,10 +301,10 @@ export function SettingsPage({
                 </Button>
               </Setting>
             </Section>
-            <Section title="keyboard shortcuts" testId="settings-shortcuts">
+            <Section title="Keyboard shortcuts" testId="settings-shortcuts">
               <ShortcutList />
             </Section>
-            <Section title="about" testId="settings-about">
+            <Section title="About" testId="settings-about">
               <div className="flex flex-col gap-1">
                 <p data-testid="settings-version" className="text-[13px] text-fg">
                   {`Satellite ${satelliteVersion}`}

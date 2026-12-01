@@ -69,7 +69,7 @@ function Files({ view }: { view: Inspected }) {
             <VisibleName text={file.path} />
           </li>
         ))}
-        {view.moreFiles > 0 && <li>and {String(view.moreFiles)} more</li>}
+        {view.moreFiles > 0 && <li>And {String(view.moreFiles)} more</li>}
       </ul>
     </div>
   );

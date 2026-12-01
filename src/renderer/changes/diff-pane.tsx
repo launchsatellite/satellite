@@ -121,7 +121,7 @@ export function DiffPane({
               </span>
             )}
             <span className="hidden items-center gap-[6px] @min-[600px]:flex">
-              <KeyHint keys="j k" /> files <KeyHint keys="n p" /> changes
+              <KeyHint keys="j k" /> Files <KeyHint keys="n p" /> Changes
             </span>
           </span>
           <span className="sr-only">{reviewKeysSentence}</span>

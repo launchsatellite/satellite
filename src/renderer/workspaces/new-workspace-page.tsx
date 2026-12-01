@@ -531,7 +531,7 @@ export function NewWorkspacePage({
       )}
       {phase.kind === "form" && (
         <p data-testid="workspace-hooks-note" className="text-center text-[12px] text-dim">
-          git runs the repository&apos;s own checkout hooks and filters, as it does in your
+          Git runs the repository&apos;s own checkout hooks and filters, as it does in your
           terminal.
         </p>
       )}
@@ -575,7 +575,7 @@ export function NewWorkspacePage({
         }
       }
       here="New workspace"
-      title={`what should ${agentName.toLowerCase()} do`}
+      title={`What should ${agentName} do`}
       lead={`A fresh worktree and branch in ${projectName}, with its own ${agentName} session.`}
       testId="new-workspace-page"
       onBack={phase.kind === "running" ? undefined : onBack}

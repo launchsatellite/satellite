@@ -107,7 +107,7 @@ function Readout({
   const kind = rowReadout(pullRequest, pixel, processes, ahead !== undefined);
   const shown =
     kind === "merged" ? (
-      <span data-testid={testId === undefined ? undefined : `${testId}-pull-request`}>merged</span>
+      <span data-testid={testId === undefined ? undefined : `${testId}-pull-request`}>Merged</span>
     ) : kind === "ready" && pullRequest !== null ? (
       <span
         data-testid={testId === undefined ? undefined : `${testId}-pull-request`}

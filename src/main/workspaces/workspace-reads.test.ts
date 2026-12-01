@@ -112,7 +112,7 @@ describe("droppedSentences", () => {
     const [sentence = ""] = droppedSentences(drops);
     expect(sentence.length).toBeLessThanOrEqual(300);
     expect(sentence).toMatch(
-      /^8 workspaces left a-project-with-a-long-name-for-its-folder because they were removed outside Satellite, workspace-number-0-with-a-long-name, .* and \d more\. git still counts some of their branches as checked out until you run git worktree prune\.$/,
+      /^8 workspaces left a-project-with-a-long-name-for-its-folder because they were removed outside Satellite, workspace-number-0-with-a-long-name, .* and \d more\. Git still counts some of their branches as checked out until you run git worktree prune\.$/,
     );
   });
 

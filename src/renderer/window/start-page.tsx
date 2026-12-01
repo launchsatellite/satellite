@@ -19,7 +19,7 @@ const actions: readonly { command: CommandId; icon: IconName; text: string; test
 function FirstRepo() {
   return (
     <Centred
-      title="welcome to satellite"
+      title="Welcome to Satellite"
       lead="Add a repo, then start an agent in it."
       below={
         <div className="mx-auto flex w-full max-w-[500px] flex-col gap-3">
@@ -31,7 +31,7 @@ function FirstRepo() {
         <CommandButton command="project.add" icon="folder" testId="add-first-project">
           Add a repo
         </CommandButton>
-        <p className="text-[12px] text-dim">or drop its folder here</p>
+        <p className="text-[12px] text-dim">Or drop its folder here</p>
       </div>
     </Centred>
   );
@@ -40,7 +40,7 @@ function FirstRepo() {
 function WhereNext({ canCreate }: { canCreate: boolean }) {
   return (
     <Centred
-      title="where to next"
+      title="Where to next"
       lead="Start something new, or pick up where you left off."
       below={null}
     >

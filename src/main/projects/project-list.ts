@@ -81,7 +81,7 @@ const workspaceSaveFailure = "Satellite couldn't save the workspace list. Nothin
 const notInSatellite = "That repo is not in Satellite.";
 const newerFile =
   "Your repos were saved by a newer Satellite, so this one won't change them. Open that newer version to add or remove a repo.";
-const homeFolderWords = "your home folder";
+const homeFolderWords = "Home folder";
 
 let realHome: { home: string; forms: readonly string[] } | undefined;
 const deviceDrop =

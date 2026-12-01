@@ -412,7 +412,7 @@ describe("creationSteps", { timeout: 30_000 }, () => {
     expect(result).toEqual({
       ok: false,
       step: "worktree",
-      sentence: "git couldn't check out the worktree, or one of the repository's hooks failed.",
+      sentence: "Git couldn't check out the worktree, or one of the repository's hooks failed.",
       undone: true,
       left: null,
     });
@@ -661,7 +661,7 @@ describe("creationSteps", { timeout: 30_000 }, () => {
       ok: false,
       step: "worktree",
       sentence:
-        "git still lists a worktree at the folder for stale. Run git worktree prune, then try again.",
+        "Git still lists a worktree at the folder for stale. Run git worktree prune, then try again.",
       undone: true,
       left: null,
     });

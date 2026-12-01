@@ -69,7 +69,7 @@ export function WorkspaceMenu({
               <div id={facts} className="py-1 pr-2 pl-8 text-[12px] text-dim">
                 {base !== null && (
                   <p data-testid="workspace-base" className="truncate leading-5">
-                    from{" "}
+                    From{" "}
                     <span dir="ltr" className="font-mono [unicode-bidi:isolate]">
                       <VisibleName text={base} />
                     </span>
