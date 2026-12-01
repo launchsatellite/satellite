@@ -39,7 +39,6 @@ function tab(
     status,
     failure: null,
     ending: null,
-    ready: true,
     hooksOff: false,
     needsSince,
     since: 0,

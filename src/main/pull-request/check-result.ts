@@ -32,7 +32,7 @@ const rawCheck = z.object({
   url: looseText,
   startedAt: looseText,
 });
-const jobPath = /^\/actions\/runs\/([0-9]{1,20})\/job\/([0-9]{1,20})$/;
+const jobPath = /^\/actions\/runs\/[0-9]{1,20}\/job\/([0-9]{1,20})$/;
 const queuedAfterEverything = "\uffff";
 const failedConclusions = new Set(["FAILURE", "TIMED_OUT", "STARTUP_FAILURE", "ACTION_REQUIRED"]);
 const rank: Record<CheckResult, number> = {
@@ -70,18 +70,16 @@ function name(text: string | null | undefined): string {
   return cutText(text ?? "", pullRequestLimits.nameChars).text;
 }
 
-function jobOf(address: URL | null, place: PullRequestPlace): { run: string; job: string } | null {
+function jobOf(address: URL | null, place: PullRequestPlace): string | null {
   if (address?.host !== place.host) return null;
   const prefix = `/${place.owner}/${place.repo}`;
   if (!address.pathname.startsWith(prefix)) return null;
-  const [, run, job] = jobPath.exec(address.pathname.slice(prefix.length)) ?? [];
-  return run === undefined || job === undefined ? null : { run, job };
+  return jobPath.exec(address.pathname.slice(prefix.length))?.[1] ?? null;
 }
 
 function keep(raw: z.output<typeof rawCheck>, place: PullRequestPlace): Kept {
   const isStatus = raw.context !== undefined && raw.context !== null && raw.context !== "";
   const address = checkedAddress(raw.url);
-  const ids = jobOf(address, place);
   const label = name(
     raw.name !== undefined && raw.name !== null && raw.name !== "" ? raw.name : raw.context,
   );
@@ -96,8 +94,7 @@ function keep(raw: z.output<typeof rawCheck>, place: PullRequestPlace): Kept {
       workflow,
       result,
       url: address === null ? null : address.href,
-      run: ids?.run ?? null,
-      job: ids?.job ?? null,
+      job: jobOf(address, place),
     },
   };
 }

@@ -272,7 +272,6 @@ const pullRequestAddress = z
   .regex(/^https:\/\//);
 const shortName = z.string().max(pullRequestLimits.nameChars);
 const digits = z.string().regex(/^[0-9]{1,20}$/);
-export const reviewId = /^PRR_[A-Za-z0-9_-]{1,96}$/;
 const checkResult = z.enum(["failed", "pending", "passed", "skipped", "cancelled", "unknown"]);
 const pullRequestNeed = z.enum(["checks", "review", "conflicts"]);
 const pullRequestTrouble = z.enum([
@@ -290,14 +289,12 @@ const pullRequestCheck = z.strictObject({
   workflow: shortName.nullable(),
   result: checkResult,
   url: pullRequestAddress.nullable(),
-  run: digits.nullable(),
   job: digits.nullable(),
 });
 const pullRequestReviewer = z.strictObject({
   login: shortName.nullable(),
   state: z.enum(["approved", "changes-requested"]),
   onHead: z.boolean(),
-  id: z.string().regex(reviewId).nullable(),
 });
 const pullRequestDetail = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("read"), openThreads: count, moreThreads: count }),
@@ -336,7 +333,6 @@ export const pullRequestAnswer = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("absent"),
     reason: z.enum(["none", "not-pushed", "target"]),
-    offer: z.boolean(),
   }),
   z.strictObject({ kind: z.literal("unavailable"), reason: pullRequestTrouble }),
 ]);
@@ -829,7 +825,6 @@ export const bridgeEvents = {
     id: terminalId,
     status: sessionStatus,
     failure: turnFailure.nullable(),
-    ready: z.boolean(),
     hooksOff: z.boolean(),
   }),
   "notices.open": z.strictObject({ workspace: workspaceRef }),

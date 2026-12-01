@@ -121,7 +121,6 @@ interface Session {
   state: SessionState;
   shown: SessionStatus;
   shownFailure: TurnFailure | null;
-  shownReady: boolean;
   shownHooksOff: boolean;
   statusTimer?: NodeJS.Timeout;
   quietTimer?: NodeJS.Timeout;
@@ -255,20 +254,17 @@ export function createTerminalSessions({
     if (
       session.shown === session.state.status &&
       session.shownFailure === failure &&
-      session.shownReady === session.hooked &&
       session.shownHooksOff === session.hooksOff
     ) {
       return;
     }
     session.shown = session.state.status;
     session.shownFailure = failure;
-    session.shownReady = session.hooked;
     session.shownHooksOff = session.hooksOff;
     session.owner.emit("sessions.status", {
       id: session.id,
       status: session.shown,
       failure,
-      ready: session.shownReady,
       hooksOff: session.shownHooksOff,
     });
     session.statusTimer = setTimeout(() => {
@@ -804,7 +800,6 @@ export function createTerminalSessions({
       state: { status: "idle", askers: [] },
       shown: "idle",
       shownFailure: null,
-      shownReady: false,
       shownHooksOff: false,
       hooked: false,
       hooksOff: false,

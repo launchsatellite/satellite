@@ -122,7 +122,6 @@
         "reviewDecision": "APPROVED",
         "reviews": [
           {
-            "id": "PRR_kwDOverify4001",
             "state": "APPROVED",
             "commit": "@head",
             "login": "grace-example",

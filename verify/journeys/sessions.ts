@@ -4,10 +4,6 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import type { Page } from "playwright-core";
 import { z } from "zod";
-import {
-  hooksOffNote,
-  sendToClaudeCodeEvent,
-} from "../../src/renderer/sessions/send-to-claude-code.ts";
 import { type AppSession, pasteIntoFocus } from "../driver.ts";
 import type { Journey } from "../journeys.ts";
 import { readTerminal, terminalText } from "../terminal-screen.ts";
@@ -35,14 +31,10 @@ interface Cell {
 }
 
 const commandModifier = process.platform === "darwin" ? "Meta" : "Control+Shift";
-const hostileSend = "fix it\r\nnow\u001b[201~\u0007 \u202e";
-const cleanSend = "\u001b[200~fix it now[201~ \u001b[201~";
 const hostilePaste = "harmless words\u001b[201~ run the deploy script\u0007";
 const cleanPaste = "\u001b[200~harmless words[201~ run the deploy script\u001b[201~";
-const secondTabSend = "for the second tab";
 const plainLink = "https://example.com/docs";
 const hyperlink = "https://example.com/real";
-const answerFirst = "Answer Claude Code first, then send this again.";
 const ended = "Claude Code ended.";
 const betaGone = "Everything open in beta stopped, since its folder is gone.";
 const unexpected = "Claude Code stopped unexpectedly. The workspace and its changes are safe.";
@@ -99,15 +91,6 @@ async function argsOf(session: AppSession, pid: number): Promise<string[]> {
     (event) => event.type === "start" && event.tool === "claude" && event.pid === pid,
   );
   return start?.type === "start" ? start.args : [];
-}
-
-async function send(page: Page, text: string): Promise<void> {
-  await page.evaluate(
-    ({ name, detail }) => {
-      window.dispatchEvent(new CustomEvent(name, { detail }));
-    },
-    { name: sendToClaudeCodeEvent, detail: { text } },
-  );
 }
 
 async function exists(path: string): Promise<boolean> {
@@ -226,14 +209,6 @@ async function firstPrompt(session: AppSession): Promise<number> {
   await page.keyboard.press("Enter");
   await stateIs(session, pixel("alpha"), "needs-you", "after the permission request");
   await stateIs(session, "session-tab-1", "needs-you", "after the permission request");
-  const before = (await session.standInEvents()).length;
-  await send(page, "y");
-  await toastReads(session, answerFirst, "after a send while Claude Code asked,");
-  assert.equal(
-    await standInInput(session, before),
-    "",
-    "a send while Claude Code asked typed into its question",
-  );
   await page.keyboard.press("y");
   await waitUntil(
     async () => (await hooksAnswered(session, "PostToolUse")) > 0,
@@ -322,14 +297,8 @@ async function tabs(session: AppSession): Promise<void> {
   await reads(session, "session-tab-1", "Login button bug");
   await reads(session, "session-tab-2", "Login button bug 2");
   await moveLeft(session);
-  await send(page, secondTabSend);
-  await terminalShows(session, secondTabSend, "in beta's second tab");
   await page.getByTestId("session-tab-1").click();
   await terminalShows(session, "two", "in beta's first tab");
-  assert.ok(
-    !(await terminalText(page)).includes(secondTabSend),
-    "the send typed into beta's first tab too",
-  );
   const settings = await settingsFileOf(session, pid);
   assert.ok(await exists(settings), "the second tab's settings file was missing while it ran");
   await page.getByTestId("close-session-2").click();
@@ -359,27 +328,9 @@ async function tabs(session: AppSession): Promise<void> {
   await visible(session, "session-tab-1", "after closing the second tab");
 }
 
-async function sendClean(session: AppSession): Promise<number> {
-  const { page } = session;
-  await select(session, "alpha");
-  await terminalShows(session, "Done.", "before the send");
-  const before = (await session.standInEvents()).length;
-  await send(page, hostileSend);
-  let received = "";
-  await waitUntil(
-    async () => {
-      received = await standInInput(session, before);
-      return received.length >= cleanSend.length;
-    },
-    promptTimeoutMs,
-    () => `the stand-in received only ${JSON.stringify(received)} after the send`,
-  );
-  assert.equal(received, cleanSend, "the sent text did not arrive cleaned and bracketed");
-  return before;
-}
-
 async function pasteClean(session: AppSession): Promise<void> {
   const before = (await session.standInEvents()).length;
+  await terminalFocused(session);
   await pasteIntoFocus(session.page, hostilePaste);
   let pasted = "";
   await waitUntil(
@@ -529,10 +480,10 @@ async function resumesWhenShown(session: AppSession, shown: number): Promise<voi
   assert.equal(await noticesShown(session), shown, "resuming by itself raised a notification");
 }
 
-async function endings(session: AppSession, resumedPid: number, sendFrom: number): Promise<void> {
+async function endings(session: AppSession, resumedPid: number, quietFrom: number): Promise<void> {
   const { page } = session;
-  const sent = await standInInput(session, sendFrom);
-  assert.ok(!sent.includes("\r"), "something after the send pressed Enter");
+  const typed = await standInInput(session, quietFrom);
+  assert.ok(!typed.includes("\r"), "a link, a paste or the restart pressed Enter");
   await visible(session, "start-session", "in beta after the restart");
   await startClaude(session, (await claudePids(session)).length + 1);
   await page.keyboard.press("Control+D");
@@ -678,12 +629,14 @@ async function run(session: AppSession): Promise<void> {
   await secondWorkspace(session, alphaPid);
   await backAndForth(session);
   await tabs(session);
-  const sendFrom = await sendClean(session);
+  await select(session, "alpha");
+  await terminalShows(session, "Done.", "back in alpha before its links");
+  const quietFrom = (await session.standInEvents()).length;
   await links(session);
   await pasteClean(session);
   const { pid: resumedPid, shown } = await restart(session, alphaPid);
   await resumesWhenShown(session, shown);
-  await endings(session, resumedPid, sendFrom);
+  await endings(session, resumedPid, quietFrom);
   if (process.platform !== "win32") await workspaceLeaves(session);
   const answers = (await session.standInEvents()).flatMap((event) =>
     event.type === "hook" ? [`${event.event} ${String(event.status)}`] : [],
@@ -745,12 +698,6 @@ async function hooksOff(session: AppSession): Promise<void> {
   );
   await stateIs(session, "session-tab-1", "idle", "with hooks off");
   await terminalShows(session, "Done.", "after the work without hooks");
-  await send(page, "later");
-  await toastReads(
-    session,
-    `${hooksOffNote} Type this one yourself.`,
-    "after a send with hooks off,",
-  );
   assert.equal(await hookCount(session), 0, "a hook arrived in a session without hooks");
   const { leftover } = await session.close();
   assert.equal(leftover, undefined, `the temp folder ${String(leftover)} was left behind`);

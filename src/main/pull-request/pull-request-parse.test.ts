@@ -32,7 +32,6 @@ function view(changes: Record<string, unknown> = {}): Record<string, unknown> {
     reviewDecision: "REVIEW_REQUIRED",
     reviews: [
       {
-        id: "PRR_kwDOgrace",
         state: "APPROVED",
         commit: head,
         login: "grace-example",
@@ -66,7 +65,7 @@ describe("parseView", () => {
       mergeable: "mergeable",
       mergeState: "clean",
       review: "review-required",
-      reviewers: [{ login: "grace-example", state: "approved", onHead: true, id: "PRR_kwDOgrace" }],
+      reviewers: [{ login: "grace-example", state: "approved", onHead: true }],
       counts: { failed: 0, pending: 1, passed: 1, total: 2 },
       needs: [],
       headOid: head,
@@ -76,10 +75,9 @@ describe("parseView", () => {
           workflow: null,
           result: "pending",
           url: "https://ci.example.com/lint",
-          run: null,
           job: null,
         },
-        { name: "build", workflow: "ci", result: "passed", url: job, run: "1001", job: "2001" },
+        { name: "build", workflow: "ci", result: "passed", url: job, job: "2001" },
       ],
     });
     expect(
@@ -206,7 +204,6 @@ describe("parseView", () => {
         mergeable: "CONFLICTING",
         reviews: [
           {
-            id: "PRR_kwDOada",
             state: "CHANGES_REQUESTED",
             commit: head,
             login: "ada-example",

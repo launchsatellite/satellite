@@ -122,7 +122,6 @@
         "reviewDecision": "CHANGES_REQUESTED",
         "reviews": [
           {
-            "id": "PRR_kwDOverify4001",
             "state": "CHANGES_REQUESTED",
             "commit": "@head",
             "login": "grace-example",
@@ -200,7 +199,6 @@
         "reviewDecision": "APPROVED",
         "reviews": [
           {
-            "id": "PRR_kwDOverify4002",
             "state": "CHANGES_REQUESTED",
             "commit": "@head",
             "login": "grace-example",
@@ -208,7 +206,6 @@
             "at": "2025-01-02T09:00:00Z"
           },
           {
-            "id": "PRR_kwDOverify4003",
             "state": "APPROVED",
             "commit": "@head",
             "login": "grace-example",

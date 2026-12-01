@@ -7,7 +7,6 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import type { Page } from "playwright-core";
 import { z } from "zod";
-import { sendToClaudeCodeEvent } from "../../src/renderer/sessions/send-to-claude-code.ts";
 import { bridgeRequestChars, oversizeRefusal } from "../../src/shared/satellite-api.ts";
 import type { AppSession } from "../driver.ts";
 import type { Journey } from "../journeys.ts";
@@ -19,9 +18,7 @@ import {
   processGone,
   promptTimeoutMs,
   settingsFileOf,
-  standInInput,
   startClaude,
-  toastReads,
   waitUntil,
 } from "./conditions.ts";
 
@@ -39,8 +36,6 @@ const violationTimeoutMs = 10_000;
 const policyDirectives = ["script-src-elem", "connect-src", "img-src", "frame-src"];
 const madeUpFingerprint = "0".repeat(64);
 const listedName = "listed by changes.txt";
-const notReady =
-  "Satellite sends here only after Claude Code reports your first request. Type this one yourself.";
 const hookSettings = z.object({
   hooks: z.record(
     z.string(),
@@ -968,22 +963,6 @@ async function forgedHooks(session: AppSession, pid: number): Promise<void> {
   );
 }
 
-async function sendsBeforeStart(session: AppSession): Promise<void> {
-  const before = (await session.standInEvents()).length;
-  await session.page.evaluate(
-    ({ name, detail }) => {
-      window.dispatchEvent(new CustomEvent(name, { detail }));
-    },
-    { name: sendToClaudeCodeEvent, detail: { text: "typed into a question" } },
-  );
-  await toastReads(session, notReady, "after a send before Claude Code started,");
-  assert.equal(
-    await standInInput(session, before),
-    "",
-    "a send typed into Claude Code before it reported its start",
-  );
-}
-
 async function run(session: AppSession): Promise<void> {
   const { page } = session;
   const appUrl = page.url();
@@ -1014,7 +993,6 @@ async function run(session: AppSession): Promise<void> {
   await checkLeaving(page, appUrl, reached);
   await checkTerminalSurvives(session, pid);
   await forgedHooks(session, pid);
-  await sendsBeforeStart(session);
 }
 
 export const boundaryJourney: Journey = { name: "boundary", scenario: "default", run };

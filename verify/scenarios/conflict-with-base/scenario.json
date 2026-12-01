@@ -1,5 +1,5 @@
 {
-  "description": "The base moved and one file conflicts with workspace alpha, and the repository's own merge driver must never run. A stand-in git answers a version file in the Satellite home when one exists, a stand-in gh, a stand-in Claude Code that takes prompts, and Satellite set to the light theme.",
+  "description": "The base moved and one file conflicts with workspace alpha, and the repository's own merge driver must never run. A stand-in git answers a version file in the Satellite home when one exists, a stand-in gh, a stand-in Claude Code, and Satellite set to the light theme.",
   "gitStandIn": true,
   "folders": [
     {
@@ -93,31 +93,6 @@
   ],
   "claude": {
     "version": "2.1.78 (Claude Code stand-in)",
-    "script": [
-      {
-        "print": "Claude Code stand-in\r\n"
-      },
-      {
-        "print": "\u001b[?2004h"
-      },
-      {
-        "print": "> "
-      },
-      {
-        "await": "\r"
-      },
-      {
-        "hook": "UserPromptSubmit"
-      },
-      {
-        "hook": "Stop"
-      },
-      {
-        "print": "\r\nReady.\r\n> "
-      },
-      {
-        "await": "\r"
-      }
-    ]
+    "script": []
   }
 }

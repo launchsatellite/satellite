@@ -112,10 +112,9 @@ describe("the check table", () => {
     ]);
   });
 
-  it("sets run and job only for an Actions address on the pull request's own host and repository", () => {
+  it("sets the job only for an Actions address on the pull request's own host and repository", () => {
     expect(checksOf([{ ...run("FAILURE"), url: job }], place)[0]).toMatchObject({
       url: job,
-      run: "1001",
       job: "2001",
     });
     for (const url of [
@@ -128,7 +127,7 @@ describe("the check table", () => {
       "https://github.com/example-org/verify-repo/runs/2001",
     ]) {
       const [check] = checksOf([{ ...run("FAILURE"), url }], place);
-      expect(check, url).toMatchObject({ url, run: null, job: null });
+      expect(check, url).toMatchObject({ url, job: null });
     }
   });
 

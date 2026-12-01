@@ -40,7 +40,6 @@ const viewShape = z.object({
   checks: looseList,
 });
 const reviewFactShape = z.object({
-  id: looseText,
   state: looseText,
   commit: looseText,
   login: looseText,
@@ -135,7 +134,6 @@ function restOf(total: number | null | undefined, kept: number): number {
 
 function reviewFactsOf(list: readonly unknown[] | null | undefined): ReviewFact[] {
   return each(list, reviewFactShape).map((review) => ({
-    id: review.id ?? null,
     login: review.login ?? null,
     state: review.state ?? "",
     commit: review.commit ?? null,
