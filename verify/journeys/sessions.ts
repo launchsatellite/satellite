@@ -330,7 +330,7 @@ async function tabs(session: AppSession): Promise<void> {
 
 async function pasteClean(session: AppSession): Promise<void> {
   const before = (await session.standInEvents()).length;
-  await session.page.getByTestId("terminal").locator("textarea").focus();
+  await terminalFocused(session);
   await pasteIntoFocus(session.page, hostilePaste);
   let pasted = "";
   await waitUntil(

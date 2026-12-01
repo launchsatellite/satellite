@@ -159,5 +159,8 @@ describe("readyCard", () => {
       }),
     );
     for (const row of card.rows) expect(row.title).not.toContain("‮");
+    const titles = card.rows.map((row) => row.title).join(" ");
+    expect(titles).toContain("x[U+202E]y");
+    expect(titles).toContain("a[U+202E]b");
   });
 });

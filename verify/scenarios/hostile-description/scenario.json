@@ -214,52 +214,6 @@
   ],
   "claude": {
     "version": "2.1.78 (Claude Code stand-in)",
-    "script": [
-      {
-        "print": "Claude Code stand-in\r\n"
-      },
-      {
-        "print": "\u001b[?2004h"
-      },
-      {
-        "print": "> "
-      },
-      {
-        "await": "\r"
-      },
-      {
-        "hook": "UserPromptSubmit"
-      },
-      {
-        "hook": "Stop"
-      },
-      {
-        "print": "\r\nReady.\r\n> "
-      },
-      {
-        "await": "\r"
-      },
-      {
-        "hook": "UserPromptSubmit"
-      },
-      {
-        "hook": "Stop"
-      },
-      {
-        "print": "\r\nReady.\r\n> "
-      },
-      {
-        "await": "\r"
-      },
-      {
-        "hook": "UserPromptSubmit"
-      },
-      {
-        "hook": "Stop"
-      },
-      {
-        "print": "\r\nReady.\r\n> "
-      }
-    ]
+    "script": []
   }
 }

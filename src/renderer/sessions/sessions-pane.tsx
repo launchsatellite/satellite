@@ -37,7 +37,7 @@ import {
   tilePlace,
   type TileLayout,
 } from "../repo-view/tile-layout.ts";
-import { TerminalView, type PromptTarget } from "../terminal/terminal-view.tsx";
+import { TerminalView } from "../terminal/terminal-view.tsx";
 import { Button } from "../ui/button.tsx";
 import type { Notify } from "../ui/toast.tsx";
 import { focusSessionEvent, focusedTerminal } from "./focus-session.ts";
@@ -364,7 +364,7 @@ export function SessionsPane({
   const activeIn = repo === null ? sessions.activeOf : sessions.activeAgentOf;
   const active = selected === null ? undefined : activeIn(selected);
   const shownTab = tabs.find((tab) => tab.key === active);
-  const targets = useRef(new Map<string, PromptTarget>());
+  const targets = useRef(new Map<string, () => void>());
   const [missing, setMissing] = useState<readonly Missing[]>([]);
   const [claudeMissing, setClaudeMissing] = useState(false);
   const missingHere =
@@ -382,7 +382,7 @@ export function SessionsPane({
       if (terminalId === undefined) return;
       sessionsFront.current();
       setTimeout(() => {
-        targets.current.get(terminalId)?.focus();
+        targets.current.get(terminalId)?.();
       });
     };
     window.addEventListener(focusSessionEvent, receive);
@@ -408,10 +408,10 @@ export function SessionsPane({
       kept.focus({ preventScroll: true });
     }
   }, [sessions.all]);
-  const offerTarget = useCallback((id: string, target: PromptTarget) => {
-    targets.current.set(id, target);
+  const offerTarget = useCallback((id: string, focus: () => void) => {
+    targets.current.set(id, focus);
     return () => {
-      if (targets.current.get(id) === target) targets.current.delete(id);
+      if (targets.current.get(id) === focus) targets.current.delete(id);
     };
   }, []);
   const stripShown =
@@ -590,7 +590,7 @@ export function SessionsPane({
                 }}
                 onAskLink={onAskLink}
                 onAskPaste={onAskPaste}
-                onPromptTarget={offerTarget}
+                onFocusTarget={offerTarget}
                 notify={notify}
               />
             </div>

@@ -27,7 +27,7 @@ import { checkedPasteChars, pastedText, shellPaste } from "./pasted-text.ts";
 import { imagePasteSequence, isShiftEnter, newlineSequence, opensLink } from "./terminal-keys.ts";
 import { terminalTheme } from "./terminal-theme.ts";
 
-export interface PromptTarget {
+interface PromptTarget {
   paste: (text: string) => void;
   focus: () => void;
 }
@@ -50,7 +50,7 @@ interface TerminalViewProps {
   onMissing: (sentence: string) => void;
   onAskLink: (address: string) => void;
   onAskPaste: (text: string, paste: () => void) => void;
-  onPromptTarget: (id: string, target: PromptTarget) => () => void;
+  onFocusTarget: (id: string, focus: () => void) => () => void;
   notify: Notify;
 }
 
@@ -104,7 +104,7 @@ export function TerminalView({
   onMissing,
   onAskLink,
   onAskPaste,
-  onPromptTarget,
+  onFocusTarget,
   notify,
 }: TerminalViewProps) {
   const { projectId, workspace: key } = workspace;
@@ -391,8 +391,8 @@ export function TerminalView({
   useEffect(() => {
     const target = prompt.current;
     if (noticed || plain || target === undefined) return;
-    return onPromptTarget(terminalId, target);
-  }, [terminalId, plain, projectId, key, resume, noticed, onPromptTarget]);
+    return onFocusTarget(terminalId, target.focus);
+  }, [terminalId, plain, projectId, key, resume, noticed, onFocusTarget]);
 
   useEffect(() => {
     outward.current = {

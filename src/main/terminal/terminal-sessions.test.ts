@@ -787,9 +787,10 @@ describe("createTerminalSessions", () => {
         event === "sessions.status" ? [payload] : [],
       );
     const started = spawnPty.mock.calls[0]?.[0].args[1];
+    sessions.hookEvent("4f5a6b7c-8d9e-4f0a-9b1c-2d3e4f5a6b7c", { name: "Stop" }, null);
+    expect(statuses()).toEqual([]);
     sessions.hookEvent(launchId, { name: "UserPromptSubmit" }, null);
     expect(last.set).toHaveBeenCalledWith(main, started);
-    sessions.hookEvent("4f5a6b7c-8d9e-4f0a-9b1c-2d3e4f5a6b7c", { name: "Stop" }, null);
     await vi.waitFor(() => {
       expect(statuses()).toEqual([{ id, status: "working", failure: null, hooksOff: false }]);
     });
@@ -1063,6 +1064,18 @@ describe("createTerminalSessions", () => {
         await vi.advanceTimersByTimeAsync(500);
       }
       expect(latest()).toEqual({ id, status: "idle", failure: null, hooksOff: true });
+    });
+
+    it("never says hooks are off once a hook other than a prompt has arrived", async () => {
+      const { latest, write, hook } = await started();
+      hook({ name: "Notification", type: "idle_prompt", agent: null });
+      await write("o");
+      await write("\r");
+      for (let tick = 0; tick <= hooksOffAfterMs / 500 + 1; tick += 1) {
+        ptys[0]?.print("spinning");
+        await vi.advanceTimersByTimeAsync(500);
+      }
+      expect(latest()).toBeUndefined();
     });
 
     it("says hooks are off once Claude Code works on after Enter without any hook", async () => {

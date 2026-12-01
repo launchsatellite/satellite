@@ -244,6 +244,7 @@ async function hostile(session: AppSession): Promise<void> {
   await select(session, "alpha");
   await openCard(session);
   await textHolds(session, "pull-request-check-0", "--repo evil/x", "in the failed checks");
+  await textHolds(session, "ready-row-reviews", "grace[U+202E]elpmaxe", "for a hostile login");
   const written = await page.getByTestId("ready").innerText();
   assert.ok(written.includes("<img src=x"), "a check name's markup was not shown as text");
   assert.ok(!written.includes("\u202e"), "a direction override reached the window unrevealed");
