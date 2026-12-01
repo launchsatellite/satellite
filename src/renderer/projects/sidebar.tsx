@@ -278,10 +278,10 @@ function Connector({ first, last }: { first: boolean; last: boolean }) {
   return (
     <span
       aria-hidden="true"
-      className={`pointer-events-none absolute bottom-0 left-[28px] w-[9px] opacity-45 ${first ? "-top-[9px]" : "-top-px"}`}
+      className={`pointer-events-none absolute bottom-0 left-[28px] w-[9px] opacity-40 ${first ? "-top-[9px]" : "-top-px"}`}
     >
-      <span className="absolute inset-x-0 top-0 bottom-[13px] rounded-bl-[5px] border-b border-l border-dim" />
-      {!last && <span className="absolute inset-y-0 left-0 w-px bg-dim" />}
+      <span className="absolute inset-x-0 top-0 bottom-[13px] rounded-bl-[5px] border-b border-l border-fg2" />
+      {!last && <span className="absolute inset-y-0 left-0 w-px bg-fg2" />}
     </span>
   );
 }
