@@ -1,5 +1,4 @@
 import type { ChangesList } from "../../shared/bridge-contract.ts";
-import { CommandButton } from "../commands/commands-context.tsx";
 import { Icon } from "../ui/icon.tsx";
 import { VisibleName } from "../ui/visible-name.tsx";
 import { conflictCount, conflictNote } from "./change-words.ts";
@@ -65,18 +64,6 @@ export function ConflictBanner({ base, conflict }: ConflictBannerProps) {
             <Icon name="branch" size={13} />
           </span>
           <Message base={base} conflict={conflict} />
-          {conflict.kind === "files" && (
-            <span className="ml-auto flex-none">
-              <CommandButton
-                command="changes.update-from-base"
-                variant="secondary"
-                size="small"
-                testId="changes-banner-send"
-              >
-                Send to Claude Code
-              </CommandButton>
-            </span>
-          )}
         </div>
       )}
     </div>

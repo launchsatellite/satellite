@@ -11,7 +11,6 @@ import { StatusPixel } from "../ui/status-pixel.tsx";
 import { Tab, Tabs } from "../ui/tabs.tsx";
 import { VisibleName } from "../ui/visible-name.tsx";
 import { NewSessionMenu } from "./new-session-menu.tsx";
-import { hooksOffNote } from "./send-to-claude-code.ts";
 import { pixelLabel, pixelOf } from "./session-pixel.ts";
 import { stopSentence, stopState } from "./stop-reasons.ts";
 import type { SessionTab } from "./use-sessions.ts";
@@ -39,6 +38,8 @@ interface SessionTabsProps {
 
 const sessionDrag = "application/x-satellite-session";
 const startValue = "start";
+const hooksOffNote =
+  "Claude Code's settings seem to keep its hooks off here, so this session never shows needs you.";
 
 function dropBefore(
   event: DragEvent<HTMLElement>,

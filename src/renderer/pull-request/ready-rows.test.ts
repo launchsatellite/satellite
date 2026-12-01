@@ -27,7 +27,7 @@ function found(change: Partial<PullRequestFound> = {}): PullRequestFound {
 }
 
 function reviewer(change: Partial<PullRequestReviewer> = {}): PullRequestReviewer {
-  return { login: "grace-example", state: "approved", onHead: true, id: "PRR_kwDOx", ...change };
+  return { login: "grace-example", state: "approved", onHead: true, ...change };
 }
 
 function looks(change: Partial<PullRequestFound>): Record<string, string> {
@@ -148,7 +148,7 @@ describe("readyCard", () => {
     }
   });
 
-  it("points each request at numbers and ids only", () => {
+  it("reveals a direction mark in every row title", () => {
     const card = readyCard(
       found({
         mergeable: "conflicting",
@@ -158,15 +158,6 @@ describe("readyCard", () => {
         detail: { kind: "read", openThreads: 2, moreThreads: 0 },
       }),
     );
-    const requests = Object.fromEntries(card.rows.map(({ key, request }) => [key, request]));
-    expect(requests).toEqual({
-      checks: null,
-      reviews:
-        "Review PRR_kwDOx on pull request #12 asks for changes. Read it with gh and address it.",
-      conflicts: "Update this branch from the base branch and resolve the conflicts.",
-      threads:
-        "Review threads on pull request #12 are unresolved. Read them with gh and address them.",
-    });
     for (const row of card.rows) expect(row.title).not.toContain("‮");
   });
 });

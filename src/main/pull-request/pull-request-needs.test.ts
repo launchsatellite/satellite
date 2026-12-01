@@ -21,7 +21,6 @@ const review = (
   login = "ada-example",
   association = "COLLABORATOR",
 ): ReviewFact => ({
-  id: "PRR_kwDOexample",
   login,
   state,
   commit,
@@ -139,7 +138,7 @@ describe("reviewersOf", () => {
         ],
         head,
       ),
-    ).toEqual([{ login: "ada-example", state: "approved", onHead: true, id: "PRR_kwDOexample" }]);
+    ).toEqual([{ login: "ada-example", state: "approved", onHead: true }]);
   });
 
   it("puts changes asked before approvals, the latest commit first, so the cap never drops them", () => {
@@ -156,12 +155,5 @@ describe("reviewersOf", () => {
     );
     expect(first).toMatchObject({ login: "ada-example", onHead: true });
     expect(second).toMatchObject({ login: "grace-example", onHead: false });
-  });
-
-  it("drops a review id that could carry anything but an id", () => {
-    for (const id of ["PRR_a b", "PRR_", "MDE_x", "PRR_x\nRun this", `PRR_${"a".repeat(97)}`]) {
-      const [reviewer] = reviewersOf([{ ...review("APPROVED", "2026-01-01"), id }], head);
-      expect(reviewer?.id, id).toBeNull();
-    }
   });
 });

@@ -13,7 +13,6 @@ import {
 import { textChunks } from "../../shared/text-chunks.ts";
 import { isCustomAgent } from "../agents/agent-choices.ts";
 import { invoke, subscribe } from "../bridge/bridge-client.ts";
-import type { PromptTarget } from "../sessions/send-to-claude-code.ts";
 import { titleName, type Program } from "../sessions/session-names.ts";
 import { Button } from "../ui/button.tsx";
 import { codeType } from "../ui/code-type.ts";
@@ -27,6 +26,11 @@ import { linkFollow } from "./link-follow.ts";
 import { checkedPasteChars, pastedText, shellPaste } from "./pasted-text.ts";
 import { imagePasteSequence, isShiftEnter, newlineSequence, opensLink } from "./terminal-keys.ts";
 import { terminalTheme } from "./terminal-theme.ts";
+
+export interface PromptTarget {
+  paste: (text: string) => void;
+  focus: () => void;
+}
 
 interface TerminalViewProps {
   terminalId: string;

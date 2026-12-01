@@ -383,32 +383,31 @@ describe("pull request reads", { timeout: 30_000 }, () => {
   it("takes the default branch for a target even when it was never pushed", async () => {
     const { read, calls, repo } = await setup({ push: false });
     await inRepo(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
-    expect(await read(first)).toEqual({ kind: "absent", reason: "target", offer: false });
+    expect(await read(first)).toEqual({ kind: "absent", reason: "target" });
     expect(await calls()).toEqual([]);
   });
 
   it("takes the main folder's branch for the target without a remote", async () => {
     const { read, repo } = await setup({ push: false });
     await inRepo(repo, "remote", "remove", "origin");
-    expect(await read(first)).toEqual({ kind: "absent", reason: "target", offer: false });
+    expect(await read(first)).toEqual({ kind: "absent", reason: "target" });
   });
 
-  it("offers nothing from a detached main workspace without a remote", async () => {
+  it("never takes a detached main workspace without a remote for the target", async () => {
     const { read, repo } = await setup({ push: false, pushOther: false });
     await inRepo(repo, "remote", "remove", "origin");
     await inRepo(repo, "checkout", "-q", "--detach");
-    expect(await read(first)).toEqual({ kind: "absent", reason: "not-pushed", offer: false });
+    expect(await read(first)).toEqual({ kind: "absent", reason: "not-pushed" });
   });
 
-  it("offers to open a pull request from the main workspace only when the default is known", async () => {
+  it("never takes another branch in the main workspace for the target", async () => {
     const { read, repo } = await setup({ push: false });
     await inRepo(repo, "switch", "-q", "-c", "topic");
-    expect(await read(first)).toEqual({ kind: "absent", reason: "not-pushed", offer: false });
+    expect(await read(first)).toEqual({ kind: "absent", reason: "not-pushed" });
     await inRepo(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
     expect(await read(first, false, true)).toEqual({
       kind: "absent",
       reason: "not-pushed",
-      offer: true,
     });
   });
 
@@ -521,7 +520,7 @@ describe("pull request reads", { timeout: 30_000 }, () => {
     await inRepo(other, "config", "branch.main.remote", "origin");
     await inRepo(other, "config", "branch.main.merge", "refs/heads/main");
     const limited = { kind: "unavailable", reason: "rate-limited" };
-    const target = { kind: "absent", reason: "target", offer: false };
+    const target = { kind: "absent", reason: "target" };
     await inRepo(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
     await answer("view", { exitCode: 1, stderr: "API rate limit exceeded for user" });
     expect(await read(second)).toEqual(limited);
@@ -540,7 +539,6 @@ describe("pull request reads", { timeout: 30_000 }, () => {
     expect(await read(first, false, true)).toEqual({
       kind: "absent",
       reason: "not-pushed",
-      offer: false,
     });
     for (let index = 0; index < 8; index += 1) {
       expect(await read(second, false, true)).toEqual(limited);

@@ -449,7 +449,7 @@ describe("createTerminalSessions", () => {
       expect(sent).toHaveBeenCalledWith(
         expect.anything(),
         "sessions.status",
-        expect.objectContaining({ status: "working", ready: false, hooksOff: false }),
+        expect.objectContaining({ status: "working", hooksOff: false }),
       );
       ptys[0]?.print(report("blocked"));
       await vi.waitFor(() => {
@@ -791,9 +791,7 @@ describe("createTerminalSessions", () => {
     expect(last.set).toHaveBeenCalledWith(main, started);
     sessions.hookEvent("4f5a6b7c-8d9e-4f0a-9b1c-2d3e4f5a6b7c", { name: "Stop" }, null);
     await vi.waitFor(() => {
-      expect(statuses()).toEqual([
-        { id, status: "working", failure: null, ready: true, hooksOff: false },
-      ]);
+      expect(statuses()).toEqual([{ id, status: "working", failure: null, hooksOff: false }]);
     });
     sessions.hookEvent(launchId, { name: "PermissionRequest", agent: "" }, null);
     await vi.waitFor(() => {
@@ -801,7 +799,6 @@ describe("createTerminalSessions", () => {
         id,
         status: "needs-you",
         failure: null,
-        ready: true,
         hooksOff: false,
       });
     });
@@ -812,7 +809,6 @@ describe("createTerminalSessions", () => {
         id,
         status: "idle",
         failure: "limit",
-        ready: true,
         hooksOff: false,
       });
     });
@@ -821,7 +817,6 @@ describe("createTerminalSessions", () => {
       id,
       status: "stopped",
       failure: null,
-      ready: true,
       hooksOff: false,
     });
     sessions.hookEvent(launchId, { name: "UserPromptSubmit" }, null);
@@ -829,7 +824,6 @@ describe("createTerminalSessions", () => {
       id,
       status: "stopped",
       failure: null,
-      ready: true,
       hooksOff: false,
     });
     expect(last.set).toHaveBeenCalledTimes(1);
@@ -877,35 +871,6 @@ describe("createTerminalSessions", () => {
     expect(last.set).toHaveBeenLastCalledWith(main, cleared);
   });
 
-  it("tells its page a session is ready once any hook arrives, which trust allows", async () => {
-    const listener = fakeListener();
-    const sessions = create({ listener });
-    const { mine, sent } = owners();
-    const id = terminalId(1);
-    await sessions.handlers["terminal.start"]({ id, ...size }, mine);
-    const launchId = listener.open.mock.calls[0]?.[0] ?? "";
-    const statuses = () =>
-      sent.mock.calls.flatMap(([, event, payload]) =>
-        event === "sessions.status" ? [payload] : [],
-      );
-    sessions.hookEvent("4f5a6b7c-8d9e-4f0a-9b1c-2d3e4f5a6b7c", { name: "Stop" }, null);
-    expect(statuses()).toEqual([]);
-    sessions.hookEvent(launchId, { name: "Notification", type: "idle_prompt", agent: null }, null);
-    expect(statuses()).toEqual([
-      { id, status: "idle", failure: null, ready: true, hooksOff: false },
-    ]);
-    sessions.hookEvent(launchId, { name: "UserPromptSubmit" }, null);
-    await vi.waitFor(() => {
-      expect(statuses().at(-1)).toEqual({
-        id,
-        status: "working",
-        failure: null,
-        ready: true,
-        hooksOff: false,
-      });
-    });
-  });
-
   it("shows a busy session's status at most ten times a second", async () => {
     const listener = fakeListener();
     const sessions = create({ listener });
@@ -927,7 +892,6 @@ describe("createTerminalSessions", () => {
         id: terminalId(1),
         status: "done",
         failure: null,
-        ready: true,
         hooksOff: false,
       });
     });
@@ -969,13 +933,12 @@ describe("createTerminalSessions", () => {
         id,
         status: "working",
         failure: null,
-        ready: true,
         hooksOff: false,
       });
       hook({ name: "PermissionRequest", agent: "" });
       await write("\u001b");
       await vi.advanceTimersByTimeAsync(200);
-      expect(latest()).toEqual({ id, status: "idle", failure: null, ready: true, hooksOff: false });
+      expect(latest()).toEqual({ id, status: "idle", failure: null, hooksOff: false });
       expect(ptys[0]?.write.mock.calls).toEqual([["1"], ["\u001b"]]);
     });
 
@@ -990,11 +953,10 @@ describe("createTerminalSessions", () => {
         id,
         status: "working",
         failure: null,
-        ready: true,
         hooksOff: false,
       });
       await vi.advanceTimersByTimeAsync(1000);
-      expect(latest()).toEqual({ id, status: "idle", failure: null, ready: true, hooksOff: false });
+      expect(latest()).toEqual({ id, status: "idle", failure: null, hooksOff: false });
     });
 
     it("keeps working through an Escape while Claude Code keeps drawing, and rests once it stops", async () => {
@@ -1009,11 +971,10 @@ describe("createTerminalSessions", () => {
         id,
         status: "working",
         failure: null,
-        ready: true,
         hooksOff: false,
       });
       await vi.advanceTimersByTimeAsync(interruptQuietMs * 2);
-      expect(latest()).toEqual({ id, status: "idle", failure: null, ready: true, hooksOff: false });
+      expect(latest()).toEqual({ id, status: "idle", failure: null, hooksOff: false });
     });
 
     it("keeps working when a hook follows the interrupt", async () => {
@@ -1026,7 +987,6 @@ describe("createTerminalSessions", () => {
         id,
         status: "working",
         failure: null,
-        ready: true,
         hooksOff: false,
       });
     });
@@ -1102,7 +1062,7 @@ describe("createTerminalSessions", () => {
         ptys[0]?.print("spinning");
         await vi.advanceTimersByTimeAsync(500);
       }
-      expect(latest()).toEqual({ id, status: "idle", failure: null, ready: false, hooksOff: true });
+      expect(latest()).toEqual({ id, status: "idle", failure: null, hooksOff: true });
     });
 
     it("says hooks are off once Claude Code works on after Enter without any hook", async () => {
@@ -1128,14 +1088,13 @@ describe("createTerminalSessions", () => {
         ptys[0]?.print("spinning");
         await vi.advanceTimersByTimeAsync(500);
       }
-      expect(latest()).toEqual({ id, status: "idle", failure: null, ready: false, hooksOff: true });
+      expect(latest()).toEqual({ id, status: "idle", failure: null, hooksOff: true });
       hook({ name: "UserPromptSubmit" });
       await vi.advanceTimersByTimeAsync(200);
       expect(latest()).toEqual({
         id,
         status: "working",
         failure: null,
-        ready: true,
         hooksOff: false,
       });
     });

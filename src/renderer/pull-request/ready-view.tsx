@@ -1,18 +1,11 @@
 import type { PullRequestFound, WorkspaceRef } from "../../shared/bridge-contract.ts";
-import { sendToClaudeCode } from "../sessions/send-to-claude-code.ts";
 import { Button } from "../ui/button.tsx";
 import { Icon } from "../ui/icon.tsx";
 import { StatusPixel, type PixelState } from "../ui/status-pixel.tsx";
 import { VisibleName } from "../ui/visible-name.tsx";
 import { FailedChecks } from "./failed-checks.tsx";
 import { Sentence } from "./pull-request-sentence.tsx";
-import { openRequest } from "./pull-request-requests.ts";
-import {
-  absentSentence,
-  loadingSentence,
-  sendLabel,
-  troubleSentence,
-} from "./pull-request-words.ts";
+import { absentSentence, loadingSentence, troubleSentence } from "./pull-request-words.ts";
 import { blocks, readyCard, type CardLook, type ReadyRow, type RowLook } from "./ready-rows.ts";
 import { foundOf, type PullRequestEntry } from "./use-pull-requests.ts";
 
@@ -88,7 +81,7 @@ function Row({
   workspace: WorkspaceRef;
   onLink: (address: string) => void;
 }) {
-  const { key, look, title, detail, count, request } = row;
+  const { key, look, title, detail, count } = row;
   return (
     <li
       data-testid={`ready-row-${key}`}
@@ -117,20 +110,6 @@ function Row({
       </div>
       {key === "checks" && found.counts.failed > 0 && (
         <FailedChecks workspace={workspace} found={found} onLink={onLink} />
-      )}
-      {request !== null && (
-        <div className="flex pt-[2px] pb-2 pl-[30px]">
-          <Button
-            variant="secondary"
-            size="small"
-            testId={`ready-send-${key}`}
-            onClick={() => {
-              sendToClaudeCode(request);
-            }}
-          >
-            {sendLabel}
-          </Button>
-        </div>
       )}
     </li>
   );
@@ -208,22 +187,7 @@ export function ReadyView({ entry, workspace, onLink }: ReadyViewProps) {
       return <Sentence testId="pull-request-sentence" text={troubleSentence(answer.reason)} />;
     }
     if (answer.kind === "absent") {
-      return (
-        <Sentence testId="pull-request-sentence" text={absentSentence(answer.reason)}>
-          {answer.offer && (
-            <Button
-              variant="secondary"
-              size="small"
-              testId="pull-request-send-open"
-              onClick={() => {
-                sendToClaudeCode(openRequest());
-              }}
-            >
-              {sendLabel}
-            </Button>
-          )}
-        </Sentence>
-      );
+      return <Sentence testId="pull-request-sentence" text={absentSentence(answer.reason)} />;
     }
     return null;
   };

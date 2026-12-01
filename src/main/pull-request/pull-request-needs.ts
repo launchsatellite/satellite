@@ -1,6 +1,5 @@
 import {
   pullRequestLimits,
-  reviewId,
   type PullRequestFound,
   type PullRequestNeed,
   type PullRequestReviewer,
@@ -9,7 +8,6 @@ import type { CheckCounts } from "./check-result.ts";
 import { cutText } from "./cut-text.ts";
 
 export interface ReviewFact {
-  id: string | null;
   login: string | null;
   state: string;
   commit: string | null;
@@ -57,7 +55,6 @@ export function reviewersOf(
             : cutText(review.login, pullRequestLimits.nameChars).text,
         state,
         onHead: headOid !== null && review.commit === headOid,
-        id: review.id !== null && reviewId.test(review.id) ? review.id : null,
       },
     ];
   });

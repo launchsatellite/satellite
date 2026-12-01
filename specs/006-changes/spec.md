@@ -18,7 +18,7 @@ Reviewing what an agent did is the user's main job. Changes shows the work of a 
 - Diffs are read-only, side by side or inline, with syntax highlighting, and inline whenever the tab is too narrow for two sides, with the control for it only where both fit and the file has two sides.
 - The Branch view names the base it compares against, and the workspace header's menu shows the base and how far the branch is ahead of and behind its remote.
 - The view refreshes when files change on disk and when a session finishes a turn.
-- When the base branch has moved and files conflict, a banner says so and offers Send to Claude Code with a request to update from the base branch.
+- When the base branch has moved and files conflict, a banner says so and names them.
 - Large and binary files show a sentence instead of a diff.
 - Review by keyboard. While the keyboard is in the file list or the diff, J and K open the next and previous file of the view they are pressed in and N and P move the diff to the next and previous change, in Branch and Uncommitted alike. Opening a file from the list keeps the keyboard on its row. The arrow keys, Home and End move between rows, and Enter, Space or a click opens one. The diff's header shows the four keys where they fit, and which change of how many the diff stands on until the caret moves any other way or the diff changes. Staging a new text file's same bytes keeps it. A screen reader hears where each press landed. Once the open file has left the list, J and K open the nearest files still listed after and before it, and each workspace keeps its own place. Tab returns to the row that last held focus, and a press outside the diff tab never has its focus pulled back.
 - Changes is a panel of the rail ([015](../015-layout/spec.md)) and holds the list. Its header shows its file count and the lines added and removed in the files it lists. There is no total when the list is cut short or a listed text file has no count. Binary files, submodules and nested repositories add none.
@@ -30,7 +30,7 @@ Reviewing what an agent did is the user's main job. Changes shows the work of a 
 
 | Chosen | Rejected | Why |
 | --- | --- | --- |
-| Review only | Stage, commit, discard, push and pull controls | Agents write. One prepared request replaces each of those controls. |
+| Review only | Stage, commit, discard, push and pull controls, buttons that ask the agent for them | Agents write, and the user asks for it in their own words. |
 | J and K for files, N and P for changes, plain keys heard only inside the list and the diff | Window shortcuts with Cmd or Ctrl+Shift, Alt keys, brackets | J and K are the list motion developers already use for down and up, and N and P the next and previous chunk of code review tools and diff modes. A plain key in a read-only list or diff types nothing, never reaches Claude Code, which holds the terminal, and collides with no window shortcut, which always holds Cmd or Ctrl. Brackets and Alt need AltGr on many layouts. |
 | Stop at the first and last file and change | Wrap around | The list's arrow keys already stop at its ends, and a wrap jumps back to the top unseen, so a held key would hide that the review reached its end. The readout and the spoken position say 6 of 6. |
 | Move from the caret on the side that holds it, and from the top in a diff not yet clicked or stepped through | Remember the last change reached | A click in the diff moves where N and P start, as a reviewer expects. |

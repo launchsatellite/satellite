@@ -22,12 +22,10 @@ import { DiffPane } from "../changes/diff-pane.tsx";
 import { sideOnly } from "../changes/file-diff.tsx";
 import { isWhole } from "../changes/change-words.ts";
 import { isUnopened } from "../changes/opened-files.ts";
-import { conflictRequest } from "../changes/prompt-requests.ts";
 import { changesPlace, filesOf, useChanges, workspacePlace } from "../changes/use-changes.ts";
 import { useOpenDiffs } from "../changes/use-open-diffs.ts";
 import { useReview, useVisit } from "../changes/use-review.ts";
 import { FilesView } from "../files/files-view.tsx";
-import { sendToClaudeCode } from "../sessions/send-to-claude-code.ts";
 import { createCommandRegistry, type Command } from "../commands/command-registry.ts";
 import { CommandButton, CommandsProvider } from "../commands/commands-context.tsx";
 import { GuideLayer } from "../guide/guide-layer.tsx";
@@ -919,8 +917,6 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     };
   }, [fileShown]);
   const shownPullRequestUrl = shownPullRequest?.url ?? null;
-  const conflicting = changes.fresh && changes.list?.conflict?.kind === "files";
-  const conflictBase = changes.list?.base ?? null;
   const activeAt = tabsHere.findIndex((tab) => tab.key === activeSession);
   const neighbour = (step: number) =>
     tabsHere.length < 2 ? undefined : tabsHere.at((activeAt + step) % tabsHere.length)?.key;
@@ -1640,14 +1636,6 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
               setDiffInline(true);
             },
           },
-          {
-            id: "changes.update-from-base",
-            title: "Ask Claude Code to update from the base branch",
-            available: changesShown && conflicting,
-            run: () => {
-              sendToClaudeCode(conflictRequest(conflictBase));
-            },
-          },
           ...tiles.slice(0, 9).flatMap((tile, index) => {
             const id = tileCommand(index);
             return id === undefined
@@ -1741,8 +1729,6 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     setChangesView,
     layoutShown,
     diffInline,
-    conflicting,
-    conflictBase,
     shownPullRequestUrl,
     askPullRequestLink,
     guideListed,

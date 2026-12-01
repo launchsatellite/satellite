@@ -7,7 +7,6 @@ import {
   hooksAnswered,
   openPanel,
   promptTimeoutMs,
-  standInInput,
   startClaude,
   stateIs,
   terminalFocused,
@@ -75,11 +74,11 @@ async function ghEvents(session: AppSession) {
   );
 }
 
-async function endTurn(session: AppSession, typed: boolean): Promise<void> {
+async function endTurn(session: AppSession): Promise<void> {
   const stops = await hooksAnswered(session, "Stop");
   await session.page.getByTestId("terminal").locator("textarea").focus();
   await terminalFocused(session);
-  if (typed) await session.page.keyboard.type("one");
+  await session.page.keyboard.type("one");
   await session.page.keyboard.press("Enter");
   await waitUntil(
     async () => (await hooksAnswered(session, "Stop")) > stops,
@@ -105,21 +104,6 @@ async function showReady(session: AppSession): Promise<void> {
 async function openCard(session: AppSession): Promise<void> {
   await showReady(session);
   await visible(session, "ready-card", "after opening Ready");
-}
-
-async function sends(session: AppSession, testId: string, expected: string): Promise<string> {
-  const from = (await session.standInEvents()).length;
-  await session.page.getByTestId(testId).click();
-  let typed = "";
-  await waitUntil(
-    async () => {
-      typed = await standInInput(session, from);
-      return typed.includes(expected);
-    },
-    showMs,
-    () => `${testId} typed ${JSON.stringify(typed.slice(0, 200))} without ${expected}`,
-  );
-  return typed;
 }
 
 async function startedClaude(session: AppSession): Promise<void> {
@@ -190,7 +174,7 @@ async function appears(session: AppSession): Promise<void> {
   );
   await startClaude(session, 1);
   await session.mark("opened");
-  await endTurn(session, true);
+  await endTurn(session);
   await attributeIs(session, "header-pull-request", "data-number", "12", "after the turn");
   const asked = (await ghEvents(session)).map((event) => event.args.join(" "));
   assert.ok(
@@ -227,7 +211,7 @@ async function checksFailed(session: AppSession): Promise<void> {
   const id = (await toggle.getAttribute("data-testid"))?.replace(/-toggle$/, "") ?? "";
   await textHolds(session, `${id}-lines`, "Unexpected var", "in the failing check's log");
   await session.mark("fixed");
-  await endTurn(session, true);
+  await endTurn(session);
   await rowGone(session, "after the checks passed");
   await noticesAre(session, [alphaNotice, closed], "after the checks passed,");
 }
@@ -235,19 +219,12 @@ async function checksFailed(session: AppSession): Promise<void> {
 async function changesRequested(session: AppSession): Promise<void> {
   await inboxReads(session, "A review asks for changes.", "after launch");
   await startedClaude(session);
-  await endTurn(session, true);
   await openedFromInbox(session);
   await attributeIs(session, "ready-row-reviews", "data-look", "signal", "with changes requested");
   await textHolds(session, "ready-row-threads", "2 open threads", "with two open threads");
   await attributeIs(session, "ready-row-threads", "data-blocks", "false", "for open threads");
-  await sends(
-    session,
-    "ready-send-reviews",
-    "Review PRR_kwDOverify4001 on pull request #12 asks for changes.",
-  );
-  await sends(session, "ready-send-threads", "Review threads on pull request #12 are unresolved.");
   await session.mark("answered");
-  await endTurn(session, true);
+  await endTurn(session);
   await rowGone(session, "after the review was answered");
   await attributeIs(session, "ready-row-reviews", "data-look", "clear", "after the approval");
 }
@@ -255,23 +232,16 @@ async function changesRequested(session: AppSession): Promise<void> {
 async function conflicts(session: AppSession): Promise<void> {
   await inboxReads(session, "The pull request has conflicts.", "after launch");
   await startedClaude(session);
-  await endTurn(session, true);
   await openedFromInbox(session);
-  await sends(
-    session,
-    "ready-send-conflicts",
-    "Update this branch from main and resolve the conflicts.",
-  );
   await session.mark("updated");
-  await endTurn(session, false);
+  await endTurn(session);
   await rowGone(session, "after the branch was updated");
 }
 
 async function hostile(session: AppSession): Promise<void> {
   const { page } = session;
   const title = await page.title();
-  await startedClaude(session);
-  await endTurn(session, true);
+  await select(session, "alpha");
   await openCard(session);
   await textHolds(session, "pull-request-check-0", "--repo evil/x", "in the failed checks");
   const written = await page.getByTestId("ready").innerText();
@@ -290,12 +260,6 @@ async function hostile(session: AppSession): Promise<void> {
     "Ready held elements a pull request must never create",
   );
   assert.equal(await page.title(), title, "a pull request changed the document title");
-  const typed = await sends(
-    session,
-    "ready-send-reviews",
-    "A review on pull request #12 asks for changes. Read the reviews with gh and address them.",
-  );
-  assert.ok(!typed.includes("secret"), "a review id carried text into the prompt");
   const events = await ghEvents(session);
   assert.ok(
     events.every((event) => !event.args.join(" ").includes("--repo evil/x")),
