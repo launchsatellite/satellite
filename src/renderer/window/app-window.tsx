@@ -2083,6 +2083,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                   agents={agents}
                   onOpen={openAgent}
                   onBack={closePage}
+                  start={sidebarLead}
                   frame={frameLook}
                   edges={centreEdges}
                 />
@@ -2091,10 +2092,14 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                   key={pageRepo.id}
                   project={pageRepo}
                   sessions={runningHere(pageRepo, openAgents, () => 0).sessions}
+                  onOpenRepo={() => {
+                    openRepo(pageRepo.id);
+                  }}
                   onRemove={() => {
                     askRemove(pageRepo);
                   }}
                   onBack={closePage}
+                  start={sidebarLead}
                   frame={frameLook}
                   edges={centreEdges}
                 />
@@ -2102,9 +2107,11 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                 <NewWorkspacePage
                   key={page.projectId}
                   onBusy={setCreating}
+                  onOpenRepo={openRepo}
                   projects={projects ?? []}
                   first={page.projectId}
                   onBack={closePage}
+                  start={sidebarLead}
                   agent={lastAgent.agent}
                   onCreated={created}
                   full={allSessions.length >= tabLimit ? tabLimitSentence : null}

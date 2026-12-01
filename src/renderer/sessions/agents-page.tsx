@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { visibleText } from "../../shared/visible-text.ts";
 import { ageReadout, ageWords } from "../processes/process-words.ts";
 import { chipLook } from "../ui/chip.ts";
@@ -16,6 +16,7 @@ interface AgentsPageProps {
   onBack: () => void;
   frame: Frame;
   edges: { left: number; right: number };
+  start: ReactNode;
 }
 
 function plural(count: number, one: string): string {
@@ -44,21 +45,22 @@ function useNow(): number {
   return now;
 }
 
-export function AgentsPage({ agents, onOpen, onBack, frame, edges }: AgentsPageProps) {
+export function AgentsPage({ agents, onOpen, onBack, frame, edges, start }: AgentsPageProps) {
   const now = useNow();
   const rows = withUniqueTestIds(
     agents.map((agent) => ({ agent, testId: `agent-${agent.project}-${agent.testKey}` })),
   );
   return (
     <Page
+      here="Agents"
       title="agents"
       lead={leadOf(agents)}
       testId="agents-page"
-      back="Back"
       onBack={onBack}
       frame={frame}
       edges={edges}
-      focusFirst="li button"
+      start={start}
+      focusFirst="ul button"
     >
       {agentGroups.map(({ group, title, pixel }) => {
         const listed = rows.filter((row) => row.agent.group === group);

@@ -201,7 +201,7 @@ export function Rail({
                 className={`flex h-7 min-w-0 items-center gap-[6px] px-1 text-[12.5px] text-fg2 ${rowLook(false)} ${rowRing}`}
               >
                 <span className="flex flex-none text-dim">
-                  <Icon name="chevron-left" size={13} />
+                  <Icon name="arrow-left" size={13} />
                 </span>
                 <span dir="ltr" className="truncate [unicode-bidi:isolate]">
                   Inside <VisibleName text={holder.label} />

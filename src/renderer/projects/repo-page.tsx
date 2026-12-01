@@ -9,10 +9,12 @@ import type { Frame } from "../window/top-row.tsx";
 interface RepoPageProps {
   project: ProjectView;
   sessions: number;
+  onOpenRepo: () => void;
   onRemove: () => void;
   onBack: () => void;
   frame: Frame;
   edges: { left: number; right: number };
+  start: ReactNode;
 }
 
 const states = {
@@ -51,20 +53,30 @@ function Path({ text }: { text: string }) {
   );
 }
 
-export function RepoPage({ project, sessions, onRemove, onBack, frame, edges }: RepoPageProps) {
+export function RepoPage({
+  project,
+  sessions,
+  onOpenRepo,
+  onRemove,
+  onBack,
+  frame,
+  edges,
+  start,
+}: RepoPageProps) {
   const branch = project.workspaces.find(({ key }) => key === "main")?.branch ?? null;
   return (
     <Page
+      parent={{ name: project.name, onOpen: onOpenRepo }}
+      here="About this repo"
       title={visibleText(project.name)}
       lead="Where this repo is and what Satellite keeps for it."
       testId="repo-page"
-      back="Back"
       returnTo="about-repo"
       onBack={onBack}
       frame={frame}
       edges={edges}
       focusFirst="[data-testid='repo-page-back']"
-      start={<span className="truncate text-[13px] font-semibold">About this repo</span>}
+      start={start}
     >
       <dl className="flex-none overflow-hidden rounded-[10px] border border-line">
         <Fact term="Folder" testId="repo-folder">

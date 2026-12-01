@@ -15,7 +15,7 @@ export type IconName =
   | "terminal"
   | "agents"
   | "chevron-right"
-  | "chevron-left"
+  | "arrow-left"
   | "chevron-down"
   | "sidebar"
   | "rail"
@@ -84,7 +84,7 @@ const shapes: Record<IconName, ReactNode> = {
     </>
   ),
   "chevron-right": <path d="m6 3.5 4.5 4.5L6 12.5" />,
-  "chevron-left": <path d="M10 3.5 5.5 8l4.5 4.5" />,
+  "arrow-left": <path d="M13 8H3M7 4 3 8l4 4" />,
   "chevron-down": <path d="M3.5 6 8 10.5 12.5 6" />,
   sidebar: (
     <>

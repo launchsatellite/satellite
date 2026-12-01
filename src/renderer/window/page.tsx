@@ -1,18 +1,26 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
+import { visibleText } from "../../shared/visible-text.ts";
 import { Button } from "../ui/button.tsx";
+import { VisibleName } from "../ui/visible-name.tsx";
 import { Centred } from "./centred.tsx";
 import { TopRow, type Frame } from "./top-row.tsx";
 
+interface ParentRepo {
+  name: string;
+  onOpen?: () => void;
+}
+
 interface PageProps {
+  parent?: ParentRepo;
+  here: string;
   title: string;
   lead?: string;
   testId: string;
-  back: string;
   returnTo?: string;
   onBack: () => void;
   frame: Frame;
   edges: { left: number; right: number };
-  start?: ReactNode;
+  start: ReactNode;
   focusFirst: string;
   below?: ReactNode;
   children: ReactNode;
@@ -66,11 +74,56 @@ export function useReturnFocus(
   }, [root, first, fallback]);
 }
 
+function ParentName({ name }: { name: string }) {
+  return (
+    <span dir="ltr" className="min-w-0 truncate [unicode-bidi:isolate]">
+      <VisibleName text={name} />
+    </span>
+  );
+}
+
+function Breadcrumb({ parent, here }: { parent?: ParentRepo; here: string }) {
+  return (
+    <nav aria-label="Breadcrumb" data-testid="breadcrumb" className="min-w-0">
+      <ol className="flex min-w-0 items-center text-[14px] whitespace-nowrap">
+        {parent !== undefined && (
+          <li className="flex min-w-[6ch] items-center text-dim">
+            {parent.onOpen === undefined ? (
+              <ParentName name={parent.name} />
+            ) : (
+              <Button
+                variant="ghost"
+                size="small"
+                tooltip={`Show every session in ${visibleText(parent.name)}`}
+                onClick={parent.onOpen}
+                testId="breadcrumb-repo"
+                className="-ml-1 min-w-0 px-1 text-[14px] font-normal text-dim hover:text-fg"
+              >
+                <ParentName name={parent.name} />
+              </Button>
+            )}
+            <span
+              aria-hidden="true"
+              className={`flex-none pr-1 ${parent.onOpen === undefined ? "pl-1" : ""}`}
+            >
+              /
+            </span>
+          </li>
+        )}
+        <li aria-current="page" className="flex-none font-semibold">
+          {here}
+        </li>
+      </ol>
+    </nav>
+  );
+}
+
 export function Page({
+  parent,
+  here,
   title,
   lead,
   testId,
-  back,
   returnTo = "sidebar-new-workspace",
   onBack,
   frame,
@@ -90,18 +143,26 @@ export function Page({
       aria-label={title}
       className="flex min-h-0 flex-1 flex-col"
     >
-      <TopRow frame={frame} left={edges.left} right={edges.right} pad={[16, 10]} className="h-12">
+      <TopRow
+        frame={frame}
+        left={edges.left}
+        right={edges.right}
+        pad={[16, 10]}
+        className="h-12 min-w-0 gap-[10px] border-b border-line"
+      >
         {start}
-        <span className="flex-1" />
         <Button
           variant="ghost"
           size="small"
+          icon="arrow-left"
+          label="Back"
+          tooltip="Back"
           shortcut="Esc"
           onClick={onBack}
           testId={`${testId}-back`}
-        >
-          {back}
-        </Button>
+          className="flex-none"
+        />
+        <Breadcrumb parent={parent} here={here} />
       </TopRow>
       <div className="min-h-0 flex-1 overflow-y-auto">
         {below === undefined ? (
