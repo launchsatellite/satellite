@@ -13,7 +13,7 @@ Nothing can be built or proven until the app starts, the checks run and an agent
 - Electron hardened for local content only. Sandbox and context isolation on, no Node in the interface, a strict content security policy, navigation and new windows refused, permission requests refused, a menu built from roles with no links, and one instance per Satellite home.
 - The terminal component running the user's own `claude`, with Shift+Enter, paste, resize, output flow control, and every process it started ended on reload and quit.
 - The editor component showing a read-only side by side diff.
-- One module that finds and runs `git`, `gh` and `claude` with argument arrays, and the only place that knows about shells, paths and platform differences.
+- One module that finds and runs `git`, `gh`, `claude` and `codex` with argument arrays, and the only place that knows about shells, paths and platform differences.
 - Design tokens from `DESIGN.md` as variables, light and dark, with the four typefaces bundled so the app never loads anything remote.
 - `./scripts/check` runs format, lint, typecheck and unit tests. Lint refuses comments, default exports and files that are not kebab-case.
 - CI runs `./scripts/check` on one Linux runner for every pull request and every push to `main`.
