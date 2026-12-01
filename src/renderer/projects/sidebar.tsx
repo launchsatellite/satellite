@@ -55,7 +55,6 @@ interface RowProps {
   pixel: PixelState;
   pullRequest: PullRequestFound | null;
   processes: number;
-  session: boolean;
   onSelect: () => void;
   onArchive: () => void;
 }
@@ -202,7 +201,6 @@ function WorkspaceRow({
   pixel,
   pullRequest,
   processes,
-  session,
   onSelect,
   onArchive,
   holder,
@@ -215,7 +213,7 @@ function WorkspaceRow({
     ...(nested ? [`Inside ${visibleText(holder)}`] : []),
     ...readoutParts(workspace, pullRequest, pixel, processes),
   ].join(", ");
-  const tone = nested || workspace.key === "main" ? "text-dim" : "text-fg2";
+  const tone = workspace.key === "main" ? "text-dim" : "text-fg2";
   return (
     <div className="group relative">
       {lead}
@@ -228,16 +226,12 @@ function WorkspaceRow({
           onClick={onSelect}
           className={`flex h-7 w-full items-center gap-2 pr-2 whitespace-nowrap ${nested ? "pl-10 text-[12.5px]" : "pl-[26px] text-[13px]"} ${archivable ? "group-hover:pr-8 group-has-[:focus-visible]:pr-8" : ""} ${current ? "text-fg" : tone} ${rowLook(current)} ${rowRing}`}
         >
-          {nested && !session && pixel === "idle" ? (
-            <span className="w-[6px] flex-none" />
-          ) : (
-            <StatusPixel
-              state={pixel}
-              size={6}
-              testId={testId === undefined ? undefined : `${testId}-status`}
-              label={pixelLabel(pixel)}
-            />
-          )}
+          <StatusPixel
+            state={pixel}
+            size={6}
+            testId={testId === undefined ? undefined : `${testId}-status`}
+            label={pixelLabel(pixel)}
+          />
           <span
             dir="ltr"
             className={`min-w-0 truncate [unicode-bidi:isolate] ${current ? "font-medium" : ""}`}
@@ -277,6 +271,18 @@ function WorkspaceRow({
         </span>
       )}
     </div>
+  );
+}
+
+function Connector({ first, last }: { first: boolean; last: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`pointer-events-none absolute bottom-0 left-[28px] w-[9px] opacity-40 ${first ? "-top-[9px]" : "-top-px"}`}
+    >
+      <span className="absolute inset-x-0 top-0 bottom-[13px] rounded-bl-[5px] border-b border-l border-fg2" />
+      {!last && <span className="absolute inset-y-0 left-0 w-px bg-fg2" />}
+    </span>
   );
 }
 
@@ -352,11 +358,12 @@ function GroupRows({
         id={listId}
         hidden={shown.length === 0}
         aria-label={`Inside ${name}`}
-        className="relative mt-px flex flex-col gap-px after:pointer-events-none after:absolute after:inset-y-1 after:left-[28px] after:w-px after:bg-line after:content-['']"
+        className="mt-px flex flex-col gap-px"
       >
-        {shown.map((each) => (
-          <li key={each.workspace.key}>
+        {shown.map((each, index) => (
+          <li key={each.workspace.key} className="relative">
             <WorkspaceRow {...each} holder={label} />
+            <Connector first={index === 0} last={index === shown.length - 1} />
           </li>
         ))}
       </ul>
@@ -509,7 +516,6 @@ function ProjectRows({
                 pixel: pixelFor(project.id, each.key),
                 pullRequest: pullRequestFor(ref),
                 processes: processesFor(ref),
-                session: hasSession(ref),
                 onSelect: () => {
                   onSelect(ref);
                 },
