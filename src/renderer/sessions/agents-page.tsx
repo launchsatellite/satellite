@@ -60,7 +60,7 @@ export function AgentsPage({ agents, onOpen, onBack, frame, edges, start }: Agen
       frame={frame}
       edges={edges}
       start={start}
-      focusFirst="ul button"
+      focusFirst="li button"
     >
       {agentGroups.map(({ group, title, pixel }) => {
         const listed = rows.filter((row) => row.agent.group === group);

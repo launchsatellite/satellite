@@ -17,7 +17,7 @@ interface PageProps {
   lead?: string;
   testId: string;
   returnTo?: string;
-  onBack: () => void;
+  onBack?: () => void;
   frame: Frame;
   edges: { left: number; right: number };
   start: ReactNode;
@@ -27,6 +27,7 @@ interface PageProps {
 }
 
 const heldElsewhere = "[role='dialog'], [data-popup] [data-open], [data-menu-opening]";
+const stay = () => undefined;
 
 export function usePageEscape(onBack: () => void): void {
   const latest = useRef(onBack);
@@ -87,7 +88,7 @@ function Breadcrumb({ parent, here }: { parent?: ParentRepo; here: string }) {
     <nav aria-label="Breadcrumb" data-testid="breadcrumb" className="min-w-0">
       <ol className="flex min-w-0 items-center text-[14px] whitespace-nowrap">
         {parent !== undefined && (
-          <li className="flex min-w-[6ch] items-center text-dim">
+          <li className="flex min-w-0 items-center text-dim">
             {parent.onOpen === undefined ? (
               <ParentName name={parent.name} />
             ) : (
@@ -125,7 +126,7 @@ export function Page({
   lead,
   testId,
   returnTo = "sidebar-new-workspace",
-  onBack,
+  onBack: leave,
   frame,
   edges,
   start,
@@ -134,6 +135,7 @@ export function Page({
   children,
 }: PageProps) {
   const body = useRef<HTMLElement>(null);
+  const onBack = leave ?? stay;
   usePageEscape(onBack);
   useReturnFocus(body, focusFirst, returnTo);
   return (
@@ -157,7 +159,8 @@ export function Page({
           icon="arrow-left"
           label="Back"
           tooltip="Back"
-          shortcut="Esc"
+          shortcut={leave === undefined ? undefined : "Esc"}
+          disabled={leave === undefined}
           onClick={onBack}
           testId={`${testId}-back`}
           className="flex-none"

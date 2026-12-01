@@ -578,9 +578,7 @@ export function NewWorkspacePage({
       title={`what should ${agentName.toLowerCase()} do`}
       lead={`A fresh worktree and branch in ${projectName}, with its own ${agentName} session.`}
       testId="new-workspace-page"
-      onBack={() => {
-        if (phase.kind !== "running") onBack();
-      }}
+      onBack={phase.kind === "running" ? undefined : onBack}
       frame={frame}
       edges={edges}
       focusFirst="textarea"
