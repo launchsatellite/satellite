@@ -155,7 +155,7 @@ export function workspaceHandlers({
     } catch {
       throw new BridgeFailure(
         "failed",
-        `git removed ${record.name}, but Satellite couldn't update its list. The next list drops it.`,
+        `Git removed ${record.name}, but Satellite couldn't update its list. The next list drops it.`,
       );
     }
     return result;

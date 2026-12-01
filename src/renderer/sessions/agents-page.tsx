@@ -53,7 +53,7 @@ export function AgentsPage({ agents, onOpen, onBack, frame, edges, start }: Agen
   return (
     <Page
       here="Agents"
-      title="agents"
+      title="Agents"
       lead={leadOf(agents)}
       testId="agents-page"
       onBack={onBack}
@@ -102,7 +102,7 @@ export function AgentsPage({ agents, onOpen, onBack, frame, edges, start }: Agen
                           className={chipLook(agent.pullRequest === null ? "idle" : agent.pixel)}
                         >
                           {agent.pullRequest === null ? (
-                            "no PR"
+                            "No PR"
                           ) : (
                             <span className="font-pixel">#{agent.pullRequest}</span>
                           )}

@@ -199,7 +199,7 @@ function projectsIn(
 describe("parentName, shownProjectName and shownFolder", () => {
   it("never names the user's home folder as a project's parent", () => {
     const home = join(tmpdir(), "home-of-someone");
-    expect(parentName(join(home, "app"), home)).toBe("your home folder");
+    expect(parentName(join(home, "app"), home)).toBe("Home");
     expect(parentName(join(home, "work", "app"), home)).toBe("work");
   });
 
@@ -209,19 +209,19 @@ describe("parentName, shownProjectName and shownFolder", () => {
     await mkdir(join(real, "work"), { recursive: true });
     const linked = join(base, "linked-someone");
     await symlink(real, linked, "junction");
-    expect(parentName(join(real, "app"), linked)).toBe("your home folder");
+    expect(parentName(join(real, "app"), linked)).toBe("Home");
     expect(parentName(join(real, "work", "app"), linked)).toBe("work");
-    expect(shownProjectName(real, linked)).toBe("your home folder");
+    expect(shownProjectName(real, linked)).toBe("Home");
     expect(shownProjectName(join(real, "work"), linked)).toBe("work");
     expect(shownFolder(join(real, "work", "app"), linked)).toBe(join("~", "work", "app"));
     expect(shownFolder(real, linked)).toBe("~");
     expect(shownFolder(`${real}-else`, linked)).toBe(`${real}-else`);
     if (process.platform !== "linux") {
-      expect(parentName(join(real.toUpperCase(), "app"), linked)).toBe("your home folder");
+      expect(parentName(join(real.toUpperCase(), "app"), linked)).toBe("Home");
       expect(shownFolder(join(real.toUpperCase(), "app"), linked)).toBe(join("~", "app"));
     }
     const gone = join(base, "nobody");
-    expect(parentName(join(gone, "app"), gone)).toBe("your home folder");
+    expect(parentName(join(gone, "app"), gone)).toBe("Home");
     expect(shownProjectName(join(base, "elsewhere"), gone)).toBe("elsewhere");
     await rm(base, { recursive: true, force: true });
   });
@@ -421,7 +421,7 @@ describe("createProjects", () => {
     await rm(workspace.path, { recursive: true, force: true });
     const answer = await projects.handlers["projects.list"]({}, owner);
     expect(answer.dropped).toEqual([
-      "fix-login left repo because its folder was deleted outside Satellite. git still counts fix-login as checked out there until you run git worktree prune.",
+      "fix-login left repo because its folder was deleted outside Satellite. Git still counts fix-login as checked out there until you run git worktree prune.",
     ]);
     expect(answer.projects[0]?.workspaces.map((view) => view.key)).toEqual(["main"]);
     expect(await storedWorkspaceIds(home)).toEqual([]);
@@ -459,7 +459,7 @@ describe("createProjects", () => {
     await rm(join(home, "worktrees", "repo"), { recursive: true, force: true });
     const answer = await projectsIn(home).handlers["projects.list"]({}, owner);
     expect(answer.dropped).toEqual([
-      "4 workspaces left repo because they were removed outside Satellite, fix-login, w-a, w-b and w-c. git still counts some of their branches as checked out until you run git worktree prune.",
+      "4 workspaces left repo because they were removed outside Satellite, fix-login, w-a, w-b and w-c. Git still counts some of their branches as checked out until you run git worktree prune.",
     ]);
     expect(answer.projects[0]?.workspaces.map((view) => view.key)).toEqual(["main"]);
     expect(await storedWorkspaceIds(home)).toEqual([]);
@@ -481,7 +481,7 @@ describe("createProjects", () => {
     await rm(join(home, "worktrees"), { recursive: true, force: true });
     const answer = await projects.handlers["projects.list"]({}, owner);
     expect(answer.dropped).toEqual([
-      "fix-login left repo because its folder was deleted outside Satellite. git still counts fix-login as checked out there until you run git worktree prune.",
+      "fix-login left repo because its folder was deleted outside Satellite. Git still counts fix-login as checked out there until you run git worktree prune.",
     ]);
     expect(await storedWorkspaceIds(home)).toEqual([]);
   });
@@ -812,7 +812,7 @@ describe("createProjects", () => {
         "fix-login",
       ]);
       expect(first.dropped).toEqual([
-        "Making half-made in repo stopped halfway, so Satellite leaves worktrees/repo/half-made in the Satellite home out of the list. git worktree remove --force --force on it clears it.",
+        "Making half-made in repo stopped halfway, so Satellite leaves worktrees/repo/half-made in the Satellite home out of the list. Run git worktree remove --force --force on it to clear it.",
       ]);
       expect(await storedWorkspaceIds(home)).toHaveLength(1);
       expect((await projects.handlers["projects.list"]({}, owner)).dropped).toEqual([]);

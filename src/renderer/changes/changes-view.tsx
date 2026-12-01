@@ -114,13 +114,13 @@ export function ChangesView({
         <Segmented label="Changes to show" value={view} options={views} onChange={onView} wide />
         {list?.base != null && (
           <div className="flex min-h-6 items-center px-1">
-            <Tooltip text={`from ${visibleText(list.base)}`}>
+            <Tooltip text={`From ${visibleText(list.base)}`}>
               <span
                 data-testid="changes-base"
                 dir="ltr"
                 className={`min-w-0 flex-1 truncate font-mono text-[11.5px] text-dim [unicode-bidi:isolate] ${view === "branch" ? "" : "invisible"}`}
               >
-                from <VisibleName text={list.base} />
+                From <VisibleName text={list.base} />
               </span>
             </Tooltip>
           </div>

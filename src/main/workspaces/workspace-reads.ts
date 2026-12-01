@@ -123,7 +123,7 @@ function dropSentence(
 ): string {
   const { name, branch } = record;
   if (prunable) {
-    return `${name} left ${projectName} because its folder was deleted outside Satellite. git still counts ${branch} as checked out there until you run git worktree prune.`;
+    return `${name} left ${projectName} because its folder was deleted outside Satellite. Git still counts ${branch} as checked out there until you run git worktree prune.`;
   }
   const removed = `${name} left ${projectName} because its worktree was removed outside Satellite.`;
   const holder = worktrees.findIndex(
@@ -177,7 +177,7 @@ async function readUnpushed(
 function halfMadeSentence(project: StoredProject, projectName: string, path: string): string {
   const name = basename(path);
   return bounded(
-    `Making ${name} in ${projectName} stopped halfway, so Satellite leaves worktrees/${projectSegment(project.path)}/${name} in the Satellite home out of the list. git worktree remove --force --force on it clears it.`,
+    `Making ${name} in ${projectName} stopped halfway, so Satellite leaves worktrees/${projectSegment(project.path)}/${name} in the Satellite home out of the list. Run git worktree remove --force --force on it to clear it.`,
   );
 }
 
@@ -309,7 +309,7 @@ export function droppedSentences(drops: readonly Drop[]): string[] {
     if (first === undefined) return [];
     if (group.length === 1) return [first.sentence];
     const prune = group.some((drop) => drop.prunable)
-      ? " git still counts some of their branches as checked out until you run git worktree prune."
+      ? " Git still counts some of their branches as checked out until you run git worktree prune."
       : "";
     return [
       foldedSentence(

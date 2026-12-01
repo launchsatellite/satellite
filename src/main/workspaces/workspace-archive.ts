@@ -192,7 +192,7 @@ async function readInspection(
   if (listed === undefined || listed.prunable) {
     throw new BridgeFailure(
       "refused",
-      `git no longer counts ${record.name} as a worktree, so Satellite won't archive it. Its folder stays in ${folder} in the Satellite home, and once you move it out of there Satellite forgets the workspace.`,
+      `Git no longer counts ${record.name} as a worktree, so Satellite won't archive it. Its folder stays in ${folder} in the Satellite home, and once you move it out of there Satellite forgets the workspace.`,
     );
   }
   if (listed.bare) throw failure;
@@ -308,7 +308,7 @@ async function removeFromGit(
   if (run === undefined) {
     throw new BridgeFailure(
       "failed",
-      `git didn't finish removing ${name} within 2 minutes, so some of its files may be gone already. The branch stays.`,
+      `Git didn't finish removing ${name} within 2 minutes, so some of its files may be gone already. The branch stays.`,
     );
   }
   if (run.exitCode !== 0 && run.stderr.includes(submoduleAnswer)) {
@@ -323,8 +323,8 @@ async function removeFromGit(
     throw new BridgeFailure(
       "failed",
       forced || linksRemoved > 0
-        ? `git couldn't finish removing the worktree, so some of ${name}'s files or links may be gone. The branch stays.`
-        : `git couldn't remove the worktree, so ${name} stays as it was.`,
+        ? `Git couldn't finish removing the worktree, so some of ${name}'s files or links may be gone. The branch stays.`
+        : `Git couldn't remove the worktree, so ${name} stays as it was.`,
     );
   }
   if (listed === undefined) {

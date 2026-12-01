@@ -303,7 +303,7 @@ async function run(session: AppSession): Promise<void> {
   await gone(session, "workspace-repo-second-look", "after its folder was deleted and a restart");
   await toastReads(
     session,
-    "second-look left repo because its folder was deleted outside Satellite. git still counts second-look as checked out there until you run git worktree prune.",
+    "second-look left repo because its folder was deleted outside Satellite. Git still counts second-look as checked out there until you run git worktree prune.",
     "after the restart",
   );
   await summaryReads(session, "first-look", "1 uncommitted file");

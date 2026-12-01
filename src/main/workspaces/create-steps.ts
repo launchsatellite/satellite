@@ -90,10 +90,10 @@ const hiddenMarks = new Set([
 ]);
 const quitSentence = "Satellite stopped making the workspace because it is quitting.";
 const checkoutSentence =
-  "git couldn't check out the worktree, or one of the repository's hooks failed.";
+  "Git couldn't check out the worktree, or one of the repository's hooks failed.";
 const copySentence = "Satellite couldn't copy the files .worktreeinclude lists.";
 const includeUnchecked =
-  "git couldn't say which of the files .worktreeinclude lists the new workspace ignores.";
+  "Git couldn't say which of the files .worktreeinclude lists the new workspace ignores.";
 const includeUnreadable =
   ".worktreeinclude isn't a plain file of at most 64 KiB, so Satellite won't read it.";
 const includeTooMuch =
@@ -368,7 +368,7 @@ function startStep(context: CreationContext, shared: Shared): CreationStepRun {
 
 function branchStep(context: CreationContext, shared: Shared): CreationStepRun {
   const { root, name, project, signal } = context;
-  const failure = `git couldn't make the branch ${name}.`;
+  const failure = `Git couldn't make the branch ${name}.`;
   return {
     id: "branch",
     async run() {
@@ -428,7 +428,7 @@ function worktreeStep(context: CreationContext, shared: Shared): CreationStepRun
       if (!prepared.ok) throw new StepFailure(prepared.refusal);
       if ((await isListed(root, prepared.path)) !== false) {
         throw new StepFailure(
-          `git still lists a worktree at the folder for ${name}. Run git worktree prune, then try again.`,
+          `Git still lists a worktree at the folder for ${name}. Run git worktree prune, then try again.`,
         );
       }
       stopIfQuitting(signal);
@@ -646,7 +646,7 @@ async function selectIncluded(context: CreationContext): Promise<IncludeSelectio
     signal,
   );
   stopIfQuitting(signal);
-  if (ignored?.exitCode !== 0) throw new StepFailure("git couldn't list the ignored files.");
+  if (ignored?.exitCode !== 0) throw new StepFailure("Git couldn't list the ignored files.");
   const matcher = createIncludeMatcher(parseWorktreeInclude(text));
   const entries = ignored.stdout.split("\0").filter((entry) => entry !== "");
   const selection = await beforeDeadline(

@@ -28,7 +28,7 @@ export function shownParent(
 }
 
 export function shownProject(project: NamedProject, repeated: ReadonlySet<string>): string {
-  const name = noticeName(project.name.normalize("NFC"), "a project");
+  const name = noticeName(project.name.normalize("NFC"), "Unnamed");
   const parent = shownParent(project, repeated);
   return parent === undefined
     ? name

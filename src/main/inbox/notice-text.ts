@@ -26,7 +26,7 @@ export function noticeText(
     };
   }
   const { workspace, parent } = subjects[0];
-  const name = noticeName(subjects[0].project, "a repo");
+  const name = noticeName(subjects[0].project, workspace === null ? "A repo" : "a repo");
   const project =
     parent === null ? name : `${name} in ${noticeName(parent, "a folder", noticeParentLimit)}`;
   if (workspace === null) {
@@ -39,7 +39,7 @@ export function noticeText(
     };
   }
   return {
-    title: `${noticeName(workspace, "a workspace")} needs you`,
+    title: `${noticeName(workspace, "A workspace")} needs you`,
     body:
       reason === "pull-request"
         ? `The pull request needs you in ${project}.`

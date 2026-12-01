@@ -400,7 +400,7 @@ describe("workspaceHandlers", { timeout: 30_000 }, () => {
     ).rejects.toMatchObject({
       code: "failed",
       message:
-        "git removed saved-late, but Satellite couldn't update its list. The next list drops it.",
+        "Git removed saved-late, but Satellite couldn't update its list. The next list drops it.",
     });
     await expect(stat(path)).rejects.toMatchObject({ code: "ENOENT" });
     expect(store.busy.has(record.id)).toBe(false);

@@ -74,7 +74,7 @@ function Row({
             {name === undefined ? "A session" : visibleText(name)}
           </span>
           <span data-testid={`${testId}-age`}>
-            <span className="sr-only">running for {ageWords(age)}</span>
+            <span className="sr-only">Running for {ageWords(age)}</span>
             <span aria-hidden="true" className="font-pixel uppercase tabular-nums">
               {ageReadout(age)}
             </span>

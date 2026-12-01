@@ -14,7 +14,7 @@ function isVisible(): boolean {
 
 export function workspaceLabel(project: ProjectView, workspace: WorkspaceView): string {
   if (project.missing !== null) return workspace.branch ?? workspace.name ?? "main";
-  return workspace.branch ?? workspace.name ?? "detached";
+  return workspace.branch ?? workspace.name ?? "Detached";
 }
 
 export function useProjects(notify: Notify): {

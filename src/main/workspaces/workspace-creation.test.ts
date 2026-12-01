@@ -126,7 +126,7 @@ describe("runCreation", () => {
     expect(result).toEqual({
       ok: false,
       step: "worktree",
-      sentence: "git couldn't check out the worktree, or one of the repository's hooks failed.",
+      sentence: "Git couldn't check out the worktree, or one of the repository's hooks failed.",
       undone: true,
       left: null,
     });

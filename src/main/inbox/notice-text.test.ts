@@ -80,10 +80,10 @@ describe("noticeText", () => {
     }
     expect(
       noticeText([{ project: '<>&"\n\u202e\u0007', parent: null, workspace: null }], 1).title,
-    ).toBe("a repo needs you");
+    ).toBe("A repo needs you");
     expect(
       noticeText([{ project: "repo", parent: null, workspace: "\u2066\u0000" }], 1).title,
-    ).toBe("a workspace needs you");
+    ).toBe("A workspace needs you");
   });
 
   it("keeps invisible and line breaking characters out of a name", () => {
@@ -112,7 +112,7 @@ describe("noticeText", () => {
     }
     expect(noticeName("\u0301app", "a repo")).toBe("app");
     expect(noticeText([{ project: "...", parent: null, workspace: "()" }], 1)).toEqual({
-      title: "a workspace needs you",
+      title: "A workspace needs you",
       body: "Claude Code is waiting for you in a repo.",
     });
   });

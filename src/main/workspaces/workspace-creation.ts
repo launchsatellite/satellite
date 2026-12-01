@@ -24,8 +24,8 @@ export class StepFailure extends Error {
 
 const unexpectedSentences: Record<CreationStep, string> = {
   start: "Something went wrong in Satellite. Try again.",
-  branch: "git couldn't make the branch.",
-  worktree: "git couldn't check out the worktree, or one of the repository's hooks failed.",
+  branch: "Git couldn't make the branch.",
+  worktree: "Git couldn't check out the worktree, or one of the repository's hooks failed.",
   files: "Satellite couldn't copy the files .worktreeinclude lists.",
   save: "Satellite couldn't save the workspace list.",
 };

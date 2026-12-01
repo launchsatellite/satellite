@@ -235,7 +235,7 @@ export function ToolCheckCard({ onClose }: { onClose: () => void }) {
             tabIndex={-1}
             className="font-display text-[40px] leading-[0.95] font-bold tracking-[-0.045em] outline-none"
           >
-            your tools
+            Your tools
           </h2>
           <p className="-mt-2 text-[14px] text-fg2">
             Satellite runs your own git, gh and Claude Code.

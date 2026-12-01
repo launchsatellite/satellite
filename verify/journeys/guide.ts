@@ -12,10 +12,10 @@ const commandModifier = process.platform === "darwin" ? "Meta" : "Control+Shift"
 const closedSentence = "The guide is closed. Show the guide in the command menu opens it again.";
 const savedFile = z.object({ version: z.literal(8), guideSeen: z.literal(true) });
 const titles: Record<GuideStep, string> = {
-  1: "make a workspace",
-  2: "start your agent",
-  3: "read what it did",
-  4: "orange means you",
+  1: "Make a workspace",
+  2: "Start your agent",
+  3: "Read what it did",
+  4: "Orange means you",
 };
 
 async function stepShows(session: AppSession, step: GuideStep, when: string): Promise<void> {
