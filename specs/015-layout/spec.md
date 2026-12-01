@@ -17,7 +17,7 @@ Layout owns the frame of the window, the rail, the repo view and the kit. Each f
 - Columns are the sidebar at 252, the centre and the rail at 348. Both side columns resize within limits and hide, the sidebar on Cmd+B and the rail on Cmd+E, Ctrl+Shift+E on Windows and Linux. Under 1100px of window the rail folds to one button, and the window never goes under 960. Widths and hidden states come back after a restart. With the sidebar hidden, the centre header becomes the top row. On macOS it keeps 76px clear at its left for the traffic lights, and its empty space is the drag area. On Windows and Linux the window buttons sit wherever the system puts them, on the right or, on some Linux desktops, the left, and the top row they overlap, sidebar, rail or centre header, keeps its content inside the free area the system reports through `env(titlebar-area-*)`, so nothing sits under the buttons.
 
 **Centre**
-- The selected workspace shows a 48px header, the main bar ([011](../011-title-bar/spec.md)), then one tab strip holding its sessions, then any file opened from the rail, then the one diff tab. One of them is in front at a time.
+- The selected workspace shows a 48px header, the main bar ([011](../011-title-bar/spec.md)), then one tab strip holding its sessions and its terminal, then any file opened from the rail, then the one diff tab. One of them is in front at a time.
 - Clicking a repo's name opens the repo view, while its chevron folds it. Every open session of that repo is a live tile, so sessions that share a workspace show together. Tiles follow the sidebar's order, nested worktrees included, then each workspace's tab order. Focusing a tile selects its workspace and its session, and moving between tiles of one workspace leaves the rail as it is. Grid lays tiles out side by side and two by two while each keeps at least 64 columns and 24 rows. Otherwise Focus gives one tile the stage and lists the others in a 230px strip as state cells, needs you first. The focused tile has an ultraviolet edge, is named to screen readers and takes the typing. Cmd+1 to 9 focus a tile, Cmd+Enter makes the focused tile fill the centre and brings the view back, Ctrl+Shift with the same keys on Windows and Linux. Opening the repo view starts nothing. Focusing a tile from its shortcut, going to what needs you or starting a session closes an open command menu, quick switcher or file finder, so typing never goes to a tile that isn't focused.
 
 **Rail**
@@ -33,11 +33,11 @@ Layout owns the frame of the window, the rail, the repo view and the kit. Each f
 
 **Pages and overlays**
 - Anything with sections or forms is a page in the centre or, for Settings, the whole window. A page keeps a way back and lets a needs you through as a toast.
-- A dialog is only for one quick decision, archive and remove a repo with what would be lost, quit while agents run, opening a link or a port, and the system's notice when the window stops working. The command menu is the one overlay a person summons, and it lists workspaces and commands together.
+- A dialog is only for one quick decision, archive, for one workspace or the merged ones, and remove a repo with what would be lost, close a session or terminal, paste into a terminal or custom agent, save a custom agent, quit while something would stop, open a link or a port, and the system's notice when the window stops working. The command menu is the one overlay a person summons, and it lists workspaces and commands together.
 
 **Kit**
 - Key hints are plain Geist Mono in `dim`, never boxed. Labels are sentence case. Chips carry state with a tinted edge and text. The segmented control is a sunken track with a raised choice. The kit adds the panel, the Ready card, the tile and the page.
-- Shortcuts follow one rule, one key with Cmd on macOS and Ctrl+Shift on Windows and Linux, so Escape, plain Ctrl keys and Alt always reach Claude Code.
+- Shortcuts follow one rule, one key with Cmd on macOS and Ctrl+Shift on Windows and Linux, so Escape, Alt and plain Ctrl keys, apart from Ctrl+Comma for Settings on Windows and Linux, always reach what runs there.
 
 ## Decisions
 
@@ -60,7 +60,7 @@ Layout owns the frame of the window, the rail, the repo view and the kit. Each f
 
 ## Not in scope
 
-Merging from Satellite, renaming a workspace after it exists, a board, a browser, a chat interface, content search, bulk archive and notifications other than needs you.
+Merging from Satellite, renaming a workspace after it exists, a board, a browser, a chat interface, content search and notifications other than needs you.
 
 ## Acceptance
 
@@ -74,5 +74,5 @@ A Satellite feature is accepted on macOS, Windows and Linux, in light, dark and 
 - [x] Escape, plain Ctrl keys and Alt reach Claude Code in a tile and in the single view. Proof, the `repo-view` journey for Escape, Ctrl+U and Alt+Left in a tile, the `sessions` journey for Escape on scenario `interrupts` and Ctrl+D on `session-endings` in the single view, and a driver run on `interrupts` whose stand-in received Alt+Left and Ctrl+U in the single view.
 - [x] Six live sessions in the repo view keep typing as responsive as one, and only visible tiles draw a terminal, on macOS. Proof, scenario `flood` with a timing check on macOS, as spec 004 records.
 - [ ] The same six sessions stay as responsive on Windows and Linux. Proof, the same timing check on each system.
-- [x] The only dialogs left are the ones listed, and a needs you arriving on a page shows as a toast. Proof, the users of the kit's `Dialog`, which are archive, remove a repo and the link dialog, beside the native quit question, and scenario `needs-permission` with Settings opened while alpha's Claude Code turns to ask.
+- [x] The only dialogs left are the ones listed, and a needs you arriving on a page shows as a toast. Proof, the users of the kit's `Dialog`, which are archive, for one workspace or the merged ones, remove a repo, close a session or terminal, check pasted text and the link dialog, beside the native questions for quitting and saving a custom agent and the native notice that the window stopped, and scenario `needs-permission` with Settings opened while alpha's Claude Code turns to ask.
 - [x] DESIGN.md, SATELLITE.md and BRAND.html describe the shipped layout and kit. Proof, an independent review of the docs against the code in the last pull request.
