@@ -172,15 +172,20 @@ async function setup(options: { push?: boolean; pushOther?: boolean } = {}) {
   let time = 1_000_000;
   const needing = vi.fn<(list: readonly Needing[]) => void>();
   let lookups = Promise.resolve();
+  let lookedUp = 0;
+  const store = storeOf(
+    [
+      { id: firstId, path: repo },
+      { id: secondId, path: other },
+    ],
+    () => {
+      lookedUp += 1;
+      return lookups;
+    },
+  );
   const reads = createPullRequests({
     home: base,
-    store: storeOf(
-      [
-        { id: firstId, path: repo },
-        { id: secondId, path: other },
-      ],
-      () => lookups,
-    ),
+    store,
     onNeeding: needing,
     now: () => time,
     after: () => Promise.resolve(),
@@ -221,6 +226,8 @@ async function setup(options: { push?: boolean; pushOther?: boolean } = {}) {
     reads.handlers["pullRequest.read"]({ workspace, detail, fresh }, owner);
   return {
     reads,
+    store,
+    lookedUp: () => lookedUp,
     repo,
     other,
     needing,
@@ -836,6 +843,26 @@ describe("pull request reads", { timeout: 30_000 }, () => {
     advance(10_000);
     expect(await read(first)).toEqual({ kind: "unavailable", reason: "offline" });
     expect(needing).toHaveBeenLastCalledWith([]);
+  });
+
+  it("starts no read for a removed project from one that waited for another", async () => {
+    const { reads, store, lookedUp, repo, read, calls, ghStarted, hold } = await setup();
+    await hold(true);
+    const summary = expect(read(first)).rejects.toMatchObject({ code: "not-found" });
+    await ghStarted();
+    const before = lookedUp();
+    const detailed = expect(read(first, true)).rejects.toMatchObject({
+      message: "Satellite is removing that repo.",
+    });
+    await vi.waitFor(() => {
+      expect(lookedUp()).toBe(before + 2);
+    });
+    const started = (await calls()).length;
+    store.removing.add(firstId);
+    await reads.stopReads((folder) => folder === repo);
+    await summary;
+    await detailed;
+    expect(await calls()).toHaveLength(started);
   });
 
   it("forgets a workspace only when its own folder is covered", async () => {

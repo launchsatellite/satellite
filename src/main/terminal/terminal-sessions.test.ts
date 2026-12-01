@@ -1633,6 +1633,46 @@ describe("createTerminalSessions", () => {
     expect(ptys).toHaveLength(0);
   });
 
+  it("never holds a removal back for a start that stalls before its process, which never spawns", async () => {
+    const pending = Promise.withResolvers<string | undefined>();
+    const last = fakeLast();
+    last.get.mockImplementation(() => pending.promise);
+    const sessions = create({ last });
+    const { mine } = owners();
+    const starting = sessions.handlers["terminal.start"](
+      { id: terminalId(1), ...size, resume: true },
+      mine,
+    );
+    await vi.waitFor(() => {
+      expect(last.get).toHaveBeenCalled();
+    });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], fakeNodeBuiltins: true });
+    try {
+      const stopping = sessions.stopProject(projectId);
+      await vi.advanceTimersByTimeAsync(quitBoundMs);
+      expect(await stopping).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+    pending.resolve(recorded);
+    await starting;
+    expect(ptys).toHaveLength(0);
+  });
+
+  it("never confirms a removal while a process has not ended", async () => {
+    const sessions = create();
+    const { mine } = owners();
+    await sessions.handlers["terminal.start"]({ id: terminalId(1), ...size }, mine);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], fakeNodeBuiltins: true });
+    try {
+      const stopping = sessions.stopProject(projectId);
+      await vi.advanceTimersByTimeAsync(quitBoundMs);
+      expect(await stopping).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("counts and waits for a terminal in a folder that is still being ended", async () => {
     const sessions = create();
     const { mine } = owners();

@@ -440,8 +440,6 @@ export function createTerminalSessions({
     for (const session of stopping) end(session.id, session);
     await settled(stopping);
     freeGone();
-    const left = alive();
-    return !stopping.some((session) => left.has(session));
   };
 
   const holds = (sessionId: string) =>
@@ -901,10 +899,18 @@ export function createTerminalSessions({
         const held = stillHeld(saved.filter((hold) => isInsidePath(folder, hold.folder)));
         return held.length > 0 || inside(folder).some(({ waitedOut }) => waitedOut);
       },
-      stopInside: (folder) => stop(inside(folder)),
+      async stopInside(folder) {
+        const stopping = inside(folder);
+        await stop(stopping);
+        const left = alive();
+        return !stopping.some((session) => left.has(session));
+      },
     },
-    stopProject: (projectId) =>
-      stop([...alive()].filter(({ workspace }) => workspace.projectId === projectId)),
+    async stopProject(projectId) {
+      const stopping = [...alive()].filter(({ workspace }) => workspace.projectId === projectId);
+      await stop(stopping);
+      return !stopping.some((session) => running.has(session));
+    },
     hookEvent(launchId, event, sessionId) {
       const session = launches.get(launchId);
       if (session === undefined || session.ended) return;

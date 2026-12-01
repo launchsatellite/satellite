@@ -550,10 +550,11 @@ export function createPullRequests({
           owners.set(key, owner);
           if (memory.has(key)) tellNeeding();
         }
-        const folder = await sessionFolder(home, store, workspace, sentences);
+        let folder = await sessionFolder(home, store, workspace, sentences);
         let joined = running.get(key);
         if (joined !== undefined && !joined.detail && detail) {
           await joined.answer.catch(() => undefined);
+          folder = await sessionFolder(home, store, workspace, sentences);
           joined = running.get(key);
         }
         if (joined !== undefined && (joined.detail || !detail)) return joined.answer;
