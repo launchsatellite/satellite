@@ -33,11 +33,11 @@ Layout owns the frame of the window, the rail, the repo view and the kit. Each f
 
 **Pages and overlays**
 - Anything with sections or forms is a page in the centre or, for Settings, the whole window. A page keeps a way back and lets a needs you through as a toast.
-- A dialog is only for one quick decision, archive, for one workspace or the merged ones, and remove a repo with what would be lost, close a session or terminal, paste into a terminal or custom agent, save a custom agent, quit while something would stop, open a link or a port, and the system's notice when the window stops working. The command menu is the one overlay a person summons, and it lists workspaces and commands together.
+- A dialog is only for one quick decision, archive, for one workspace or the merged ones, and remove a repo with what would be lost, close a session or terminal, paste into a terminal or custom agent, save a custom agent, quit while work may still be running, open a link or a port, and the system's notice when the window stops working. The command menu is the one overlay a person summons, and it lists workspaces and commands together.
 
 **Kit**
 - Key hints are plain Geist Mono in `dim`, never boxed. Labels are sentence case. Chips carry state with a tinted edge and text. The segmented control is a sunken track with a raised choice. The kit adds the panel, the Ready card, the tile and the page.
-- Shortcuts follow one rule, one key with Cmd on macOS and Ctrl+Shift on Windows and Linux, so Escape, Alt and plain Ctrl keys, apart from Ctrl+Comma for Settings on Windows and Linux, always reach what runs there.
+- Shortcuts follow one rule, one key with Cmd on macOS and Ctrl+Shift on Windows and Linux, so Escape, Alt and plain Ctrl keys, apart from Ctrl+Comma for Settings on Windows and Linux, always reach what runs in the terminal.
 
 ## Decisions
 
