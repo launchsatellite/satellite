@@ -12,7 +12,6 @@ import { BridgeFailure, type BridgeHandlers, type BridgeOwner } from "../bridge/
 import { currentBranch } from "../changes/change-base.ts";
 import { waitForReads, type ActiveRead } from "../changes/changes-handlers.ts";
 import type { Needing } from "../inbox/notices.ts";
-import { isInsidePath } from "../platform/paths.ts";
 import { AbandonedRun, runTool, ToolStopped, type ToolRun } from "../platform/tools.ts";
 import type { ProjectStore } from "../projects/project-list.ts";
 import { sessionFolder } from "../sessions/session-folder.ts";
@@ -35,7 +34,7 @@ import { branchFacts, isPushed, type BranchFacts } from "./pushed-branch.ts";
 
 export interface PullRequests {
   handlers: Pick<BridgeHandlers, "pullRequest.read" | "pullRequest.log">;
-  stopInside(folder: string): Promise<void>;
+  stopReads(covers: (folder: string) => boolean): Promise<void>;
   stopAll(): Promise<void>;
   sweepStale(): Promise<void>;
 }
@@ -590,13 +589,13 @@ export function createPullRequests({
         return answer;
       },
     },
-    async stopInside(folder) {
+    async stopReads(covers) {
       const stopping = [...active].filter(
-        (read) => read.folder !== undefined && isInsidePath(folder, read.folder),
+        (read) => read.folder !== undefined && covers(read.folder),
       );
       for (const read of stopping) read.controller.abort(new BridgeFailure("not-found", gone));
       for (const [key, held] of memory) {
-        if (!isInsidePath(folder, held.folder)) continue;
+        if (!covers(held.folder)) continue;
         memory.delete(key);
         owners.delete(key);
         for (const asked of lastLogs.keys()) {

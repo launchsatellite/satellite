@@ -8,7 +8,7 @@ import type {
 import { BridgeFailure, type BridgeHandlers, type BridgeOwner } from "../bridge/registry.ts";
 import type { ToolRun } from "../platform/tools.ts";
 import { gitReadMs, storedObjects, runGit } from "../workspaces/git-command.ts";
-import { isInsidePath, samePath } from "../platform/paths.ts";
+import { samePath } from "../platform/paths.ts";
 import type { ProjectStore } from "../projects/project-list.ts";
 import { sessionFolder } from "../sessions/session-folder.ts";
 import { countUnpushed, hasRemote, readTracking } from "../workspaces/branch-tracking.ts";
@@ -27,7 +27,7 @@ import { createReadQueue } from "./read-queue.ts";
 
 export interface Changes {
   handlers: Pick<BridgeHandlers, "changes.list" | "changes.file">;
-  stopInside(folder: string): Promise<void>;
+  stopReads(covers: (folder: string) => boolean): Promise<void>;
   stopAll(): Promise<void>;
 }
 export interface ActiveRead {
@@ -408,9 +408,9 @@ export function createChanges({ home, store }: { home: string; store: ProjectSto
       for (const read of stopping) read.controller.abort(movedOn());
       await waitForReads(stopping);
     },
-    async stopInside(folder) {
+    async stopReads(covers) {
       const stopping = [...active].filter(
-        (read) => read.folder !== undefined && isInsidePath(folder, read.folder),
+        (read) => read.folder !== undefined && covers(read.folder),
       );
       for (const read of stopping) {
         read.controller.abort(new BridgeFailure("not-found", changesSentences.gone));

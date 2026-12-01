@@ -36,6 +36,7 @@ interface ProjectsOptions {
   chooseFolder: (window: BrowserWindow | undefined) => Promise<string | undefined>;
   window: () => BrowserWindow | undefined;
   stopSessions: (folder: string) => Promise<boolean>;
+  stopProject: (projectId: string, folders: readonly string[]) => Promise<boolean>;
   recorded: (projects: readonly StoredProject[]) => void;
 }
 interface ProjectAnswer {
@@ -205,17 +206,12 @@ function unconfirmedStop(project: string): string {
   return `Satellite can't confirm that every session and terminal in ${project} ended, so it stays in Satellite. Try again, and restart your computer if this stays.`;
 }
 
-function pendingStarts(): Promise<void> {
-  return new Promise((resolve) => {
-    setImmediate(resolve);
-  });
-}
-
 export function createProjects({
   home,
   chooseFolder,
   window,
   stopSessions,
+  stopProject,
   recorded,
 }: ProjectsOptions): Projects {
   const file = createProjectsFile(home);
@@ -483,12 +479,11 @@ export function createProjects({
       const live = await liveWorkspaces(checking, home);
       if (live > 0) throw new BridgeFailure("refused", stillHas(name, live));
     }
-    await pendingStarts();
     const { workspaces } = await store.project(id);
-    const stopped = await Promise.all(
-      [path, ...workspaces.map((workspace) => workspace.path)].map(stopSessions),
-    );
-    if (stopped.includes(false)) throw new BridgeFailure("refused", unconfirmedStop(name));
+    const folders = [path, ...workspaces.map((workspace) => workspace.path)];
+    if (!(await stopProject(id, folders))) {
+      throw new BridgeFailure("refused", unconfirmedStop(name));
+    }
     let forgotWorkspaces = 0;
     await replace((latest) => {
       const project = latest.find((candidate) => candidate.id === id);

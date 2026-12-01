@@ -838,11 +838,13 @@ describe("pull request reads", { timeout: 30_000 }, () => {
     expect(needing).toHaveBeenLastCalledWith([]);
   });
 
-  it("forgets a workspace when it is archived", async () => {
+  it("forgets a workspace only when its own folder is covered", async () => {
     const { answer, read, needing, reads, repo } = await setup();
     await answer("view", { stdout: viewJson([{ conclusion: "FAILURE" }]) });
     await read(first);
-    await reads.stopInside(repo);
+    await reads.stopReads((folder) => folder !== repo);
+    expect(needing).not.toHaveBeenLastCalledWith([]);
+    await reads.stopReads((folder) => folder === repo);
     expect(needing).toHaveBeenLastCalledWith([]);
   });
 

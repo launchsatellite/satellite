@@ -9,6 +9,7 @@ import { createFiles, type Files } from "./files/files-handlers.ts";
 import { noticeSubject } from "./inbox/notice-subject.ts";
 import { createNotices, type Needing, type Notices } from "./inbox/notices.ts";
 import { chooseFolder } from "./platform/folder-dialog.ts";
+import { isInsidePath, samePath } from "./platform/paths.ts";
 import { prepareSatelliteHome, satelliteHome } from "./platform/satellite-home.ts";
 import {
   prepareSystemNotices,
@@ -208,6 +209,13 @@ function assemble(home: string): Parts {
     chooseFolder,
     window: mainWindow,
     stopSessions: (folder) => sessionsInside.stopInside(folder),
+    stopProject: async (projectId, folders) => {
+      const [ended] = await Promise.all([
+        terminals.stopProject(projectId),
+        stopReads((folder) => folders.some((own) => samePath(own, folder))),
+      ]);
+      return ended;
+    },
     recorded: (list) => {
       watch.watchProjects(list);
       void last.keepOnly(
@@ -256,15 +264,19 @@ function assemble(home: string): Parts {
   const processes = createProcesses({ roots: () => terminals.roots() });
   const changes = createChanges({ home, store: projects.store });
   const files = createFiles({ home, store: projects.store });
+  const stopReads = (covers: (folder: string) => boolean) =>
+    Promise.all([
+      changes.stopReads(covers),
+      files.stopReads(covers),
+      pullRequests.stopReads(covers),
+    ]);
   const sessionsInside = {
     countInside: (folder: string) => terminals.sessionsInside.countInside(folder),
     lostInside: (folder: string) => terminals.sessionsInside.lostInside(folder),
     stopInside: async (folder: string) => {
       const [ended] = await Promise.all([
         terminals.sessionsInside.stopInside(folder),
-        changes.stopInside(folder),
-        files.stopInside(folder),
-        pullRequests.stopInside(folder),
+        stopReads((at) => isInsidePath(folder, at)),
       ]);
       return ended;
     },
