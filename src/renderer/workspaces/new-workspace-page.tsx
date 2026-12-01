@@ -165,7 +165,7 @@ function StepRows({ steps, name }: { steps: Steps; name: string }) {
 }
 
 export function NewWorkspacePage({
-  projects,
+  projects: known,
   first,
   onBack,
   onBusy,
@@ -191,7 +191,16 @@ export function NewWorkspacePage({
   const [start, setStart] = useState(defaultStart);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [steps, setSteps] = useState<Steps>(pendingSteps);
+  const projects = known.filter(({ id, missing }) => missing === null || id === projectId);
   const project = projects.find((listed) => listed.id === projectId);
+  const chooseProject = (chosen: string) => {
+    setRefusal(null);
+    setStart(defaultStart);
+    setPhase({ kind: "reading" });
+    setProjectId(chosen);
+  };
+  const next = projects[0] ?? known[0];
+  if (project === undefined && next !== undefined) chooseProject(next.id);
   const projectName = visibleText(project?.name ?? "");
   const platform = keyboardPlatform();
   const choices = useAgentChoices();
@@ -234,7 +243,7 @@ export function NewWorkspacePage({
   const unsendable = wordy ? requestProblem(choice, trimmed) : null;
   const problem = workspaceNameProblem(name);
   const ready =
-    project !== undefined &&
+    project?.missing === null &&
     phase.kind === "form" &&
     problem === null &&
     wordy &&
@@ -389,12 +398,7 @@ export function NewWorkspacePage({
         testId="workspace-repo"
         value={projectId}
         disabled={phase.kind === "running"}
-        onChange={(chosen) => {
-          setRefusal(null);
-          setStart(defaultStart);
-          setPhase({ kind: "reading" });
-          setProjectId(chosen);
-        }}
+        onChange={chooseProject}
         options={projects.map((listed) => ({
           value: listed.id,
           label: visibleLabel(listed.name),

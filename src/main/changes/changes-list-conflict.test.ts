@@ -84,6 +84,7 @@ async function movedBase() {
     removeWorkspace: () => Promise.resolve(),
     busy: new Set(),
     creating: new Set(),
+    removing: new Set(),
   };
   return createChanges({ home, store });
 }

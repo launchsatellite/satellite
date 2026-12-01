@@ -19,6 +19,9 @@ const sessionSentences: FolderSentences = {
 
 export async function recordedFolder(store: ProjectStore, ref: WorkspaceRef, archiving: string) {
   const project = await store.project(ref.projectId);
+  if (store.removing.has(project.id)) {
+    throw new BridgeFailure("refused", "Satellite is removing that repo.");
+  }
   if (ref.workspace === "main") return { project, path: project.path, record: undefined };
   const record = project.workspaces.find((workspace) => workspace.id === ref.workspace);
   if (record === undefined) {

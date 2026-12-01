@@ -17,6 +17,7 @@ import { promisify } from "node:util";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import type { BridgeOwner } from "../bridge/registry.ts";
+import { sessionFolder } from "../sessions/session-folder.ts";
 import { workspaceHandlers } from "../workspaces/workspace-handlers.ts";
 import { createProjects, parentName, shownFolder, shownProjectName } from "./project-list.ts";
 import type { StoredProject, StoredWorkspace } from "./projects-file.ts";
@@ -182,7 +183,7 @@ async function storedWorkspaceIds(home: string): Promise<string[]> {
 
 function projectsIn(
   home: string,
-  stopSessions: (folder: string) => Promise<void> = () => Promise.resolve(),
+  stopSessions: (folder: string) => Promise<boolean> = () => Promise.resolve(true),
 ) {
   return createProjects({
     home,
@@ -274,7 +275,7 @@ describe("createProjects", () => {
     try {
       for (const project of projects) {
         await expect(handlers["projects.remove"]({ projectId: project.id }, owner)).rejects.toThrow(
-          "Satellite couldn't save the repo list. Nothing changed.",
+          /^Satellite couldn't save the repo list, so [ab] stays\. Anything running there has stopped\.$/,
         );
       }
     } finally {
@@ -315,7 +316,7 @@ describe("createProjects", () => {
       home,
       chooseFolder: () => Promise.resolve(undefined),
       window: () => undefined,
-      stopSessions: () => Promise.resolve(),
+      stopSessions: () => Promise.resolve(true),
       recorded: () => undefined,
     });
     for (let refresh = 0; refresh < 3; refresh += 1) {
@@ -369,7 +370,7 @@ describe("createProjects", () => {
       home: join(base, "home"),
       chooseFolder: () => Promise.resolve(base),
       window: () => undefined,
-      stopSessions: () => Promise.resolve(),
+      stopSessions: () => Promise.resolve(true),
       recorded: () => undefined,
     });
     const first = handlers["projects.drop"]({ path: hung.path }, owner);
@@ -426,7 +427,7 @@ describe("createProjects", () => {
     const { home, workspace } = await repoWithWorkspace();
     const stopSessions = vi.fn((folder: string) => {
       expect(folder).toBeTypeOf("string");
-      return Promise.resolve();
+      return Promise.resolve(true);
     });
     const projects = projectsIn(home, stopSessions);
     await projects.handlers["projects.list"]({}, owner);
@@ -567,7 +568,7 @@ describe("createProjects", () => {
     const { home, repo, workspace } = await repoWithWorkspace();
     const stopSessions = vi.fn((folder: string) => {
       expect(folder).toBeTypeOf("string");
-      return Promise.resolve();
+      return Promise.resolve(true);
     });
     const projects = projectsIn(home, stopSessions);
     await rm(repo, { recursive: true, force: true });
@@ -581,6 +582,45 @@ describe("createProjects", () => {
     expect(stopSessions.mock.calls.map(([folder]) => folder).sort()).toEqual(
       [repo, workspace.path].sort(),
     );
+  });
+
+  it("keeps a project recorded and starts nothing in it until its sessions have stopped", async () => {
+    timers.real = true;
+    const home = await homeWith([await mkdtemp(join(tmpdir(), "satellite-project-stop-"))]);
+    const stopping = Promise.withResolvers<boolean>();
+    const stopSessions = vi.fn(() => stopping.promise);
+    const { handlers, store } = projectsIn(home, stopSessions);
+    const id = (await store.list())[0]?.id ?? "";
+    const removal = handlers["projects.remove"]({ projectId: id }, owner);
+    await vi.waitFor(() => {
+      expect(stopSessions).toHaveBeenCalledOnce();
+    });
+    expect((await store.list()).map((project) => project.id)).toEqual([id]);
+    await expect(
+      sessionFolder(home, store, { projectId: id, workspace: "main" }),
+    ).rejects.toMatchObject({ code: "refused", message: "Satellite is removing that repo." });
+    await expect(handlers["projects.remove"]({ projectId: id }, owner)).rejects.toThrow(
+      "Satellite is already removing",
+    );
+    stopping.resolve(true);
+    expect(await removal).toEqual({ forgotWorkspaces: 0 });
+    expect(await store.list()).toEqual([]);
+  });
+
+  it("keeps a project whose sessions can't be confirmed stopped, and removes it on a later try", async () => {
+    timers.real = true;
+    const folder = await mkdtemp(join(tmpdir(), "satellite-project-unconfirmed-"));
+    const home = await homeWith([folder]);
+    const stopSessions = vi.fn(() => Promise.resolve(true)).mockResolvedValueOnce(false);
+    const { handlers, store } = projectsIn(home, stopSessions);
+    const id = (await store.list())[0]?.id ?? "";
+    await expect(handlers["projects.remove"]({ projectId: id }, owner)).rejects.toMatchObject({
+      code: "refused",
+    });
+    expect((await store.list()).map((project) => project.id)).toEqual([id]);
+    expect(await sessionFolder(home, store, { projectId: id, workspace: "main" })).toBe(folder);
+    await handlers["projects.remove"]({ projectId: id }, owner);
+    expect(await store.list()).toEqual([]);
   });
 
   it("counts commits on no remote as ahead when a branch has no upstream", async () => {
@@ -792,7 +832,7 @@ describe("createProjects", () => {
         home,
         chooseFolder: () => Promise.resolve(undefined),
         window: () => undefined,
-        stopSessions: () => Promise.resolve(),
+        stopSessions: () => Promise.resolve(true),
         recorded,
       });
       await projects.handlers["projects.list"]({}, owner);

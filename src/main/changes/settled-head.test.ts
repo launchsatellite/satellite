@@ -72,6 +72,7 @@ async function cleanTopic() {
       removeWorkspace: () => Promise.resolve(),
       busy: new Set(),
       creating: new Set(),
+      removing: new Set(),
     },
   });
   const owner = createPageOwners<object>(() => undefined).ownerFor({});

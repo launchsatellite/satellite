@@ -60,6 +60,7 @@ function fakeStore(projects: StoredProject[]): ProjectStore {
         () => false,
       ),
     creating: new Set(),
+    removing: new Set(),
     list: () => Promise.resolve(projects),
     project(projectId) {
       const found = projects.find((project) => project.id === projectId);
@@ -108,6 +109,22 @@ afterEach(() => {
 });
 
 describe("workspaceHandlers", { timeout: 30_000 }, () => {
+  it("makes nothing in a project while it is being removed", async () => {
+    const project = await repository("leaving");
+    const store = fakeStore([project]);
+    store.removing.add(project.id);
+    const { handlers } = workspaceHandlers({
+      inFront: () => true,
+      home: join(base, "home"),
+      store,
+      sessions: noSessions,
+    });
+    await expect(
+      handlers["workspaces.create"](request(project.id, "late"), recordingOwner().owner),
+    ).rejects.toMatchObject({ code: "refused", message: "Satellite is removing leaving." });
+    expect(store.creating.size).toBe(0);
+  });
+
   it("runs one creation per project and four at once, even when asked together", async () => {
     const projects = await Promise.all(
       ["one", "two", "three", "four", "five"].map((name) => repository(name)),
