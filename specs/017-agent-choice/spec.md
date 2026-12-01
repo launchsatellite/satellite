@@ -4,11 +4,11 @@ Status **Done** · Depends on **004, 012, 016**
 
 ## Why
 
-People work with more than one coding agent, and some build their own. Satellite started only Claude Code. Here each session runs the agent the user picks, in that agent's own interface, with the best support that agent allows.
+People work with more than one coding agent, and some build their own. Each session runs the agent the user picks, in that agent's own interface, with the best support that agent allows.
 
 ## Scope
 
-- **Agents.** Claude Code and Codex are built in. A built-in agent is one entry that says how it is found, started, resumed and read, and whatever it can't do is not offered. Claude Code works as before ([004](../004-claude-code-sessions/spec.md)).
+- **Agents.** Claude Code and Codex are built in. A built-in agent is one entry that says how it is found, started, resumed and read, and whatever it can't do is not offered. Claude Code works as its own spec says ([004](../004-claude-code-sessions/spec.md)).
 - **Start.** Start and the plus use the last used agent and name it. The arrow beside each lists every agent in a fixed order with a check on the one they start, and the plus's arrow ends with a line and Terminal. Choosing an agent starts it there. It becomes the last used one only after it started, and Terminal never does. When the last used agent can't be found, Satellite says so and never starts another in its place. New workspace offers the same choice, and its request goes to the chosen agent as its first message.
 - **Codex preview.** Choices call it Codex (preview), and Satellite says it has not been tested with a real account. Satellite runs the user's own `codex`, at least 0.172.0, and never its npm batch file on Windows. `--no-daemon` keeps its work inside the session, so Running processes, closing and crash recovery see all of it. Its approvals, sandbox, sign-in and settings stay the user's, apart from the terminal title, which for that session holds only the session's name.
 - **Codex status.** It comes only from the status reports Codex prints (OSC 7501), read in the background process within bounds. Working, needs you, done and idle follow them, and an error rests at idle. Before the first report, and after one that clears it, its status can't be seen, so closing and quitting ask. Only a report's state counts, from one without a record id, and its other fields are ignored. A report only sets a status. It starts, answers and approves nothing.
@@ -52,7 +52,7 @@ Codex is proven with a stand-in built from its source, never with a real account
 - [x] A report printed in a real terminal arrives on macOS, Windows and Linux. Proof, a unit test with the real pseudo terminal.
 - [x] Resume opens Codex's own list only on a click, and is refused while a Codex session there is open or lost. Proof, journey `codex` and unit tests.
 - [x] Start, the plus and New workspace name and use the last used agent, also after a restart. A failed start doesn't change it and never starts another agent. Proof, journeys `codex` and `missing` and unit tests of the saved state.
-- [x] Claude Code starts, resumes, reports its status and takes sent requests as before, and a missing Codex never stops it from resuming by itself. Proof, its unit tests and journeys, and journey `codex`.
+- [x] Claude Code starts, resumes, reports its status and takes sent requests as spec 004 says, and a missing Codex never stops it from resuming by itself. Proof, its unit tests and journeys, and journey `codex`.
 - [x] A custom agent is saved only after the system question, runs without a shell and offers only the commands it has. Proof, unit tests of the parser, the store, the bridge and the sessions, and journey `custom-agent`.
 - [x] On Windows a batch file is refused, and a program in a folder with spaces starts with no arguments. Proof, unit tests, one of them a real start on Windows.
 - [x] A request a custom agent can't take makes no workspace and stays with the reason. Proof, journey `custom-agent` and unit tests.
