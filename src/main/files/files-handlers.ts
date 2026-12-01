@@ -2,7 +2,6 @@ import type { FilesFind, FilesList, FileRead, WorkspaceRef } from "../../shared/
 import { movedOn, waitForReads, type ActiveRead } from "../changes/changes-handlers.ts";
 import { createReadQueue } from "../changes/read-queue.ts";
 import { BridgeFailure, type BridgeHandlers, type BridgeOwner } from "../bridge/registry.ts";
-import { isInsidePath } from "../platform/paths.ts";
 import type { ProjectStore } from "../projects/project-list.ts";
 import { sessionFolder } from "../sessions/session-folder.ts";
 import { readFileForViewing } from "./file-read.ts";
@@ -11,7 +10,7 @@ import { rankReadable, readNames } from "./name-index.ts";
 
 export interface Files {
   handlers: Pick<BridgeHandlers, "files.list" | "files.read" | "files.find">;
-  stopInside(folder: string): Promise<void>;
+  stopReads(covers: (folder: string) => boolean): Promise<void>;
   stopAll(): Promise<void>;
 }
 interface Names {
@@ -144,9 +143,9 @@ export function createFiles({ home, store }: { home: string; store: ProjectStore
       for (const read of stopping) read.controller.abort(movedOn());
       await waitForReads(stopping);
     },
-    async stopInside(folder) {
+    async stopReads(covers) {
       const stopping = [...active].filter(
-        (read) => read.folder !== undefined && isInsidePath(folder, read.folder),
+        (read) => read.folder !== undefined && covers(read.folder),
       );
       for (const read of stopping) {
         read.controller.abort(new BridgeFailure("not-found", filesSentences.gone));

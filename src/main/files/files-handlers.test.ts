@@ -181,7 +181,7 @@ describe("files handlers", { timeout: 30_000 }, () => {
       ownerOf(1),
     );
     await until(() => held.reads === 1);
-    const stopping = files.stopInside(repo);
+    const stopping = files.stopReads((folder) => folder === repo);
     release();
     await expect(reading).rejects.toMatchObject({
       code: "not-found",

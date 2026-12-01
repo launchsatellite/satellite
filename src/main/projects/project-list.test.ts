@@ -183,14 +183,16 @@ async function storedWorkspaceIds(home: string): Promise<string[]> {
 
 function projectsIn(
   home: string,
-  stopSessions: (folder: string) => Promise<boolean> = () => Promise.resolve(true),
+  stops: Partial<Pick<Parameters<typeof createProjects>[0], "stopSessions" | "stopProject">> = {},
 ) {
   return createProjects({
     home,
     chooseFolder: () => Promise.resolve(undefined),
     window: () => undefined,
-    stopSessions,
+    stopSessions: () => Promise.resolve(true),
+    stopProject: () => Promise.resolve(true),
     recorded: () => undefined,
+    ...stops,
   });
 }
 
@@ -317,6 +319,7 @@ describe("createProjects", () => {
       chooseFolder: () => Promise.resolve(undefined),
       window: () => undefined,
       stopSessions: () => Promise.resolve(true),
+      stopProject: () => Promise.resolve(true),
       recorded: () => undefined,
     });
     for (let refresh = 0; refresh < 3; refresh += 1) {
@@ -371,6 +374,7 @@ describe("createProjects", () => {
       chooseFolder: () => Promise.resolve(base),
       window: () => undefined,
       stopSessions: () => Promise.resolve(true),
+      stopProject: () => Promise.resolve(true),
       recorded: () => undefined,
     });
     const first = handlers["projects.drop"]({ path: hung.path }, owner);
@@ -429,7 +433,7 @@ describe("createProjects", () => {
       expect(folder).toBeTypeOf("string");
       return Promise.resolve(true);
     });
-    const projects = projectsIn(home, stopSessions);
+    const projects = projectsIn(home, { stopSessions });
     await projects.handlers["projects.list"]({}, owner);
     expect(stopSessions).not.toHaveBeenCalled();
     await rm(workspace.path, { recursive: true, force: true });
@@ -564,13 +568,13 @@ describe("createProjects", () => {
     expect(await stat(join(workspace.path, "a")).then((entry) => entry.isFile())).toBe(true);
   });
 
-  it("forgets a missing project with its workspaces and stops the sessions in each", async () => {
+  it("forgets a missing project and stops it by its id and its own folders", async () => {
     const { home, repo, workspace } = await repoWithWorkspace();
-    const stopSessions = vi.fn((folder: string) => {
-      expect(folder).toBeTypeOf("string");
-      return Promise.resolve(true);
-    });
-    const projects = projectsIn(home, stopSessions);
+    const stopSessions = vi.fn(() => Promise.resolve(true));
+    const stopProject = vi.fn((id: string, folders: readonly string[]) =>
+      Promise.resolve(id !== "" && folders.length > 0),
+    );
+    const projects = projectsIn(home, { stopSessions, stopProject });
     await rm(repo, { recursive: true, force: true });
     const [project] = (await projects.handlers["projects.list"]({}, owner)).projects;
     expect(project?.missing).toBe("folder");
@@ -579,21 +583,20 @@ describe("createProjects", () => {
       await projects.handlers["projects.remove"]({ projectId: project?.id ?? "" }, owner),
     ).toEqual({ forgotWorkspaces: 1 });
     expect(await storedWorkspaceIds(home)).toEqual([]);
-    expect(stopSessions.mock.calls.map(([folder]) => folder).sort()).toEqual(
-      [repo, workspace.path].sort(),
-    );
+    expect(stopProject.mock.calls).toEqual([[project?.id, [repo, workspace.path]]]);
+    expect(stopSessions).not.toHaveBeenCalled();
   });
 
   it("keeps a project recorded and starts nothing in it until its sessions have stopped", async () => {
     timers.real = true;
     const home = await homeWith([await mkdtemp(join(tmpdir(), "satellite-project-stop-"))]);
     const stopping = Promise.withResolvers<boolean>();
-    const stopSessions = vi.fn(() => stopping.promise);
-    const { handlers, store } = projectsIn(home, stopSessions);
+    const stopProject = vi.fn(() => stopping.promise);
+    const { handlers, store } = projectsIn(home, { stopProject });
     const id = (await store.list())[0]?.id ?? "";
     const removal = handlers["projects.remove"]({ projectId: id }, owner);
     await vi.waitFor(() => {
-      expect(stopSessions).toHaveBeenCalledOnce();
+      expect(stopProject).toHaveBeenCalledOnce();
     });
     expect((await store.list()).map((project) => project.id)).toEqual([id]);
     await expect(
@@ -611,8 +614,8 @@ describe("createProjects", () => {
     timers.real = true;
     const folder = await mkdtemp(join(tmpdir(), "satellite-project-unconfirmed-"));
     const home = await homeWith([folder]);
-    const stopSessions = vi.fn(() => Promise.resolve(true)).mockResolvedValueOnce(false);
-    const { handlers, store } = projectsIn(home, stopSessions);
+    const stopProject = vi.fn(() => Promise.resolve(true)).mockResolvedValueOnce(false);
+    const { handlers, store } = projectsIn(home, { stopProject });
     const id = (await store.list())[0]?.id ?? "";
     await expect(handlers["projects.remove"]({ projectId: id }, owner)).rejects.toMatchObject({
       code: "refused",
@@ -853,6 +856,7 @@ describe("createProjects", () => {
         chooseFolder: () => Promise.resolve(undefined),
         window: () => undefined,
         stopSessions: () => Promise.resolve(true),
+        stopProject: () => Promise.resolve(true),
         recorded,
       });
       await projects.handlers["projects.list"]({}, owner);

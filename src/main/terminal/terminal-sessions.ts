@@ -76,6 +76,7 @@ export interface WorkspaceSessions {
 export interface TerminalSessions {
   handlers: TerminalHandlers;
   sessionsInside: WorkspaceSessions;
+  stopProject(projectId: string): Promise<boolean>;
   hookEvent(launchId: string, event: SessionEvent, sessionId: string | null): void;
   roots(): RunningRoot[];
   closeState(id: string, owner: BridgeOwner): { midTask: boolean; unseen: boolean } | undefined;
@@ -434,6 +435,12 @@ export function createTerminalSessions({
     [...alive()].filter(
       (session) => session.cwd !== undefined && isInsidePath(folder, session.cwd),
     );
+
+  const stop = async (stopping: readonly Session[]) => {
+    for (const session of stopping) end(session.id, session);
+    await settled(stopping);
+    freeGone();
+  };
 
   const holds = (sessionId: string) =>
     [...alive()].some((session) => session.sessionId === sessionId);
@@ -894,12 +901,15 @@ export function createTerminalSessions({
       },
       async stopInside(folder) {
         const stopping = inside(folder);
-        for (const session of stopping) end(session.id, session);
-        await settled(stopping);
-        freeGone();
+        await stop(stopping);
         const left = alive();
         return !stopping.some((session) => left.has(session));
       },
+    },
+    async stopProject(projectId) {
+      const stopping = [...alive()].filter(({ workspace }) => workspace.projectId === projectId);
+      await stop(stopping);
+      return !stopping.some((session) => running.has(session));
     },
     hookEvent(launchId, event, sessionId) {
       const session = launches.get(launchId);

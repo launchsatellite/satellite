@@ -368,9 +368,11 @@ describe("changes handlers", { timeout: 30_000 }, () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       let stopped = false;
-      const stopping = changes.stopInside(repo).then(() => {
-        stopped = true;
-      });
+      const stopping = changes
+        .stopReads((folder) => folder === repo)
+        .then(() => {
+          stopped = true;
+        });
       await vi.advanceTimersByTimeAsync(changesStopWaitMs - 1);
       expect(stopped).toBe(false);
       await vi.advanceTimersByTimeAsync(1);
@@ -386,7 +388,7 @@ describe("changes handlers", { timeout: 30_000 }, () => {
     const page = ownerOf(1);
     const start = asked.count;
     asked.then = () => {
-      if (asked.count === start + 3) void changes.stopInside(repo);
+      if (asked.count === start + 3) void changes.stopReads((folder) => folder === repo);
     };
     const reading = changes.handlers["changes.list"]({ workspace, view: "uncommitted" }, page);
     await expect(reading).rejects.toMatchObject({
