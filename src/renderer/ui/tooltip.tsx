@@ -83,7 +83,13 @@ export function Tooltip({
     <TooltipPrimitive.Root
       disabled={text === undefined}
       disableHoverablePopup
-      onOpenChange={keepAppFocusQuiet}
+      onOpenChange={(open, details) => {
+        keepAppFocusQuiet(open, details);
+        if (shortcut === "Esc" && details.reason === "escape-key") {
+          details.cancel();
+          details.allowPropagation();
+        }
+      }}
     >
       <TooltipPrimitive.Trigger render={children} />
       {text !== undefined && <TipPopup tip={{ text, shortcut }} />}

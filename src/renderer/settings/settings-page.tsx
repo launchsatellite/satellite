@@ -179,7 +179,8 @@ export function SettingsPage({
         <div ref={back}>
           <Button
             variant="ghost"
-            icon="chevron-left"
+            icon="arrow-left"
+            tooltip="Back to work"
             shortcut="Esc"
             onClick={onClose}
             testId="settings-back"

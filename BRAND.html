@@ -517,7 +517,6 @@ footer .wrap{display:flex;align-items:center;gap:16px}
 .s-ar{display:grid;grid-template-columns:8px minmax(0,1fr) minmax(0,.8fr) 72px 64px;gap:12px;align-items:center;height:48px;padding:0 12px;color:var(--fg2)}
 .s-ar b{display:block;font-weight:600;color:var(--fg)}.s-ar small{font-size:12px;color:var(--dim)}.s-ar>.k-ro{font-size:12px;text-align:right}
 .s-ar>span,.s-ar small,.s-need{overflow:hidden;text-overflow:ellipsis}
-.s-back{justify-content:flex-end;border-bottom:0;font-size:13px}.s-back b{color:var(--fg2)}
 /* anatomy */
 .s-anat{display:grid;grid-template-columns:248fr 592fr 440fr;gap:1px;background:var(--g2);border:1px solid var(--g2)}
 .s-anat>div{background:var(--void);padding:24px;display:flex;flex-direction:column;gap:10px;min-height:220px}
@@ -1209,7 +1208,7 @@ const SCR={
  agents:()=>{
   const row=(px,name,place,state,pr,age)=>`<div class="s-ar">${PX(px)}<span><b>${name}</b><small>${place} · Claude Code</small></span><span>${state}</span><span><span class="s-chip ${pr?px:''}">${pr?`<span class="k-ro">${pr}</span>`:'no PR'}</span></span><span class="k-ro">${age}</span></div>`;
   const group=(px,title,...rows)=>`<div class="s-gh">${PX(px,'s-px')}${title}<span class="k-ro">${rows.length}</span></div>${rows.join('')}`;
-  return SHELL(`<div class="s-hd s-back"><b>Back</b><span class="k-kbd">Esc</span></div>
+  return SHELL(`<div class="s-hd"><svg class="icon" viewBox="0 0 16 16"><path d="M13 8H3M7 4 3 8l4 4"/></svg><b>Agents</b></div>
   <div class="s-page"><h5>agents</h5><p>5 sessions in 2 repos. 2 need you.</p>
   ${group('sig','Needs you',row('sig','pr-tab','satellite','Claude Code needs you','','12M'),row('sig','rate-limits','atlas-api','The pull request needs you','#151','4M'))}
   ${group('volt','Nothing blocks',row('volt','worktree-safety','satellite','Nothing blocks the merge','#18','1M'))}

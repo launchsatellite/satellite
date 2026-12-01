@@ -1,4 +1,12 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import {
   bridgeLimits,
   firstMessage,
@@ -40,6 +48,8 @@ interface NewWorkspacePageProps {
   projects: readonly ProjectView[];
   first: string;
   onBack: () => void;
+  onOpenRepo: (projectId: string) => void;
+  start: ReactNode;
   onBusy: (busy: boolean) => void;
   agent: AgentKey;
   onCreated: (
@@ -168,6 +178,8 @@ export function NewWorkspacePage({
   projects: known,
   first,
   onBack,
+  onOpenRepo,
+  start: rowStart,
   onBusy,
   agent: lastAgent,
   onCreated,
@@ -551,22 +563,27 @@ export function NewWorkspacePage({
 
   return (
     <Page
+      parent={
+        project && {
+          name: project.name,
+          onOpen:
+            phase.kind === "running"
+              ? undefined
+              : () => {
+                  onOpenRepo(project.id);
+                },
+        }
+      }
+      here="New workspace"
       title={`what should ${agentName.toLowerCase()} do`}
       lead={`A fresh worktree and branch in ${projectName}, with its own ${agentName} session.`}
       testId="new-workspace-page"
-      back="Cancel"
-      onBack={() => {
-        if (phase.kind !== "running") onBack();
-      }}
+      onBack={phase.kind === "running" ? undefined : onBack}
       frame={frame}
       edges={edges}
       focusFirst="textarea"
       below={below}
-      start={
-        <span className="truncate text-[13px] font-semibold">
-          <span className="text-dim">{projectName} / </span>new workspace
-        </span>
-      }
+      start={rowStart}
     >
       <div
         onKeyDown={press}
