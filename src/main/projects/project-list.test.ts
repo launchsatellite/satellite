@@ -199,7 +199,7 @@ function projectsIn(
 describe("parentName, shownProjectName and shownFolder", () => {
   it("never names the user's home folder as a project's parent", () => {
     const home = join(tmpdir(), "home-of-someone");
-    expect(parentName(join(home, "app"), home)).toBe("Home folder");
+    expect(parentName(join(home, "app"), home)).toBe("Home");
     expect(parentName(join(home, "work", "app"), home)).toBe("work");
   });
 
@@ -209,19 +209,19 @@ describe("parentName, shownProjectName and shownFolder", () => {
     await mkdir(join(real, "work"), { recursive: true });
     const linked = join(base, "linked-someone");
     await symlink(real, linked, "junction");
-    expect(parentName(join(real, "app"), linked)).toBe("Home folder");
+    expect(parentName(join(real, "app"), linked)).toBe("Home");
     expect(parentName(join(real, "work", "app"), linked)).toBe("work");
-    expect(shownProjectName(real, linked)).toBe("Home folder");
+    expect(shownProjectName(real, linked)).toBe("Home");
     expect(shownProjectName(join(real, "work"), linked)).toBe("work");
     expect(shownFolder(join(real, "work", "app"), linked)).toBe(join("~", "work", "app"));
     expect(shownFolder(real, linked)).toBe("~");
     expect(shownFolder(`${real}-else`, linked)).toBe(`${real}-else`);
     if (process.platform !== "linux") {
-      expect(parentName(join(real.toUpperCase(), "app"), linked)).toBe("Home folder");
+      expect(parentName(join(real.toUpperCase(), "app"), linked)).toBe("Home");
       expect(shownFolder(join(real.toUpperCase(), "app"), linked)).toBe(join("~", "app"));
     }
     const gone = join(base, "nobody");
-    expect(parentName(join(gone, "app"), gone)).toBe("Home folder");
+    expect(parentName(join(gone, "app"), gone)).toBe("Home");
     expect(shownProjectName(join(base, "elsewhere"), gone)).toBe("elsewhere");
     await rm(base, { recursive: true, force: true });
   });
