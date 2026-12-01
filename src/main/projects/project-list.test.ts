@@ -623,6 +623,26 @@ describe("createProjects", () => {
     expect(await store.list()).toEqual([]);
   });
 
+  it("lists a project until the save that removes it is done, so a failed save never hides it", async () => {
+    const home = await homeWith([await mkdtemp(join(tmpdir(), "satellite-project-unsaved-"))]);
+    const { handlers, store } = projectsIn(home);
+    const id = (await store.list())[0]?.id ?? "";
+    timers.instant = false;
+    hung.writes = true;
+    try {
+      const removal = handlers["projects.remove"]({ projectId: id }, owner);
+      const failed = expect(removal).rejects.toMatchObject({ code: "failed" });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(store.removing.has(id)).toBe(true);
+      expect((await store.list()).map((project) => project.id)).toEqual([id]);
+      await failed;
+    } finally {
+      hung.writes = false;
+    }
+    expect(store.removing.has(id)).toBe(false);
+    expect((await store.list()).map((project) => project.id)).toEqual([id]);
+  });
+
   it("counts commits on no remote as ahead when a branch has no upstream", async () => {
     const { gitIn, workspace, projects } = await repoWithWorkspace({ cloned: true });
     await gitIn(workspace.path, ["commit", "-q", "--allow-empty", "-m", "two"]);

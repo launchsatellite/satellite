@@ -291,17 +291,17 @@ export function createProjects({
     const run = changing.then(async () => {
       const list = await current();
       if ((await file.load()).newer) throw new BridgeFailure("refused", newerFile);
-      projects = change(list);
+      const next = change(list);
       try {
-        if ((await answerWithin(file.save(projects), saveBoundMs)) === "late") {
+        if ((await answerWithin(file.save(next), saveBoundMs)) === "late") {
           file.save(list).catch(() => undefined);
           throw new Error(`projects.json took longer than ${String(saveBoundMs)} ms to save`);
         }
       } catch (error) {
-        projects = list;
         console.error("Satellite could not write projects.json", error);
         throw new BridgeFailure("failed", failure);
       }
+      projects = next;
       if ((await file.load()).read) recorded(projects);
     });
     changing = run.catch(() => undefined);

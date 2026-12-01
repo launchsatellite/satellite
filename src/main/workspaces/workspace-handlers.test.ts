@@ -125,6 +125,29 @@ describe("workspaceHandlers", { timeout: 30_000 }, () => {
     expect(store.creating.size).toBe(0);
   });
 
+  it("makes nothing in a project removed while its folder was checked", async () => {
+    const project = await repository("removed");
+    const projects = [project];
+    const store = fakeStore(projects);
+    const { handlers } = workspaceHandlers({
+      inFront: () => true,
+      home: join(base, "home"),
+      store: {
+        ...store,
+        available: (checked) => {
+          projects.length = 0;
+          return store.available(checked);
+        },
+      },
+      sessions: noSessions,
+    });
+    const { owner, events } = recordingOwner();
+    await expect(
+      handlers["workspaces.create"](request(project.id, "late"), owner),
+    ).rejects.toMatchObject({ code: "not-found" });
+    expect(events).toEqual([]);
+  });
+
   it("runs one creation per project and four at once, even when asked together", async () => {
     const projects = await Promise.all(
       ["one", "two", "three", "four", "five"].map((name) => repository(name)),

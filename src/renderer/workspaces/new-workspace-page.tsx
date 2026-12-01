@@ -191,6 +191,8 @@ export function NewWorkspacePage({
   const [start, setStart] = useState(defaultStart);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [steps, setSteps] = useState<Steps>(pendingSteps);
+  const [reads, setReads] = useState(0);
+  const [wasAvailable, setWasAvailable] = useState(true);
   const projects = known.filter(({ id, missing }) => missing === null || id === projectId);
   const project = projects.find((listed) => listed.id === projectId);
   const chooseProject = (chosen: string) => {
@@ -200,7 +202,17 @@ export function NewWorkspacePage({
     setProjectId(chosen);
   };
   const next = projects[0] ?? known[0];
-  if (project === undefined && next !== undefined) chooseProject(next.id);
+  if (project === undefined && next !== undefined && phase.kind !== "running") {
+    chooseProject(next.id);
+  }
+  const available = project?.missing === null;
+  if (available !== wasAvailable) {
+    setWasAvailable(available);
+    if (available && phase.kind === "unavailable") {
+      setPhase({ kind: "reading" });
+      setReads(reads + 1);
+    }
+  }
   const projectName = visibleText(project?.name ?? "");
   const platform = keyboardPlatform();
   const choices = useAgentChoices();
@@ -221,7 +233,7 @@ export function NewWorkspacePage({
     return () => {
       current = false;
     };
-  }, [projectId]);
+  }, [projectId, reads]);
   useEffect(
     () => () => {
       unsubscribe.current?.();
@@ -243,7 +255,8 @@ export function NewWorkspacePage({
   const unsendable = wordy ? requestProblem(choice, trimmed) : null;
   const problem = workspaceNameProblem(name);
   const ready =
-    project?.missing === null &&
+    project !== undefined &&
+    available &&
     phase.kind === "form" &&
     problem === null &&
     wordy &&
