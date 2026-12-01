@@ -109,7 +109,7 @@ function unavailable(reason: PullRequestTrouble): PullRequestAnswer {
 }
 
 function absent(reason: Absence["reason"]): Absence {
-  return { kind: "absent", reason, offer: reason !== "target" };
+  return { kind: "absent", reason };
 }
 
 async function settledAbsence(
@@ -129,8 +129,7 @@ async function settledAbsence(
     : start !== undefined && start.remote !== null
       ? start.branch
       : null;
-  if (typeof target === "string" && target === branch) return absent("target");
-  return { ...found, offer: typeof target === "string" || workspace.workspace !== "main" };
+  return typeof target === "string" && target === branch ? absent("target") : found;
 }
 
 function troubleOf(failure: Failure): PullRequestTrouble {

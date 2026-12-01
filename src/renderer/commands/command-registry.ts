@@ -51,7 +51,6 @@ export type CommandId =
   | "changes.uncommitted"
   | "changes.inline"
   | "changes.side-by-side"
-  | "changes.update-from-base"
   | "pull-request.show"
   | "pull-request.open"
   | "processes.show"

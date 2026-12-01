@@ -17,7 +17,6 @@ export const largeLogSentence = "This log is too large to show here. Open the ch
 export const noLogSentence =
   "This kind of check has no log to read here. Open its details on GitHub.";
 export const logCutSentence = "The rest is on GitHub.";
-export const sendLabel = "Send to Claude Code";
 
 const troubles: Record<PullRequestTrouble, string> = {
   "signed-out": "The GitHub CLI is signed out. Run gh auth login in a terminal and come back.",

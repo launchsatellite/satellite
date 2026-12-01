@@ -13,7 +13,6 @@ import {
 import { textChunks } from "../../shared/text-chunks.ts";
 import { isCustomAgent } from "../agents/agent-choices.ts";
 import { invoke, subscribe } from "../bridge/bridge-client.ts";
-import type { PromptTarget } from "../sessions/send-to-claude-code.ts";
 import { titleName, type Program } from "../sessions/session-names.ts";
 import { Button } from "../ui/button.tsx";
 import { codeType } from "../ui/code-type.ts";
@@ -27,6 +26,11 @@ import { linkFollow } from "./link-follow.ts";
 import { checkedPasteChars, pastedText, shellPaste } from "./pasted-text.ts";
 import { imagePasteSequence, isShiftEnter, newlineSequence, opensLink } from "./terminal-keys.ts";
 import { terminalTheme } from "./terminal-theme.ts";
+
+interface PromptTarget {
+  paste: (text: string) => void;
+  focus: () => void;
+}
 
 interface TerminalViewProps {
   terminalId: string;
@@ -46,7 +50,7 @@ interface TerminalViewProps {
   onMissing: (sentence: string) => void;
   onAskLink: (address: string) => void;
   onAskPaste: (text: string, paste: () => void) => void;
-  onPromptTarget: (id: string, target: PromptTarget) => () => void;
+  onFocusTarget: (id: string, focus: () => void) => () => void;
   notify: Notify;
 }
 
@@ -100,7 +104,7 @@ export function TerminalView({
   onMissing,
   onAskLink,
   onAskPaste,
-  onPromptTarget,
+  onFocusTarget,
   notify,
 }: TerminalViewProps) {
   const { projectId, workspace: key } = workspace;
@@ -387,8 +391,8 @@ export function TerminalView({
   useEffect(() => {
     const target = prompt.current;
     if (noticed || plain || target === undefined) return;
-    return onPromptTarget(terminalId, target);
-  }, [terminalId, plain, projectId, key, resume, noticed, onPromptTarget]);
+    return onFocusTarget(terminalId, target.focus);
+  }, [terminalId, plain, projectId, key, resume, noticed, onFocusTarget]);
 
   useEffect(() => {
     outward.current = {

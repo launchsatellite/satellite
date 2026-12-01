@@ -32,7 +32,6 @@ interface OpenTab {
   status: SessionStatus;
   failure: TurnFailure | null;
   ending: SessionEnding | null;
-  ready: boolean;
   hooksOff: boolean;
   needsSince: number | null;
   since: number;
@@ -114,7 +113,6 @@ function newTab(
     status: "idle",
     failure: null,
     ending: null,
-    ready: false,
     hooksOff: false,
     needsSince: null,
     since: Date.now(),
@@ -195,15 +193,12 @@ export function useSessions(notify: Notify, choices: readonly AgentChoice[]): Se
   }, [state.tabs]);
   useEffect(
     () =>
-      subscribe("sessions.status", ({ id, status, failure, ready, hooksOff }) => {
+      subscribe("sessions.status", ({ id, status, failure, hooksOff }) => {
         setState((current) =>
           current.tabs.some(
             (tab) =>
               tab.terminalId === id &&
-              (tab.status !== status ||
-                tab.failure !== failure ||
-                tab.ready !== ready ||
-                tab.hooksOff !== hooksOff),
+              (tab.status !== status || tab.failure !== failure || tab.hooksOff !== hooksOff),
           )
             ? {
                 ...current,
@@ -213,7 +208,6 @@ export function useSessions(notify: Notify, choices: readonly AgentChoice[]): Se
                         ...tab,
                         status,
                         failure,
-                        ready,
                         hooksOff,
                         needsSince: needsSince(tab, status, nextNeed),
                         since: tab.status === status ? tab.since : Date.now(),
@@ -334,7 +328,6 @@ export function useSessions(notify: Notify, choices: readonly AgentChoice[]): Se
               status: "idle",
               failure: null,
               ending: null,
-              ready: false,
               hooksOff: false,
               needsSince: null,
               since: Date.now(),

@@ -1,7 +1,5 @@
 import type { PullRequestFound, PullRequestReviewer } from "../../shared/bridge-contract.ts";
 import { visibleText } from "../../shared/visible-text.ts";
-import { conflictRequest } from "../changes/prompt-requests.ts";
-import { reviewRequest, threadsRequest } from "./pull-request-requests.ts";
 
 export type RowLook = "clear" | "signal" | "blocks" | "open" | "reading";
 export type CardLook = "clear" | "signal" | "blocks" | "merged" | "closed";
@@ -13,7 +11,6 @@ export interface ReadyRow {
   title: string;
   detail: string | null;
   count: string | null;
-  request: string | null;
 }
 
 export interface ReadyCard {
@@ -23,7 +20,7 @@ export interface ReadyCard {
 }
 
 function row(key: RowKey, look: RowLook, title: string, extra: Partial<ReadyRow> = {}): ReadyRow {
-  return { key, look, title, detail: null, count: null, request: null, ...extra };
+  return { key, look, title, detail: null, count: null, ...extra };
 }
 
 function plural(count: number, one: string, many: string): string {
@@ -73,24 +70,18 @@ function reviewsRow(found: PullRequestFound): ReadyRow {
   const asking = found.reviewers.filter(({ state }) => state === "changes-requested");
   const onHead = asking.filter((reviewer) => reviewer.onHead);
   const approving = found.reviewers.filter(({ state }) => state === "approved");
-  const pointer = (from: readonly PullRequestReviewer[]) =>
-    reviewRequest(found.number, from.find(({ id }) => id !== null)?.id ?? null);
   if (onHead.length > 0) {
     const look = found.needs.includes("review") ? "signal" : "blocks";
     return row("reviews", look, `Changes requested by ${namesOf(onHead)}`, {
       detail: "On the latest commit",
-      request: pointer(onHead),
     });
   }
   if (asking.length > 0) {
     return row("reviews", "blocks", `Changes requested by ${namesOf(asking)}`, {
       detail: "On an earlier commit",
-      request: pointer(asking),
     });
   }
-  if (found.review === "changes-requested") {
-    return row("reviews", "blocks", "Changes requested", { request: pointer([]) });
-  }
+  if (found.review === "changes-requested") return row("reviews", "blocks", "Changes requested");
   if (found.review === "review-required") {
     return row("reviews", "blocks", "Waiting for a review", {
       detail: approving.length > 0 ? `Approved by ${namesOf(approving)} so far` : null,
@@ -104,9 +95,7 @@ function conflictsRow(found: PullRequestFound): ReadyRow {
   const base = baseOf(found);
   if (found.mergeable === "conflicting") {
     const look = found.needs.includes("conflicts") ? "signal" : "blocks";
-    return row("conflicts", look, `Conflicts with ${base}`, {
-      request: conflictRequest(found.base),
-    });
+    return row("conflicts", look, `Conflicts with ${base}`);
   }
   if (found.mergeable === "unknown") {
     return row("conflicts", "blocks", `GitHub is still checking for conflicts with ${base}`);
@@ -126,13 +115,10 @@ function threadsRow(found: PullRequestFound): ReadyRow {
     return row("threads", "clear", "Every thread resolved");
   }
   if (openThreads === 0) {
-    return row("threads", "open", `${String(moreThreads)} more threads on GitHub`, {
-      request: threadsRequest(found.number),
-    });
+    return row("threads", "open", `${String(moreThreads)} more threads on GitHub`);
   }
   return row("threads", "open", plural(openThreads, "1 open thread", "<n> open threads"), {
     detail: moreThreads > 0 ? `${String(moreThreads)} more on GitHub` : null,
-    request: threadsRequest(found.number),
   });
 }
 

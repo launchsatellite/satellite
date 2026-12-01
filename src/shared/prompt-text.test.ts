@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { holdsHiddenText, holdsRevealedText, promptText } from "./prompt-text.ts";
+import { holdsHiddenText, promptText } from "./prompt-text.ts";
 import { visibleText } from "./visible-text.ts";
 
 describe("promptText", () => {
@@ -34,7 +34,7 @@ describe("promptText", () => {
     expect(promptText(text)).toBe(text);
   });
 
-  it("cuts long text to what Claude Code shows before folding a paste, on a whole character", () => {
+  it("cuts long text on a whole character", () => {
     expect(promptText("b".repeat(800))).toBe("b".repeat(800));
     expect(promptText("b".repeat(2400))).toBe("b".repeat(800));
     expect(promptText(`${"a".repeat(799)}\u{1f469}`)).toBe("a".repeat(799));
@@ -77,22 +77,17 @@ describe("holdsHiddenText", () => {
     expect(holdsHiddenText("r\u{e9}sum\u{e9} \u{1f469}\u{200d}\u{1f4bb}.png")).toBe(false);
   });
 
-  it("refuses every character the diff reveals and every one the prompt would change", () => {
-    const refused: number[] = [];
+  it("has every character the prompt would change revealed where it is drawn", () => {
+    const revealed: number[] = [];
     for (let point = 0; point <= 0x10ffff; point += 1) {
       if (point >= 0xd800 && point <= 0xdfff) continue;
       const text = `a${String.fromCodePoint(point)}b`;
       const hides = visibleText(text) !== text;
-      if (hides) refused.push(point);
+      if (hides) revealed.push(point);
       if (promptText(text) !== text) expect(hides, `U+${point.toString(16)}`).toBe(true);
     }
     for (const point of [0x3164, 0xffa0, 0x115f, 0x2800, 0xfe00, 0x34f, 0xa0, 0x3000, 0xfffc]) {
-      expect(refused).toContain(point);
-      expect(holdsRevealedText(`a${String.fromCodePoint(point)}b`)).toBe(true);
+      expect(revealed).toContain(point);
     }
   }, 120_000);
-
-  it("refuses a name written like a revealed character", () => {
-    expect(holdsRevealedText("[U+202E]x")).toBe(true);
-  });
 });

@@ -14,7 +14,6 @@ import type {
   InstallFix,
   WorkspaceRef,
 } from "../../shared/bridge-contract.ts";
-import { promptText } from "../../shared/prompt-text.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { choiceOf, isCustomAgent } from "../agents/agent-choices.ts";
 import { useAgentChoices } from "../agents/agents-context.tsx";
@@ -42,13 +41,6 @@ import { TerminalView } from "../terminal/terminal-view.tsx";
 import { Button } from "../ui/button.tsx";
 import type { Notify } from "../ui/toast.tsx";
 import { focusSessionEvent, focusedTerminal } from "./focus-session.ts";
-import {
-  hooksOffNote,
-  leavesFocusAlone,
-  sendToClaudeCodeEvent,
-  sentText,
-  type PromptTarget,
-} from "./send-to-claude-code.ts";
 import { CommandButton } from "../commands/commands-context.tsx";
 import { diffTabId, diffTabPanelId } from "../changes/diff-tab.tsx";
 import { fileTabId, fileTabPanelId } from "../files/file-tabs.tsx";
@@ -87,12 +79,6 @@ interface SessionsPaneProps {
   notify: Notify;
 }
 
-const noSession = "Start a Claude Code session in this workspace first.";
-const notSelected = "Select a Claude Code session first, then send this again.";
-const answerFirst = "Answer Claude Code first, then send this again.";
-const notReady =
-  "Satellite sends here only after Claude Code reports your first request. Type this one yourself.";
-const hooksOffSend = `${hooksOffNote} Type this one yourself.`;
 const updateFixes: Record<AgentId, InstallFix> = {
   claude: {
     kind: "address",
@@ -378,7 +364,7 @@ export function SessionsPane({
   const activeIn = repo === null ? sessions.activeOf : sessions.activeAgentOf;
   const active = selected === null ? undefined : activeIn(selected);
   const shownTab = tabs.find((tab) => tab.key === active);
-  const targets = useRef(new Map<string, PromptTarget>());
+  const targets = useRef(new Map<string, () => void>());
   const [missing, setMissing] = useState<readonly Missing[]>([]);
   const [claudeMissing, setClaudeMissing] = useState(false);
   const missingHere =
@@ -386,54 +372,17 @@ export function SessionsPane({
       ({ workspace }) =>
         workspace.projectId === selected?.projectId && workspace.workspace === selected.workspace,
     ) ?? missing.find((one) => one.agent === agent);
-  const pane = useRef<HTMLDivElement>(null);
-  const elsewhere =
-    shownTab !== undefined &&
-    shownTab.program !== "claude" &&
-    agents.some(({ program }) => program === "claude");
-  const latest = useRef({ shownTab, elsewhere, notify, onSessionsFront });
+  const sessionsFront = useRef(onSessionsFront);
   useEffect(() => {
-    latest.current = { shownTab, elsewhere, notify, onSessionsFront };
-  }, [shownTab, elsewhere, notify, onSessionsFront]);
-  useEffect(() => {
-    const receive = (event: Event) => {
-      const raw = sentText(event);
-      if (raw === undefined) return;
-      const text = promptText(raw);
-      if (text === "") return;
-      const { shownTab: tab, notify: tell, onSessionsFront: front } = latest.current;
-      const target = tab === undefined ? undefined : targets.current.get(tab.terminalId);
-      if (tab?.program !== "claude" || target === undefined) {
-        tell(latest.current.elsewhere ? notSelected : noSession, "error");
-        return;
-      }
-      if (!tab.ready) {
-        tell(tab.hooksOff ? hooksOffSend : notReady, "error");
-        return;
-      }
-      if (tab.status === "needs-you") {
-        tell(answerFirst, "error");
-        return;
-      }
-      target.paste(text);
-      front();
-      setTimeout(() => {
-        if (leavesFocusAlone(document.activeElement, pane.current)) return;
-        targets.current.get(tab.terminalId)?.focus();
-      });
-    };
-    window.addEventListener(sendToClaudeCodeEvent, receive);
-    return () => {
-      window.removeEventListener(sendToClaudeCodeEvent, receive);
-    };
-  }, []);
+    sessionsFront.current = onSessionsFront;
+  }, [onSessionsFront]);
   useEffect(() => {
     const receive = (event: Event) => {
       const terminalId = focusedTerminal(event);
       if (terminalId === undefined) return;
-      latest.current.onSessionsFront();
+      sessionsFront.current();
       setTimeout(() => {
-        targets.current.get(terminalId)?.focus();
+        targets.current.get(terminalId)?.();
       });
     };
     window.addEventListener(focusSessionEvent, receive);
@@ -459,10 +408,10 @@ export function SessionsPane({
       kept.focus({ preventScroll: true });
     }
   }, [sessions.all]);
-  const offerTarget = useCallback((id: string, target: PromptTarget) => {
-    targets.current.set(id, target);
+  const offerTarget = useCallback((id: string, focus: () => void) => {
+    targets.current.set(id, focus);
     return () => {
-      if (targets.current.get(id) === target) targets.current.delete(id);
+      if (targets.current.get(id) === focus) targets.current.delete(id);
     };
   }, []);
   const stripShown =
@@ -495,7 +444,7 @@ export function SessionsPane({
     repo?.onChoose(tile);
   };
   return (
-    <div ref={pane} className="flex h-full min-h-0 flex-col">
+    <div className="flex h-full min-h-0 flex-col">
       {repo !== null && tiles.length === 0 && <NoTiles name={repo.name} />}
       {selected !== null && stripShown && (
         <SessionTabs
@@ -641,7 +590,7 @@ export function SessionsPane({
                 }}
                 onAskLink={onAskLink}
                 onAskPaste={onAskPaste}
-                onPromptTarget={offerTarget}
+                onFocusTarget={offerTarget}
                 notify={notify}
               />
             </div>

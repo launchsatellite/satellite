@@ -7,10 +7,8 @@ import type {
 } from "../../shared/bridge-contract.ts";
 import { revealLines } from "../../shared/visible-text.ts";
 import { invoke } from "../bridge/bridge-client.ts";
-import { sendToClaudeCode } from "../sessions/send-to-claude-code.ts";
 import { Button } from "../ui/button.tsx";
 import { VisibleName } from "../ui/visible-name.tsx";
-import { checkRequest } from "./pull-request-requests.ts";
 import {
   emptyLogSentence,
   largeLogSentence,
@@ -18,7 +16,6 @@ import {
   noLogSentence,
   openLabel,
   readingLogSentence,
-  sendLabel,
   troubleSentence,
 } from "./pull-request-words.ts";
 
@@ -102,44 +99,36 @@ function CheckRow({
           </span>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-[6px]">
-        {job !== null && (
-          <Button
-            variant="secondary"
-            size="small"
-            testId={`${id}-toggle`}
-            expanded={open}
-            controls={`${id}-lines`}
-            onClick={() => {
-              onToggle(job);
-            }}
-          >
-            {open ? "Hide failing lines" : "Show failing lines"}
-          </Button>
-        )}
-        <Button
-          variant="secondary"
-          size="small"
-          testId={`${id}-send`}
-          onClick={() => {
-            sendToClaudeCode(checkRequest(found.number, check.run, check.job));
-          }}
-        >
-          {sendLabel}
-        </Button>
-        {check.url !== null && (
-          <Button
-            variant="ghost"
-            size="small"
-            testId={`${id}-open`}
-            onClick={() => {
-              if (check.url !== null) onLink(check.url);
-            }}
-          >
-            {openLabel(found.host, check.url, "Open check details")}
-          </Button>
-        )}
-      </div>
+      {(job !== null || check.url !== null) && (
+        <div className="flex flex-wrap items-center gap-[6px]">
+          {job !== null && (
+            <Button
+              variant="secondary"
+              size="small"
+              testId={`${id}-toggle`}
+              expanded={open}
+              controls={`${id}-lines`}
+              onClick={() => {
+                onToggle(job);
+              }}
+            >
+              {open ? "Hide failing lines" : "Show failing lines"}
+            </Button>
+          )}
+          {check.url !== null && (
+            <Button
+              variant={job === null ? "secondary" : "ghost"}
+              size="small"
+              testId={`${id}-open`}
+              onClick={() => {
+                if (check.url !== null) onLink(check.url);
+              }}
+            >
+              {openLabel(found.host, check.url, "Open check details")}
+            </Button>
+          )}
+        </div>
+      )}
       {job === null && <p className="text-[12px] text-dim">{noLogSentence}</p>}
       {job !== null && open && (
         <div
