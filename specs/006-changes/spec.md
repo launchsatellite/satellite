@@ -53,7 +53,7 @@ Review threads on diff lines, which GitHub shows. Conflicts show only as the ban
 - [x] An edited, an added, a deleted and a renamed file each appear with the right letter and diff. Proof, scenario `mixed-changes` and unit tests on the status parser.
 - [x] Branch shows commits and uncommitted work against the base in one list. Proof, the same scenario.
 - [x] A file changed on disk updates the list without any action. Proof, journey `changes`.
-- [x] A base branch that conflicts shows the banner and the request lands in the prompt. Proof, scenario `conflict-with-base`.
+- [x] A base branch that conflicts shows the banner, which names the base and the files. Proof, scenario `conflict-with-base`.
 - [x] A file name with spaces, quotes or unicode is listed and opened correctly. Proof, unit tests.
 - [x] J, K, N and P open the next and previous file, step through a file's six changes and stop at the last, scroll the change into view, and work from the list and the diff alike. Proof, journey `changes` and unit tests on finding the next change, reading the keys and finding the next file, one that left the list included.
 - [x] A binary file and a very large file show a sentence and never freeze the window. Proof, `src/main/changes/file-sides.test.ts` for telling them apart, large past the byte or the line limit and binary for a NUL in the first 8000 bytes. The `files` journey shows the too large and binary sentences in the Files viewer, not in the diff.

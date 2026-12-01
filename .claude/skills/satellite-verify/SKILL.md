@@ -198,7 +198,7 @@ Before trusting a new check, turn its guard off for one run and see the journey 
 | 005 Inbox and notifications, the off switch kept after a restart and the count on the app icon while a session needs you | `inbox` | |
 | 006 Changes, an edited, an added, a deleted and a renamed file with letters, counts and diffs, Branch holding commits and uncommitted work in one list, Uncommitted, names with spaces, quotes, unicode, a leading dash and a direction override, and the list and the diff following the disk and a turn's end without a click, review by keyboard, one diff tab two files share, dots that clear and return, and the Commits panel listing the branch's commits | `mixed-changes` | `changes` |
 | 006 Changes, a binary file's sentence and the base and tracking in the header's menu | `mixed-changes` | |
-| 006 Changes, a base that moved and conflicts shown as a banner that sends the request, and the sentence for a git too old to check | `conflict-with-base` | `conflicts` |
+| 006 Changes, a base that moved and conflicts shown as a banner, and the sentence for a git too old to check | `conflict-with-base` | `conflicts` |
 | 007 Files, the tree with ignored entries marked and Git letters, folders loaded when opened, tabs remembered across a relaunch, the viewer following the disk and typing into it changing nothing | `mixed-changes` | `files` |
 | 007 Files, open by name finding a deep file, images, the sentences for files that cannot be shown | `mixed-changes` | `files` |
 | 007 Files, listing, reading and finding refused outside the workspace folder, through a link and for a made-up workspace | `default` | `boundary` |

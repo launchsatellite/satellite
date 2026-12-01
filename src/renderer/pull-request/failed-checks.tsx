@@ -117,7 +117,7 @@ function CheckRow({
           )}
           {check.url !== null && (
             <Button
-              variant="ghost"
+              variant={job === null ? "secondary" : "ghost"}
               size="small"
               testId={`${id}-open`}
               onClick={() => {

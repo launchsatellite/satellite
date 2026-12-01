@@ -1,16 +1,6 @@
-import type { ReactNode } from "react";
-
-export function Sentence({
-  testId,
-  text,
-  children,
-}: {
-  testId: string;
-  text: string;
-  children?: ReactNode;
-}) {
+export function Sentence({ testId, text }: { testId: string; text: string }) {
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-3 px-6 py-3">
+    <div className="flex h-full flex-col items-center justify-center px-6 py-3">
       <p
         data-testid={testId}
         role="status"
@@ -18,7 +8,6 @@ export function Sentence({
       >
         {text}
       </p>
-      {children}
     </div>
   );
 }
