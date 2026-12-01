@@ -55,6 +55,7 @@ function storeOf(path: string | (() => string), asked: () => void): ProjectStore
     removeWorkspace: () => Promise.resolve(),
     busy: new Set(),
     creating: new Set(),
+    removing: new Set(),
   };
 }
 

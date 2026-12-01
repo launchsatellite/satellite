@@ -42,6 +42,7 @@ function copier(inFront = () => true) {
   const store: ProjectStore = {
     busy: new Set(),
     creating: new Set(),
+    removing: new Set(),
     available: () => Promise.resolve(true),
     list: () => Promise.resolve([]),
     project: async (projectId) => {

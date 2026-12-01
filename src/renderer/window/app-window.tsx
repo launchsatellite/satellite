@@ -273,6 +273,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const pageRepo =
     openPage?.kind === "repo" ? projects?.find(({ id }) => id === openPage.projectId) : undefined;
   const page = openPage?.kind === "repo" && pageRepo === undefined ? null : openPage;
+  if (openPage?.kind === "new-workspace" && projects?.length === 0) setPage(null);
   const [creating, setCreating] = useState(false);
   const [archiving, setArchiving] = useState<{
     project: ProjectView;
@@ -2115,7 +2116,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                 <NewWorkspacePage
                   key={page.projectId}
                   onBusy={setCreating}
-                  projects={(projects ?? []).filter((project) => project.missing === null)}
+                  projects={projects ?? []}
                   first={page.projectId}
                   onBack={closePage}
                   agent={lastAgent.agent}

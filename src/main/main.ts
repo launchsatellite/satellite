@@ -207,9 +207,7 @@ function assemble(home: string): Parts {
     home,
     chooseFolder,
     window: mainWindow,
-    stopSessions: async (folder) => {
-      await sessionsInside.stopInside(folder);
-    },
+    stopSessions: (folder) => sessionsInside.stopInside(folder),
     recorded: (list) => {
       watch.watchProjects(list);
       void last.keepOnly(

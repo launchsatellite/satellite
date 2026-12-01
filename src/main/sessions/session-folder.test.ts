@@ -43,6 +43,7 @@ function storeOf(...answers: StoredProject[]): ProjectStore {
     removeWorkspace: () => Promise.resolve(),
     busy: new Set(),
     creating: new Set(),
+    removing: new Set(),
   };
 }
 

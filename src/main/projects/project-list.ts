@@ -35,7 +35,7 @@ interface ProjectsOptions {
   home: string;
   chooseFolder: (window: BrowserWindow | undefined) => Promise<string | undefined>;
   window: () => BrowserWindow | undefined;
-  stopSessions: (folder: string) => Promise<void>;
+  stopSessions: (folder: string) => Promise<boolean>;
   recorded: (projects: readonly StoredProject[]) => void;
 }
 interface ProjectAnswer {
@@ -57,6 +57,7 @@ export interface ProjectStore {
   removeWorkspace(projectId: string, workspaceId: string): Promise<void>;
   busy: Set<string>;
   creating: Set<string>;
+  removing: Set<string>;
 }
 export interface Projects {
   handlers: Pick<
@@ -200,6 +201,16 @@ export function workspaceLimitSentence(project: string): string {
   return `${project} has 20 workspaces, as many as Satellite holds. Archive one, then make this one.`;
 }
 
+function unconfirmedStop(project: string): string {
+  return `Satellite can't confirm that every session and terminal in ${project} ended, so it stays in Satellite. Try again, and restart your computer if this stays.`;
+}
+
+function pendingStarts(): Promise<void> {
+  return new Promise((resolve) => {
+    setImmediate(resolve);
+  });
+}
+
 export function createProjects({
   home,
   chooseFolder,
@@ -222,6 +233,7 @@ export function createProjects({
   const timedOut = new Set<string>();
   const busy = new Set<string>();
   const creating = new Set<string>();
+  const removing = new Set<string>();
   const toldHalfMade = new Set<string>();
   const startRead = (project: StoredProject): ProjectRead => {
     const checked = folderChecks(project, timedOut.has(project.id) ? inHungSlot : direct);
@@ -279,17 +291,17 @@ export function createProjects({
     const run = changing.then(async () => {
       const list = await current();
       if ((await file.load()).newer) throw new BridgeFailure("refused", newerFile);
-      projects = change(list);
+      const next = change(list);
       try {
-        if ((await answerWithin(file.save(projects), saveBoundMs)) === "late") {
+        if ((await answerWithin(file.save(next), saveBoundMs)) === "late") {
           file.save(list).catch(() => undefined);
           throw new Error(`projects.json took longer than ${String(saveBoundMs)} ms to save`);
         }
       } catch (error) {
-        projects = list;
         console.error("Satellite could not write projects.json", error);
         throw new BridgeFailure("failed", failure);
       }
+      projects = next;
       if ((await file.load()).read) recorded(projects);
     });
     changing = run.catch(() => undefined);
@@ -412,6 +424,7 @@ export function createProjects({
   const store: ProjectStore = {
     busy,
     creating,
+    removing,
     available: async (project) => (await checkedWithin(project)).checked === null,
     writable: async () => (await file.load()).writable,
     list: current,
@@ -461,6 +474,34 @@ export function createProjects({
     await replace((latest) => [...latest, project]);
     return (await projectAnswer(project)).view;
   };
+  const remove = async ({ id, path }: StoredProject): Promise<number> => {
+    const name = projectName(path);
+    const ownOf = (project: StoredProject) => ownCount(home, project.workspaces);
+    const checking = await store.project(id);
+    const count = ownOf(checking);
+    if (count > 0 && (await checkedWithin(checking)).checked === null) {
+      const live = await liveWorkspaces(checking, home);
+      if (live > 0) throw new BridgeFailure("refused", stillHas(name, live));
+    }
+    await pendingStarts();
+    const { workspaces } = await store.project(id);
+    const stopped = await Promise.all(
+      [path, ...workspaces.map((workspace) => workspace.path)].map(stopSessions),
+    );
+    if (stopped.includes(false)) throw new BridgeFailure("refused", unconfirmedStop(name));
+    let forgotWorkspaces = 0;
+    await replace((latest) => {
+      const project = latest.find((candidate) => candidate.id === id);
+      if (project !== undefined) {
+        if (ownOf(project) > count) {
+          throw new BridgeFailure("refused", stillHas(name, ownOf(project)));
+        }
+        forgotWorkspaces = ownOf(project);
+      }
+      return latest.filter((candidate) => candidate.id !== id);
+    }, `Satellite couldn't save the repo list, so ${name} stays. Anything running there has stopped.`);
+    return forgotWorkspaces;
+  };
   const addOne = async (folder: string) => {
     if (adding) throw new BridgeFailure("refused", "Satellite is still adding the last folder.");
     adding = true;
@@ -505,36 +546,20 @@ export function createProjects({
         return { project: await addOne(path) };
       },
       "projects.remove": async ({ projectId }) => {
-        const list = await current();
-        const removed = list.find((project) => project.id === projectId);
-        if (removed === undefined) throw new BridgeFailure("not-found", notInSatellite);
+        const removed = await store.project(projectId);
         refuseWhileCreating(removed);
-        const ownOf = (project: StoredProject) => ownCount(home, project.workspaces);
-        const count = ownOf(removed);
-        if (count > 0 && (await checkedWithin(removed)).checked === null) {
-          const live = await liveWorkspaces(removed, home);
-          if (live > 0)
-            throw new BridgeFailure("refused", stillHas(projectName(removed.path), live));
+        if (removing.has(projectId)) {
+          throw new BridgeFailure(
+            "refused",
+            `Satellite is already removing ${projectName(removed.path)}.`,
+          );
         }
-        let forgotWorkspaces = 0;
-        let forgotten: string[] = [];
-        await replace((latest) => {
-          const project = latest.find((candidate) => candidate.id === projectId);
-          if (project !== undefined) {
-            refuseWhileCreating(project);
-            if (ownOf(project) > count) {
-              throw new BridgeFailure(
-                "refused",
-                stillHas(projectName(project.path), ownOf(project)),
-              );
-            }
-            forgotWorkspaces = ownOf(project);
-            forgotten = [project.path, ...project.workspaces.map((workspace) => workspace.path)];
-          }
-          return latest.filter((candidate) => candidate.id !== projectId);
-        });
-        await Promise.all(forgotten.map(stopSessions));
-        return { forgotWorkspaces };
+        removing.add(projectId);
+        try {
+          return { forgotWorkspaces: await remove(removed) };
+        } finally {
+          removing.delete(projectId);
+        }
       },
       "projects.move": async ({ projectId, before }) => {
         await replace((latest) => {

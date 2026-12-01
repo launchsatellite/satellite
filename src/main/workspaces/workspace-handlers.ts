@@ -253,8 +253,11 @@ export function workspaceHandlers({
           return prepareWorkspace(project.path, home);
         }),
       "workspaces.create": async ({ operationId, projectId, name, start }, owner) => {
+        const projectLabel = await availableName(await store.project(projectId));
         const project = await store.project(projectId);
-        const projectLabel = await availableName(project);
+        if (store.removing.has(projectId)) {
+          throw new BridgeFailure("refused", `Satellite is removing ${projectLabel}.`);
+        }
         if (store.creating.has(projectId)) {
           throw new BridgeFailure(
             "refused",
