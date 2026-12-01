@@ -51,7 +51,7 @@ Codex is proven with a stand-in built from its source, never with a real account
 - [x] A report printed in a real terminal arrives on macOS, Windows and Linux. Proof, a unit test with the real pseudo terminal.
 - [x] Resume opens Codex's own list only on a click, and is refused while a Codex session there is open or lost. Proof, journey `codex` and unit tests.
 - [x] Start, the plus and New workspace name and use the last used agent, also after a restart. A failed start doesn't change it and never starts another agent. Proof, journeys `codex` and `missing` and unit tests of the saved state.
-- [x] Claude Code starts, resumes, reports its status and takes sent requests as spec 004 says, and a missing Codex never stops it from resuming by itself. Proof, its unit tests and journeys, and journey `codex`.
+- [x] Claude Code starts, resumes and reports its status as spec 004 says, and a missing Codex never stops it from resuming by itself. Proof, its unit tests and journeys, and journey `codex`.
 - [x] A custom agent is saved only after the system question, runs without a shell and offers only the commands it has. Proof, unit tests of the parser, the store, the bridge and the sessions, and journey `custom-agent`.
 - [x] On Windows a batch file is refused, and a program in a folder with spaces starts with no arguments. Proof, unit tests, one of them a real start on Windows.
 - [x] A request a custom agent can't take makes no workspace and stays with the reason. Proof, journey `custom-agent` and unit tests.
