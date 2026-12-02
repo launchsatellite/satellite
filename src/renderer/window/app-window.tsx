@@ -105,7 +105,6 @@ import { openByDefault, type PanelId } from "../rail/rail-panels.ts";
 import { useRailPanels } from "../rail/use-rail-panels.ts";
 import {
   BoardHeader,
-  RepoHeader,
   focusedTile,
   placeOrder,
   repoTiles,
@@ -113,11 +112,12 @@ import {
   tileCommand,
   tileName,
   type AgentsView,
+  type BoardTiles,
   type RepoTile,
-  type RepoTiles,
-} from "../repo-view/repo-view.tsx";
-import { boardKeys } from "../repo-view/board-layout.ts";
-import { useBoard } from "../repo-view/use-board.ts";
+} from "../board/board-tiles.tsx";
+import { AgentsFilter } from "../sessions/agents-filter.tsx";
+import { boardKeys } from "../board/board-layout.ts";
+import { useBoard } from "../board/use-board.ts";
 import { withUniqueTestIds } from "../ui/unique-test-ids.ts";
 import type { CentreFiles } from "../sessions/session-tabs.tsx";
 import { ColumnDivider } from "./column-divider.tsx";
@@ -133,8 +133,6 @@ type Shown =
   | { kind: "agents" }
   | { kind: "repo"; projectId: string }
   | { kind: "new-workspace"; projectId: string };
-type TileView =
-  { kind: "repo"; projectId: string; filled: boolean } | { kind: "board"; filled: boolean };
 
 interface AppWindowProps {
   initial: InterfaceState;
@@ -153,6 +151,7 @@ const keepPage = new Set<string>([
   "palette.commands",
   "palette.switcher",
   "agents.show",
+  "project.agents",
   "settings.show",
   "workspace.new",
   "project.add",
@@ -327,14 +326,15 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const centreRef = useRef<HTMLElement>(null);
   const [width, setWidth] = useState(() => window.innerWidth);
   const [railUnfolded, setRailUnfolded] = useState(false);
-  const [repoView, setRepoView] = useState<TileView | null>(null);
+  const [boardView, setBoardView] = useState<{ filled: boolean } | null>(null);
   const [agentsView, setAgentsView] = useState<AgentsView>("list");
-  const repoProject =
-    repoView?.kind !== "repo"
-      ? undefined
-      : projects?.find((project) => project.id === repoView.projectId);
-  const boardShown = repoView?.kind === "board" && projects !== undefined;
-  const tiled = repoProject !== undefined || boardShown;
+  const [filter, setFilter] = useState<readonly string[]>([]);
+  const chosen = useMemo(
+    () => filter.filter((id) => projects?.some((project) => project.id === id) === true),
+    [filter, projects],
+  );
+  const boardShown = boardView !== null && projects !== undefined;
+  const tiled = boardShown;
   useLayoutEffect(() => {
     showTheme(state.theme);
   }, [state.theme]);
@@ -360,13 +360,19 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       ).map(({ testId, ...tile }) => ({ ...tile, testKey: testId })),
     [projects, sessions],
   );
-  const everyKey = useMemo(() => everyTile.map((tile) => tile.tab.key), [everyTile]);
-  const board = useBoard(everyKey);
-  const repoOnly = useMemo(() => repoTiles(repoProject, sessions), [repoProject, sessions]);
+  const filteredTiles = useMemo(
+    () =>
+      chosen.length === 0
+        ? everyTile
+        : everyTile.filter((tile) => chosen.includes(tile.ref.projectId)),
+    [everyTile, chosen],
+  );
+  const filteredKeys = useMemo(() => filteredTiles.map((tile) => tile.tab.key), [filteredTiles]);
+  const board = useBoard(filteredKeys, chosen.toSorted().join("\n"));
   const placed = boardShown ? boardKeys(board.layout) : null;
   const tiles = useMemo(
-    () => (boardShown ? placeOrder(everyTile, board.layout) : repoOnly),
-    [boardShown, everyTile, board.layout, repoOnly],
+    () => (boardShown ? placeOrder(filteredTiles, board.layout) : []),
+    [boardShown, filteredTiles, board.layout],
   );
   const tileHere = focusedTile(
     placed === null ? tiles : tiles.filter((tile) => placed.includes(tile.tab.key)),
@@ -485,7 +491,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   );
   const select = useCallback(
     (ref: WorkspaceRef) => {
-      setRepoView(null);
+      setBoardView(null);
       choose(ref);
     },
     [choose],
@@ -544,68 +550,58 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     [dismissToast, showSidebar, drop, open],
   );
   const folderOver = useFolderDrop({ zoneOf: folderZone, onFolder: dropFolder, notify });
-  const openRepo = useCallback(
-    (projectId: string) => {
-      setRailUnfolded(false);
-      setRepoView({ kind: "repo", projectId, filled: false });
-      const shown = repoTiles(
-        projects?.find((project) => project.id === projectId),
-        sessions,
-      );
-      const kept = focusedTile(shown, sessions, state.selected);
-      if (kept === undefined) {
-        setChecking(false);
-        setPage((page) => (creating ? page : null));
-        return;
-      }
-      setPalette(null);
-      choose(kept.ref);
-      focusSession(kept.tab.terminalId);
-    },
-    [projects, sessions, state.selected, choose, creating],
-  );
   const showAgents = useCallback((view: AgentsView) => {
     setAgentsView(view);
     setChecking(false);
     if (view === "list") {
-      setRepoView((shown) => (shown?.kind === "board" ? null : shown));
+      setBoardView(null);
       setPage({ kind: "agents" });
       return;
     }
     setPage(null);
     setRailUnfolded(false);
-    setRepoView({ kind: "board", filled: false });
+    setBoardView((shown) => shown ?? { filled: false });
   }, []);
   const closeAgents = useCallback(() => {
     setPage((shown) => (shown?.kind === "agents" ? null : shown));
-    setRepoView((shown) => (shown?.kind === "board" ? null : shown));
+    setBoardView(null);
   }, []);
-  const boardFocused = useRef(false);
+  const [boardAsked, askBoardFocus] = useState(0);
+  const boardFocused = useRef<number | null>(null);
+  const showProjectAgents = useCallback(
+    (projectId: string) => {
+      if (creating) return;
+      setPalette(null);
+      setFilter([projectId]);
+      askBoardFocus((count) => count + 1);
+      showAgents(agentsView);
+    },
+    [creating, agentsView, showAgents],
+  );
   useEffect(() => {
     if (!boardShown) {
-      boardFocused.current = false;
+      boardFocused.current = null;
       return;
     }
-    if (boardFocused.current || !board.laidOut) return;
-    boardFocused.current = true;
+    if (boardFocused.current === boardAsked || !board.laidOut) return;
+    boardFocused.current = boardAsked;
     if (tileHere !== undefined) focusSession(tileHere.tab.terminalId);
-  }, [boardShown, board.laidOut, tileHere]);
+  }, [boardShown, board.laidOut, tileHere, boardAsked]);
   const selectedProject = projects?.find((project) => project.id === selectedId);
   const selectedWorkspace = selectedProject?.workspaces.find(
     (workspace) => workspace.key === selectedKey,
   );
   const removable = selectedWorkspace === undefined ? undefined : selectedProject;
-  const aboutRepo = pageRepo ?? repoProject ?? removable;
+  const aboutRepo = pageRepo ?? removable;
   const removableAt = removable === undefined ? -1 : (projects?.indexOf(removable) ?? -1);
   const above = removableAt < 1 ? undefined : projects?.[removableAt - 1]?.id;
   const twoBelow =
     removableAt === -1 || projects?.[removableAt + 1] === undefined
       ? undefined
       : (projects[removableAt + 2]?.id ?? null);
-  const workspaceHome = selectedProject ?? repoProject;
   const newWorkspaceIn = (
-    workspaceHome?.missing === null
-      ? workspaceHome
+    selectedProject?.missing === null
+      ? selectedProject
       : projects?.find((project) => project.missing === null)
   )?.id;
   const archivable =
@@ -857,7 +853,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   }
   const openFile = useCallback(
     (path: string) => {
-      setRepoView(null);
+      setBoardView(null);
       setPage((shown) => (creating ? shown : null));
       openFileTab(path);
       setFront(hereText === null ? null : { place: hereText, tab: "file" });
@@ -866,7 +862,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   );
   const openDiff = useCallback(
     (view: ChangesShown, path: string) => {
-      setRepoView(null);
+      setBoardView(null);
       setPage((shown) => (creating ? shown : null));
       openDiffTab(view, path);
       setFront(hereText === null ? null : { place: hereText, tab: "diff" });
@@ -1253,13 +1249,10 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       ])?.focus();
     });
   }, []);
-  const reposShown = useRef<readonly (string | undefined)[]>([]);
+  const settingsOf = useRef<string | undefined>(undefined);
   useLayoutEffect(() => {
-    reposShown.current = [
-      openPage?.kind === "repo" ? openPage.projectId : undefined,
-      repoView?.kind === "repo" ? repoView.projectId : undefined,
-    ];
-  }, [openPage, repoView]);
+    settingsOf.current = openPage?.kind === "repo" ? openPage.projectId : undefined;
+  }, [openPage]);
   useEffect(() => {
     if (landed > 0) focusIfLost();
   }, [landed, focusIfLost]);
@@ -1270,8 +1263,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       if (forgot === undefined) return;
       forgetProject(projectId);
       setPage((shown) => (shown?.kind === "repo" && shown.projectId === projectId ? null : shown));
-      const shown = reposShown.current.includes(projectId);
-      if (shown) setRepoView(null);
+      const shown = settingsOf.current === projectId;
       update(
         (current) => ({
           ...current,
@@ -1524,9 +1516,17 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
             },
           },
           {
+            id: "project.agents",
+            title: "Show its agents",
+            available: selectedProject !== undefined,
+            run: () => {
+              if (selectedProject !== undefined) showProjectAgents(selectedProject.id);
+            },
+          },
+          {
             id: "board.even-out",
             title: "Even out the board",
-            available: boardShown && board.layout.length > 0 && !repoView.filled,
+            available: boardShown && board.layout.length > 0 && !boardView.filled,
             run: board.evenOut,
           },
           {
@@ -1761,11 +1761,12 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
           }),
           {
             id: "tile.fill",
-            title: repoView?.filled === true ? "Show every tile" : "Fill the centre with this tile",
+            title:
+              boardView?.filled === true ? "Show every tile" : "Fill the centre with this tile",
             shortcut: { key: "Enter" },
             available: tileHere !== undefined && tiles.length > 1,
             run: () => {
-              setRepoView((current) =>
+              setBoardView((current) =>
                 current === null ? null : { ...current, filled: !current.filled },
               );
             },
@@ -1847,13 +1848,15 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     newWorkspace,
     tiles,
     tileHere,
-    repoView,
+    boardView,
     focusTile,
     page,
     boardShown,
     agentsView,
     showAgents,
     closeAgents,
+    selectedProject,
+    showProjectAgents,
     board.layout,
     board.evenOut,
   ]);
@@ -1895,18 +1898,31 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const setColumn = (side: "sidebar" | "rail", persist: boolean) => (value: number) => {
     update((current) => ({ ...current, columns: { ...current.columns, [side]: value } }), persist);
   };
-  const repoShown: RepoTiles | null =
-    repoView === null || !tiled
-      ? null
-      : {
-          name: repoProject?.name ?? "Agents",
-          tiles,
-          filled: repoView.filled,
-          onFocus: focusTile,
-          onChoose: chooseTile,
-          onTakeOff: takeTileOff,
-          board: boardShown ? board : undefined,
-        };
+  const onlyProject =
+    chosen.length === 1 ? projects?.find((project) => project.id === chosen[0]) : undefined;
+  const boardTiles: BoardTiles | null = !boardShown
+    ? null
+    : {
+        tiles,
+        filled: boardView.filled,
+        named: onlyProject === undefined,
+        empty:
+          chosen.length === 0
+            ? "No agent session is open in any project."
+            : "No agent session is open in the projects shown.",
+        onFocus: focusTile,
+        onChoose: chooseTile,
+        onTakeOff: takeTileOff,
+        board,
+      };
+  const projectShown =
+    (page?.kind === "agents" || boardShown) && onlyProject !== undefined
+      ? onlyProject.id
+      : undefined;
+  const filterRow =
+    projects === undefined ? null : (
+      <AgentsFilter projects={projects} agents={agents} chosen={chosen} onChange={setFilter} />
+    );
   const centreEdges = {
     left: sidebarShown ? columns.sidebar + 1 : 9,
     right: railShape === "hidden" ? 9 : columns.rail + 1,
@@ -1935,28 +1951,20 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const centre = () => {
     if (!checking && boardShown) {
       return (
-        <BoardHeader
-          count={everyTile.length}
-          repos={new Set(everyTile.map((tile) => tile.ref.projectId)).size}
-          railHidden={railShape === "hidden"}
-          frame={frameLook}
-          edges={centreEdges}
-          lead={sidebarLead}
-          onBack={closeAgents}
-          onView={showAgents}
-        />
-      );
-    }
-    if (!checking && repoProject !== undefined) {
-      return (
-        <RepoHeader
-          name={repoProject.name}
-          count={tiles.length}
-          railHidden={railShape === "hidden"}
-          frame={frameLook}
-          edges={centreEdges}
-          lead={sidebarLead}
-        />
+        <>
+          <BoardHeader
+            count={filteredTiles.length}
+            repos={new Set(filteredTiles.map((tile) => tile.ref.projectId)).size}
+            only={onlyProject}
+            railHidden={railShape === "hidden"}
+            frame={frameLook}
+            edges={centreEdges}
+            lead={sidebarLead}
+            onBack={closeAgents}
+            onView={showAgents}
+          />
+          {filterRow}
+        </>
       );
     }
     if (
@@ -2166,9 +2174,9 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
               <Sidebar
                 projects={projects}
                 selected={tiled ? null : state.selected}
-                repoShown={repoProject?.id}
+                projectShown={projectShown}
                 onSelect={select}
-                onOpenRepo={openRepo}
+                onShowAgents={showProjectAgents}
                 onNewWorkspace={newWorkspace}
                 onAboutRepo={openAbout}
                 onArchive={askArchive}
@@ -2212,7 +2220,15 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
             >
               {page?.kind === "agents" ? (
                 <AgentsPage
-                  agents={agents}
+                  agents={
+                    chosen.length === 0
+                      ? agents
+                      : agents.filter((agent) => chosen.includes(agent.ref.projectId))
+                  }
+                  every={agents}
+                  projects={projects ?? []}
+                  chosen={chosen}
+                  onFilter={setFilter}
                   onOpen={openAgent}
                   onView={showAgents}
                   onBack={closePage}
@@ -2225,8 +2241,8 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                   key={pageRepo.id}
                   project={pageRepo}
                   sessions={runningHere(pageRepo, openAgents, () => 0).sessions}
-                  onOpenRepo={() => {
-                    openRepo(pageRepo.id);
+                  onShowAgents={() => {
+                    showProjectAgents(pageRepo.id);
                   }}
                   onRemove={() => {
                     askRemove(pageRepo);
@@ -2240,7 +2256,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                 <NewWorkspacePage
                   key={page.projectId}
                   onBusy={setCreating}
-                  onOpenRepo={openRepo}
+                  onShowAgents={showProjectAgents}
                   projects={projects ?? []}
                   first={page.projectId}
                   onBack={closePage}
@@ -2264,7 +2280,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                   sessions={sessions}
                   selected={sessionsShown ? (sessionHere ?? null) : null}
                   holder={holderInRail}
-                  repo={sessionsShown ? repoShown : null}
+                  tiled={sessionsShown ? boardTiles : null}
                   files={centreFiles}
                   fileHost={setFileHost}
                   diffPane={
@@ -2428,7 +2444,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
               name={closing.question.tab.name}
               place={closingPlace(
                 closing.question.tab.workspace,
-                page === null && repoShown === null ? sessionHere : undefined,
+                page === null && boardTiles === null ? sessionHere : undefined,
                 projects ?? [],
               )}
               facts={closing.question.facts}

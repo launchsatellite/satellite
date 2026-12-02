@@ -21,23 +21,15 @@ import { invoke } from "../bridge/bridge-client.ts";
 import {
   NoTiles,
   TileHeader,
-  TileStrip,
   measuredCell,
   placeOrder,
   tileChrome,
   tileName,
   useSettledSize,
+  type BoardTiles,
   type RepoTile,
-  type RepoTiles,
-} from "../repo-view/repo-view.tsx";
-import {
-  gridTracks,
-  stripOrder,
-  tileGap,
-  tileLayout,
-  tilePlace,
-  type TileLayout,
-} from "../repo-view/tile-layout.ts";
+} from "../board/board-tiles.tsx";
+import { tileGap } from "../board/tile-layout.ts";
 import {
   boardKeys,
   dividerRects,
@@ -50,7 +42,7 @@ import {
   type Drop,
   type Point,
   type TileRect,
-} from "../repo-view/board-layout.ts";
+} from "../board/board-layout.ts";
 import {
   BoardDividers,
   BoardDrop,
@@ -58,8 +50,8 @@ import {
   EmptyStrip,
   CompactState,
   stripWidth,
-} from "../repo-view/board-stage.tsx";
-import { useTileDrag } from "../repo-view/use-tile-drag.ts";
+} from "../board/board-stage.tsx";
+import { useTileDrag } from "../board/use-tile-drag.ts";
 import { TerminalView } from "../terminal/terminal-view.tsx";
 import { Button } from "../ui/button.tsx";
 import type { Notify } from "../ui/toast.tsx";
@@ -88,7 +80,7 @@ interface SessionsPaneProps {
   sessions: Sessions;
   selected: WorkspaceRef | null;
   holder: Holder | null;
-  repo: RepoTiles | null;
+  tiled: BoardTiles | null;
   files: CentreFiles;
   fileHost: (host: HTMLDivElement | null) => void;
   diffPane: ReactNode;
@@ -366,7 +358,7 @@ export function SessionsPane({
   sessions,
   selected,
   holder,
-  repo,
+  tiled,
   files,
   fileHost,
   diffPane,
@@ -379,12 +371,12 @@ export function SessionsPane({
   onAskPaste,
   notify,
 }: SessionsPaneProps) {
-  const fileFront = repo === null && files.front && files.active !== null;
-  const diffFront = repo === null && files.diff?.front === true;
+  const fileFront = tiled === null && files.front && files.active !== null;
+  const diffFront = tiled === null && files.diff?.front === true;
   const covered = fileFront || diffFront;
   const tabs = selected === null ? [] : sessions.tabsOf(selected);
   const agents = selected === null ? [] : sessions.agentsOf(selected);
-  const activeIn = repo === null ? sessions.activeOf : sessions.activeAgentOf;
+  const activeIn = tiled === null ? sessions.activeOf : sessions.activeAgentOf;
   const active = selected === null ? undefined : activeIn(selected);
   const shownTab = tabs.find((tab) => tab.key === active);
   const targets = useRef(new Map<string, () => void>());
@@ -438,32 +430,18 @@ export function SessionsPane({
     };
   }, []);
   const stripShown =
-    repo === null && (tabs.length > 0 || files.paths.length > 0 || files.diff !== null);
+    tiled === null && (tabs.length > 0 || files.paths.length > 0 || files.diff !== null);
   const byOpening = useMemo(
     () => sessions.all.toSorted((one, other) => one.opened - other.opened),
     [sessions.all],
   );
   const [stage, setStage] = useState<HTMLDivElement | null>(null);
-  const area = useSettledSize(repo === null ? null : stage);
-  const tiles = repo?.tiles ?? [];
+  const area = useSettledSize(tiled === null ? null : stage);
+  const tiles = tiled?.tiles ?? [];
   const focusedAt = tiles.findIndex((tile) => tile.tab.key === active);
-  const filled = repo?.filled === true;
-  const board = repo?.board;
+  const filled = tiled?.filled === true;
+  const board = tiled?.board;
   const cell = useMemo(() => (area === undefined ? undefined : measuredCell()), [area]);
-  const layout = useMemo<TileLayout>(
-    () =>
-      area === undefined || cell === undefined || board !== undefined
-        ? { kind: "fill" }
-        : tileLayout(
-            tiles.length,
-            { width: area.width - 2 * tileGap, height: area.height - 2 * tileGap },
-            cell,
-            tileChrome,
-            filled,
-          ),
-    [area, cell, tiles.length, filled, board],
-  );
-  const tracks = gridTracks(layout);
   const placed = board === undefined ? [] : boardKeys(board.layout);
   const ordered = placeOrder(tiles, board?.layout);
   const strip = ordered.slice(placed.length);
@@ -512,23 +490,21 @@ export function SessionsPane({
     const tile = ordered.find((one) => one.tab.key === key);
     if (board === undefined || tile === undefined) return;
     if (drop.kind === "strip") {
-      repo?.onTakeOff?.(tile);
+      tiled?.onTakeOff(tile);
       return;
     }
     board.change(dropped(board.layout, key, drop));
-    repo?.onFocus(tile);
+    tiled?.onFocus(tile);
   };
   const { drag, start: startDrag } = useTileDrag(stage, tileGap, readDrop, onDrop);
   const nameOf = (key: string) =>
     visibleText(ordered.find((one) => one.tab.key === key)?.label ?? "");
   const chooseTile = (tile: RepoTile) => () => {
-    repo?.onChoose(tile);
+    tiled?.onChoose(tile);
   };
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {repo !== null && tiles.length === 0 && (
-        <NoTiles name={repo.name} board={board !== undefined} />
-      )}
+      {tiled !== null && tiles.length === 0 && <NoTiles text={tiled.empty} />}
       {selected !== null && stripShown && (
         <SessionTabs
           agent={agent}
@@ -548,7 +524,7 @@ export function SessionsPane({
           onMove={onMoveSession}
         />
       )}
-      {repo === null &&
+      {tiled === null &&
         selected !== null &&
         agents.length === 0 &&
         shownTab === undefined &&
@@ -590,37 +566,17 @@ export function SessionsPane({
       </div>
       <div
         ref={setStage}
-        hidden={repo === null ? shownTab === undefined || covered : tiles.length === 0}
-        className={
-          repo === null
-            ? "min-h-0 flex-1"
-            : board === undefined
-              ? "grid min-h-0 flex-1 p-[6px]"
-              : "relative min-h-0 flex-1"
-        }
-        style={
-          repo === null || board !== undefined
-            ? undefined
-            : { gap: tileGap, gridTemplateColumns: tracks.columns, gridTemplateRows: tracks.rows }
-        }
+        hidden={tiled === null ? shownTab === undefined || covered : tiles.length === 0}
+        className={tiled === null ? "min-h-0 flex-1" : "relative min-h-0 flex-1"}
       >
         {byOpening.map((tab) => {
           const index = tileAt.get(tab.key);
           const tile = index === undefined ? undefined : ordered[index];
           const rect = rects.get(tab.key);
-          const place =
-            repo === null || index === undefined || board !== undefined
-              ? null
-              : tilePlace(layout, index, focusedAt);
           const held =
             rect === undefined || cell === undefined ? undefined : heldSize(rect, cell, tileChrome);
           const compact = held !== undefined && !drawsAgent(held);
-          const shown =
-            repo === null
-              ? tab.key === active && !covered
-              : board === undefined
-                ? place !== null
-                : rect !== undefined;
+          const shown = tiled === null ? tab.key === active && !covered : rect !== undefined;
           const focused = tab.key === active && shown;
           return (
             <div
@@ -628,7 +584,7 @@ export function SessionsPane({
               role={tile === undefined ? "tabpanel" : "group"}
               id={sessionPanelId(tab.key)}
               aria-labelledby={tile === undefined ? sessionTabId(tab.key) : undefined}
-              aria-label={tile === undefined ? undefined : tileName(tile, board !== undefined)}
+              aria-label={tile === undefined ? undefined : tileName(tile, tiled?.named)}
               aria-current={tile !== undefined && focused ? "true" : undefined}
               data-testid={tile === undefined ? undefined : `tile-${tile.testKey}`}
               data-state={tile?.tab.status}
@@ -640,17 +596,15 @@ export function SessionsPane({
               }
               onFocusCapture={tile === undefined || focused ? undefined : chooseTile(tile)}
               style={
-                rect !== undefined
-                  ? {
+                rect === undefined
+                  ? undefined
+                  : {
                       position: "absolute",
                       left: tileGap + rect.x,
                       top: tileGap + rect.y,
                       width: rect.width,
                       height: rect.height,
                     }
-                  : place === null
-                    ? undefined
-                    : { gridColumn: place.column, gridRow: place.row }
               }
               className={
                 tile === undefined
@@ -662,23 +616,19 @@ export function SessionsPane({
                 <TileHeader
                   tile={tile}
                   index={index}
-                  repo={board === undefined ? undefined : tile.repo}
+                  repo={tiled?.named === true ? tile.repo : undefined}
                   size={
                     resizing && held !== undefined
                       ? `${String(held.columns)}×${String(held.rows)}`
                       : undefined
                   }
-                  onDragStart={
-                    board === undefined || filledKey !== undefined
-                      ? undefined
-                      : startDrag(tile.tab.key)
-                  }
+                  onDragStart={filledKey === undefined ? startDrag(tile.tab.key) : undefined}
                   onTakeOff={
-                    board === undefined || filledKey !== undefined
-                      ? undefined
-                      : () => {
-                          repo?.onTakeOff?.(tile);
+                    filledKey === undefined
+                      ? () => {
+                          tiled?.onTakeOff(tile);
                         }
+                      : undefined
                   }
                 />
               )}
@@ -766,20 +716,14 @@ export function SessionsPane({
             Every agent session waits in the strip. Pick one to put it on the board.
           </p>
         )}
-        {boardStrip && repo !== null && (
+        {boardStrip && tiled !== null && (
           <BoardStrip
             order={strip}
             first={placed.length}
-            onFocus={repo.onFocus}
+            named={tiled.named}
+            onFocus={tiled.onFocus}
             onPutAllOn={board.putAllOn}
             onDragStart={startDrag}
-          />
-        )}
-        {repo !== null && board === undefined && layout.kind === "focus" && (
-          <TileStrip
-            tiles={tiles}
-            order={stripOrder(tiles, tiles[focusedAt], (tile) => tile.tab.needsSince)}
-            onFocus={repo.onFocus}
           />
         )}
       </div>

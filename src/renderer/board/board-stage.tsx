@@ -18,7 +18,7 @@ import {
   type Box,
   type Drop,
 } from "./board-layout.ts";
-import { StripCell, type RepoTile } from "./repo-view.tsx";
+import { StripCell, type RepoTile } from "./board-tiles.tsx";
 export { stripWidth } from "./board-layout.ts";
 import type { Size } from "./tile-layout.ts";
 
@@ -174,12 +174,14 @@ export function BoardDividers({
 export function BoardStrip({
   order,
   first,
+  named,
   onFocus,
   onPutAllOn,
   onDragStart,
 }: {
   order: readonly RepoTile[];
   first: number;
+  named: boolean;
   onFocus: (tile: RepoTile) => void;
   onPutAllOn: () => void;
   onDragStart: (key: string) => (event: PointerEvent<HTMLElement>) => void;
@@ -211,7 +213,7 @@ export function BoardStrip({
           key={tile.tab.key}
           tile={tile}
           index={first + index}
-          repo={tile.repo}
+          repo={named ? tile.repo : undefined}
           onFocus={onFocus}
           onDragStart={onDragStart(tile.tab.key)}
         />

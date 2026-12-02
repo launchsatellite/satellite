@@ -31,9 +31,9 @@ import { workspaceGroups } from "./workspace-groups.ts";
 interface SidebarProps {
   projects: readonly ProjectView[] | undefined;
   selected: WorkspaceRef | null;
-  repoShown: string | undefined;
+  projectShown: string | undefined;
   onSelect: (ref: WorkspaceRef) => void;
-  onOpenRepo: (projectId: string) => void;
+  onShowAgents: (projectId: string) => void;
   onNewWorkspace: (projectId: string) => void;
   onAboutRepo: (project: ProjectView) => void;
   onArchive: (project: ProjectView, workspace: WorkspaceView) => void;
@@ -550,9 +550,9 @@ function dropBefore(
 export function Sidebar({
   projects,
   selected,
-  repoShown,
+  projectShown,
   onSelect,
-  onOpenRepo,
+  onShowAgents,
   onNewWorkspace,
   onAboutRepo,
   onArchive,
@@ -680,9 +680,9 @@ export function Sidebar({
                   onFold={(shut) => {
                     fold(row.project.id, shut);
                   }}
-                  shown={row.project.id === repoShown}
+                  shown={row.project.id === projectShown}
                   onOpen={() => {
-                    onOpenRepo(row.project.id);
+                    onShowAgents(row.project.id);
                   }}
                   selected={selected}
                   onSelect={onSelect}

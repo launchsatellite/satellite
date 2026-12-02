@@ -12,6 +12,7 @@ type TileNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 export type CommandId =
   | "palette.commands"
   | "agents.show"
+  | "project.agents"
   | "board.even-out"
   | "palette.switcher"
   | "focus.sidebar"
