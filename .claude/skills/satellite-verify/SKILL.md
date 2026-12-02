@@ -113,7 +113,7 @@ On macOS a run is quiet by default, which needs the driver's own process alive, 
 
 ## Journeys
 
-Journeys are fixed scripts over the driver, one per row of the table below. They run against the built app here and against the app packaged for each runner's own processor in the platforms workflow, so never against the x64 macOS app. A pull request runs the smoke journeys there, `launch`, `boundary` and `quit`, and a push to `main` and a release run them all. `npm run journeys` runs them all and `npm run journeys -- files sessions` only the ones named, which is how to prove the area a change touches.
+Journeys are fixed scripts over the driver, one per row of the table below. They run against the built app here and against the app packaged for each runner's own processor in the platforms workflow, so never against the x64 macOS app. A pull request runs the smoke journeys there on Linux, `launch`, `boundary` and `quit`, and a push to `main` and a release run them all on macOS, Windows and Linux. `npm run journeys` runs them all and `npm run journeys -- files sessions` only the ones named, which is how to prove the area a change touches.
 
 ```sh
 npm run --silent journeys -- [--app <executable>] [journey ...]
