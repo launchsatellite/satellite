@@ -2126,338 +2126,339 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
           },
         ];
 
-  return (
+  const content = (
     <AgentsProvider value={choices}>
-      <LooksProvider projects={projects} notify={notify}>
-        <CommandsProvider registry={registry}>
+      <CommandsProvider registry={registry}>
+        <div
+          ref={windowRef}
+          data-testid="app-window"
+          className="relative flex h-full flex-col bg-win text-fg"
+        >
           <div
-            ref={windowRef}
-            data-testid="app-window"
-            className="relative flex h-full flex-col bg-win text-fg"
+            data-testid="columns"
+            inert={settingsShown}
+            className="grid min-h-0 flex-1"
+            style={{
+              gridTemplateColumns: [
+                sidebarShown ? `${String(columns.sidebar)}px` : "",
+                "minmax(0,1fr)",
+                railShape === "hidden" ? "" : `${String(columns.rail)}px`,
+              ].join(" "),
+            }}
           >
-            <div
-              data-testid="columns"
-              inert={settingsShown}
-              className="grid min-h-0 flex-1"
-              style={{
-                gridTemplateColumns: [
-                  sidebarShown ? `${String(columns.sidebar)}px` : "",
-                  "minmax(0,1fr)",
-                  railShape === "hidden" ? "" : `${String(columns.rail)}px`,
-                ].join(" "),
-              }}
+            <GuideLayer
+              step={guide.step}
+              covered={frameLook.covered}
+              focusAsk={guide.focusAsk}
+              onNext={guide.next}
+              onDone={guide.done}
+              onClose={guide.close}
+              onUnplaced={guideUnplaced}
+            />
+            <section
+              ref={sidebarRef}
+              id={sidebarId}
+              hidden={!sidebarShown}
+              data-testid="column-sidebar"
+              aria-label="Sidebar"
+              className="relative flex min-h-0 flex-col bg-win"
             >
-              <GuideLayer
-                step={guide.step}
-                covered={frameLook.covered}
-                focusAsk={guide.focusAsk}
-                onNext={guide.next}
-                onDone={guide.done}
-                onClose={guide.close}
-                onUnplaced={guideUnplaced}
+              <Sidebar
+                projects={projects}
+                selected={tiled ? null : state.selected}
+                repoShown={repoProject?.id}
+                onSelect={select}
+                onOpenRepo={openRepo}
+                onNewWorkspace={newWorkspace}
+                onAboutRepo={openAbout}
+                onArchive={askArchive}
+                onMove={move}
+                focusProjectId={added}
+                pixelFor={pixelFor}
+                pullRequestFor={pullRequestFor}
+                processesFor={processesFor}
+                hasSession={hasSession}
+                frame={frameLook}
+                frameRight={width - columns.sidebar}
+                inbox={
+                  projects === undefined ? null : (
+                    <InboxList
+                      rows={inbox}
+                      projects={projects}
+                      selected={state.selected}
+                      onOpen={openFromInbox}
+                    />
+                  )
+                }
               />
-              <section
-                ref={sidebarRef}
-                id={sidebarId}
-                hidden={!sidebarShown}
-                data-testid="column-sidebar"
-                aria-label="Sidebar"
-                className="relative flex min-h-0 flex-col bg-win"
-              >
-                <Sidebar
-                  projects={projects}
-                  selected={tiled ? null : state.selected}
-                  repoShown={repoProject?.id}
-                  onSelect={select}
-                  onOpenRepo={openRepo}
-                  onNewWorkspace={newWorkspace}
-                  onAboutRepo={openAbout}
-                  onArchive={askArchive}
-                  onMove={move}
-                  focusProjectId={added}
-                  pixelFor={pixelFor}
-                  pullRequestFor={pullRequestFor}
-                  processesFor={processesFor}
-                  hasSession={hasSession}
+              <ColumnDivider
+                side="left"
+                value={columns.sidebar}
+                min={interfaceLimits.sidebar.min}
+                max={reachable.sidebar}
+                onChange={setColumn("sidebar", false)}
+                onCommit={setColumn("sidebar", true)}
+                testId="divider-sidebar"
+              />
+              {folderOver === "sidebar" && (
+                <DropTarget label={folderDropLabel} testId="drop-folder" />
+              )}
+            </section>
+            <main
+              ref={centreRef}
+              data-testid="column-centre"
+              aria-label="Workspace"
+              className={`relative my-2 flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[10px] border border-line bg-bg ${sidebarShown ? "" : "ml-2"} ${railShape === "hidden" ? "mr-2" : ""}`}
+            >
+              {page?.kind === "agents" ? (
+                <AgentsPage
+                  agents={agents}
+                  onOpen={openAgent}
+                  onView={showAgents}
+                  onBack={closePage}
+                  start={sidebarLead}
                   frame={frameLook}
-                  frameRight={width - columns.sidebar}
-                  inbox={
-                    projects === undefined ? null : (
-                      <InboxList
-                        rows={inbox}
-                        projects={projects}
-                        selected={state.selected}
-                        onOpen={openFromInbox}
+                  edges={centreEdges}
+                />
+              ) : pageRepo !== undefined ? (
+                <ProjectSettings
+                  key={pageRepo.id}
+                  project={pageRepo}
+                  sessions={runningHere(pageRepo, openAgents, () => 0).sessions}
+                  onOpenRepo={() => {
+                    openRepo(pageRepo.id);
+                  }}
+                  onRemove={() => {
+                    askRemove(pageRepo);
+                  }}
+                  onBack={closePage}
+                  start={sidebarLead}
+                  frame={frameLook}
+                  edges={centreEdges}
+                />
+              ) : page?.kind === "new-workspace" ? (
+                <NewWorkspacePage
+                  key={page.projectId}
+                  onBusy={setCreating}
+                  onOpenRepo={openRepo}
+                  projects={projects ?? []}
+                  first={page.projectId}
+                  onBack={closePage}
+                  start={sidebarLead}
+                  agent={lastAgent.agent}
+                  onCreated={created}
+                  full={allSessions.length >= tabLimit ? tabLimitSentence : null}
+                  frame={frameLook}
+                  edges={centreEdges}
+                />
+              ) : (
+                centre()
+              )}
+              <div
+                hidden={!sessionsShown || (page !== null && !settingsShown)}
+                className="flex min-h-0 flex-1 flex-col"
+              >
+                <SessionsPane
+                  agent={lastAgent.agent}
+                  onAgentUsed={agentUsed}
+                  sessions={sessions}
+                  selected={sessionsShown ? (sessionHere ?? null) : null}
+                  holder={holderInRail}
+                  repo={sessionsShown ? repoShown : null}
+                  files={centreFiles}
+                  fileHost={setFileHost}
+                  diffPane={
+                    diff !== null && (
+                      <DiffPane
+                        key={hereText}
+                        diff={diff}
+                        listed={changesIn[diff.view]}
+                        front={diffShown}
+                        inline={diffInline}
+                        onInline={setDiffInline}
+                        onNarrow={setDiffNarrow}
+                        review={review}
                       />
                     )
                   }
+                  onSessionsFront={showSessions}
+                  closing={closing.checking}
+                  onCloseSession={askToCloseSession}
+                  onMoveSession={moveSession}
+                  resumeAllowed={guide.step === null && !checking}
+                  onAskLink={askTerminalLink}
+                  onAskPaste={askPaste}
+                  notify={notify}
                 />
+              </div>
+              {folderOver === "centre" && (
+                <DropTarget label={folderDropLabel} testId="drop-folder" />
+              )}
+            </main>
+            <section
+              data-testid="column-rail"
+              aria-label="Rail"
+              hidden={railShape === "hidden"}
+              className="relative flex min-h-0 flex-col bg-win"
+            >
+              <Rail
+                frame={frameLook}
+                frameLeft={width - columns.rail}
+                folded={railShape === "folded"}
+                open={railOpen}
+                needsYou={
+                  changesHere !== null &&
+                  pixelFor(changesHere.projectId, changesHere.workspace) === "needs-you"
+                }
+                holder={holderInRail}
+                place={hereText}
+                settled={panels.settled && answerHere !== null && branchChanges.list !== undefined}
+                views={panelViews}
+                panels={panels}
+              />
+              {railOpen && (
                 <ColumnDivider
-                  side="left"
-                  value={columns.sidebar}
-                  min={interfaceLimits.sidebar.min}
-                  max={reachable.sidebar}
-                  onChange={setColumn("sidebar", false)}
-                  onCommit={setColumn("sidebar", true)}
-                  testId="divider-sidebar"
-                />
-                {folderOver === "sidebar" && (
-                  <DropTarget label={folderDropLabel} testId="drop-folder" />
-                )}
-              </section>
-              <main
-                ref={centreRef}
-                data-testid="column-centre"
-                aria-label="Workspace"
-                className={`relative my-2 flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[10px] border border-line bg-bg ${sidebarShown ? "" : "ml-2"} ${railShape === "hidden" ? "mr-2" : ""}`}
-              >
-                {page?.kind === "agents" ? (
-                  <AgentsPage
-                    agents={agents}
-                    onOpen={openAgent}
-                    onView={showAgents}
-                    onBack={closePage}
-                    start={sidebarLead}
-                    frame={frameLook}
-                    edges={centreEdges}
-                  />
-                ) : pageRepo !== undefined ? (
-                  <ProjectSettings
-                    key={pageRepo.id}
-                    project={pageRepo}
-                    sessions={runningHere(pageRepo, openAgents, () => 0).sessions}
-                    onOpenRepo={() => {
-                      openRepo(pageRepo.id);
-                    }}
-                    onRemove={() => {
-                      askRemove(pageRepo);
-                    }}
-                    onBack={closePage}
-                    start={sidebarLead}
-                    frame={frameLook}
-                    edges={centreEdges}
-                  />
-                ) : page?.kind === "new-workspace" ? (
-                  <NewWorkspacePage
-                    key={page.projectId}
-                    onBusy={setCreating}
-                    onOpenRepo={openRepo}
-                    projects={projects ?? []}
-                    first={page.projectId}
-                    onBack={closePage}
-                    start={sidebarLead}
-                    agent={lastAgent.agent}
-                    onCreated={created}
-                    full={allSessions.length >= tabLimit ? tabLimitSentence : null}
-                    frame={frameLook}
-                    edges={centreEdges}
-                  />
-                ) : (
-                  centre()
-                )}
-                <div
-                  hidden={!sessionsShown || (page !== null && !settingsShown)}
-                  className="flex min-h-0 flex-1 flex-col"
-                >
-                  <SessionsPane
-                    agent={lastAgent.agent}
-                    onAgentUsed={agentUsed}
-                    sessions={sessions}
-                    selected={sessionsShown ? (sessionHere ?? null) : null}
-                    holder={holderInRail}
-                    repo={sessionsShown ? repoShown : null}
-                    files={centreFiles}
-                    fileHost={setFileHost}
-                    diffPane={
-                      diff !== null && (
-                        <DiffPane
-                          key={hereText}
-                          diff={diff}
-                          listed={changesIn[diff.view]}
-                          front={diffShown}
-                          inline={diffInline}
-                          onInline={setDiffInline}
-                          onNarrow={setDiffNarrow}
-                          review={review}
-                        />
-                      )
-                    }
-                    onSessionsFront={showSessions}
-                    closing={closing.checking}
-                    onCloseSession={askToCloseSession}
-                    onMoveSession={moveSession}
-                    resumeAllowed={guide.step === null && !checking}
-                    onAskLink={askTerminalLink}
-                    onAskPaste={askPaste}
-                    notify={notify}
-                  />
-                </div>
-                {folderOver === "centre" && (
-                  <DropTarget label={folderDropLabel} testId="drop-folder" />
-                )}
-              </main>
-              <section
-                data-testid="column-rail"
-                aria-label="Rail"
-                hidden={railShape === "hidden"}
-                className="relative flex min-h-0 flex-col bg-win"
-              >
-                <Rail
-                  frame={frameLook}
-                  frameLeft={width - columns.rail}
-                  folded={railShape === "folded"}
-                  open={railOpen}
-                  needsYou={
-                    changesHere !== null &&
-                    pixelFor(changesHere.projectId, changesHere.workspace) === "needs-you"
-                  }
-                  holder={holderInRail}
-                  place={hereText}
-                  settled={
-                    panels.settled && answerHere !== null && branchChanges.list !== undefined
-                  }
-                  views={panelViews}
-                  panels={panels}
-                />
-                {railOpen && (
-                  <ColumnDivider
-                    side="right"
-                    value={columns.rail}
-                    min={interfaceLimits.rail.min}
-                    max={reachable.rail}
-                    onChange={setColumn("rail", false)}
-                    onCommit={setColumn("rail", true)}
-                    testId="divider-rail"
-                  />
-                )}
-              </section>
-            </div>
-            {palette !== null && (
-              <Palette
-                mode={palette}
-                onClose={() => {
-                  setPalette(null);
-                }}
-                switcher={switcher}
-                onOpenWorkspace={select}
-                files={fileSearch.search}
-                onOpenFile={openFound}
-                onQuery={fileSearch.ask}
-              />
-            )}
-            {archiving !== null && (
-              <ArchiveDialog
-                key={`${archiving.project.id}-${archiving.workspace.key}`}
-                project={archiving.project}
-                workspace={archiving.workspace}
-                onClose={closeArchive}
-                onArchived={archived}
-              />
-            )}
-            {archivingMerged !== null && (
-              <ArchiveMergedDialog
-                merged={archivingMerged}
-                onClose={closeArchiveMerged}
-                onArchived={({ project, workspace }) => {
-                  leaveArchived(project.id, workspace.key);
-                }}
-                onFinished={archivedMerged}
-              />
-            )}
-            {removing !== null && (
-              <RemoveProjectDialog
-                key={removing.projectId}
-                name={removing.name}
-                sessions={removing.sessions}
-                processes={removing.processes}
-                onClose={closeRemoving}
-                onRemove={() => {
-                  setRemoving(null);
-                  setChecking(false);
-                  void removeProject(removing.projectId, removing.name, removing.worktrees);
-                }}
-              />
-            )}
-            {settingsShown && (
-              <SettingsPage
-                theme={state.theme}
-                onTheme={(theme) => {
-                  update((current) => ({ ...current, theme }), true);
-                }}
-                notifications={state.notifications}
-                onNotifications={(on) => {
-                  update((current) => ({ ...current, notifications: on }), true);
-                }}
-                agents={customAgents}
-                onAgents={setCustomAgents}
-                guideReady={guideListed}
-                onShowGuide={() => {
-                  setPage(null);
-                  showSidebar();
-                  showGuide();
-                }}
-                onLink={askAboutLink}
-                onClose={closePage}
-                frame={pageLook}
-                sidebar={sidebarShown ? columns.sidebar : interfaceLimits.sidebar.initial}
-                fallback={sidebarShown ? "sidebar-settings" : "sidebar-show"}
-              />
-            )}
-            {asking !== null && (
-              <LinkDialog
-                key={asking.address}
-                address={asking.address}
-                description={asking.description}
-                returnFocusTo={asking.returnFocusTo}
-                onClose={closeLink}
-                notify={notify}
-              />
-            )}
-            {pasting !== null && (
-              <PasteDialog
-                text={pasting.text}
-                onClose={closePaste}
-                onConfirm={() => {
-                  pasting.paste();
-                  closePaste();
-                }}
-              />
-            )}
-            {closing.question !== null && (
-              <CloseSessionDialog
-                key={closing.question.tab.terminalId}
-                program={closing.question.tab.program}
-                agentName={closing.question.tab.agentName}
-                name={closing.question.tab.name}
-                place={closingPlace(
-                  closing.question.tab.workspace,
-                  page === null && repoShown === null ? sessionHere : undefined,
-                  projects ?? [],
-                )}
-                facts={closing.question.facts}
-                onClose={closing.cancel}
-                onConfirm={closing.confirm}
-              />
-            )}
-            <span role="status" data-testid="session-moved" className="sr-only">
-              <span key={sessionMoved.count}>{sessionMoved.text}</span>
-            </span>
-            <span role="status" data-testid="changes-moved" className="sr-only">
-              <span key={review.said.count}>{review.said.text}</span>
-            </span>
-            <div role="status" data-stays-live="" className="absolute">
-              {toast !== undefined && (
-                <Toast
-                  key={toast.id}
-                  message={toast.message}
-                  tone={toast.tone}
-                  onDismiss={dismissToast}
+                  side="right"
+                  value={columns.rail}
+                  min={interfaceLimits.rail.min}
+                  max={reachable.rail}
+                  onChange={setColumn("rail", false)}
+                  onCommit={setColumn("rail", true)}
+                  testId="divider-rail"
                 />
               )}
-            </div>
+            </section>
           </div>
-        </CommandsProvider>
-      </LooksProvider>
+          {palette !== null && (
+            <Palette
+              mode={palette}
+              onClose={() => {
+                setPalette(null);
+              }}
+              switcher={switcher}
+              onOpenWorkspace={select}
+              files={fileSearch.search}
+              onOpenFile={openFound}
+              onQuery={fileSearch.ask}
+            />
+          )}
+          {archiving !== null && (
+            <ArchiveDialog
+              key={`${archiving.project.id}-${archiving.workspace.key}`}
+              project={archiving.project}
+              workspace={archiving.workspace}
+              onClose={closeArchive}
+              onArchived={archived}
+            />
+          )}
+          {archivingMerged !== null && (
+            <ArchiveMergedDialog
+              merged={archivingMerged}
+              onClose={closeArchiveMerged}
+              onArchived={({ project, workspace }) => {
+                leaveArchived(project.id, workspace.key);
+              }}
+              onFinished={archivedMerged}
+            />
+          )}
+          {removing !== null && (
+            <RemoveProjectDialog
+              key={removing.projectId}
+              name={removing.name}
+              sessions={removing.sessions}
+              processes={removing.processes}
+              onClose={closeRemoving}
+              onRemove={() => {
+                setRemoving(null);
+                setChecking(false);
+                void removeProject(removing.projectId, removing.name, removing.worktrees);
+              }}
+            />
+          )}
+          {settingsShown && (
+            <SettingsPage
+              theme={state.theme}
+              onTheme={(theme) => {
+                update((current) => ({ ...current, theme }), true);
+              }}
+              notifications={state.notifications}
+              onNotifications={(on) => {
+                update((current) => ({ ...current, notifications: on }), true);
+              }}
+              agents={customAgents}
+              onAgents={setCustomAgents}
+              guideReady={guideListed}
+              onShowGuide={() => {
+                setPage(null);
+                showSidebar();
+                showGuide();
+              }}
+              onLink={askAboutLink}
+              onClose={closePage}
+              frame={pageLook}
+              sidebar={sidebarShown ? columns.sidebar : interfaceLimits.sidebar.initial}
+              fallback={sidebarShown ? "sidebar-settings" : "sidebar-show"}
+            />
+          )}
+          {asking !== null && (
+            <LinkDialog
+              key={asking.address}
+              address={asking.address}
+              description={asking.description}
+              returnFocusTo={asking.returnFocusTo}
+              onClose={closeLink}
+              notify={notify}
+            />
+          )}
+          {pasting !== null && (
+            <PasteDialog
+              text={pasting.text}
+              onClose={closePaste}
+              onConfirm={() => {
+                pasting.paste();
+                closePaste();
+              }}
+            />
+          )}
+          {closing.question !== null && (
+            <CloseSessionDialog
+              key={closing.question.tab.terminalId}
+              program={closing.question.tab.program}
+              agentName={closing.question.tab.agentName}
+              name={closing.question.tab.name}
+              place={closingPlace(
+                closing.question.tab.workspace,
+                page === null && repoShown === null ? sessionHere : undefined,
+                projects ?? [],
+              )}
+              facts={closing.question.facts}
+              onClose={closing.cancel}
+              onConfirm={closing.confirm}
+            />
+          )}
+          <span role="status" data-testid="session-moved" className="sr-only">
+            <span key={sessionMoved.count}>{sessionMoved.text}</span>
+          </span>
+          <span role="status" data-testid="changes-moved" className="sr-only">
+            <span key={review.said.count}>{review.said.text}</span>
+          </span>
+          <div role="status" data-stays-live="" className="absolute">
+            {toast !== undefined && (
+              <Toast
+                key={toast.id}
+                message={toast.message}
+                tone={toast.tone}
+                onDismiss={dismissToast}
+              />
+            )}
+          </div>
+        </div>
+      </CommandsProvider>
     </AgentsProvider>
+  );
+  return (
+    <LooksProvider projects={projects} notify={notify}>
+      {content}
+    </LooksProvider>
   );
 }
