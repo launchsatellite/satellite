@@ -47,7 +47,7 @@ export function useTileDrag(
   );
   const start = useCallback(
     (key: string) => (event: PointerEvent<HTMLElement>) => {
-      if (event.button !== 0 || stage === null) return;
+      if (event.button !== 0 || !event.isPrimary || stage === null) return;
       const control = event.target instanceof Element ? event.target.closest("button") : null;
       if (control !== null && control !== event.currentTarget) return;
       stop.current?.();
@@ -90,6 +90,7 @@ export function useTileDrag(
         pressed.preventDefault();
         pressed.stopPropagation();
         cancelled = true;
+        document.removeEventListener("selectstart", noSelection, true);
         setDrag(null);
       };
       const cancel = (stopped: globalThis.PointerEvent) => {
