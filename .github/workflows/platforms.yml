@@ -1,9 +1,10 @@
 name: Platforms
 
-# Proves Satellite on macOS, Windows and Linux. On each, one job runs the green checkpoint while
-# another packages the app, checks the fuses and runs journeys against what it packaged. A pull
-# request packages the unpacked app for one processor and runs the smoke journeys. A push to main
-# runs every journey, and a release also builds every installer with checksums and notices.
+# Proves Satellite on the systems asked for, macOS, Windows and Linux unless told otherwise. On
+# each, one job runs the green checkpoint while another packages the app, checks the fuses and runs
+# journeys against what it packaged. A pull request proves Linux alone, packaging the unpacked app
+# and running the smoke journeys. A push to main runs every journey on all three, and a release also
+# builds every installer with checksums and notices.
 on:
   workflow_call:
     inputs:
@@ -13,6 +14,9 @@ on:
       smoke:
         type: boolean
         default: false
+      systems:
+        type: string
+        default: '["macos", "windows", "linux"]'
 
 permissions:
   contents: read
@@ -23,15 +27,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: macos-26
-            label: macos
-          - os: windows-2025
-            label: windows
-          - os: ubuntu-24.04
-            label: linux
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+        label: ${{ fromJSON(inputs.systems) }}
+    runs-on: ${{ fromJSON('{"macos":"macos-26","windows":"windows-2025","linux":"ubuntu-24.04"}')[matrix.label] }}
+    timeout-minutes: 15
     defaults:
       run:
         shell: bash
@@ -54,33 +52,37 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - label: macos
-            os: macos-26
-            unpacked: --mac --arm64 --dir
-            installers: --mac --arm64 --x64
-            app: release/mac-arm64/Satellite.app/Contents/MacOS/Satellite
-            fused: release/mac-arm64/Satellite.app/Contents/MacOS/Satellite release/mac/Satellite.app/Contents/MacOS/Satellite
-          - label: windows
-            os: windows-2025
-            unpacked: --win --x64 --dir
-            installers: --win --x64
-            app: release/win-unpacked/Satellite.exe
-            fused: release/win-unpacked/Satellite.exe
-          - label: linux
-            os: ubuntu-24.04
-            unpacked: --linux --x64 --dir
-            installers: --linux --x64
-            app: release/linux-unpacked/satellite
-            fused: release/linux-unpacked/satellite
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+        label: ${{ fromJSON(inputs.systems) }}
+    runs-on: ${{ fromJSON('{"macos":"macos-26","windows":"windows-2025","linux":"ubuntu-24.04"}')[matrix.label] }}
+    timeout-minutes: ${{ inputs.release && 45 || 20 }}
     defaults:
       run:
         shell: bash
     env:
       JOURNEYS: ${{ inputs.smoke && 'launch boundary quit' || '' }}
+      LABEL: ${{ matrix.label }}
     steps:
+      - name: Pick what to package
+        run: |
+          case "$LABEL" in
+            macos)
+              mac=Satellite.app/Contents/MacOS/Satellite
+              echo "UNPACKED=--mac --arm64 --dir"
+              echo "INSTALLERS=--mac --arm64 --x64"
+              echo "APP=release/mac-arm64/$mac"
+              echo "FUSED_ALL=release/mac-arm64/$mac release/mac/$mac" ;;
+            windows)
+              echo "UNPACKED=--win --x64 --dir"
+              echo "INSTALLERS=--win --x64"
+              echo "APP=release/win-unpacked/Satellite.exe"
+              echo "FUSED_ALL=release/win-unpacked/Satellite.exe" ;;
+            linux)
+              echo "UNPACKED=--linux --x64 --dir"
+              echo "INSTALLERS=--linux --x64"
+              echo "APP=release/linux-unpacked/satellite"
+              echo "FUSED_ALL=release/linux-unpacked/satellite" ;;
+            *) echo "::error::Unknown system $LABEL"; exit 1 ;;
+          esac >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -99,7 +101,7 @@ jobs:
         run: node scripts/mac-watchers.ts
       - run: npx electron-builder $PACKAGE --publish never
         env:
-          PACKAGE: ${{ inputs.release && matrix.installers || matrix.unpacked }}
+          PACKAGE: ${{ inputs.release && env.INSTALLERS || env.UNPACKED }}
       - run: |
           for app in $FUSED; do
             fuses=$(npx @electron/fuses read --app "$app")
@@ -113,19 +115,16 @@ jobs:
           done
         env:
           FORCE_COLOR: "0"
-          FUSED: ${{ inputs.release && matrix.fused || matrix.app }}
+          FUSED: ${{ inputs.release && env.FUSED_ALL || env.APP }}
       - if: runner.os == 'Linux'
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           command -v xvfb-run || { sudo apt-get update && sudo apt-get install -y xvfb; }
       - if: runner.os == 'Linux'
         run: xvfb-run -a npm run journeys -- --app "$APP" $JOURNEYS
-        env:
-          APP: ${{ matrix.app }}
       - if: runner.os != 'Linux'
         run: npm run journeys -- --app "$APP" $JOURNEYS
         env:
-          APP: ${{ matrix.app }}
           SATELLITE_VERIFY_FOREGROUND: "1"
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
