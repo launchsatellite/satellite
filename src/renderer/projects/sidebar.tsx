@@ -222,13 +222,20 @@ function WorkspaceRow({
   holder,
   caret,
   hiddenRows,
-}: RowProps & { holder?: string; caret?: ReactNode; hiddenRows?: ReactNode }) {
+  foldedNote,
+}: RowProps & {
+  holder?: string;
+  caret?: ReactNode;
+  hiddenRows?: ReactNode;
+  foldedNote?: string | undefined;
+}) {
   const nested = holder !== undefined;
   const archivable = workspace.key !== "main" && !workspace.outside && project.missing === null;
   const shown = rowPixel(pullRequest, pixel);
   const summary = [
     ...(nested ? [`Inside ${visibleText(holder)}`] : []),
     ...readoutParts(workspace, pullRequest, pixel, processes),
+    ...(foldedNote === undefined ? [] : [foldedNote]),
   ].join(", ");
   const tone = workspace.key === "main" ? "text-dim" : "text-fg2";
   return (
@@ -319,6 +326,8 @@ function GroupRows({
     );
   }
   const pixel = mostUrgentPixel(hidden.map((each) => rowPixel(each.pullRequest, each.pixel)));
+  const worktrees = (count: number) => (count === 1 ? "1 worktree" : `${String(count)} worktrees`);
+  const urgent = pixelLabel(pixel);
   return (
     <li>
       <WorkspaceRow
@@ -328,7 +337,9 @@ function GroupRows({
             type="button"
             data-testid={row.testId === undefined ? undefined : `fold-${row.testId}`}
             aria-label={
-              folded ? `Show the worktrees inside ${name}` : `Fold the worktrees inside ${name}`
+              folded
+                ? `Show the ${worktrees(hidden.length)} folded inside ${name}`
+                : `Fold the ${worktrees(rows.length)} inside ${name}`
             }
             aria-expanded={!folded}
             aria-controls={listId}
@@ -340,20 +351,22 @@ function GroupRows({
             <Caret folded={folded} />
           </button>
         }
+        foldedNote={
+          hidden.length === 0
+            ? undefined
+            : [urgent, `${worktrees(hidden.length)} folded`]
+                .filter((part) => part !== undefined)
+                .join(", ")
+        }
         hiddenRows={
           hidden.length > 0 && (
             <span
               data-testid={row.testId === undefined ? undefined : `${row.testId}-folded`}
               data-state={pixel}
+              aria-hidden="true"
               className="flex flex-none items-center gap-[5px] font-pixel text-[11px] text-dim"
             >
-              {pixel !== "idle" && <StatusPixel state={pixel} size={6} label={pixelLabel(pixel)} />}
-              <span aria-hidden="true">+{hidden.length}</span>
-              <span className="sr-only">
-                {hidden.length === 1
-                  ? "1 worktree folded"
-                  : `${String(hidden.length)} worktrees folded`}
-              </span>
+              {pixel !== "idle" && <StatusPixel state={pixel} size={6} />}+{hidden.length}
             </span>
           )
         }
