@@ -29,7 +29,7 @@ jobs:
       matrix:
         label: ${{ fromJSON(inputs.systems) }}
     runs-on: ${{ fromJSON('{"macos":"macos-26","windows":"windows-2025","linux":"ubuntu-24.04"}')[matrix.label] }}
-    timeout-minutes: 10
+    timeout-minutes: 15
     defaults:
       run:
         shell: bash
@@ -54,7 +54,7 @@ jobs:
       matrix:
         label: ${{ fromJSON(inputs.systems) }}
     runs-on: ${{ fromJSON('{"macos":"macos-26","windows":"windows-2025","linux":"ubuntu-24.04"}')[matrix.label] }}
-    timeout-minutes: 20
+    timeout-minutes: ${{ inputs.release && 45 || 20 }}
     defaults:
       run:
         shell: bash

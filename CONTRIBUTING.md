@@ -16,7 +16,7 @@ npm ci
 ## How work happens
 
 1. A new feature starts as a spec in `specs/` and gets the maintainer's approval before anyone builds it ([specs/README.md](specs/README.md)). Fixes, refactors, docs, CI and tooling go straight to a branch.
-2. `main` is the only long-lived branch and is always green. One short branch per change, conventional commits.
+2. `main` is the only long-lived branch and is kept green, and a break its run finds on any system gets a fix at once. One short branch per change, conventional commits.
 3. `./scripts/check` passes locally and in CI, and CI runs it and the smoke journeys on Linux for every pull request that changes more than docs. Every journey runs on macOS, Windows and Linux on `main` after the merge and before every release.
 4. The change fixes every doc, spec and skill it made wrong, in the same pull request.
 5. A finished branch gets an independent review, then a pull request with the template filled in and a conventional-commit title.
