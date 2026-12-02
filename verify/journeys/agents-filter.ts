@@ -242,6 +242,22 @@ async function filterTheBoard(session: AppSession, pids: readonly number[]): Pro
     "once delta left All's board",
   );
 
+  await page.getByTestId("filter-repo").focus();
+  await page.keyboard.press(`${adding}+Enter`);
+  await pressed(session, ["filter-repo"], `after ${adding}+Enter on the focused repo chip`);
+  await tilesAre(
+    session,
+    workspaces.map((name) => `tile-repo-${name}-1`),
+    `after ${adding}+Enter on the repo chip, which must not fill the board`,
+  );
+  await page.keyboard.press(`${adding}+Enter`);
+  await pressed(session, ["filter-all"], `after a second ${adding}+Enter on the repo chip`);
+  await tilesAre(
+    session,
+    every.map((key) => (key === "repo-delta-1" ? "strip-repo-delta-1" : `tile-${key}`)),
+    "back on All after the keyboard",
+  );
+
   await page.getByTestId("filter-other").click();
   await tilesAre(session, ["tile-other-main-1"], "with other alone");
   await titleHolds(session, "workspace-title", "other", "on the Board with other alone");

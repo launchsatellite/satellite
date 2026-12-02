@@ -311,6 +311,7 @@ export function TerminalView({
     });
     sight.observe(element);
     show.current = () => {
+      if (document.activeElement?.closest("[data-keeps-focus]") != null) return;
       if (!noticedNow.current) terminal.focus();
       else if (pane.current?.contains(document.activeElement) === false) pane.current.focus();
     };

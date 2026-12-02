@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactNode } from "react";
+import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
 import type { ProjectView } from "../../shared/bridge-contract.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { keyboardPlatform } from "../commands/shortcuts.ts";
@@ -25,7 +25,7 @@ function sessionsWord(count: number): string {
   return count === 1 ? "1 session" : `${String(count)} sessions`;
 }
 
-function adds(event: MouseEvent): boolean {
+function adds(event: MouseEvent | KeyboardEvent): boolean {
   return platform === "mac" ? event.metaKey : event.ctrlKey;
 }
 
@@ -50,7 +50,7 @@ function Chip({
   label: string;
   testId: string;
   hue?: string;
-  onClick: (event: MouseEvent) => void;
+  onClick: (adding: boolean) => void;
   children: ReactNode;
 }) {
   return (
@@ -60,7 +60,15 @@ function Chip({
       aria-label={label}
       data-testid={testId}
       data-hue={hue}
-      onClick={onClick}
+      data-takes-enter=""
+      onClick={(event) => {
+        onClick(adds(event));
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== "Enter" || !adds(event)) return;
+        event.preventDefault();
+        onClick(true);
+      }}
       className={`${chipLook} ${hue === undefined ? "pl-[10px]" : "pl-[5px]"} ${on ? "" : "text-fg2"}`}
     >
       {children}
@@ -89,6 +97,7 @@ export function AgentsFilter({ projects, agents, chosen, onChange }: AgentsFilte
       role="group"
       aria-label="Projects shown"
       data-testid="agents-filter"
+      data-keeps-focus=""
       className="flex h-[42px] flex-none items-center gap-[6px] overflow-x-auto border-b border-line px-3"
     >
       <Chip
@@ -113,8 +122,8 @@ export function AgentsFilter({ projects, agents, chosen, onChange }: AgentsFilte
               .join(", ")}
             testId={testId}
             hue={faceOf(project.id)?.hue}
-            onClick={(event) => {
-              onChange(filtered(chosen, project.id, adds(event)));
+            onClick={(adding) => {
+              onChange(filtered(chosen, project.id, adding));
             }}
           >
             <ProjectTile projectId={project.id} size={14} />
