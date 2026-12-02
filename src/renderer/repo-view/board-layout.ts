@@ -254,3 +254,102 @@ export function heldSize(rect: Size, cell: Size, chrome: Size): { columns: numbe
 export function drawsAgent(held: { columns: number; rows: number }): boolean {
   return held.columns >= leastDrawn.columns && held.rows >= leastDrawn.rows;
 }
+
+export type Side = "left" | "right" | "top" | "bottom";
+
+export type Drop =
+  { kind: "swap"; key: string } | { kind: "beside"; key: string; side: Side } | { kind: "strip" };
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export function placedBeside(board: Board, key: string, target: string, side: Side): Board {
+  if (key === target) return board;
+  const rest = takenOff(board, key);
+  const to = located(rest, target);
+  const column = to === undefined ? undefined : rest[to.column];
+  if (to === undefined || column === undefined) return board;
+  if (side === "left" || side === "right") {
+    const half = column.share / 2;
+    const at = side === "left" ? to.column : to.column + 1;
+    const halved = withColumn(rest, to.column, { ...column, share: half });
+    return [
+      ...halved.slice(0, at),
+      { share: half, tiles: [{ key, share: 1 }] },
+      ...halved.slice(at),
+    ];
+  }
+  const half = (column.tiles[to.index]?.share ?? 1) / 2;
+  const tiles = column.tiles.map((tile, at) => (at === to.index ? { ...tile, share: half } : tile));
+  const at = side === "top" ? to.index : to.index + 1;
+  return withColumn(rest, to.column, {
+    ...column,
+    tiles: [...tiles.slice(0, at), { key, share: half }, ...tiles.slice(at)],
+  });
+}
+
+function sideOf(rect: TileRect, point: Point): Side | undefined {
+  const near: [Side, number][] = [
+    ["left", (point.x - rect.x) / rect.width],
+    ["right", (rect.x + rect.width - point.x) / rect.width],
+    ["top", (point.y - rect.y) / rect.height],
+    ["bottom", (rect.y + rect.height - point.y) / rect.height],
+  ];
+  const fits = (side: Side) =>
+    side === "left" || side === "right"
+      ? rect.width >= leastTile.width * 2 + tileGap
+      : rect.height >= leastTile.height * 2 + tileGap;
+  const [closest] = near
+    .filter(([side, at]) => at < 0.25 && fits(side))
+    .sort((a, b) => a[1] - b[1]);
+  return closest?.[0];
+}
+
+export function dropAt(
+  rects: readonly TileRect[],
+  point: Point,
+  dragged: string,
+  stripFrom: number | undefined,
+): Drop | undefined {
+  if (stripFrom !== undefined && point.x >= stripFrom) {
+    return rects.some((rect) => rect.key === dragged) ? { kind: "strip" } : undefined;
+  }
+  const rect = rects.find(
+    (one) =>
+      point.x >= one.x &&
+      point.x < one.x + one.width &&
+      point.y >= one.y &&
+      point.y < one.y + one.height,
+  );
+  if (rect === undefined || rect.key === dragged) return undefined;
+  const side = sideOf(rect, point);
+  return side === undefined
+    ? { kind: "swap", key: rect.key }
+    : { kind: "beside", key: rect.key, side };
+}
+
+export function dropped(board: Board, key: string, drop: Drop): Board {
+  if (drop.kind === "strip") return takenOff(board, key);
+  if (drop.kind === "swap") return swappedIn(board, key, drop.key);
+  return placedBeside(board, key, drop.key, drop.side);
+}
+
+export function dropArea(
+  rects: readonly TileRect[],
+  drop: Drop,
+  area: Size,
+): Omit<TileRect, "key"> | undefined {
+  if (drop.kind === "strip") return undefined;
+  const rect = rects.find((one) => one.key === drop.key);
+  if (rect === undefined || drop.kind === "swap") return rect;
+  const wide = (rect.width - tileGap) / 2;
+  const tall = (rect.height - tileGap) / 2;
+  if (drop.side === "left") return { x: rect.x, y: 0, width: wide, height: area.height };
+  if (drop.side === "right") {
+    return { x: rect.x + rect.width - wide, y: 0, width: wide, height: area.height };
+  }
+  if (drop.side === "top") return { ...rect, height: tall };
+  return { ...rect, y: rect.y + rect.height - tall, height: tall };
+}
