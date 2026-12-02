@@ -265,6 +265,30 @@ export interface Point {
   y: number;
 }
 
+export type Box = Omit<TileRect, "key">;
+
+function inBox(box: Box, point: Point): boolean {
+  return (
+    point.x >= box.x &&
+    point.x < box.x + box.width &&
+    point.y >= box.y &&
+    point.y < box.y + box.height
+  );
+}
+
+export const emptyStripHeight = 56;
+
+export function stripBox(area: Size, shown: boolean): Box | undefined {
+  if (shown) return { x: area.width + tileGap, y: 0, width: stripWidth, height: area.height };
+  if (area.width < stripWidth * 2 || area.height < emptyStripHeight * 2) return undefined;
+  return {
+    x: area.width - stripWidth,
+    y: area.height - emptyStripHeight,
+    width: stripWidth,
+    height: emptyStripHeight,
+  };
+}
+
 export function placedBeside(board: Board, key: string, target: string, side: Side): Board {
   if (key === target) return board;
   const rest = takenOff(board, key);
@@ -319,21 +343,13 @@ export function dropAt(
   area: Size,
   point: Point,
   dragged: string,
-  stripFrom: number | undefined,
+  strip: Box | undefined,
 ): Drop | undefined {
   const rects = tileRects(board, area);
-  if (stripFrom !== undefined && point.x >= stripFrom) {
-    const onStrip = point.x <= stripFrom + stripWidth && point.y >= 0 && point.y <= area.height;
-    if (!onStrip) return undefined;
+  if (strip !== undefined && inBox(strip, point)) {
     return rects.some((rect) => rect.key === dragged) ? { kind: "strip" } : undefined;
   }
-  const rect = rects.find(
-    (one) =>
-      point.x >= one.x &&
-      point.x < one.x + one.width &&
-      point.y >= one.y &&
-      point.y < one.y + one.height,
-  );
+  const rect = rects.find((one) => inBox(one, point));
   if (rect === undefined || rect.key === dragged) return undefined;
   const side = sideOf(rect, point);
   const beside =
