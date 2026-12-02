@@ -329,14 +329,21 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const [boardView, setBoardView] = useState<{ filled: boolean } | null>(null);
   const [agentsView, setAgentsView] = useState<AgentsView>("list");
   const [filter, setFilter] = useState<readonly string[]>([]);
+  const filterNow = useRef(filter);
+  useLayoutEffect(() => {
+    filterNow.current = filter;
+  }, [filter]);
   const chosen = useMemo(
     () => filter.filter((id) => projects?.some((project) => project.id === id) === true),
     [filter, projects],
   );
-  const changeFilter = useCallback((next: readonly string[]) => {
-    setFilter(next);
-    setBoardView((shown) => (shown === null ? null : { filled: false }));
-  }, []);
+  const changeFilter = useCallback(
+    (next: readonly string[] | ((current: readonly string[]) => readonly string[])) => {
+      setFilter(next);
+      setBoardView((shown) => (shown === null ? null : { filled: false }));
+    },
+    [],
+  );
   const onlyProject =
     chosen.length === 1 ? projects?.find((project) => project.id === chosen[0]) : undefined;
   const boardShown = boardView !== null && projects !== undefined;
@@ -374,7 +381,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     [everyTile, chosen],
   );
   const filteredKeys = useMemo(() => filteredTiles.map((tile) => tile.tab.key), [filteredTiles]);
-  const board = useBoard(filteredKeys, chosen.toSorted().join("\n"));
+  const board = useBoard(filteredKeys, chosen.toSorted().join("\n"), boardShown);
   const placed = boardShown ? boardKeys(board.layout) : null;
   const tiles = useMemo(
     () => (boardShown ? placeOrder(filteredTiles, board.layout) : []),
@@ -1270,7 +1277,9 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       const forgot = await remove(projectId);
       if (forgot === undefined) return;
       forgetProject(projectId);
-      if (filter.includes(projectId)) changeFilter(filter.filter((id) => id !== projectId));
+      if (filterNow.current.includes(projectId)) {
+        changeFilter((current) => current.filter((id) => id !== projectId));
+      }
       setPage((shown) => (shown?.kind === "repo" && shown.projectId === projectId ? null : shown));
       const shown = settingsOf.current === projectId;
       update(
@@ -1287,7 +1296,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       refresh();
       notify(forgotSentence(name, forgot, worktrees), "notice");
     },
-    [state.selected, remove, forgetProject, filter, changeFilter, update, refresh, notify],
+    [state.selected, remove, forgetProject, changeFilter, update, refresh, notify],
   );
   const closeRemoving = useCallback(() => {
     setRemoving(null);

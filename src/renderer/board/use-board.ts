@@ -26,7 +26,7 @@ function roomFor(area: Size, keys: readonly string[], live: readonly string[]): 
   return stripStays ? { ...area, width: Math.max(0, area.width - stripWidth - tileGap) } : area;
 }
 
-export function useBoard(live: readonly string[], filter: string): BoardControl {
+export function useBoard(live: readonly string[], filter: string, shown: boolean): BoardControl {
   const [boards, setBoards] = useState<ReadonlyMap<string, Board>>(new Map());
   const kept = boards.get(filter);
   const measure = useRef<{ area: Size; cell: Size } | null>(null);
@@ -35,10 +35,10 @@ export function useBoard(live: readonly string[], filter: string): BoardControl 
     () => (kept === undefined ? [] : keptBoard(kept, liveSet)),
     [kept, liveSet],
   );
-  const latest = useRef({ layout, live, filter });
+  const latest = useRef({ layout, live, filter, shown });
   useLayoutEffect(() => {
-    latest.current = { layout, live, filter };
-  }, [layout, live, filter]);
+    latest.current = { layout, live, filter, shown };
+  }, [layout, live, filter, shown]);
   const setKept = useCallback((next: Board) => {
     const shown = latest.current.filter;
     setBoards((current) => new Map(current).set(shown, next));
@@ -53,8 +53,14 @@ export function useBoard(live: readonly string[], filter: string): BoardControl 
   );
   const firstLayout = useCallback(() => {
     const sized = measure.current;
-    const { live: keys, filter: shown } = latest.current;
-    if (sized === null || keys.length === 0 || sized.area.width <= 0 || sized.area.height <= 0) {
+    const { live: keys, filter: shown, shown: visible } = latest.current;
+    if (
+      !visible ||
+      sized === null ||
+      keys.length === 0 ||
+      sized.area.width <= 0 ||
+      sized.area.height <= 0
+    ) {
       return;
     }
     setBoards((current) =>
@@ -71,8 +77,8 @@ export function useBoard(live: readonly string[], filter: string): BoardControl 
     [firstLayout],
   );
   useEffect(() => {
-    if (live.length > 0) firstLayout();
-  }, [live, firstLayout]);
+    if (shown && live.length > 0) firstLayout();
+  }, [live, shown, firstLayout]);
   const change = useCallback(
     (next: Board) => {
       latest.current = { ...latest.current, layout: next };
