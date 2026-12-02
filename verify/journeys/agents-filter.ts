@@ -256,8 +256,11 @@ async function filterTheBoard(session: AppSession, pids: readonly number[]): Pro
     "back on All, which kept delta in its strip",
   );
   await page.getByTestId("tile-repo-beta-1").click();
-  await tileFocused(session, "repo-beta-1", "after a click on its tile back on All");
+  await page.keyboard.press(`${modifier}+Enter`);
+  await tilesAre(session, ["tile-repo-beta-1"], "once beta filled the board back on All");
+  await tileFocused(session, "repo-beta-1", "while it filled the board back on All");
   await typesOnlyInto(session, "tile-repo-beta-1", "still");
+  await page.keyboard.press(`${modifier}+Enter`);
   const after = await claudePids(session);
   assert.deepEqual(after, pids, "switching the filter started a Claude Code");
   assert.ok(
