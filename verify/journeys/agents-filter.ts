@@ -313,13 +313,14 @@ async function run(session: AppSession): Promise<void> {
   ]);
   await filterTheBoard(session, pids);
 
-  await page.getByTestId("open-project-repo").click();
+  await page.getByTestId("menu-project-repo").click();
+  await page.getByTestId("project-repo-agents").click();
   await tilesAre(
     session,
     workspaces.map((name) => `tile-repo-${name}-1`),
-    "once the project's name opened its agents",
+    "once the project's menu opened its agents",
   );
-  await pressed(session, ["filter-repo"], "once the project's name opened its agents");
+  await pressed(session, ["filter-repo"], "once the project's menu opened its agents");
   await tileFocused(session, "repo-beta-1", "once the project's agents opened on beta");
 
   await page.keyboard.press(`${modifier}+1`);
