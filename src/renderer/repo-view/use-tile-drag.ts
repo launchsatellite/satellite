@@ -91,7 +91,6 @@ export function useTileDrag(
         pressed.stopPropagation();
         cancelled = true;
         document.removeEventListener("selectstart", noSelection, true);
-        window.removeEventListener("keydown", escape, true);
         setDrag(null);
       };
       const cancel = (stopped: globalThis.PointerEvent) => {
