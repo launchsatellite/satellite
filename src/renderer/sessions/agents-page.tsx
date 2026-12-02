@@ -6,6 +6,7 @@ import { rowLook, rowRing } from "../ui/row-look.ts";
 import { StatusPixel } from "../ui/status-pixel.tsx";
 import { withUniqueTestIds } from "../ui/unique-test-ids.ts";
 import { visibleLabel } from "../ui/visible-name.tsx";
+import { AgentsViewChoice, type AgentsView } from "../repo-view/repo-view.tsx";
 import { Page } from "../window/page.tsx";
 import type { Frame } from "../window/top-row.tsx";
 import { agentGroups, type AgentItem } from "./agent-list.ts";
@@ -13,6 +14,7 @@ import { agentGroups, type AgentItem } from "./agent-list.ts";
 interface AgentsPageProps {
   agents: readonly AgentItem[];
   onOpen: (agent: AgentItem) => void;
+  onView: (view: AgentsView) => void;
   onBack: () => void;
   frame: Frame;
   edges: { left: number; right: number };
@@ -45,7 +47,15 @@ function useNow(): number {
   return now;
 }
 
-export function AgentsPage({ agents, onOpen, onBack, frame, edges, start }: AgentsPageProps) {
+export function AgentsPage({
+  agents,
+  onOpen,
+  onView,
+  onBack,
+  frame,
+  edges,
+  start,
+}: AgentsPageProps) {
   const now = useNow();
   const rows = withUniqueTestIds(
     agents.map((agent) => ({ agent, testId: `agent-${agent.project}-${agent.testKey}` })),
@@ -61,6 +71,7 @@ export function AgentsPage({ agents, onOpen, onBack, frame, edges, start }: Agen
       edges={edges}
       start={start}
       focusFirst="li button"
+      end={<AgentsViewChoice value="list" onChange={onView} />}
     >
       {agentGroups.map(({ group, title, pixel }) => {
         const listed = rows.filter((row) => row.agent.group === group);

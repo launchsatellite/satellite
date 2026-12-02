@@ -23,10 +23,12 @@ export type IconName =
   | "pull-request"
   | "settings"
   | "more"
-  | "info";
+  | "info"
+  | "minus";
 
 const shapes: Record<IconName, ReactNode> = {
   plus: <path d="M8 3v10M3 8h10" />,
+  minus: <path d="M3.5 8h9" />,
   search: (
     <>
       <circle cx="7" cy="7" r="4.25" />

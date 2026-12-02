@@ -1,10 +1,10 @@
 # 014 Agents
 
-Status **Done** · Depends on **004, 005**
+Status **In progress** · Depends on **004, 005, 015**
 
 ## Why
 
-With agents running in several repos at once, the sidebar shows each workspace's most urgent pixel and Needs you shows only what needs you. Nothing answered the simple question of what every agent is doing right now. Agents lists every session in every repo in one place, and one key opens the one you pick.
+With agents running in several repos at once, the sidebar shows each workspace's most urgent pixel and Needs you shows only what needs you. Nothing answered the simple question of what every agent is doing right now. Agents lists every session in every repo in one place, and one key opens the one you pick. Reading is half the job, though. With agents in several repos you also want to drive them side by side, and the repo view stops at one repo. The Board shows every agent of every repo as live tiles you arrange and size yourself.
 
 ## Scope
 
@@ -15,6 +15,17 @@ With agents running in several repos at once, the sidebar shows each workspace's
 - Enter or a click on a row opens its workspace on that session and puts focus in its terminal, as a Needs you row does. Escape goes back.
 - With no session open anywhere it says No agent session is open in any repo.
 
+### Board
+
+- The header of Agents ends with a segmented control, List and Board. Show every agent opens whichever was used last in the run, List at first, and closes it again.
+- Board is the repo view across every repo. Each agent session of every repo, the plain terminal left out, is a live tile with the repo view's header, its repo in `dim` before the workspace. The header says Agents and how many sessions in how many repos, then Even out and the segmented control. The rail folds as in the repo view and opens for the focused tile.
+- Tiles sit in columns, each column a stack. The first time Board shows in a run it lays out every agent session evenly, with as many columns as gives the tiles the shape closest to a terminal's. A session opened later waits in the strip and a closed one leaves its room to its neighbours, so nothing on the board moves by itself. Even out gives every tile on the board the same room again.
+- Between two columns and between two tiles of a column sits a 6px divider. Dragging it moves the room between its two neighbours, and while it moves every tile shows its size in columns and rows as a readout in its header. Double-clicking it shares the room evenly, and with focus the arrow keys move it, Home and End share evenly too. No tile goes under 160 by 96 pixels.
+- A tile too small to draw its agent, under 30 columns or 8 rows, hides its terminal and shows the session's state, its pixel, its state in words, its place and its session, and the sentence Grow the tile to see the terminal. The session keeps running at its last size and draws again as soon as the tile grows.
+- Every agent session not on the board is a cell in the strip at the right, 230px wide, headed Not on the board with its count and a plus that puts every session on the board, evened out. Needs you goes first, longest waiting first, then sidebar order. A cell's click or Enter swaps it with the focused tile. A tile's minus, shown on hover, on focus and on the focused tile, moves it to the strip. The strip shows only while it holds a session.
+- Cmd+1 to 9 focus the tiles in place order, columns first, then the strip's cells, which swap with the focused tile. Cmd+Enter fills the board with the focused tile and brings the others back. The arrangement lasts the run.
+- Dragging a tile's header, or a strip cell, onto a tile swaps the two when dropped on its middle and splits its room when dropped within a quarter of an edge, putting the dragged one beside, above or below it. Dropped on the strip, a tile leaves the board. The target looks like a file drop, a dashed `accent` edge over the half or whole it would take, with one label that says what happens.
+
 ## Decisions
 
 | Chosen | Rejected | Why |
@@ -22,10 +33,16 @@ With agents running in several repos at once, the sidebar shows each workspace's
 | A page in the centre, grouped by what you do next | A palette mode, like Commands and the switcher | With several agents running it is the home screen, and a page has room for the state, the pull request and the time that a palette row has not. |
 | Every session, stopped ones included | Only sessions that are running | A stopped tab is still open in its workspace, and the list should match the tabs. |
 | Done means not yet seen | Done for every finished turn until the next prompt | The page answers what to look at, and a turn the user already saw asks nothing more than an idle session does. |
+| Board inside Agents, as a second view | A separate page or a repo view of every repo in the sidebar | Both answer what every agent is doing, one to read and one to drive, and one place keeps one key. |
+| Columns of stacked tiles, sized by dividers | Fixed grids of one, two or four, or a free tree of splits | Fixed grids stop at four and a free tree is harder to read and to drag in. Columns hold any number, resize in one direction at a time and match how the terminals reflow. |
+| A tile too small shows its state | Squeezing the terminal, or refusing to shrink | A squeezed agent redraws broken and a hard floor stops people fitting many agents. The state card says the same as a strip cell until the tile grows. |
+| Tiles placed absolutely in the one stage the terminals already live in | A layout library of nested panels | Moving a terminal to another parent element would restart its renderer. A small pure layout keeps every terminal where it is and is all the board needs. |
+| New sessions wait in the strip and nothing moves by itself | New sessions and needs you swapping onto the board | The board stays where your hands put it, and the strip and the sidebar already say what needs you. |
+| The arrangement lasts the run | Saving it across launches | Sessions get new identities each launch, so a saved layout would point at nothing. |
 
 ## Not in scope
 
-Starting, stopping or answering a session from the list. Those stay in the session's own terminal.
+Starting, stopping or answering a session from the list or the board's chrome. Those stay in the session's own terminal. Plain terminals on the board. Moving a tile between places with the keyboard, beyond swapping in from the strip.
 
 ## Acceptance
 
@@ -34,3 +51,6 @@ A Satellite feature is accepted on macOS, Windows and Linux.
 - [x] The Agents row and Show every agent open the page, with each open session in every workspace grouped by its state. Proof, scenario `fresh-repo` in light and dark after a workspace started its session, the agent in the real window with scenario `needs-permission`, sessions in alpha and beta read as Working and Idle in light and dark, and the `inbox` journey, which finds alpha as Needs you in Agents.
 - [x] A turn that finished in a workspace not on screen reads Done until that workspace is opened, then Idle. Proof, the `inbox` journey.
 - [x] Choosing a row opens its workspace on that session with focus in its terminal. Proof, the `inbox` journey, where Enter on alpha under Needs you in Agents selects alpha with the keys in its terminal.
+- [x] Board shows the agent sessions of every repo as live tiles, evened out the first time, with the strip for the rest. Proof, the `repo-view` journey switching Agents to Board, and screenshots in light and dark.
+- [x] Dragging a divider resizes its two neighbours, shows each tile's size while it moves, and a tile under 30 by 8 shows its state. Proof, `board-layout.test.ts` and a run in the real window.
+- [ ] Moving a tile to the strip, putting it back, swapping and splitting by dropping all keep every terminal running without a restart. Proof, `board-layout.test.ts` and a run in the real window that types into a moved tile.
