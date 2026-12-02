@@ -306,16 +306,20 @@ async function run(session: AppSession): Promise<void> {
   );
 }
 
-async function tileReads(session: AppSession, look: string, when: string): Promise<void> {
-  const tiles = ["look-project-alpha", "workspace-title-tile"].map((id) =>
-    session.page.getByTestId(id),
-  );
+async function tileReads(
+  session: AppSession,
+  look: string,
+  when: string,
+  mainBar: boolean,
+): Promise<void> {
+  const ids = mainBar ? ["look-project-alpha", "workspace-title-tile"] : ["look-project-alpha"];
+  const tiles = ids.map((id) => session.page.getByTestId(id));
   let shown = "";
   await waitUntil(
     async () => {
       const read = await Promise.all(
         tiles.map(async (tile) => {
-          if ((await tile.count()) === 0) return look;
+          if ((await tile.count()) === 0) return "missing";
           const [hue, seed, image] = await Promise.all(
             ["data-hue", "data-seed", "data-image"].map((name) => tile.getAttribute(name)),
           );
@@ -335,7 +339,7 @@ async function chooseLook(session: AppSession): Promise<void> {
   await visible(session, "project-settings", "after Project settings");
   await session.page.getByTestId("look-hue-rose").click();
   await session.page.getByTestId("look-glyph-2").click();
-  await tileReads(session, "rose 2", "after choosing rose and the third glyph");
+  await tileReads(session, "rose 2", "after choosing rose and the third glyph", false);
   await session.page.getByTestId("look-mode-image").click();
   await session.answerImageDialog(session.folder("images/notes.png"));
   await session.page.getByTestId("look-choose-image").click();
@@ -344,20 +348,27 @@ async function chooseLook(session: AppSession): Promise<void> {
     "That file isn't a PNG or JPEG Satellite can read. Choose another image.",
     "after choosing a text file named .png",
   );
-  await tileReads(session, "rose 2", "after the text file was refused");
+  await tileReads(session, "rose 2", "after the text file was refused", false);
   await session.answerImageDialog(session.folder("images/logo.png"));
   await session.page.getByTestId("look-choose-image").click();
-  await tileReads(session, "image", "after choosing a PNG");
+  await tileReads(session, "image", "after choosing a PNG", false);
   await session.screenshot("projects-look-image");
   await session.relaunch();
-  await tileReads(session, "image", "after a restart");
+  await tileReads(session, "image", "after a restart", true);
   await runCommand(session, "project settings", "command-project-about");
   await session.page.getByTestId("look-remove-image").click();
-  await tileReads(session, "rose 2", "after removing the image past a restart");
+  await tileReads(session, "rose 2", "after removing the image past a restart", false);
+  await session.page.getByTestId("look-choose-image").click();
+  await tileReads(session, "image", "after choosing the PNG again", false);
   await session.page.getByTestId("project-settings-back").click();
   await gone(session, "project-settings", "after Back");
   await visible(session, "workspace-title-tile", "in the main bar after Back");
-  await tileReads(session, "rose 2", "in the sidebar and the main bar");
+  await tileReads(session, "image", "in the sidebar and the main bar", true);
+  assert.equal(
+    (await readdir(join(session.home, "project-icons"))).length,
+    1,
+    "alpha's image was not on disk before alpha was removed",
+  );
 }
 
 async function gitInBeta(session: AppSession, args: string[]): Promise<void> {
