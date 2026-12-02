@@ -1,5 +1,5 @@
 import { Menu } from "@base-ui/react/menu";
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "../ui/icon.tsx";
 import { MenuItem, menuLine, menuLook } from "../ui/menu.tsx";
 
@@ -19,7 +19,7 @@ interface Item {
   icon?: IconName;
   label: string;
   run: (() => void) | undefined;
-  keepsFocus?: boolean;
+  moves?: boolean;
 }
 
 export function ProjectMenu({
@@ -35,6 +35,11 @@ export function ProjectMenu({
 }: ProjectMenuProps) {
   const chosen = useRef<() => void>(undefined);
   const returnsFocus = useRef(true);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [moved, setMoved] = useState(0);
+  useEffect(() => {
+    if (moved > 0) trigger.current?.focus();
+  }, [moved]);
   const items: Item[] = [
     {
       key: "new-workspace",
@@ -44,14 +49,19 @@ export function ProjectMenu({
     },
     { key: "agents", icon: "agents", label: "Show its agents", run: onShowAgents },
     { key: "settings", icon: "settings", label: "Project settings", run: onSettings },
-    { key: "up", label: "Move up", run: onMoveUp, keepsFocus: true },
-    { key: "down", label: "Move down", run: onMoveDown, keepsFocus: true },
+    { key: "up", label: "Move up", run: onMoveUp, moves: true },
+    { key: "down", label: "Move down", run: onMoveDown, moves: true },
   ];
   const choose =
-    (run: () => void, keepsFocus = false) =>
+    (run: () => void, moves = false) =>
     () => {
-      chosen.current = run;
-      returnsFocus.current = keepsFocus;
+      chosen.current = moves
+        ? () => {
+            run();
+            setMoved((count) => count + 1);
+          }
+        : run;
+      returnsFocus.current = moves;
     };
   return (
     <Menu.Root
@@ -69,6 +79,7 @@ export function ProjectMenu({
       }}
     >
       <Menu.Trigger
+        ref={trigger}
         data-testid={`menu-${testId}`}
         aria-label={`More for ${name}`}
         className="inline-flex size-6 flex-none items-center justify-center rounded-[6px] text-fg2 hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent data-popup-open:bg-hover"
@@ -88,20 +99,20 @@ export function ProjectMenu({
             finalFocus={() => returnsFocus.current}
             className={menuLook}
           >
-            {items.map(({ key, icon, label, run, keepsFocus }) => (
+            {items.map(({ key, icon, label, run, moves }) => (
               <MenuItem
                 key={key}
                 icon={icon}
                 label={label}
-                testId={`${testId}-${key}`}
+                testId={`menu-${testId}-${key}`}
                 disabled={run === undefined}
-                onClick={run === undefined ? () => undefined : choose(run, keepsFocus)}
+                onClick={run === undefined ? () => undefined : choose(run, moves)}
               />
             ))}
             {menuLine}
             <MenuItem
               label="Remove this project…"
-              testId={`${testId}-remove`}
+              testId={`menu-${testId}-remove`}
               danger
               onClick={choose(onRemove)}
             />

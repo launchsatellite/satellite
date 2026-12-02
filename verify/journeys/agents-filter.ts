@@ -314,7 +314,7 @@ async function run(session: AppSession): Promise<void> {
   await filterTheBoard(session, pids);
 
   await page.getByTestId("menu-project-repo").click();
-  await page.getByTestId("project-repo-agents").click();
+  await page.getByTestId("menu-project-repo-agents").click();
   await tilesAre(
     session,
     workspaces.map((name) => `tile-repo-${name}-1`),

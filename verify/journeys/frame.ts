@@ -153,7 +153,7 @@ async function checkRail(session: AppSession): Promise<void> {
   await page.getByTestId("workspace-repo-main").click();
   await page.getByTestId("panel-files").click();
   await page.getByTestId("menu-project-repo").click();
-  await page.getByTestId("project-repo-agents").click();
+  await page.getByTestId("menu-project-repo-agents").click();
   await page.getByTestId("agents-view-board").click();
   await visible(session, "rail-open", "on the Board of the project's agents");
   await showFromMenu(session, "show the files", "files-show");
