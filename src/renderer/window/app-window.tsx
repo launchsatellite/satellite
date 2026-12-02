@@ -1167,6 +1167,14 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       if (tiles.some((tile) => sameRef(target.workspace, tile.ref))) choose(target.workspace);
       else select(target.workspace);
       if (target.kind === "pull-request") {
+        const onBoard = (tile: RepoTile) => placed?.includes(tile.tab.key) === true;
+        const here = tiles.filter((tile) => sameRef(target.workspace, tile.ref));
+        const shown =
+          here.find((tile) => tile.tab.key === sessions.activeAgentOf(tile.ref)) ?? here[0];
+        if (boardShown && shown !== undefined && !here.some(onBoard)) {
+          bring(shown.tab.key, focusedKey);
+          activateSession(shown.tab.key);
+        }
         showPanel("ready", target.workspace);
         return;
       }
@@ -1174,7 +1182,19 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       activateSession(target.tab);
       focusSession(target.terminalId);
     },
-    [modal, tiles, choose, select, activateSession, showPanel, boardShown, bring, focusedKey],
+    [
+      modal,
+      tiles,
+      choose,
+      select,
+      activateSession,
+      showPanel,
+      boardShown,
+      bring,
+      focusedKey,
+      placed,
+      sessions,
+    ],
   );
   const fromNotice = useRef({ inbox, openFromInbox });
   useEffect(() => {
@@ -1443,7 +1463,9 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
             title: "Go to the next session",
             available: nextSession !== undefined,
             run: () => {
-              if (nextSession !== undefined) activateSession(nextSession);
+              if (nextSession === undefined) return;
+              if (boardShown) bring(nextSession, focusedKey);
+              activateSession(nextSession);
             },
           },
           {
@@ -1451,7 +1473,9 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
             title: "Go to the previous session",
             available: previousSession !== undefined,
             run: () => {
-              if (previousSession !== undefined) activateSession(previousSession);
+              if (previousSession === undefined) return;
+              if (boardShown) bring(previousSession, focusedKey);
+              activateSession(previousSession);
             },
           },
           {
@@ -1761,6 +1785,8 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   }, [
     closePage,
     modal,
+    bring,
+    focusedKey,
     state.notifications,
     lastAgent,
     choices,
