@@ -10,10 +10,15 @@ interface TerminalScreen {
   columns: number[][];
 }
 
-export async function readTerminal(page: Page): Promise<TerminalScreen | null> {
-  return page.evaluate(() => {
+export type TerminalPlace = "terminal" | "answer-card-terminal";
+
+export async function readTerminal(
+  page: Page,
+  place: TerminalPlace = "terminal",
+): Promise<TerminalScreen | null> {
+  return page.evaluate((testId) => {
     const host = document.querySelector<HTMLElement & { terminal?: Terminal }>(
-      '[data-testid="terminal"] [data-renderer]',
+      `[data-testid="${testId}"] [data-renderer]`,
     );
     const terminal = host?.terminal;
     const screen = host?.querySelector(".xterm-screen");
@@ -47,11 +52,12 @@ export async function readTerminal(page: Page): Promise<TerminalScreen | null> {
       lines,
       columns,
     };
-  });
+  }, place);
 }
 
-export async function terminalText(page: Page): Promise<string> {
-  const lines = (await readTerminal(page))?.lines ?? [];
+export async function terminalText(page: Page, place: TerminalPlace = "terminal"): Promise<string> {
+  const lines = (await readTerminal(page, place))?.lines ?? [];
+  if (place === "answer-card-terminal") return lines.join("\n");
   const notice = page.getByTestId("terminal-notice");
   const sentence = (await notice.count()) === 0 ? "" : await notice.innerText();
   return [...lines, sentence].join("\n");

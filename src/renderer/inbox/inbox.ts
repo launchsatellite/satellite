@@ -3,7 +3,7 @@ import { needsYou } from "../../shared/needs-you.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import type { SessionTab } from "../sessions/use-sessions.ts";
 
-interface SessionReason {
+export interface SessionReason {
   kind: "session";
   workspace: WorkspaceRef;
   tab: string;
@@ -41,7 +41,7 @@ const needSentences: Record<PullRequestNeed, string> = {
   conflicts: "The pull request has conflicts.",
 };
 
-function sessionSentence([first, ...rest]: readonly SessionReason[]): string {
+export function sessionSentence([first, ...rest]: readonly SessionReason[]): string {
   if (rest.length > 0) return `${String(rest.length + 1)} sessions need you.`;
   if (first === undefined) return "A session needs you.";
   if (first.onlySession) return `${first.agent} needs you.`;

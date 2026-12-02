@@ -10,7 +10,9 @@ const permissionsApply = process.platform !== "win32" && process.getuid?.() !== 
 const projectId = "0b9d6c1e-2f3a-4b5c-8d7e-9f0a1b2c3d4e";
 const owner = { id: 1, emit: () => undefined, onGone: () => undefined };
 const saved = { ...defaultInterfaceState, columns: { sidebar: 300, rail: 400 } };
-const beforeCards = Object.fromEntries(Object.entries(saved).filter(([key]) => key !== "answerCards"));
+const beforeCards = Object.fromEntries(
+  Object.entries(saved).filter(([key]) => key !== "answerCards"),
+);
 
 describe("createInterfaceFile", () => {
   it.skipIf(!permissionsApply)("never writes over a layout file it could not open", async () => {

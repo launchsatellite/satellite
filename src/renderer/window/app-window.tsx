@@ -82,6 +82,8 @@ import { CloseSessionDialog } from "../sessions/close-session-dialog.tsx";
 import { closingPlace } from "../sessions/closing-place.ts";
 import { LinkDialog } from "../sessions/link-dialog.tsx";
 import { SessionsPane } from "../sessions/sessions-pane.tsx";
+import { AnswerCard, type CardSlot } from "../answer-card/answer-card.tsx";
+import { cardTurn, putOffKey } from "../answer-card/card-queue.ts";
 import { useCloseSession } from "../sessions/use-close-session.ts";
 import { agentChoices, choiceOf } from "../agents/agent-choices.ts";
 import { AgentsProvider } from "../agents/agents-context.tsx";
@@ -147,7 +149,8 @@ const terminalLinkSentence =
 const notificationsOff = "Notifications are off. The sidebar still shows what needs you.";
 const notificationsOn = "Notifications are on for every workspace that needs you.";
 const answerCardsOff = "Answer cards are off. Inbox still shows what needs you.";
-const answerCardsOn = "Answer cards are on. An agent you can't see shows at the bottom right when it needs you.";
+const answerCardsOn =
+  "Answer cards are on. An agent you can't see shows at the bottom right when it needs you.";
 const sidebarId = "sidebar";
 const keepPage = new Set<string>([
   "palette.commands",
@@ -1121,6 +1124,41 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
         ),
       ),
     [openAgents, pullRequests.needing, projects],
+  );
+  const [onScreenTabs, setOnScreenTabs] = useState("");
+  const [putOff, setPutOff] = useState<ReadonlySet<string>>(new Set());
+  const [cardSlot, setCardSlot] = useState<CardSlot | null>(null);
+  const waitingReasons = useMemo(() => inbox.flatMap((row) => row.reasons), [inbox]);
+  const waitingTabs = useMemo(
+    () =>
+      new Set(waitingReasons.flatMap((reason) => (reason.kind === "session" ? [reason.tab] : []))),
+    [waitingReasons],
+  );
+  const paneShown = sessionsShown && (page === null || settingsShown);
+  const turn = useMemo(
+    () =>
+      state.answerCards
+        ? cardTurn(
+            waitingReasons,
+            new Set(paneShown ? onScreenTabs.split(" ").filter((key) => key !== "") : []),
+            putOff,
+          )
+        : undefined,
+    [state.answerCards, waitingReasons, paneShown, onScreenTabs, putOff],
+  );
+  const putOffCard = useCallback(
+    (reason: { tab: string; since: number }) => {
+      setPutOff(
+        (current) =>
+          new Set([
+            ...[...current].filter((key) =>
+              waitingReasons.some((one) => one.kind === "session" && putOffKey(one) === key),
+            ),
+            putOffKey(reason),
+          ]),
+      );
+    },
+    [waitingReasons],
   );
   const needing = useMemo(
     () => inbox.map(({ workspace }) => `${workspace.projectId}/${workspace.workspace}`).join("\n"),
@@ -2346,8 +2384,20 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                   onAskLink={askTerminalLink}
                   onAskPaste={askPaste}
                   notify={notify}
+                  card={cardSlot}
+                  onScreen={setOnScreenTabs}
                 />
               </div>
+              {projects !== undefined && (
+                <AnswerCard
+                  turn={modal ? undefined : turn}
+                  waiting={waitingTabs}
+                  projects={projects}
+                  onSlot={setCardSlot}
+                  onOpenWorkspace={openFromInbox}
+                  onPutOff={putOffCard}
+                />
+              )}
               {folderOver === "centre" && (
                 <DropTarget label={folderDropLabel} testId="drop-folder" />
               )}

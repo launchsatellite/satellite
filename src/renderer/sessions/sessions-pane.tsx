@@ -92,6 +92,8 @@ interface SessionsPaneProps {
   onAskLink: (address: string) => void;
   onAskPaste: (text: string, paste: () => void) => void;
   notify: Notify;
+  card: { tab: string; slot: HTMLElement } | null;
+  onScreen: (tabs: string) => void;
 }
 
 const updateFixes: Record<AgentId, InstallFix> = {
@@ -370,6 +372,8 @@ export function SessionsPane({
   onAskLink,
   onAskPaste,
   notify,
+  card,
+  onScreen,
 }: SessionsPaneProps) {
   const fileFront = tiled === null && files.front && files.active !== null;
   const diffFront = tiled === null && files.diff?.front === true;
@@ -484,6 +488,15 @@ export function SessionsPane({
   );
   const [resizing, setResizing] = useState(false);
   const tileAt = new Map(ordered.map((tile, index) => [tile.tab.key, index]));
+  const shownKeys = byOpening
+    .filter((tab) =>
+      tiled === null ? tab.key === active && !covered && selected !== null : rects.has(tab.key),
+    )
+    .map((tab) => tab.key)
+    .join(" ");
+  useEffect(() => {
+    onScreen(shownKeys);
+  }, [onScreen, shownKeys]);
   const stripPlace =
     inner === undefined || board?.laidOut !== true || filledKey !== undefined
       ? undefined
@@ -654,6 +667,7 @@ export function SessionsPane({
                   note={stopSentence(tab)}
                   shown={shown && !compact}
                   focused={focused}
+                  slot={card?.tab === tab.key ? card.slot : null}
                   onRestart={() => {
                     sessions.restart(tab.key);
                   }}

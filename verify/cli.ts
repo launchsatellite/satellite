@@ -80,7 +80,7 @@ async function focusedTestId(page: Page): Promise<string> {
 }
 
 async function shownText(page: Page, testId: string): Promise<string> {
-  if (testId === "terminal") return terminalText(page);
+  if (testId === "terminal" || testId === "answer-card-terminal") return terminalText(page, testId);
   const element = page.getByTestId(testId);
   return (await element.count()) === 0 ? "" : await element.first().innerText();
 }
