@@ -17,6 +17,7 @@ const toolCheck: ToolCheck = {
     fix: { kind: "command", text: "curl -fsSL https://claude.ai/install.sh | bash" },
   },
 };
+const look = { projectId: terminalId, hue: "sky", seed: 0, image: null } as const;
 const codexCheck: AgentState = { state: "too-old", version: "0.171.0", minimum: "0.172.0" };
 
 function spies() {
@@ -69,6 +70,12 @@ function spies() {
       Promise.resolve({ forgotWorkspaces: 0 }),
     ),
     "projects.move": vi.fn<BridgeHandler<"projects.move">>(() => Promise.resolve({})),
+    "looks.list": vi.fn<BridgeHandler<"looks.list">>(() => Promise.resolve({ looks: [] })),
+    "looks.save": vi.fn<BridgeHandler<"looks.save">>(() => Promise.resolve({ look })),
+    "looks.choose-image": vi.fn<BridgeHandler<"looks.choose-image">>(() =>
+      Promise.resolve({ outcome: "canceled" }),
+    ),
+    "looks.clear-image": vi.fn<BridgeHandler<"looks.clear-image">>(() => Promise.resolve({ look })),
     "workspaces.prepare": vi.fn<BridgeHandler<"workspaces.prepare">>(() =>
       Promise.resolve({
         name: "swift-comet",
@@ -427,6 +434,40 @@ describe("createBridgeRouter", () => {
       expect(result).toMatchObject({ ok: false, error: { code: "invalid-request" } });
     }
     noHandlerRan(handlers);
+  });
+
+  it("takes a look only as a project id, a known hue and a bounded seed, never a path", async () => {
+    const handlers = spies();
+    const route = createBridgeRouter(handlers);
+    const saves = [
+      { projectId: terminalId, hue: "red", seed: 0 },
+      { projectId: terminalId, hue: "sky", seed: -1 },
+      { projectId: terminalId, hue: "sky", seed: 1.5 },
+      { projectId: terminalId, hue: "sky", seed: 1_000_001 },
+      { projectId: terminalId, hue: "sky", seed: 0, image: "iVBORw0KGgo=" },
+      { projectId: terminalId, hue: "sky", seed: 0, path: "/Users/<name>/logo.png" },
+      { projectId: "../../etc", hue: "sky", seed: 0 },
+    ];
+    for (const payload of saves) {
+      const result = await route("looks.save", payload, owner);
+      expect(result).toMatchObject({ ok: false, error: { code: "invalid-request" } });
+    }
+    for (const channel of ["looks.choose-image", "looks.clear-image"]) {
+      for (const payload of [
+        { projectId: terminalId, path: "/Users/<name>/logo.png" },
+        { projectId: "/Users/<name>/repo" },
+        {},
+      ]) {
+        const result = await route(channel, payload, owner);
+        expect(result).toMatchObject({ ok: false, error: { code: "invalid-request" } });
+      }
+    }
+    const listed = await route("looks.list", { projectId: terminalId }, owner);
+    expect(listed).toMatchObject({ ok: false, error: { code: "invalid-request" } });
+    noHandlerRan(handlers);
+    const valid = { projectId: terminalId, hue: "rose", seed: 6 };
+    expect(await route("looks.save", valid, owner)).toMatchObject({ ok: true });
+    expect(handlers["looks.save"]).toHaveBeenCalledWith(valid, owner);
   });
 
   it("moves a project only by two uuids, refusing paths and extra fields", async () => {

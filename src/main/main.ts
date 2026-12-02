@@ -8,7 +8,9 @@ import { protectHome } from "./changes/file-sides.ts";
 import { createFiles, type Files } from "./files/files-handlers.ts";
 import { noticeSubject } from "./inbox/notice-subject.ts";
 import { createNotices, type Needing, type Notices } from "./inbox/notices.ts";
-import { chooseFolder } from "./platform/folder-dialog.ts";
+import { cutWithElectron } from "./looks/icon-image.ts";
+import { createLooks, type Looks } from "./looks/project-looks.ts";
+import { chooseFolder, chooseImage } from "./platform/folder-dialog.ts";
 import { isInsidePath, samePath } from "./platform/paths.ts";
 import { prepareSatelliteHome, satelliteHome } from "./platform/satellite-home.ts";
 import {
@@ -78,6 +80,7 @@ interface Parts {
   interfaceFile: InterfaceFile;
   last: LastSessions;
   listening: Promise<HookListener | undefined>;
+  looks: Looks;
   notices: Notices;
   processes: Processes;
   projects: Projects;
@@ -106,6 +109,7 @@ async function start({
   files,
   interfaceFile,
   listening,
+  looks,
   notices,
   processes,
   projects,
@@ -142,6 +146,7 @@ async function start({
       }),
       ...agents.handlers,
       ...projects.handlers,
+      ...looks.handlers,
       ...workspaces.handlers,
       ...terminals.handlers,
       ...closeFactsHandlers({
@@ -225,6 +230,14 @@ function assemble(home: string): Parts {
         ]),
       );
     },
+    forgetLook: (projectId) => looks.forget(projectId),
+  });
+  const looks = createLooks({
+    home,
+    store: projects.store,
+    chooseImage,
+    window: mainWindow,
+    cut: cutWithElectron,
   });
   const notices = createNotices({
     inFront: () => windowCountsInFront(windowInFront),
@@ -288,6 +301,7 @@ function assemble(home: string): Parts {
     interfaceFile: createInterfaceFile(home),
     last,
     listening,
+    looks,
     notices,
     processes,
     projects,

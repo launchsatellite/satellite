@@ -38,6 +38,7 @@ interface ProjectsOptions {
   stopSessions: (folder: string) => Promise<boolean>;
   stopProject: (projectId: string, folders: readonly string[]) => Promise<boolean>;
   recorded: (projects: readonly StoredProject[]) => void;
+  forgetLook: (projectId: string) => Promise<void>;
 }
 interface ProjectAnswer {
   view: ProjectView;
@@ -213,6 +214,7 @@ export function createProjects({
   stopSessions,
   stopProject,
   recorded,
+  forgetLook,
 }: ProjectsOptions): Projects {
   const file = createProjectsFile(home);
   let projects: StoredProject[] | undefined;
@@ -495,6 +497,9 @@ export function createProjects({
       }
       return latest.filter((candidate) => candidate.id !== id);
     }, `Satellite couldn't save the repo list, so ${name} stays. Anything running there has stopped.`);
+    await forgetLook(id).catch((error: unknown) => {
+      console.error("Satellite could not forget a removed project's look", error);
+    });
     return forgotWorkspaces;
   };
   const addOne = async (folder: string) => {

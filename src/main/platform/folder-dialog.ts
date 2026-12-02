@@ -3,10 +3,16 @@ import { isAbsolute } from "node:path";
 import { dialog, type BrowserWindow, type OpenDialogOptions } from "electron";
 import { drivenByVerify } from "../window/verification.ts";
 
-const options: OpenDialogOptions = {
+const folderOptions: OpenDialogOptions = {
   properties: ["openDirectory"],
   title: "Add a repo",
   buttonLabel: "Add repo",
+};
+const imageOptions: OpenDialogOptions = {
+  properties: ["openFile"],
+  title: "Choose an icon",
+  buttonLabel: "Choose",
+  filters: [{ name: "PNG or JPEG", extensions: ["png", "jpg", "jpeg"] }],
 };
 
 async function verifyAnswer(file: string): Promise<string | undefined> {
@@ -14,8 +20,12 @@ async function verifyAnswer(file: string): Promise<string | undefined> {
   return answer === "" ? undefined : answer;
 }
 
-export async function chooseFolder(window: BrowserWindow | undefined): Promise<string | undefined> {
-  const answerFile = process.env["SATELLITE_VERIFY_FOLDER_DIALOG"];
+async function choose(
+  window: BrowserWindow | undefined,
+  options: OpenDialogOptions,
+  answerVariable: string,
+): Promise<string | undefined> {
+  const answerFile = process.env[answerVariable];
   if (answerFile !== undefined && isAbsolute(answerFile) && drivenByVerify()) {
     return verifyAnswer(answerFile);
   }
@@ -24,4 +34,12 @@ export async function chooseFolder(window: BrowserWindow | undefined): Promise<s
       ? await dialog.showOpenDialog(options)
       : await dialog.showOpenDialog(window, options);
   return result.canceled ? undefined : result.filePaths[0];
+}
+
+export function chooseFolder(window: BrowserWindow | undefined): Promise<string | undefined> {
+  return choose(window, folderOptions, "SATELLITE_VERIFY_FOLDER_DIALOG");
+}
+
+export function chooseImage(window: BrowserWindow | undefined): Promise<string | undefined> {
+  return choose(window, imageOptions, "SATELLITE_VERIFY_IMAGE_DIALOG");
 }

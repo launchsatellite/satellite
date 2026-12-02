@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { glyphSeedLimit, projectHues } from "./project-glyph.ts";
 import { curatedThemeIds } from "./themes/curated-themes.ts";
 import { isStartRef, workspaceNameLimit, workspaceNameProblem } from "./workspace-name.ts";
 
@@ -49,6 +50,7 @@ export type FilesFind = BridgeResponse<"files.find">;
 export type FileTabs = z.output<typeof fileTabs>;
 export type ImageType = z.output<typeof imageType>;
 export type FileSides = BridgeResponse<"changes.file">;
+export type ProjectLook = z.output<typeof projectLook>;
 export type BridgeResult<T> =
   { ok: true; value: T } | { ok: false; error: { code: BridgeErrorCode; message: string } };
 
@@ -103,6 +105,13 @@ export const filesLimits = {
   tabsPerWorkspace: 12,
   tabbedWorkspaces: 50,
   tabPathChars: 1024,
+};
+
+export const looksLimits = {
+  chosenBytes: 20 * 1024 * 1024,
+  iconSide: 128,
+  iconBytes: 262_144,
+  iconBase64Chars: 349_528,
 };
 
 export const interfaceLimits = {
@@ -423,6 +432,17 @@ const customAgent = z.strictObject({
   resume: agentCommand.nullable(),
 });
 const customAgents = z.array(customAgent).max(bridgeLimits.customAgents);
+const projectLook = z.strictObject({
+  projectId: z.uuid(),
+  hue: z.enum(projectHues),
+  seed: z.int().min(0).max(glyphSeedLimit),
+  image: z
+    .string()
+    .regex(/^[A-Za-z0-9+/]*={0,2}$/)
+    .max(looksLimits.iconBase64Chars)
+    .nullable(),
+});
+const lookOf = z.strictObject({ projectId: z.uuid() });
 
 export const bridgeRequests = {
   "tools.check": { request: empty, response: toolCheck },
@@ -478,6 +498,25 @@ export const bridgeRequests = {
   "projects.move": {
     request: z.strictObject({ projectId: z.uuid(), before: z.uuid().nullable() }),
     response: empty,
+  },
+  "looks.list": {
+    request: empty,
+    response: z.strictObject({ looks: z.array(projectLook).max(200) }),
+  },
+  "looks.save": {
+    request: projectLook.omit({ image: true }),
+    response: z.strictObject({ look: projectLook }),
+  },
+  "looks.choose-image": {
+    request: lookOf,
+    response: z.discriminatedUnion("outcome", [
+      z.strictObject({ outcome: z.literal("chosen"), look: projectLook }),
+      z.strictObject({ outcome: z.literal("canceled") }),
+    ]),
+  },
+  "looks.clear-image": {
+    request: lookOf,
+    response: z.strictObject({ look: projectLook }),
   },
   "workspaces.prepare": {
     request: z.strictObject({ projectId: z.uuid() }),
