@@ -392,12 +392,14 @@ export function SessionsPane({
     sessionsFront.current = onSessionsFront;
   }, [onSessionsFront]);
   useEffect(() => {
+    let pending = 0;
     const receive = (event: Event) => {
       const terminalId = focusedTerminal(event);
       if (terminalId === undefined) return;
       sessionsFront.current();
       const asked = document.activeElement;
-      setTimeout(() => {
+      window.clearTimeout(pending);
+      pending = window.setTimeout(() => {
         const held = document.activeElement;
         if (held !== asked && held?.closest("[data-keeps-focus]") != null) return;
         targets.current.get(terminalId)?.();
@@ -405,6 +407,7 @@ export function SessionsPane({
     };
     window.addEventListener(focusSessionEvent, receive);
     return () => {
+      window.clearTimeout(pending);
       window.removeEventListener(focusSessionEvent, receive);
     };
   }, []);

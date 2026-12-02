@@ -48,6 +48,20 @@ async function tileFocused(session: AppSession, name: string, when: string): Pro
   );
 }
 
+async function tileCurrent(session: AppSession, name: string, when: string): Promise<void> {
+  await waitUntil(
+    () =>
+      session.page.evaluate((testId) => {
+        const tile = document.querySelector(`[data-testid='${testId}']`);
+        if (tile?.getAttribute("aria-current") !== "true") return false;
+        const terminal = tile.querySelector("[data-testid='terminal']");
+        return terminal === null || terminal.contains(document.activeElement);
+      }, `tile-${name}`),
+    promptTimeoutMs,
+    () => `${name} never became the focused tile with the keys ${when}`,
+  );
+}
+
 async function terminalShows(session: AppSession, text: string, when: string): Promise<void> {
   let read = "";
   await waitUntil(
@@ -241,7 +255,7 @@ async function filterTheBoard(session: AppSession, pids: readonly number[]): Pro
     every.map((key) => (key === "repo-delta-1" ? "strip-repo-delta-1" : `tile-${key}`)),
     "once delta left All's board",
   );
-  await tileFocused(session, "repo-alpha-1", "once delta's minus moved the focus to the next tile");
+  await tileCurrent(session, "repo-alpha-1", "once delta's minus moved the focus to the next tile");
 
   await page.getByTestId("filter-repo").focus();
   await page.keyboard.press(`${adding}+Enter`);
