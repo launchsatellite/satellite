@@ -18,8 +18,8 @@ With agents running in several projects at once, the sidebar shows each workspac
 ### Filter by project
 
 - Under the header a row of chips filters Agents by project. All comes first with every session counted, then one chip for each project that has an agent session, in sidebar order, its 14px tile, its name, its most urgent pixel when not idle and its session count. A project chosen in the filter keeps its chip while chosen, even with no session left.
-- A click shows that project alone, and a click on the only chip on shows All again. Cmd click, or Ctrl click on Windows and Linux, adds or removes a project. All clears the filter. Chips are buttons that say whether they are on, reachable with the keyboard.
-- The filter lasts the run and applies to List and Board alike. With exactly one project on, the header names it after Agents with its tile, as Agents / alpha, and a click on Agents there shows All.
+- A click shows that project alone, and a click on the only chip on shows All again. Cmd click, or Ctrl click on Windows and Linux, adds or removes a project, and so does Cmd+Enter, or Ctrl+Enter, on a focused chip. All clears the filter. Removing a project drops it from the filter, and a filter left empty shows All. Chips are buttons that say whether they are on, reachable with the keyboard.
+- The filter lasts the run and applies to List and Board alike. With exactly one project on, the header names it after Agents with its tile, as Agents / alpha, and a click on Agents there shows All, on List and Board alike. A new filter never opens with a tile filling the board.
 - Clicking a project's name in the sidebar opens Agents with that project alone, on whichever view was used last in the run, and its row stays current while that filter alone shows. Show its agents in the command menu does the same for the selected workspace's project, and so does the project in the header of Project settings and New workspace.
 
 ### Board
