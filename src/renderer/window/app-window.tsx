@@ -558,6 +558,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     if (sidebarRef.current?.contains(target) === true) return "sidebar";
     const centreColumn = centreRef.current;
     if (centreColumn?.contains(target) !== true) return null;
+    if (target instanceof Element && target.closest("[data-answer-card]") !== null) return null;
     const panels = [...centreColumn.querySelectorAll("[id^='session-panel-']")];
     return panels.some((panel) => panel.checkVisibility()) ? null : "centre";
   }, []);

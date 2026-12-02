@@ -4,6 +4,7 @@ import { WebLinksAddon } from "@xterm/addon-web-links";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   bridgeLimits,
   type AgentKey,
@@ -444,9 +445,16 @@ export function TerminalView({
       className="relative flex min-h-0 flex-1 flex-col bg-bg p-2 focus:outline-none"
     >
       <div ref={host} className="relative min-h-0 flex-1" />
-      {filesOver && !noticed && (
-        <DropTarget label={`Drop to add to ${agentName}'s prompt`} testId="drop-prompt" />
-      )}
+      {filesOver &&
+        !noticed &&
+        (slot === null ? (
+          <DropTarget label={`Drop to add to ${agentName}'s prompt`} testId="drop-prompt" />
+        ) : (
+          createPortal(
+            <DropTarget label={`Drop to add to ${agentName}'s prompt`} testId="drop-prompt" />,
+            slot,
+          )
+        ))}
       {shown && (
         <div className={`flex flex-col gap-2 px-1 ${noticed || note !== undefined ? "pt-2" : ""}`}>
           <div className="flex flex-wrap items-center gap-3">

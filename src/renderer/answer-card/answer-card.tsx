@@ -72,6 +72,8 @@ export function AnswerCard({
   const [done, setDone] = useState<Named | null>(null);
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   const card = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const refocus = useRef(false);
   const before = useRef<Element | null>(null);
   const last = useRef<Named | undefined>(undefined);
   const opened = open !== null && open === tab ? shown : undefined;
@@ -100,6 +102,13 @@ export function AnswerCard({
       window.clearTimeout(timer);
     };
   }, [done]);
+
+  const folded = opened === undefined;
+  useEffect(() => {
+    if (!folded || !refocus.current) return;
+    refocus.current = false;
+    trigger.current?.focus({ preventScroll: true });
+  }, [folded]);
 
   const openTab = opened?.reason.tab;
   useLayoutEffect(() => {
@@ -152,6 +161,7 @@ export function AnswerCard({
     return (
       <div
         ref={card}
+        data-answer-card=""
         data-testid="answer-card"
         data-open="true"
         className="absolute right-4 bottom-4 z-30 w-[min(600px,calc(100%-32px))]"
@@ -180,8 +190,9 @@ export function AnswerCard({
             <span className="ml-auto flex-none">
               <Button
                 onClick={() => {
+                  before.current = null;
                   setOpen(null);
-                  giveBack();
+                  refocus.current = true;
                 }}
                 variant="ghost"
                 size="small"
@@ -207,6 +218,7 @@ export function AnswerCard({
   return (
     <div
       ref={card}
+      data-answer-card=""
       data-testid="answer-card"
       data-open="false"
       className="absolute right-4 bottom-4 z-30 w-[min(360px,calc(100%-32px))]"
@@ -214,6 +226,7 @@ export function AnswerCard({
       <div className={`flex h-11 items-center gap-1 border-signal pr-2 ${cardLook}`}>
         <button
           type="button"
+          ref={trigger}
           data-testid="answer-card-open"
           aria-label={`${shown.label}, ${shown.project}. ${sentence} Answer here.`}
           onClick={(event) => {
@@ -228,7 +241,7 @@ export function AnswerCard({
           className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-l-[10px] pl-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
         >
           <Lead shown={shown} waiting />
-          <span className="min-w-0 flex-none truncate font-semibold">
+          <span className="max-w-[60%] min-w-0 shrink-0 truncate font-semibold">
             <VisibleName text={shown.label} />
           </span>
           <span className="min-w-0 truncate text-fg2">{sentence}</span>

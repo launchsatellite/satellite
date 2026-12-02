@@ -264,11 +264,12 @@ async function doneUntilSeen(session: AppSession): Promise<void> {
   await waitUntil(
     async () => {
       seen = await widths(session);
-      return (seen.at(-1) ?? 0) > Math.min(...seen);
+      const card = seen.indexOf(Math.min(...seen));
+      return card > 0 && (seen.at(-1) ?? 0) >= Math.max(...seen.slice(0, card));
     },
     promptTimeoutMs,
     () =>
-      `alpha's terminal never left the card's width once opened, its widths ${JSON.stringify(seen)}`,
+      `alpha's terminal never returned to its full width from before the card once opened, its widths ${JSON.stringify(seen)}`,
   );
 }
 
