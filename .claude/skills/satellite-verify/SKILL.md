@@ -119,7 +119,7 @@ Journeys are fixed scripts over the driver, one per row of the table below. They
 npm run --silent journeys -- [--app <executable>] [journey ...]
 ```
 
-To prove a packaged app on macOS, run `npm run build`, then `npx electron-builder --mac --arm64 --dir --publish never`, then the journeys with `--app release/mac-arm64/Satellite.app/Contents/MacOS/Satellite`. Linux is proven by the pull request itself, whose CI runs the same steps with `release/linux-unpacked/satellite`, and Windows by `main`'s run right after the merge, with `release/win-unpacked/Satellite.exe`.
+To prove a packaged app on macOS, run `npm run build`, then `npx electron-builder --mac --arm64 --dir --publish never`, then the journeys with `--app release/mac-arm64/Satellite.app/Contents/MacOS/Satellite`. A pull request's CI runs only the smoke journeys on Linux with `release/linux-unpacked/satellite`, so a journey the change touches is run here before the push, and every journey on Linux and Windows, with `release/win-unpacked/Satellite.exe`, is proven by `main`'s run right after the merge.
 
 It builds once for the built target, runs the chosen journeys in order, each in a fresh launch of its scenario, and prints `pass <name>` or `fail <name> <reason>`, the whole reason with Playwright's call log, so a timed out click names the readiness check it waited on, each followed by its screenshot paths. A failing journey saves `<name>-failure` when the window is still open. The exit code is 1 when any journey failed or left its temp folder behind.
 
