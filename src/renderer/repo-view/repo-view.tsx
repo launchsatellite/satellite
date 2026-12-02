@@ -9,16 +9,21 @@ import { workspaceGroups } from "../projects/workspace-groups.ts";
 import { statusWords } from "../sessions/agent-list.ts";
 import { pixelOf, type ShownStatus } from "../sessions/session-pixel.ts";
 import type { SessionTab, Sessions } from "../sessions/use-sessions.ts";
+import { Button } from "../ui/button.tsx";
 import { codeType } from "../ui/code-type.ts";
 import { KeyHint } from "../ui/key-hint.tsx";
+import { Segmented } from "../ui/segmented.tsx";
 import { StatusPixel } from "../ui/status-pixel.tsx";
 import { VisibleName } from "../ui/visible-name.tsx";
 import { TopRow, type Frame } from "../window/top-row.tsx";
-import type { Size } from "./tile-layout.ts";
+import { boardKeys, type Board } from "./board-layout.ts";
+import { stripOrder, type Size } from "./tile-layout.ts";
+import type { BoardControl } from "./use-board.ts";
 
 export interface RepoTile {
   ref: WorkspaceRef;
   tab: SessionTab;
+  repo: string;
   label: string;
   testKey: string;
 }
@@ -29,6 +34,7 @@ export interface RepoTiles {
   filled: boolean;
   onFocus: (tile: RepoTile) => void;
   onChoose: (tile: RepoTile) => void;
+  board?: BoardControl;
 }
 
 const tileCommands: readonly CommandId[] = [
@@ -66,10 +72,24 @@ export function repoTiles(project: ProjectView | undefined, sessions: Sessions):
     return sessions.agentsOf(ref).map((tab) => ({
       ref,
       tab,
+      repo: project.name,
       label,
       testKey: `${workspace.name ?? "main"}-${String(tab.number)}`,
     }));
   });
+}
+
+export function placeOrder(tiles: readonly RepoTile[], board: Board | undefined): RepoTile[] {
+  if (board === undefined) return [...tiles];
+  const placed = boardKeys(board);
+  return [
+    ...placed.flatMap((key) => tiles.filter((tile) => tile.tab.key === key)),
+    ...stripOrder(
+      tiles.filter((tile) => !placed.includes(tile.tab.key)),
+      undefined,
+      (tile) => tile.tab.needsSince,
+    ),
+  ];
 }
 
 export function focusedTile(
@@ -140,21 +160,96 @@ function TileKey({ index }: { index: number }) {
   return keys === undefined ? null : <KeyHint keys={keys} />;
 }
 
-export function TileHeader({ tile, index }: { tile: RepoTile; index: number }) {
+export function TileHeader({
+  tile,
+  index,
+  repo,
+  size,
+  onTakeOff,
+}: {
+  tile: RepoTile;
+  index: number;
+  repo?: string;
+  size?: string;
+  onTakeOff?: () => void;
+}) {
   const pixel = pixelOf(tile.tab.status);
   return (
-    <div className="flex h-[30px] flex-none items-center gap-[7px] border-b border-line pr-2 pl-[10px] text-[12px] whitespace-nowrap">
+    <div className="group/header @container flex h-[30px] flex-none items-center gap-[7px] border-b border-line pr-1 pl-[10px] text-[12px] whitespace-nowrap">
       <StatusPixel state={pixel} size={6} />
+      {repo !== undefined && (
+        <span
+          dir="ltr"
+          className="min-w-0 shrink-[2] truncate text-dim [unicode-bidi:isolate] @max-[300px]:hidden"
+        >
+          <VisibleName text={repo} />
+          <span aria-hidden="true"> /</span>
+        </span>
+      )}
       <span dir="ltr" className="min-w-0 truncate font-semibold [unicode-bidi:isolate]">
         <VisibleName text={tile.label} />
       </span>
-      <span className="min-w-0 truncate text-[11px] text-dim">
+      <span className="min-w-0 shrink-[3] truncate text-[11px] text-dim @max-[360px]:hidden">
         <VisibleName text={tile.tab.name} />
       </span>
       <span className="flex-1" />
+      {size !== undefined && (
+        <span className="flex-none font-pixel text-[11px] text-fg2 uppercase">{size}</span>
+      )}
       <StateWord status={tile.tab.status} />
       <TileKey index={index} />
+      {onTakeOff !== undefined && (
+        <Button
+          variant="ghost"
+          size="small"
+          icon="minus"
+          label="Move to the strip"
+          tooltip="Move to the strip"
+          onClick={onTakeOff}
+          testId={`take-off-${tile.testKey}`}
+          className="size-5 flex-none px-0 opacity-0 group-hover/header:opacity-100 focus-visible:opacity-100 group-aria-[current=true]/tile:opacity-100"
+        />
+      )}
     </div>
+  );
+}
+
+export function StripCell({
+  tile,
+  index,
+  repo,
+  onFocus,
+}: {
+  tile: RepoTile;
+  index: number;
+  repo?: string;
+  onFocus: (tile: RepoTile) => void;
+}) {
+  return (
+    <button
+      type="button"
+      data-testid={`strip-${tile.testKey}`}
+      data-state={tile.tab.status}
+      onClick={() => {
+        onFocus(tile);
+      }}
+      className={`flex flex-none flex-col rounded-[8px] border bg-bg text-left hover:border-ctl focus-visible:outline-2 focus-visible:outline-accent ${tile.tab.status === "needs-you" ? "border-signal" : "border-line"}`}
+    >
+      <span className="flex h-[30px] w-full items-center gap-[7px] border-b border-line pr-2 pl-[10px] text-[12px] whitespace-nowrap">
+        <StatusPixel state={pixelOf(tile.tab.status)} size={6} />
+        <span dir="ltr" className="min-w-0 truncate font-semibold [unicode-bidi:isolate]">
+          <VisibleName text={tile.label} />
+        </span>
+        <span className="flex-1" />
+        <StateWord status={tile.tab.status} />
+      </span>
+      <span className="flex w-full items-center gap-2 px-[10px] py-2 text-[11px] text-fg2">
+        <span className="min-w-0 flex-1 truncate">
+          <VisibleName text={repo === undefined ? tile.tab.name : `${repo} · ${tile.tab.name}`} />
+        </span>
+        <TileKey index={index} />
+      </span>
+    </button>
   );
 }
 
@@ -176,31 +271,7 @@ export function TileStrip({
       className="flex min-h-0 flex-col gap-[6px] overflow-y-auto"
     >
       {order.map((tile) => (
-        <button
-          key={tile.tab.key}
-          type="button"
-          data-testid={`strip-${tile.testKey}`}
-          data-state={tile.tab.status}
-          onClick={() => {
-            onFocus(tile);
-          }}
-          className={`flex flex-none flex-col rounded-[8px] border bg-bg text-left hover:border-ctl focus-visible:outline-2 focus-visible:outline-accent ${tile.tab.status === "needs-you" ? "border-signal" : "border-line"}`}
-        >
-          <span className="flex h-[30px] w-full items-center gap-[7px] border-b border-line pr-2 pl-[10px] text-[12px] whitespace-nowrap">
-            <StatusPixel state={pixelOf(tile.tab.status)} size={6} />
-            <span dir="ltr" className="min-w-0 truncate font-semibold [unicode-bidi:isolate]">
-              <VisibleName text={tile.label} />
-            </span>
-            <span className="flex-1" />
-            <StateWord status={tile.tab.status} />
-          </span>
-          <span className="flex w-full items-center gap-2 px-[10px] py-2 text-[11px] text-fg2">
-            <span className="min-w-0 flex-1 truncate">
-              <VisibleName text={tile.tab.name} />
-            </span>
-            <TileKey index={tiles.indexOf(tile)} />
-          </span>
-        </button>
+        <StripCell key={tile.tab.key} tile={tile} index={tiles.indexOf(tile)} onFocus={onFocus} />
       ))}
     </div>
   );
@@ -261,12 +332,114 @@ export function RepoHeader({
   );
 }
 
-export function NoTiles({ name }: { name: string }) {
+export type AgentsView = "list" | "board";
+
+export function AgentsViewChoice({
+  value,
+  onChange,
+}: {
+  value: AgentsView;
+  onChange: (view: AgentsView) => void;
+}) {
+  return (
+    <Segmented<AgentsView>
+      label="View"
+      value={value}
+      onChange={onChange}
+      options={[
+        { value: "list", label: "List", testId: "agents-view-list" },
+        { value: "board", label: "Board", testId: "agents-view-board" },
+      ]}
+    />
+  );
+}
+
+export function BoardHeader({
+  count,
+  repos,
+  railHidden,
+  frame,
+  edges,
+  lead,
+  onBack,
+  onView,
+}: {
+  count: number;
+  repos: number;
+  railHidden: boolean;
+  frame: Frame;
+  edges: { left: number; right: number };
+  lead: ReactNode;
+  onBack: () => void;
+  onView: (view: AgentsView) => void;
+}) {
+  return (
+    <TopRow
+      as="header"
+      frame={frame}
+      left={edges.left}
+      right={edges.right}
+      pad={[16, 10]}
+      testId="workspace-header"
+      focusable
+      className="h-12 min-w-0 gap-[10px] border-b border-line whitespace-nowrap focus:outline-none"
+    >
+      {lead}
+      <Button
+        variant="ghost"
+        size="small"
+        icon="arrow-left"
+        label="Back"
+        tooltip="Back"
+        onClick={onBack}
+        testId="board-back"
+        className="flex-none"
+      />
+      <h1
+        data-testid="workspace-title"
+        className="min-w-0 shrink truncate text-[14px] font-semibold"
+      >
+        Agents
+        <span className="font-normal text-dim">
+          {" · "}
+          {count === 1 ? "1 session" : `${String(count)} sessions`} in{" "}
+          {repos === 1 ? "1 repo" : `${String(repos)} repos`}
+        </span>
+      </h1>
+      <span className="flex-1" />
+      <CommandButton
+        command="board.even-out"
+        variant="ghost"
+        size="small"
+        label="Even out"
+        tooltip="Give every tile the same room"
+        testId="board-even-out"
+      >
+        Even out
+      </CommandButton>
+      <AgentsViewChoice value="board" onChange={onView} />
+      {railHidden && (
+        <CommandButton
+          command="rail.toggle"
+          variant="ghost"
+          size="small"
+          icon="rail"
+          label="Show the rail"
+          tooltip="Show the rail"
+          testId="rail-show"
+        />
+      )}
+    </TopRow>
+  );
+}
+
+export function NoTiles({ name, board = false }: { name: string; board?: boolean }) {
   return (
     <div className="flex flex-1 items-center justify-center p-8 text-center">
       <p data-testid="repo-view-empty" className="max-w-[360px] text-[13px] text-fg2">
-        No workspace in {visibleText(name)} has an agent session yet. Pick one on the left to start
-        one.
+        {board
+          ? "No agent session is open in any repo."
+          : `No workspace in ${visibleText(name)} has an agent session yet. Pick one on the left to start one.`}
       </p>
     </div>
   );

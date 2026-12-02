@@ -58,6 +58,10 @@ function stateWords({ agentName, status }: SessionTab): string {
   return status === "needs-you" ? `${agentName} needs you` : statusWords[status];
 }
 
+export function agentStateWords(tab: SessionTab): string {
+  return stopState(tab) ?? stateWords(tab);
+}
+
 function placed(
   tab: SessionTab,
   found: PullRequestFound | null,
@@ -83,7 +87,7 @@ function placed(
   }
   return {
     group: groupOf[tab.status],
-    state: stopState(tab) ?? stateWords(tab),
+    state: agentStateWords(tab),
     pixel: pixelOf(tab.status),
     since: tab.since,
     order: tab.status === "needs-you" ? (tab.needsSince ?? tab.since) : tab.since,

@@ -23,6 +23,7 @@ import {
   TileHeader,
   TileStrip,
   measuredCell,
+  placeOrder,
   tileChrome,
   tileName,
   useSettledSize,
@@ -37,6 +38,15 @@ import {
   tilePlace,
   type TileLayout,
 } from "../repo-view/tile-layout.ts";
+import {
+  boardKeys,
+  dividerRects,
+  drawsAgent,
+  heldSize,
+  tileRects,
+  type TileRect,
+} from "../repo-view/board-layout.ts";
+import { BoardDividers, BoardStrip, CompactState, stripWidth } from "../repo-view/board-stage.tsx";
 import { TerminalView } from "../terminal/terminal-view.tsx";
 import { Button } from "../ui/button.tsx";
 import type { Notify } from "../ui/toast.tsx";
@@ -425,27 +435,63 @@ export function SessionsPane({
   const tiles = repo?.tiles ?? [];
   const focusedAt = tiles.findIndex((tile) => tile.tab.key === active);
   const filled = repo?.filled === true;
+  const board = repo?.board;
+  const cell = useMemo(() => (area === undefined ? undefined : measuredCell()), [area]);
   const layout = useMemo<TileLayout>(
     () =>
-      area === undefined
+      area === undefined || cell === undefined || board !== undefined
         ? { kind: "fill" }
         : tileLayout(
             tiles.length,
             { width: area.width - 2 * tileGap, height: area.height - 2 * tileGap },
-            measuredCell(),
+            cell,
             tileChrome,
             filled,
           ),
-    [area, tiles.length, filled],
+    [area, cell, tiles.length, filled, board],
   );
   const tracks = gridTracks(layout);
-  const tileAt = new Map(tiles.map((tile, index) => [tile.tab.key, index]));
+  const placed = board === undefined ? [] : boardKeys(board.layout);
+  const ordered = placeOrder(tiles, board?.layout);
+  const strip = ordered.slice(placed.length);
+  const boardFocus =
+    board !== undefined && focusedAt !== -1 ? tiles[focusedAt]?.tab.key : undefined;
+  const filledKey =
+    filled && boardFocus !== undefined && placed.includes(boardFocus) ? boardFocus : undefined;
+  const boardStrip = board !== undefined && filledKey === undefined && strip.length > 0;
+  const innerWidth =
+    area === undefined
+      ? undefined
+      : Math.max(0, area.width - 2 * tileGap - (boardStrip ? stripWidth + tileGap : 0));
+  const innerHeight = area === undefined ? undefined : Math.max(0, area.height - 2 * tileGap);
+  const inner = useMemo(
+    () =>
+      innerWidth === undefined || innerHeight === undefined
+        ? undefined
+        : { width: innerWidth, height: innerHeight },
+    [innerWidth, innerHeight],
+  );
+  const onArea = board?.onArea;
+  useEffect(() => {
+    if (onArea !== undefined && inner !== undefined && cell !== undefined) onArea(inner, cell);
+  }, [onArea, inner, cell]);
+  const rects = new Map<string, TileRect>(
+    board === undefined || inner === undefined
+      ? []
+      : filledKey !== undefined
+        ? [[filledKey, { key: filledKey, x: 0, y: 0, ...inner }]]
+        : tileRects(board.layout, inner).map((rect) => [rect.key, rect]),
+  );
+  const [resizing, setResizing] = useState(false);
+  const tileAt = new Map(ordered.map((tile, index) => [tile.tab.key, index]));
   const chooseTile = (tile: RepoTile) => () => {
     repo?.onChoose(tile);
   };
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {repo !== null && tiles.length === 0 && <NoTiles name={repo.name} />}
+      {repo !== null && tiles.length === 0 && (
+        <NoTiles name={repo.name} board={board !== undefined} />
+      )}
       {selected !== null && stripShown && (
         <SessionTabs
           agent={agent}
@@ -508,19 +554,36 @@ export function SessionsPane({
       <div
         ref={setStage}
         hidden={repo === null ? shownTab === undefined || covered : tiles.length === 0}
-        className={repo === null ? "min-h-0 flex-1" : "grid min-h-0 flex-1 p-[6px]"}
-        style={
+        className={
           repo === null
+            ? "min-h-0 flex-1"
+            : board === undefined
+              ? "grid min-h-0 flex-1 p-[6px]"
+              : "relative min-h-0 flex-1"
+        }
+        style={
+          repo === null || board !== undefined
             ? undefined
             : { gap: tileGap, gridTemplateColumns: tracks.columns, gridTemplateRows: tracks.rows }
         }
       >
         {byOpening.map((tab) => {
           const index = tileAt.get(tab.key);
-          const tile = index === undefined ? undefined : tiles[index];
+          const tile = index === undefined ? undefined : ordered[index];
+          const rect = rects.get(tab.key);
           const place =
-            repo === null || index === undefined ? null : tilePlace(layout, index, focusedAt);
-          const shown = repo === null ? tab.key === active && !covered : place !== null;
+            repo === null || index === undefined || board !== undefined
+              ? null
+              : tilePlace(layout, index, focusedAt);
+          const held =
+            rect === undefined || cell === undefined ? undefined : heldSize(rect, cell, tileChrome);
+          const compact = held !== undefined && !drawsAgent(held);
+          const shown =
+            repo === null
+              ? tab.key === active && !covered
+              : board === undefined
+                ? place !== null
+                : rect !== undefined;
           const focused = tab.key === active && shown;
           return (
             <div
@@ -539,64 +602,121 @@ export function SessionsPane({
                   : chooseTile(tile)
               }
               onFocusCapture={tile === undefined || focused ? undefined : chooseTile(tile)}
-              style={place === null ? undefined : { gridColumn: place.column, gridRow: place.row }}
+              style={
+                rect !== undefined
+                  ? {
+                      position: "absolute",
+                      left: tileGap + rect.x,
+                      top: tileGap + rect.y,
+                      width: rect.width,
+                      height: rect.height,
+                    }
+                  : place === null
+                    ? undefined
+                    : { gridColumn: place.column, gridRow: place.row }
+              }
               className={
                 tile === undefined
                   ? "flex h-full flex-col"
-                  : `flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[8px] border ${focused ? "border-accent shadow-[0_0_0_1px_var(--accent)]" : tab.status === "needs-you" ? "border-signal" : "border-line"}`
+                  : `group/tile flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[8px] border ${focused ? "border-accent shadow-[0_0_0_1px_var(--accent)]" : tab.status === "needs-you" ? "border-signal" : "border-line"}`
               }
             >
               {tile !== undefined && index !== undefined && (
-                <TileHeader tile={tile} index={index} />
-              )}
-              <TerminalView
-                key={tab.terminalId}
-                terminalId={tab.terminalId}
-                program={tab.program}
-                agent={tab.agent}
-                agentName={tab.agentName}
-                workspace={tab.workspace}
-                resume={tab.resume}
-                firstMessage={tab.firstMessage}
-                note={stopSentence(tab)}
-                shown={shown}
-                focused={focused}
-                onRestart={() => {
-                  sessions.restart(tab.key);
-                }}
-                onStarted={() => {
-                  if (tab.agent === null) return;
-                  setMissing([]);
-                  if (tab.program === "claude") setClaudeMissing(false);
-                  if (tab.chosen) onAgentUsed(tab.agent);
-                }}
-                onRefused={() => {
-                  sessions.refused(tab.terminalId);
-                }}
-                onTitle={(title) => {
-                  sessions.retitle(tab.terminalId, title);
-                }}
-                onMissing={(sentence) => {
-                  if (tab.agent !== null) {
-                    const found = { agent: tab.agent, sentence, workspace: tab.workspace };
-                    setMissing((current) => [
-                      found,
-                      ...current.filter((one) => one.agent !== found.agent),
-                    ]);
+                <TileHeader
+                  tile={tile}
+                  index={index}
+                  repo={board === undefined ? undefined : tile.repo}
+                  size={
+                    resizing && held !== undefined
+                      ? `${String(held.columns)}×${String(held.rows)}`
+                      : undefined
                   }
-                  if (tab.program === "claude") setClaudeMissing(true);
-                  if (sessions.tabsOf(tab.workspace).length > 1) notify(sentence, "error");
-                  sessions.close(tab.key);
-                }}
-                onAskLink={onAskLink}
-                onAskPaste={onAskPaste}
-                onFocusTarget={offerTarget}
-                notify={notify}
-              />
+                  onTakeOff={
+                    board === undefined || filledKey !== undefined
+                      ? undefined
+                      : () => {
+                          board.takeOff(tile.tab.key);
+                        }
+                  }
+                />
+              )}
+              {compact && tile !== undefined && <CompactState tile={tile} repo={tile.repo} />}
+              <div hidden={compact} className="flex min-h-0 flex-1 flex-col">
+                <TerminalView
+                  key={tab.terminalId}
+                  terminalId={tab.terminalId}
+                  program={tab.program}
+                  agent={tab.agent}
+                  agentName={tab.agentName}
+                  workspace={tab.workspace}
+                  resume={tab.resume}
+                  firstMessage={tab.firstMessage}
+                  note={stopSentence(tab)}
+                  shown={shown && !compact}
+                  focused={focused}
+                  onRestart={() => {
+                    sessions.restart(tab.key);
+                  }}
+                  onStarted={() => {
+                    if (tab.agent === null) return;
+                    setMissing([]);
+                    if (tab.program === "claude") setClaudeMissing(false);
+                    if (tab.chosen) onAgentUsed(tab.agent);
+                  }}
+                  onRefused={() => {
+                    sessions.refused(tab.terminalId);
+                  }}
+                  onTitle={(title) => {
+                    sessions.retitle(tab.terminalId, title);
+                  }}
+                  onMissing={(sentence) => {
+                    if (tab.agent !== null) {
+                      const found = { agent: tab.agent, sentence, workspace: tab.workspace };
+                      setMissing((current) => [
+                        found,
+                        ...current.filter((one) => one.agent !== found.agent),
+                      ]);
+                    }
+                    if (tab.program === "claude") setClaudeMissing(true);
+                    if (sessions.tabsOf(tab.workspace).length > 1) notify(sentence, "error");
+                    sessions.close(tab.key);
+                  }}
+                  onAskLink={onAskLink}
+                  onAskPaste={onAskPaste}
+                  onFocusTarget={offerTarget}
+                  notify={notify}
+                />
+              </div>
             </div>
           );
         })}
-        {repo !== null && layout.kind === "focus" && (
+        {board !== undefined && inner !== undefined && filledKey === undefined && (
+          <BoardDividers
+            rects={dividerRects(board.layout, inner)}
+            board={board.layout}
+            area={inner}
+            offset={tileGap}
+            onChange={board.change}
+            onDragging={setResizing}
+          />
+        )}
+        {board !== undefined && placed.length === 0 && tiles.length > 0 && (
+          <p
+            style={{ right: stripWidth + 2 * tileGap }}
+            className="absolute inset-y-0 left-0 m-auto h-fit px-8 text-center text-[13px] text-fg2"
+          >
+            Every agent session waits in the strip. Pick one to put it on the board.
+          </p>
+        )}
+        {boardStrip && repo !== null && (
+          <BoardStrip
+            order={strip}
+            first={placed.length}
+            onFocus={repo.onFocus}
+            onPutAllOn={board.putAllOn}
+          />
+        )}
+        {repo !== null && board === undefined && layout.kind === "focus" && (
           <TileStrip
             tiles={tiles}
             order={stripOrder(tiles, tiles[focusedAt], (tile) => tile.tab.needsSince)}

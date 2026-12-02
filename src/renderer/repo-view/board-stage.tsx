@@ -1,0 +1,219 @@
+import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { agentStateWords } from "../sessions/agent-list.ts";
+import { pixelOf } from "../sessions/session-pixel.ts";
+import { Button } from "../ui/button.tsx";
+import { StatusPixel } from "../ui/status-pixel.tsx";
+import { VisibleName } from "../ui/visible-name.tsx";
+import {
+  pairSizes,
+  resized,
+  sharedEvenly,
+  type Board,
+  type Divider,
+  type DividerRect,
+} from "./board-layout.ts";
+import { StripCell, type RepoTile } from "./repo-view.tsx";
+import type { Size } from "./tile-layout.ts";
+
+interface Drag {
+  pointerId: number;
+  start: number;
+  board: Board;
+  sizes: readonly [number, number];
+}
+
+export const stripWidth = 230;
+const keyStep = 16;
+
+function dividerName(divider: Divider): string {
+  return divider.kind === "column"
+    ? `Resize columns ${String(divider.index + 1)} and ${String(divider.index + 2)}`
+    : `Resize tiles ${String(divider.index + 1)} and ${String(divider.index + 2)} of column ${String(divider.column + 1)}`;
+}
+
+function BoardDivider({
+  rect,
+  board,
+  area,
+  offset,
+  onChange,
+  onDragging,
+}: {
+  rect: DividerRect;
+  board: Board;
+  area: Size;
+  offset: number;
+  onChange: (next: Board) => void;
+  onDragging: (dragging: boolean) => void;
+}) {
+  const drag = useRef<Drag | null>(null);
+  const [active, setActive] = useState(false);
+  const across = rect.divider.kind === "column";
+  const at = (event: PointerEvent) => (across ? event.clientX : event.clientY);
+  const start = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = {
+      pointerId: event.pointerId,
+      start: at(event),
+      board,
+      sizes: pairSizes(board, rect.divider, area),
+    };
+    setActive(true);
+    onDragging(true);
+  };
+  const move = (event: PointerEvent<HTMLDivElement>) => {
+    const current = drag.current;
+    if (current?.pointerId !== event.pointerId) return;
+    onChange(resized(current.board, rect.divider, current.sizes, at(event) - current.start));
+  };
+  const end = (event: PointerEvent<HTMLDivElement>) => {
+    if (drag.current?.pointerId !== event.pointerId) return;
+    drag.current = null;
+    setActive(false);
+    onDragging(false);
+  };
+  const press = (event: KeyboardEvent<HTMLDivElement>) => {
+    const back = across ? "ArrowLeft" : "ArrowUp";
+    const forth = across ? "ArrowRight" : "ArrowDown";
+    if (event.key === "Home" || event.key === "End") {
+      event.preventDefault();
+      onChange(sharedEvenly(board, rect.divider));
+      return;
+    }
+    if (event.key !== back && event.key !== forth) return;
+    event.preventDefault();
+    const sizes = pairSizes(board, rect.divider, area);
+    onChange(resized(board, rect.divider, sizes, event.key === forth ? keyStep : -keyStep));
+  };
+  const before = pairSizes(board, rect.divider, area)[0];
+  return (
+    <div
+      role="separator"
+      aria-orientation={across ? "vertical" : "horizontal"}
+      aria-label={dividerName(rect.divider)}
+      aria-valuenow={Math.round(before)}
+      tabIndex={0}
+      data-testid={`board-divider-${rect.divider.kind}-${rect.divider.kind === "row" ? `${String(rect.divider.column)}-` : ""}${String(rect.divider.index)}`}
+      style={{
+        left: offset + rect.x,
+        top: offset + rect.y,
+        width: rect.width,
+        height: rect.height,
+      }}
+      className={`group absolute z-10 touch-none outline-none select-none ${across ? "cursor-col-resize" : "cursor-row-resize"}`}
+      onPointerDown={start}
+      onPointerMove={move}
+      onPointerUp={end}
+      onPointerCancel={end}
+      onLostPointerCapture={end}
+      onDoubleClick={() => {
+        onChange(sharedEvenly(board, rect.divider));
+      }}
+      onKeyDown={press}
+    >
+      <span
+        className={`absolute ${across ? "inset-y-0 left-[2px] w-0.5" : "inset-x-0 top-[2px] h-0.5"} transition-colors duration-[120ms] motion-reduce:transition-none ${active ? "bg-accent" : "group-hover:bg-ctl group-focus-visible:bg-accent"}`}
+      />
+    </div>
+  );
+}
+
+export function BoardDividers({
+  rects,
+  board,
+  area,
+  offset,
+  onChange,
+  onDragging,
+}: {
+  rects: readonly DividerRect[];
+  board: Board;
+  area: Size;
+  offset: number;
+  onChange: (next: Board) => void;
+  onDragging: (dragging: boolean) => void;
+}) {
+  return (
+    <>
+      {rects.map((rect) => (
+        <BoardDivider
+          key={`${rect.divider.kind}-${rect.divider.kind === "row" ? String(rect.divider.column) : ""}-${String(rect.divider.index)}`}
+          rect={rect}
+          board={board}
+          area={area}
+          offset={offset}
+          onChange={onChange}
+          onDragging={onDragging}
+        />
+      ))}
+    </>
+  );
+}
+
+export function BoardStrip({
+  order,
+  first,
+  onFocus,
+  onPutAllOn,
+}: {
+  order: readonly RepoTile[];
+  first: number;
+  onFocus: (tile: RepoTile) => void;
+  onPutAllOn: () => void;
+}) {
+  return (
+    <div
+      data-testid="tile-strip"
+      aria-label="Not on the board"
+      role="group"
+      style={{ width: stripWidth }}
+      className="absolute top-[6px] right-[6px] bottom-[6px] flex flex-col gap-[6px] overflow-y-auto"
+    >
+      <div className="flex h-6 flex-none items-center gap-[6px] pl-1 text-[11.5px] font-semibold text-dim">
+        Not on the board
+        <span className="font-pixel text-[11px] uppercase">{order.length}</span>
+        <span className="flex-1" />
+        <Button
+          variant="ghost"
+          size="small"
+          icon="plus"
+          label="Put every session on the board"
+          tooltip="Put every session on the board"
+          onClick={onPutAllOn}
+          testId="board-put-all-on"
+        />
+      </div>
+      {order.map((tile, index) => (
+        <StripCell
+          key={tile.tab.key}
+          tile={tile}
+          index={first + index}
+          repo={tile.repo}
+          onFocus={onFocus}
+        />
+      ))}
+    </div>
+  );
+}
+
+export function CompactState({ tile, repo }: { tile: RepoTile; repo: string }) {
+  return (
+    <div
+      data-testid={`compact-${tile.testKey}`}
+      className="flex min-h-0 flex-1 flex-col items-start justify-center gap-[6px] overflow-hidden p-3"
+    >
+      <span
+        className={`flex items-center gap-2 text-[12.5px] ${tile.tab.status === "needs-you" ? "font-semibold text-sigfg" : "text-fg2"}`}
+      >
+        <StatusPixel state={pixelOf(tile.tab.status)} />
+        {agentStateWords(tile.tab)}
+      </span>
+      <span className="max-w-full truncate text-[12px] text-dim">
+        <VisibleName text={`${repo} · ${tile.label} · ${tile.tab.name}`} />
+      </span>
+      <span className="text-[11.5px] text-dim">Grow the tile to see the terminal.</span>
+    </div>
+  );
+}

@@ -23,6 +23,7 @@ interface PageProps {
   start: ReactNode;
   focusFirst: string;
   below?: ReactNode;
+  end?: ReactNode;
   children: ReactNode;
 }
 
@@ -132,6 +133,7 @@ export function Page({
   start,
   focusFirst,
   below,
+  end,
   children,
 }: PageProps) {
   const body = useRef<HTMLElement>(null);
@@ -166,6 +168,12 @@ export function Page({
           className="flex-none"
         />
         <Breadcrumb parent={parent} here={here} />
+        {end !== undefined && (
+          <>
+            <span className="flex-1" />
+            {end}
+          </>
+        )}
       </TopRow>
       <div className="min-h-0 flex-1 overflow-y-auto">
         {below === undefined ? (
