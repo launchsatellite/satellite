@@ -33,7 +33,7 @@ interface SidebarProps {
   selected: WorkspaceRef | null;
   projectShown: string | undefined;
   onSelect: (ref: WorkspaceRef) => void;
-  onShowAgents: (projectId: string) => void;
+  onShowAgents: ((projectId: string) => void) | undefined;
   onNewWorkspace: (projectId: string) => void;
   onAboutRepo: (project: ProjectView) => void;
   onArchive: (project: ProjectView, workspace: WorkspaceView) => void;
@@ -393,7 +393,7 @@ function ProjectRows({
   folded: boolean;
   onFold: (folded: boolean) => void;
   shown: boolean;
-  onOpen: () => void;
+  onOpen: (() => void) | undefined;
   selected: WorkspaceRef | null;
   onSelect: (ref: WorkspaceRef) => void;
   onNewWorkspace: (projectId: string) => void;
@@ -439,6 +439,7 @@ function ProjectRows({
           type="button"
           data-testid={`open-${testId}`}
           aria-current={shown ? "true" : undefined}
+          disabled={onOpen === undefined}
           onClick={onOpen}
           className={`flex h-7 min-w-0 flex-1 items-center gap-[6px] pl-1 text-left ${rowLook(shown)} ${rowRing}`}
         >
@@ -681,9 +682,13 @@ export function Sidebar({
                     fold(row.project.id, shut);
                   }}
                   shown={row.project.id === projectShown}
-                  onOpen={() => {
-                    onShowAgents(row.project.id);
-                  }}
+                  onOpen={
+                    onShowAgents === undefined
+                      ? undefined
+                      : () => {
+                          onShowAgents(row.project.id);
+                        }
+                  }
                   selected={selected}
                   onSelect={onSelect}
                   onNewWorkspace={onNewWorkspace}

@@ -333,6 +333,12 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     () => filter.filter((id) => projects?.some((project) => project.id === id) === true),
     [filter, projects],
   );
+  const changeFilter = useCallback((next: readonly string[]) => {
+    setFilter(next);
+    setBoardView((shown) => (shown === null ? null : { filled: false }));
+  }, []);
+  const onlyProject =
+    chosen.length === 1 ? projects?.find((project) => project.id === chosen[0]) : undefined;
   const boardShown = boardView !== null && projects !== undefined;
   const tiled = boardShown;
   useLayoutEffect(() => {
@@ -572,11 +578,11 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     (projectId: string) => {
       if (creating) return;
       setPalette(null);
-      setFilter([projectId]);
+      changeFilter([projectId]);
       askBoardFocus((count) => count + 1);
       showAgents(agentsView);
     },
-    [creating, agentsView, showAgents],
+    [creating, agentsView, showAgents, changeFilter],
   );
   useEffect(() => {
     if (!boardShown) {
@@ -592,16 +598,18 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     (workspace) => workspace.key === selectedKey,
   );
   const removable = selectedWorkspace === undefined ? undefined : selectedProject;
-  const aboutRepo = pageRepo ?? removable;
+  const agentsOf = page?.kind === "agents" || boardShown ? onlyProject : undefined;
+  const aboutRepo = pageRepo ?? agentsOf ?? removable;
   const removableAt = removable === undefined ? -1 : (projects?.indexOf(removable) ?? -1);
   const above = removableAt < 1 ? undefined : projects?.[removableAt - 1]?.id;
   const twoBelow =
     removableAt === -1 || projects?.[removableAt + 1] === undefined
       ? undefined
       : (projects[removableAt + 2]?.id ?? null);
+  const workspaceHome = agentsOf ?? selectedProject;
   const newWorkspaceIn = (
-    selectedProject?.missing === null
-      ? selectedProject
+    workspaceHome?.missing === null
+      ? workspaceHome
       : projects?.find((project) => project.missing === null)
   )?.id;
   const archivable =
@@ -1262,6 +1270,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       const forgot = await remove(projectId);
       if (forgot === undefined) return;
       forgetProject(projectId);
+      setFilter((shown) => shown.filter((id) => id !== projectId));
       setPage((shown) => (shown?.kind === "repo" && shown.projectId === projectId ? null : shown));
       const shown = settingsOf.current === projectId;
       update(
@@ -1898,8 +1907,6 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const setColumn = (side: "sidebar" | "rail", persist: boolean) => (value: number) => {
     update((current) => ({ ...current, columns: { ...current.columns, [side]: value } }), persist);
   };
-  const onlyProject =
-    chosen.length === 1 ? projects?.find((project) => project.id === chosen[0]) : undefined;
   const boardTiles: BoardTiles | null = !boardShown
     ? null
     : {
@@ -1915,13 +1922,10 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
         onTakeOff: takeTileOff,
         board,
       };
-  const projectShown =
-    (page?.kind === "agents" || boardShown) && onlyProject !== undefined
-      ? onlyProject.id
-      : undefined;
+  const projectShown = agentsOf?.id;
   const filterRow =
     projects === undefined ? null : (
-      <AgentsFilter projects={projects} agents={agents} chosen={chosen} onChange={setFilter} />
+      <AgentsFilter projects={projects} agents={agents} chosen={chosen} onChange={changeFilter} />
     );
   const centreEdges = {
     left: sidebarShown ? columns.sidebar + 1 : 9,
@@ -1956,6 +1960,9 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
             count={filteredTiles.length}
             repos={new Set(filteredTiles.map((tile) => tile.ref.projectId)).size}
             only={onlyProject}
+            onAll={() => {
+              changeFilter([]);
+            }}
             railHidden={railShape === "hidden"}
             frame={frameLook}
             edges={centreEdges}
@@ -2176,7 +2183,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                 selected={tiled ? null : state.selected}
                 projectShown={projectShown}
                 onSelect={select}
-                onShowAgents={showProjectAgents}
+                onShowAgents={creating ? undefined : showProjectAgents}
                 onNewWorkspace={newWorkspace}
                 onAboutRepo={openAbout}
                 onArchive={askArchive}
@@ -2228,7 +2235,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                   every={agents}
                   projects={projects ?? []}
                   chosen={chosen}
-                  onFilter={setFilter}
+                  onFilter={changeFilter}
                   onOpen={openAgent}
                   onView={showAgents}
                   onBack={closePage}
