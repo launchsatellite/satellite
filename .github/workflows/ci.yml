@@ -1,9 +1,9 @@
 name: CI
 
 # The green checkpoint on Linux for every pull request and push to main, plus the platforms
-# workflow on macOS, Windows and Linux for each of them that changes more than docs, specs and
-# skills. A pull request runs the smoke journeys there and a push to main runs every journey. The
-# platforms job is the one check that says whether that proof passed.
+# workflow for each of them that changes more than docs, specs and skills. A pull request proves
+# Linux alone with the smoke journeys, and a push to main proves macOS, Windows and Linux with every
+# journey without holding anyone. The platforms job is the one check that says whether that passed.
 on:
   pull_request:
   push:
@@ -62,6 +62,7 @@ jobs:
     uses: ./.github/workflows/platforms.yml
     with:
       smoke: ${{ github.event_name == 'pull_request' }}
+      systems: ${{ github.event_name == 'pull_request' && '["linux"]' || '["macos", "windows", "linux"]' }}
 
   platforms:
     needs: [changes, prove]
