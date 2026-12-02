@@ -8,6 +8,7 @@ import { TopRow, type Frame } from "./top-row.tsx";
 interface ParentRepo {
   name: string;
   tooltip?: string;
+  testId?: string;
   onOpen?: () => void;
 }
 
@@ -98,9 +99,9 @@ function Breadcrumb({ parent, here }: { parent?: ParentRepo; here: ReactNode }) 
               <Button
                 variant="ghost"
                 size="small"
-                tooltip={parent.tooltip ?? `Show every session in ${visibleText(parent.name)}`}
+                tooltip={parent.tooltip ?? `Show the agents of ${visibleText(parent.name)}`}
                 onClick={parent.onOpen}
-                testId="breadcrumb-repo"
+                testId={parent.testId ?? "breadcrumb-repo"}
                 className="-ml-1 min-w-0 px-1 text-[14px] font-normal text-dim hover:text-fg"
               >
                 <ParentName name={parent.name} />

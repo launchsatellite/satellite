@@ -290,6 +290,7 @@ export function BoardHeader({
   count,
   repos,
   only,
+  onAll,
   railHidden,
   frame,
   edges,
@@ -300,6 +301,7 @@ export function BoardHeader({
   count: number;
   repos: number;
   only: { id: string; name: string } | undefined;
+  onAll: () => void;
   railHidden: boolean;
   frame: Frame;
   edges: { left: number; right: number };
@@ -333,9 +335,20 @@ export function BoardHeader({
         data-testid="workspace-title"
         className="flex min-w-0 shrink items-center gap-[6px] text-[14px] font-semibold"
       >
-        <span className={only === undefined ? "flex-none" : "flex-none font-normal text-dim"}>
-          Agents
-        </span>
+        {only === undefined ? (
+          <span className="flex-none">Agents</span>
+        ) : (
+          <Button
+            variant="ghost"
+            size="small"
+            tooltip="Show the agents of every project"
+            onClick={onAll}
+            testId="breadcrumb-agents"
+            className="-ml-1 flex-none px-1 text-[14px] font-normal text-dim hover:text-fg"
+          >
+            Agents
+          </Button>
+        )}
         {only !== undefined && (
           <>
             <span aria-hidden="true" className="flex-none font-normal text-dim">

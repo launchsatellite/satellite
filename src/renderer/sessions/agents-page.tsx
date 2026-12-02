@@ -177,6 +177,7 @@ export function AgentsPage({
           : {
               name: "Agents",
               tooltip: "Show the agents of every project",
+              testId: "breadcrumb-agents",
               onOpen: () => {
                 onFilter([]);
               },
