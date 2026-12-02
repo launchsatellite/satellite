@@ -13,7 +13,7 @@ The theme and notifications change only through commands nobody discovers, and n
 - **Notifications.** On or Off as one segmented choice showing the current one, with text saying they only come when a workspace needs you and the window is out of sight, and that the system's own notification settings for Satellite still decide whether they show.
 - **Agents.** The custom agents, with Add an agent, Edit and Remove, which asks once more in its row. [017](../017-agent-choice/spec.md) owns what they are. Escape leaves the form before the page.
 - **Tools.** The check of git, the GitHub CLI and Claude Code, each with its found version or its problem and the existing fix text, the ready count and Check again, the same rows and the same `tools.check` channel the check card uses.
-- **Guide.** Show the guide, which closes Settings and starts the guide as the command does, unavailable with a sentence until a repo is added.
+- **Guide.** Show the guide, which closes Settings and starts the guide as the command does, unavailable with a sentence until a project is added.
 - **Keyboard shortcuts.** A read-only list of every command that has a shortcut, read from the command registry, with each key drawn for this system.
 - **About.** Satellite and its version, the MIT licence, where the third-party notices ship, and Open the repository and Read the security policy, each opening through the link dialog that confirms and checks the address.
 - Entry points. Open settings, an icon button in the sidebar's footer with its tooltip and accessible name, the command Open settings in the command menu, Cmd+Comma on macOS and Ctrl+Comma on Windows and Linux, and on macOS the app menu's Settings… item between About and Hide, which shows ⌘, and asks the page to open it.

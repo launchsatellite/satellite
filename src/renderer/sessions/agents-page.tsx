@@ -27,12 +27,12 @@ function plural(count: number, one: string): string {
 }
 
 function leadOf(agents: readonly AgentItem[]): string {
-  if (agents.length === 0) return "No agent session is open in any repo.";
+  if (agents.length === 0) return "No agent session is open in any project.";
   const repos = new Set(agents.map((agent) => agent.ref.projectId)).size;
   const needing = agents.filter((agent) => agent.group === "needs-you").length;
   const asking =
     needing === 0 ? "" : needing === 1 ? " 1 needs you." : ` ${String(needing)} need you.`;
-  return `${plural(agents.length, "session")} in ${plural(repos, "repo")}.${asking}`;
+  return `${plural(agents.length, "session")} in ${plural(repos, "project")}.${asking}`;
 }
 
 function useNow(): number {

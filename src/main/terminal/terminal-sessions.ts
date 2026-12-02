@@ -147,12 +147,12 @@ const programNames = {
 };
 const startFailures = {
   claude:
-    "Claude Code couldn't start. Nothing in your repo changed. Start it again, and reinstall Claude Code if it keeps failing.",
+    "Claude Code couldn't start. Nothing in your project changed. Start it again, and reinstall Claude Code if it keeps failing.",
   codex:
-    "Codex couldn't start. Nothing in your repo changed. Start it again, and reinstall Codex if it keeps failing.",
+    "Codex couldn't start. Nothing in your project changed. Start it again, and reinstall Codex if it keeps failing.",
   custom:
-    "That agent couldn't start. Nothing in your repo changed. Check its command in Settings, then start it again.",
-  shell: "The terminal couldn't start. Nothing in your repo changed. Try opening it again.",
+    "That agent couldn't start. Nothing in your project changed. Check its command in Settings, then start it again.",
+  shell: "The terminal couldn't start. Nothing in your project changed. Try opening it again.",
 };
 const statusGapMs = 100;
 const pasteStart = "\u001b[200~";

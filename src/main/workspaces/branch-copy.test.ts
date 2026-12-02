@@ -47,7 +47,7 @@ function copier(inFront = () => true) {
     list: () => Promise.resolve([]),
     project: async (projectId) => {
       if (projectId !== id && !held.has(projectId)) {
-        throw new BridgeFailure("not-found", "That repo is not in Satellite.");
+        throw new BridgeFailure("not-found", "That project is not in Satellite.");
       }
       await held.get(projectId);
       return { id: projectId, path: repo, workspaces: [] };

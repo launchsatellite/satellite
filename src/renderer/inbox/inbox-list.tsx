@@ -80,7 +80,7 @@ export function InboxList({ rows, projects, selected, onOpen }: InboxListProps) 
     <section
       ref={section}
       tabIndex={-1}
-      aria-label="Needs you"
+      aria-label="Inbox"
       data-testid="inbox"
       className={`flex flex-none flex-col gap-px rounded-[6px] ${focusRing}`}
     >
@@ -88,7 +88,7 @@ export function InboxList({ rows, projects, selected, onOpen }: InboxListProps) 
         data-guide="inbox"
         className="flex h-[26px] flex-none items-center justify-between px-2 text-[11.5px] font-semibold text-dim"
       >
-        <span aria-hidden="true">Needs you</span>
+        <span aria-hidden="true">Inbox</span>
         <span
           data-testid="inbox-count"
           aria-hidden="true"

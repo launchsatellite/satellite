@@ -28,7 +28,7 @@ async function setUp() {
         project: (id) => {
           const found = projects.find((project) => project.id === id);
           return found === undefined
-            ? Promise.reject(new BridgeFailure("not-found", "That repo is not in Satellite."))
+            ? Promise.reject(new BridgeFailure("not-found", "That project is not in Satellite."))
             : Promise.resolve(found);
         },
       },

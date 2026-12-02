@@ -60,7 +60,7 @@ const copy = {
   },
   switcher: {
     label: "Go to a workspace",
-    placeholder: "Type part of a workspace or repo name",
+    placeholder: "Type part of a workspace or project name",
     group: "Workspaces",
     action: "Open",
   },

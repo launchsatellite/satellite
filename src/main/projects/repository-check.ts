@@ -33,7 +33,7 @@ const revParseArgs = [
   "--git-common-dir",
   "--show-toplevel",
 ];
-const ownFolder = "That folder belongs to Satellite itself. Add a repository from somewhere else.";
+const ownFolder = "That folder belongs to Satellite itself. Add a project from somewhere else.";
 const missingFolder = "That folder no longer exists. Choose another one.";
 const ownCheckout = "Satellite needs a repository with its own checkout.";
 const slowFolder =

@@ -1,12 +1,12 @@
 # Satellite
 
-The development environment for coding agents. One desktop app holds all your repos and every parallel piece of work inside them, and each piece of work gets its own git worktree, its own agent sessions and its own view of changes, files and what blocks its pull request.
+The development environment for coding agents. One desktop app holds all your projects and every parallel piece of work inside them, and each piece of work gets its own git worktree, its own agent sessions and its own view of changes, files and what blocks its pull request.
 
 Agents stay in orbit and do the work. You stay at the centre.
 
 ## Status
 
-Early. Satellite holds your repos in one window and gives each piece of work a workspace, a worktree and branch made in one step with your agent started in it, and archived once you have seen what would be lost. The real Claude Code, Codex as a preview or an agent you add runs in a terminal in the centre, the rail beside it reads the workspace's changes, files and what still blocks its pull request, and Needs you says when an agent waits on you. One click on a repo shows every live agent in it at once. A short guide walks a first repo through it. [SATELLITE.md](SATELLITE.md) says what the product is, and the [specs index](specs/README.md) shows what is built.
+Early. Satellite holds your projects in one window and gives each piece of work a workspace, a worktree and branch made in one step with your agent started in it, and archived once you have seen what would be lost. The real Claude Code, Codex as a preview or an agent you add runs in a terminal in the centre, the rail beside it reads the workspace's changes, files and what still blocks its pull request, and Inbox says when an agent waits on you. One click on a project shows every live agent in it at once. A short guide walks a first project through it. [SATELLITE.md](SATELLITE.md) says what the product is, and the [specs index](specs/README.md) shows what is built.
 
 ## Install
 
@@ -42,9 +42,9 @@ chmod +x <package>.AppImage
 
 Ubuntu 24.04 and newer limit unprivileged user namespaces, which Chromium's sandbox relies on, so the AppImage stops at start there and the deb is the way in. Never run Satellite with `--no-sandbox`. Linux builds are made and tested on Ubuntu 24.04 and need glibc 2.28 or newer.
 
-**Update.** Satellite never checks for updates. Install the new package over the old one, the way you installed it, and your repos and workspaces stay.
+**Update.** Satellite never checks for updates. Install the new package over the old one, the way you installed it, and your projects and workspaces stay.
 
-**Move a repository.** A repo whose folder moved shows as missing, and its workspaces stay in `~/.satellite/worktrees/<repo>`. Put the folder back and everything returns. To move it for good, remove the repo in Satellite, run `git worktree repair` in the repository's new place, which reconnects its worktrees, and add it again. Satellite finds its workspaces once more when the folder kept its name.
+**Move a repository.** A project whose folder moved shows as missing, and its workspaces stay in `~/.satellite/worktrees/<project>`. Put the folder back and everything returns. To move it for good, remove the project in Satellite, run `git worktree repair` in the repository's new place, which reconnects its worktrees, and add it again. Satellite finds its workspaces once more when the folder kept its name.
 
 **Uninstall.** Archive your workspaces in Satellite first. `~/.satellite` holds their worktrees with any uncommitted work, so deleting that folder loses the work, and each repository keeps a record of those worktrees until `git worktree prune`.
 

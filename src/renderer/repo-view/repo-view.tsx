@@ -415,7 +415,7 @@ export function BoardHeader({
         <span className="font-normal text-dim">
           {" · "}
           {count === 1 ? "1 session" : `${String(count)} sessions`} in{" "}
-          {repos === 1 ? "1 repo" : `${String(repos)} repos`}
+          {repos === 1 ? "1 project" : `${String(repos)} projects`}
         </span>
       </h1>
       <span className="flex-1" />
@@ -450,7 +450,7 @@ export function NoTiles({ name, board = false }: { name: string; board?: boolean
     <div className="flex flex-1 items-center justify-center p-8 text-center">
       <p data-testid="repo-view-empty" className="max-w-[360px] text-[13px] text-fg2">
         {board
-          ? "No agent session is open in any repo."
+          ? "No agent session is open in any project."
           : `No workspace in ${visibleText(name)} has an agent session yet. Pick one on the left to start one.`}
       </p>
     </div>

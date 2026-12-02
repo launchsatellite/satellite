@@ -45,7 +45,7 @@ export function RemoveProjectDialog({
   return (
     <Dialog
       title={`Remove ${visibleText(name)}`}
-      description="Satellite forgets this repo. Its folder stays where it is."
+      description="Satellite forgets this project. Its folder stays where it is."
       testId="remove-project-dialog"
       returnFocusTo={["remove-project", "about-repo"]}
       onClose={onClose}
@@ -56,7 +56,7 @@ export function RemoveProjectDialog({
             Cancel
           </Button>
           <Button onClick={onRemove} testId="remove-project-confirm">
-            Remove repo
+            Remove project
           </Button>
         </>
       }

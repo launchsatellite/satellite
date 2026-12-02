@@ -167,7 +167,7 @@ const keepPage = new Set<string>([
   "theme.dark",
   ...curatedThemes.map(({ id }) => `theme.${id}`),
 ]);
-const needsYouBehind = "A workspace needs you. Back to work shows it under Needs you.";
+const needsYouBehind = "A workspace needs you. Back to work shows it in Inbox.";
 
 function firstVisible(selectors: readonly string[]): HTMLElement | undefined {
   for (const selector of selectors) {
@@ -1248,7 +1248,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       firstVisible([
         "[data-testid='start-page'] button",
         "[aria-label='Sidebar'] nav button",
-        "[aria-label='Sidebar'] button[aria-label='Add a repo']",
+        "[aria-label='Sidebar'] button[aria-label='Add a project']",
         "[data-testid='sidebar-show']",
       ])?.focus();
     });
@@ -1349,7 +1349,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
           },
           {
             id: "project.add",
-            title: "Add a repo",
+            title: "Add a project",
             shortcut: { key: "o" },
             available: true,
             run: async () => {
@@ -1368,7 +1368,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
           },
           {
             id: "project.remove",
-            title: "Remove this repo",
+            title: "Remove this project",
             available: aboutRepo !== undefined,
             run: () => {
               if (aboutRepo === undefined) return;
@@ -1378,7 +1378,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
           },
           {
             id: "project.up",
-            title: "Move this repo up",
+            title: "Move this project up",
             available: above !== undefined,
             run: () => {
               if (removable !== undefined && above !== undefined) move(removable.id, above);
@@ -1386,7 +1386,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
           },
           {
             id: "project.down",
-            title: "Move this repo down",
+            title: "Move this project down",
             available: twoBelow !== undefined,
             run: () => {
               if (removable !== undefined && twoBelow !== undefined) move(removable.id, twoBelow);

@@ -260,7 +260,7 @@ export function SettingsPage({
             <Section title="Notifications" testId="settings-notifications">
               <Setting
                 name="System notifications"
-                detail="Only when a workspace needs you and the window is out of sight. Needs you fills either way, and your system's settings for Satellite still decide whether they show."
+                detail="Only when a workspace needs you and the window is out of sight. Inbox fills either way, and your system's settings for Satellite still decide whether they show."
               >
                 <Segmented
                   label="System notifications"
@@ -287,7 +287,7 @@ export function SettingsPage({
                 detail={
                   guideReady
                     ? "Four cards beside the controls nobody guesses, from the first step that still applies."
-                    : "It starts once you add a repo."
+                    : "It starts once you add a project."
                 }
               >
                 <Button

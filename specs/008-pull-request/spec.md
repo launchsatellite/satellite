@@ -20,7 +20,7 @@ After an agent opens a pull request, the one question left is what still stands 
 - Signal marks only failed checks, changes requested on the latest commit and conflicts, the card's edge takes signal only while one of those rows shows, and grey blockers alone give the card a grey pixel.
 - Under the rows is Open on GitHub, in every state. Merge on GitHub is the main bar's next step once its conditions hold ([011](../011-title-bar/spec.md)). Both go through the link dialog, and no text calls a pull request safe.
 - The sidebar row and the workspace header show the pull request number, state and checks summary.
-- Failed checks, changes requested on the latest commit and conflicts make the workspace need the user and appear under Needs you.
+- Failed checks, changes requested on the latest commit and conflicts make the workspace need the user and appear in Inbox.
 - Data refreshes when a session finishes a turn, when the window regains focus and on a slow timer, within GitHub's limits. The review threads are read only while the Ready panel is open in a shown rail. A read without them keeps the last ones while the host, repository, number and branch stay the same.
 - What a pull request says is untrusted. Titles, descriptions and comments are never read. Check names, branches and logins draw as plain text with hidden characters written out.
 
@@ -45,9 +45,9 @@ Creating pull requests, replying, reviewing and merging. Agents and GitHub own t
 
 - [x] A branch with an open pull request carries its number in the header without a click, says Nothing blocks the merge with every thread resolved, also in the folded panel's header, and Open on GitHub and, from the main bar, Merge on GitHub go through the link dialog. Proof, journey `pull-request` on scenario `pr-open`.
 - [x] A pull request opened by the agent appears without any action, and a stranger's newer one is set aside for the one a writer opened. Proof, journey `pull-request` on scenario `pr-appears`.
-- [x] A failed check is a signal row, shows its failing lines, puts the workspace under Needs you with one notification that holds nothing the pull request said, and leaves once the checks pass. Proof, journey `pull-request` on scenario `checks-failed`.
+- [x] A failed check is a signal row, shows its failing lines, puts the workspace in Inbox with one notification that holds nothing the pull request said, and leaves once the checks pass. Proof, journey `pull-request` on scenario `checks-failed`.
 - [x] Changes requested on the latest commit is a signal row, two open threads are a row that does not block, and the row clears once approved. Proof, journey `pull-request` on scenario `changes-requested`.
-- [x] Conflicts put the workspace under Needs you, and the row leaves once updated. Proof, journey `pull-request` on scenario `pr-conflicts`.
+- [x] Conflicts put the workspace in Inbox, and the row leaves once updated. Proof, journey `pull-request` on scenario `pr-conflicts`.
 - [x] A hostile check name draws as text, no `img`, `script`, `iframe`, `style`, `form` or link element appears, and no check name reaches a `gh` argument. Proof, journey `pull-request` on scenario `hostile-description`.
 - [x] With `gh` signed out Ready says so and names the fix. Proof, journey `pull-request` on scenario `not-signed-in`.
 - [x] The card says nothing blocks only when every row is clear, signal marks only the three reasons, a draft, running checks and a missing review are grey blockers, an open thread never blocks, a branch rule shows only when no other row blocks, and merged and closed show no rows. Proof, `ready-rows.test.ts`.

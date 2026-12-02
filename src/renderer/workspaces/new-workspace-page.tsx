@@ -419,7 +419,7 @@ export function NewWorkspacePage({
   const pickers = (
     <div className="grid min-h-[45px] grid-cols-1 gap-2 @md:grid-cols-3 border-t border-line bg-side p-2">
       <Select
-        label="Repo"
+        label="Project"
         testId="workspace-repo"
         value={projectId}
         disabled={phase.kind === "running"}

@@ -621,25 +621,25 @@ export function Sidebar({
       <div className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto px-2 pb-2">
         {inbox}
         <div className="mt-[6px] flex h-[26px] flex-none items-center justify-between pl-2 text-[11.5px] font-semibold text-dim">
-          Repos
+          Projects
           <CommandButton
             command="project.add"
             variant="ghost"
             size="small"
             icon="plus"
-            label="Add a repo"
-            tooltip="Add a repo"
+            label="Add a project"
+            tooltip="Add a project"
             testId="add-project"
           />
         </div>
         {projects?.length === 0 && (
           <p data-testid="no-projects" className="px-2 py-1 text-[13px] text-dim">
-            No repos yet
+            No projects yet
           </p>
         )}
         {projects !== undefined && projects.length > 0 && (
           <nav
-            aria-label="Repos"
+            aria-label="Projects"
             className="flex flex-col"
             onDragLeave={(event) => {
               const into = event.relatedTarget;
