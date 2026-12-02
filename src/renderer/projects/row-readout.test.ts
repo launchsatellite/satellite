@@ -69,7 +69,11 @@ describe("rowPixel", () => {
     const pending = { failed: 0, pending: 1, passed: 2, total: 3 };
     expect(rowPixel(found({ counts: failed }), "working")).toBe("needs-you");
     expect(rowPixel(found({ counts: pending }), "done")).toBe("working");
-    expect(rowPixel(found({ state: "merged" }), "idle")).toBe("done");
     expect(rowPixel(null, "running")).toBe("running");
+  });
+
+  it("adds nothing for a merged pull request, so the session's own state shows", () => {
+    expect(rowPixel(found({ state: "merged" }), "idle")).toBe("idle");
+    expect(rowPixel(found({ state: "merged" }), "running")).toBe("running");
   });
 });

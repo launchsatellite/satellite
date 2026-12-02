@@ -12,7 +12,7 @@ export function readsReady(pullRequest: PullRequestFound | null, pixel: PixelSta
 
 export function rowPixel(pullRequest: PullRequestFound | null, pixel: PixelState): PixelState {
   if (readsReady(pullRequest, pixel)) return "ready";
-  if (pullRequest === null) return pixel;
+  if (pullRequest === null || pullRequest.state === "merged") return pixel;
   const checks = readoutPixel(pullRequest);
   return mostUrgentPixel([pixel, checks === "ready" ? "idle" : checks]);
 }
