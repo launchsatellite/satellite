@@ -18,7 +18,7 @@ Layout owns the frame of the window, the rail and the kit. Each feature it moved
 
 **Centre**
 - The selected workspace shows a 48px header, the main bar ([011](../011-title-bar/spec.md)), then one tab strip holding its sessions and its terminal, then any file opened from the rail, then the one diff tab. One of them is in front at a time.
-- Clicking a project's name opens Agents filtered to that project ([014](../014-agents/spec.md)), while its chevron folds it. On the Board the focused tile has an ultraviolet edge, is named to screen readers and takes the typing, and focusing a tile selects its workspace and its session, while moving between tiles of one workspace leaves the rail as it is. Focusing a tile from its shortcut, going to what needs you or starting a session closes an open command menu, quick switcher or file finder, so typing never goes to a tile that isn't focused.
+- Show its agents in a project's menu opens Agents filtered to that project ([014](../014-agents/spec.md)), while pressing its row folds it ([002](../002-shell-and-projects/spec.md)). On the Board the focused tile has an ultraviolet edge, is named to screen readers and takes the typing, and focusing a tile selects its workspace and its session, while moving between tiles of one workspace leaves the rail as it is. Focusing a tile from its shortcut, going to what needs you or starting a session closes an open command menu, quick switcher or file finder, so typing never goes to a tile that isn't focused.
 
 **Rail**
 - The rail is one page about the selected workspace, or the focused tile on the Board, built from panels, so what changed, what blocks the merge and what runs read together.
@@ -46,7 +46,7 @@ Layout owns the frame of the window, the rail and the kit. Each feature it moved
 | Claude Code in the centre | Repository views in the centre, agent on the right | The agent is what people watch all day, the repository is what they glance at. |
 | Ready, what blocks the merge | The Pull request tab with Overview, Checks, Conversation and Files | Those sections copy a page GitHub draws better. Satellite answers the one question GitHub buries and links to the rest. |
 | Nothing blocks the merge | Ready to merge, or a merge button | Green checks are not a review, so Satellite never calls a pull request safe and merging stays a person's decision on GitHub. |
-| A project's name opens Agents filtered to that project | A project view of its own with Grid and Focus layouts | Seeing every agent of a project at once is the need, and the Board already shows live tiles. One surface in one place does it, and the sidebar's biggest target no longer leads to a second way of laying out the same terminals. |
+| A project's menu opens Agents filtered to that project | A project view of its own with Grid and Focus layouts | Seeing every agent of a project at once is the need, and the Board already shows live tiles. One surface in one place does it, with no second way of laying out the same terminals. |
 | Strip cells that show state | Shrunken live terminals | A terminal that resizes makes Claude Code redraw, and state is all a glance needs. |
 | Pages for anything with sections or forms | Dialogs for Settings and New workspace | A page keeps the sidebar and needs you in view and gives the content room. |
 | The request as Claude Code's first message | Typing it into the prompt for the person to send | They pressed Create and start with their own words, so sending it is what they asked for. Nothing from GitHub is ever added to it. |
