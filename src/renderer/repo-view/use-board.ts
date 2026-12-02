@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   boardKeys,
   evenBoard,
@@ -40,10 +40,24 @@ export function useBoard(live: readonly string[]): BoardControl {
     if (sized === null) return;
     setKept(evenBoard(keys, roomFor(sized.area, keys, latest.current.live), sized.cell));
   }, []);
-  const onArea = useCallback((area: Size, cell: Size) => {
-    measure.current = { area, cell };
-    setKept((current) => current ?? evenBoard(latest.current.live, area, cell));
+  const firstLayout = useCallback(() => {
+    const sized = measure.current;
+    const { live: keys } = latest.current;
+    if (sized === null || keys.length === 0 || sized.area.width <= 0 || sized.area.height <= 0) {
+      return;
+    }
+    setKept((current) => current ?? evenBoard(keys, sized.area, sized.cell));
   }, []);
+  const onArea = useCallback(
+    (area: Size, cell: Size) => {
+      measure.current = { area, cell };
+      firstLayout();
+    },
+    [firstLayout],
+  );
+  useEffect(() => {
+    if (live.length > 0) firstLayout();
+  }, [live, firstLayout]);
   const change = useCallback((next: Board) => {
     latest.current = { ...latest.current, layout: next };
     setKept(next);
