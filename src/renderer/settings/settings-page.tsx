@@ -18,6 +18,8 @@ interface SettingsPageProps {
   onTheme: (theme: ThemeChoice) => void;
   notifications: boolean;
   onNotifications: (on: boolean) => void;
+  answerCards: boolean;
+  onAnswerCards: (on: boolean) => void;
   agents: readonly CustomAgent[];
   onAgents: (agents: readonly CustomAgent[]) => void;
   guideReady: boolean;
@@ -42,6 +44,10 @@ const themes: { value: ThemeChoice; label: string }[] = [
 const switches = [
   { value: "on", label: "On", testId: "settings-notifications-on" },
   { value: "off", label: "Off", testId: "settings-notifications-off" },
+] as const;
+const cardSwitches = [
+  { value: "on", label: "On", testId: "settings-answer-cards-on" },
+  { value: "off", label: "Off", testId: "settings-answer-cards-off" },
 ] as const;
 const note = "text-[12px] text-dim";
 const sections: readonly [
@@ -153,6 +159,8 @@ export function SettingsPage({
   onTheme,
   notifications,
   onNotifications,
+  answerCards,
+  onAnswerCards,
   agents,
   onAgents,
   guideReady,
@@ -268,6 +276,19 @@ export function SettingsPage({
                   options={switches}
                   onChange={(value) => {
                     onNotifications(value === "on");
+                  }}
+                />
+              </Setting>
+              <Setting
+                name="Answer cards"
+                detail="A card at the bottom right when an agent you can't see needs you, so you answer it in its own terminal without leaving what you're reading. Inbox fills either way."
+              >
+                <Segmented
+                  label="Answer cards"
+                  value={answerCards ? "on" : "off"}
+                  options={cardSwitches}
+                  onChange={(value) => {
+                    onAnswerCards(value === "on");
                   }}
                 />
               </Setting>

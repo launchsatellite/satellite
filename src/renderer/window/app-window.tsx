@@ -146,6 +146,8 @@ const terminalLinkSentence =
   "The text in the terminal points to this address. Check it before you open it.";
 const notificationsOff = "Notifications are off. The sidebar still shows what needs you.";
 const notificationsOn = "Notifications are on for every workspace that needs you.";
+const answerCardsOff = "Answer cards are off. Inbox still shows what needs you.";
+const answerCardsOn = "Answer cards are on. An agent you can't see shows at the bottom right when it needs you.";
 const sidebarId = "sidebar";
 const keepPage = new Set<string>([
   "palette.commands",
@@ -161,6 +163,8 @@ const keepPage = new Set<string>([
   "rail.toggle",
   "notifications.on",
   "notifications.off",
+  "answer-cards.on",
+  "answer-cards.off",
   "theme.system",
   "theme.light",
   "theme.dark",
@@ -1353,6 +1357,10 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       update((current) => ({ ...current, notifications: on }), true);
       notify(on ? notificationsOn : notificationsOff, "info");
     };
+    const answerCards = (on: boolean) => () => {
+      update((current) => ({ ...current, answerCards: on }), true);
+      notify(on ? answerCardsOn : answerCardsOff, "info");
+    };
     return createCommandRegistry(
       guarded(
         [
@@ -1695,6 +1703,18 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
             run: notifications(true),
           },
           {
+            id: "answer-cards.off",
+            title: "Turn answer cards off",
+            available: state.answerCards,
+            run: answerCards(false),
+          },
+          {
+            id: "answer-cards.on",
+            title: "Turn answer cards on",
+            available: !state.answerCards,
+            run: answerCards(true),
+          },
+          {
             id: "files.show",
             title: "Show the files",
             available: shownHere,
@@ -1815,6 +1835,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     bring,
     focusedKey,
     state.notifications,
+    state.answerCards,
     lastAgent,
     choices,
     newWorkspaceIn,
@@ -2420,6 +2441,10 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
               notifications={state.notifications}
               onNotifications={(on) => {
                 update((current) => ({ ...current, notifications: on }), true);
+              }}
+              answerCards={state.answerCards}
+              onAnswerCards={(on) => {
+                update((current) => ({ ...current, answerCards: on }), true);
               }}
               agents={customAgents}
               onAgents={setCustomAgents}

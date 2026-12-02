@@ -45,6 +45,8 @@ export type CommandId =
   | `theme.${CuratedThemeId}`
   | "notifications.off"
   | "notifications.on"
+  | "answer-cards.off"
+  | "answer-cards.on"
   | "inbox.next"
   | "files.show"
   | "files.open"
