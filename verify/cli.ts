@@ -148,8 +148,8 @@ function parseStep(raw: string): Step {
       return step(async ({ session }) => {
         const { page } = session;
         const read =
-          testId === "terminal"
-            ? await terminalText(page)
+          testId === "terminal" || testId === "answer-card-terminal"
+            ? await terminalText(page, testId)
             : await page.getByTestId(testId).innerText();
         return read.slice(0, textLimit);
       });

@@ -116,7 +116,7 @@ The signature texture. A field of square blocks in a fixed mix of ultraviolet, p
 - A 4px grid. Gaps inside a control 4 to 8, between controls 8 to 12, between groups 16 to 24, between sections 32 and up.
 - Broadcast pages sit on one 12 column hairline grid. Header, section labels, content and footer share the same lines. On phones the cells stack and the lines still meet.
 - Buttons are 28, small 24. Inputs and palette rows are 32 and list rows 28. Tab strips and panel headers are 36, the diff's header 40, top rows 44 and the centre's headers 48.
-- Only menus, the palette, dialogs, toasts, the guide card and the drop label cast a shadow.
+- Only menus, the palette, dialogs, toasts, the answer card, the guide card and the drop label cast a shadow.
 
 ## Components
 
@@ -136,6 +136,7 @@ BRAND.html chapter 08 Kit draws every part in dark and light. Atoms are the stat
 - A tab is 28px with 9px of padding, a 6px corner and 12px medium text, the chosen one on `sel` in `fg` and the others in `dim`, taking `hover` under the pointer. Its focus ring sits 2px inside its edge, so a strip that scrolls never cuts it.
 - A list row has one look in the sidebar, Inbox, the changes list, the files tree and the palette, a 6px corner, `hover` under the pointer, `sel` when chosen and its focus ring 2px inside its edge. Rows in the changes list and the files tree sit 4px in from the pane's sides and still take a press there. The palette lights only its active row, which the pointer moves.
 - A close button on a tab is a 24px target flush with the tab's right edge. Inside it a 20px square, 4px in from that edge, holds the 12px close glyph and the focus ring, so the target meets the small button's size and the tab never grows to hold it. Under the pointer the square fills with `fg` at 20% over the tab's own ground and the glyph turns `fg`, so it stands out on the selected tab's `sel` and a hovered tab's `hover` in every theme, at 1.56 to 1.83 to 1 in light, dark and Dracula.
+- The answer card sits 16px in from the centre's bottom right corner on `raised` with a `signal` edge, a 10px corner and the one shadow. Folded, it is a 44px row up to 360px wide, 12px of padding, the 14px project tile, the workspace icon, the workspace's name in `fg` semibold, its sentence in `fg2` and a small ghost close button. Open, it is up to 600px wide, the same lead with the workspace's name as a link, the project and agent in 12px `dim` and a small ghost fold button, over the session's own terminal in a 300px well on `bg` with a `line` edge and an 8px corner, 10px in from the card's edges. How many more wait shows under it in pixel type in `dim`. Back to work replaces it for 1.5 seconds with the workspace icon in working and a `line` edge.
 - Status is a square pixel, never a dot.
 - One primary action per view.
 - An action that loses work is a danger button, `danger` text on the plain ground with a control border, never a filled one. It replaces the primary action only while something would be lost, as Archive anyway.

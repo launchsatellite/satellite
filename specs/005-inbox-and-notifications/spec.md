@@ -1,6 +1,6 @@
 # 005 Inbox and notifications
 
-Status **In progress** · Depends on **004**
+Status **Done** · Depends on **004**
 
 ## Why
 
@@ -52,6 +52,6 @@ Which pull requests need the user belongs to spec 008, which lists them here.
 - [x] Cmd+J, or Ctrl+Shift+J on Windows and Linux, opens alpha from beta on the session that needs you with focus in its terminal. Proof, the `inbox` journey, and `src/renderer/inbox/inbox.test.ts` on the order and the wrap.
 - [x] A needs you arriving while Settings is open shows the toast. Proof, scenario `needs-permission` with Settings opened while alpha's Claude Code turns to ask.
 - [x] With notifications off, none is raised and Inbox still fills. Proof, the driver with the recording notifier, and `src/main/inbox/notices.test.ts`.
-- [ ] With alpha asking while beta is selected, the answer card names alpha, opens on alpha's own terminal at the card's size, takes the answer, says Back to work and leaves with beta still selected, and alpha's terminal returns to its full size once opened. Proof, the `inbox` journey with the stand-in's resize events, and `src/renderer/answer-card/card-queue.test.ts` on which session gets the card.
-- [ ] No card shows for a session on screen, and Not now hides it until that session asks again. Proof, `src/renderer/answer-card/card-queue.test.ts`.
-- [ ] With answer cards off, no card shows and Inbox still fills, and older `interface.json` files load with cards on. Proof, the `inbox` journey through the command menu, and `src/main/state/interface-file.test.ts`.
+- [x] With alpha asking while beta is selected, the answer card names alpha, opens on alpha's own terminal at the card's size, takes the answer, says Back to work and leaves with beta still selected, and alpha's terminal returns to its full size once opened. Proof, the `inbox` journey with the stand-in's resize events, and `src/renderer/answer-card/card-queue.test.ts` on which session gets the card.
+- [x] No card shows for a session on screen, and Not now hides it until that session asks again. Proof, `src/renderer/answer-card/card-queue.test.ts`.
+- [x] With answer cards off, no card shows and Inbox still fills, and older `interface.json` files load with cards on. Proof, the `inbox` journey through the command menu, and `src/main/state/interface-file.test.ts`.
