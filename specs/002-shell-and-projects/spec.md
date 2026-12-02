@@ -77,7 +77,7 @@ Worktree workspaces belong to spec 003. The agent pane belongs to spec 004.
 - [x] New workspace never shows a removed project. Proof, the same run, pressing the New workspace shortcut during the removal, with another project left, with none, and with only a missing one, which can be used once its folder is back.
 - [x] A project dragged or moved keeps its place after a restart. Proof, the `projects` journey, which runs Move this project down on alpha and finds beta above it after the restart, and a drag of beta above alpha through the driver, read back after a restart.
 - [x] The sidebar opens with the lockup, its mark on the rows' icon edge, then New workspace, the command menu row, Inbox and Projects, with Agents and Settings at the foot. Proof, the agent looking at the real window in light, dark and Dracula at 1100 and 1600 wide.
-- [x] Every word a person sees or hears says project, never project. Proof, the strings in `src/renderer` and `src/main` and their tests.
+- [x] Every word a person sees or hears says project, never repo. Proof, the strings in `src/renderer` and `src/main` and their tests.
 - [x] A workspace row reads one readout and keeps the rest in its summary. Proof, the `workspaces` journey, which reads an uncommitted file in the row's summary after a restart.
 - [x] Clicking a project's name opens the project view, and selecting a workspace leaves it. Proof, scenario `repo-view` and the `repo-view` journey.
 - [x] A folded project shows its most urgent pixel and its count of workspaces with a session. Proof, scenario `title-bar` with main asking for permission and its project folded, and scenario `pr-open` folded with alpha's pull request clear reading the volt pixel.

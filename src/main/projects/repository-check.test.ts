@@ -222,9 +222,9 @@ describe("checkRepository", () => {
       ["repo", "That folder no longer exists. Choose another one."],
       [
         join(home, "inner"),
-        "That folder belongs to Satellite itself. Add a repository from somewhere else.",
+        "That folder belongs to Satellite itself. Add a project from somewhere else.",
       ],
-      [home, "That folder belongs to Satellite itself. Add a repository from somewhere else."],
+      [home, "That folder belongs to Satellite itself. Add a project from somewhere else."],
     ];
     for (const [folder, refusal] of refusals) {
       expect(await checkRepository(folder, home), folder).toEqual({ ok: false, refusal });
