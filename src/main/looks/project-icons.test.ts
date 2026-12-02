@@ -71,9 +71,9 @@ describe("cutIcon", () => {
     expect(cutter).not.toHaveBeenCalled();
   });
 
-  it("refuses an image over 50 megapixels before decoding it", async () => {
+  it("refuses an image over 25 megapixels before decoding it", async () => {
     const cutter = cut();
-    const icon = await cutIcon(await written("wide.png", png(10_000, 5_001)), cutter);
+    const icon = await cutIcon(await written("wide.png", png(5_001, 5_000)), cutter);
     expect(icon).toEqual({ kind: "refused", sentence: iconRefusals.tooManyPixels });
     expect(cutter).not.toHaveBeenCalled();
   });

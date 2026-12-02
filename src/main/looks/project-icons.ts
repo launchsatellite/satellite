@@ -1,7 +1,7 @@
 import { constants } from "node:fs";
 import { mkdir, open, opendir, unlink, type FileHandle } from "node:fs/promises";
 import { join } from "node:path";
-import { filesLimits, looksLimits } from "../../shared/bridge-contract.ts";
+import { looksLimits } from "../../shared/bridge-contract.ts";
 import { readImageHeader } from "../files/image-size.ts";
 import { isMissing, noFollow, nonBlocking, noTerminal } from "../platform/file-system.ts";
 import { writeFileAtomically } from "../state/json-file.ts";
@@ -19,7 +19,7 @@ export const iconRefusals = {
   unreadable: "Satellite couldn't read that file. Choose another image.",
   notImage: "That file isn't a PNG or JPEG Satellite can read. Choose another image.",
   tooLarge: "That image is over 20 MB. Choose a smaller one.",
-  tooManyPixels: "That image is over 50 megapixels. Choose a smaller one.",
+  tooManyPixels: "That image is over 25 megapixels. Choose a smaller one.",
 };
 
 const readFlags = constants.O_RDONLY | nonBlocking | noTerminal;
@@ -87,7 +87,7 @@ export async function cutIcon(path: string, cut: IconCut): Promise<CutIcon> {
   if (header === undefined || (header.type !== "image/png" && header.type !== "image/jpeg")) {
     return { kind: "refused", sentence: iconRefusals.notImage };
   }
-  if (header.width * header.height > filesLimits.imagePixels) {
+  if (header.width * header.height > looksLimits.chosenPixels) {
     return { kind: "refused", sentence: iconRefusals.tooManyPixels };
   }
   const png = cut(bytes);

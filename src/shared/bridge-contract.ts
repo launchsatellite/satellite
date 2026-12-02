@@ -109,6 +109,7 @@ export const filesLimits = {
 
 export const looksLimits = {
   chosenBytes: 20 * 1024 * 1024,
+  chosenPixels: 25_000_000,
   iconSide: 128,
   iconBytes: 262_144,
   iconBase64Chars: 349_528,
