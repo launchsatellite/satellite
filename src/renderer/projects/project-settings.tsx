@@ -169,9 +169,7 @@ function ImagePane({
     <div
       className={`flex min-w-0 flex-1 flex-wrap items-center gap-3 rounded-[10px] border-[1.5px] p-[14px] ${chosen ? "border-line" : "border-dashed border-ctl"}`}
     >
-      {chosen ? (
-        <TileFace face={face} size={56} />
-      ) : (
+      {!chosen && (
         <span className="text-dim">
           <Icon name="image" size={20} />
         </span>
