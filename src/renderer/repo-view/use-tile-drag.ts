@@ -58,7 +58,9 @@ export function useTileDrag(
         const box = stage.getBoundingClientRect();
         return { x: moved.clientX - box.left - offset, y: moved.clientY - box.top - offset };
       };
+      const owner = event.pointerId;
       const move = (moved: globalThis.PointerEvent) => {
+        if (moved.pointerId !== owner) return;
         if (cancelled) return;
         if (!moving && Math.hypot(moved.clientX - from.x, moved.clientY - from.y) < threshold) {
           return;
@@ -71,6 +73,7 @@ export function useTileDrag(
         );
       };
       const up = (lifted: globalThis.PointerEvent) => {
+        if (lifted.pointerId !== owner) return;
         end();
         if (!moving) return;
         swallowClick();
@@ -89,10 +92,13 @@ export function useTileDrag(
         cancelled = true;
         setDrag(null);
       };
+      const cancel = (stopped: globalThis.PointerEvent) => {
+        if (stopped.pointerId === owner) end();
+      };
       const end = () => {
         window.removeEventListener("pointermove", move, true);
         window.removeEventListener("pointerup", up, true);
-        window.removeEventListener("pointercancel", end, true);
+        window.removeEventListener("pointercancel", cancel, true);
         window.removeEventListener("keydown", escape, true);
         window.removeEventListener("blur", end);
         document.removeEventListener("selectstart", noSelection, true);
@@ -101,7 +107,7 @@ export function useTileDrag(
       };
       window.addEventListener("pointermove", move, true);
       window.addEventListener("pointerup", up, true);
-      window.addEventListener("pointercancel", end, true);
+      window.addEventListener("pointercancel", cancel, true);
       window.addEventListener("keydown", escape, true);
       window.addEventListener("blur", end);
       document.addEventListener("selectstart", noSelection, true);

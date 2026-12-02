@@ -323,6 +323,8 @@ export function dropAt(
 ): Drop | undefined {
   const rects = tileRects(board, area);
   if (stripFrom !== undefined && point.x >= stripFrom) {
+    const onStrip = point.x <= stripFrom + stripWidth && point.y >= 0 && point.y <= area.height;
+    if (!onStrip) return undefined;
     return rects.some((rect) => rect.key === dragged) ? { kind: "strip" } : undefined;
   }
   const rect = rects.find(
