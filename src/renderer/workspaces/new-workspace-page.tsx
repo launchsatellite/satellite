@@ -48,7 +48,7 @@ interface NewWorkspacePageProps {
   projects: readonly ProjectView[];
   first: string;
   onBack: () => void;
-  onOpenRepo: (projectId: string) => void;
+  onShowAgents: (projectId: string) => void;
   start: ReactNode;
   onBusy: (busy: boolean) => void;
   agent: AgentKey;
@@ -178,7 +178,7 @@ export function NewWorkspacePage({
   projects: known,
   first,
   onBack,
-  onOpenRepo,
+  onShowAgents,
   start: rowStart,
   onBusy,
   agent: lastAgent,
@@ -570,7 +570,7 @@ export function NewWorkspacePage({
             phase.kind === "running"
               ? undefined
               : () => {
-                  onOpenRepo(project.id);
+                  onShowAgents(project.id);
                 },
         }
       }

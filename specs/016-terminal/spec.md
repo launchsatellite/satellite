@@ -13,7 +13,7 @@ Some things are quicker to type than to ask for, such as a look at a log, a one-
 - On macOS and Linux it is the first of `$SHELL`, the account's shell and `/bin/sh` that is an absolute path to a runnable file and not `false` or `nologin`, as a login shell on macOS. On Windows it is PowerShell 7 in its usual folder under Program Files, else the Windows PowerShell that ships with the system. Neither `PATH` nor the project is searched.
 - It keeps running while something else is shown, and moves among the session tabs like any of them. Its tab shows a terminal icon and is always called Terminal, whatever title the shell sets. It is not restored after a restart, and it is one of the 16 terminals that run at once.
 - Opening one never counts as starting or resuming an agent. While a workspace has a terminal and no session, the last used agent's tab stays beside it with the offer to resume or start one. Once a terminal has been opened there, nothing resumes by itself in that workspace until the window loads again, so neither that tab nor closing the terminal starts Claude Code unasked.
-- It is not an agent. Agents, Inbox, notifications, the status pixels, the project view, the guide and the main bar's next step leave it out. Nothing in Satellite types into it on its own.
+- It is not an agent. Agents, Inbox, notifications, the status pixels, the Board, the guide and the main bar's next step leave it out. Nothing in Satellite types into it on its own.
 - Running processes lists what it runs under the name Terminal, commands started straight from its prompt included, once they are 10 seconds old.
 - Closing it and quitting ask by the rule sessions use, when Running processes lists something it runs, while it is still starting, or when that can't be known. The questions don't say Claude Code started what it didn't. Archiving its workspace or removing its project stops it, and both count it before they ask.
 - When the shell ends, the tab says so and offers a new one. An exit code is never a crash, since a shell ends with its last command's code. A signal Satellite didn't send, a start the system reports as failed and a crash of the terminal process read as stopped unexpectedly.
@@ -48,7 +48,7 @@ Some things are quicker to type than to ask for, such as a look at a log, a one-
 - [x] A shell that ends with an error code reads as ended, its tab offers a new one, and its output never sets a status. Proof, unit tests of the terminal sessions and journey `terminal`.
 - [x] A start that asks for a shell with a resume, a first message, a program, a folder or an argument is refused and runs nothing. Proof, unit tests of the bridge.
 - [x] The shell is picked from the fixed places above on each system. Proof, unit tests.
-- [x] A terminal is in none of Agents, Inbox, the project view and the status pixels. Proof, a check in the real app.
+- [x] A terminal is in none of Agents, Inbox, the Board and the status pixels. Proof, a check in the real app.
 - [x] A pasted line break at the end never runs a command, and anything left but one line of printable ASCII asks first and shows all of it, whether bracketed paste is on or off. Proof, unit tests and a check in the real app.
 - [x] The menu, the tab, the paste question and an ended terminal look right in light and dark. Proof, screenshots.
 - [x] It works on macOS, Windows and Linux. Proof, journey `terminal` in the platforms workflow on `main`.

@@ -21,7 +21,7 @@ type IconMode = "glyph" | "image";
 interface ProjectSettingsProps {
   project: ProjectView;
   sessions: number;
-  onOpenRepo: () => void;
+  onShowAgents: () => void;
   onRemove: () => void;
   onBack: () => void;
   frame: Frame;
@@ -285,7 +285,7 @@ function Path({ text }: { text: string }) {
 export function ProjectSettings({
   project,
   sessions,
-  onOpenRepo,
+  onShowAgents,
   onRemove,
   onBack,
   frame,
@@ -295,7 +295,7 @@ export function ProjectSettings({
   const branch = project.workspaces.find(({ key }) => key === "main")?.branch ?? null;
   return (
     <Page
-      parent={{ name: project.name, onOpen: onOpenRepo }}
+      parent={{ name: project.name, onOpen: onShowAgents }}
       here="Project settings"
       title={visibleText(project.name)}
       lead="How this project looks in Satellite and where it lives."

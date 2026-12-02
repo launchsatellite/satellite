@@ -7,12 +7,14 @@ import { TopRow, type Frame } from "./top-row.tsx";
 
 interface ParentRepo {
   name: string;
+  tooltip?: string;
+  testId?: string;
   onOpen?: () => void;
 }
 
 interface PageProps {
   parent?: ParentRepo;
-  here: string;
+  here: ReactNode;
   title: string;
   lead?: string;
   testId: string;
@@ -24,6 +26,7 @@ interface PageProps {
   focusFirst: string;
   below?: ReactNode;
   end?: ReactNode;
+  bar?: ReactNode;
   children: ReactNode;
 }
 
@@ -84,7 +87,7 @@ function ParentName({ name }: { name: string }) {
   );
 }
 
-function Breadcrumb({ parent, here }: { parent?: ParentRepo; here: string }) {
+function Breadcrumb({ parent, here }: { parent?: ParentRepo; here: ReactNode }) {
   return (
     <nav aria-label="Breadcrumb" data-testid="breadcrumb" className="min-w-0">
       <ol className="flex min-w-0 items-center text-[14px] whitespace-nowrap">
@@ -96,9 +99,9 @@ function Breadcrumb({ parent, here }: { parent?: ParentRepo; here: string }) {
               <Button
                 variant="ghost"
                 size="small"
-                tooltip={`Show every session in ${visibleText(parent.name)}`}
+                tooltip={parent.tooltip ?? `Show the agents of ${visibleText(parent.name)}`}
                 onClick={parent.onOpen}
-                testId="breadcrumb-repo"
+                testId={parent.testId ?? "breadcrumb-repo"}
                 className="-ml-1 min-w-0 px-1 text-[14px] font-normal text-dim hover:text-fg"
               >
                 <ParentName name={parent.name} />
@@ -112,7 +115,7 @@ function Breadcrumb({ parent, here }: { parent?: ParentRepo; here: string }) {
             </span>
           </li>
         )}
-        <li aria-current="page" className="flex-none font-semibold">
+        <li aria-current="page" className="flex min-w-0 items-center gap-[6px] font-semibold">
           {here}
         </li>
       </ol>
@@ -134,6 +137,7 @@ export function Page({
   focusFirst,
   below,
   end,
+  bar,
   children,
 }: PageProps) {
   const body = useRef<HTMLElement>(null);
@@ -175,6 +179,7 @@ export function Page({
           </>
         )}
       </TopRow>
+      {bar}
       <div className="min-h-0 flex-1 overflow-y-auto">
         {below === undefined ? (
           <div className="mx-auto flex w-full max-w-[760px] flex-col gap-4 px-8 pt-8 pb-12">

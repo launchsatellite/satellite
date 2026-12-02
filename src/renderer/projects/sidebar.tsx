@@ -31,9 +31,9 @@ import { workspaceGroups } from "./workspace-groups.ts";
 interface SidebarProps {
   projects: readonly ProjectView[] | undefined;
   selected: WorkspaceRef | null;
-  repoShown: string | undefined;
+  projectShown: string | undefined;
   onSelect: (ref: WorkspaceRef) => void;
-  onOpenRepo: (projectId: string) => void;
+  onShowAgents: ((projectId: string) => void) | undefined;
   onNewWorkspace: (projectId: string) => void;
   onAboutRepo: (project: ProjectView) => void;
   onArchive: (project: ProjectView, workspace: WorkspaceView) => void;
@@ -393,7 +393,7 @@ function ProjectRows({
   folded: boolean;
   onFold: (folded: boolean) => void;
   shown: boolean;
-  onOpen: () => void;
+  onOpen: (() => void) | undefined;
   selected: WorkspaceRef | null;
   onSelect: (ref: WorkspaceRef) => void;
   onNewWorkspace: (projectId: string) => void;
@@ -439,6 +439,7 @@ function ProjectRows({
           type="button"
           data-testid={`open-${testId}`}
           aria-current={shown ? "true" : undefined}
+          disabled={onOpen === undefined}
           onClick={onOpen}
           className={`flex h-7 min-w-0 flex-1 items-center gap-[6px] pl-1 text-left ${rowLook(shown)} ${rowRing}`}
         >
@@ -550,9 +551,9 @@ function dropBefore(
 export function Sidebar({
   projects,
   selected,
-  repoShown,
+  projectShown,
   onSelect,
-  onOpenRepo,
+  onShowAgents,
   onNewWorkspace,
   onAboutRepo,
   onArchive,
@@ -680,10 +681,14 @@ export function Sidebar({
                   onFold={(shut) => {
                     fold(row.project.id, shut);
                   }}
-                  shown={row.project.id === repoShown}
-                  onOpen={() => {
-                    onOpenRepo(row.project.id);
-                  }}
+                  shown={row.project.id === projectShown}
+                  onOpen={
+                    onShowAgents === undefined
+                      ? undefined
+                      : () => {
+                          onShowAgents(row.project.id);
+                        }
+                  }
                   selected={selected}
                   onSelect={onSelect}
                   onNewWorkspace={onNewWorkspace}

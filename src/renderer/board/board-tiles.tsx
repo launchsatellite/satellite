@@ -3,7 +3,6 @@ import type { ProjectView, WorkspaceRef } from "../../shared/bridge-contract.ts"
 import { visibleText } from "../../shared/visible-text.ts";
 import type { CommandId } from "../commands/command-registry.ts";
 import { CommandButton, commandShortcut, useCommands } from "../commands/commands-context.tsx";
-import { AboutButton } from "../projects/about-button.tsx";
 import { workspaceLabel } from "../projects/use-projects.ts";
 import { workspaceGroups } from "../projects/workspace-groups.ts";
 import { statusWords } from "../sessions/agent-list.ts";
@@ -29,14 +28,15 @@ export interface RepoTile {
   testKey: string;
 }
 
-export interface RepoTiles {
-  name: string;
+export interface BoardTiles {
   tiles: readonly RepoTile[];
   filled: boolean;
+  named: boolean;
+  empty: string;
   onFocus: (tile: RepoTile) => void;
   onChoose: (tile: RepoTile) => void;
-  onTakeOff?: (tile: RepoTile) => void;
-  board?: BoardControl;
+  onTakeOff: (tile: RepoTile) => void;
+  board: BoardControl;
 }
 
 const tileCommands: readonly CommandId[] = [
@@ -62,8 +62,7 @@ export function sameRef(a: WorkspaceRef | null, b: WorkspaceRef): boolean {
   return a?.projectId === b.projectId && a.workspace === b.workspace;
 }
 
-export function repoTiles(project: ProjectView | undefined, sessions: Sessions): RepoTile[] {
-  if (project === undefined) return [];
+export function repoTiles(project: ProjectView, sessions: Sessions): RepoTile[] {
   const listed = workspaceGroups(project.workspaces).flatMap(({ workspace, nested }) => [
     workspace,
     ...nested,
@@ -265,85 +264,6 @@ export function StripCell({
   );
 }
 
-export function TileStrip({
-  tiles,
-  order,
-  onFocus,
-}: {
-  tiles: readonly RepoTile[];
-  order: readonly RepoTile[];
-  onFocus: (tile: RepoTile) => void;
-}) {
-  return (
-    <div
-      data-testid="tile-strip"
-      aria-label="Other sessions"
-      role="group"
-      style={{ gridColumn: 2, gridRow: 1 }}
-      className="flex min-h-0 flex-col gap-[6px] overflow-y-auto"
-    >
-      {order.map((tile) => (
-        <StripCell key={tile.tab.key} tile={tile} index={tiles.indexOf(tile)} onFocus={onFocus} />
-      ))}
-    </div>
-  );
-}
-
-export function RepoHeader({
-  name,
-  count,
-  railHidden,
-  frame,
-  edges,
-  lead,
-}: {
-  name: string;
-  count: number;
-  railHidden: boolean;
-  frame: Frame;
-  edges: { left: number; right: number };
-  lead: ReactNode;
-}) {
-  return (
-    <TopRow
-      as="header"
-      frame={frame}
-      left={edges.left}
-      right={edges.right}
-      pad={[16, 10]}
-      testId="workspace-header"
-      focusable
-      className="h-12 min-w-0 gap-[10px] border-b border-line whitespace-nowrap focus:outline-none"
-    >
-      {lead}
-      <h1
-        data-testid="workspace-title"
-        dir="ltr"
-        className="min-w-0 shrink truncate text-[14px] font-semibold [unicode-bidi:isolate]"
-      >
-        <VisibleName text={name} />
-        <span className="font-normal text-dim">
-          {" · "}
-          {count === 1 ? "1 session" : `${String(count)} sessions`}
-        </span>
-      </h1>
-      <span className="flex-1" />
-      <AboutButton />
-      {railHidden && (
-        <CommandButton
-          command="rail.toggle"
-          variant="ghost"
-          size="small"
-          icon="rail"
-          label="Show the rail"
-          tooltip="Show the rail"
-          testId="rail-show"
-        />
-      )}
-    </TopRow>
-  );
-}
-
 export type AgentsView = "list" | "board";
 
 export function AgentsViewChoice({
@@ -369,6 +289,8 @@ export function AgentsViewChoice({
 export function BoardHeader({
   count,
   repos,
+  only,
+  onAll,
   railHidden,
   frame,
   edges,
@@ -378,6 +300,8 @@ export function BoardHeader({
 }: {
   count: number;
   repos: number;
+  only: { id: string; name: string } | undefined;
+  onAll: () => void;
   railHidden: boolean;
   frame: Frame;
   edges: { left: number; right: number };
@@ -409,13 +333,37 @@ export function BoardHeader({
       />
       <h1
         data-testid="workspace-title"
-        className="min-w-0 shrink truncate text-[14px] font-semibold"
+        className="flex min-w-0 shrink items-center gap-[6px] text-[14px] font-semibold"
       >
-        Agents
-        <span className="font-normal text-dim">
+        {only === undefined ? (
+          <span className="flex-none">Agents</span>
+        ) : (
+          <Button
+            variant="ghost"
+            size="small"
+            tooltip="Show the agents of every project"
+            onClick={onAll}
+            testId="breadcrumb-agents"
+            className="-ml-1 flex-none px-1 text-[14px] font-normal text-dim hover:text-fg"
+          >
+            Agents
+          </Button>
+        )}
+        {only !== undefined && (
+          <>
+            <span aria-hidden="true" className="flex-none font-normal text-dim">
+              /
+            </span>
+            <ProjectTile projectId={only.id} size={14} />
+            <span dir="ltr" className="min-w-0 truncate [unicode-bidi:isolate]">
+              <VisibleName text={only.name} />
+            </span>
+          </>
+        )}
+        <span className="min-w-0 truncate font-normal text-dim">
           {" · "}
-          {count === 1 ? "1 session" : `${String(count)} sessions`} in{" "}
-          {repos === 1 ? "1 project" : `${String(repos)} projects`}
+          {count === 1 ? "1 session" : `${String(count)} sessions`}
+          {only === undefined && ` in ${repos === 1 ? "1 project" : `${String(repos)} projects`}`}
         </span>
       </h1>
       <span className="flex-1" />
@@ -445,13 +393,11 @@ export function BoardHeader({
   );
 }
 
-export function NoTiles({ name, board = false }: { name: string; board?: boolean }) {
+export function NoTiles({ text }: { text: string }) {
   return (
     <div className="flex flex-1 items-center justify-center p-8 text-center">
-      <p data-testid="repo-view-empty" className="max-w-[360px] text-[13px] text-fg2">
-        {board
-          ? "No agent session is open in any project."
-          : `No workspace in ${visibleText(name)} has an agent session yet. Pick one on the left to start one.`}
+      <p data-testid="board-empty" className="max-w-[360px] text-[13px] text-fg2">
+        {text}
       </p>
     </div>
   );

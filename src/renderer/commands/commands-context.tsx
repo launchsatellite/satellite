@@ -34,6 +34,14 @@ export function CommandsProvider({
 }) {
   useEffect(() => {
     const press = (event: KeyboardEvent) => {
+      const target = event.target;
+      if (
+        event.key === "Enter" &&
+        target instanceof Element &&
+        target.closest("[data-takes-enter]") !== null
+      ) {
+        return;
+      }
       const command = registry.forKey(event, platform);
       if (!command?.available) return;
       event.preventDefault();
