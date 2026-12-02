@@ -238,7 +238,7 @@ describe("createProjects", () => {
     await writeFile(join(home, "projects.json"), saved);
     const { handlers } = projectsIn(home);
     await expect(handlers["projects.drop"]({ path: other }, owner)).rejects.toThrow(
-      "Your repos were saved by a newer Satellite, so this one won't change them. Open that newer version to add or remove a repo.",
+      "Your projects were saved by a newer Satellite, so this one won't change them. Open that newer version to add or remove a project.",
     );
     expect(await readFile(join(home, "projects.json"), "utf8")).toBe(saved);
   });
@@ -278,7 +278,7 @@ describe("createProjects", () => {
     try {
       for (const project of projects) {
         await expect(handlers["projects.remove"]({ projectId: project.id }, owner)).rejects.toThrow(
-          /^Satellite couldn't save the repo list, so [ab] stays\. Anything running there has stopped\.$/,
+          /^Satellite couldn't save the project list, so [ab] stays\. Anything running there has stopped\.$/,
         );
       }
     } finally {
@@ -534,7 +534,7 @@ describe("createProjects", () => {
     const [project] = (await projects.handlers["projects.list"]({}, owner)).projects;
     await expect(
       projects.handlers["projects.remove"]({ projectId: project?.id ?? "" }, owner),
-    ).rejects.toThrow("repo still has 1 workspace. Archive it first, then remove the repo.");
+    ).rejects.toThrow("repo still has 1 workspace. Archive it first, then remove the project.");
     expect(await storedWorkspaceIds(home)).toHaveLength(1);
   });
 
@@ -604,7 +604,7 @@ describe("createProjects", () => {
     expect((await store.list()).map((project) => project.id)).toEqual([id]);
     await expect(
       sessionFolder(home, store, { projectId: id, workspace: "main" }),
-    ).rejects.toMatchObject({ code: "refused", message: "Satellite is removing that repo." });
+    ).rejects.toMatchObject({ code: "refused", message: "Satellite is removing that project." });
     await expect(handlers["projects.remove"]({ projectId: id }, owner)).rejects.toThrow(
       "Satellite is already removing",
     );

@@ -167,11 +167,11 @@ async function run(session: AppSession): Promise<void> {
   });
   await refocus(session);
   await workspaceReads(session, "beta", "feature");
-  await runCommand(session, "move this repo down", "command-project-down");
+  await runCommand(session, "move this project down", "command-project-down");
   await waitUntil(
     async () => (await topOf(session, "beta")) < (await topOf(session, "alpha")),
     promptTimeoutMs,
-    "beta never rose above alpha after Move this repo down",
+    "beta never rose above alpha after Move this project down",
   );
 
   await session.relaunch();
@@ -186,7 +186,7 @@ async function run(session: AppSession): Promise<void> {
   await chooseLook(session);
 
   await runCommand(session, "remove", "command-project-remove");
-  await visible(session, "remove-project-dialog", "after Remove this repo");
+  await visible(session, "remove-project-dialog", "after Remove this project");
   await session.page.getByTestId("remove-project-confirm").click();
   await toastReads(
     session,

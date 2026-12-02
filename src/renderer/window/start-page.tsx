@@ -13,14 +13,14 @@ const actions: readonly { command: CommandId; icon: IconName; text: string; test
     text: "Go to a workspace",
     testId: "start-switcher",
   },
-  { command: "project.add", icon: "folder", text: "Add a repo", testId: "start-add-repo" },
+  { command: "project.add", icon: "folder", text: "Add a project", testId: "start-add-repo" },
 ];
 
 function FirstRepo() {
   return (
     <Centred
       title="Welcome to Satellite"
-      lead="Add a repo, then start an agent in it."
+      lead="Add a project, then start an agent in it."
       below={
         <div className="mx-auto flex w-full max-w-[500px] flex-col gap-3">
           <ToolChecks quiet />
@@ -29,7 +29,7 @@ function FirstRepo() {
     >
       <div className="flex flex-col items-center gap-3">
         <CommandButton command="project.add" icon="folder" testId="add-first-project">
-          Add a repo
+          Add a project
         </CommandButton>
         <p className="text-[12px] text-dim">Or drop its folder here</p>
       </div>

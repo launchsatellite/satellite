@@ -22,11 +22,11 @@ export function noticeText(
   if (subjects.length > 1 || waiting > 1) {
     return {
       title: `${String(Math.max(waiting, subjects.length))} workspaces need you`,
-      body: "Open Satellite to answer them under Needs you.",
+      body: "Open Satellite to answer them in Inbox.",
     };
   }
   const { workspace, parent } = subjects[0];
-  const name = noticeName(subjects[0].project, workspace === null ? "A repo" : "a repo");
+  const name = noticeName(subjects[0].project, workspace === null ? "A project" : "a project");
   const project =
     parent === null ? name : `${name} in ${noticeName(parent, "a folder", noticeParentLimit)}`;
   if (workspace === null) {

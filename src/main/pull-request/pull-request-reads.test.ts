@@ -137,7 +137,7 @@ function storeOf(
     await lookups();
     const found = projects.find((project) => project.id === id);
     if (found === undefined) {
-      throw new BridgeFailure("not-found", "That repo is not in Satellite.");
+      throw new BridgeFailure("not-found", "That project is not in Satellite.");
     }
     return { ...found, workspaces: [] };
   };
@@ -850,7 +850,7 @@ describe("pull request reads", { timeout: 30_000 }, () => {
     await ghStarted();
     const before = lookedUp();
     const detailed = expect(read(first, true)).rejects.toMatchObject({
-      message: "Satellite is removing that repo.",
+      message: "Satellite is removing that project.",
     });
     await vi.waitFor(() => {
       expect(lookedUp()).toBe(before + 2);

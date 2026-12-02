@@ -185,7 +185,7 @@ function ImagePane({
         <span className="text-[12px] text-dim">
           {chosen
             ? "Kept at 128 by 128 in the Satellite home."
-            : "PNG or JPEG, square works best. Satellite keeps a 128px copy and never writes to the repo."}
+            : "PNG or JPEG, square works best. Satellite keeps a 128px copy and never writes to the project."}
         </span>
       </div>
       <div className="flex gap-[6px]">
@@ -222,7 +222,7 @@ function IconChoice({ project }: { project: ProjectView }) {
       <div className="flex flex-col gap-4 rounded-[10px] border border-line bg-raised p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-[13px] text-fg2">
-            Shown in the sidebar, Needs you, Agents and the main bar.
+            Shown in the sidebar, Inbox, Agents and the main bar.
           </p>
           <Segmented label="Icon" value={mode} options={modes} onChange={setMode} />
         </div>

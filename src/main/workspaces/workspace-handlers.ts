@@ -68,7 +68,7 @@ const copySentences = {
   replaced: "You asked for another branch name, so Satellite didn't copy this one.",
 };
 const notSavable =
-  "Satellite can't save its repo list right now, so it won't make a workspace. Restart Satellite, then try again.";
+  "Satellite can't save its project list right now, so it won't make a workspace. Restart Satellite, then try again.";
 
 function unavailable(name: string): BridgeFailure {
   return new BridgeFailure(

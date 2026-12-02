@@ -5,8 +5,8 @@ import { drivenByVerify } from "../window/verification.ts";
 
 const folderOptions: OpenDialogOptions = {
   properties: ["openDirectory"],
-  title: "Add a repo",
-  buttonLabel: "Add repo",
+  title: "Add a project",
+  buttonLabel: "Add project",
 };
 const imageOptions: OpenDialogOptions = {
   properties: ["openFile"],

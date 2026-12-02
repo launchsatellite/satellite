@@ -8,9 +8,9 @@ interface FolderDropOptions<Zone extends string> {
   notify: Notify;
 }
 
-export const folderDropLabel = "Drop a folder to add it as a repo";
+export const folderDropLabel = "Drop a folder to add it as a project";
 const oneAtATime = "Drop one folder at a time.";
-const unreadable = "Satellite couldn't read where that came from. Use Add a repo instead.";
+const unreadable = "Satellite couldn't read where that came from. Use Add a project instead.";
 
 export function useFolderDrop<Zone extends string>({
   zoneOf,
