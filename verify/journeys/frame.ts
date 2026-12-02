@@ -153,7 +153,8 @@ async function checkRail(session: AppSession): Promise<void> {
   await page.getByTestId("workspace-repo-main").click();
   await page.getByTestId("panel-files").click();
   await page.getByTestId("open-project-repo").click();
-  await visible(session, "rail-open", "in the repo view");
+  await page.getByTestId("agents-view-board").click();
+  await visible(session, "rail-open", "on the Board of the project's agents");
   await showFromMenu(session, "show the files", "files-show");
   await panelFocused(session, "files", "from a folded rail");
 }

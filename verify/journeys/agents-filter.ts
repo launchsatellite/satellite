@@ -17,6 +17,7 @@ import {
 const workspaces = ["alpha", "beta", "gamma", "delta"];
 const settleMs = 1_000;
 const modifier = process.platform === "darwin" ? "Meta" : "Control+Shift";
+const adding = process.platform === "darwin" ? "Meta" : "Control";
 
 async function shownTiles(session: AppSession): Promise<string[]> {
   return session.page.evaluate(() =>
@@ -114,52 +115,205 @@ async function typesOnlyInto(session: AppSession, tile: string, text: string): P
 
 async function dropsOnOneTile(session: AppSession): Promise<void> {
   const shown = await shownTiles(session);
-  const tile = shown.includes("tile-beta-1") ? "tile-beta-1" : "tile-alpha-1";
+  const tile = shown.includes("tile-repo-beta-1") ? "tile-repo-beta-1" : "tile-repo-alpha-1";
   const from = (await session.standInEvents()).length;
   await session.drag("drop", tile);
   await receivedOnce(session, from, "README.md");
   await showsOnlyIn(session, tile, "README.md");
 }
 
+async function listedRows(session: AppSession): Promise<string[]> {
+  return session.page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>("[data-testid='agents-page'] ul button")]
+      .filter((element) => element.checkVisibility())
+      .map((element) => element.getAttribute("data-testid") ?? ""),
+  );
+}
+
+async function rowsAre(session: AppSession, wanted: readonly string[], when: string) {
+  let rows: string[] = [];
+  await waitUntil(
+    async () => {
+      rows = await listedRows(session);
+      return rows.toSorted().join(" ") === wanted.toSorted().join(" ");
+    },
+    promptTimeoutMs,
+    () => `Agents listed ${rows.join(", ")} instead of ${wanted.join(", ")} ${when}`,
+  );
+}
+
+async function tilesAre(session: AppSession, wanted: readonly string[], when: string) {
+  let shown: string[] = [];
+  await waitUntil(
+    async () => {
+      shown = await shownTiles(session);
+      return shown.toSorted().join(" ") === wanted.toSorted().join(" ");
+    },
+    promptTimeoutMs,
+    () => `the board showed ${shown.join(", ")} instead of ${wanted.join(", ")} ${when}`,
+  );
+}
+
+async function pressed(session: AppSession, chips: readonly string[], when: string) {
+  let on: string[] = [];
+  await waitUntil(
+    async () => {
+      on = await session.page.evaluate(() =>
+        [...document.querySelectorAll("[data-testid='agents-filter'] [aria-pressed='true']")].map(
+          (chip) => chip.getAttribute("data-testid") ?? "",
+        ),
+      );
+      return on.toSorted().join(" ") === chips.toSorted().join(" ");
+    },
+    promptTimeoutMs,
+    () => `the chips on were ${on.join(", ")} instead of ${chips.join(", ")} ${when}`,
+  );
+}
+
+async function chipReads(session: AppSession, chip: string, words: string) {
+  const label = await session.page.getByTestId(chip).getAttribute("aria-label");
+  assert.ok(label?.startsWith(words) === true, `${chip} read ${String(label)}, not ${words}`);
+}
+
+async function titleHolds(session: AppSession, testId: string, text: string, when: string) {
+  let read = "";
+  await waitUntil(
+    async () => {
+      read = await session.page.getByTestId(testId).innerText();
+      return read.includes(text);
+    },
+    promptTimeoutMs,
+    () => `${testId} read ${JSON.stringify(read)}, not ${text}, ${when}`,
+  );
+}
+
+async function filterTheList(session: AppSession, every: readonly string[]): Promise<void> {
+  const { page } = session;
+  const ofRepo = every.filter((row) => row.startsWith("agent-repo-"));
+  await page.keyboard.press(`${modifier}+G`);
+  await rowsAre(session, every, "on Agents with All");
+  await chipReads(session, "filter-all", "All, 5 sessions");
+  await chipReads(session, "filter-repo", "repo, 4 sessions");
+  await chipReads(session, "filter-other", "other, 1 session");
+  for (const project of ["repo", "other"]) {
+    assert.equal(
+      await page.locator(`[data-testid='agents-page'] section[aria-label='${project}']`).count(),
+      1,
+      `the list had no group for ${project} while two projects showed`,
+    );
+  }
+  await session.screenshot("agents-filter-list-all");
+
+  await page.getByTestId("filter-repo").click();
+  await rowsAre(session, ofRepo, "with repo alone");
+  await pressed(session, ["filter-repo"], "after a click on repo");
+  await titleHolds(session, "breadcrumb", "repo", "with repo alone");
+  await session.screenshot("agents-filter-list-repo");
+
+  await page.getByTestId("filter-other").click({ modifiers: [adding] });
+  await rowsAre(session, every, `after ${adding} click on other`);
+  await pressed(session, ["filter-repo", "filter-other"], `after ${adding} click on other`);
+  await page.getByTestId("filter-other").click({ modifiers: [adding] });
+  await rowsAre(session, ofRepo, `after a second ${adding} click on other`);
+
+  await page.getByTestId("filter-all").click();
+  await rowsAre(session, every, "after All");
+  await pressed(session, ["filter-all"], "after All");
+  await page.getByTestId("filter-other").click();
+  await rowsAre(session, ["agent-other-main-1"], "with other alone");
+  await page.getByTestId("filter-other").click();
+  await pressed(session, ["filter-all"], "after a second click on the only chip on");
+}
+
+async function filterTheBoard(session: AppSession, pids: readonly number[]): Promise<void> {
+  const { page } = session;
+  const every = ["other-main-1", ...workspaces.map((name) => `repo-${name}-1`)];
+  await page.getByTestId("agents-view-board").click();
+  await tilesAre(
+    session,
+    every.map((key) => `tile-${key}`),
+    "on the Board with All",
+  );
+  await session.screenshot("agents-filter-board-all");
+  await page.getByTestId("take-off-repo-delta-1").click();
+  await tilesAre(
+    session,
+    every.map((key) => (key === "repo-delta-1" ? "strip-repo-delta-1" : `tile-${key}`)),
+    "once delta left All's board",
+  );
+
+  await page.getByTestId("filter-other").click();
+  await tilesAre(session, ["tile-other-main-1"], "with other alone");
+  await titleHolds(session, "workspace-title", "other", "on the Board with other alone");
+  await page.getByTestId("tile-other-main-1").click();
+  await tileFocused(session, "other-main-1", "after a click on its tile with other alone");
+  await typesOnlyInto(session, "tile-other-main-1", "alone");
+
+  await page.getByTestId("filter-all").click();
+  await tilesAre(
+    session,
+    every.map((key) => (key === "repo-delta-1" ? "strip-repo-delta-1" : `tile-${key}`)),
+    "back on All, which kept delta in its strip",
+  );
+  await page.getByTestId("tile-repo-beta-1").click();
+  await tileFocused(session, "repo-beta-1", "after a click on its tile back on All");
+  await typesOnlyInto(session, "tile-repo-beta-1", "still");
+  const after = await claudePids(session);
+  assert.deepEqual(after, pids, "switching the filter started a Claude Code");
+  assert.ok(
+    after.every((pid) => !processGone(pid)),
+    "a Claude Code ended while the filter changed",
+  );
+}
+
 async function run(session: AppSession): Promise<void> {
   const { page } = session;
+  await session.answerFolderDialog(session.folder("other"));
+  await page.keyboard.press(`${modifier}+O`);
+  await page.getByTestId("workspace-other-main").click();
+  await startClaude(session, 1);
   for (const [index, name] of workspaces.entries()) {
     await page.getByTestId(`workspace-repo-${name}`).click();
-    await startClaude(session, index + 1);
+    await startClaude(session, index + 2);
   }
   const pids = await claudePids(session);
 
+  await filterTheList(session, [
+    "agent-other-main-1",
+    ...workspaces.map((name) => `agent-repo-${name}-1`),
+  ]);
+  await filterTheBoard(session, pids);
+
   await page.getByTestId("open-project-repo").click();
-  await tileFocused(session, "delta-1", "once the repo view opened on the selected workspace");
-  const opened = await shownTiles(session);
-  for (const name of workspaces) {
-    assert.ok(
-      opened.includes(`tile-${name}-1`) || opened.includes(`strip-${name}-1`),
-      `${name} was neither a tile nor a strip cell, it showed ${opened.join(", ")}`,
-    );
-  }
+  await tilesAre(
+    session,
+    workspaces.map((name) => `tile-repo-${name}-1`),
+    "once the project's name opened its agents",
+  );
+  await pressed(session, ["filter-repo"], "once the project's name opened its agents");
+  await tileFocused(session, "repo-beta-1", "once the project's agents opened on beta");
 
   await page.keyboard.press(`${modifier}+1`);
-  await tileFocused(session, "alpha-1", "after the first tile's shortcut");
+  await tileFocused(session, "repo-alpha-1", "after the first tile's shortcut");
   const before = (await session.standInEvents()).length;
   await page.keyboard.type("one");
   await page.keyboard.press("Enter");
   await receivedOnce(session, before, "one");
-  await stateIs(session, "tile-alpha-1", "working", "after a prompt in a tile");
+  await stateIs(session, "tile-repo-alpha-1", "working", "after a prompt in a tile");
   await waitUntil(
-    async () => (await echoedIn(session, "> one")).includes("tile-alpha-1"),
+    async () => (await echoedIn(session, "> one")).includes("tile-repo-alpha-1"),
     promptTimeoutMs,
     "alpha's tile never showed the prompt",
   );
   await page.keyboard.press("Escape");
   await terminalShows(session, "Interrupted.", "after Escape in a tile");
-  await stateIs(session, "tile-alpha-1", "idle", "once Escape stopped the turn in a tile");
+  await stateIs(session, "tile-repo-alpha-1", "idle", "once Escape stopped the turn in a tile");
   await delay(settleMs);
   const input = await standInInput(session, before);
   assert.equal(input.split("one").length - 1, 1, "the prompt reached more than one tile");
   assert.deepEqual(
     await echoedIn(session, "> one"),
-    ["tile-alpha-1"],
+    ["tile-repo-alpha-1"],
     "the prompt showed in another tile than alpha",
   );
   const keysFrom = (await session.standInEvents()).length;
@@ -173,73 +327,46 @@ async function run(session: AppSession): Promise<void> {
     "Alt+ArrowLeft never reached Claude Code in a tile",
   );
 
+  const opened = await shownTiles(session);
   await page.keyboard.press(`${modifier}+Enter`);
-  await waitUntil(
-    async () => (await shownTiles(session)).join(" ") === "tile-alpha-1",
-    promptTimeoutMs,
-    "the focused tile never filled the centre alone",
-  );
-  await tileFocused(session, "alpha-1", "while it filled the centre");
+  await tilesAre(session, ["tile-repo-alpha-1"], "once the focused tile filled the centre");
+  await tileFocused(session, "repo-alpha-1", "while it filled the centre");
   await page.keyboard.press(`${modifier}+Enter`);
-  await waitUntil(
-    async () => (await shownTiles(session)).length === opened.length,
-    promptTimeoutMs,
-    "the other tiles never came back after the fill",
-  );
+  await tilesAre(session, opened, "after the fill");
 
-  const beta = (await shownTiles(session)).includes("strip-beta-1")
-    ? "strip-beta-1"
-    : "tile-beta-1";
-  await page.getByTestId(beta).click();
-  await tileFocused(session, "beta-1", `after a click on ${beta}`);
+  await page.getByTestId("tile-repo-beta-1").click();
+  await tileFocused(session, "repo-beta-1", "after a click on beta's tile");
   await page.keyboard.press(`${modifier}+1`);
-  await tileFocused(session, "alpha-1", "before a file is dropped on a tile");
+  await tileFocused(session, "repo-alpha-1", "before a file is dropped on a tile");
   await dropsOnOneTile(session);
 
-  await page.keyboard.press(`${modifier}+1`);
-  await tileFocused(session, "alpha-1", "before a second session starts in alpha");
-  await page.keyboard.press(`${modifier}+T`);
-  await tileFocused(session, "alpha-2", "once alpha's second session started");
-  await terminalShows(session, "Claude Code stand-in", "in alpha's second session");
-  const second = (await session.standInEvents()).length;
-  await page.keyboard.type("two");
+  await page.getByTestId("workspace-other-main").click();
+  await page.getByTestId("session-tabs").waitFor();
+  await page.keyboard.press(`${modifier}+K`);
+  await page.getByTestId("palette-input").fill("show its agents");
+  await page.getByTestId("command-project-agents").waitFor();
   await page.keyboard.press("Enter");
-  await receivedOnce(session, second, "two");
-  await stateIs(session, "tile-alpha-2", "working", "after a prompt in alpha's second session");
-  await showsOnlyIn(session, "tile-alpha-2", "> two");
-  await page.keyboard.press(`${modifier}+1`);
-  await tileFocused(session, "alpha-1", "after going back to alpha's first session");
-  await typesOnlyInto(session, "tile-alpha-1", "back");
-  await page.keyboard.press(`${modifier}+2`);
-  await tileFocused(session, "alpha-2", "after the second tile's shortcut");
-  await typesOnlyInto(session, "tile-alpha-2", "again");
-
-  await page.keyboard.press(`${modifier}+G`);
-  await page.getByTestId("agents-view-board").click();
-  let onBoard: string[] = [];
-  await waitUntil(
-    async () => {
-      onBoard = await shownTiles(session);
-      return workspaces.every((name) => onBoard.includes(`tile-repo-${name}-1`));
-    },
-    promptTimeoutMs,
-    () => `the board never showed every session as a tile, it showed ${onBoard.join(", ")}`,
-  );
-  await page.getByTestId("tile-repo-delta-1").click();
-  await tileFocused(session, "repo-delta-1", "after a click on its tile on the board");
-  await typesOnlyInto(session, "tile-repo-delta-1", "board");
+  await tilesAre(session, ["tile-other-main-1"], "after Show its agents on other");
+  await pressed(session, ["filter-other"], "after Show its agents on other");
+  await tileFocused(session, "other-main-1", "after Show its agents on other");
+  await typesOnlyInto(session, "tile-other-main-1", "shown");
+  await session.screenshot("agents-filter-board-other");
 
   await page.getByTestId("workspace-repo-gamma").click();
   await page.getByTestId("session-tabs").waitFor();
   await terminalFocused(session);
-  await terminalShows(session, "Claude Code stand-in", "after leaving the repo view for gamma");
+  await terminalShows(session, "Claude Code stand-in", "after leaving the Board for gamma");
   const after = await claudePids(session);
-  assert.equal(after.length, pids.length + 1, "the repo view started a Claude Code by itself");
+  assert.deepEqual(after, pids, "Agents or its filter started a Claude Code by itself");
   assert.ok(
     after.every((pid) => !processGone(pid)),
-    "a Claude Code ended while the repo view laid out the tiles",
+    "a Claude Code ended while Agents laid out the tiles",
   );
   assert.deepEqual(session.consoleErrors, [], "the console logged errors");
 }
 
-export const repoViewJourney: Journey = { name: "repo-view", scenario: "repo-view", run };
+export const agentsFilterJourney: Journey = {
+  name: "agents-filter",
+  scenario: "agents-filter",
+  run,
+};
