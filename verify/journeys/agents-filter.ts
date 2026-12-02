@@ -49,6 +49,11 @@ async function tileFocused(session: AppSession, name: string, when: string): Pro
 }
 
 async function tileCurrent(session: AppSession, name: string, when: string): Promise<void> {
+  const terminal = session.page.locator(`[data-testid='tile-${name}'] [data-testid='terminal']`);
+  if ((await terminal.count()) > 0) {
+    await tileFocused(session, name, when);
+    return;
+  }
   await waitUntil(
     async () =>
       (await session.page.locator(`[data-testid='tile-${name}'][aria-current='true']`).count()) ===
