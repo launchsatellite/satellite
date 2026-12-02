@@ -236,5 +236,5 @@ Before trusting a new check, turn its guard off for one run and see the journey 
 | 002 Shell and projects, a workspace row reading Ready in volt and its folded repo lighting volt while nothing blocks the pull request | `pr-open` | |
 | 015 Layout, a command opening its panel and focusing its header from a hidden and a folded rail, Inside leading a nested worktree back, and a folder staying open across workspaces | `title-bar`, `two-projects`, `mixed-changes` | `frame`, `projects`, `files` |
 | 015 Layout, Grid falling back to Focus, pinned by `src/renderer/repo-view/tile-layout.test.ts` | `repo-view` | |
-| 014 Agents, the Board's columns, dividers, strip and compact tiles, pinned by `src/renderer/repo-view/board-layout.test.ts`, and every session a tile taking its own typing | `repo-view` | `repo-view` covers the tiles and typing |
+| 014 Agents, the Board's columns, dividers, strip, drops and compact tiles, pinned by `src/renderer/repo-view/board-layout.test.ts`, and every session a tile taking its own typing | `repo-view` | `repo-view` covers the tiles and typing |
 | 015 Layout, six sessions in the repo view typing as quickly as one | `flood` | |

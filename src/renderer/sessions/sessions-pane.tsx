@@ -42,11 +42,22 @@ import {
   boardKeys,
   dividerRects,
   drawsAgent,
+  dropAt,
+  dropped,
   heldSize,
   tileRects,
+  type Drop,
+  type Point,
   type TileRect,
 } from "../repo-view/board-layout.ts";
-import { BoardDividers, BoardStrip, CompactState, stripWidth } from "../repo-view/board-stage.tsx";
+import {
+  BoardDividers,
+  BoardDrop,
+  BoardStrip,
+  CompactState,
+  stripWidth,
+} from "../repo-view/board-stage.tsx";
+import { useTileDrag } from "../repo-view/use-tile-drag.ts";
 import { TerminalView } from "../terminal/terminal-view.tsx";
 import { Button } from "../ui/button.tsx";
 import type { Notify } from "../ui/toast.tsx";
@@ -487,6 +498,24 @@ export function SessionsPane({
   );
   const [resizing, setResizing] = useState(false);
   const tileAt = new Map(ordered.map((tile, index) => [tile.tab.key, index]));
+  const stripFrom = boardStrip && inner !== undefined ? inner.width + tileGap : undefined;
+  const readDrop = (key: string, point: Point) =>
+    board === undefined || inner === undefined || filledKey !== undefined
+      ? undefined
+      : dropAt(board.layout, inner, point, key, stripFrom);
+  const onDrop = (key: string, drop: Drop) => {
+    const tile = ordered.find((one) => one.tab.key === key);
+    if (board === undefined || tile === undefined) return;
+    if (drop.kind === "strip") {
+      repo?.onTakeOff?.(tile);
+      return;
+    }
+    board.change(dropped(board.layout, key, drop));
+    repo?.onFocus(tile);
+  };
+  const { drag, start: startDrag } = useTileDrag(stage, tileGap, readDrop, onDrop);
+  const nameOf = (key: string) =>
+    visibleText(ordered.find((one) => one.tab.key === key)?.label ?? "");
   const chooseTile = (tile: RepoTile) => () => {
     repo?.onChoose(tile);
   };
@@ -634,6 +663,11 @@ export function SessionsPane({
                       ? `${String(held.columns)}×${String(held.rows)}`
                       : undefined
                   }
+                  onDragStart={
+                    board === undefined || filledKey !== undefined
+                      ? undefined
+                      : startDrag(tile.tab.key)
+                  }
                   onTakeOff={
                     board === undefined || filledKey !== undefined
                       ? undefined
@@ -705,6 +739,16 @@ export function SessionsPane({
             onDragging={setResizing}
           />
         )}
+        {drag?.drop !== undefined && board !== undefined && inner !== undefined && (
+          <BoardDrop
+            drop={drag.drop}
+            board={board.layout}
+            dragged={drag.key}
+            area={inner}
+            offset={tileGap}
+            nameOf={nameOf}
+          />
+        )}
         {board?.laidOut === true && placed.length === 0 && tiles.length > 0 && (
           <p
             style={{ right: stripWidth + 2 * tileGap }}
@@ -719,6 +763,7 @@ export function SessionsPane({
             first={placed.length}
             onFocus={repo.onFocus}
             onPutAllOn={board.putAllOn}
+            onDragStart={startDrag}
           />
         )}
         {repo !== null && board === undefined && layout.kind === "focus" && (

@@ -3,10 +3,14 @@ import {
   boardKeys,
   dividerRects,
   drawsAgent,
+  dropArea,
+  dropAt,
+  dropped,
   evenBoard,
   heldSize,
   keptBoard,
   pairSizes,
+  placedBeside,
   resized,
   sharedEvenly,
   swappedIn,
@@ -111,5 +115,70 @@ describe("heldSize", () => {
     expect(drawsAgent(heldSize({ width: 300, height: 200 }, cell, chrome))).toBe(true);
     expect(drawsAgent(heldSize({ width: 240, height: 200 }, cell, chrome))).toBe(false);
     expect(drawsAgent(heldSize({ width: 300, height: 150 }, cell, chrome))).toBe(false);
+  });
+});
+
+describe("dragging tiles", () => {
+  const board = evenBoard(keys(4), area, cell);
+  const rects = tileRects(board, area);
+  const at = (key: string) => {
+    const rect = rects.find((one) => one.key === key);
+    if (rect === undefined) throw new Error(`no tile ${key}`);
+    return rect;
+  };
+
+  it("puts a tile beside, above or below another and halves its room", () => {
+    const right = placedBeside(board, "s9", "s1", "right");
+    expect(shape(right)).toEqual([2, 1, 2]);
+    expect(right[0]?.share).toBeCloseTo(0.5);
+    expect(boardKeys(placedBeside(board, "s4", "s1", "top"))).toEqual(["s4", "s1", "s2", "s3"]);
+    const below = placedBeside(board, "s1", "s3", "bottom");
+    expect(boardKeys(below)).toEqual(["s2", "s3", "s1", "s4"]);
+    expect(shape(below)).toEqual([1, 3]);
+  });
+
+  it("reads the drop from where the pointer is", () => {
+    const one = at("s1");
+    const middle = { x: one.x + one.width / 2, y: one.y + one.height / 2 };
+    expect(dropAt(board, area, middle, "s2", undefined)).toEqual({ kind: "swap", key: "s1" });
+    expect(dropAt(board, area, { x: one.x + 4, y: middle.y }, "s9", undefined)).toEqual({
+      kind: "beside",
+      key: "s1",
+      side: "left",
+    });
+    expect(dropAt(board, area, middle, "s1", undefined)).toBeUndefined();
+    expect(dropAt(board, area, { x: 1200, y: 10 }, "s1", 1106)).toEqual({ kind: "strip" });
+    expect(dropAt(board, area, { x: 1200, y: 10 }, "s9", 1106)).toBeUndefined();
+    expect(dropAt(board, area, { x: 1200, y: -40 }, "s1", 1106)).toBeUndefined();
+    expect(dropAt(board, area, { x: 1400, y: 10 }, "s1", 1106)).toBeUndefined();
+  });
+
+  it("only splits when every tile keeps 160 by 96", () => {
+    const small = { width: 500, height: 180 };
+    const two = evenBoard(["s1", "s2"], small, cell);
+    const first = tileRects(two, small)[0];
+    expect(first).toBeDefined();
+    if (first === undefined) return;
+    const edge = { x: first.x + 4, y: first.y + first.height / 2 };
+    expect(dropAt(two, small, edge, "s9", undefined)).toEqual({ kind: "swap", key: "s1" });
+  });
+
+  it("previews exactly the room the drop takes", () => {
+    const wide = { width: 2400, height: 500 };
+    const three = evenBoard(["s1", "s2", "s3"], wide, cell);
+    const drop = { kind: "beside", key: "s1", side: "left" } as const;
+    const landed = tileRects(dropped(three, "s3", drop), wide).find((rect) => rect.key === "s3");
+    expect(landed?.width).toBeGreaterThan(wide.width / 6);
+    expect(dropArea(three, "s3", drop, wide)).toEqual(landed);
+  });
+
+  it("drops onto the board as read", () => {
+    expect(boardKeys(dropped(board, "s2", { kind: "strip" }))).toEqual(["s1", "s3", "s4"]);
+    expect(boardKeys(dropped(board, "s2", { kind: "swap", key: "s3" }))).toEqual([
+      "s1",
+      "s3",
+      "s2",
+      "s4",
+    ]);
   });
 });

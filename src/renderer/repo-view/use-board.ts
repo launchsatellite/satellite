@@ -59,6 +59,7 @@ export function useBoard(live: readonly string[]): BoardControl {
     if (live.length > 0) firstLayout();
   }, [live, firstLayout]);
   const change = useCallback((next: Board) => {
+    latest.current = { ...latest.current, layout: next };
     setKept(next);
   }, []);
   const evenOut = useCallback(() => {

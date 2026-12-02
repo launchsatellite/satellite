@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } fr
 import { agentStateWords } from "../sessions/agent-list.ts";
 import { pixelOf } from "../sessions/session-pixel.ts";
 import { Button } from "../ui/button.tsx";
+import { DropTarget } from "../ui/file-drop.tsx";
 import { StatusPixel } from "../ui/status-pixel.tsx";
 import { VisibleName } from "../ui/visible-name.tsx";
 import {
@@ -10,9 +11,11 @@ import {
   leastTile,
   sharedEvenly,
   stripWidth,
+  dropArea,
   type Board,
   type Divider,
   type DividerRect,
+  type Drop,
 } from "./board-layout.ts";
 import { StripCell, type RepoTile } from "./repo-view.tsx";
 export { stripWidth } from "./board-layout.ts";
@@ -172,11 +175,13 @@ export function BoardStrip({
   first,
   onFocus,
   onPutAllOn,
+  onDragStart,
 }: {
   order: readonly RepoTile[];
   first: number;
   onFocus: (tile: RepoTile) => void;
   onPutAllOn: () => void;
+  onDragStart: (key: string) => (event: PointerEvent<HTMLElement>) => void;
 }) {
   return (
     <div
@@ -207,6 +212,7 @@ export function BoardStrip({
           index={first + index}
           repo={tile.repo}
           onFocus={onFocus}
+          onDragStart={onDragStart(tile.tab.key)}
         />
       ))}
     </div>
@@ -248,6 +254,44 @@ export function CompactState({
         <VisibleName text={`${repo} · ${tile.label} · ${tile.tab.name}`} />
       </span>
       <span className="text-[11.5px] text-dim">Grow the tile to see the terminal.</span>
+    </div>
+  );
+}
+
+function dropWords(drop: Drop, name: string): string {
+  if (drop.kind === "strip") return "Drop to move it to the strip";
+  if (drop.kind === "swap") return `Drop to swap with ${name}`;
+  if (drop.side === "top") return `Drop to put it above ${name}`;
+  if (drop.side === "bottom") return `Drop to put it below ${name}`;
+  return `Drop to put it beside ${name}`;
+}
+
+export function BoardDrop({
+  drop,
+  board,
+  dragged,
+  area,
+  offset,
+  nameOf,
+}: {
+  drop: Drop;
+  board: Board;
+  dragged: string;
+  area: Size;
+  offset: number;
+  nameOf: (key: string) => string;
+}) {
+  const box = dropArea(board, dragged, drop, area);
+  const place =
+    box === undefined
+      ? { top: offset, right: offset, bottom: offset, width: stripWidth }
+      : { left: offset + box.x, top: offset + box.y, width: box.width, height: box.height };
+  return (
+    <div style={place} className="pointer-events-none absolute z-30">
+      <DropTarget
+        label={dropWords(drop, drop.kind === "strip" ? "" : nameOf(drop.key))}
+        testId="board-drop"
+      />
     </div>
   );
 }
