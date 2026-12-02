@@ -30,6 +30,7 @@ const alphaNotice: Shown = {
 const closed: Shown = { kind: "close" };
 const alphaPixel = "workspace-repo-alpha-status";
 const nextNeedKeys = process.platform === "darwin" ? "Meta+J" : "Control+Shift+J";
+const commandKeys = process.platform === "darwin" ? "Meta+K" : "Control+Shift+K";
 const cleared: RecordedNotice = { kind: "badge", count: 0 };
 
 function shownOf(lines: readonly RecordedNotice[]): Shown[] {
@@ -190,15 +191,59 @@ async function goToWhatNeedsYou(session: AppSession): Promise<void> {
   await select(session, "beta");
 }
 
+async function widths(session: AppSession): Promise<number[]> {
+  return (await session.standInEvents()).flatMap((event) =>
+    event.type === "resize" && typeof event.cols === "number" ? [event.cols] : [],
+  );
+}
+
+async function runCommand(session: AppSession, query: string, testId: string): Promise<void> {
+  await session.page.keyboard.press(commandKeys);
+  await session.page.getByTestId("palette-input").fill(query);
+  await visible(session, testId, "in the command menu");
+  await session.page.keyboard.press("Enter");
+}
+
+async function cardsTurnOff(session: AppSession): Promise<void> {
+  await visible(session, "answer-card", "with alpha asking while beta is selected");
+  await textHolds(session, "answer-card-open", "alpha");
+  await runCommand(session, "answer cards off", "command-answer-cards-off");
+  await gone(session, "answer-card", "with answer cards off");
+  await textIs(session, "inbox-count", "1", "with answer cards off");
+  await runCommand(session, "answer cards on", "command-answer-cards-on");
+  await visible(session, "answer-card", "with answer cards on again");
+}
+
+async function answerInCard(session: AppSession): Promise<void> {
+  const [full = 0] = (await widths(session)).slice(-1);
+  await session.page.getByTestId("answer-card-open").click();
+  let read = "";
+  await waitUntil(
+    async () => {
+      read = await terminalText(session.page, "answer-card-terminal");
+      return read.includes("Allow Bash for both");
+    },
+    promptTimeoutMs,
+    () => `the answer card never showed alpha's question, it read ${JSON.stringify(read)}`,
+  );
+  await waitUntil(
+    async () => ((await widths(session)).at(-1) ?? full) < full,
+    promptTimeoutMs,
+    `alpha's terminal was never fitted to the card from ${String(full)} columns`,
+  );
+  await session.page.keyboard.press("y");
+  await visible(session, "answer-card-done", "after allowing in the card");
+  await attributeIs(session, "workspace-repo-beta", "aria-current", "after answering in the card");
+  await gone(session, "answer-card-done", "after Back to work");
+}
+
 async function openAndAnswer(session: AppSession): Promise<void> {
   await session.page.getByTestId("inbox-repo-alpha").click();
   await attributeIs(session, "workspace-repo-alpha", "aria-current", "after opening alpha");
   await terminalShows(session, "Allow Bash for both", "on the tab the inbox opened");
   await terminalFocused(session);
-  await session.page.keyboard.press("y");
-  await terminalShows(session, "Allowed.", "after allowing in alpha");
   await select(session, "beta");
-  await attributeIs(session, "workspace-repo-beta", "aria-current", "before alpha finishes");
+  await answerInCard(session);
   await session.mark("beta-shown");
   await gone(session, "inbox-repo-alpha", "after alpha was answered");
   await textIs(session, "inbox-count", "0", "after alpha was answered");
@@ -215,6 +260,16 @@ async function doneUntilSeen(session: AppSession): Promise<void> {
   await attributeIs(session, "workspace-repo-alpha", "aria-current", "after opening alpha done");
   await stateIs(session, alphaPixel, "idle", "once alpha was opened");
   await terminalFocused(session);
+  let seen: number[] = [];
+  await waitUntil(
+    async () => {
+      seen = await widths(session);
+      return (seen.at(-1) ?? 0) > Math.min(...seen);
+    },
+    promptTimeoutMs,
+    () =>
+      `alpha's terminal never left the card's width once opened, its widths ${JSON.stringify(seen)}`,
+  );
 }
 
 async function keptAfterRestart(session: AppSession): Promise<void> {
@@ -257,6 +312,7 @@ export const inboxJourney: Journey = {
   async run(session) {
     await recorderAnswers(session, 0, [cleared], "at launch");
     await firstNeed(session);
+    await cardsTurnOff(session);
     await openFromAgents(session);
     await goToWhatNeedsYou(session);
     await openAndAnswer(session);
