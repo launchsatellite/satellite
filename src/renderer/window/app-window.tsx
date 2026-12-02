@@ -2390,7 +2390,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
               </div>
               {projects !== undefined && (
                 <AnswerCard
-                  turn={modal ? undefined : turn}
+                  turn={turn}
                   waiting={waitingTabs}
                   projects={projects}
                   onSlot={setCardSlot}

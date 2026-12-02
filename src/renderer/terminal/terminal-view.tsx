@@ -364,8 +364,10 @@ export function TerminalView({
 
   const dropZone = useCallback(
     (target: Node) =>
-      !noticed && !plain && pane.current?.contains(target) === true ? "prompt" : null,
-    [noticed, plain],
+      !noticed && !plain && (pane.current?.contains(target) === true || holder.contains(target))
+        ? "prompt"
+        : null,
+    [noticed, plain, holder],
   );
   const dropFiles = useCallback(
     (files: File[]) => {

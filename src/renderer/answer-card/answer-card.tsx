@@ -109,7 +109,9 @@ export function AnswerCard({
   useEffect(() => {
     if (openTab === undefined) return;
     const fold = (event: PointerEvent) => {
-      if (event.target instanceof Node && card.current?.contains(event.target) === true) return;
+      const target = event.target;
+      if (target instanceof Element && target.closest('[role="dialog"]') !== null) return;
+      if (target instanceof Node && card.current?.contains(target) === true) return;
       before.current = null;
       setOpen(null);
     };
