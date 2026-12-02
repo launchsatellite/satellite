@@ -214,6 +214,21 @@ async function run(session: AppSession): Promise<void> {
   await tileFocused(session, "alpha-2", "after the second tile's shortcut");
   await typesOnlyInto(session, "tile-alpha-2", "again");
 
+  await page.keyboard.press(`${modifier}+G`);
+  await page.getByTestId("agents-view-board").click();
+  let onBoard: string[] = [];
+  await waitUntil(
+    async () => {
+      onBoard = await shownTiles(session);
+      return workspaces.every((name) => onBoard.includes(`tile-${name}-1`));
+    },
+    promptTimeoutMs,
+    () => `the board never showed every session as a tile, it showed ${onBoard.join(", ")}`,
+  );
+  await page.getByTestId("tile-delta-1").click();
+  await tileFocused(session, "delta-1", "after a click on its tile on the board");
+  await typesOnlyInto(session, "tile-delta-1", "board");
+
   await page.getByTestId("workspace-repo-gamma").click();
   await page.getByTestId("session-tabs").waitFor();
   await terminalFocused(session);
