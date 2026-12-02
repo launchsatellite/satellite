@@ -307,7 +307,7 @@ async function run(session: AppSession): Promise<void> {
 }
 
 async function tileReads(session: AppSession, look: string, when: string): Promise<void> {
-  const tiles = ["tile-project-alpha", "workspace-title-tile"].map((id) =>
+  const tiles = ["look-project-alpha", "workspace-title-tile"].map((id) =>
     session.page.getByTestId(id),
   );
   let shown = "";

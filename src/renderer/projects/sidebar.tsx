@@ -442,7 +442,7 @@ function ProjectRows({
           onClick={onOpen}
           className={`flex h-7 min-w-0 flex-1 items-center gap-[6px] pl-1 text-left ${rowLook(shown)} ${rowRing}`}
         >
-          <ProjectTile projectId={project.id} testId={`tile-${testId}`} />
+          <ProjectTile projectId={project.id} testId={`look-${testId}`} />
           <span className="min-w-0 truncate">
             <VisibleName text={project.name} />
           </span>
