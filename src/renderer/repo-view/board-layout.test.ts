@@ -151,6 +151,10 @@ describe("dragging tiles", () => {
     expect(dropAt(board, area, { x: 1200, y: 10 }, "s9", 1106)).toBeUndefined();
     expect(dropAt(board, area, { x: 1200, y: -40 }, "s1", 1106)).toBeUndefined();
     expect(dropAt(board, area, { x: 1400, y: 10 }, "s1", 1106)).toBeUndefined();
+    const emptyStrip = area.width - 230;
+    expect(dropAt(board, area, { x: emptyStrip + 10, y: 10 }, "s1", emptyStrip)).toEqual({
+      kind: "strip",
+    });
   });
 
   it("only splits when every tile keeps 160 by 96", () => {

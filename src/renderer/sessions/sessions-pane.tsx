@@ -498,7 +498,8 @@ export function SessionsPane({
   );
   const [resizing, setResizing] = useState(false);
   const tileAt = new Map(ordered.map((tile, index) => [tile.tab.key, index]));
-  const stripFrom = boardStrip && inner !== undefined ? inner.width + tileGap : undefined;
+  const stripFrom =
+    inner === undefined ? undefined : boardStrip ? inner.width + tileGap : inner.width - stripWidth;
   const readDrop = (key: string, point: Point) =>
     board === undefined || inner === undefined || filledKey !== undefined
       ? undefined
