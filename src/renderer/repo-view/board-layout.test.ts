@@ -5,6 +5,7 @@ import {
   drawsAgent,
   dropArea,
   dropAt,
+  stripBox,
   dropped,
   evenBoard,
   heldSize,
@@ -147,14 +148,23 @@ describe("dragging tiles", () => {
       side: "left",
     });
     expect(dropAt(board, area, middle, "s1", undefined)).toBeUndefined();
-    expect(dropAt(board, area, { x: 1200, y: 10 }, "s1", 1106)).toEqual({ kind: "strip" });
-    expect(dropAt(board, area, { x: 1200, y: 10 }, "s9", 1106)).toBeUndefined();
-    expect(dropAt(board, area, { x: 1200, y: -40 }, "s1", 1106)).toBeUndefined();
-    expect(dropAt(board, area, { x: 1400, y: 10 }, "s1", 1106)).toBeUndefined();
-    const emptyStrip = area.width - 230;
-    expect(dropAt(board, area, { x: emptyStrip + 10, y: 10 }, "s1", emptyStrip)).toEqual({
-      kind: "strip",
-    });
+    const shown = stripBox(area, true);
+    expect(dropAt(board, area, { x: 1200, y: 10 }, "s1", shown)).toEqual({ kind: "strip" });
+    expect(dropAt(board, area, { x: 1200, y: 10 }, "s9", shown)).toBeUndefined();
+    expect(dropAt(board, area, { x: 1200, y: -40 }, "s1", shown)).toBeUndefined();
+    expect(dropAt(board, area, { x: 1400, y: 10 }, "s1", shown)).toBeUndefined();
+  });
+
+  it("keeps the rightmost tiles whole while the strip is empty", () => {
+    const empty = stripBox(area, false);
+    expect(empty).toBeDefined();
+    const corner = { x: area.width - 20, y: area.height - 20 };
+    expect(dropAt(board, area, corner, "s1", empty)).toEqual({ kind: "strip" });
+    const last = rects.at(-1);
+    if (last === undefined) return;
+    const middle = { x: last.x + last.width / 2, y: last.y + last.height * 0.4 };
+    expect(dropAt(board, area, middle, "s1", empty)).toEqual({ kind: "swap", key: last.key });
+    expect(stripBox({ width: 400, height: 780 }, false)).toBeUndefined();
   });
 
   it("only splits when every tile keeps 160 by 96", () => {

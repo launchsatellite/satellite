@@ -45,6 +45,7 @@ import {
   dropAt,
   dropped,
   heldSize,
+  stripBox,
   tileRects,
   type Drop,
   type Point,
@@ -54,6 +55,7 @@ import {
   BoardDividers,
   BoardDrop,
   BoardStrip,
+  EmptyStrip,
   CompactState,
   stripWidth,
 } from "../repo-view/board-stage.tsx";
@@ -498,12 +500,14 @@ export function SessionsPane({
   );
   const [resizing, setResizing] = useState(false);
   const tileAt = new Map(ordered.map((tile, index) => [tile.tab.key, index]));
-  const stripFrom =
-    inner === undefined ? undefined : boardStrip ? inner.width + tileGap : inner.width - stripWidth;
+  const stripPlace =
+    inner === undefined || board?.laidOut !== true || filledKey !== undefined
+      ? undefined
+      : stripBox(inner, boardStrip);
   const readDrop = (key: string, point: Point) =>
     board === undefined || inner === undefined || filledKey !== undefined
       ? undefined
-      : dropAt(board.layout, inner, point, key, stripFrom);
+      : dropAt(board.layout, inner, point, key, stripPlace);
   const onDrop = (key: string, drop: Drop) => {
     const tile = ordered.find((one) => one.tab.key === key);
     if (board === undefined || tile === undefined) return;
@@ -740,9 +744,13 @@ export function SessionsPane({
             onDragging={setResizing}
           />
         )}
+        {drag !== null && !boardStrip && stripPlace !== undefined && placed.includes(drag.key) && (
+          <EmptyStrip box={stripPlace} offset={tileGap} />
+        )}
         {drag?.drop !== undefined && board !== undefined && inner !== undefined && (
           <BoardDrop
             drop={drag.drop}
+            strip={stripPlace}
             board={board.layout}
             dragged={drag.key}
             area={inner}

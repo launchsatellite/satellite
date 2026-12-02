@@ -15,6 +15,7 @@ import {
   type Board,
   type Divider,
   type DividerRect,
+  type Box,
   type Drop,
 } from "./board-layout.ts";
 import { StripCell, type RepoTile } from "./repo-view.tsx";
@@ -268,6 +269,7 @@ function dropWords(drop: Drop, name: string): string {
 
 export function BoardDrop({
   drop,
+  strip,
   board,
   dragged,
   area,
@@ -275,23 +277,35 @@ export function BoardDrop({
   nameOf,
 }: {
   drop: Drop;
+  strip: Box | undefined;
   board: Board;
   dragged: string;
   area: Size;
   offset: number;
   nameOf: (key: string) => string;
 }) {
-  const box = dropArea(board, dragged, drop, area);
-  const place =
-    box === undefined
-      ? { top: offset, right: offset, bottom: offset, width: stripWidth }
-      : { left: offset + box.x, top: offset + box.y, width: box.width, height: box.height };
+  const box = drop.kind === "strip" ? strip : dropArea(board, dragged, drop, area);
+  if (box === undefined) return null;
+  const place = { left: offset + box.x, top: offset + box.y, width: box.width, height: box.height };
   return (
     <div style={place} className="pointer-events-none absolute z-30">
       <DropTarget
         label={dropWords(drop, drop.kind === "strip" ? "" : nameOf(drop.key))}
         testId="board-drop"
       />
+    </div>
+  );
+}
+
+export function EmptyStrip({ box, offset }: { box: Box; offset: number }) {
+  return (
+    <div
+      data-testid="board-empty-strip"
+      aria-hidden="true"
+      style={{ left: offset + box.x, top: offset + box.y, width: box.width, height: box.height }}
+      className="pointer-events-none absolute z-20 grid place-items-center rounded-[8px] border border-dashed border-ctl bg-raised px-3 text-center text-[12px] text-dim"
+    >
+      Drop here to move it to the strip
     </div>
   );
 }
