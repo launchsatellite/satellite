@@ -1082,6 +1082,14 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     },
     [projects, allSessions, processes],
   );
+  const removeFromWindow = useCallback(
+    (project: ProjectView) => {
+      if (creating) return;
+      if (pageRepo?.id !== project.id) closePage();
+      askRemove(project);
+    },
+    [creating, pageRepo, closePage, askRemove],
+  );
   const openAbout = useCallback(
     (project: ProjectView) => {
       if (creating) return;
@@ -1381,9 +1389,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
             title: "Remove this project",
             available: aboutRepo !== undefined,
             run: () => {
-              if (aboutRepo === undefined) return;
-              if (pageRepo === undefined) closePage();
-              askRemove(aboutRepo);
+              if (aboutRepo !== undefined) removeFromWindow(aboutRepo);
             },
           },
           {
@@ -1820,8 +1826,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     open,
     aboutRepo,
     openAbout,
-    askRemove,
-    pageRepo,
+    removeFromWindow,
     removable,
     above,
     twoBelow,
@@ -1931,7 +1936,6 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
         onTakeOff: takeTileOff,
         board,
       };
-  const projectShown = agentsOf?.id;
   const filterRow =
     projects === undefined ? null : (
       <AgentsFilter projects={projects} agents={agents} chosen={chosen} onChange={changeFilter} />
@@ -2190,11 +2194,11 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
               <Sidebar
                 projects={projects}
                 selected={tiled ? null : state.selected}
-                projectShown={projectShown}
                 onSelect={select}
-                onShowAgents={creating ? undefined : showProjectAgents}
+                onShowAgents={showProjectAgents}
                 onNewWorkspace={newWorkspace}
                 onAboutRepo={openAbout}
+                onRemove={removeFromWindow}
                 onArchive={askArchive}
                 onMove={move}
                 focusProjectId={added}

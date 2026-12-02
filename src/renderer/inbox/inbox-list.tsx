@@ -3,11 +3,11 @@ import type { ProjectView, WorkspaceRef } from "../../shared/bridge-contract.ts"
 import { repeatedNames, shownProject } from "../../shared/project-names.ts";
 import { workspaceLabel } from "../projects/use-projects.ts";
 import { ProjectTile } from "../ui/project-tile.tsx";
-import { StatusPixel } from "../ui/status-pixel.tsx";
 import { rowLook, rowRing } from "../ui/row-look.ts";
 import { Tooltip } from "../ui/tooltip.tsx";
 import { withUniqueTestIds } from "../ui/unique-test-ids.ts";
 import { VisibleName } from "../ui/visible-name.tsx";
+import { WorkspaceIcon } from "../ui/workspace-icon.tsx";
 import { reasonSentence, rowName, type InboxRow, type InboxTarget } from "./inbox.ts";
 
 interface InboxListProps {
@@ -132,8 +132,8 @@ export function InboxList({ rows, projects, selected, onOpen }: InboxListProps) 
                     <span className="mt-[3px] flex flex-none">
                       <ProjectTile projectId={projectId} size={14} />
                     </span>
-                    <span className="mt-[7px] flex flex-none">
-                      <StatusPixel state="needs-you" size={6} />
+                    <span className="mt-[2px] flex flex-none">
+                      <WorkspaceIcon state="needs-you" />
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col gap-px">
                       <span className="flex min-w-0 flex-wrap items-baseline gap-x-[6px]">

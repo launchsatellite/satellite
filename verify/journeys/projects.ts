@@ -284,8 +284,8 @@ async function run(session: AppSession): Promise<void> {
   const centre = await session.page.getByTestId("folder-missing").innerText();
   assert.ok(centre.endsWith(kept), `folder-missing read "${centre}" without "${kept}"`);
   await session.screenshot("projects-missing");
-  await session.page.getByTestId("project-beta").hover();
-  await session.page.getByTestId("about-project-beta").click();
+  await session.page.getByTestId("menu-project-beta").click();
+  await session.page.getByTestId("menu-project-beta-settings").click();
   await visible(session, "project-settings", "after the settings of beta in the sidebar");
   const told = await session.page.getByTestId("repo-folder").innerText();
   assert.equal(told, session.folder("beta"), "Project settings told another folder");

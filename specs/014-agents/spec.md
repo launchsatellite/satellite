@@ -20,7 +20,7 @@ With agents running in several projects at once, the sidebar shows each workspac
 - Under the header a row of chips filters Agents by project. All comes first with every session counted, then one chip for each project that has an agent session, in sidebar order, its 14px tile, its name, its most urgent pixel when not idle and its session count. A project chosen in the filter keeps its chip while chosen, even with no session left.
 - A click shows that project alone, and a click on the only chip on shows All again. Cmd click, or Ctrl click on Windows and Linux, adds or removes a project, and so does Cmd+Enter, or Ctrl+Enter, on a focused chip. All clears the filter. Removing a project drops it from the filter, and a filter left empty shows All. Chips are buttons that say whether they are on, reachable with the keyboard.
 - The filter lasts the run and applies to List and Board alike. With exactly one project on, the header names it after Agents with its tile, as Agents / alpha, and a click on Agents there shows All, on List and Board alike. A new filter never opens with a tile filling the board.
-- Clicking a project's name in the sidebar opens Agents with that project alone, on whichever view was used last in the run, and its row stays current while that filter alone shows. Show its agents in the command menu does the same for the selected workspace's project, and so does the project in the header of Project settings and New workspace.
+- Show its agents in a project's menu in the sidebar opens Agents with that project alone, on whichever view was used last in the run. Show its agents in the command menu does the same for the selected workspace's project, and so does the project in the header of Project settings and New workspace.
 
 ### Board
 
@@ -66,4 +66,4 @@ A Satellite feature is accepted on macOS, Windows and Linux.
 - [x] Moving a tile to the strip, putting it back, swapping and splitting by dropping all keep every terminal running without a restart. Proof, `board-layout.test.ts` and a run in the real window that types into a moved tile.
 - [x] The filter row counts every session and each project's, a click shows one project alone and names it in the header, Cmd or Ctrl click adds and removes one, and All clears, on List and Board alike, with the List grouped by project while several show. Proof, the `agents-filter` journey and screenshots in light and dark.
 - [x] Each filter keeps its own Board arrangement, the strip holds only the sessions the filter shows, and typing reaches a tile after the filter changed with no session started or ended. Proof, the `agents-filter` journey.
-- [x] A project's name in the sidebar and Show its agents open Agents with that project alone. Proof, the `agents-filter` journey.
+- [x] Show its agents in a project's menu and in the command menu open Agents with that project alone. Proof, the `agents-filter` journey.

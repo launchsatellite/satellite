@@ -1,6 +1,6 @@
 # 018 Project look
 
-Status **In progress** · Depends on **002, 005, 014, 015**
+Status **Done** · Depends on **002, 005, 014, 015**
 
 ## Why
 
@@ -10,12 +10,12 @@ With several projects open, every row in the sidebar reads the same, a bold name
 
 - Every project has a look, a glyph on one of seven hues, or an image of the user's own. The glyph is a 5 by 5 pattern mirrored around its middle column, drawn from the project's name and a seed, and never fewer than four cells. With nothing chosen the hue comes from the name and the seed is 0, so a new project has its own face with no setup and the same face after a restart.
 - The look shows as the project tile, an 18px square with a 5px corner, the glyph in the hue on the hue at 18% in dark and 16% in light, or the image filling the tile. The tile leads the project's row in the sidebar, and a 14px tile leads each Inbox row, each Agents row and tile header, and the main bar before the project's name.
-- Project settings replaces About this repo, a page in the centre opened from the info button in the main bar, the one on a project's row under the pointer or keyboard focus, and the command menu. Its header says the project and Project settings.
+- Project settings replaces About this repo, a page in the centre opened from the info button in the main bar, the project's menu in the sidebar, and the command menu. Its header says the project and Project settings.
   - **Icon** shows the tile at 56px and at sidebar size, with a segmented control, Glyph and Image.
   - Glyph offers the seven hues and six glyphs drawn from the name and the seeds after the one shown, Show others for the next six, and Reset for the hue from the name and seed 0. A choice applies at once.
   - Image offers Choose image…, which opens the system's file dialog for a PNG or JPEG. Satellite reads the file, takes its middle square, scales it to 128 by 128 and saves that as its own PNG. The tile then shows it, with Replace… and Remove. A file that isn't a readable PNG or JPEG, or is over 20 MB, is refused with a sentence and nothing changes.
   - **About** keeps every fact About this repo showed, the folder's whole path as text to select with the home folder as `~`, its branch, its workspaces, the folder in the Satellite home that holds them, its open sessions and when its folder is missing or no longer a repository, that.
-  - **Remove this project** keeps the removal at the foot of the page, after its question, as in [002](../002-shell-and-projects/spec.md).
+  - **Remove this project** keeps the removal at the foot of the page, as the project's menu in the sidebar and the command menu also offer it, after its question, as in [002](../002-shell-and-projects/spec.md).
 - Looks live in `project-looks.json` in the Satellite home, one entry per project whose look was changed, and chosen images in its `project-icons` folder, named by the project's id. Removing a project forgets its look and deletes its image. Nothing is written to the project's folder.
 - The hues are the project tokens of `DESIGN.md`, chosen away from the state colours, so a tile never reads as working, needs you, ready or done. They stay the same under every theme.
 
