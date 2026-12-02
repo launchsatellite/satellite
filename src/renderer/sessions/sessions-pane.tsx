@@ -396,7 +396,10 @@ export function SessionsPane({
       const terminalId = focusedTerminal(event);
       if (terminalId === undefined) return;
       sessionsFront.current();
+      const asked = document.activeElement;
       setTimeout(() => {
+        const held = document.activeElement;
+        if (held !== asked && held?.closest("[data-keeps-focus]") != null) return;
         targets.current.get(terminalId)?.();
       });
     };
