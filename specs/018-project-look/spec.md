@@ -40,8 +40,8 @@ The sidebar's rows, Inbox and the Agents filter around the tile belong to [002](
 
 A Satellite feature is accepted on macOS, Windows and Linux.
 
-- [ ] A new project shows a glyph on a hue from its name, the same after a restart. Proof, scenario `two-projects` in light and dark, and `project-glyph.test.ts` on the pattern.
-- [ ] Choosing a hue or a glyph in Project settings changes the tile everywhere at once and survives a restart. Proof, the `projects` journey and screenshots of the sidebar, Inbox, Agents and the main bar.
-- [ ] Choosing an image shows it in every tile, Remove brings the glyph back, and an unreadable file is refused with a sentence. Proof, the `projects` journey with a PNG and a text file named `.png`, and `project-icons.test.ts` on the cut and the refusals.
-- [ ] Removing a project deletes its look and its image. Proof, `project-looks.test.ts`.
-- [ ] A corrupt or newer `project-looks.json` never stops the app and leaves every project its default face. Proof, `project-looks.test.ts`.
+- [x] A new project shows a glyph on a hue from its name, the same after a restart. Proof, scenario `two-projects` in light and dark, and `project-glyph.test.ts` on the pattern.
+- [x] Choosing a hue or a glyph in Project settings changes the tile everywhere at once and survives a restart. Proof, the `projects` journey and screenshots of the sidebar, Inbox, Agents and the main bar.
+- [x] Choosing an image shows it in every tile, Remove brings the glyph back, and an unreadable file is refused with a sentence. Proof, the `projects` journey with a PNG and a text file named `.png`, and `project-icons.test.ts` on the cut and the refusals.
+- [x] Removing a project deletes its look and its image. Proof, `project-looks.test.ts` and the `projects` journey, which reads the looks file and the icons folder after alpha is removed.
+- [x] A corrupt or newer `project-looks.json` never stops the app and leaves every project its default face. Proof, `project-looks.test.ts`.
