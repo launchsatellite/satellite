@@ -1171,9 +1171,10 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
         const here = tiles.filter((tile) => sameRef(target.workspace, tile.ref));
         const shown =
           here.find((tile) => tile.tab.key === sessions.activeAgentOf(tile.ref)) ?? here[0];
-        if (boardShown && shown !== undefined && !here.some(onBoard)) {
-          bring(shown.tab.key, focusedKey);
-          activateSession(shown.tab.key);
+        const placedHere = here.find(onBoard);
+        if (boardShown && shown !== undefined && !onBoard(shown)) {
+          if (placedHere === undefined) bring(shown.tab.key, focusedKey);
+          activateSession((placedHere ?? shown).tab.key);
         }
         showPanel("ready", target.workspace);
         return;
