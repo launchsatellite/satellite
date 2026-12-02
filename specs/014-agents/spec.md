@@ -58,7 +58,7 @@ Starting, stopping or answering a session from the list or the board's chrome. T
 
 A Satellite feature is accepted on macOS, Windows and Linux.
 
-- [x] The Agents row and Show every agent open the page, with each open session in every workspace grouped by its state. Proof, scenario `fresh-repo` in light and dark after a workspace started its session, the agent in the real window with scenario `needs-permission`, sessions in alpha and beta read as Working and Idle in light and dark, and the `inbox` journey, which finds alpha as Needs you in Agents.
+- [x] The Agents row and Show every agent open the page, with each open session grouped by its state when one project shows and by its project when several do. Proof, scenario `fresh-repo` in light and dark after a workspace started its session, the agent in the real window with scenario `needs-permission`, sessions in alpha and beta read as Working and Idle in light and dark, and the `inbox` journey, which finds alpha as Needs you in Agents.
 - [x] A turn that finished in a workspace not on screen reads Done until that workspace is opened, then Idle. Proof, the `inbox` journey.
 - [x] Choosing a row opens its workspace on that session with focus in its terminal. Proof, the `inbox` journey, where Enter on alpha under Needs you in Agents selects alpha with the keys in its terminal.
 - [x] Board shows the agent sessions of every project as live tiles, evened out the first time, with the strip for the rest. Proof, the `agents-filter` journey switching Agents to Board, and screenshots in light and dark.

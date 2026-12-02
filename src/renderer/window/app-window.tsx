@@ -1270,7 +1270,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       const forgot = await remove(projectId);
       if (forgot === undefined) return;
       forgetProject(projectId);
-      setFilter((shown) => shown.filter((id) => id !== projectId));
+      if (filter.includes(projectId)) changeFilter(filter.filter((id) => id !== projectId));
       setPage((shown) => (shown?.kind === "repo" && shown.projectId === projectId ? null : shown));
       const shown = settingsOf.current === projectId;
       update(
@@ -1287,7 +1287,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       refresh();
       notify(forgotSentence(name, forgot, worktrees), "notice");
     },
-    [state.selected, remove, forgetProject, update, refresh, notify],
+    [state.selected, remove, forgetProject, filter, changeFilter, update, refresh, notify],
   );
   const closeRemoving = useCallback(() => {
     setRemoving(null);
