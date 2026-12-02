@@ -16,7 +16,6 @@ import {
   type Divider,
   type DividerRect,
   type Drop,
-  type TileRect,
 } from "./board-layout.ts";
 import { StripCell, type RepoTile } from "./repo-view.tsx";
 export { stripWidth } from "./board-layout.ts";
@@ -269,18 +268,20 @@ function dropWords(drop: Drop, name: string): string {
 
 export function BoardDrop({
   drop,
-  rects,
+  board,
+  dragged,
   area,
   offset,
   nameOf,
 }: {
   drop: Drop;
-  rects: readonly TileRect[];
+  board: Board;
+  dragged: string;
   area: Size;
   offset: number;
   nameOf: (key: string) => string;
 }) {
-  const box = dropArea(rects, drop, area);
+  const box = dropArea(board, dragged, drop, area);
   const place =
     box === undefined
       ? { top: offset, right: offset, bottom: offset, width: stripWidth }

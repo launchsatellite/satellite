@@ -181,7 +181,7 @@ export function TileHeader({
   return (
     <div
       onPointerDown={onDragStart}
-      className="group/header @container flex h-[30px] flex-none items-center gap-[7px] border-b border-line pr-1 pl-[10px] text-[12px] whitespace-nowrap"
+      className="group/header @container flex touch-none select-none h-[30px] flex-none items-center gap-[7px] border-b border-line pr-1 pl-[10px] text-[12px] whitespace-nowrap"
     >
       <StatusPixel state={pixel} size={6} />
       {repo !== undefined && (
@@ -243,7 +243,7 @@ export function StripCell({
       onClick={() => {
         onFocus(tile);
       }}
-      className={`flex flex-none flex-col rounded-[8px] border bg-bg text-left hover:border-ctl focus-visible:outline-2 focus-visible:outline-accent ${tile.tab.status === "needs-you" ? "border-signal" : "border-line"}`}
+      className={`flex flex-none flex-col rounded-[8px] border bg-bg text-left select-none hover:border-ctl focus-visible:outline-2 focus-visible:outline-accent ${tile.tab.status === "needs-you" ? "border-signal" : "border-line"}`}
     >
       <span className="flex h-[30px] w-full items-center gap-[7px] border-b border-line pr-2 pl-[10px] text-[12px] whitespace-nowrap">
         <StatusPixel state={pixelOf(tile.tab.status)} size={6} />

@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
-import type { Point } from "./board-layout.ts";
+import type { Drop, Point } from "./board-layout.ts";
 
 const threshold = 4;
 
 export interface TileDrag {
   key: string;
-  point: Point;
+  drop: Drop | undefined;
+}
+
+function sameDrop(one: Drop | undefined, other: Drop | undefined): boolean {
+  return JSON.stringify(one) === JSON.stringify(other);
 }
 
 function noSelection(event: Event) {
@@ -26,14 +30,15 @@ function swallowClick() {
 export function useTileDrag(
   stage: HTMLElement | null,
   offset: number,
-  onDrop: (key: string, point: Point) => void,
+  readDrop: (key: string, point: Point) => Drop | undefined,
+  onDrop: (key: string, drop: Drop) => void,
 ): { drag: TileDrag | null; start: (key: string) => (event: PointerEvent<HTMLElement>) => void } {
   const [drag, setDrag] = useState<TileDrag | null>(null);
   const stop = useRef<(() => void) | null>(null);
-  const dropTo = useRef(onDrop);
+  const handlers = useRef({ readDrop, onDrop });
   useEffect(() => {
-    dropTo.current = onDrop;
-  }, [onDrop]);
+    handlers.current = { readDrop, onDrop };
+  }, [readDrop, onDrop]);
   useEffect(
     () => () => {
       stop.current?.();
@@ -60,13 +65,18 @@ export function useTileDrag(
         }
         if (!moving) window.getSelection()?.removeAllRanges();
         moving = true;
-        setDrag({ key, point: at(moved) });
+        const drop = handlers.current.readDrop(key, at(moved));
+        setDrag((shown) =>
+          shown?.key === key && sameDrop(shown.drop, drop) ? shown : { key, drop },
+        );
       };
       const up = (lifted: globalThis.PointerEvent) => {
         end();
         if (!moving) return;
         swallowClick();
-        if (!cancelled) dropTo.current(key, at(lifted));
+        if (cancelled) return;
+        const drop = handlers.current.readDrop(key, at(lifted));
+        if (drop !== undefined) handlers.current.onDrop(key, drop);
       };
       const escape = (pressed: KeyboardEvent) => {
         if (pressed.key !== "Escape") return;

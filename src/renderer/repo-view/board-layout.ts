@@ -297,22 +297,31 @@ function sideOf(rect: TileRect, point: Point): Side | undefined {
     ["top", (point.y - rect.y) / rect.height],
     ["bottom", (rect.y + rect.height - point.y) / rect.height],
   ];
-  const fits = (side: Side) =>
-    side === "left" || side === "right"
-      ? rect.width >= leastTile.width * 2 + tileGap
-      : rect.height >= leastTile.height * 2 + tileGap;
-  const [closest] = near
-    .filter(([side, at]) => at < 0.25 && fits(side))
-    .sort((a, b) => a[1] - b[1]);
+  const [closest] = near.filter(([, at]) => at < 0.25).sort((a, b) => a[1] - b[1]);
   return closest?.[0];
 }
 
+export function dropped(board: Board, key: string, drop: Drop): Board {
+  if (drop.kind === "strip") return takenOff(board, key);
+  if (drop.kind === "swap") return swappedIn(board, key, drop.key);
+  return placedBeside(board, key, drop.key, drop.side);
+}
+
+function keepsLeast(board: Board, area: Size): boolean {
+  const slack = 0.5;
+  return tileRects(board, area).every(
+    (rect) => rect.width >= leastTile.width - slack && rect.height >= leastTile.height - slack,
+  );
+}
+
 export function dropAt(
-  rects: readonly TileRect[],
+  board: Board,
+  area: Size,
   point: Point,
   dragged: string,
   stripFrom: number | undefined,
 ): Drop | undefined {
+  const rects = tileRects(board, area);
   if (stripFrom !== undefined && point.x >= stripFrom) {
     return rects.some((rect) => rect.key === dragged) ? { kind: "strip" } : undefined;
   }
@@ -325,31 +334,18 @@ export function dropAt(
   );
   if (rect === undefined || rect.key === dragged) return undefined;
   const side = sideOf(rect, point);
-  return side === undefined
-    ? { kind: "swap", key: rect.key }
-    : { kind: "beside", key: rect.key, side };
-}
-
-export function dropped(board: Board, key: string, drop: Drop): Board {
-  if (drop.kind === "strip") return takenOff(board, key);
-  if (drop.kind === "swap") return swappedIn(board, key, drop.key);
-  return placedBeside(board, key, drop.key, drop.side);
+  const beside =
+    side === undefined ? undefined : ({ kind: "beside", key: rect.key, side } as const);
+  if (beside !== undefined && keepsLeast(dropped(board, dragged, beside), area)) return beside;
+  return { kind: "swap", key: rect.key };
 }
 
 export function dropArea(
-  rects: readonly TileRect[],
+  board: Board,
+  key: string,
   drop: Drop,
   area: Size,
 ): Omit<TileRect, "key"> | undefined {
   if (drop.kind === "strip") return undefined;
-  const rect = rects.find((one) => one.key === drop.key);
-  if (rect === undefined || drop.kind === "swap") return rect;
-  const wide = (rect.width - tileGap) / 2;
-  const tall = (rect.height - tileGap) / 2;
-  if (drop.side === "left") return { x: rect.x, y: 0, width: wide, height: area.height };
-  if (drop.side === "right") {
-    return { x: rect.x + rect.width - wide, y: 0, width: wide, height: area.height };
-  }
-  if (drop.side === "top") return { ...rect, height: tall };
-  return { ...rect, y: rect.y + rect.height - tall, height: tall };
+  return tileRects(dropped(board, key, drop), area).find((rect) => rect.key === key);
 }

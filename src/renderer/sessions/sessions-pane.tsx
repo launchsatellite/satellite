@@ -46,6 +46,7 @@ import {
   dropped,
   heldSize,
   tileRects,
+  type Drop,
   type Point,
   type TileRect,
 } from "../repo-view/board-layout.ts";
@@ -498,11 +499,13 @@ export function SessionsPane({
   const [resizing, setResizing] = useState(false);
   const tileAt = new Map(ordered.map((tile, index) => [tile.tab.key, index]));
   const stripFrom = boardStrip && inner !== undefined ? inner.width + tileGap : undefined;
-  const boardRects = [...rects.values()];
-  const onDrop = (key: string, point: Point) => {
-    const drop = board === undefined ? undefined : dropAt(boardRects, point, key, stripFrom);
+  const readDrop = (key: string, point: Point) =>
+    board === undefined || inner === undefined || filledKey !== undefined
+      ? undefined
+      : dropAt(board.layout, inner, point, key, stripFrom);
+  const onDrop = (key: string, drop: Drop) => {
     const tile = ordered.find((one) => one.tab.key === key);
-    if (board === undefined || drop === undefined || tile === undefined) return;
+    if (board === undefined || tile === undefined) return;
     if (drop.kind === "strip") {
       repo?.onTakeOff?.(tile);
       return;
@@ -510,11 +513,7 @@ export function SessionsPane({
     board.change(dropped(board.layout, key, drop));
     repo?.onFocus(tile);
   };
-  const { drag, start: startDrag } = useTileDrag(stage, tileGap, onDrop);
-  const shownDrop =
-    drag === null || board === undefined
-      ? undefined
-      : dropAt(boardRects, drag.point, drag.key, stripFrom);
+  const { drag, start: startDrag } = useTileDrag(stage, tileGap, readDrop, onDrop);
   const nameOf = (key: string) =>
     visibleText(ordered.find((one) => one.tab.key === key)?.label ?? "");
   const chooseTile = (tile: RepoTile) => () => {
@@ -740,10 +739,11 @@ export function SessionsPane({
             onDragging={setResizing}
           />
         )}
-        {shownDrop !== undefined && inner !== undefined && (
+        {drag?.drop !== undefined && board !== undefined && inner !== undefined && (
           <BoardDrop
-            drop={shownDrop}
-            rects={boardRects}
+            drop={drag.drop}
+            board={board.layout}
+            dragged={drag.key}
             area={inner}
             offset={tileGap}
             nameOf={nameOf}
