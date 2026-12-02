@@ -1084,10 +1084,11 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   );
   const removeFromWindow = useCallback(
     (project: ProjectView) => {
+      if (creating) return;
       if (pageRepo?.id !== project.id) closePage();
       askRemove(project);
     },
-    [pageRepo, closePage, askRemove],
+    [creating, pageRepo, closePage, askRemove],
   );
   const openAbout = useCallback(
     (project: ProjectView) => {
