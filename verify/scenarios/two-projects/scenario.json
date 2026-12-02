@@ -1,5 +1,5 @@
 {
-  "description": "Two repositories and a plain folder beside the working repo, with gh signed in.",
+  "description": "Two repositories, a plain folder and a folder holding a PNG and a text file named .png beside the working repo, with gh signed in.",
   "repo": [
     { "write": { "path": "README.md", "content": "# Verify repo\n" } },
     { "git": ["init", "-b", "main"] },
@@ -25,7 +25,19 @@
         { "git": ["commit", "-m", "first commit"] }
       ]
     },
-    { "name": "notes", "steps": [{ "write": { "path": "README.md", "content": "# Notes\n" } }] }
+    { "name": "notes", "steps": [{ "write": { "path": "README.md", "content": "# Notes\n" } }] },
+    {
+      "name": "images",
+      "steps": [
+        {
+          "write": {
+            "path": "logo.png",
+            "base64": "iVBORw0KGgoAAAANSUhEUgAAADAAAAAgCAIAAADbtmxLAAAAUUlEQVR4nO3UrQ0AIBCD0Run0zEnQ6AZAnUGeSdIEPx8SWWTPlVrUhiVHmZUhVntZ7sGCBAgQDO7hrM+IECAAF13jIAAAfoOdNwxAgIE6FWQA70EJIhrCQuFAAAAAElFTkSuQmCC"
+          }
+        },
+        { "write": { "path": "notes.png", "content": "# Not an image\n" } }
+      ]
+    }
   ],
   "home": [
     {

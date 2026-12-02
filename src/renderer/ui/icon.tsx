@@ -24,6 +24,7 @@ export type IconName =
   | "settings"
   | "more"
   | "info"
+  | "image"
   | "minus";
 
 const shapes: Record<IconName, ReactNode> = {
@@ -46,6 +47,13 @@ const shapes: Record<IconName, ReactNode> = {
     <>
       <circle cx="8" cy="8" r="5.75" />
       <path d="M8 7.5v3.25M8 5.25h.01" />
+    </>
+  ),
+  image: (
+    <>
+      <rect x="2" y="2.5" width="12" height="11" rx="2.5" />
+      <circle cx="6" cy="6.5" r="1.25" />
+      <path d="m2.5 12 3.5-3.5 2.5 2.5 2-2 3 3" />
     </>
   ),
   close: <path d="M4 4l8 8M12 4l-8 8" />,

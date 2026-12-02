@@ -16,6 +16,7 @@ import { rowLook, rowRing } from "../ui/row-look.ts";
 import { Tooltip } from "../ui/tooltip.tsx";
 import { withUniqueTestIds } from "../ui/unique-test-ids.ts";
 import { StatusPixel, type PixelState } from "../ui/status-pixel.tsx";
+import { ProjectTile } from "../ui/project-tile.tsx";
 import { VisibleName } from "../ui/visible-name.tsx";
 import { mostUrgentPixel, pixelLabel } from "../sessions/session-pixel.ts";
 import { repeatedNames, shownParent } from "../../shared/project-names.ts";
@@ -441,6 +442,7 @@ function ProjectRows({
           onClick={onOpen}
           className={`flex h-7 min-w-0 flex-1 items-center gap-[6px] pl-1 text-left ${rowLook(shown)} ${rowRing}`}
         >
+          <ProjectTile projectId={project.id} testId={`tile-${testId}`} />
           <span className="min-w-0 truncate">
             <VisibleName text={project.name} />
           </span>
@@ -469,8 +471,8 @@ function ProjectRows({
               variant="ghost"
               size="small"
               icon="info"
-              label={`About ${name}`}
-              tooltip={`About ${name}`}
+              label={`Project settings of ${name}`}
+              tooltip={`Project settings of ${name}`}
               testId={`about-${testId}`}
               onClick={() => {
                 onAboutRepo(project);
