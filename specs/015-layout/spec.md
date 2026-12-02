@@ -56,7 +56,7 @@ Layout owns the frame of the window, the rail, the project view and the kit. Eac
 | Cmd+E for the rail | Cmd+I | Ctrl+Shift+I opens the developer tools in an unpacked build on Windows and Linux, which is what the journeys run. |
 | Stacked panels in one fixed order | Named tabs, two fixed halves, panels people reorder | Tabs show one view at a time, halves cramp both and still need tabs, and a fixed order keeps each panel where it was. |
 | No search panel | Content search in the rail | The agent already searches, and the command menu finds workspaces and files. |
-| Projects | Projects, Spaces, Orbits | It is what developers call a repository, and Spaces would blur with workspaces. |
+| Projects | Repos, Spaces, Orbits | It is what the project tile, Project settings and the code call it, Repos reads as only the git repository, and Spaces would blur with workspaces. |
 
 ## Not in scope
 
