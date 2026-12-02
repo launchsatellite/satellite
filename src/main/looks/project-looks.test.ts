@@ -53,6 +53,16 @@ describe("project looks", () => {
     expect(looks).toEqual(defaults());
   });
 
+  it("writes a queued save before flush answers, so a quit keeps it", async () => {
+    const { home, create } = await setUp();
+    const looks = create();
+    const saving = looks.handlers["looks.save"]({ projectId: alphaId, hue: "rose", seed: 4 }, page);
+    await looks.flush();
+    const saved: unknown = JSON.parse(await readFile(join(home, "project-looks.json"), "utf8"));
+    expect(saved).toEqual({ version: 1, looks: [{ projectId: alphaId, hue: "rose", seed: 4 }] });
+    await saving;
+  });
+
   it("keeps a chosen hue and seed across a restart and writes only changed looks", async () => {
     const { home, create } = await setUp();
     const first = create();
@@ -169,6 +179,11 @@ describe("project looks", () => {
     expect((await looks.handlers["looks.list"]({}, page)).looks).toEqual(defaults());
     const save = looks.handlers["looks.save"]({ projectId: alphaId, hue: "teal", seed: 1 }, page);
     await expect(save).rejects.toMatchObject({ code: "refused" });
+    for (const channel of ["looks.choose-image", "looks.clear-image"] as const) {
+      const change = looks.handlers[channel]({ projectId: alphaId }, page);
+      await expect(change).rejects.toMatchObject({ code: "refused" });
+    }
+    await expect(readdir(join(home, "project-icons"))).rejects.toThrow();
     await looks.forget(alphaId);
     expect(await readFile(join(home, "project-looks.json"), "utf8")).toBe(newer);
     error.mockRestore();

@@ -72,6 +72,7 @@ export function createLooks({ home, store, chooseImage, window, cut }: LooksOpti
   let stored: readonly StoredLook[] = [];
   let changing: Promise<unknown> = Promise.resolve();
   let choosing = false;
+  let swept = false;
 
   const load = () => {
     loading ??= readJsonFile(
@@ -108,9 +109,13 @@ export function createLooks({ home, store, chooseImage, window, cut }: LooksOpti
   const knownIds = async (): Promise<Set<string> | undefined> =>
     (await store.writable()) ? new Set((await store.list()).map(({ id }) => id)) : undefined;
 
-  const write = async (changed: readonly StoredLook[]) => {
+  const refuseUnwritable = async () => {
     const kind = await load();
     if (unwritable.has(kind)) throw new BridgeFailure("refused", refusals[kind] ?? notSaved);
+  };
+
+  const write = async (changed: readonly StoredLook[]) => {
+    await refuseUnwritable();
     const known = await knownIds();
     const next =
       known === undefined ? changed : changed.filter(({ projectId }) => known.has(projectId));
@@ -152,13 +157,22 @@ export function createLooks({ home, store, chooseImage, window, cut }: LooksOpti
 
   return {
     forget,
-    flush: () => writer.flush(),
+    async flush() {
+      let settled: Promise<unknown> | undefined;
+      while (settled !== changing) {
+        settled = changing;
+        await settled;
+      }
+      await writer.flush();
+    },
     handlers: {
       "looks.list": async () => {
-        await load();
-        await queued(sweepIcons).catch((error: unknown) => {
-          console.error("Satellite could not sweep the project icons", error);
-        });
+        if (!unwritable.has(await load()) && !swept) {
+          swept = true;
+          await queued(sweepIcons).catch((error: unknown) => {
+            console.error("Satellite could not sweep the project icons", error);
+          });
+        }
         const looks = await Promise.all((await store.list()).map(lookOf));
         return { looks };
       },
@@ -174,6 +188,7 @@ export function createLooks({ home, store, chooseImage, window, cut }: LooksOpti
         }),
       "looks.choose-image": async ({ projectId }) => {
         await store.project(projectId);
+        await refuseUnwritable();
         if (choosing) throw new BridgeFailure("refused", "The file dialog is already open.");
         choosing = true;
         let path: string | undefined;
@@ -186,7 +201,7 @@ export function createLooks({ home, store, chooseImage, window, cut }: LooksOpti
         const icon = await cutIcon(path, cut);
         if (icon.kind === "refused") throw new BridgeFailure("refused", icon.sentence);
         return queued(async (): Promise<BridgeResponse<"looks.choose-image">> => {
-          await load();
+          await refuseUnwritable();
           const project = await store.project(projectId);
           try {
             await saveIcon(home, projectId, icon.png);
@@ -199,7 +214,7 @@ export function createLooks({ home, store, chooseImage, window, cut }: LooksOpti
       },
       "looks.clear-image": ({ projectId }) =>
         queued(async () => {
-          await load();
+          await refuseUnwritable();
           const project = await store.project(projectId);
           try {
             await deleteIcon(home, projectId);
