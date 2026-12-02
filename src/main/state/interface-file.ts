@@ -24,23 +24,25 @@ interface LoadedInterface {
   writable: boolean;
 }
 
-const fileVersion = 8;
+const fileVersion = 9;
 const storedState = interfaceState.extend({
   theme: z.string().max(100).pipe(themeChoice).catch("system"),
 });
-const version8 = storedState.extend({ version: z.literal(fileVersion) });
-const version7 = storedState
+const version9 = storedState.extend({ version: z.literal(fileVersion) });
+const priorState = storedState.omit({ answerCards: true });
+const version8 = priorState.extend({ version: z.literal(8) });
+const version7 = priorState
   .extend({ version: z.literal(7), agent: z.enum(["claude", "codex"]) })
-  .transform((file): z.output<typeof version8> => ({ ...file, version: fileVersion }));
-const version6 = storedState
+  .transform((file): z.output<typeof version8> => ({ ...file, version: 8 }));
+const version6 = priorState
   .omit({ agent: true })
   .extend({ version: z.literal(6) })
   .transform((file): z.output<typeof version8> => ({
     ...file,
-    version: fileVersion,
+    version: 8,
     agent: "claude",
   }));
-const legacyState = storedState.omit({ rail: true, agent: true }).extend({
+const legacyState = priorState.omit({ rail: true, agent: true }).extend({
   columns: z.strictObject({
     left: z.int().min(200).max(360),
     right: z.int().min(360).max(640),
@@ -85,7 +87,7 @@ const legacyFile = z
   .union([version1, version2, version3, version4, version5])
   .transform(({ columns, ...file }): z.output<typeof version8> => ({
     ...file,
-    version: fileVersion,
+    version: 8,
     agent: "claude",
     columns: {
       sidebar: clamp(columns.left, interfaceLimits.sidebar),
@@ -93,7 +95,14 @@ const legacyFile = z
     },
     rail: "shown",
   }));
-const fileSchema = z.union([version8, version7, version6, legacyFile]);
+const olderFile = z
+  .union([version8, version7, version6, legacyFile])
+  .transform((file): z.output<typeof version9> => ({
+    ...file,
+    version: fileVersion,
+    answerCards: true,
+  }));
+const fileSchema = z.union([version9, olderFile]);
 const notices: Record<JsonReadOutcome["kind"], string | null> = {
   read: null,
   missing: null,
@@ -125,6 +134,7 @@ async function readInterfaceFile(file: string): Promise<LoadedInterface> {
       rail: value.rail,
       theme: value.theme,
       notifications: value.notifications,
+      answerCards: value.answerCards,
       agent: value.agent,
       files: value.files,
       guideSeen: outcome.kind === "read" || outcome.kind === "missing" ? value.guideSeen : true,

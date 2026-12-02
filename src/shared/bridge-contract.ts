@@ -194,6 +194,7 @@ export const interfaceState = z.strictObject({
   rail: z.enum(["shown", "hidden"]),
   theme: themeChoice,
   notifications: z.boolean(),
+  answerCards: z.boolean(),
   guideSeen: z.boolean(),
   agent: agentKey,
   files: z
@@ -389,6 +390,7 @@ export const defaultInterfaceState: InterfaceState = {
   rail: "shown",
   theme: "system",
   notifications: true,
+  answerCards: true,
   guideSeen: false,
   agent: "claude",
   files: [],

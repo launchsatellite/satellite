@@ -80,7 +80,7 @@ async function focusedTestId(page: Page): Promise<string> {
 }
 
 async function shownText(page: Page, testId: string): Promise<string> {
-  if (testId === "terminal") return terminalText(page);
+  if (testId === "terminal" || testId === "answer-card-terminal") return terminalText(page, testId);
   const element = page.getByTestId(testId);
   return (await element.count()) === 0 ? "" : await element.first().innerText();
 }
@@ -148,8 +148,8 @@ function parseStep(raw: string): Step {
       return step(async ({ session }) => {
         const { page } = session;
         const read =
-          testId === "terminal"
-            ? await terminalText(page)
+          testId === "terminal" || testId === "answer-card-terminal"
+            ? await terminalText(page, testId)
             : await page.getByTestId(testId).innerText();
         return read.slice(0, textLimit);
       });

@@ -4,6 +4,7 @@ import { WebLinksAddon } from "@xterm/addon-web-links";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   bridgeLimits,
   type AgentKey,
@@ -43,6 +44,7 @@ interface TerminalViewProps {
   note: string | undefined;
   shown: boolean;
   focused: boolean;
+  slot: HTMLElement | null;
   onRestart: () => void;
   onStarted: () => void;
   onRefused: () => void;
@@ -97,6 +99,7 @@ export function TerminalView({
   note,
   shown,
   focused,
+  slot,
   onRestart,
   onStarted,
   onRefused,
@@ -109,6 +112,11 @@ export function TerminalView({
 }: TerminalViewProps) {
   const { projectId, workspace: key } = workspace;
   const host = useRef<HTMLDivElement>(null);
+  const [holder] = useState(() => {
+    const element = document.createElement("div");
+    element.className = "absolute inset-0";
+    return element;
+  });
   const pane = useRef<HTMLDivElement>(null);
   const show = useRef<() => void>(undefined);
   const hide = useRef<() => void>(undefined);
@@ -132,8 +140,7 @@ export function TerminalView({
   const endingOf = endingsOf(name);
 
   useEffect(() => {
-    const element = host.current;
-    if (element === null) return;
+    const element = holder;
     const follow = (event: MouseEvent, text: string) => {
       const step = linkFollow(text, opensLink(event));
       if (step === null) return;
@@ -354,12 +361,14 @@ export function TerminalView({
       gpu.end();
       void invoke("terminal.close", { id: terminalId });
     };
-  }, [terminalId, program, plain, agent, name, projectId, key, resume, firstMessage]);
+  }, [holder, terminalId, program, plain, agent, name, projectId, key, resume, firstMessage]);
 
   const dropZone = useCallback(
     (target: Node) =>
-      !noticed && !plain && pane.current?.contains(target) === true ? "prompt" : null,
-    [noticed, plain],
+      !noticed && !plain && (pane.current?.contains(target) === true || holder.contains(target))
+        ? "prompt"
+        : null,
+    [noticed, plain, holder],
   );
   const dropFiles = useCallback(
     (files: File[]) => {
@@ -408,12 +417,21 @@ export function TerminalView({
   }, [onAskLink, onAskPaste, notify, onMissing, onStarted, onRefused, onTitle]);
 
   useLayoutEffect(() => {
-    if (shown) return;
+    const place = slot ?? host.current;
+    if (place !== null && holder.parentElement !== place) place.append(holder);
+  }, [holder, slot]);
+
+  useLayoutEffect(() => {
+    if (shown || slot !== null) return;
     hide.current?.();
     return () => {
       wake.current?.();
     };
-  }, [shown]);
+  }, [shown, slot]);
+
+  useEffect(() => {
+    if (slot !== null) prompt.current?.focus();
+  }, [slot]);
 
   useEffect(() => {
     if (shown && focused) show.current?.();
@@ -426,10 +444,17 @@ export function TerminalView({
       data-testid={shown ? (focused ? "terminal" : "terminal-tile") : undefined}
       className="relative flex min-h-0 flex-1 flex-col bg-bg p-2 focus:outline-none"
     >
-      <div ref={host} className="min-h-0 flex-1" />
-      {filesOver && !noticed && (
-        <DropTarget label={`Drop to add to ${agentName}'s prompt`} testId="drop-prompt" />
-      )}
+      <div ref={host} className="relative min-h-0 flex-1" />
+      {filesOver &&
+        !noticed &&
+        (slot === null ? (
+          <DropTarget label={`Drop to add to ${agentName}'s prompt`} testId="drop-prompt" />
+        ) : (
+          createPortal(
+            <DropTarget label={`Drop to add to ${agentName}'s prompt`} testId="drop-prompt" />,
+            slot,
+          )
+        ))}
       {shown && (
         <div className={`flex flex-col gap-2 px-1 ${noticed || note !== undefined ? "pt-2" : ""}`}>
           <div className="flex flex-wrap items-center gap-3">
