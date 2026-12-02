@@ -1,6 +1,6 @@
 # 005 Inbox and notifications
 
-Status **Done** · Depends on **004**
+Status **In progress** · Depends on **004**
 
 ## Why
 
@@ -14,8 +14,10 @@ With agents in many workspaces, the cost is not knowing which one is blocked. In
 - A workspace leaves Inbox by itself when nothing there needs the user. Nothing about it is stored.
 - A needs you that arrives while the Settings page covers the sidebar shows as a toast, "A workspace needs you. Back to work shows it in Inbox." Pages in the centre leave the sidebar in view, so they need none.
 - A system notification when a workspace starts needing the user while the window is hidden, minimised or not focused. One per workspace entering Inbox, at most one every 5 seconds, and the workspaces that enter in between gathered into one that counts every workspace waiting. A notification names one workspace only when no other waits, so it always states everything waiting. Its words are Satellite's own with the cleaned workspace and project names, never anything a session said or ran. Clicking it brings the window forward and opens the workspace a single notification named while it still needs the user, otherwise the newest that does. One about a workspace's session closes by itself once no session there needs the user, even when its pull request still does. Any other closes once no workspace it named or counted needs the user. Answering Claude Code's question with Enter, a digit, Shift+Tab or Escape changes that session's status at once, before the approved work finishes.
+- An answer card at the bottom right of the centre when a session needs the user and is not on screen, meaning neither the shown tab of the selected workspace nor a tile on the Board. One card at a time, the session that has waited longest, with how many more wait under it. Folded, it is one line, the project's tile, the workspace icon in needs you, the workspace's name and the sentence its Inbox row would say, plus Not now. Clicking it opens the card on that session's own live terminal, the same one its tab holds, fitted to the card, so the user answers with the agent's own keys and stays where they were. Every key goes to the agent, Escape included. Clicking outside the card or its fold control folds it, and the workspace's name opens the workspace the way its Inbox row does. Once the session stops needing the user the card says Back to work for a moment and leaves, and the next one takes its place. Not now hides it until that session needs the user again. In a centre too narrow for the open card, clicking the card opens the workspace instead. The card never takes focus by itself.
 - The app icon carries the Inbox count on macOS and on Linux launchers that support it. Windows shows no count.
 - One setting turns notifications off, `notifications` in `interface.json`, flipped by Turn notifications off and Turn notifications on in the command menu. Inbox and its count keep working while it is off.
+- One setting turns answer cards off, `answerCards` in `interface.json`, on by default, flipped in Settings under Notifications and by Turn answer cards off and Turn answer cards on in the command menu. Inbox, its count and system notifications keep working while it is off.
 
 ## Decisions
 
@@ -30,6 +32,12 @@ With agents in many workspaces, the cost is not knowing which one is blocked. In
 | Satellite's own words and cleaned names in a notification | What the session asked | Notifications show on lock screens and stay in the system's history, and some systems read markup in the body. |
 | The switch stops notifications only | Turning off the count too | The count is the size of Inbox. A silent app icon is the system's per-app setting. |
 | A setting in `interface.json` with two commands, shown in Settings | A store of its own | The theme is chosen the same way, and Settings (spec 012) draws the same state. |
+| The answer card shows the session's own terminal, moved into the card and fitted to it | Approve and Deny buttons that type a key, or a copy of the prompt drawn by Satellite | What the user sees is exactly what the agent drew with every option it offers, it works the same for Claude Code, Codex and every agent with a status, and Satellite never types into an agent or reads what it asked. |
+| Answers only through the agent's own terminal | Allow and Deny through Claude Code's permission hook | Satellite would read the command and could approve for the agent, which reverses the rule that it only listens. |
+| One card, the longest waiting session first | A stack of cards, or newest first like Inbox | One answer at a time, and the oldest ask is the one holding work up longest. |
+| The open card leaves every key to the agent | Escape folds the card | Escape is an answer to Claude Code and Codex. |
+| No shortcut of its own, Cmd+J still opens the workspace | A second shortcut beside Cmd+J | Every shortcut is one key on Cmd, or Ctrl+Shift elsewhere, and Cmd+J already goes to what needs you. |
+| No wait time on the card or Inbox | A timer counting how long it waited | The order already says who waited longest, and the answer the user owes is the same either way. |
 
 ## Not in scope
 
@@ -44,3 +52,6 @@ Which pull requests need the user belongs to spec 008, which lists them here.
 - [x] Cmd+J, or Ctrl+Shift+J on Windows and Linux, opens alpha from beta on the session that needs you with focus in its terminal. Proof, the `inbox` journey, and `src/renderer/inbox/inbox.test.ts` on the order and the wrap.
 - [x] A needs you arriving while Settings is open shows the toast. Proof, scenario `needs-permission` with Settings opened while alpha's Claude Code turns to ask.
 - [x] With notifications off, none is raised and Inbox still fills. Proof, the driver with the recording notifier, and `src/main/inbox/notices.test.ts`.
+- [ ] With alpha asking while beta is selected, the answer card names alpha, opens on alpha's own terminal at the card's size, takes the answer, says Back to work and leaves with beta still selected, and alpha's terminal returns to its full size once opened. Proof, the `inbox` journey with the stand-in's resize events, and `src/renderer/answer-card/card-queue.test.ts` on which session gets the card.
+- [ ] No card shows for a session on screen, and Not now hides it until that session asks again. Proof, `src/renderer/answer-card/card-queue.test.ts`.
+- [ ] With answer cards off, no card shows and Inbox still fills, and older `interface.json` files load with cards on. Proof, the `inbox` journey through the command menu, and `src/main/state/interface-file.test.ts`.
