@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PullRequestFound } from "../../shared/bridge-contract.ts";
-import { rowReadout } from "./row-readout.ts";
+import { rowPixel, rowReadout } from "./row-readout.ts";
 
 function found(change: Partial<PullRequestFound> = {}): PullRequestFound {
   return {
@@ -50,5 +50,26 @@ describe("rowReadout", () => {
     expect(rowReadout(null, "idle", 1, true)).toBe("processes");
     expect(rowReadout(null, "idle", 0, true)).toBe("ahead");
     expect(rowReadout(null, "idle", 0, false)).toBeNull();
+  });
+});
+
+describe("rowPixel", () => {
+  it("shows Ready over the session unless the session needs you", () => {
+    expect(rowPixel(found(), "working")).toBe("ready");
+    expect(rowPixel(found(), "needs-you")).toBe("needs-you");
+  });
+
+  it("never shows Ready for passing checks while something else blocks", () => {
+    expect(rowPixel(found({ review: "review-required" }), "idle")).toBe("idle");
+    expect(rowPixel(found({ review: "review-required" }), "done")).toBe("done");
+  });
+
+  it("lets failing or pending checks outrank a calmer session", () => {
+    const failed = { failed: 1, pending: 0, passed: 2, total: 3 };
+    const pending = { failed: 0, pending: 1, passed: 2, total: 3 };
+    expect(rowPixel(found({ counts: failed }), "working")).toBe("needs-you");
+    expect(rowPixel(found({ counts: pending }), "done")).toBe("working");
+    expect(rowPixel(found({ state: "merged" }), "idle")).toBe("done");
+    expect(rowPixel(null, "running")).toBe("running");
   });
 });

@@ -1931,7 +1931,6 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
         onTakeOff: takeTileOff,
         board,
       };
-  const projectShown = agentsOf?.id;
   const filterRow =
     projects === undefined ? null : (
       <AgentsFilter projects={projects} agents={agents} chosen={chosen} onChange={changeFilter} />
@@ -2190,11 +2189,11 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
               <Sidebar
                 projects={projects}
                 selected={tiled ? null : state.selected}
-                projectShown={projectShown}
                 onSelect={select}
-                onShowAgents={creating ? undefined : showProjectAgents}
+                onShowAgents={showProjectAgents}
                 onNewWorkspace={newWorkspace}
                 onAboutRepo={openAbout}
+                onRemove={askRemove}
                 onArchive={askArchive}
                 onMove={move}
                 focusProjectId={added}
