@@ -241,6 +241,7 @@ async function filterTheBoard(session: AppSession, pids: readonly number[]): Pro
     every.map((key) => (key === "repo-delta-1" ? "strip-repo-delta-1" : `tile-${key}`)),
     "once delta left All's board",
   );
+  await tileFocused(session, "repo-alpha-1", "once delta's minus moved the focus to the next tile");
 
   await page.getByTestId("filter-repo").focus();
   await page.keyboard.press(`${adding}+Enter`);
@@ -249,6 +250,15 @@ async function filterTheBoard(session: AppSession, pids: readonly number[]): Pro
     session,
     workspaces.map((name) => `tile-repo-${name}-1`),
     `after ${adding}+Enter on the repo chip, which must not fill the board`,
+  );
+  const holder = await page.evaluate(() => {
+    const held = document.activeElement;
+    return held?.closest("[data-testid]")?.getAttribute("data-testid") ?? held?.tagName ?? "none";
+  });
+  assert.equal(
+    holder,
+    "filter-repo",
+    `the repo chip lost the focus to ${holder} before the second ${adding}+Enter`,
   );
   await page.keyboard.press(`${adding}+Enter`);
   await pressed(session, ["filter-all"], `after a second ${adding}+Enter on the repo chip`);
