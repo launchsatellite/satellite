@@ -1,5 +1,5 @@
 import { constants } from "node:fs";
-import { mkdir, open, unlink, type FileHandle } from "node:fs/promises";
+import { mkdir, open, opendir, unlink, type FileHandle } from "node:fs/promises";
 import { join } from "node:path";
 import { filesLimits, looksLimits } from "../../shared/bridge-contract.ts";
 import { readImageHeader } from "../files/image-size.ts";
@@ -24,15 +24,21 @@ export const iconRefusals = {
 
 const readFlags = constants.O_RDONLY | nonBlocking | noTerminal;
 const iconsFolder = "project-icons";
+const sweptEntries = 1000;
+const iconName = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.png$/;
 
-async function readBounded(handle: FileHandle, limit: number): Promise<Buffer | "too-large"> {
-  const buffer = Buffer.alloc(limit + 1);
+async function readBounded(
+  handle: FileHandle,
+  expected: number,
+  limit: number,
+): Promise<Buffer | "too-large" | undefined> {
+  const buffer = Buffer.alloc(expected + 1);
   let filled = 0;
   for (;;) {
     const { bytesRead } = await handle.read(buffer, filled, buffer.length - filled, filled);
     if (bytesRead === 0) return buffer.subarray(0, filled);
     filled += bytesRead;
-    if (filled > limit) return "too-large";
+    if (filled === buffer.length) return expected >= limit ? "too-large" : undefined;
   }
 }
 
@@ -51,7 +57,7 @@ async function readRegularFile(
     const info = await handle.stat();
     if (!info.isFile()) return undefined;
     if (info.size > limit) return "too-large";
-    return await readBounded(handle, limit);
+    return await readBounded(handle, Math.min(info.size, limit), limit);
   } catch {
     return undefined;
   } finally {
@@ -111,4 +117,23 @@ export async function deleteIcon(home: string, projectId: string): Promise<void>
   } catch (error) {
     if (!isMissing(error)) throw error;
   }
+}
+
+export async function iconIds(home: string): Promise<string[]> {
+  const ids: string[] = [];
+  let folder;
+  try {
+    folder = await opendir(join(home, iconsFolder));
+  } catch (error) {
+    if (isMissing(error)) return ids;
+    throw error;
+  }
+  let seen = 0;
+  for await (const entry of folder) {
+    seen += 1;
+    const id = iconName.exec(entry.name)?.[1];
+    if (id !== undefined && entry.isFile()) ids.push(id);
+    if (seen >= sweptEntries) break;
+  }
+  return ids;
 }

@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, readFile, realpath, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -24,6 +24,7 @@ async function setUp() {
       home,
       store: {
         list: () => Promise.resolve(projects),
+        writable: () => Promise.resolve(true),
         project: (id) => {
           const found = projects.find((project) => project.id === id);
           return found === undefined
@@ -126,6 +127,25 @@ describe("project looks", () => {
       message: "That file isn't a PNG or JPEG Satellite can read. Choose another image.",
     });
     await expect(readdir(join(home, "project-icons"))).rejects.toThrow();
+  });
+
+  it("drops the looks and images of projects no longer in Satellite, so the file stays bounded", async () => {
+    const { home, create } = await setUp();
+    const goneId = "6f1c2a7e-3b4d-4c5e-9f60-000000000009";
+    await writeFile(
+      join(home, "project-looks.json"),
+      JSON.stringify({ version: 1, looks: [{ projectId: goneId, hue: "rose", seed: 3 }] }),
+    );
+    await mkdir(join(home, "project-icons"));
+    await writeFile(join(home, "project-icons", `${goneId}.png`), tinyPng);
+    await writeFile(join(home, "project-icons", "notes.txt"), "kept");
+    const looks = create();
+    await looks.handlers["looks.list"]({}, page);
+    expect(await readdir(join(home, "project-icons"))).toEqual(["notes.txt"]);
+    await looks.handlers["looks.save"]({ projectId: alphaId, hue: "teal", seed: 1 }, page);
+    await looks.flush();
+    const saved: unknown = JSON.parse(await readFile(join(home, "project-looks.json"), "utf8"));
+    expect(saved).toEqual({ version: 1, looks: [{ projectId: alphaId, hue: "teal", seed: 1 }] });
   });
 
   it("sets a corrupt file aside and still gives every project its default face", async () => {

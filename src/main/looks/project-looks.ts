@@ -12,7 +12,7 @@ import { BridgeFailure, type BridgeHandlers } from "../bridge/registry.ts";
 import { shownProjectName, type ProjectStore } from "../projects/project-list.ts";
 import { projectLimit, type StoredProject } from "../projects/projects-file.ts";
 import { createJsonWriter, readJsonFile, type JsonReadOutcome } from "../state/json-file.ts";
-import { cutIcon, deleteIcon, readIcon, saveIcon, type IconCut } from "./project-icons.ts";
+import { cutIcon, deleteIcon, iconIds, readIcon, saveIcon, type IconCut } from "./project-icons.ts";
 
 interface StoredLook {
   projectId: string;
@@ -29,7 +29,7 @@ export interface Looks {
 }
 interface LooksOptions {
   home: string;
-  store: Pick<ProjectStore, "list" | "project">;
+  store: Pick<ProjectStore, "list" | "project" | "writable">;
   chooseImage: (window: BrowserWindow | undefined) => Promise<string | undefined>;
   window: () => BrowserWindow | undefined;
   cut: IconCut;
@@ -105,9 +105,15 @@ export function createLooks({ home, store, chooseImage, window, cut }: LooksOpti
     return run;
   };
 
-  const write = async (next: readonly StoredLook[]) => {
+  const knownIds = async (): Promise<Set<string> | undefined> =>
+    (await store.writable()) ? new Set((await store.list()).map(({ id }) => id)) : undefined;
+
+  const write = async (changed: readonly StoredLook[]) => {
     const kind = await load();
     if (unwritable.has(kind)) throw new BridgeFailure("refused", refusals[kind] ?? notSaved);
+    const known = await knownIds();
+    const next =
+      known === undefined ? changed : changed.filter(({ projectId }) => known.has(projectId));
     try {
       await writer.write({ version: fileVersion, looks: next });
     } catch (error) {
@@ -117,14 +123,31 @@ export function createLooks({ home, store, chooseImage, window, cut }: LooksOpti
     stored = next;
   };
 
+  const sweepIcons = async () => {
+    const known = await knownIds();
+    if (known === undefined) return;
+    for (const projectId of await iconIds(home)) {
+      if (known.has(projectId)) continue;
+      await deleteIcon(home, projectId).catch((error: unknown) => {
+        console.error("Satellite could not delete a forgotten project's icon", error);
+      });
+    }
+  };
+
   const forget = (projectId: string) =>
     queued(async () => {
-      await deleteIcon(home, projectId);
+      await deleteIcon(home, projectId).catch((error: unknown) => {
+        console.error("Satellite could not delete a removed project's icon", error);
+      });
       const kind = await load();
       const next = stored.filter((look) => look.projectId !== projectId);
       if (next.length === stored.length || unwritable.has(kind)) return;
-      await writer.write({ version: fileVersion, looks: next });
-      stored = next;
+      try {
+        await writer.write({ version: fileVersion, looks: next });
+        stored = next;
+      } catch (error) {
+        console.error("Satellite could not forget a removed project's look", error);
+      }
     });
 
   return {
@@ -133,6 +156,9 @@ export function createLooks({ home, store, chooseImage, window, cut }: LooksOpti
     handlers: {
       "looks.list": async () => {
         await load();
+        await queued(sweepIcons).catch((error: unknown) => {
+          console.error("Satellite could not sweep the project icons", error);
+        });
         const looks = await Promise.all((await store.list()).map(lookOf));
         return { looks };
       },
