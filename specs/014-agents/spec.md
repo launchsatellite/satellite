@@ -1,6 +1,6 @@
 # 014 Agents
 
-Status **In progress** · Depends on **004, 005, 015**
+Status **Done** · Depends on **004, 005, 015**
 
 ## Why
 
@@ -24,7 +24,7 @@ With agents running in several repos at once, the sidebar shows each workspace's
 - A tile too small to draw its agent, under 30 columns or 8 rows, hides its terminal and shows the session's state, its pixel, its state in words, its place and its session, and the sentence Grow the tile to see the terminal. The session keeps running at its last size and draws again as soon as the tile grows.
 - Every agent session not on the board is a cell in the strip at the right, 230px wide, headed Not on the board with its count and a plus that puts every session on the board, evened out. Needs you goes first, longest waiting first, then sidebar order. A cell's click or Enter swaps it with the focused tile. A tile's minus, shown on hover, on focus and on the focused tile, moves it to the strip. The strip shows only while it holds a session.
 - Cmd+1 to 9 focus the tiles in place order, columns first, then the strip's cells, which swap with the focused tile. Cmd+Enter fills the board with the focused tile and brings the others back. The arrangement lasts the run.
-- Dragging a tile's header, or a strip cell, onto a tile swaps the two when dropped on its middle and splits its room when dropped within a quarter of an edge, putting the dragged one beside, above or below it. Dropped on the strip, a tile leaves the board. The target looks like a file drop, a dashed `accent` edge over the half or whole it would take, with one label that says what happens.
+- Dragging a tile's header, or a strip cell, onto a tile swaps the two when dropped on its middle and splits its room when dropped within a quarter of an edge, putting the dragged one beside, above or below it. Dropped on the strip while it shows, a tile leaves the board, and Escape drops nothing. The target looks like a file drop, a dashed `accent` edge over the half or whole it would take, with one label that says what happens.
 
 ## Decisions
 
@@ -53,4 +53,4 @@ A Satellite feature is accepted on macOS, Windows and Linux.
 - [x] Choosing a row opens its workspace on that session with focus in its terminal. Proof, the `inbox` journey, where Enter on alpha under Needs you in Agents selects alpha with the keys in its terminal.
 - [x] Board shows the agent sessions of every repo as live tiles, evened out the first time, with the strip for the rest. Proof, the `repo-view` journey switching Agents to Board, and screenshots in light and dark.
 - [x] Dragging a divider resizes its two neighbours, shows each tile's size while it moves, and a tile under 30 by 8 shows its state. Proof, `board-layout.test.ts` and a run in the real window.
-- [ ] Moving a tile to the strip, putting it back, swapping and splitting by dropping all keep every terminal running without a restart. Proof, `board-layout.test.ts` and a run in the real window that types into a moved tile.
+- [x] Moving a tile to the strip, putting it back, swapping and splitting by dropping all keep every terminal running without a restart. Proof, `board-layout.test.ts` and a run in the real window that types into a moved tile.
