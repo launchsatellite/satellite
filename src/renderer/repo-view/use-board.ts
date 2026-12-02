@@ -45,6 +45,7 @@ export function useBoard(live: readonly string[]): BoardControl {
     setKept((current) => current ?? evenBoard(latest.current.live, area, cell));
   }, []);
   const change = useCallback((next: Board) => {
+    latest.current = { ...latest.current, layout: next };
     setKept(next);
   }, []);
   const evenOut = useCallback(() => {
