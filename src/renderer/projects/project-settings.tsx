@@ -72,6 +72,10 @@ function Label({ children }: { children: ReactNode }) {
   return <p className="text-[12px] text-dim">{children}</p>;
 }
 
+function firstShown(seed: number): number {
+  return Math.min(seed, glyphSeedLimit - shownGlyphs + 1);
+}
+
 function GlyphPane({
   face,
   onSave,
@@ -79,7 +83,7 @@ function GlyphPane({
   face: ProjectFace;
   onSave: (hue: ProjectHue, seed: number) => void;
 }) {
-  const [start, setStart] = useState(face.seed);
+  const [start, setStart] = useState(firstShown(face.seed));
   const seeds = Array.from({ length: shownGlyphs }, (_, at) => start + at);
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-2">
@@ -128,7 +132,7 @@ function GlyphPane({
           variant="secondary"
           size="small"
           onClick={() => {
-            setStart(Math.min(start + shownGlyphs, glyphSeedLimit - shownGlyphs + 1));
+            setStart(firstShown(start + shownGlyphs));
           }}
           testId="look-more"
         >
@@ -199,6 +203,17 @@ function ImagePane({
 }
 
 function IconSection({ project }: { project: ProjectView }) {
+  if (!useLooks().loaded) {
+    return (
+      <Section title="Icon">
+        <div className="h-[178px] rounded-[10px] border border-line bg-raised" />
+      </Section>
+    );
+  }
+  return <IconChoice project={project} />;
+}
+
+function IconChoice({ project }: { project: ProjectView }) {
   const looks = useLooks();
   const face = looks.faceOf(project.id) ?? defaultFace(project.name);
   const [mode, setMode] = useState<IconMode>(face.image === null ? "glyph" : "image");
