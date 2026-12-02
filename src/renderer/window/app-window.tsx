@@ -117,6 +117,7 @@ import {
 } from "../repo-view/repo-view.tsx";
 import { boardKeys } from "../repo-view/board-layout.ts";
 import { useBoard } from "../repo-view/use-board.ts";
+import { withUniqueTestIds } from "../ui/unique-test-ids.ts";
 import type { CentreFiles } from "../sessions/session-tabs.tsx";
 import { ColumnDivider } from "./column-divider.tsx";
 import { fitColumns, railFoldsBelow, reachableColumns, type RailShape } from "./columns.ts";
@@ -350,7 +351,12 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     };
   }, []);
   const everyTile = useMemo(
-    () => (projects ?? []).flatMap((project) => repoTiles(project, sessions)),
+    () =>
+      withUniqueTestIds(
+        (projects ?? [])
+          .flatMap((project) => repoTiles(project, sessions))
+          .map((tile) => ({ ...tile, testId: `${tile.repo}-${tile.testKey}` })),
+      ).map(({ testId, ...tile }) => ({ ...tile, testKey: testId })),
     [projects, sessions],
   );
   const everyKey = useMemo(() => everyTile.map((tile) => tile.tab.key), [everyTile]);
@@ -501,6 +507,18 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     },
     [chooseTile],
   );
+  const takeOff = board.takeOff;
+  const takeTileOff = useCallback(
+    (tile: RepoTile) => {
+      const next =
+        tile.tab.key === focusedKey
+          ? tiles.find((one) => one.tab.key !== tile.tab.key && placed?.includes(one.tab.key))
+          : undefined;
+      takeOff(tile.tab.key);
+      if (next !== undefined) focusTile(next);
+    },
+    [focusedKey, tiles, placed, takeOff, focusTile],
+  );
   const open = useCallback(
     (ref: WorkspaceRef | undefined) => {
       if (ref === undefined) return;
@@ -549,7 +567,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     setAgentsView(view);
     setChecking(false);
     if (view === "list") {
-      setRepoView(null);
+      setRepoView((shown) => (shown?.kind === "board" ? null : shown));
       setPage({ kind: "agents" });
       return;
     }
@@ -1706,7 +1724,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
               : [
                   {
                     id,
-                    title: `Focus ${tileName(tile)}`,
+                    title: `Focus ${tileName(tile, boardShown)}`,
                     shortcut: { key: String(index + 1) },
                     available: true,
                     run: () => {
@@ -1858,6 +1876,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
           filled: repoView.filled,
           onFocus: focusTile,
           onChoose: chooseTile,
+          onTakeOff: takeTileOff,
           board: boardShown ? board : undefined,
         };
   const centreEdges = {

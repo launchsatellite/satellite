@@ -32,6 +32,7 @@ export interface DividerRect {
 }
 
 export const leastTile: Size = { width: 160, height: 96 };
+export const stripWidth = 230;
 export const leastDrawn = { columns: 30, rows: 8 };
 const roomyTerminal = { columns: 80, rows: 24 };
 

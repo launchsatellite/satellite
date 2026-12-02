@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { agentStateWords } from "../sessions/agent-list.ts";
 import { pixelOf } from "../sessions/session-pixel.ts";
 import { Button } from "../ui/button.tsx";
@@ -7,12 +7,15 @@ import { VisibleName } from "../ui/visible-name.tsx";
 import {
   pairSizes,
   resized,
+  leastTile,
   sharedEvenly,
+  stripWidth,
   type Board,
   type Divider,
   type DividerRect,
 } from "./board-layout.ts";
 import { StripCell, type RepoTile } from "./repo-view.tsx";
+export { stripWidth } from "./board-layout.ts";
 import type { Size } from "./tile-layout.ts";
 
 interface Drag {
@@ -22,7 +25,6 @@ interface Drag {
   sizes: readonly [number, number];
 }
 
-export const stripWidth = 230;
 const keyStep = 16;
 
 function dividerName(divider: Divider): string {
@@ -49,6 +51,16 @@ function BoardDivider({
   const drag = useRef<Drag | null>(null);
   const [active, setActive] = useState(false);
   const across = rect.divider.kind === "column";
+  const stopped = useRef(onDragging);
+  useEffect(() => {
+    stopped.current = onDragging;
+  }, [onDragging]);
+  useEffect(
+    () => () => {
+      if (drag.current !== null) stopped.current(false);
+    },
+    [],
+  );
   const at = (event: PointerEvent) => (across ? event.clientX : event.clientY);
   const start = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
@@ -87,13 +99,16 @@ function BoardDivider({
     const sizes = pairSizes(board, rect.divider, area);
     onChange(resized(board, rect.divider, sizes, event.key === forth ? keyStep : -keyStep));
   };
-  const before = pairSizes(board, rect.divider, area)[0];
+  const [before, after] = pairSizes(board, rect.divider, area);
+  const least = across ? leastTile.width : leastTile.height;
   return (
     <div
       role="separator"
       aria-orientation={across ? "vertical" : "horizontal"}
       aria-label={dividerName(rect.divider)}
       aria-valuenow={Math.round(before)}
+      aria-valuemin={least}
+      aria-valuemax={Math.max(least, Math.round(before + after - least))}
       tabIndex={0}
       data-testid={`board-divider-${rect.divider.kind}-${rect.divider.kind === "row" ? `${String(rect.divider.column)}-` : ""}${String(rect.divider.index)}`}
       style={{
@@ -198,11 +213,30 @@ export function BoardStrip({
   );
 }
 
-export function CompactState({ tile, repo }: { tile: RepoTile; repo: string }) {
+export function CompactState({
+  tile,
+  repo,
+  focused,
+}: {
+  tile: RepoTile;
+  repo: string;
+  focused: boolean;
+}) {
+  const card = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = card.current;
+    if (!focused || element === null) return;
+    const held = document.activeElement;
+    const stray =
+      held === null || held === document.body || element.parentElement?.contains(held) === true;
+    if (stray) element.focus({ preventScroll: true });
+  }, [focused]);
   return (
     <div
+      ref={card}
+      tabIndex={-1}
       data-testid={`compact-${tile.testKey}`}
-      className="flex min-h-0 flex-1 flex-col items-start justify-center gap-[6px] overflow-hidden p-3"
+      className="flex min-h-0 flex-1 flex-col items-start justify-center gap-[6px] overflow-hidden p-3 focus:outline-none"
     >
       <span
         className={`flex items-center gap-2 text-[12.5px] ${tile.tab.status === "needs-you" ? "font-semibold text-sigfg" : "text-fg2"}`}

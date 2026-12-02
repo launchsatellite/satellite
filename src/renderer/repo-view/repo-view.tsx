@@ -34,6 +34,7 @@ export interface RepoTiles {
   filled: boolean;
   onFocus: (tile: RepoTile) => void;
   onChoose: (tile: RepoTile) => void;
+  onTakeOff?: (tile: RepoTile) => void;
   board?: BoardControl;
 }
 
@@ -98,11 +99,12 @@ export function focusedTile(
   selected: WorkspaceRef | null,
 ): RepoTile | undefined {
   const active = tiles.filter((tile) => tile.tab.key === sessions.activeAgentOf(tile.ref));
-  return active.find((tile) => sameRef(selected, tile.ref)) ?? active[0];
+  return active.find((tile) => sameRef(selected, tile.ref)) ?? active[0] ?? tiles[0];
 }
 
-export function tileName(tile: RepoTile): string {
-  return `${visibleText(tile.label)}, ${visibleText(tile.tab.name)}`;
+export function tileName(tile: RepoTile, withRepo = false): string {
+  const place = withRepo ? `${visibleText(tile.repo)}, ` : "";
+  return `${place}${visibleText(tile.label)}, ${visibleText(tile.tab.name)}`;
 }
 
 export function measuredCell(): Size {

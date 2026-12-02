@@ -458,7 +458,8 @@ export function SessionsPane({
     board !== undefined && focusedAt !== -1 ? tiles[focusedAt]?.tab.key : undefined;
   const filledKey =
     filled && boardFocus !== undefined && placed.includes(boardFocus) ? boardFocus : undefined;
-  const boardStrip = board !== undefined && filledKey === undefined && strip.length > 0;
+  const boardStrip =
+    board !== undefined && board.laidOut && filledKey === undefined && strip.length > 0;
   const innerWidth =
     area === undefined
       ? undefined
@@ -471,10 +472,12 @@ export function SessionsPane({
         : { width: innerWidth, height: innerHeight },
     [innerWidth, innerHeight],
   );
+  const wholeWidth = area === undefined ? undefined : Math.max(0, area.width - 2 * tileGap);
   const onArea = board?.onArea;
   useEffect(() => {
-    if (onArea !== undefined && inner !== undefined && cell !== undefined) onArea(inner, cell);
-  }, [onArea, inner, cell]);
+    if (onArea === undefined || wholeWidth === undefined || innerHeight === undefined) return;
+    if (cell !== undefined) onArea({ width: wholeWidth, height: innerHeight }, cell);
+  }, [onArea, wholeWidth, innerHeight, cell]);
   const rects = new Map<string, TileRect>(
     board === undefined || inner === undefined
       ? []
@@ -591,7 +594,7 @@ export function SessionsPane({
               role={tile === undefined ? "tabpanel" : "group"}
               id={sessionPanelId(tab.key)}
               aria-labelledby={tile === undefined ? sessionTabId(tab.key) : undefined}
-              aria-label={tile === undefined ? undefined : tileName(tile)}
+              aria-label={tile === undefined ? undefined : tileName(tile, board !== undefined)}
               aria-current={tile !== undefined && focused ? "true" : undefined}
               data-testid={tile === undefined ? undefined : `tile-${tile.testKey}`}
               data-state={tile?.tab.status}
@@ -635,12 +638,14 @@ export function SessionsPane({
                     board === undefined || filledKey !== undefined
                       ? undefined
                       : () => {
-                          board.takeOff(tile.tab.key);
+                          repo?.onTakeOff?.(tile);
                         }
                   }
                 />
               )}
-              {compact && tile !== undefined && <CompactState tile={tile} repo={tile.repo} />}
+              {compact && tile !== undefined && (
+                <CompactState tile={tile} repo={tile.repo} focused={focused} />
+              )}
               <div hidden={compact} className="flex min-h-0 flex-1 flex-col">
                 <TerminalView
                   key={tab.terminalId}
@@ -700,7 +705,7 @@ export function SessionsPane({
             onDragging={setResizing}
           />
         )}
-        {board !== undefined && placed.length === 0 && tiles.length > 0 && (
+        {board?.laidOut === true && placed.length === 0 && tiles.length > 0 && (
           <p
             style={{ right: stripWidth + 2 * tileGap }}
             className="absolute inset-y-0 left-0 m-auto h-fit px-8 text-center text-[13px] text-fg2"

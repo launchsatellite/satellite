@@ -220,14 +220,14 @@ async function run(session: AppSession): Promise<void> {
   await waitUntil(
     async () => {
       onBoard = await shownTiles(session);
-      return workspaces.every((name) => onBoard.includes(`tile-${name}-1`));
+      return workspaces.every((name) => onBoard.includes(`tile-repo-${name}-1`));
     },
     promptTimeoutMs,
     () => `the board never showed every session as a tile, it showed ${onBoard.join(", ")}`,
   );
-  await page.getByTestId("tile-delta-1").click();
-  await tileFocused(session, "delta-1", "after a click on its tile on the board");
-  await typesOnlyInto(session, "tile-delta-1", "board");
+  await page.getByTestId("tile-repo-delta-1").click();
+  await tileFocused(session, "repo-delta-1", "after a click on its tile on the board");
+  await typesOnlyInto(session, "tile-repo-delta-1", "board");
 
   await page.getByTestId("workspace-repo-gamma").click();
   await page.getByTestId("session-tabs").waitFor();

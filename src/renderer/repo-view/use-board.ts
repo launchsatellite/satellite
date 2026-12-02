@@ -3,11 +3,12 @@ import {
   boardKeys,
   evenBoard,
   keptBoard,
+  stripWidth,
   swappedIn,
   takenOff,
   type Board,
 } from "./board-layout.ts";
-import type { Size } from "./tile-layout.ts";
+import { tileGap, type Size } from "./tile-layout.ts";
 
 export interface BoardControl {
   layout: Board;
@@ -18,6 +19,11 @@ export interface BoardControl {
   putAllOn: () => void;
   bring: (key: string, target: string | undefined) => void;
   takeOff: (key: string) => void;
+}
+
+function roomFor(area: Size, keys: readonly string[], live: readonly string[]): Size {
+  const stripStays = live.some((key) => !keys.includes(key));
+  return stripStays ? { ...area, width: Math.max(0, area.width - stripWidth - tileGap) } : area;
 }
 
 export function useBoard(live: readonly string[]): BoardControl {
@@ -31,7 +37,8 @@ export function useBoard(live: readonly string[]): BoardControl {
   }, [layout, live]);
   const even = useCallback((keys: readonly string[]) => {
     const sized = measure.current;
-    if (sized !== null) setKept(evenBoard(keys, sized.area, sized.cell));
+    if (sized === null) return;
+    setKept(evenBoard(keys, roomFor(sized.area, keys, latest.current.live), sized.cell));
   }, []);
   const onArea = useCallback((area: Size, cell: Size) => {
     measure.current = { area, cell };
