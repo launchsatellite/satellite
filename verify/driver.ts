@@ -38,6 +38,7 @@ export interface AppSession {
   gitEnv: Record<string, string>;
   folder(name: string): string;
   answerFolderDialog(path: string | undefined): Promise<void>;
+  answerImageDialog(path: string | undefined): Promise<void>;
   dropFolder(path: string): Promise<void>;
   drag(step: DragStep, testId: string): Promise<void>;
   openedLinks(): Promise<string[]>;
@@ -68,6 +69,7 @@ interface AppPaths {
   gitConfig: string;
   log: string;
   dialog: string;
+  imageDialog: string;
   links: string;
   copies: string;
   notices: string;
@@ -234,6 +236,7 @@ function appEnvironment(
     gitConfig,
     log,
     dialog,
+    imageDialog,
     links,
     copies,
     notices,
@@ -256,6 +259,7 @@ function appEnvironment(
   env["SATELLITE_VERIFY_SCENARIO"] = options.scenario;
   env["SATELLITE_VERIFY_LOG"] = log;
   env["SATELLITE_VERIFY_FOLDER_DIALOG"] = dialog;
+  env["SATELLITE_VERIFY_IMAGE_DIALOG"] = imageDialog;
   env["SATELLITE_VERIFY_LINKS"] = links;
   env["SATELLITE_VERIFY_COPIES"] = copies;
   env["SATELLITE_VERIFY_NOTICES"] = notices;
@@ -637,6 +641,7 @@ export async function launchApp(options: LaunchOptions): Promise<AppSession> {
   const userHome = join(temp, "user-home");
   const log = join(temp, "stand-ins.jsonl");
   const dialog = join(temp, "folder-dialog.txt");
+  const imageDialog = join(temp, "image-dialog.txt");
   const links = join(temp, "links.txt");
   const copies = join(temp, "copies.jsonl");
   const notices = join(temp, "notices.jsonl");
@@ -651,6 +656,7 @@ export async function launchApp(options: LaunchOptions): Promise<AppSession> {
     gitConfig,
     log,
     dialog,
+    imageDialog,
     links,
     copies,
     notices,
@@ -734,6 +740,7 @@ export async function launchApp(options: LaunchOptions): Promise<AppSession> {
       return join(temp, "folders", ...segments);
     },
     answerFolderDialog: (path) => writeFile(dialog, path ?? ""),
+    answerImageDialog: (path) => writeFile(imageDialog, path ?? ""),
     dropFolder: (path) => dragOn(page, "drop", "column-centre", [path]),
     drag: (step, testId) => dragOn(page, step, testId, [join(repo, "README.md")]),
     async mark(name) {

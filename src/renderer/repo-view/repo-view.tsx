@@ -13,6 +13,7 @@ import { Button } from "../ui/button.tsx";
 import { codeType } from "../ui/code-type.ts";
 import { KeyHint } from "../ui/key-hint.tsx";
 import { Segmented } from "../ui/segmented.tsx";
+import { ProjectTile } from "../ui/project-tile.tsx";
 import { StatusPixel } from "../ui/status-pixel.tsx";
 import { VisibleName } from "../ui/visible-name.tsx";
 import { TopRow, type Frame } from "../window/top-row.tsx";
@@ -184,6 +185,7 @@ export function TileHeader({
       className="group/header @container flex touch-none select-none h-[30px] flex-none items-center gap-[7px] border-b border-line pr-1 pl-[10px] text-[12px] whitespace-nowrap"
     >
       <StatusPixel state={pixel} size={6} />
+      {repo !== undefined && <ProjectTile projectId={tile.ref.projectId} size={14} />}
       {repo !== undefined && (
         <span
           dir="ltr"

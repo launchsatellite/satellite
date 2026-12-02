@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from "react";
 import type { ProjectView, WorkspaceRef } from "../../shared/bridge-contract.ts";
 import { repeatedNames, shownProject } from "../../shared/project-names.ts";
 import { workspaceLabel } from "../projects/use-projects.ts";
+import { ProjectTile } from "../ui/project-tile.tsx";
 import { StatusPixel } from "../ui/status-pixel.tsx";
 import { rowLook, rowRing } from "../ui/row-look.ts";
 import { Tooltip } from "../ui/tooltip.tsx";
@@ -128,7 +129,10 @@ export function InboxList({ rows, projects, selected, onOpen }: InboxListProps) 
                     }}
                     className={`flex w-full items-start gap-2 px-2 py-[6px] text-left text-[13px] whitespace-nowrap ${rowLook(current)} ${rowRing}`}
                   >
-                    <span className="mt-[6px] flex flex-none">
+                    <span className="mt-[3px] flex flex-none">
+                      <ProjectTile projectId={projectId} size={14} />
+                    </span>
+                    <span className="mt-[7px] flex flex-none">
                       <StatusPixel state="needs-you" size={6} />
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col gap-px">

@@ -7,8 +7,8 @@ export function AboutButton() {
       variant="ghost"
       size="small"
       icon="info"
-      label="About this repo"
-      tooltip="About this repo"
+      label="Project settings"
+      tooltip="Project settings"
       testId="about-repo"
     />
   );

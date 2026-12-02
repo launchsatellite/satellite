@@ -140,11 +140,15 @@ async function writeAtomically(file: string, value: unknown): Promise<void> {
       `${basename(file)} would be larger than the ${String(maxFileBytes)} bytes Satellite reads back`,
     );
   }
+  await writeFileAtomically(file, text);
+}
+
+export async function writeFileAtomically(file: string, data: string | Uint8Array): Promise<void> {
   const temp = join(dirname(file), `.${basename(file)}.${randomUUID()}.tmp`);
   try {
     const handle = await open(temp, "wx", 0o600);
     try {
-      await handle.writeFile(text);
+      await handle.writeFile(data);
       await handle.sync();
     } finally {
       await handle.close();

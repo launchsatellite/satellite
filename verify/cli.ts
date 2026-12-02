@@ -287,6 +287,13 @@ function parseStep(raw: string): Step {
       }
       return step(({ session }) => session.answerFolderDialog(chosenFolder(session, target)));
     }
+    case "choose-image": {
+      const target = needsValue();
+      if (!folderTarget.test(target) || target === "repo") {
+        throw new Error("step choose-image needs cancel or a file like images/logo.png");
+      }
+      return step(({ session }) => session.answerImageDialog(chosenFolder(session, target)));
+    }
     case "drop": {
       const target = needsValue();
       if (!folderTarget.test(target) || target === "cancel") {

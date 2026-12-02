@@ -14,6 +14,7 @@ import { Button } from "../ui/button.tsx";
 import { chipLook } from "../ui/chip.ts";
 import { Icon } from "../ui/icon.tsx";
 import { StatusPixel } from "../ui/status-pixel.tsx";
+import { ProjectTile } from "../ui/project-tile.tsx";
 import { VisibleName } from "../ui/visible-name.tsx";
 import { TopRow, type Frame } from "../window/top-row.tsx";
 import { nextStepLabels, type NextStepKind } from "./next-step.ts";
@@ -116,8 +117,11 @@ export function WorkspaceHeader({
         <h1
           data-testid="workspace-title"
           dir="ltr"
-          className="flex min-w-0 text-[14px] font-semibold whitespace-pre [unicode-bidi:isolate]"
+          className="flex min-w-0 items-center text-[14px] font-semibold whitespace-pre [unicode-bidi:isolate]"
         >
+          <span className="mr-2 flex flex-none">
+            <ProjectTile projectId={project.id} size={14} testId="workspace-title-tile" />
+          </span>
           <span className="min-w-[2ch] shrink-[1000] truncate font-normal text-dim">
             <VisibleName text={project.name} />
           </span>

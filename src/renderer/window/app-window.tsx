@@ -70,7 +70,8 @@ import { holderOf, workspaceGroups } from "../projects/workspace-groups.ts";
 import { uncommittedWords } from "../projects/worktree-words.ts";
 import { WorktreesPanel, WorktreesSummary } from "../projects/worktrees-panel.tsx";
 import { nextStep, pullRequestFacts, type NextStepKind } from "../projects/next-step.ts";
-import { RepoPage } from "../projects/repo-page.tsx";
+import { LooksProvider } from "../looks/project-looks.tsx";
+import { ProjectSettings } from "../projects/project-settings.tsx";
 import { RemoveProjectDialog } from "../projects/remove-project-dialog.tsx";
 import { runningHere } from "../projects/running-here.ts";
 import { WorkspaceHeader } from "../projects/workspace-header.tsx";
@@ -1359,7 +1360,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
           },
           {
             id: "project.about",
-            title: "About this repo",
+            title: "Project settings",
             available: aboutRepo !== undefined,
             run: () => {
               if (aboutRepo !== undefined) openAbout(aboutRepo);
@@ -2125,7 +2126,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
           },
         ];
 
-  return (
+  const content = (
     <AgentsProvider value={choices}>
       <CommandsProvider registry={registry}>
         <div
@@ -2220,7 +2221,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                   edges={centreEdges}
                 />
               ) : pageRepo !== undefined ? (
-                <RepoPage
+                <ProjectSettings
                   key={pageRepo.id}
                   project={pageRepo}
                   sessions={runningHere(pageRepo, openAgents, () => 0).sessions}
@@ -2454,5 +2455,10 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
         </div>
       </CommandsProvider>
     </AgentsProvider>
+  );
+  return (
+    <LooksProvider projects={projects} notify={notify}>
+      {content}
+    </LooksProvider>
   );
 }

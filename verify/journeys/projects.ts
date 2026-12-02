@@ -183,6 +183,8 @@ async function run(session: AppSession): Promise<void> {
     "alpha moved down was above beta again after the restart",
   );
 
+  await chooseLook(session);
+
   await runCommand(session, "remove", "command-project-remove");
   await visible(session, "remove-project-dialog", "after Remove this repo");
   await session.page.getByTestId("remove-project-confirm").click();
@@ -196,6 +198,13 @@ async function run(session: AppSession): Promise<void> {
   await session.screenshot("projects-removed");
 
   compareSnapshots(before, await snapshot(session.folder("alpha")));
+  const looks = await readFile(join(session.home, "project-looks.json"), "utf8");
+  assert.deepEqual(JSON.parse(looks), { version: 1, looks: [] }, "alpha's look outlived alpha");
+  assert.deepEqual(
+    await readdir(join(session.home, "project-icons")),
+    [],
+    "alpha's image outlived alpha",
+  );
 
   const betaGit = join(session.folder("beta"), ".git");
   const betaGitAside = join(session.folder("beta"), "git-aside");
@@ -277,11 +286,11 @@ async function run(session: AppSession): Promise<void> {
   await session.screenshot("projects-missing");
   await session.page.getByTestId("project-beta").hover();
   await session.page.getByTestId("about-project-beta").click();
-  await visible(session, "repo-page", "after About beta in the sidebar");
+  await visible(session, "project-settings", "after the settings of beta in the sidebar");
   const told = await session.page.getByTestId("repo-folder").innerText();
-  assert.equal(told, session.folder("beta"), "About this repo told another folder");
+  assert.equal(told, session.folder("beta"), "Project settings told another folder");
   await session.page.getByTestId("remove-project").click();
-  await visible(session, "remove-project-dialog", "after Remove this repo on the page");
+  await visible(session, "remove-project-dialog", "after Remove this project on the page");
   await session.page.getByTestId("remove-project-confirm").click();
   await toastReads(
     session,
@@ -294,6 +303,71 @@ async function run(session: AppSession): Promise<void> {
     session.consoleErrors.length,
     0,
     `the window logged ${String(session.consoleErrors.length)} console errors, the first is ${JSON.stringify(session.consoleErrors[0])}`,
+  );
+}
+
+async function tileReads(
+  session: AppSession,
+  look: string,
+  when: string,
+  mainBar: boolean,
+): Promise<void> {
+  const ids = mainBar ? ["look-project-alpha", "workspace-title-tile"] : ["look-project-alpha"];
+  const tiles = ids.map((id) => session.page.getByTestId(id));
+  let shown = "";
+  await waitUntil(
+    async () => {
+      const read = await Promise.all(
+        tiles.map(async (tile) => {
+          if ((await tile.count()) === 0) return "missing";
+          const [hue, seed, image] = await Promise.all(
+            ["data-hue", "data-seed", "data-image"].map((name) => tile.getAttribute(name)),
+          );
+          return image === "true" ? "image" : `${hue ?? ""} ${seed ?? ""}`;
+        }),
+      );
+      shown = read.join(", ");
+      return read.every((each) => each === look);
+    },
+    waitMs,
+    () => `alpha's tiles read "${shown}" ${when} instead of "${look}"`,
+  );
+}
+
+async function chooseLook(session: AppSession): Promise<void> {
+  await runCommand(session, "project settings", "command-project-about");
+  await visible(session, "project-settings", "after Project settings");
+  await session.page.getByTestId("look-hue-rose").click();
+  await session.page.getByTestId("look-glyph-2").click();
+  await tileReads(session, "rose 2", "after choosing rose and the third glyph", false);
+  await session.page.getByTestId("look-mode-image").click();
+  await session.answerImageDialog(session.folder("images/notes.png"));
+  await session.page.getByTestId("look-choose-image").click();
+  await toastReads(
+    session,
+    "That file isn't a PNG or JPEG Satellite can read. Choose another image.",
+    "after choosing a text file named .png",
+  );
+  await tileReads(session, "rose 2", "after the text file was refused", false);
+  await session.answerImageDialog(session.folder("images/logo.png"));
+  await session.page.getByTestId("look-choose-image").click();
+  await tileReads(session, "image", "after choosing a PNG", false);
+  await session.screenshot("projects-look-image");
+  await session.relaunch();
+  await tileReads(session, "image", "after a restart", true);
+  await runCommand(session, "project settings", "command-project-about");
+  await session.page.getByTestId("look-remove-image").click();
+  await tileReads(session, "rose 2", "after removing the image past a restart", false);
+  await session.page.getByTestId("look-choose-image").click();
+  await tileReads(session, "image", "after choosing the PNG again", false);
+  await session.page.getByTestId("project-settings-back").click();
+  await gone(session, "project-settings", "after Back");
+  await visible(session, "workspace-title-tile", "in the main bar after Back");
+  await tileReads(session, "image", "in the sidebar and the main bar", true);
+  assert.equal(
+    (await readdir(join(session.home, "project-icons"))).length,
+    1,
+    "alpha's image was not on disk before alpha was removed",
   );
 }
 

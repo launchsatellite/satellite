@@ -126,6 +126,7 @@ async function runJourney(journey: Journey, target: AppTarget): Promise<Outcome>
     gitEnv: session.gitEnv,
     folder: (name) => session.folder(name),
     answerFolderDialog: (path) => session.answerFolderDialog(path),
+    answerImageDialog: (path) => session.answerImageDialog(path),
     dropFolder: (path) => session.dropFolder(path),
     drag: (step, testId) => session.drag(step, testId),
     openedLinks: () => session.openedLinks(),

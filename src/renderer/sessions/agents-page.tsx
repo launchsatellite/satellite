@@ -3,6 +3,7 @@ import { visibleText } from "../../shared/visible-text.ts";
 import { ageReadout, ageWords } from "../processes/process-words.ts";
 import { chipLook } from "../ui/chip.ts";
 import { rowLook, rowRing } from "../ui/row-look.ts";
+import { ProjectTile } from "../ui/project-tile.tsx";
 import { StatusPixel } from "../ui/status-pixel.tsx";
 import { withUniqueTestIds } from "../ui/unique-test-ids.ts";
 import { visibleLabel } from "../ui/visible-name.tsx";
@@ -96,9 +97,10 @@ export function AgentsPage({
                       onClick={() => {
                         onOpen(agent);
                       }}
-                      className={`grid h-12 w-full grid-cols-[8px_minmax(0,1fr)_minmax(0,0.8fr)_72px_64px] items-center gap-3 px-3 text-left text-[13px] ${rowLook(false)} ${rowRing}`}
+                      className={`grid h-12 w-full grid-cols-[8px_14px_minmax(0,1fr)_minmax(0,0.8fr)_72px_64px] items-center gap-3 px-3 text-left text-[13px] ${rowLook(false)} ${rowRing}`}
                     >
                       <StatusPixel state={agent.pixel} />
+                      <ProjectTile projectId={agent.ref.projectId} size={14} />
                       <span className="flex min-w-0 flex-col">
                         <span className="truncate font-semibold text-fg">
                           {visibleLabel(agent.label)}
