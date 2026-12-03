@@ -14,7 +14,12 @@ import { createLooks, type Looks } from "./looks/project-looks.ts";
 import { chooseFolder, chooseImage, chooseProfileFolder } from "./platform/folder-dialog.ts";
 import { emptyOverlay, profileOverlay, type Overlay } from "./profiles/profile-environment.ts";
 import { createProfileHandlers } from "./profiles/profile-handlers.ts";
-import { createProfileStore, type ProfileStore } from "./profiles/profile-store.ts";
+import { createStatusReader } from "./profiles/profile-status.ts";
+import {
+  createProfileStore,
+  type ProfileStore,
+  type StoredProfile,
+} from "./profiles/profile-store.ts";
 import { yourFolders } from "./profiles/your-folders.ts";
 import { isInsidePath, samePath } from "./platform/paths.ts";
 import { prepareSatelliteHome, satelliteHome } from "./platform/satellite-home.ts";
@@ -74,6 +79,12 @@ import { createQuitGate } from "./window/quit-gate.ts";
 import type { QuitFacts } from "./window/quit-question.ts";
 import { settleForQuit } from "./window/quit-settle.ts";
 import { prepareVerification, startedByDriver, underVerification } from "./window/verification.ts";
+
+async function overlayFor(profile: StoredProfile | undefined): Promise<Overlay> {
+  if (profile === undefined) return emptyOverlay;
+  const gh = profile.parts.gh === null ? undefined : await resolveTool("gh");
+  return profileOverlay(profile, gh?.args.length === 0 ? gh.file : undefined);
+}
 
 function allowedOrigin(entryUrl: string): string {
   return entryUrl.startsWith(`${appOrigin}/`) ? appOrigin : new URL(entryUrl).origin;
@@ -143,6 +154,7 @@ async function start({
     throw new BridgeFailure("failed", "Profiles are not ready yet.");
   };
   const profileHandlers = createProfileHandlers(profiles);
+  const statusReader = createStatusReader({ version: app.getVersion() });
   registerBridge(
     {
       "tools.check": checkTools,
@@ -158,7 +170,11 @@ async function start({
       }),
       ...agents.handlers,
       ...profileHandlers,
-      "profiles.status": profilesNotReady,
+      "profiles.status": async ({ id }) =>
+        statusReader.read(
+          id,
+          id === null ? emptyOverlay : await overlayFor(await profiles.profile(id)),
+        ),
       "profiles.environment": profilesNotReady,
       ...projects.handlers,
       ...looks.handlers,
@@ -262,12 +278,8 @@ function assemble(home: string): Parts {
     window: mainWindow,
     yourFolders,
   });
-  const overlayOf = async (projectId: string): Promise<Overlay> => {
-    const profile = await profiles.profileOf(projectId);
-    if (profile === undefined) return emptyOverlay;
-    const gh = profile.parts.gh === null ? undefined : await resolveTool("gh");
-    return profileOverlay(profile, gh?.args.length === 0 ? gh.file : undefined);
-  };
+  const overlayOf = async (projectId: string): Promise<Overlay> =>
+    overlayFor(await profiles.profileOf(projectId));
   const notices = createNotices({
     inFront: () => windowCountsInFront(windowInFront),
     subject: (ref) => noticeSubject(projects.store, ref),

@@ -14,7 +14,7 @@ export interface Overlay {
 
 export const emptyOverlay: Overlay = { set: {}, remove: [], gitConfig: [] };
 
-const folderVariables: Readonly<Record<ProfileTool, string>> = {
+export const folderVariables: Readonly<Record<ProfileTool, string>> = {
   claude: "CLAUDE_CONFIG_DIR",
   codex: "CODEX_HOME",
   gh: "GH_CONFIG_DIR",
