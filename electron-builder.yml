@@ -37,6 +37,9 @@ mac:
   category: public.app-category.developer-tools
   identity: "-"
   hardenedRuntime: false
+  extendInfo:
+    NSMicrophoneUsageDescription: A program in a Satellite terminal wants to use the microphone, like your agent's voice input.
+    NSAppleEventsUsageDescription: A program in a Satellite terminal wants to control another app.
 win:
   target: nsis
 linux:

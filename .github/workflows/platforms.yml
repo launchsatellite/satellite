@@ -66,7 +66,7 @@ jobs:
       matrix:
         label: ${{ fromJSON(inputs.systems) }}
     runs-on: ${{ fromJSON('{"macos":"macos-26","windows":"windows-2025","linux":"ubuntu-24.04"}')[matrix.label] }}
-    timeout-minutes: ${{ inputs.release && 45 || 20 }}
+    timeout-minutes: ${{ inputs.release && 60 || 20 }}
     environment: ${{ inputs.release && matrix.label == 'macos' && startsWith(github.ref, 'refs/tags/v') && 'release' || '' }}
     defaults:
       run:
@@ -108,6 +108,8 @@ jobs:
         run: |
           version="v$(node -p "require('./package.json').version")"
           [ "$version" = "$GITHUB_REF_NAME" ] || { echo "::error::Tag $GITHUB_REF_NAME and package version $version differ"; exit 1; }
+          git fetch --quiet --no-tags --filter=blob:none --unshallow origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD || { echo "::error::Tag $GITHUB_REF_NAME is not on main"; exit 1; }
       - run: npm ci
         timeout-minutes: 5
       - run: npm run build
