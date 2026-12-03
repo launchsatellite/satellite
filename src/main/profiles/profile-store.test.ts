@@ -207,6 +207,21 @@ describe("profile store", () => {
     expect(await readFile(target, "utf8")).toBe("changed");
   });
 
+  it("shortens a long skipped name from the front", async () => {
+    const { setup, create } = await setUp();
+    const deep = join(setup, "claude", "plugins", "p".repeat(60), "q".repeat(60));
+    await mkdir(deep, { recursive: true });
+    await writeFile(join(deep, "auth.json"), "secret");
+    const copy = { choice: "own", copy: true } as const;
+    const { skipped } = await create().save(
+      draft("Work", { parts: { claude: copy, codex: same, gh: same } }),
+    );
+    expect(skipped).toHaveLength(1);
+    expect(skipped[0]).toHaveLength(100);
+    expect(skipped[0]?.startsWith("…")).toBe(true);
+    expect(skipped[0]?.endsWith("/auth.json")).toBe(true);
+  });
+
   it("saves a chosen folder at once with its real path, and cancel changes nothing", async () => {
     const { home, picked, create } = await setUp();
     const store = create();

@@ -104,6 +104,11 @@ function noticeFor(kind: JsonReadOutcome["kind"], file: string): string | null {
   return `Satellite couldn't read ${file}, so it won't start a project's tools until you restart it.`;
 }
 
+function shortened(name: string): string {
+  const limit = 100;
+  return name.length <= limit ? name : `…${name.slice(name.length - (limit - 1))}`;
+}
+
 function lowerName(name: string): string {
   return name.toLowerCase();
 }
@@ -266,7 +271,7 @@ export function createProfileStore({
           ? [...profiles, profile]
           : profiles.map((kept) => (kept.id === id ? profile : kept)),
       );
-      return { profile, made, skipped: skipped.slice(0, 20) };
+      return { profile, made, skipped: skipped.slice(0, 20).map(shortened) };
     });
 
   const remove = (id: string) =>
