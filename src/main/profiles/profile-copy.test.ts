@@ -193,4 +193,29 @@ describe("copying your setup", () => {
       ["model = 'gpt'", "[projects.x]", "forced_login_method = 'keep'", ""].join("\n"),
     );
   });
+
+  it("never copies a login nested in a copied folder, or a link to one", async () => {
+    const { root, from, to } = await folders();
+    await put(root, { "real/auth.json": "secret", "real/skill/SKILL.md": "ok" });
+    await put(from, {
+      "plugins/x/auth.json": "secret",
+      "plugins/x/.credentials.json": "secret",
+      "plugins/x/hosts.yml": "secret",
+      "plugins/x/keep.json": "ok",
+    });
+    await put(from, { "skills/a/SKILL.md": "ok" });
+    await symlink(join(root, "real", "auth.json"), join(from, "plugins", "x", "login.json"));
+    await symlink(join(root, "real", "auth.json"), join(from, "skills", "a", "hosts-link"));
+    await symlink(join(root, "real", "skill"), join(from, "skills", "linked"));
+    const { skipped } = await copyYourSetup("claude", { folder: from, claudeJson: null }, to);
+    expect(skipped.sort()).toEqual([
+      "plugins/x/.credentials.json",
+      "plugins/x/auth.json",
+      "plugins/x/hosts.yml",
+      "plugins/x/login.json",
+      "skills/a/hosts-link",
+    ]);
+    expect(await listing(to)).toEqual(["plugins/x/keep.json", "skills/a/SKILL.md"]);
+    expect((await lstat(join(to, "skills", "linked"))).isSymbolicLink()).toBe(true);
+  });
 });

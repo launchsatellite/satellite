@@ -1,5 +1,5 @@
-import { chmod, cp, lstat, readdir, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { chmod, cp, lstat, readdir, readFile, readlink, writeFile } from "node:fs/promises";
+import { join, relative } from "node:path";
 import { signInVariables, type ProfileTool } from "../../shared/profiles.ts";
 
 export interface YourSources {
@@ -35,6 +35,7 @@ const droppedEnv = new Set([
   "CLAUDE_CODE_USE_VERTEX",
   "CLAUDE_CODE_USE_FOUNDRY",
 ]);
+const loginFiles = new Set([".credentials.json", "auth.json", "hosts.yml"]);
 const forcedLogin = /^\s*(forced_login_method|forced_chatgpt_workspace_id)\s*=/;
 const tableHeader = /^\s*\[/;
 
@@ -148,7 +149,20 @@ export async function copyYourSetup(
       const source = join(from.folder, name);
       if ((await lstatOrUndefined(source)) === undefined) return;
       const target = join(to, name);
+      const isLogin = async (path: string) => {
+        const base = path.split(/[\\/]/).pop() ?? "";
+        if (loginFiles.has(base)) return true;
+        const info = await lstat(path);
+        if (!info.isSymbolicLink()) return false;
+        const pointed = (await readlink(path)).split(/[\\/]/).pop() ?? "";
+        return loginFiles.has(pointed);
+      };
       await cp(source, target, {
+        filter: async (path) => {
+          if (!(await isLogin(path))) return true;
+          skipped.push(relative(from.folder, path).replaceAll("\\", "/"));
+          return false;
+        },
         recursive: true,
         dereference: false,
         verbatimSymlinks: true,
