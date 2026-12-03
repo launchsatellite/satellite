@@ -3,6 +3,7 @@ import { app, dialog, session } from "electron";
 import type { InterfaceState } from "../shared/bridge-contract.ts";
 import { createSavedAgents, type SavedAgents } from "./agents/saved-agents.ts";
 import { registerBridge } from "./bridge/bridge-ipc.ts";
+import { BridgeFailure } from "./bridge/registry.ts";
 import { createChanges, type Changes } from "./changes/changes-handlers.ts";
 import { protectHome } from "./changes/file-sides.ts";
 import { createFiles, type Files } from "./files/files-handlers.ts";
@@ -131,6 +132,9 @@ async function start({
   await hardenSession(session.defaultSession, entryUrl);
   hardenWebContents(entryUrl);
   handleAppProtocol(join(app.getAppPath(), "out/renderer"));
+  const profilesNotReady = () => {
+    throw new BridgeFailure("failed", "Profiles are not ready yet.");
+  };
   registerBridge(
     {
       "tools.check": checkTools,
@@ -145,6 +149,13 @@ async function start({
         );
       }),
       ...agents.handlers,
+      "profiles.list": profilesNotReady,
+      "profiles.save": profilesNotReady,
+      "profiles.remove": profilesNotReady,
+      "profiles.choose-folder": profilesNotReady,
+      "profiles.status": profilesNotReady,
+      "profiles.environment": profilesNotReady,
+      "profiles.use": profilesNotReady,
       ...projects.handlers,
       ...looks.handlers,
       ...workspaces.handlers,

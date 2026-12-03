@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { glyphSeedLimit, projectHues } from "./project-glyph.ts";
+import { profileLimits, profileTools } from "./profiles.ts";
 import { curatedThemeIds } from "./themes/curated-themes.ts";
 import { isStartRef, workspaceNameLimit, workspaceNameProblem } from "./workspace-name.ts";
 
@@ -51,6 +52,9 @@ export type FileTabs = z.output<typeof fileTabs>;
 export type ImageType = z.output<typeof imageType>;
 export type FileSides = BridgeResponse<"changes.file">;
 export type ProjectLook = z.output<typeof projectLook>;
+export type ProfileView = z.output<typeof profileView>;
+export type AccountStatus = z.output<typeof accountStatus>;
+export type PartChoice = z.output<typeof partChoice>;
 export type BridgeResult<T> =
   { ok: true; value: T } | { ok: false; error: { code: BridgeErrorCode; message: string } };
 
@@ -447,6 +451,39 @@ const projectLook = z.strictObject({
 });
 const lookOf = z.strictObject({ projectId: z.uuid() });
 
+const profileName = z.string().min(1).max(profileLimits.nameChars);
+const profileFolder = z.string().min(1).max(profileLimits.folderChars);
+const profileCommits = z.strictObject({
+  name: z.string().min(1).max(profileLimits.commitNameChars),
+  email: z.string().min(3).max(profileLimits.emailChars).includes("@"),
+});
+const profileView = z.strictObject({
+  id: z.uuid(),
+  name: profileName,
+  hue: z.enum(projectHues),
+  parts: z.strictObject({
+    claude: profileFolder.nullable(),
+    codex: profileFolder.nullable(),
+    gh: profileFolder.nullable(),
+  }),
+  commits: profileCommits.nullable(),
+});
+const partChoice = z.enum(["same", "own"]);
+const partRequest = z.strictObject({ choice: partChoice, copy: z.boolean() });
+const accountStatus = z.discriminatedUnion("state", [
+  z.strictObject({ state: z.literal("same") }),
+  z.strictObject({
+    state: z.literal("signed-in"),
+    account: z.string().max(300).nullable(),
+    detail: z.string().max(300).nullable(),
+    folder: profileFolder,
+  }),
+  z.strictObject({ state: z.literal("signed-out"), folder: profileFolder }),
+  z.strictObject({ state: z.literal("missing") }),
+  z.strictObject({ state: z.literal("unknown"), folder: profileFolder.nullable() }),
+]);
+const environmentEntries = 16;
+
 export const bridgeRequests = {
   "tools.check": { request: empty, response: toolCheck },
   "tools.check-codex": { request: empty, response: agentState },
@@ -464,6 +501,57 @@ export const bridgeRequests = {
   "agents.remove": {
     request: z.strictObject({ id: customAgentId }),
     response: z.strictObject({ agents: customAgents }),
+  },
+  "profiles.list": {
+    request: empty,
+    response: z.strictObject({
+      profiles: z.array(profileView).max(profileLimits.profiles),
+      used: z.array(z.strictObject({ projectId: z.uuid(), profileId: z.uuid() })).max(200),
+      notice: z.string().max(300).nullable(),
+    }),
+  },
+  "profiles.save": {
+    request: z.strictObject({
+      id: z.uuid().nullable(),
+      name: profileName,
+      hue: z.enum(projectHues),
+      parts: z.strictObject({ claude: partRequest, codex: partRequest, gh: partRequest }),
+      commits: profileCommits.nullable(),
+    }),
+    response: z.strictObject({
+      profile: profileView,
+      skipped: z.array(z.string().min(1).max(100)).max(20),
+    }),
+  },
+  "profiles.remove": { request: z.strictObject({ id: z.uuid() }), response: empty },
+  "profiles.choose-folder": {
+    request: z.strictObject({ id: z.uuid(), tool: z.enum(profileTools) }),
+    response: z.discriminatedUnion("outcome", [
+      z.strictObject({ outcome: z.literal("canceled") }),
+      z.strictObject({ outcome: z.literal("chosen"), profile: profileView }),
+    ]),
+  },
+  "profiles.status": {
+    request: z.strictObject({ id: z.uuid().nullable() }),
+    response: z.strictObject({
+      claude: accountStatus,
+      codex: accountStatus,
+      gh: accountStatus,
+      commits: profileCommits.nullable(),
+    }),
+  },
+  "profiles.environment": {
+    request: z.strictObject({ id: z.uuid() }),
+    response: z.strictObject({
+      set: z
+        .array(z.tuple([z.string().min(1).max(200), z.string().max(profileLimits.folderChars)]))
+        .max(environmentEntries),
+      removed: z.array(z.string().min(1).max(200)).max(environmentEntries),
+    }),
+  },
+  "profiles.use": {
+    request: z.strictObject({ projectId: z.uuid(), profileId: z.uuid().nullable() }),
+    response: empty,
   },
   "interface.load": {
     request: empty,
@@ -807,6 +895,14 @@ export const bridgeRequests = {
         workspace: workspaceRef,
         resume: z.boolean(),
         firstMessage: firstMessage.optional(),
+        cols,
+        rows,
+      }),
+      z.strictObject({
+        id: terminalId,
+        program: z.literal("sign-in"),
+        profile: z.uuid(),
+        tool: z.enum(profileTools),
         cols,
         rows,
       }),

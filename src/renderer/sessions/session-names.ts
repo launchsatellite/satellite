@@ -3,7 +3,7 @@ import { agentNames } from "../../shared/agent-names.ts";
 import { promptText } from "../../shared/prompt-text.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 
-export type Program = BridgeRequest<"terminal.start">["program"];
+export type Program = Exclude<BridgeRequest<"terminal.start">["program"], "sign-in">;
 interface NamedSession {
   key: string;
   program: Program;

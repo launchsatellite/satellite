@@ -18,6 +18,13 @@ const toolCheck: ToolCheck = {
   },
 };
 const look = { projectId: terminalId, hue: "sky", seed: 0, image: null } as const;
+const profile = {
+  id: terminalId,
+  name: "Work",
+  hue: "sky",
+  parts: { claude: "/profiles/work/claude", codex: null, gh: null },
+  commits: null,
+} as const;
 const codexCheck: AgentState = { state: "too-old", version: "0.171.0", minimum: "0.172.0" };
 
 function spies() {
@@ -33,6 +40,28 @@ function spies() {
       Promise.resolve({ agents: [], saved: true }),
     ),
     "agents.remove": vi.fn<BridgeHandler<"agents.remove">>(() => Promise.resolve({ agents: [] })),
+    "profiles.list": vi.fn<BridgeHandler<"profiles.list">>(() =>
+      Promise.resolve({ profiles: [], used: [], notice: null }),
+    ),
+    "profiles.save": vi.fn<BridgeHandler<"profiles.save">>(() =>
+      Promise.resolve({ profile, skipped: [] }),
+    ),
+    "profiles.remove": vi.fn<BridgeHandler<"profiles.remove">>(() => Promise.resolve({})),
+    "profiles.choose-folder": vi.fn<BridgeHandler<"profiles.choose-folder">>(() =>
+      Promise.resolve({ outcome: "canceled" }),
+    ),
+    "profiles.status": vi.fn<BridgeHandler<"profiles.status">>(() =>
+      Promise.resolve({
+        claude: { state: "same" },
+        codex: { state: "missing" },
+        gh: { state: "unknown", folder: null },
+        commits: null,
+      }),
+    ),
+    "profiles.environment": vi.fn<BridgeHandler<"profiles.environment">>(() =>
+      Promise.resolve({ set: [], removed: [] }),
+    ),
+    "profiles.use": vi.fn<BridgeHandler<"profiles.use">>(() => Promise.resolve({})),
     "interface.load": vi.fn<BridgeHandler<"interface.load">>(() =>
       Promise.resolve({ state: defaultInterfaceState, notice: null }),
     ),
@@ -413,6 +442,54 @@ describe("createBridgeRouter", () => {
     }
     noHandlerRan(handlers);
     expect(await route("agents.save", agent, owner)).toMatchObject({ ok: true });
+  });
+
+  it("refuses profile requests that are too long, carry extra keys or send a path with a sign-in", async () => {
+    const handlers = spies();
+    const route = createBridgeRouter(handlers);
+    const own = { choice: "own", copy: false };
+    const save = {
+      id: null,
+      name: "Work",
+      hue: "sky",
+      parts: { claude: own, codex: own, gh: own },
+      commits: null,
+    };
+    const saves = [
+      { name: "x".repeat(41) },
+      { name: "" },
+      { path: "/Users/<name>/profile" },
+      { parts: { claude: own, codex: own, gh: own, git: own } },
+      { parts: { claude: { choice: "own", copy: false, folder: "/" }, codex: own, gh: own } },
+      { commits: { name: "A", email: "nobody" } },
+    ];
+    for (const extra of saves) {
+      const result = await route("profiles.save", { ...save, ...extra }, owner);
+      expect(result, JSON.stringify(extra)).toMatchObject({
+        ok: false,
+        error: { code: "invalid-request" },
+      });
+    }
+    const start = {
+      id: terminalId,
+      program: "sign-in",
+      profile: terminalId,
+      tool: "gh",
+      cols: 80,
+      rows: 24,
+    };
+    for (const extra of [
+      { workspace: { projectId: terminalId, workspace: "main" } },
+      { tool: "git" },
+    ]) {
+      expect(await route("terminal.start", { ...start, ...extra }, owner)).toMatchObject({
+        ok: false,
+        error: { code: "invalid-request" },
+      });
+    }
+    noHandlerRan(handlers);
+    expect(await route("profiles.save", save, owner)).toMatchObject({ ok: true });
+    expect(await route("terminal.start", start, owner)).toMatchObject({ ok: true });
   });
 
   it("refuses a project id that is not a uuid", async () => {

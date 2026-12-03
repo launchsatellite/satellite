@@ -99,7 +99,7 @@ interface Launch {
 }
 interface Session {
   readonly id: string;
-  readonly program: StartRequest["program"];
+  readonly program: Exclude<StartRequest["program"], "sign-in">;
   readonly agent: CustomAgentId | undefined;
   readonly owner: BridgeOwner;
   readonly workspace: WorkspaceRef;
@@ -775,6 +775,9 @@ export function createTerminalSessions({
   };
 
   const start = async (request: StartRequest, owner: BridgeOwner) => {
+    if (request.program === "sign-in") {
+      throw new BridgeFailure("failed", "Profiles are not ready yet.");
+    }
     const { id, program, workspace, cols, rows } = request;
     const { resume, firstMessage } =
       request.program !== "shell" ? request : { resume: false, firstMessage: undefined };
