@@ -10,8 +10,8 @@ export function createProfileHandlers(
   return {
     "profiles.list": () => profiles.list(),
     "profiles.save": async (draft) => {
-      const { profile } = await profiles.save(draft);
-      return { profile, skipped: [] };
+      const { profile, skipped } = await profiles.save(draft);
+      return { profile, skipped };
     },
     "profiles.remove": async ({ id }) => {
       await profiles.remove(id);

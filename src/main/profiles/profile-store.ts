@@ -7,10 +7,11 @@ import type { BridgeRequest, ProfileView } from "../../shared/bridge-contract.ts
 import { profileLimits, profileTools, type ProfileTool } from "../../shared/profiles.ts";
 import { projectHues } from "../../shared/project-glyph.ts";
 import { BridgeFailure } from "../bridge/registry.ts";
-import { samePath } from "../platform/paths.ts";
+import { comparablePath, isInsidePath, samePath } from "../platform/paths.ts";
 import type { ProjectStore } from "../projects/project-list.ts";
 import { projectLimit } from "../projects/projects-file.ts";
 import { createJsonWriter, readJsonFile, type JsonReadOutcome } from "../state/json-file.ts";
+import { copyYourSetup } from "./profile-copy.ts";
 import type { YourFolders } from "./your-folders.ts";
 
 export type StoredProfile = ProfileView;
@@ -24,7 +25,9 @@ export interface ProfileStore {
   list(): Promise<StoredProfiles>;
   profile(id: string): Promise<StoredProfile>;
   profileOf(projectId: string): Promise<StoredProfile | undefined>;
-  save(draft: ProfileDraft): Promise<{ profile: StoredProfile; made: ProfileTool[] }>;
+  save(
+    draft: ProfileDraft,
+  ): Promise<{ profile: StoredProfile; made: ProfileTool[]; skipped: string[] }>;
   remove(id: string): Promise<void>;
   chooseFolder(id: string, tool: ProfileTool): Promise<StoredProfile | undefined>;
   use(projectId: string, profileId: string | null): Promise<void>;
@@ -231,12 +234,22 @@ export function createProfileStore({
       const id = existing?.id ?? randomUUID();
       const parts: Record<ProfileTool, string | null> = { claude: null, codex: null, gh: null };
       const made: ProfileTool[] = [];
+      const skipped: string[] = [];
+      const yours = await yourFolders();
       for (const tool of profileTools) {
         if (draft.parts[tool].choice === "same") continue;
         const kept = existing?.parts[tool] ?? null;
         if (kept === null) {
-          parts[tool] = await makeFolder(id, tool);
+          const folder = await makeFolder(id, tool);
+          parts[tool] = folder;
           made.push(tool);
+          if (draft.parts[tool].copy) {
+            const from = {
+              folder: yours[tool],
+              claudeJson: tool === "claude" ? yours.claudeJson : null,
+            };
+            skipped.push(...(await copyYourSetup(tool, from, folder)).skipped);
+          }
         } else {
           parts[tool] = kept;
         }
@@ -253,7 +266,7 @@ export function createProfileStore({
           ? [...profiles, profile]
           : profiles.map((kept) => (kept.id === id ? profile : kept)),
       );
-      return { profile, made };
+      return { profile, made, skipped: skipped.slice(0, 20) };
     });
 
   const remove = (id: string) =>
@@ -299,8 +312,29 @@ export function createProfileStore({
         "That's your setup's own folder. Choose Same as your setup instead.",
       );
     }
+    const ownFolders = [yours.claude, yours.codex, yours.gh];
+    if (ownFolders.some((own) => isInsidePath(own, real) || isInsidePath(real, own))) {
+      throw new BridgeFailure(
+        "refused",
+        "That folder holds your setup's own sign-in. Choose an empty folder instead.",
+      );
+    }
     return queued(async () => {
       const current = await find(id);
+      const usedBefore = profiles.some((other) =>
+        profileTools.some(
+          (part) =>
+            !(other.id === id && part === tool) &&
+            other.parts[part] !== null &&
+            comparablePath(other.parts[part]) === comparablePath(real),
+        ),
+      );
+      if (usedBefore) {
+        throw new BridgeFailure(
+          "refused",
+          "Another profile already uses that folder. Choose another one.",
+        );
+      }
       const profile = { ...current, parts: { ...current.parts, [tool]: real } };
       await writeProfiles(profiles.map((kept) => (kept.id === id ? profile : kept)));
       return profile;

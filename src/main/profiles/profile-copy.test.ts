@@ -1,0 +1,196 @@
+import {
+  lstat,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  readlink,
+  realpath,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { copyYourSetup } from "./profile-copy.ts";
+
+async function folders() {
+  const root = await realpath(await mkdtemp(join(tmpdir(), "satellite copy ")));
+  const from = join(root, "from");
+  const to = join(root, "to");
+  await mkdir(from);
+  await mkdir(to);
+  return { root, from, to };
+}
+
+async function put(base: string, files: Record<string, string>) {
+  for (const [name, text] of Object.entries(files)) {
+    await mkdir(join(base, name, ".."), { recursive: true });
+    await writeFile(join(base, name), text);
+  }
+}
+
+async function listing(base: string): Promise<string[]> {
+  const all = await readdir(base, { recursive: true, withFileTypes: true });
+  return all
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name).slice(base.length + 1))
+    .sort();
+}
+
+const claudeFiles = {
+  "settings.json": "{}",
+  "CLAUDE.md": "x",
+  "rules/a.md": "x",
+  "skills/s/SKILL.md": "x",
+  "agents/a.md": "x",
+  "commands/c.md": "x",
+  "output-styles/o.md": "x",
+  "plugins/p.json": "x",
+  "keybindings.json": "[]",
+};
+const never = {
+  ".credentials.json": "secret",
+  "auth.json": "secret",
+  "hosts.yml": "secret",
+  "history.jsonl": "x",
+  "projects/p/chat.jsonl": "x",
+  "sessions/s.json": "x",
+};
+
+describe("copying your setup", () => {
+  it("copies exactly the listed entries", async () => {
+    const { root, from, to } = await folders();
+    await put(from, { ...claudeFiles, ...never });
+    await put(root, { "claude.json": JSON.stringify({ mcpServers: { a: {} }, other: 1 }) });
+    const { skipped } = await copyYourSetup(
+      "claude",
+      { folder: from, claudeJson: join(root, "claude.json") },
+      to,
+    );
+    expect(skipped).toEqual([]);
+    expect(await listing(to)).toEqual([".claude.json", ...Object.keys(claudeFiles)].sort());
+    const codex = await folders();
+    await put(codex.from, {
+      "config.toml": "model = 'x'\n",
+      "AGENTS.md": "x",
+      "prompts/p.md": "x",
+      "skills/s/SKILL.md": "x",
+      ...never,
+    });
+    await copyYourSetup("codex", { folder: codex.from, claudeJson: null }, codex.to);
+    expect(await listing(codex.to)).toEqual(
+      ["AGENTS.md", "config.toml", "prompts/p.md", "skills/s/SKILL.md"].sort(),
+    );
+    const gh = await folders();
+    await put(gh.from, { "config.yml": "x", ...never });
+    await copyYourSetup("gh", { folder: gh.from, claudeJson: null }, gh.to);
+    expect(await listing(gh.to)).toEqual(["config.yml"]);
+  });
+
+  it("never copies a login, history or conversations", async () => {
+    const { from, to } = await folders();
+    await put(from, { ...claudeFiles, ...never });
+    await copyYourSetup("claude", { folder: from, claudeJson: null }, to);
+    const copied = await listing(to);
+    for (const name of Object.keys(never)) expect(copied).not.toContain(name);
+    expect(copied.some((name) => name.startsWith("projects") || name.startsWith("sessions"))).toBe(
+      false,
+    );
+  });
+
+  it("drops apiKeyHelper, force login keys and sign-in env keys from settings.json and keeps the rest", async () => {
+    const { from, to } = await folders();
+    await put(from, {
+      "settings.json": JSON.stringify({
+        apiKeyHelper: "x",
+        forceLoginMethod: "console",
+        forceLoginOrgUUID: "x",
+        awsAuthRefresh: "x",
+        awsCredentialExport: "x",
+        gcpAuthRefresh: "x",
+        model: "opus",
+        permissions: { allow: ["Bash(ls)"] },
+        env: {
+          ANTHROPIC_API_KEY: "k",
+          ANTHROPIC_AUTH_TOKEN: "k",
+          CLAUDE_CODE_OAUTH_TOKEN: "k",
+          CLAUDE_CODE_USE_BEDROCK: "1",
+          CLAUDE_CODE_USE_VERTEX: "1",
+          CLAUDE_CODE_USE_FOUNDRY: "1",
+          KEEP: "yes",
+        },
+      }),
+    });
+    await copyYourSetup("claude", { folder: from, claudeJson: null }, to);
+    expect(JSON.parse(await readFile(join(to, "settings.json"), "utf8"))).toEqual({
+      model: "opus",
+      permissions: { allow: ["Bash(ls)"] },
+      env: { KEEP: "yes" },
+    });
+  });
+
+  it("keeps only mcpServers from .claude.json", async () => {
+    const { root, from, to } = await folders();
+    await put(root, {
+      "claude.json": JSON.stringify({
+        oauthAccount: { emailAddress: "a@b.c" },
+        userID: "u",
+        mcpServers: { docs: { command: "docs" } },
+      }),
+    });
+    await copyYourSetup("claude", { folder: from, claudeJson: join(root, "claude.json") }, to);
+    expect(JSON.parse(await readFile(join(to, ".claude.json"), "utf8"))).toEqual({
+      mcpServers: { docs: { command: "docs" } },
+    });
+  });
+
+  it("skips an unreadable settings.json and names it", async () => {
+    const { from, to } = await folders();
+    await put(from, { "settings.json": "{ nope", "CLAUDE.md": "x" });
+    const { skipped } = await copyYourSetup("claude", { folder: from, claudeJson: null }, to);
+    expect(skipped).toEqual(["settings.json"]);
+    expect(await listing(to)).toEqual(["CLAUDE.md"]);
+  });
+
+  it("skips a settings.json that is a link and never follows it out of the folder", async () => {
+    const { root, from, to } = await folders();
+    await put(root, { "outside.json": '{"model":"x"}' });
+    await symlink(join(root, "outside.json"), join(from, "settings.json"));
+    const { skipped } = await copyYourSetup("claude", { folder: from, claudeJson: null }, to);
+    expect(skipped).toEqual(["settings.json"]);
+    expect(await listing(to)).toEqual([]);
+  });
+
+  it("keeps links in a copied folder as links and files private", async () => {
+    const { root, from, to } = await folders();
+    await put(root, { "outside.md": "outside" });
+    await put(from, { "rules/a.md": "x" });
+    await symlink(join(root, "outside.md"), join(from, "rules", "link.md"));
+    await copyYourSetup("claude", { folder: from, claudeJson: null }, to);
+    expect(await readFile(join(to, "rules", "a.md"), "utf8")).toBe("x");
+    expect((await lstat(join(to, "rules", "link.md"))).isSymbolicLink()).toBe(true);
+    expect(await readlink(join(to, "rules", "link.md"))).toBe(join(root, "outside.md"));
+    if (process.platform !== "win32") {
+      expect((await lstat(join(to, "rules", "a.md"))).mode & 0o777).toBe(0o600);
+    }
+  });
+
+  it("drops Codex's forced login lines and keeps the rest of config.toml", async () => {
+    const { from, to } = await folders();
+    await put(from, {
+      "config.toml": [
+        "model = 'gpt'",
+        "forced_login_method = 'chatgpt'",
+        "forced_chatgpt_workspace_id = 'w'",
+        "[projects.x]",
+        "forced_login_method = 'keep'",
+        "",
+      ].join("\n"),
+    });
+    await copyYourSetup("codex", { folder: from, claudeJson: null }, to);
+    expect(await readFile(join(to, "config.toml"), "utf8")).toBe(
+      ["model = 'gpt'", "[projects.x]", "forced_login_method = 'keep'", ""].join("\n"),
+    );
+  });
+});

@@ -1,0 +1,162 @@
+import { chmod, cp, lstat, readdir, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { signInVariables, type ProfileTool } from "../../shared/profiles.ts";
+
+export interface YourSources {
+  folder: string;
+  claudeJson: string | null;
+}
+
+const listed: Record<ProfileTool, readonly string[]> = {
+  claude: [
+    "CLAUDE.md",
+    "rules",
+    "skills",
+    "agents",
+    "commands",
+    "output-styles",
+    "plugins",
+    "keybindings.json",
+  ],
+  codex: ["AGENTS.md", "prompts", "skills"],
+  gh: ["config.yml"],
+};
+const droppedSettings = [
+  "apiKeyHelper",
+  "forceLoginMethod",
+  "forceLoginOrgUUID",
+  "awsAuthRefresh",
+  "awsCredentialExport",
+  "gcpAuthRefresh",
+];
+const droppedEnv = new Set([
+  ...signInVariables.claude,
+  "CLAUDE_CODE_USE_BEDROCK",
+  "CLAUDE_CODE_USE_VERTEX",
+  "CLAUDE_CODE_USE_FOUNDRY",
+]);
+const forcedLogin = /^\s*(forced_login_method|forced_chatgpt_workspace_id)\s*=/;
+const tableHeader = /^\s*\[/;
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function field(value: Record<string, unknown>, key: string): unknown {
+  return value[key];
+}
+
+function codeOf(error: unknown): string {
+  const code = isObject(error) ? field(error, "code") : undefined;
+  return typeof code === "string" ? code : "unknown";
+}
+
+async function lstatOrUndefined(path: string) {
+  try {
+    return await lstat(path);
+  } catch (error) {
+    if (codeOf(error) === "ENOENT") return undefined;
+    throw error;
+  }
+}
+
+async function privateWrite(path: string, text: string): Promise<void> {
+  await writeFile(path, text, { mode: 0o600 });
+  if (process.platform !== "win32") await chmod(path, 0o600);
+}
+
+async function readRegular(path: string): Promise<string | undefined> {
+  const info = await lstatOrUndefined(path);
+  if (info === undefined) return undefined;
+  if (!info.isFile()) throw new Error("not a regular file");
+  return readFile(path, "utf8");
+}
+
+async function lockDown(path: string): Promise<void> {
+  const info = await lstat(path);
+  if (info.isSymbolicLink()) return;
+  if (info.isDirectory()) {
+    await chmod(path, 0o700);
+    for (const entry of await readdir(path)) await lockDown(join(path, entry));
+  } else {
+    await chmod(path, 0o600);
+  }
+}
+
+function cleanSettings(text: string): string {
+  const parsed: unknown = JSON.parse(text);
+  if (!isObject(parsed)) throw new Error("not an object");
+  const kept = Object.fromEntries(
+    Object.entries(parsed).filter(([key]) => !droppedSettings.includes(key)),
+  );
+  const env = field(kept, "env");
+  if (isObject(env)) {
+    kept["env"] = Object.fromEntries(Object.entries(env).filter(([key]) => !droppedEnv.has(key)));
+  }
+  return `${JSON.stringify(kept, null, 2)}\n`;
+}
+
+function cleanCodexConfig(text: string): string {
+  let top = true;
+  return text
+    .split(/(?<=\n)/)
+    .filter((line) => {
+      if (tableHeader.test(line)) top = false;
+      return !(top && forcedLogin.test(line));
+    })
+    .join("");
+}
+
+function mcpOnly(text: string): string | undefined {
+  const parsed: unknown = JSON.parse(text);
+  const mcpServers = isObject(parsed) ? field(parsed, "mcpServers") : undefined;
+  if (!isObject(mcpServers)) return undefined;
+  return `${JSON.stringify({ mcpServers }, null, 2)}\n`;
+}
+
+export async function copyYourSetup(
+  tool: ProfileTool,
+  from: YourSources,
+  to: string,
+): Promise<{ skipped: string[] }> {
+  const skipped: string[] = [];
+  const attempt = async (name: string, work: () => Promise<void>) => {
+    try {
+      await work();
+    } catch (error) {
+      console.error(`Satellite could not copy ${name} into a profile, ${codeOf(error)}`);
+      skipped.push(name);
+    }
+  };
+  const rewrite = (name: string, source: string, clean: (text: string) => string | undefined) =>
+    attempt(name, async () => {
+      const text = await readRegular(source);
+      if (text === undefined) return;
+      const cleaned = clean(text);
+      if (cleaned !== undefined) await privateWrite(join(to, name), cleaned);
+    });
+
+  if (tool === "claude") {
+    await rewrite("settings.json", join(from.folder, "settings.json"), cleanSettings);
+    if (from.claudeJson !== null) await rewrite(".claude.json", from.claudeJson, mcpOnly);
+  }
+  if (tool === "codex") {
+    await rewrite("config.toml", join(from.folder, "config.toml"), cleanCodexConfig);
+  }
+  for (const name of listed[tool]) {
+    await attempt(name, async () => {
+      const source = join(from.folder, name);
+      if ((await lstatOrUndefined(source)) === undefined) return;
+      const target = join(to, name);
+      await cp(source, target, {
+        recursive: true,
+        dereference: false,
+        verbatimSymlinks: true,
+        force: false,
+        errorOnExist: true,
+      });
+      await lockDown(target);
+    });
+  }
+  return { skipped };
+}

@@ -164,6 +164,49 @@ describe("profile store", () => {
     expect(await refusal(store.chooseFolder(profile.id, "codex"))).toBe(sentence);
   });
 
+  it("refuses a chosen folder inside or around your setup's folders", async () => {
+    const { home, setup, picked, create } = await setUp();
+    const store = create();
+    const { profile } = await store.save(draft("Work"));
+    const sentence = "That folder holds your setup's own sign-in. Choose an empty folder instead.";
+    await mkdir(join(setup, "claude", "inner"));
+    picked.path = join(setup, "claude", "inner");
+    expect(await refusal(store.chooseFolder(profile.id, "gh"))).toBe(sentence);
+    picked.path = home;
+    expect(await refusal(store.chooseFolder(profile.id, "gh"))).toBe(sentence);
+  });
+
+  it("refuses a chosen folder another profile already uses", async () => {
+    const { home, picked, create } = await setUp();
+    const store = create();
+    const first = await store.save(draft("Work"));
+    const second = await store.save(draft("Home"));
+    picked.path = first.profile.parts.claude ?? "";
+    expect(await refusal(store.chooseFolder(second.profile.id, "gh"))).toBe(
+      "Another profile already uses that folder. Choose another one.",
+    );
+    await mkdir(join(home, "fresh"));
+    picked.path = join(home, "fresh");
+    expect((await store.chooseFolder(second.profile.id, "gh"))?.parts.gh).toBe(join(home, "fresh"));
+  });
+
+  it("copies your setup only into a folder made now", async () => {
+    const { setup, create } = await setUp();
+    await writeFile(join(setup, "claude", "CLAUDE.md"), "mine");
+    const store = create();
+    const copy = { choice: "own", copy: true } as const;
+    const { profile } = await store.save(
+      draft("Work", { parts: { claude: copy, codex: same, gh: same } }),
+    );
+    const target = join(profile.parts.claude ?? "", "CLAUDE.md");
+    expect(await readFile(target, "utf8")).toBe("mine");
+    await writeFile(target, "changed");
+    await store.save(
+      draft("Work", { id: profile.id, parts: { claude: copy, codex: same, gh: same } }),
+    );
+    expect(await readFile(target, "utf8")).toBe("changed");
+  });
+
   it("saves a chosen folder at once with its real path, and cancel changes nothing", async () => {
     const { home, picked, create } = await setUp();
     const store = create();
