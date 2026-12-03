@@ -210,7 +210,7 @@ export function workspaceHandlers({
       name,
       start,
       signal,
-      overlay: await overlayOf(project.id),
+      overlay: () => overlayOf(project.id),
       save: async (workspace) => {
         creation.saving = true;
         await store.addWorkspace(project.id, workspace);

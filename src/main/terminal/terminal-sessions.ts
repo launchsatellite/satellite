@@ -701,8 +701,10 @@ export function createTerminalSessions({
 
   const launch = async (session: Session, size: { cols: number; rows: number }) => {
     const cwd = await folder(session.workspace);
+    const overlay = await overlayOf(session.workspace.projectId);
     if (isEnded(session)) return;
     session.cwd = cwd;
+    session.overlay = overlay;
     const plans = {
       claude: claudeLaunch,
       codex: codexLaunch,
@@ -713,8 +715,6 @@ export function createTerminalSessions({
     if (planned === undefined) return;
     const { command, args, prompted } = planned;
     const failure = startFailures[session.program];
-    const overlay = await overlayOf(session.workspace.projectId);
-    session.overlay = overlay;
     const env = applyOverlay(claudeEnvironment(await childEnvironment()), overlay);
     if (isEnded(session)) return;
     if (session.resumed && session.program !== "claude" && openBeside(session).length > 0) {

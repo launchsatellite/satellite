@@ -263,15 +263,10 @@ function assemble(home: string): Parts {
     yourFolders,
   });
   const overlayOf = async (projectId: string): Promise<Overlay> => {
-    try {
-      const profile = await profiles.profileOf(projectId);
-      if (profile === undefined) return emptyOverlay;
-      const gh = profile.parts.gh === null ? undefined : await resolveTool("gh");
-      return profileOverlay(profile, gh?.args.length === 0 ? gh.file : undefined);
-    } catch (error) {
-      console.error("Satellite could not read the profile a project uses", error);
-      return emptyOverlay;
-    }
+    const profile = await profiles.profileOf(projectId);
+    if (profile === undefined) return emptyOverlay;
+    const gh = profile.parts.gh === null ? undefined : await resolveTool("gh");
+    return profileOverlay(profile, gh?.args.length === 0 ? gh.file : undefined);
   };
   const notices = createNotices({
     inFront: () => windowCountsInFront(windowInFront),

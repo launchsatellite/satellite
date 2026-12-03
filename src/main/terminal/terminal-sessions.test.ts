@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { WorkspaceRef } from "../../shared/bridge-contract.ts";
 import type { SavedAgent } from "../agents/saved-agents.ts";
 import { createPageOwners } from "../bridge/page-owners.ts";
+import { BridgeFailure } from "../bridge/registry.ts";
 import { endHeld, isGone } from "../platform/session-process.ts";
 import { createTerminals, type Terminal, type Terminals } from "../platform/terminal-client.ts";
 import { launchableClaude, launchableCodex } from "../tools/tool-check.ts";
@@ -245,6 +246,25 @@ describe("createTerminalSessions", () => {
       });
     }
     expect(spawnPty).toHaveBeenCalledTimes(3);
+  });
+
+  it("a session in a project whose profile can't be read is refused and starts nothing", async () => {
+    const sentence =
+      "Satellite can't read your profiles, so it won't start this with a guess. Open Settings, Profiles.";
+    const listener = fakeListener();
+    const sessions = create({
+      listener,
+      overlayOf: () => Promise.reject(new BridgeFailure("refused", sentence)),
+    });
+    const { mine } = owners();
+    for (const [index, request] of [size, codex, shell].entries()) {
+      await expect(
+        sessions.handlers["terminal.start"]({ id: terminalId(index + 1), ...request }, mine),
+      ).rejects.toMatchObject({ code: "refused", message: sentence });
+    }
+    expect(spawnPty).not.toHaveBeenCalled();
+    expect(listener.open).not.toHaveBeenCalled();
+    expect(sessions.quitStates().sessions).toBe(0);
   });
 
   it("a session on your setup starts with today's environment", async () => {

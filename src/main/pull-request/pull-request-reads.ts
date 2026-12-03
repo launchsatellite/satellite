@@ -457,13 +457,17 @@ export function createPullRequests({
     const read: ActiveRead = { controller, folder, done: Promise.resolve() };
     active.add(read);
     const answer = (async () => {
-      const result = await readView(
-        folder,
-        await overlayOf(workspace.projectId),
-        detail,
-        controller.signal,
-        memory.get(key)?.verified ?? null,
-      );
+      const overlay = await overlayOf(workspace.projectId).catch(() => undefined);
+      const result =
+        overlay === undefined
+          ? { answer: unavailable("failed"), place: null, verified: null, branch: null }
+          : await readView(
+              folder,
+              overlay,
+              detail,
+              controller.signal,
+              memory.get(key)?.verified ?? null,
+            );
       controller.signal.throwIfAborted();
       const held = memory.get(key);
       const unseen = held === undefined || held.kept === null || held.branch !== result.branch;
@@ -507,7 +511,8 @@ export function createPullRequests({
     const read: ActiveRead = { controller, folder, done: Promise.resolve() };
     active.add(read);
     try {
-      const overlay = await overlayOf(workspace.projectId);
+      const overlay = await overlayOf(workspace.projectId).catch(() => undefined);
+      if (overlay === undefined) return { kind: "unavailable", reason: "failed" };
       const owner = keyOf(workspace);
       const result = await pace.run(
         () => askGh(logArguments(place, job), folder, logMs, controller.signal, overlay),

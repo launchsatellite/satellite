@@ -49,7 +49,7 @@ export interface CreationContext {
   start: StartChoice;
   save(workspace: StoredWorkspace): Promise<void>;
   signal: AbortSignal;
-  overlay?: Overlay;
+  overlay?: () => Promise<Overlay>;
 }
 export interface PreparedWorkspace {
   name: string;
@@ -315,11 +315,12 @@ async function startFromMain(
 }
 
 async function startFromDefault(context: CreationContext, shared: Shared): Promise<string> {
-  const { root, project, signal, overlay } = context;
+  const { root, project, signal } = context;
   const found = await inStep(() => defaultStart(root));
   if (found === undefined) throw new Error("git remote did not answer");
   if (found.remote === null) return startFromMain(root, project, shared, found.remotes);
   const { remote } = found;
+  const overlay = context.overlay === undefined ? undefined : await inStep(context.overlay);
   const branch = found.branch ?? (await remoteDefault(root, remote, signal, overlay));
   stopIfQuitting(signal);
   if (branch === null) {

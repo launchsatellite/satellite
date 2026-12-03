@@ -76,6 +76,9 @@ async function refusal(run: Promise<unknown>): Promise<string> {
   return error instanceof BridgeFailure ? error.message : "";
 }
 
+const unreadable =
+  "Satellite can't read your profiles, so it won't start this with a guess. Open Settings, Profiles.";
+
 describe("profile store", () => {
   it("saves a profile and reads it back after a restart", async () => {
     const { create } = await setUp();
@@ -215,7 +218,7 @@ describe("profile store", () => {
     expect((await store.list()).used).toEqual([{ projectId: betaId, profileId: profile.id }]);
   });
 
-  it("a corrupt profiles.json is set aside and every project reads as your setup", async () => {
+  it("a corrupt profiles.json is set aside and no project reads as your setup", async () => {
     const { home, create } = await setUp();
     const first = create();
     const { profile } = await first.save(draft("Work"));
@@ -226,8 +229,9 @@ describe("profile store", () => {
     const listed = await store.list();
     expect(listed.profiles).toEqual([]);
     expect(listed.used).toEqual([]);
-    expect(listed.notice).not.toBeNull();
-    expect(await store.profileOf(alphaId)).toBeUndefined();
+    expect(listed.notice).toMatch(/^Satellite couldn't read profiles\.json and set it aside/);
+    expect(await refusal(store.profileOf(alphaId))).toBe(unreadable);
+    expect(await refusal(store.profileOf(betaId))).toBe(unreadable);
     expect((await readdir(home)).some((name) => name.startsWith("profiles.unreadable-"))).toBe(
       true,
     );
@@ -242,5 +246,46 @@ describe("profile store", () => {
     expect(await refusal(store.save(draft("Work")))).toMatch(/newer Satellite/);
     await store.flush();
     expect(await readFile(join(home, "profiles.json"), "utf8")).toBe(newer);
+  });
+
+  it("a set aside project-profiles.json makes profileOf refuse for every project", async () => {
+    const { home, create } = await setUp();
+    const first = create();
+    const { profile } = await first.save(draft("Work"));
+    await first.use(alphaId, profile.id);
+    await first.flush();
+    await writeFile(join(home, "project-profiles.json"), "{ not json");
+    const store = create();
+    expect(await refusal(store.profileOf(alphaId))).toBe(unreadable);
+    expect(await refusal(store.profileOf(betaId))).toBe(unreadable);
+    expect((await store.list()).notice).toMatch(
+      /^Satellite couldn't read project-profiles\.json and set it aside/,
+    );
+  });
+
+  it("a newer project-profiles.json makes profileOf refuse and is never written", async () => {
+    const { home, create } = await setUp();
+    const newer = JSON.stringify({ version: 2, used: [] });
+    await writeFile(join(home, "project-profiles.json"), newer);
+    const store = create();
+    expect(await refusal(store.profileOf(alphaId))).toBe(unreadable);
+    expect((await store.list()).notice).toMatch(
+      /^Your project-profiles\.json was saved by a newer/,
+    );
+    await store.flush();
+    expect(await readFile(join(home, "project-profiles.json"), "utf8")).toBe(newer);
+  });
+
+  it("a project whose recorded profile is gone makes profileOf refuse", async () => {
+    const { home, create } = await setUp();
+    await writeFile(
+      join(home, "project-profiles.json"),
+      JSON.stringify({ version: 1, used: [{ projectId: alphaId, profileId: unknownId }] }),
+    );
+    const store = create();
+    expect(await refusal(store.profileOf(alphaId))).toBe(
+      "This project's profile is gone. Pick one in Project settings, then start again.",
+    );
+    expect(await store.profileOf(betaId)).toBeUndefined();
   });
 });

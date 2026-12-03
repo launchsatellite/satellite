@@ -82,14 +82,23 @@ const newerSentence =
   "Your profiles were saved by a newer Satellite, so this one won't change them. Open that newer version to change a profile.";
 const notSaved = "Satellite couldn't save the profile. Nothing changed.";
 const noProfile = "That profile is not in Satellite.";
+const unreadable =
+  "Satellite can't read your profiles, so it won't start this with a guess. Open Settings, Profiles.";
+const gone = "This project's profile is gone. Pick one in Project settings, then start again.";
 
-function noticeFor(kind: JsonReadOutcome["kind"]): string | null {
-  if (kind === "read" || kind === "missing") return null;
-  if (kind === "newer") return newerSentence;
-  if (kind === "set-aside") {
-    return "Satellite couldn't read your profiles, so every project uses your setup. The old file is set aside.";
+function isReadable(kind: JsonReadOutcome["kind"]): boolean {
+  return kind === "read" || kind === "missing";
+}
+
+function noticeFor(kind: JsonReadOutcome["kind"], file: string): string | null {
+  if (isReadable(kind)) return null;
+  if (kind === "newer") {
+    return `Your ${file} was saved by a newer Satellite, so this one won't start a project's tools. Open that newer version.`;
   }
-  return "Satellite couldn't read your profiles, so every project uses your setup for now.";
+  if (kind === "set-aside") {
+    return `Satellite couldn't read ${file} and set it aside, so it won't start a project's tools until you restart it. Then check each project's profile.`;
+  }
+  return `Satellite couldn't read ${file}, so it won't start a project's tools until you restart it.`;
 }
 
 function lowerName(name: string): string {
@@ -122,7 +131,7 @@ export function createProfileStore({
       fileVersion,
     ).then(({ value, outcome }) => {
       profiles = value.profiles;
-      if (noticeFor(outcome.kind) !== null) {
+      if (!isReadable(outcome.kind)) {
         console.error(`Satellite could not use profiles.json, ${outcome.kind}`);
       }
       return { kind: outcome.kind, value: value.profiles };
@@ -138,7 +147,7 @@ export function createProfileStore({
       fileVersion,
     ).then(({ value, outcome }) => {
       used = value.used;
-      if (noticeFor(outcome.kind) !== null) {
+      if (!isReadable(outcome.kind)) {
         console.error(`Satellite could not use project-profiles.json, ${outcome.kind}`);
       }
       return { kind: outcome.kind, value: value.used };
@@ -313,7 +322,10 @@ export function createProfileStore({
 
   return {
     async list() {
-      const kinds = [await loadProfiles(), await loadUsed()];
+      const notices = [
+        noticeFor(await loadProfiles(), "profiles.json"),
+        noticeFor(await loadUsed(), "project-profiles.json"),
+      ];
       const ids = new Set(profiles.map(({ id }) => id));
       const known = (await store.writable())
         ? new Set((await store.list()).map(({ id }) => id))
@@ -324,16 +336,18 @@ export function createProfileStore({
           ({ projectId, profileId }) =>
             ids.has(profileId) && (known === undefined || known.has(projectId)),
         ),
-        notice: kinds.map(noticeFor).find((notice) => notice !== null) ?? null,
+        notice: notices.filter((notice) => notice !== null).join(" ") || null,
       };
     },
     profile: find,
     async profileOf(projectId) {
-      await loadUsed();
+      const kinds = [await loadProfiles(), await loadUsed()];
+      if (!kinds.every(isReadable)) throw new BridgeFailure("refused", unreadable);
       const entry = used.find((candidate) => candidate.projectId === projectId);
       if (entry === undefined) return undefined;
-      await loadProfiles();
-      return profiles.find(({ id }) => id === entry.profileId);
+      const found = profiles.find(({ id }) => id === entry.profileId);
+      if (found === undefined) throw new BridgeFailure("refused", gone);
+      return found;
     },
     save,
     remove,
