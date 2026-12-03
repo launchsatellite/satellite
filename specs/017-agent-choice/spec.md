@@ -37,7 +37,7 @@ People work with more than one coding agent, and some build their own. Each sess
 
 ## Not in scope
 
-- A chat interface, profiles, plugins, a packer or a marketplace.
+- A chat interface, plugins, a packer or a marketplace. Profiles are [019](../019-profiles/spec.md).
 - Stop, status, setup or cleanup commands, and permission prompts turned off.
 - Exact resume by id and resuming by itself for Codex and custom agents.
 - Work an agent runs on another machine.
