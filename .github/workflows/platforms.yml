@@ -4,7 +4,8 @@ name: Platforms
 # each, one job runs the green checkpoint while another packages the app, checks the fuses and runs
 # journeys against what it packaged. A pull request proves Linux alone, packaging the unpacked app
 # and running the smoke journeys. A push to main runs every journey on all three, and a release also
-# builds every installer with checksums and notices.
+# builds every installer with checksums and notices. A release from a version tag signs and
+# notarizes the macOS apps with the secrets of the release environment, which only v* tags open.
 on:
   workflow_call:
     inputs:
@@ -17,6 +18,17 @@ on:
       systems:
         type: string
         default: '["macos", "windows", "linux"]'
+    secrets:
+      MAC_CERTIFICATE:
+        required: false
+      MAC_CERTIFICATE_PASSWORD:
+        required: false
+      APPLE_API_KEY:
+        required: false
+      APPLE_API_KEY_ID:
+        required: false
+      APPLE_API_ISSUER:
+        required: false
 
 permissions:
   contents: read
@@ -55,12 +67,14 @@ jobs:
         label: ${{ fromJSON(inputs.systems) }}
     runs-on: ${{ fromJSON('{"macos":"macos-26","windows":"windows-2025","linux":"ubuntu-24.04"}')[matrix.label] }}
     timeout-minutes: ${{ inputs.release && 45 || 20 }}
+    environment: ${{ inputs.release && matrix.label == 'macos' && startsWith(github.ref, 'refs/tags/v') && 'release' || '' }}
     defaults:
       run:
         shell: bash
     env:
       JOURNEYS: ${{ inputs.smoke && 'launch boundary quit' || '' }}
       LABEL: ${{ matrix.label }}
+      SIGNED: ${{ inputs.release && matrix.label == 'macos' && startsWith(github.ref, 'refs/tags/v') }}
     steps:
       - name: Pick what to package
         run: |
@@ -99,9 +113,31 @@ jobs:
       - run: npm run build
       - if: runner.os == 'macOS'
         run: node scripts/mac-watchers.ts
-      - run: npx electron-builder $PACKAGE --publish never
+      - if: env.SIGNED != 'true'
+        run: npx electron-builder $PACKAGE --publish never
         env:
           PACKAGE: ${{ inputs.release && env.INSTALLERS || env.UNPACKED }}
+      - if: env.SIGNED == 'true'
+        name: Package, sign and notarize
+        run: |
+          key="$RUNNER_TEMP/notary/key.p8"
+          trap 'rm -rf "${key%/*}"' EXIT
+          (umask 077 && mkdir -p "${key%/*}" && printf '%s' "$APPLE_API_KEY_BASE64" | base64 --decode > "$key")
+          APPLE_API_KEY="$key" npx electron-builder $INSTALLERS --config electron-builder.signed.yml --publish never
+        env:
+          CSC_LINK: ${{ secrets.MAC_CERTIFICATE }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+          APPLE_API_KEY_BASE64: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+      - if: env.SIGNED == 'true'
+        name: Check the signatures and notarization tickets
+        run: |
+          for app in release/mac-arm64/Satellite.app release/mac/Satellite.app; do
+            codesign --verify --deep --strict "$app"
+            xcrun stapler validate -q "$app"
+            spctl --assess --type execute "$app"
+          done
       - run: |
           for app in $FUSED; do
             fuses=$(npx @electron/fuses read --app "$app")

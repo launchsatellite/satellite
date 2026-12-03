@@ -10,7 +10,7 @@ Early. Satellite holds your projects in one window and gives each piece of work 
 
 ## Install
 
-A Satellite build is a dmg or zip for macOS (arm64 and x64), an installer for Windows (x64), or an AppImage or deb for Linux (x64), with a `SHA256SUMS.txt` and `third-party-licenses.md` beside it. Builds carry no paid signature, so macOS and Windows warn before the first open.
+A Satellite build is a dmg or zip for macOS (arm64 and x64), an installer for Windows (x64), or an AppImage or deb for Linux (x64), with a `SHA256SUMS.txt` and `third-party-licenses.md` beside it. macOS builds are signed with a Developer ID and notarized by Apple. Windows and Linux builds carry no signature, so Windows warns before the first open.
 
 **Check the download.** Run the check in the folder that holds the package and `SHA256SUMS.txt`. Each line it prints must end in `OK`.
 
@@ -21,11 +21,7 @@ sha256sum -c SHA256SUMS.txt --ignore-missing         # Linux
 
 On Windows, `Get-FileHash .\<installer>.exe` in PowerShell prints the hash to compare, ignoring case, with the installer's line in `SHA256SUMS.txt`.
 
-**macOS.** Open the dmg and drag Satellite into Applications. The app is ad-hoc signed and not notarized, so the first open says macOS cannot verify it. Open System Settings, then Privacy and Security, and choose Open Anyway. Or clear the quarantine flag in a terminal.
-
-```sh
-xattr -dr com.apple.quarantine /Applications/Satellite.app
-```
+**macOS.** Open the dmg and drag Satellite into Applications. It is signed and notarized, so the first open only asks whether to open an app downloaded from the internet.
 
 **Windows.** Run the installer. SmartScreen shows "Windows protected your PC", so choose More info, then Run anyway. With Smart App Control on, Windows blocks an unsigned app it cannot vouch for and offers no way to allow that one app, only to turn Smart App Control off in Windows Security.
 
