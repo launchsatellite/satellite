@@ -39,7 +39,24 @@ mac:
   hardenedRuntime: false
   extendInfo:
     NSMicrophoneUsageDescription: A program in a Satellite terminal wants to use the microphone, like your agent's voice input.
+    NSCameraUsageDescription: A program in a Satellite terminal wants to use the camera.
+    NSAudioCaptureUsageDescription: A program in a Satellite terminal wants to record the sound other apps play.
+    NSSpeechRecognitionUsageDescription: A program in a Satellite terminal wants to use speech recognition.
     NSAppleEventsUsageDescription: A program in a Satellite terminal wants to control another app.
+    NSContactsUsageDescription: A program in a Satellite terminal wants to use your contacts.
+    NSCalendarsUsageDescription: A program in a Satellite terminal wants to use your calendars.
+    NSCalendarsFullAccessUsageDescription: A program in a Satellite terminal wants to use your calendars.
+    NSRemindersUsageDescription: A program in a Satellite terminal wants to use your reminders.
+    NSRemindersFullAccessUsageDescription: A program in a Satellite terminal wants to use your reminders.
+    NSLocationUsageDescription: A program in a Satellite terminal wants to use your location.
+    NSLocationWhenInUseUsageDescription: A program in a Satellite terminal wants to use your location.
+    NSPhotoLibraryUsageDescription: A program in a Satellite terminal wants to use your photo library.
+    NSLocalNetworkUsageDescription: A program in a Satellite terminal wants to reach devices on your local network.
+    NSBluetoothAlwaysUsageDescription: A program in a Satellite terminal wants to use Bluetooth.
+    NSBluetoothPeripheralUsageDescription: A program in a Satellite terminal wants to use Bluetooth.
+    NSDesktopFolderUsageDescription: Satellite and the programs in its terminals open your projects and files on the Desktop.
+    NSDocumentsFolderUsageDescription: Satellite and the programs in its terminals open your projects and files in Documents.
+    NSDownloadsFolderUsageDescription: Satellite and the programs in its terminals open your projects and files in Downloads.
 win:
   target: nsis
 linux:
