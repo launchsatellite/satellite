@@ -15,6 +15,7 @@ import {
 } from "../platform/file-system.ts";
 import { samePath } from "../platform/paths.ts";
 import type { ToolRun } from "../platform/tools.ts";
+import type { Overlay } from "../profiles/profile-environment.ts";
 import type { StoredWorkspace } from "../projects/projects-file.ts";
 import {
   branchMs,
@@ -48,6 +49,7 @@ export interface CreationContext {
   start: StartChoice;
   save(workspace: StoredWorkspace): Promise<void>;
   signal: AbortSignal;
+  overlay?: Overlay;
 }
 export interface PreparedWorkspace {
   name: string;
@@ -130,8 +132,9 @@ async function git(
   args: readonly string[],
   timeoutMs: number,
   signal?: AbortSignal,
+  overlay?: Overlay,
 ): Promise<ToolRun | undefined> {
-  return inStep(() => runGit(root, args, timeoutMs, signal));
+  return inStep(() => runGit(root, args, timeoutMs, signal, { overlay }));
 }
 
 function isShown(character: string): boolean {
@@ -193,12 +196,18 @@ export async function defaultStart(
   return branch === undefined ? { remote, branch: null, unread: true } : { remote, branch };
 }
 
-async function remoteDefault(root: string, remote: string, signal: AbortSignal) {
+async function remoteDefault(
+  root: string,
+  remote: string,
+  signal: AbortSignal,
+  overlay: Overlay | undefined,
+) {
   const run = await git(
     root,
     ["ls-remote", "--symref", "--end-of-options", remote, "HEAD"],
     lsRemoteMs,
     signal,
+    overlay,
   );
   if (run?.exitCode !== 0) return null;
   const line = run.stdout.split("\n").find((candidate) => candidate.startsWith("ref: refs/heads/"));
@@ -207,7 +216,13 @@ async function remoteDefault(root: string, remote: string, signal: AbortSignal) 
   return isBranchName(branch) ? branch : null;
 }
 
-function fetchBranch(root: string, remote: string, branch: string, signal: AbortSignal) {
+function fetchBranch(
+  root: string,
+  remote: string,
+  branch: string,
+  signal: AbortSignal,
+  overlay: Overlay | undefined,
+) {
   return git(
     root,
     [
@@ -221,6 +236,7 @@ function fetchBranch(root: string, remote: string, branch: string, signal: Abort
     ],
     fetchMs,
     signal,
+    overlay,
   );
 }
 
@@ -299,29 +315,29 @@ async function startFromMain(
 }
 
 async function startFromDefault(context: CreationContext, shared: Shared): Promise<string> {
-  const { root, project, signal } = context;
+  const { root, project, signal, overlay } = context;
   const found = await inStep(() => defaultStart(root));
   if (found === undefined) throw new Error("git remote did not answer");
   if (found.remote === null) return startFromMain(root, project, shared, found.remotes);
   const { remote } = found;
-  const branch = found.branch ?? (await remoteDefault(root, remote, signal));
+  const branch = found.branch ?? (await remoteDefault(root, remote, signal, overlay));
   stopIfQuitting(signal);
   if (branch === null) {
     throw new StepFailure(
       `Satellite couldn't find the default branch of ${remote}. Start from a branch you have instead.`,
     );
   }
-  const fetched = await fetchBranch(root, remote, branch, signal);
+  const fetched = await fetchBranch(root, remote, branch, signal, overlay);
   stopIfQuitting(signal);
   if (fetched?.stderr.includes(goneOnRemote) === true) {
-    const current = await remoteDefault(root, remote, signal);
+    const current = await remoteDefault(root, remote, signal, overlay);
     stopIfQuitting(signal);
     if (current === null || current === branch) {
       throw new StepFailure(
         `${remote} no longer has ${branch}. Run git remote set-head ${remote} --auto, then try again, or start from a branch you have.`,
       );
     }
-    const moved = await fetchBranch(root, remote, current, signal);
+    const moved = await fetchBranch(root, remote, current, signal, overlay);
     stopIfQuitting(signal);
     shared.oid =
       moved?.exitCode === 0 ? await refOid(root, `refs/remotes/${remote}/${current}`) : null;

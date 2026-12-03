@@ -12,6 +12,7 @@ import { createNotices, type Needing, type Notices } from "./inbox/notices.ts";
 import { cutWithElectron } from "./looks/icon-image.ts";
 import { createLooks, type Looks } from "./looks/project-looks.ts";
 import { chooseFolder, chooseImage, chooseProfileFolder } from "./platform/folder-dialog.ts";
+import { emptyOverlay, profileOverlay, type Overlay } from "./profiles/profile-environment.ts";
 import { createProfileHandlers } from "./profiles/profile-handlers.ts";
 import { createProfileStore, type ProfileStore } from "./profiles/profile-store.ts";
 import { yourFolders } from "./profiles/your-folders.ts";
@@ -26,6 +27,7 @@ import {
   windowTookFocus,
 } from "./platform/system-notices.ts";
 import { forkTerminals } from "./platform/terminal-child.ts";
+import { resolveTool } from "./platform/tools.ts";
 import { createTerminals, type Terminals } from "./platform/terminal-client.ts";
 import { boundedCount } from "./processes/bounded-count.ts";
 import { createProcesses, type Processes } from "./processes/processes-handlers.ts";
@@ -260,6 +262,17 @@ function assemble(home: string): Parts {
     window: mainWindow,
     yourFolders,
   });
+  const overlayOf = async (projectId: string): Promise<Overlay> => {
+    try {
+      const profile = await profiles.profileOf(projectId);
+      if (profile === undefined) return emptyOverlay;
+      const gh = profile.parts.gh === null ? undefined : await resolveTool("gh");
+      return profileOverlay(profile, gh?.args.length === 0 ? gh.file : undefined);
+    } catch (error) {
+      console.error("Satellite could not read the profile a project uses", error);
+      return emptyOverlay;
+    }
+  };
   const notices = createNotices({
     inFront: () => windowCountsInFront(windowInFront),
     subject: (ref) => noticeSubject(projects.store, ref),
@@ -280,6 +293,7 @@ function assemble(home: string): Parts {
     listener: listening,
     last,
     terminals: terminalProcess,
+    overlayOf,
     onNeeding: (needing) => {
       needingSessions = needing;
       notices.update([...needingSessions, ...needingPullRequests]);
@@ -288,6 +302,7 @@ function assemble(home: string): Parts {
   const pullRequests = createPullRequests({
     home,
     store: projects.store,
+    overlayOf,
     sweepEveryMs: 60_000,
     onNeeding: (needing) => {
       needingPullRequests = needing;
@@ -337,6 +352,7 @@ function assemble(home: string): Parts {
       store: projects.store,
       sessions: sessionsInside,
       inFront: () => startedByDriver() || windowInFront(),
+      overlayOf,
     }),
   };
 }

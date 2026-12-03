@@ -13,6 +13,7 @@ import { currentBranch } from "../changes/change-base.ts";
 import { waitForReads, type ActiveRead } from "../changes/changes-handlers.ts";
 import type { Needing } from "../inbox/notices.ts";
 import { AbandonedRun, runTool, ToolStopped, type ToolRun } from "../platform/tools.ts";
+import type { Overlay } from "../profiles/profile-environment.ts";
 import type { ProjectStore } from "../projects/project-list.ts";
 import { sessionFolder } from "../sessions/session-folder.ts";
 import { defaultStart } from "../workspaces/create-steps.ts";
@@ -43,6 +44,7 @@ interface Options {
   home: string;
   store: ProjectStore;
   onNeeding: (needing: readonly Needing[]) => void;
+  overlayOf: (projectId: string) => Promise<Overlay>;
   sweepEveryMs?: number;
   now?: () => number;
   after?: (ms: number) => Promise<void>;
@@ -143,9 +145,10 @@ async function runGh(
   folder: string,
   timeoutMs: number,
   signal: AbortSignal,
+  overlay: Overlay,
 ): Promise<{ run: ToolRun } | { failure: Failure; oversize?: boolean }> {
   try {
-    const run = await runTool("gh", args, { cwd: folder, timeoutMs, signal });
+    const run = await runTool("gh", args, { cwd: folder, timeoutMs, signal, overlay });
     if (run === undefined) return { failure: ghFailure(undefined, undefined) };
     return run.exitCode === 0 ? { run } : { failure: ghFailure(run, undefined) };
   } catch (error) {
@@ -188,6 +191,7 @@ export function createPullRequests({
   home,
   store,
   onNeeding,
+  overlayOf,
   sweepEveryMs,
   now = () => performance.now(),
   after = (ms) => delay(ms),
@@ -297,10 +301,11 @@ export function createPullRequests({
     head: string,
     detail: boolean,
     folder: string,
+    overlay: Overlay,
     signal: AbortSignal,
   ): Promise<Conversation | { failure: PullRequestTrouble }> => {
     const result = await pace.run(
-      () => askGh(threadsArguments(place, head, detail), folder, threadsMs, signal),
+      () => askGh(threadsArguments(place, head, detail), folder, threadsMs, signal, overlay),
       { signal, asked: detail },
     );
     if ("failure" in result) return { failure: troubleOf(result.failure) };
@@ -310,19 +315,21 @@ export function createPullRequests({
   const readNumber = async (
     number: number,
     folder: string,
+    overlay: Overlay,
     signal: AbortSignal,
     asked: boolean,
   ): Promise<ReturnType<typeof parseView> | { failure: PullRequestTrouble }> => {
-    const result = await pace.run(() => askGh(viewArguments(number), folder, viewMs, signal), {
-      signal,
-      asked,
-    });
+    const result = await pace.run(
+      () => askGh(viewArguments(number), folder, viewMs, signal, overlay),
+      { signal, asked },
+    );
     if ("failure" in result) return { failure: troubleOf(result.failure) };
     return parseView(result.run.stdout);
   };
 
   const readView = async (
     folder: string,
+    overlay: Overlay,
     detail: boolean,
     signal: AbortSignal,
     known: string | null,
@@ -350,7 +357,7 @@ export function createPullRequests({
         const pushed = await isPushed(folder, branch, facts, signal);
         if (pushed === undefined) return { failure: "failed" as const };
         if (!pushed) return { failure: "not-pushed" as const };
-        const result = await askGh(viewArguments(), folder, viewMs, signal);
+        const result = await askGh(viewArguments(), folder, viewMs, signal, overlay);
         if ("failure" in result) return result;
         return { run: result.run, branch, facts };
       },
@@ -380,7 +387,7 @@ export function createPullRequests({
     const head = parsed.found.head;
     let conversation: Conversation | null = null;
     if (detail || known !== addressKey(parsed.place)) {
-      const asked = await askConversation(parsed.place, head, detail, folder, signal);
+      const asked = await askConversation(parsed.place, head, detail, folder, overlay, signal);
       if ("failure" in asked) return nothing(unavailable(asked.failure));
       conversation = asked;
       const number = parsed.found.number;
@@ -392,7 +399,7 @@ export function createPullRequests({
           trusted.find((candidate) => candidate.open) ??
           trusted[0];
         if (better === undefined) return nothing(absent("none"));
-        const again = await readNumber(better.number, folder, signal, detail);
+        const again = await readNumber(better.number, folder, overlay, signal, detail);
         if (again === null) return nothing(unavailable("failed"));
         if ("failure" in again) return nothing(unavailable(again.failure));
         if (
@@ -405,7 +412,7 @@ export function createPullRequests({
         parsed = again;
         conversation = null;
         if (detail) {
-          const own = await askConversation(again.place, head, true, folder, signal);
+          const own = await askConversation(again.place, head, true, folder, overlay, signal);
           if ("failure" in own) return nothing(unavailable(own.failure));
           conversation = own;
         }
@@ -452,6 +459,7 @@ export function createPullRequests({
     const answer = (async () => {
       const result = await readView(
         folder,
+        await overlayOf(workspace.projectId),
         detail,
         controller.signal,
         memory.get(key)?.verified ?? null,
@@ -493,14 +501,16 @@ export function createPullRequests({
     place: PullRequestPlace,
     job: string,
     folder: string,
-    owner: string,
+    workspace: WorkspaceRef,
   ): Promise<BridgeResponse<"pullRequest.log">> => {
     const controller = new AbortController();
     const read: ActiveRead = { controller, folder, done: Promise.resolve() };
     active.add(read);
     try {
+      const overlay = await overlayOf(workspace.projectId);
+      const owner = keyOf(workspace);
       const result = await pace.run(
-        () => askGh(logArguments(place, job), folder, logMs, controller.signal),
+        () => askGh(logArguments(place, job), folder, logMs, controller.signal, overlay),
         { signal: controller.signal, lane: "log", owner },
       );
       if ("failure" in result) {
@@ -576,7 +586,7 @@ export function createPullRequests({
         if (recent !== undefined && now() - recent.at < reuseMs) return recent.answer;
         const joined = logging.get(asked);
         if (joined !== undefined) return joined;
-        const answer = logOf(held.place, job, folder, keyOf(workspace)).then((got) => {
+        const answer = logOf(held.place, job, folder, workspace).then((got) => {
           if (got.kind !== "unavailable") rememberLog(keyOf(workspace), asked, got);
           return got;
         });

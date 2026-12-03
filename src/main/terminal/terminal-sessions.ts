@@ -28,6 +28,7 @@ import {
 import type { Terminal, Terminals } from "../platform/terminal-client.ts";
 import { findProgram, wordThatRunsRequest } from "../platform/saved-program.ts";
 import { windowsPty } from "../platform/windows-pty.ts";
+import { applyOverlay, type Overlay } from "../profiles/profile-environment.ts";
 import {
   childEnvironment,
   claudeEnvironment,
@@ -91,6 +92,7 @@ interface TerminalOptions {
   agents: Pick<SavedAgents, "get">;
   terminals: Terminals;
   onNeeding: (needing: readonly Needing[]) => void;
+  overlayOf: (projectId: string) => Promise<Overlay>;
 }
 interface Launch {
   readonly command: ResolvedCommand;
@@ -111,6 +113,7 @@ interface Session {
   lost: boolean;
   hold?: Hold;
   cwd?: string;
+  overlay?: Overlay;
   sessionId?: string;
   launchId?: string;
   hooks?: HookListener;
@@ -231,6 +234,7 @@ export function createTerminalSessions({
   agents,
   terminals,
   onNeeding,
+  overlayOf,
 }: TerminalOptions): TerminalSessions {
   const sessions = new Map<string, Session>();
   const unsettled = new Set<Session>();
@@ -709,7 +713,9 @@ export function createTerminalSessions({
     if (planned === undefined) return;
     const { command, args, prompted } = planned;
     const failure = startFailures[session.program];
-    const env = claudeEnvironment(await childEnvironment());
+    const overlay = await overlayOf(session.workspace.projectId);
+    session.overlay = overlay;
+    const env = applyOverlay(claudeEnvironment(await childEnvironment()), overlay);
     if (isEnded(session)) return;
     if (session.resumed && session.program !== "claude" && openBeside(session).length > 0) {
       throw new BridgeFailure(

@@ -2,6 +2,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { stat } from "node:fs/promises";
 import { posix, win32 } from "node:path";
 import { z } from "zod";
+import { applyOverlay, type Overlay } from "../profiles/profile-environment.ts";
 import { findExecutable } from "./executable-search.ts";
 import { isFullyQualified, samePath } from "./paths.ts";
 import { endUnixTree, endWindowsChild, forceKillGraceMs, treeKillBoundMs } from "./process-tree.ts";
@@ -266,21 +267,23 @@ export async function runTool(
     bytes?: boolean;
     input?: string;
     cwd?: string;
+    overlay?: Overlay;
   } = {},
 ): Promise<ToolRun | undefined> {
   const command = await resolveTool(tool);
   if (command === undefined) return undefined;
-  const env = toolEnvironment(tool, await childEnvironment());
+  const base = toolEnvironment(tool, await childEnvironment());
   for (const name of tool === "git" ? gitVariables : []) {
     const value = options.gitVariables?.[name];
-    if (value !== undefined) env[name] = value;
+    if (value !== undefined) base[name] = value;
   }
   const config = tool === "git" ? (options.gitConfig ?? []) : [];
-  if (config.length > 0) env["GIT_CONFIG_COUNT"] = String(config.length);
+  if (config.length > 0) base["GIT_CONFIG_COUNT"] = String(config.length);
   config.forEach(([key, value], index) => {
-    env[`GIT_CONFIG_KEY_${String(index)}`] = key;
-    env[`GIT_CONFIG_VALUE_${String(index)}`] = value;
+    base[`GIT_CONFIG_KEY_${String(index)}`] = key;
+    base[`GIT_CONFIG_VALUE_${String(index)}`] = value;
   });
+  const env = options.overlay === undefined ? base : applyOverlay(base, options.overlay);
   return new Promise((resolve, reject) => {
     const launch = {
       env,

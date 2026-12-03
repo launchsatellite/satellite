@@ -14,6 +14,7 @@ import type { HookListener } from "../sessions/hook-listener.ts";
 import type { LastSessions } from "../sessions/last-sessions.ts";
 import { ptyConnectBoundMs, treeKillBoundMs } from "../platform/process-tree.ts";
 import type { Needing } from "../inbox/notices.ts";
+import { emptyOverlay, profileOverlay, type Overlay } from "../profiles/profile-environment.ts";
 import type { SessionEvent } from "../sessions/session-status.ts";
 import {
   createTerminalSessions,
@@ -122,6 +123,7 @@ describe("createTerminalSessions", () => {
       last?: LastSessions;
       agents?: SavedAgent[];
       onNeeding?: (needing: readonly Needing[]) => void;
+      overlayOf?: (projectId: string) => Promise<Overlay>;
     } = {},
   ) =>
     createTerminalSessions({
@@ -139,6 +141,7 @@ describe("createTerminalSessions", () => {
       },
       terminals: { start: spawnPty, end: endTerminals },
       onNeeding: options.onNeeding ?? vi.fn(),
+      overlayOf: options.overlayOf ?? (() => Promise.resolve(emptyOverlay)),
     });
 
   beforeEach(async () => {
@@ -210,6 +213,49 @@ describe("createTerminalSessions", () => {
     const settings = await readFile(settingsFile, "utf8");
     expect(settings).toContain(`http://127.0.0.1:4321/hook/${launchId}/Stop`);
     expect(settings).toContain(`Bearer ${secret}`);
+  });
+
+  it("a session in a profile project starts with the overlay", async () => {
+    const overlay = profileOverlay(
+      {
+        id: recorded,
+        name: "Work",
+        hue: "sky",
+        parts: { claude: "/profiles/work/claude", codex: null, gh: null },
+        commits: { name: "Work Name", email: "work@example.com" },
+      },
+      undefined,
+    );
+    const overlayOf = vi.fn(() => Promise.resolve(overlay));
+    const { handlers } = create({ listener: fakeListener(), overlayOf });
+    const { mine } = owners();
+    await handlers["terminal.start"]({ id: terminalId(1), ...size }, mine);
+    await handlers["terminal.start"]({ id: terminalId(2), ...codex, workspace: other }, mine);
+    await handlers["terminal.start"]({ id: terminalId(3), ...shell }, mine);
+    expect(overlayOf.mock.calls).toEqual([[projectId], [projectId], [projectId]]);
+    for (const [options] of spawnPty.mock.calls) {
+      expect(options.env).toEqual({
+        PATH: "/usr/bin",
+        CLAUDE_CONFIG_DIR: "/profiles/work/claude",
+        GIT_CONFIG_COUNT: "2",
+        GIT_CONFIG_KEY_0: "user.name",
+        GIT_CONFIG_VALUE_0: "Work Name",
+        GIT_CONFIG_KEY_1: "user.email",
+        GIT_CONFIG_VALUE_1: "work@example.com",
+      });
+    }
+    expect(spawnPty).toHaveBeenCalledTimes(3);
+  });
+
+  it("a session on your setup starts with today's environment", async () => {
+    const { handlers } = create({ listener: fakeListener() });
+    const { mine } = owners();
+    await handlers["terminal.start"]({ id: terminalId(1), ...size }, mine);
+    await handlers["terminal.start"]({ id: terminalId(2), ...shell }, mine);
+    expect(spawnPty.mock.calls.map(([options]) => options.env)).toEqual([
+      { PATH: "/usr/bin" },
+      { PATH: "/usr/bin" },
+    ]);
   });
 
   it("starts a terminal as the user's shell, with no hooks, conversation or Claude Code check", async () => {

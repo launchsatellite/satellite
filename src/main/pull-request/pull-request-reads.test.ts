@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WorkspaceRef } from "../../shared/bridge-contract.ts";
 import { BridgeFailure, type BridgeOwner } from "../bridge/registry.ts";
 import type { Needing } from "../inbox/notices.ts";
+import { emptyOverlay } from "../profiles/profile-environment.ts";
 import type { ProjectStore } from "../projects/project-list.ts";
 import { logArguments, threadsArguments, viewArguments } from "./gh-arguments.ts";
 import { createPullRequests } from "./pull-request-reads.ts";
@@ -187,6 +188,7 @@ async function setup(options: { push?: boolean; pushOther?: boolean } = {}) {
     home: base,
     store,
     onNeeding: needing,
+    overlayOf: () => Promise.resolve(emptyOverlay),
     now: () => time,
     after: () => Promise.resolve(),
   });

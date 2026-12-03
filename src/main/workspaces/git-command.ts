@@ -2,6 +2,7 @@ import { devNull } from "node:os";
 import { join } from "node:path";
 import { BridgeFailure } from "../bridge/registry.ts";
 import { isFullyQualified } from "../platform/paths.ts";
+import type { Overlay } from "../profiles/profile-environment.ts";
 import {
   AbandonedRun,
   runTool,
@@ -20,6 +21,7 @@ interface GitExtra {
   lazyFetch?: boolean;
   bytes?: boolean;
   input?: string;
+  overlay?: Overlay;
 }
 
 export const gitReadMs = gitReadTimeoutMs;
