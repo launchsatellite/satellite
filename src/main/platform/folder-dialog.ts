@@ -8,6 +8,11 @@ const folderOptions: OpenDialogOptions = {
   title: "Add a project",
   buttonLabel: "Add project",
 };
+const profileFolderOptions: OpenDialogOptions = {
+  properties: ["openDirectory", "createDirectory"],
+  title: "Choose a folder for this profile",
+  buttonLabel: "Choose",
+};
 const imageOptions: OpenDialogOptions = {
   properties: ["openFile"],
   title: "Choose an icon",
@@ -38,6 +43,12 @@ async function choose(
 
 export function chooseFolder(window: BrowserWindow | undefined): Promise<string | undefined> {
   return choose(window, folderOptions, "SATELLITE_VERIFY_FOLDER_DIALOG");
+}
+
+export function chooseProfileFolder(
+  window: BrowserWindow | undefined,
+): Promise<string | undefined> {
+  return choose(window, profileFolderOptions, "SATELLITE_VERIFY_PROFILE_DIALOG");
 }
 
 export function chooseImage(window: BrowserWindow | undefined): Promise<string | undefined> {

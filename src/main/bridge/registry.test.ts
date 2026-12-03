@@ -458,10 +458,17 @@ describe("createBridgeRouter", () => {
     const saves = [
       { name: "x".repeat(41) },
       { name: "" },
+      { name: "   " },
+      { name: "Wo\u0000rk" },
+      { name: "Work\n" },
       { path: "/Users/<name>/profile" },
       { parts: { claude: own, codex: own, gh: own, git: own } },
       { parts: { claude: { choice: "own", copy: false, folder: "/" }, codex: own, gh: own } },
       { commits: { name: "A", email: "nobody" } },
+      { commits: { name: "  ", email: "a@b.c" } },
+      { commits: { name: "A\tB", email: "a@b.c" } },
+      { commits: { name: "A", email: "a @b.c" } },
+      { commits: { name: "A", email: "a@b.c\n" } },
     ];
     for (const extra of saves) {
       const result = await route("profiles.save", { ...save, ...extra }, owner);

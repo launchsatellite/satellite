@@ -192,6 +192,7 @@ function projectsIn(
     stopSessions: () => Promise.resolve(true),
     stopProject: () => Promise.resolve(true),
     forgetLook: () => Promise.resolve(),
+    forgetProfile: () => Promise.resolve(),
     recorded: () => undefined,
     ...stops,
   });
@@ -322,6 +323,7 @@ describe("createProjects", () => {
       stopSessions: () => Promise.resolve(true),
       stopProject: () => Promise.resolve(true),
       forgetLook: () => Promise.resolve(),
+      forgetProfile: () => Promise.resolve(),
       recorded: () => undefined,
     });
     for (let refresh = 0; refresh < 3; refresh += 1) {
@@ -378,6 +380,7 @@ describe("createProjects", () => {
       stopSessions: () => Promise.resolve(true),
       stopProject: () => Promise.resolve(true),
       forgetLook: () => Promise.resolve(),
+      forgetProfile: () => Promise.resolve(),
       recorded: () => undefined,
     });
     const first = handlers["projects.drop"]({ path: hung.path }, owner);
@@ -861,6 +864,7 @@ describe("createProjects", () => {
         stopSessions: () => Promise.resolve(true),
         stopProject: () => Promise.resolve(true),
         forgetLook: () => Promise.resolve(),
+        forgetProfile: () => Promise.resolve(),
         recorded,
       });
       await projects.handlers["projects.list"]({}, owner);

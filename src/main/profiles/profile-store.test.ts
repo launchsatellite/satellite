@@ -1,0 +1,246 @@
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  stat,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { BridgeFailure } from "../bridge/registry.ts";
+import type { StoredProject } from "../projects/projects-file.ts";
+import { createProfileStore, type ProfileDraft } from "./profile-store.ts";
+
+const alphaId = "6f1c2a7e-3b4d-4c5e-9f60-000000000001";
+const betaId = "6f1c2a7e-3b4d-4c5e-9f60-000000000002";
+const unknownId = "6f1c2a7e-3b4d-4c5e-9f60-0000000000ff";
+const own = { choice: "own", copy: false } as const;
+const same = { choice: "same", copy: false } as const;
+
+function draft(name: string, overrides: Partial<ProfileDraft> = {}): ProfileDraft {
+  return {
+    id: null,
+    name,
+    hue: "sky",
+    parts: { claude: own, codex: same, gh: same },
+    commits: null,
+    ...overrides,
+  };
+}
+
+async function setUp() {
+  const home = await realpath(await mkdtemp(join(tmpdir(), "satellite profiles ")));
+  const setup = join(home, "setup");
+  for (const tool of ["claude", "codex", "gh"]) await mkdir(join(setup, tool), { recursive: true });
+  const projects: StoredProject[] = [
+    { id: alphaId, path: join(home, "code", "alpha"), workspaces: [] },
+    { id: betaId, path: join(home, "code", "beta"), workspaces: [] },
+  ];
+  const picked: { path: string | undefined } = { path: undefined };
+  const create = () =>
+    createProfileStore({
+      home,
+      store: {
+        list: () => Promise.resolve(projects),
+        writable: () => Promise.resolve(true),
+        project: (id) => {
+          const found = projects.find((project) => project.id === id);
+          return found === undefined
+            ? Promise.reject(new BridgeFailure("not-found", "That project is not in Satellite."))
+            : Promise.resolve(found);
+        },
+      },
+      chooseFolder: () => Promise.resolve(picked.path),
+      window: () => undefined,
+      yourFolders: () =>
+        Promise.resolve({
+          claude: join(setup, "claude"),
+          codex: join(setup, "codex"),
+          gh: join(setup, "gh"),
+          claudeJson: join(setup, ".claude.json"),
+        }),
+    });
+  return { home, setup, picked, create };
+}
+
+async function refusal(run: Promise<unknown>): Promise<string> {
+  const error: unknown = await run.then(
+    () => undefined,
+    (caught: unknown) => caught,
+  );
+  expect(error).toBeInstanceOf(BridgeFailure);
+  return error instanceof BridgeFailure ? error.message : "";
+}
+
+describe("profile store", () => {
+  it("saves a profile and reads it back after a restart", async () => {
+    const { create } = await setUp();
+    const first = create();
+    const { profile } = await first.save(
+      draft("Work", { commits: { name: "Ada", email: "ada@example.com" } }),
+    );
+    await first.flush();
+    const { profiles, notice } = await create().list();
+    expect(notice).toBeNull();
+    expect(profiles).toEqual([profile]);
+    expect(profile.commits).toEqual({ name: "Ada", email: "ada@example.com" });
+  });
+
+  it("makes each own folder in profiles/<id>/<tool> with mode 0700 and stores its real path", async () => {
+    const { home, create } = await setUp();
+    const store = create();
+    const { profile, made } = await store.save(
+      draft("Work", { parts: { claude: own, codex: own, gh: same } }),
+    );
+    expect(made).toEqual(["claude", "codex"]);
+    expect(profile.parts).toEqual({
+      claude: join(home, "profiles", profile.id, "claude"),
+      codex: join(home, "profiles", profile.id, "codex"),
+      gh: null,
+    });
+    for (const folder of [profile.parts.claude, profile.parts.codex]) {
+      const info = await stat(folder ?? "");
+      expect(info.isDirectory()).toBe(true);
+      if (process.platform !== "win32") expect(info.mode & 0o777).toBe(0o700);
+    }
+  });
+
+  it("keeps an own folder when the part stays own", async () => {
+    const { create } = await setUp();
+    const store = create();
+    const { profile } = await store.save(draft("Work"));
+    const again = await store.save(draft("Work", { id: profile.id, hue: "rose" }));
+    expect(again.made).toEqual([]);
+    expect(again.profile.parts.claude).toBe(profile.parts.claude);
+    expect(again.profile.hue).toBe("rose");
+  });
+
+  it("forgets the folder when the part goes back to same but leaves it on disk", async () => {
+    const { home, create } = await setUp();
+    const store = create();
+    const { profile } = await store.save(draft("Work"));
+    const back = await store.save(
+      draft("Work", { id: profile.id, parts: { claude: same, codex: same, gh: same } }),
+    );
+    expect(back.profile.parts.claude).toBeNull();
+    expect(await readdir(join(home, "profiles", profile.id))).toEqual(["claude"]);
+  });
+
+  it("refuses an eleventh profile", async () => {
+    const { create } = await setUp();
+    const store = create();
+    for (let index = 0; index < 10; index += 1) await store.save(draft(`Profile ${String(index)}`));
+    expect(await refusal(store.save(draft("One more")))).toBe(
+      "Satellite keeps up to 10 profiles. Remove one first.",
+    );
+  });
+
+  it("refuses a name another profile has in other case", async () => {
+    const { create } = await setUp();
+    const store = create();
+    const { profile } = await store.save(draft("Work"));
+    expect(await refusal(store.save(draft("wORK")))).toBe(
+      "Another profile is called that. Pick another name.",
+    );
+    await store.save(draft("WORK", { id: profile.id }));
+  });
+
+  it("refuses a chosen folder that is your setup's, or links to it", async () => {
+    const { home, setup, picked, create } = await setUp();
+    const store = create();
+    const { profile } = await store.save(draft("Work"));
+    const sentence = "That's your setup's own folder. Choose Same as your setup instead.";
+    picked.path = join(setup, "codex");
+    expect(await refusal(store.chooseFolder(profile.id, "codex"))).toBe(sentence);
+    await symlink(join(setup, "codex"), join(home, "alias"), "junction");
+    picked.path = join(home, "alias");
+    expect(await refusal(store.chooseFolder(profile.id, "codex"))).toBe(sentence);
+  });
+
+  it("saves a chosen folder at once with its real path, and cancel changes nothing", async () => {
+    const { home, picked, create } = await setUp();
+    const store = create();
+    const { profile } = await store.save(draft("Work"));
+    expect(await store.chooseFolder(profile.id, "gh")).toBeUndefined();
+    await mkdir(join(home, "mine"));
+    picked.path = join(home, "mine");
+    const chosen = await store.chooseFolder(profile.id, "gh");
+    expect(chosen?.parts.gh).toBe(join(home, "mine"));
+    await store.flush();
+    expect((await create().profile(profile.id)).parts.gh).toBe(join(home, "mine"));
+  });
+
+  it("use and profileOf round trip, and use(null) removes the entry", async () => {
+    const { create } = await setUp();
+    const store = create();
+    const { profile } = await store.save(draft("Work"));
+    expect(await store.profileOf(alphaId)).toBeUndefined();
+    await store.use(alphaId, profile.id);
+    expect(await store.profileOf(alphaId)).toEqual(profile);
+    expect((await store.list()).used).toEqual([{ projectId: alphaId, profileId: profile.id }]);
+    await store.use(alphaId, null);
+    expect(await store.profileOf(alphaId)).toBeUndefined();
+    expect((await store.list()).used).toEqual([]);
+    expect(await refusal(store.use(unknownId, profile.id))).toBe(
+      "That project is not in Satellite.",
+    );
+    expect(await refusal(store.use(alphaId, unknownId))).toBe("That profile is not in Satellite.");
+  });
+
+  it("remove moves its projects back to your setup and keeps its folders", async () => {
+    const { home, create } = await setUp();
+    const store = create();
+    const { profile } = await store.save(draft("Work"));
+    await store.use(alphaId, profile.id);
+    await store.use(betaId, profile.id);
+    await store.remove(profile.id);
+    await store.flush();
+    const restarted = create();
+    expect(await restarted.list()).toEqual({ profiles: [], used: [], notice: null });
+    expect(await restarted.profileOf(alphaId)).toBeUndefined();
+    expect(await readdir(join(home, "profiles", profile.id))).toEqual(["claude"]);
+  });
+
+  it("forgetProject drops the project's entry", async () => {
+    const { create } = await setUp();
+    const store = create();
+    const { profile } = await store.save(draft("Work"));
+    await store.use(alphaId, profile.id);
+    await store.use(betaId, profile.id);
+    await store.forgetProject(alphaId);
+    expect((await store.list()).used).toEqual([{ projectId: betaId, profileId: profile.id }]);
+  });
+
+  it("a corrupt profiles.json is set aside and every project reads as your setup", async () => {
+    const { home, create } = await setUp();
+    const first = create();
+    const { profile } = await first.save(draft("Work"));
+    await first.use(alphaId, profile.id);
+    await first.flush();
+    await writeFile(join(home, "profiles.json"), "{ not json");
+    const store = create();
+    const listed = await store.list();
+    expect(listed.profiles).toEqual([]);
+    expect(listed.used).toEqual([]);
+    expect(listed.notice).not.toBeNull();
+    expect(await store.profileOf(alphaId)).toBeUndefined();
+    expect((await readdir(home)).some((name) => name.startsWith("profiles.unreadable-"))).toBe(
+      true,
+    );
+  });
+
+  it("a newer version is never written and save is refused with a sentence", async () => {
+    const { home, create } = await setUp();
+    const newer = JSON.stringify({ version: 2, profiles: [] });
+    await writeFile(join(home, "profiles.json"), newer);
+    const store = create();
+    expect((await store.list()).notice).not.toBeNull();
+    expect(await refusal(store.save(draft("Work")))).toMatch(/newer Satellite/);
+    await store.flush();
+    expect(await readFile(join(home, "profiles.json"), "utf8")).toBe(newer);
+  });
+});

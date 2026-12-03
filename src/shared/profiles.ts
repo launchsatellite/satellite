@@ -4,7 +4,7 @@ export const profileLimits = {
   commitNameChars: 100,
   emailChars: 254,
   folderChars: 4096,
-};
+} as const;
 
 export const profileTools = ["claude", "codex", "gh"] as const;
 export type ProfileTool = (typeof profileTools)[number];

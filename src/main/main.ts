@@ -11,7 +11,10 @@ import { noticeSubject } from "./inbox/notice-subject.ts";
 import { createNotices, type Needing, type Notices } from "./inbox/notices.ts";
 import { cutWithElectron } from "./looks/icon-image.ts";
 import { createLooks, type Looks } from "./looks/project-looks.ts";
-import { chooseFolder, chooseImage } from "./platform/folder-dialog.ts";
+import { chooseFolder, chooseImage, chooseProfileFolder } from "./platform/folder-dialog.ts";
+import { createProfileHandlers } from "./profiles/profile-handlers.ts";
+import { createProfileStore, type ProfileStore } from "./profiles/profile-store.ts";
+import { yourFolders } from "./profiles/your-folders.ts";
 import { isInsidePath, samePath } from "./platform/paths.ts";
 import { prepareSatelliteHome, satelliteHome } from "./platform/satellite-home.ts";
 import {
@@ -84,6 +87,7 @@ interface Parts {
   looks: Looks;
   notices: Notices;
   processes: Processes;
+  profiles: ProfileStore;
   projects: Projects;
   pullRequests: PullRequests;
   recorder: { flush(): Promise<void> };
@@ -113,6 +117,7 @@ async function start({
   looks,
   notices,
   processes,
+  profiles,
   projects,
   pullRequests,
   terminals,
@@ -135,6 +140,7 @@ async function start({
   const profilesNotReady = () => {
     throw new BridgeFailure("failed", "Profiles are not ready yet.");
   };
+  const profileHandlers = createProfileHandlers(profiles);
   registerBridge(
     {
       "tools.check": checkTools,
@@ -149,13 +155,9 @@ async function start({
         );
       }),
       ...agents.handlers,
-      "profiles.list": profilesNotReady,
-      "profiles.save": profilesNotReady,
-      "profiles.remove": profilesNotReady,
-      "profiles.choose-folder": profilesNotReady,
+      ...profileHandlers,
       "profiles.status": profilesNotReady,
       "profiles.environment": profilesNotReady,
-      "profiles.use": profilesNotReady,
       ...projects.handlers,
       ...looks.handlers,
       ...workspaces.handlers,
@@ -242,6 +244,7 @@ function assemble(home: string): Parts {
       );
     },
     forgetLook: (projectId) => looks.forget(projectId),
+    forgetProfile: (projectId) => profiles.forgetProject(projectId),
   });
   const looks = createLooks({
     home,
@@ -249,6 +252,13 @@ function assemble(home: string): Parts {
     chooseImage,
     window: mainWindow,
     cut: cutWithElectron,
+  });
+  const profiles = createProfileStore({
+    home,
+    store: projects.store,
+    chooseFolder: chooseProfileFolder,
+    window: mainWindow,
+    yourFolders,
   });
   const notices = createNotices({
     inFront: () => windowCountsInFront(windowInFront),
@@ -315,6 +325,7 @@ function assemble(home: string): Parts {
     looks,
     notices,
     processes,
+    profiles,
     projects,
     pullRequests,
     recorder: { flush: recordedLines },

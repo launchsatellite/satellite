@@ -1,0 +1,64 @@
+import { mkdir, mkdtemp, realpath, symlink } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { yourFolders } from "./your-folders.ts";
+
+async function temp() {
+  return realpath(await mkdtemp(join(tmpdir(), "satellite folders ")));
+}
+
+describe("your folders", () => {
+  it("falls back to the usual places under home", async () => {
+    const home = await temp();
+    expect(await yourFolders({}, home, "linux")).toEqual({
+      claude: join(home, ".claude"),
+      claudeJson: join(home, ".claude.json"),
+      codex: join(home, ".codex"),
+      gh: join(home, ".config", "gh"),
+    });
+  });
+
+  it("follows the variables, and Claude Code's file moves with its folder", async () => {
+    const home = await temp();
+    const env = {
+      CLAUDE_CONFIG_DIR: join(home, "c"),
+      CODEX_HOME: join(home, "x"),
+      GH_CONFIG_DIR: join(home, "g"),
+      XDG_CONFIG_HOME: join(home, "xdg"),
+    };
+    expect(await yourFolders(env, home, "linux")).toEqual({
+      claude: join(home, "c"),
+      claudeJson: join(home, "c", ".claude.json"),
+      codex: join(home, "x"),
+      gh: join(home, "g"),
+    });
+    expect((await yourFolders({ XDG_CONFIG_HOME: join(home, "xdg") }, home, "linux")).gh).toBe(
+      join(home, "xdg", "gh"),
+    );
+  });
+
+  it("treats an empty variable as unset", async () => {
+    const home = await temp();
+    expect((await yourFolders({ CODEX_HOME: "" }, home, "linux")).codex).toBe(join(home, ".codex"));
+  });
+
+  it("puts GitHub's folder in AppData on Windows", async () => {
+    const home = "C:\\Users\\someone";
+    expect((await yourFolders({ APPDATA: "C:\\Roam" }, home, "win32")).gh).toBe(
+      "C:\\Roam\\GitHub CLI",
+    );
+    expect((await yourFolders({}, home, "win32")).gh).toBe(
+      "C:\\Users\\someone\\AppData\\Roaming\\GitHub CLI",
+    );
+  });
+
+  it("resolves links when the folder exists and keeps the text when it does not", async () => {
+    const home = await temp();
+    await mkdir(join(home, "real"));
+    await symlink(join(home, "real"), join(home, ".claude"), "junction");
+    const found = await yourFolders({}, home, "linux");
+    expect(found.claude).toBe(join(home, "real"));
+    expect(found.codex).toBe(join(home, ".codex"));
+  });
+});

@@ -77,7 +77,8 @@ export const bridgeLimits = {
   rows: { min: 1, max: 300 },
 };
 
-const watchedProjects = z.array(z.uuid()).max(200);
+const projectsLimit = 200;
+const watchedProjects = z.array(z.uuid()).max(projectsLimit);
 
 export const changesLimits = {
   files: 1000,
@@ -451,11 +452,17 @@ const projectLook = z.strictObject({
 });
 const lookOf = z.strictObject({ projectId: z.uuid() });
 
-const profileName = z.string().min(1).max(profileLimits.nameChars);
+const plainText = (text: string) => text.trim() !== "" && !/\p{Cc}/u.test(text);
+const profileName = z.string().min(1).max(profileLimits.nameChars).refine(plainText);
 const profileFolder = z.string().min(1).max(profileLimits.folderChars);
 const profileCommits = z.strictObject({
-  name: z.string().min(1).max(profileLimits.commitNameChars),
-  email: z.string().min(3).max(profileLimits.emailChars).includes("@"),
+  name: z.string().min(1).max(profileLimits.commitNameChars).refine(plainText),
+  email: z
+    .string()
+    .min(3)
+    .max(profileLimits.emailChars)
+    .includes("@")
+    .regex(/^[^\s\p{Cc}]+$/u),
 });
 const profileView = z.strictObject({
   id: z.uuid(),
@@ -506,7 +513,9 @@ export const bridgeRequests = {
     request: empty,
     response: z.strictObject({
       profiles: z.array(profileView).max(profileLimits.profiles),
-      used: z.array(z.strictObject({ projectId: z.uuid(), profileId: z.uuid() })).max(200),
+      used: z
+        .array(z.strictObject({ projectId: z.uuid(), profileId: z.uuid() }))
+        .max(projectsLimit),
       notice: z.string().max(300).nullable(),
     }),
   },
