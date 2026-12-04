@@ -43,11 +43,15 @@ async function setUp() {
     { id: betaId, path: join(home, "code", "beta"), workspaces: [] },
   ];
   const picked: { path: string | undefined } = { path: undefined };
+  const listing = { fails: false };
   const create = () =>
     createProfileStore({
       home,
       store: {
-        list: () => Promise.resolve(projects),
+        list: () =>
+          listing.fails
+            ? Promise.reject(new Error("projects.json unread"))
+            : Promise.resolve(projects),
         writable: () => Promise.resolve(true),
         project: (id) => {
           const found = projects.find((project) => project.id === id);
@@ -66,7 +70,7 @@ async function setUp() {
           claudeJson: join(setup, ".claude.json"),
         }),
     });
-  return { home, setup, picked, create, projects };
+  return { home, setup, picked, create, projects, listing };
 }
 
 async function refusal(run: Promise<unknown>): Promise<string> {
@@ -477,6 +481,24 @@ describe("profile store", () => {
     expect(await later.profileOf(betaId)).toBeUndefined();
     expect(await later.profileOf(alphaId)).toBeUndefined();
     expect((await later.list()).unsure).toEqual([]);
+  });
+
+  it("doubts every project without recording anything while the project list can't be read", async () => {
+    const { home, create, listing } = await setUp();
+    const first = create();
+    await first.save(draft("Work"));
+    await first.flush();
+    await unlink(join(home, "project-profiles.json"));
+    listing.fails = true;
+    const store = create();
+    expect(await refusal(store.profileOf(alphaId))).toBe(doubt);
+    await store.flush();
+    expect((await readdir(home)).includes("project-profiles.json")).toBe(false);
+    listing.fails = false;
+    expect(await refusal(store.profileOf(betaId))).toBe(doubt);
+    await store.flush();
+    const file: unknown = JSON.parse(await readFile(join(home, "project-profiles.json"), "utf8"));
+    expect(file).toEqual({ version: 1, used: [], doubted: [alphaId, betaId] });
   });
 
   it("removing a profile while some projects are doubted leaves them doubted", async () => {

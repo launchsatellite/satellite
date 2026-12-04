@@ -147,6 +147,7 @@ export function createProfileStore({
   let used: readonly Use[] = [];
   let usedOnDisk = true;
   let doubted = new Set<string>();
+  let doubtAll = false;
   let handled: readonly string[] = [];
   let changing: Promise<unknown> = Promise.resolve();
   let choosing = false;
@@ -200,7 +201,16 @@ export function createProfileStore({
       const copies = [...(await setAsideCopies(profilesFile)), ...(await setAsideCopies(usedFile))];
       const lost = kind === "missing" && profiles.length > 0;
       if (!lost && copies.every((copy) => handled.includes(copy))) return;
-      const known = await store.list().catch(() => []);
+      let known: readonly { id: string }[];
+      try {
+        known = await store.list();
+      } catch (error) {
+        console.error("Satellite could not list the projects to doubt", error);
+        doubtAll = true;
+        loadingDoubt = undefined;
+        return;
+      }
+      doubtAll = false;
       for (const { id } of known) {
         if (!used.some(({ projectId }) => projectId === id)) doubted.add(id);
       }
@@ -458,7 +468,7 @@ export function createProfileStore({
       const unsureIds = readable
         ? [...doubted].filter((id) => known === undefined || known.has(id))
         : [];
-      if (unsureIds.length > 0) notices.push(unsureNotice);
+      if (unsureIds.length > 0 || (readable && doubtAll)) notices.push(unsureNotice);
       return {
         profiles: [...profiles],
         used: listed.filter(({ profileId }) => ids.has(profileId)),
@@ -474,7 +484,7 @@ export function createProfileStore({
       if (!kinds.every(isReadable)) throw new BridgeFailure("refused", unreadable);
       const entry = used.find((candidate) => candidate.projectId === projectId);
       if (entry === undefined) {
-        if (doubted.has(projectId)) throw new BridgeFailure("refused", doubt);
+        if (doubted.has(projectId) || doubtAll) throw new BridgeFailure("refused", doubt);
         return undefined;
       }
       const found = profiles.find(({ id }) => id === entry.profileId);
