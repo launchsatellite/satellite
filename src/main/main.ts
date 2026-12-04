@@ -319,10 +319,11 @@ function assemble(home: string): Parts {
     },
     signedIn: async (id, tool, folder) => {
       if (tool !== "gh") return;
+      const ticket = profiles.githubTicket(id, folder);
       const profile = await profiles.profile(id);
       if (profile.parts.gh !== folder) return;
       const login = await proveGithub(await overlayFor(profile), folder);
-      await profiles.recordGithub(id, folder, login);
+      await profiles.recordGithub(id, folder, login, ticket);
     },
     onNeeding: (needing) => {
       needingSessions = needing;

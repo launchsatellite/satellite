@@ -44,7 +44,13 @@ export interface ProfileStore {
   ): Promise<{ profile: StoredProfile; made: ProfileTool[]; skipped: string[] }>;
   remove(id: string): Promise<void>;
   chooseFolder(id: string, tool: ProfileTool): Promise<StoredProfile | undefined>;
-  recordGithub(id: string, folder: string, login: string | undefined): Promise<void>;
+  githubTicket(id: string, folder: string): number;
+  recordGithub(
+    id: string,
+    folder: string,
+    login: string | undefined,
+    ticket: number,
+  ): Promise<void>;
   use(projectId: string, profileId: string | null): Promise<void>;
   forgetProject(projectId: string): Promise<void>;
   flush(): Promise<void>;
@@ -476,8 +482,16 @@ export function createProfileStore({
     });
   };
 
-  const recordGithub = (id: string, folder: string, login: string | undefined) =>
+  const githubTickets = new Map<string, number>();
+  const githubTicket = (id: string, folder: string) => {
+    const key = JSON.stringify([id, folder]);
+    const ticket = (githubTickets.get(key) ?? 0) + 1;
+    githubTickets.set(key, ticket);
+    return ticket;
+  };
+  const recordGithub = (id: string, folder: string, login: string | undefined, ticket: number) =>
     queued(async () => {
+      if (githubTickets.get(JSON.stringify([id, folder])) !== ticket) return;
       const current = await find(id);
       if (current.parts.gh !== folder || current.ghAccount === login) return;
       const profile: StoredProfile = { ...current };
@@ -558,6 +572,7 @@ export function createProfileStore({
     save,
     remove,
     chooseFolder: choose,
+    githubTicket,
     recordGithub,
     use,
     forgetProject,

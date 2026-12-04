@@ -639,15 +639,30 @@ describe("profile store", () => {
     const work = { claude: same, codex: same, gh: own };
     const { profile } = await store.save(draft("Work", { parts: work }));
     const folder = profile.parts.gh ?? "";
-    await store.recordGithub(profile.id, join(home, "elsewhere"), "octo-work");
+    await store.recordGithub(
+      profile.id,
+      join(home, "elsewhere"),
+      "octo-work",
+      store.githubTicket(profile.id, join(home, "elsewhere")),
+    );
     expect((await store.profile(profile.id)).ghAccount).toBeUndefined();
-    await store.recordGithub(profile.id, folder, "octo-work");
+    await store.recordGithub(
+      profile.id,
+      folder,
+      "octo-work",
+      store.githubTicket(profile.id, folder),
+    );
     await store.save(draft("Work 2", { id: profile.id, parts: work }));
     await store.flush();
     expect((await create().profile(profile.id)).ghAccount).toBe("octo-work");
-    await store.recordGithub(profile.id, folder, undefined);
+    await store.recordGithub(profile.id, folder, undefined, store.githubTicket(profile.id, folder));
     expect((await store.profile(profile.id)).ghAccount).toBeUndefined();
-    await store.recordGithub(profile.id, folder, "octo-work");
+    await store.recordGithub(
+      profile.id,
+      folder,
+      "octo-work",
+      store.githubTicket(profile.id, folder),
+    );
     picked.path = folder;
     await store.chooseFolder(profile.id, "gh");
     expect((await store.profile(profile.id)).ghAccount).toBe("octo-work");
@@ -655,7 +670,12 @@ describe("profile store", () => {
     picked.path = join(home, "mine");
     await store.chooseFolder(profile.id, "gh");
     expect((await store.profile(profile.id)).ghAccount).toBeUndefined();
-    await store.recordGithub(profile.id, join(home, "mine"), "octo-work");
+    await store.recordGithub(
+      profile.id,
+      join(home, "mine"),
+      "octo-work",
+      store.githubTicket(profile.id, join(home, "mine")),
+    );
     await store.save(draft("Work", { id: profile.id, parts: { ...work, gh: same } }));
     expect((await store.profile(profile.id)).ghAccount).toBeUndefined();
   });
@@ -680,6 +700,19 @@ describe("profile store", () => {
       held.gate = undefined;
     }
     expect(await store.profileOf(alphaId)).toBeUndefined();
+  });
+
+  it("a sign-in check that a later one overtook records nothing", async () => {
+    const { create } = await setUp();
+    const store = create();
+    const work = { claude: same, codex: same, gh: own };
+    const { profile } = await store.save(draft("Work", { parts: work }));
+    const folder = profile.parts.gh ?? "";
+    const earlier = store.githubTicket(profile.id, folder);
+    const later = store.githubTicket(profile.id, folder);
+    await store.recordGithub(profile.id, folder, "octo-work", later);
+    await store.recordGithub(profile.id, folder, undefined, earlier);
+    expect((await store.profile(profile.id)).ghAccount).toBe("octo-work");
   });
 
   it("every mix of unreadable files gives one notice the page accepts", () => {
