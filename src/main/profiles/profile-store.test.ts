@@ -130,6 +130,8 @@ const unreadable =
 const notSaved = "Satellite couldn't save the profile. Nothing changed.";
 const removingWork =
   "Removing Work didn't finish. Remove it again in Settings, Profiles, or pick a profile in Project settings.";
+const removalLeft =
+  "Removing a profile didn't finish. Restart Satellite, or pick a profile in Project settings.";
 const removingClient =
   "Removing Client didn't finish. Remove it again in Settings, Profiles, or pick a profile in Project settings.";
 const projectsUnread = "Satellite can't read your projects right now. Try again in a moment.";
@@ -759,7 +761,7 @@ describe("profile store", () => {
         held.refuse = undefined;
       }
       expect((await store.list()).profiles).toEqual([]);
-      expect(await refusal(store.profileOf(alphaId))).toBe(doubt);
+      expect(await refusal(store.profileOf(alphaId))).toBe(removalLeft);
       await store.flush();
       const done = finish === "retry" ? store : create();
       expect(await done.remove(profile.id)).toEqual([alphaId]);
@@ -819,6 +821,48 @@ describe("profile store", () => {
     await rmdir(join(file, "inside"));
     await rmdir(file);
     await rename(`${file}.kept`, file);
+  });
+
+  it("a restart between the profile write and the last one moves the projects to your setup", async () => {
+    const { home, create } = await setUp();
+    const store = create();
+    const { profile } = await store.save(draft("Work"));
+    await store.use(alphaId, profile.id);
+    await store.flush();
+    await writeFile(
+      join(home, "project-profiles.json"),
+      JSON.stringify({
+        version: 1,
+        used: [],
+        removing: [{ profileId: profile.id, projects: [alphaId] }],
+      }),
+    );
+    expect(await refusal(create().profileOf(alphaId))).toBe(removingWork);
+    await writeFile(join(home, "profiles.json"), JSON.stringify({ version: 1, profiles: [] }));
+    const later = create();
+    expect(await later.profileOf(alphaId)).toBeUndefined();
+    expect(await later.remove(profile.id)).toEqual([alphaId]);
+  });
+
+  it("a pick during an unfinished removal keeps the project out of what the removal moves", async () => {
+    const { home, create } = await setUp();
+    const store = create();
+    const work = (await store.save(draft("Work"))).profile;
+    const client = (await store.save(draft("Client"))).profile;
+    await store.use(alphaId, work.id);
+    await store.use(betaId, work.id);
+    await store.flush();
+    const file = join(home, "profiles.json");
+    await rename(file, `${file}.kept`);
+    await mkdir(join(file, "inside"), { recursive: true });
+    expect(await refusal(store.remove(work.id))).toBe(removingWork);
+    await store.use(alphaId, client.id);
+    await rmdir(join(file, "inside"));
+    await rmdir(file);
+    await rename(`${file}.kept`, file);
+    expect(await store.remove(work.id)).toEqual([betaId]);
+    expect(await store.profileOf(alphaId)).toEqual(client);
+    expect(await store.profileOf(betaId)).toBeUndefined();
   });
 
   it("every mix of unreadable files gives one notice the page accepts", () => {

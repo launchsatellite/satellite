@@ -115,6 +115,8 @@ const unwritable = new Set<JsonReadOutcome["kind"]>(["not-moved", "not-read", "n
 const newerSentence =
   "Your profiles were saved by a newer Satellite, so this one won't change them. Open that newer version to change a profile.";
 const notSaved = "Satellite couldn't save the profile. Nothing changed.";
+const removalLeft =
+  "Removing a profile didn't finish. Restart Satellite, or pick a profile in Project settings.";
 const removalUnfinished =
   "Satellite removed the profile but couldn't move its projects to your setup yet. Try again.";
 const noProfile = "That profile is not in Satellite.";
@@ -262,6 +264,8 @@ export function createProfileStore({
     }
     doubtAll = false;
     const moving = new Set([...removing.values()].flat());
+    const listed = new Set(known.map(({ id }) => id));
+    doubted = new Set([...doubted].filter((id) => listed.has(id)));
     for (const { id } of known) {
       if (!moving.has(id) && !used.some(({ projectId }) => projectId === id)) doubted.add(id);
     }
@@ -667,6 +671,9 @@ export function createProfileStore({
         const removed = profiles.find(({ id }) => id === removal?.[0]);
         if (removed !== undefined) {
           throw new BridgeFailure("refused", removalStopped(removed.name));
+        }
+        if (removal !== undefined && (await profilesKnown())) {
+          throw new BridgeFailure("refused", removalLeft);
         }
         if (removal !== undefined || doubted.has(projectId) || doubtAll) {
           throw new BridgeFailure("refused", doubt);
