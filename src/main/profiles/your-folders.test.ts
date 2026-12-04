@@ -33,6 +33,13 @@ describe("your folders", () => {
     });
   });
 
+  it("reads a variable in any case on Windows and only exactly elsewhere", async () => {
+    const home = await temp();
+    const env = { Codex_Home: join(home, "x") };
+    expect((await yourFolders(env, home, "win32")).codex).toBe(join(home, "x"));
+    expect((await yourFolders(env, home, "darwin")).codex).toBe(join(home, ".codex"));
+  });
+
   it("treats an empty variable as unset", async () => {
     const home = await temp();
     expect((await yourFolders({ CODEX_HOME: "" }, home)).codex).toBe(join(home, ".codex"));

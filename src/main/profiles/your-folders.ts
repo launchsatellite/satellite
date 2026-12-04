@@ -1,7 +1,7 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { realpathOrUndefined } from "../platform/paths.ts";
-import { userEnvironment } from "../platform/user-environment.ts";
+import { environmentName, userEnvironment } from "../platform/user-environment.ts";
 
 export interface YourFolders {
   claude: string;
@@ -10,22 +10,27 @@ export interface YourFolders {
   claudeGiven: string;
 }
 
-function set(env: Record<string, string | undefined>, name: string): string | undefined {
-  const value = env[name];
+function set(
+  env: Record<string, string | undefined>,
+  name: string,
+  platform: NodeJS.Platform,
+): string | undefined {
+  const value = Object.entries(env).find(([key]) => environmentName(key, platform) === name)?.[1];
   return value === undefined || value === "" ? undefined : value;
 }
 
 export async function yourFolders(
   env?: Record<string, string | undefined>,
   home: string = homedir(),
+  platform: NodeJS.Platform = process.platform,
 ): Promise<YourFolders> {
   const read = env ?? (await userEnvironment());
-  const claudeDir = set(read, "CLAUDE_CONFIG_DIR");
+  const claudeDir = set(read, "CLAUDE_CONFIG_DIR", platform);
   const chosen = {
     claude: claudeDir ?? join(home, ".claude"),
     claudeJson:
       claudeDir === undefined ? join(home, ".claude.json") : join(claudeDir, ".claude.json"),
-    codex: set(read, "CODEX_HOME") ?? join(home, ".codex"),
+    codex: set(read, "CODEX_HOME", platform) ?? join(home, ".codex"),
   };
   const resolved = async (path: string) => (await realpathOrUndefined(path)) ?? path;
   return {
