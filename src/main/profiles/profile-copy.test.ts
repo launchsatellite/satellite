@@ -105,7 +105,7 @@ describe("copying your setup", () => {
     );
   });
 
-  it("drops apiKeyHelper, force login keys and sign-in env keys from settings.json and keeps the rest", async () => {
+  it("drops apiKeyHelper, the cloud credential helpers and sign-in env keys from settings.json and keeps login preferences", async () => {
     const { from, to } = await folders();
     await put(from, {
       "settings.json": JSON.stringify({
@@ -130,6 +130,8 @@ describe("copying your setup", () => {
     });
     await copyYourSetup("claude", { folder: from, claudeJson: null }, to);
     expect(JSON.parse(await readFile(join(to, "settings.json"), "utf8"))).toEqual({
+      forceLoginMethod: "console",
+      forceLoginOrgUUID: "x",
       model: "opus",
       permissions: { allow: ["Bash(ls)"] },
       env: { KEEP: "yes" },
@@ -185,34 +187,32 @@ describe("copying your setup", () => {
     },
   );
 
-  it.skipIf(windows)("keeps links in a copied folder as links and files private", async () => {
-    const { root, from, to } = await folders();
-    await put(root, { "outside.md": "outside" });
-    await put(from, { "rules/a.md": "x" });
-    await symlink(join(root, "outside.md"), join(from, "rules", "link.md"));
-    await copyYourSetup("claude", { folder: from, claudeJson: null }, to);
-    expect(await readFile(join(to, "rules", "a.md"), "utf8")).toBe("x");
-    expect((await lstat(join(to, "rules", "link.md"))).isSymbolicLink()).toBe(true);
-    expect(await readlink(join(to, "rules", "link.md"))).toBe(join(root, "outside.md"));
-    expect((await lstat(join(to, "rules", "a.md"))).mode & 0o777).toBe(0o600);
-  });
+  it.skipIf(windows)(
+    "keeps links in a copied folder as links and files private, executables still runnable by you",
+    async () => {
+      const { root, from, to } = await folders();
+      await put(root, { "outside.md": "outside" });
+      await put(from, { "rules/a.md": "x", "plugins/p/hook.sh": "#!/bin/sh\n" });
+      await chmod(join(from, "rules", "a.md"), 0o644);
+      await chmod(join(from, "plugins", "p", "hook.sh"), 0o755);
+      await symlink(join(root, "outside.md"), join(from, "rules", "link.md"));
+      await copyYourSetup("claude", { folder: from, claudeJson: null }, to);
+      expect((await lstat(join(to, "plugins", "p", "hook.sh"))).mode & 0o777).toBe(0o700);
+      expect(await readFile(join(to, "rules", "a.md"), "utf8")).toBe("x");
+      expect((await lstat(join(to, "rules", "link.md"))).isSymbolicLink()).toBe(true);
+      expect(await readlink(join(to, "rules", "link.md"))).toBe(join(root, "outside.md"));
+      expect((await lstat(join(to, "rules", "a.md"))).mode & 0o777).toBe(0o600);
+    },
+  );
 
-  it("drops Codex's forced login lines and keeps the rest of config.toml", async () => {
+  it("copies config.toml exactly as it is", async () => {
     const { from, to } = await folders();
-    await put(from, {
-      "config.toml": [
-        "model = 'gpt'",
-        "forced_login_method = 'chatgpt'",
-        "forced_chatgpt_workspace_id = 'w'",
-        "[projects.x]",
-        "forced_login_method = 'keep'",
-        "",
-      ].join("\n"),
-    });
-    await copyYourSetup("codex", { folder: from, claudeJson: null }, to);
-    expect(await readFile(join(to, "config.toml"), "utf8")).toBe(
-      ["model = 'gpt'", "[projects.x]", "forced_login_method = 'keep'", ""].join("\n"),
+    const config = ["model = 'gpt'", "forced_login_method = 'chatgpt'", "[projects.x]", ""].join(
+      "\n",
     );
+    await put(from, { "config.toml": config });
+    await copyYourSetup("codex", { folder: from, claudeJson: null }, to);
+    expect(await readFile(join(to, "config.toml"), "utf8")).toBe(config);
   });
 
   it.skipIf(windows)(

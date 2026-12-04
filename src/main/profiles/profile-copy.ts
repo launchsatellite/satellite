@@ -33,19 +33,10 @@ const listed: Record<ProfileTool, readonly string[]> = {
   ],
   codex: ["AGENTS.md", "prompts", "skills"],
 };
-const droppedSettings = [
-  "apiKeyHelper",
-  "forceLoginMethod",
-  "forceLoginOrgUUID",
-  "awsAuthRefresh",
-  "awsCredentialExport",
-  "gcpAuthRefresh",
-];
+const droppedSettings = ["apiKeyHelper", "awsAuthRefresh", "awsCredentialExport", "gcpAuthRefresh"];
 const droppedEnv = new Set(profileTools.flatMap((tool) => signInVariables[tool]));
 const pluginRecords = ["installed_plugins.json", "known_marketplaces.json"];
 const loginFiles = new Set([".credentials.json", "auth.json"]);
-const forcedLogin = /^\s*(forced_login_method|forced_chatgpt_workspace_id)\s*=/;
-const tableHeader = /^\s*\[/;
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -88,7 +79,7 @@ async function lockDown(path: string): Promise<void> {
     await chmod(path, 0o700);
     for (const entry of await readdir(path)) await lockDown(join(path, entry));
   } else {
-    await chmod(path, 0o600);
+    await chmod(path, (info.mode & 0o100) !== 0 ? 0o700 : 0o600);
   }
 }
 
@@ -106,17 +97,6 @@ function cleanSettings(text: string, skipped: string[]): string {
     skipped.push(...dropped.map(([key]) => `settings.json env ${key}`));
   }
   return `${JSON.stringify(kept, null, 2)}\n`;
-}
-
-function cleanCodexConfig(text: string): string {
-  let top = true;
-  return text
-    .split(/(?<=\n)/)
-    .filter((line) => {
-      if (tableHeader.test(line)) top = false;
-      return !(top && forcedLogin.test(line));
-    })
-    .join("");
 }
 
 function mcpOnly(text: string): string | undefined {
@@ -226,7 +206,7 @@ export async function copyYourSetup(
     if (from.claudeJson !== null) await rewrite(".claude.json", from.claudeJson, mcpOnly);
   }
   if (tool === "codex") {
-    await rewrite("config.toml", join(from.folder, "config.toml"), cleanCodexConfig);
+    await rewrite("config.toml", join(from.folder, "config.toml"), (text) => text);
   }
   for (const name of listed[tool]) {
     await attempt(name, async () => {
