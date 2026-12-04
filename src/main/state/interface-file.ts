@@ -24,7 +24,7 @@ interface LoadedInterface {
   writable: boolean;
 }
 
-const fileVersion = 10;
+export const fileVersion = 10;
 const storedState = interfaceState.extend({
   theme: z.string().max(100).pipe(themeChoice).catch("system"),
 });

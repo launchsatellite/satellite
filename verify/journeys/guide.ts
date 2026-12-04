@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
+import { fileVersion } from "../../src/main/state/interface-file.ts";
 import type { AppSession } from "../driver.ts";
 import type { Journey } from "../journeys.ts";
 import { gone, promptTimeoutMs, toastReads, visible, waitUntil } from "./conditions.ts";
@@ -10,7 +11,7 @@ type GuideStep = 1 | 2 | 3 | 4;
 
 const commandModifier = process.platform === "darwin" ? "Meta" : "Control+Shift";
 const closedSentence = "The guide is closed. Show the guide in the command menu opens it again.";
-const savedFile = z.object({ version: z.literal(9), guideSeen: z.literal(true) });
+const savedFile = z.object({ version: z.literal(fileVersion), guideSeen: z.literal(true) });
 const titles: Record<GuideStep, string> = {
   1: "Make a workspace",
   2: "Start your agent",
@@ -39,7 +40,8 @@ async function savedAsSeen(session: AppSession): Promise<void> {
       }
     },
     promptTimeoutMs,
-    () => `interface.json did not hold version 9 with guideSeen true, it read ${read.slice(0, 80)}`,
+    () =>
+      `interface.json did not hold version ${String(fileVersion)} with guideSeen true, it read ${read.slice(0, 80)}`,
   );
 }
 
