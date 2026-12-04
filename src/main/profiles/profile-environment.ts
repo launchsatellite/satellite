@@ -53,6 +53,19 @@ export function profileOverlay(
   return { set, remove, gitConfig };
 }
 
+export function overlayLines(overlay: Overlay): {
+  set: [string, string][];
+  removed: string[];
+} {
+  return {
+    set: [
+      ...Object.entries(overlay.set),
+      ...overlay.gitConfig.map(([key, value]): [string, string] => [`git config ${key}`, value]),
+    ],
+    removed: [...overlay.remove],
+  };
+}
+
 export function applyOverlay(
   env: Record<string, string>,
   overlay: Overlay,

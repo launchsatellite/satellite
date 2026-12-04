@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyOverlay, emptyOverlay, profileOverlay } from "./profile-environment.ts";
+import { applyOverlay, emptyOverlay, overlayLines, profileOverlay } from "./profile-environment.ts";
 import type { StoredProfile } from "./profile-store.ts";
 
 const gh = "/opt/tools/bin/gh";
@@ -198,5 +198,26 @@ describe("profileOverlay and applyOverlay", () => {
       helper,
       '!"C:\\\\Program Files\\\\GitHub CLI\\\\\\"\\$\\`gh.exe" auth git-credential',
     ]);
+  });
+
+  it("the page's lines list the folders, then each git config pair, then what is removed", () => {
+    const parts = { claude: "/p/claude", codex: null, gh: null };
+    const commits = { name: "Work Person", email: "work@example.com" };
+    expect(overlayLines(profileOverlay(profile({ parts, commits }), gh))).toEqual({
+      set: [
+        ["CLAUDE_CONFIG_DIR", "/p/claude"],
+        ["git config user.name", "Work Person"],
+        ["git config user.email", "work@example.com"],
+      ],
+      removed: [
+        "ANTHROPIC_API_KEY",
+        "ANTHROPIC_AUTH_TOKEN",
+        "CLAUDE_CODE_OAUTH_TOKEN",
+        "GIT_AUTHOR_NAME",
+        "GIT_AUTHOR_EMAIL",
+        "GIT_COMMITTER_NAME",
+        "GIT_COMMITTER_EMAIL",
+      ],
+    });
   });
 });

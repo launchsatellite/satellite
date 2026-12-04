@@ -3,7 +3,6 @@ import { app, dialog, session } from "electron";
 import type { InterfaceState } from "../shared/bridge-contract.ts";
 import { createSavedAgents, type SavedAgents } from "./agents/saved-agents.ts";
 import { registerBridge } from "./bridge/bridge-ipc.ts";
-import { BridgeFailure } from "./bridge/registry.ts";
 import { createChanges, type Changes } from "./changes/changes-handlers.ts";
 import { protectHome } from "./changes/file-sides.ts";
 import { createFiles, type Files } from "./files/files-handlers.ts";
@@ -12,7 +11,12 @@ import { createNotices, type Needing, type Notices } from "./inbox/notices.ts";
 import { cutWithElectron } from "./looks/icon-image.ts";
 import { createLooks, type Looks } from "./looks/project-looks.ts";
 import { chooseFolder, chooseImage, chooseProfileFolder } from "./platform/folder-dialog.ts";
-import { emptyOverlay, profileOverlay, type Overlay } from "./profiles/profile-environment.ts";
+import {
+  emptyOverlay,
+  overlayLines,
+  profileOverlay,
+  type Overlay,
+} from "./profiles/profile-environment.ts";
 import { createProfileHandlers } from "./profiles/profile-handlers.ts";
 import { createStatusReader } from "./profiles/profile-status.ts";
 import {
@@ -150,9 +154,6 @@ async function start({
   await hardenSession(session.defaultSession, entryUrl);
   hardenWebContents(entryUrl);
   handleAppProtocol(join(app.getAppPath(), "out/renderer"));
-  const profilesNotReady = () => {
-    throw new BridgeFailure("failed", "Profiles are not ready yet.");
-  };
   const profileHandlers = createProfileHandlers(profiles);
   const statusReader = createStatusReader({ version: app.getVersion() });
   registerBridge(
@@ -175,7 +176,8 @@ async function start({
           id,
           id === null ? emptyOverlay : await overlayFor(await profiles.profile(id)),
         ),
-      "profiles.environment": profilesNotReady,
+      "profiles.environment": async ({ id }) =>
+        overlayLines(await overlayFor(await profiles.profile(id))),
       ...projects.handlers,
       ...looks.handlers,
       ...workspaces.handlers,
