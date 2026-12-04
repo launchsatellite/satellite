@@ -46,9 +46,7 @@ function signedInAccount(status: AccountStatus | "failed" | undefined): string |
 
 function accountOf(profile: ProfileView | undefined, of: (id: string | null) => Asked) {
   const status = profile === undefined ? of(null) : of(profile.id);
-  const tools = profileTools.filter(
-    (tool) => profile === undefined || profile.parts[tool] !== null,
-  );
+  const tools = profileTools.filter((tool) => profile?.parts[tool] !== null);
   for (const tool of tools) {
     const account = signedInAccount(partOf(status, tool));
     if (account !== null) return `${toolNames[tool]} as ${account}`;
