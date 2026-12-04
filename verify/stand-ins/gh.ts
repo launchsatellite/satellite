@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { callOf } from "./gh-call.ts";
 import { loadScenario, type Scenario } from "../scenario.ts";
+import { standInAccount } from "./stand-in-account.ts";
 import { appendStandInEvent } from "./stand-in-log.ts";
 
 type GhEntry = Scenario["gh"][number];
@@ -83,8 +84,32 @@ function printed(answer: GhEntry): { stdout: string; stderr: string; exitCode: n
   };
 }
 
+function ownAccount(): { stdout: string; stderr: string; exitCode: number } | undefined {
+  const folder = process.env["GH_CONFIG_DIR"];
+  if (folder === undefined || folder === "" || args[0] !== "auth" || args[1] !== "status") {
+    return undefined;
+  }
+  const login = standInAccount("GH_CONFIG_DIR")?.["login"];
+  return login === undefined
+    ? {
+        stdout: "",
+        stderr: "You are not logged into any GitHub hosts. To log in, run: gh auth login\n",
+        exitCode: 1,
+      }
+    : {
+        stdout: `github.com\n  ✓ Logged in to github.com account ${login} (keyring)\n  - Active account: true\n`,
+        stderr: "",
+        exitCode: 0,
+      };
+}
+
+const own = ownAccount();
 const found = exactAnswer() ?? (call === null ? undefined : callAnswer());
-if (found === undefined && call === null && ["pr", "api", "run"].includes(args[0] ?? "")) {
+if (own !== undefined) {
+  process.stdout.write(own.stdout);
+  process.stderr.write(own.stderr);
+  process.exitCode = own.exitCode;
+} else if (found === undefined && call === null && ["pr", "api", "run"].includes(args[0] ?? "")) {
   process.stderr.write("stand-in gh got arguments Satellite must never send\n");
   process.exitCode = 97;
 } else if (found === undefined && call === null) {

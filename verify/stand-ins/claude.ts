@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 import { loadScenario, type Scenario } from "../scenario.ts";
+import { standInAccount } from "./stand-in-account.ts";
 import { appendStandInEvent } from "./stand-in-log.ts";
 
 type ClaudeStep = Extract<Scenario["claude"], { script: unknown }>["script"][number];
@@ -204,6 +205,16 @@ async function main(): Promise<void> {
   }
   if (args.includes("--version")) {
     process.stdout.write(`${claude.version}\n`);
+    return;
+  }
+  if (args[0] === "auth" && args[1] === "status") {
+    const account = standInAccount("CLAUDE_CONFIG_DIR", ".claude");
+    const answer =
+      account === undefined
+        ? { loggedIn: false, authMethod: "none" }
+        : { loggedIn: true, authMethod: "claude.ai", ...account };
+    process.stdout.write(`${JSON.stringify(answer, null, 2)}\n`);
+    process.exitCode = account === undefined ? 1 : 0;
     return;
   }
   appendStandInEvent({

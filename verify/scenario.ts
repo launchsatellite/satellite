@@ -3,6 +3,8 @@ import { join, normalize } from "node:path";
 import { z } from "zod";
 import { resolveInside } from "../src/main/platform/paths.ts";
 import { hookEvents } from "../src/main/sessions/claude-launch.ts";
+import { projectHues } from "../src/shared/project-glyph.ts";
+import { standInAccountSchema } from "./stand-ins/stand-in-account.ts";
 
 export type Scenario = z.infer<typeof scenarioSchema>;
 export type RepoStep = z.infer<typeof repoStepSchema>;
@@ -63,6 +65,17 @@ const claudeStepSchema = z.union([
   z.strictObject({ exit: z.int().min(0).max(255) }),
 ]);
 
+const profilePartSchema = z.strictObject({ account: standInAccountSchema.nullable() }).nullable();
+const profileSchema = z.strictObject({
+  name: z.string().min(1).max(40),
+  hue: z.enum(projectHues),
+  onProject: z.boolean(),
+  claude: profilePartSchema,
+  codex: profilePartSchema,
+  gh: profilePartSchema,
+  commits: z.strictObject({ name: z.string().min(1), email: z.string().min(3) }).nullable(),
+});
+
 export const scenarioSchema = z.strictObject({
   description: z.string(),
   repo: z.array(repoStepSchema),
@@ -77,6 +90,7 @@ export const scenarioSchema = z.strictObject({
   held: z
     .array(z.strictObject({ workspace: z.string().regex(kebabCase), knownId: z.boolean() }))
     .optional(),
+  profiles: z.array(profileSchema).max(10).optional(),
   gitStandIn: z.literal(true).optional(),
   gh: z.array(ghAnswerSchema),
   codex: z.strictObject({ version: z.string() }).optional(),
@@ -111,6 +125,9 @@ export async function loadScenario(
   );
   if (parsed.data.workspaces !== undefined && seedsProjects === true) {
     throw new Error(`scenario ${name} seeds projects.json twice`);
+  }
+  if (parsed.data.profiles !== undefined && parsed.data.workspaces === undefined) {
+    throw new Error(`scenario ${name} seeds profiles without the project workspaces makes`);
   }
   return { dir, file, scenario: parsed.data };
 }

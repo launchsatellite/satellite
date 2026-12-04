@@ -1,0 +1,58 @@
+{
+  "description": "A repo on the Work profile, whose Claude Code has its own account, beside a Personal profile with its own Codex, signed out, and its own commits. Stand-ins report fake accounts for your setup and for Work, gh is signed in and Satellite is set to the light theme.",
+  "repo": [
+    { "write": { "path": "README.md", "content": "# Verify repo\n" } },
+    { "git": ["init", "-b", "main"] },
+    { "git": ["add", "."] },
+    { "git": ["commit", "-m", "first commit"] }
+  ],
+  "home": [
+    {
+      "path": "interface.json",
+      "content": "{\"version\":5,\"selected\":null,\"columns\":{\"left\":248,\"right\":440},\"sidebar\":\"shown\",\"theme\":\"light\",\"notifications\":true,\"guideSeen\":true,\"files\":[]}"
+    }
+  ],
+  "workspaces": [],
+  "userHome": [
+    {
+      "path": ".claude/.stand-in-account.json",
+      "content": "{\"email\":\"you@example.com\",\"subscriptionType\":\"max\"}"
+    },
+    {
+      "path": ".codex/.stand-in-account.json",
+      "content": "{\"email\":\"you@example.com\",\"planType\":\"plus\"}"
+    }
+  ],
+  "profiles": [
+    {
+      "name": "Work",
+      "hue": "sky",
+      "onProject": true,
+      "claude": { "account": { "email": "work@example.com", "orgName": "Example Inc" } },
+      "codex": null,
+      "gh": null,
+      "commits": null
+    },
+    {
+      "name": "Personal",
+      "hue": "amber",
+      "onProject": false,
+      "claude": null,
+      "codex": { "account": null },
+      "gh": null,
+      "commits": { "name": "Sam Example", "email": "sam@example.com" }
+    }
+  ],
+  "gh": [
+    { "args": ["--version"], "stdout": "gh version 2.99.0 (stand-in)\n" },
+    {
+      "args": ["auth", "status", "--active"],
+      "stdout": "github.com\n  ✓ Logged in to github.com account octo-verify (keyring)\n  - Active account: true\n"
+    }
+  ],
+  "codex": { "version": "codex-cli 0.172.0" },
+  "claude": {
+    "version": "2.1.78 (Claude Code stand-in)",
+    "script": [{ "print": "Claude Code stand-in\r\n" }, { "print": "> " }]
+  }
+}

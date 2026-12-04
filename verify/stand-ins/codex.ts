@@ -1,4 +1,7 @@
+import { createInterface } from "node:readline";
+import { z } from "zod";
 import { loadScenario } from "../scenario.ts";
+import { standInAccount } from "./stand-in-account.ts";
 import { appendStandInEvent } from "./stand-in-log.ts";
 
 const ctrlC = "\u0003";
@@ -30,10 +33,42 @@ function hear(data: string): void {
   if (body !== undefined) report(body);
 }
 
+function idOf(line: string): unknown {
+  try {
+    return z.looseObject({ id: z.unknown() }).parse(JSON.parse(line)).id;
+  } catch {
+    return undefined;
+  }
+}
+
+function answerAppServer(): void {
+  const account = standInAccount("CODEX_HOME", ".codex");
+  const lines = createInterface({ input: process.stdin });
+  lines.on("line", (line) => {
+    const id = idOf(line);
+    if (id === 1) process.stdout.write(`${JSON.stringify({ id, result: {} })}\n`);
+    if (id !== 2) return;
+    const shown = account === undefined ? null : { type: "chatgpt", ...account };
+    process.stdout.write(`${JSON.stringify({ id, result: { account: shown } })}\n`);
+    lines.close();
+  });
+}
+
 async function main(): Promise<void> {
   const { scenario } = await loadScenario(process.env["SATELLITE_VERIFY_SCENARIO"] ?? "");
   if (args.includes("--version")) {
     process.stdout.write(`${scenario.codex?.version ?? ""}\n`);
+    return;
+  }
+  if (args[0] === "login" && args[1] === "status") {
+    const signedIn = standInAccount("CODEX_HOME", ".codex") !== undefined;
+    if (signedIn) process.stdout.write("Logged in using ChatGPT\n");
+    else process.stderr.write("Not logged in\n");
+    process.exitCode = signedIn ? 0 : 1;
+    return;
+  }
+  if (args[0] === "app-server") {
+    answerAppServer();
     return;
   }
   appendStandInEvent({ type: "start", tool: "codex", pid: process.pid, args, cwd: process.cwd() });

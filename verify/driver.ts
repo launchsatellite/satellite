@@ -13,6 +13,7 @@ import { z } from "zod";
 import { endWindowsTree } from "../src/main/platform/process-tree.ts";
 import { buildRepo, withoutGitVariables, writeInside } from "./repo-recipe.ts";
 import { loadScenario, type Scenario } from "./scenario.ts";
+import { standInAccountFile } from "./stand-ins/stand-in-account.ts";
 import { readStandInEvents, writtenLines, type StandInEvent } from "./stand-ins/stand-in-log.ts";
 
 export type AppTarget =
@@ -371,7 +372,40 @@ async function prepareFolders(
     await buildRepo(target, folder.steps, gitEnv);
   }
   await buildRepo(repo, scenario.repo, gitEnv);
-  if (scenario.workspaces !== undefined) await seedWorkspaces(home, repo, scenario, gitEnv);
+  if (scenario.workspaces === undefined) return;
+  const projectId = await seedWorkspaces(home, repo, scenario, gitEnv);
+  await seedProfiles(home, projectId, scenario);
+}
+
+async function seedProfiles(home: string, projectId: string, scenario: Scenario): Promise<void> {
+  if (scenario.profiles === undefined) return;
+  const profiles = [];
+  const used = [];
+  for (const { onProject, claude, codex, gh, ...profile } of scenario.profiles) {
+    const id = randomUUID();
+    const parts: Record<"claude" | "codex" | "gh", string | null> = {
+      claude: null,
+      codex: null,
+      gh: null,
+    };
+    for (const [tool, part] of [
+      ["claude", claude],
+      ["codex", codex],
+      ["gh", gh],
+    ] as const) {
+      if (part === null) continue;
+      const folder = join(home, "profiles", id, tool);
+      await mkdir(folder, { recursive: true, mode: 0o700 });
+      if (part.account !== null) {
+        await writeFile(join(folder, standInAccountFile), JSON.stringify(part.account));
+      }
+      parts[tool] = await realpath(folder);
+    }
+    profiles.push({ id, ...profile, parts });
+    if (onProject) used.push({ projectId, profileId: id });
+  }
+  await writeFile(join(home, "profiles.json"), JSON.stringify({ version: 1, profiles }));
+  await writeFile(join(home, "project-profiles.json"), JSON.stringify({ version: 1, used }));
 }
 
 async function seedWorkspaces(
@@ -379,7 +413,7 @@ async function seedWorkspaces(
   repo: string,
   scenario: Scenario,
   gitEnv: Record<string, string>,
-): Promise<void> {
+): Promise<string> {
   const workspaces: { id: string; name: string; path: string; branch: string }[] = [];
   for (const { name, steps } of scenario.workspaces ?? []) {
     const folder = join(home, "worktrees", "repo", name);
@@ -393,7 +427,7 @@ async function seedWorkspaces(
   }
   const project = { id: randomUUID(), path: await realpath(repo), workspaces };
   await writeFile(join(home, "projects.json"), JSON.stringify({ version: 2, projects: [project] }));
-  if (scenario.held === undefined) return;
+  if (scenario.held === undefined) return project.id;
   const held = scenario.held.map(({ workspace, knownId }) => {
     const found = workspaces.find(({ name }) => name === workspace);
     if (found === undefined) {
@@ -419,6 +453,7 @@ async function seedWorkspaces(
     timer: 0,
   }));
   await writeFile(join(home, "sessions.json"), JSON.stringify({ version: 2, last, holds }));
+  return project.id;
 }
 
 async function forceStop(child: ChildProcess): Promise<void> {
