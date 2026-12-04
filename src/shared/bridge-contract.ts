@@ -496,6 +496,7 @@ const accountStatus = z.discriminatedUnion("state", [
   }),
   z.strictObject({ state: z.literal("signed-out"), folder: profileFolder, shown: profileFolder }),
   z.strictObject({ state: z.literal("missing") }),
+  z.strictObject({ state: z.literal("needs-update"), folder: profileFolder, shown: profileFolder }),
   z.strictObject({
     state: z.literal("unknown"),
     folder: profileFolder.nullable(),

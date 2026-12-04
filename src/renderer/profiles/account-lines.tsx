@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { AccountStatus, BridgeResponse } from "../../shared/bridge-contract.ts";
-import type { ProfileTool } from "../../shared/profiles.ts";
+import { ghTooOldToSignIn, type ProfileTool } from "../../shared/profiles.ts";
 import { invoke } from "../bridge/bridge-client.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { Button } from "../ui/button.tsx";
@@ -113,6 +113,9 @@ export function AccountValue({ status, fallback }: { status: PartAsked; fallback
   if (part?.state === "missing") return <span className="text-dim">Not installed here</span>;
   return (
     <>
+      {part?.state === "needs-update" && (
+        <span className="block break-words text-fg2">{ghTooOldToSignIn}</span>
+      )}
       {account !== null && (
         <span className="block break-words">
           <VisibleName text={account} />
@@ -127,6 +130,7 @@ const stateWords: Readonly<Record<Exclude<AccountStatus["state"], "same">, strin
   "signed-in": "Signed in",
   "signed-out": "Signed out",
   missing: "Not installed",
+  "needs-update": "Needs an update",
   unknown: "Couldn't tell",
 };
 

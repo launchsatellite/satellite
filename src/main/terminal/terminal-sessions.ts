@@ -95,7 +95,10 @@ interface TerminalOptions {
   terminals: Terminals;
   onNeeding: (needing: readonly Needing[]) => void;
   overlayOf: (projectId: string) => Promise<Overlay>;
-  signInProfile: (profileId: string) => Promise<{ profile: StoredProfile; overlay: Overlay }>;
+  signInProfile: (
+    profileId: string,
+    tool: ProfileTool,
+  ) => Promise<{ profile: StoredProfile; overlay: Overlay }>;
 }
 interface Launch {
   readonly command: ResolvedCommand;
@@ -751,7 +754,7 @@ export function createTerminalSessions({
   };
 
   const signInLaunch = async (session: SignInSession) => {
-    const { profile, overlay } = await signInProfile(session.profile);
+    const { profile, overlay } = await signInProfile(session.profile, session.tool);
     const cwd = profile.parts[session.tool];
     if (cwd === null) {
       throw new BridgeFailure(

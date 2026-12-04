@@ -9,6 +9,8 @@ import {
   checkCodexAlone,
   checkTools,
   claudeAnswerMs,
+  ghKeepsProfilesApart,
+  keepsProfilesApart,
   launchableClaude,
   versionNumber,
 } from "./tool-check.ts";
@@ -32,6 +34,33 @@ describe("authStatusArguments", () => {
     expect(authStatusArguments("2.40.0")).toEqual(["auth", "status", "--active"]);
     expect(authStatusArguments("2.80.0")).toEqual(["auth", "status", "--active"]);
     expect(authStatusArguments("3.0")).toEqual(["auth", "status", "--active"]);
+  });
+});
+
+describe("keepsProfilesApart", () => {
+  it("trusts a profile's GitHub only to the first gh that keys its keyring by config folder", () => {
+    expect(keepsProfilesApart("2.74.2")).toBe(false);
+    expect(keepsProfilesApart("2.40.0")).toBe(false);
+    expect(keepsProfilesApart("")).toBe(false);
+    expect(keepsProfilesApart("2.75.0")).toBe(true);
+    expect(keepsProfilesApart("2.80.1")).toBe(true);
+    expect(keepsProfilesApart("3.0")).toBe(true);
+  });
+
+  it("asks the gh it would run, and answers no when gh is old, missing or broken", async () => {
+    const run = vi.mocked(runTool);
+    const folder = await mkdtemp(join(tmpdir(), "satellite-gh-"));
+    const answer = async (name: string, stdout: string | undefined) => {
+      run.mockReset();
+      run.mockResolvedValue(stdout === undefined ? undefined : { exitCode: 0, stdout, stderr: "" });
+      return ghKeepsProfilesApart({ file: join(folder, name), args: [] });
+    };
+    expect(await answer("old", "gh version 2.74.2 (2025-06-18)\n")).toBe(false);
+    expect(await answer("new", "gh version 2.75.0 (2025-07-01)\n")).toBe(true);
+    expect(run).toHaveBeenCalledWith("gh", ["--version"], expect.anything());
+    expect(await answer("gone", undefined)).toBe(false);
+    expect(await answer("odd", "a wrapper said hello\n")).toBe(false);
+    expect(await ghKeepsProfilesApart(undefined)).toBe(false);
   });
 });
 

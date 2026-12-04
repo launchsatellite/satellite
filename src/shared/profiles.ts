@@ -15,6 +15,11 @@ export const signInVariables: Readonly<Record<ProfileTool, readonly string[]>> =
   gh: ["GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN"],
 };
 
+export const ghTooOldToSignIn =
+  "This profile's GitHub needs gh 2.75 or newer. Update gh, then sign in again.";
+export const ghTooOldToStart =
+  "This profile's GitHub needs gh 2.75 or newer. Update gh, then start again.";
+
 export const commitVariables: readonly string[] = [
   "GIT_AUTHOR_NAME",
   "GIT_AUTHOR_EMAIL",

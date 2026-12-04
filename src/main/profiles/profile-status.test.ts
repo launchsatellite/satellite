@@ -188,6 +188,36 @@ describe("createStatusReader", () => {
     expect(answer.claude).toEqual({ state: "signed-out", folder, shown: "~/.claude" });
   });
 
+  it("an own GitHub on gh older than 2.75 answers needs-update and never asks who is signed in", async () => {
+    const own = "/home/<name>/.satellite/profiles/work/gh";
+    const overlay: Overlay = { set: { GH_CONFIG_DIR: own }, remove: [], gitConfig: [] };
+    const answerWith = async (version: string) => {
+      vi.mocked(runTool).mockReset();
+      vi.mocked(runTool).mockImplementation((tool, args) =>
+        Promise.resolve(
+          tool === "gh" && args[0] === "--version"
+            ? ran(0, `gh version ${version}\n`)
+            : ran(0, "github.com\n  ✓ Logged in to github.com account octo-work (keyring)\n"),
+        ),
+      );
+      const reader = createStatusReader({ folders, version: "0", show: (path) => path });
+      return {
+        work: (await reader.read("6f1c2a7e-3b4d-4c5e-9f60-000000000001", overlay)).gh,
+        yours: (await reader.read(null, emptyOverlay)).gh,
+      };
+    };
+    const old = await answerWith("2.74.2");
+    expect(old.work).toEqual({ state: "needs-update", folder: own, shown: own });
+    const ghAsks = vi.mocked(runTool).mock.calls.filter(([tool]) => tool === "gh");
+    expect(ghAsks.filter(([, args]) => args[0] === "auth")).toHaveLength(1);
+    expect(old.yours).toMatchObject({ state: "signed-in", account: "octo-work" });
+    expect((await answerWith("2.75.0")).work).toMatchObject({
+      state: "signed-in",
+      account: "octo-work",
+      folder: own,
+    });
+  });
+
   it("a same part answers same without running anything", async () => {
     vi.mocked(runTool).mockResolvedValue(ran(1, ""));
     const overlay: Overlay = { set: {}, remove: [], gitConfig: [] };

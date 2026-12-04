@@ -5,6 +5,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { WorkspaceRef } from "../../shared/bridge-contract.ts";
+import { ghTooOldToSignIn, type ProfileTool } from "../../shared/profiles.ts";
 import type { SavedAgent } from "../agents/saved-agents.ts";
 import { createPageOwners } from "../bridge/page-owners.ts";
 import { BridgeFailure } from "../bridge/registry.ts";
@@ -147,6 +148,7 @@ describe("createTerminalSessions", () => {
       onNeeding?: (needing: readonly Needing[]) => void;
       overlayOf?: (projectId: string) => Promise<Overlay>;
       profile?: StoredProfile;
+      signInRefusal?: (tool: ProfileTool) => string | undefined;
     } = {},
   ) =>
     createTerminalSessions({
@@ -165,8 +167,10 @@ describe("createTerminalSessions", () => {
       terminals: { start: spawnPty, end: endTerminals },
       onNeeding: options.onNeeding ?? vi.fn(),
       overlayOf: options.overlayOf ?? (() => Promise.resolve(emptyOverlay)),
-      signInProfile: (id) => {
+      signInProfile: (id, tool) => {
         const profile = options.profile ?? work;
+        const refusal = options.signInRefusal?.(tool);
+        if (refusal !== undefined) return Promise.reject(new BridgeFailure("refused", refusal));
         return profile.id === id
           ? Promise.resolve({ profile, overlay: profileOverlay(profile, undefined) })
           : Promise.reject(new BridgeFailure("not-found", "That profile is not in Satellite."));
@@ -342,6 +346,22 @@ describe("createTerminalSessions", () => {
     });
     expect(spawnPty).not.toHaveBeenCalled();
     expect(sessions.quitStates().sessions).toBe(0);
+  });
+
+  it("a GitHub sign-in on a gh that can't keep profiles apart is refused and starts nothing", async () => {
+    const sessions = create({
+      signInRefusal: (tool) => (tool === "gh" ? ghTooOldToSignIn : undefined),
+    });
+    const { mine } = owners();
+    await expect(
+      sessions.handlers["terminal.start"]({ id: terminalId(1), ...signIn, tool: "gh" }, mine),
+    ).rejects.toMatchObject({ code: "refused", message: ghTooOldToSignIn });
+    expect(spawnPty).not.toHaveBeenCalled();
+    await sessions.handlers["terminal.start"](
+      { id: terminalId(2), ...signIn, tool: "claude" },
+      mine,
+    );
+    expect(spawnPty).toHaveBeenCalledTimes(1);
   });
 
   it("a sign-in never reaches the needing list", async () => {

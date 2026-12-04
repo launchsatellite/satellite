@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { app, dialog, session } from "electron";
 import type { InterfaceState } from "../shared/bridge-contract.ts";
+import { ghTooOldToSignIn, ghTooOldToStart } from "../shared/profiles.ts";
 import { createSavedAgents, type SavedAgents } from "./agents/saved-agents.ts";
 import { registerBridge } from "./bridge/bridge-ipc.ts";
 import { createChanges, type Changes } from "./changes/changes-handlers.ts";
@@ -11,19 +12,11 @@ import { createNotices, type Needing, type Notices } from "./inbox/notices.ts";
 import { cutWithElectron } from "./looks/icon-image.ts";
 import { createLooks, type Looks } from "./looks/project-looks.ts";
 import { chooseFolder, chooseImage, chooseProfileFolder } from "./platform/folder-dialog.ts";
-import {
-  emptyOverlay,
-  overlayLines,
-  profileOverlay,
-  type Overlay,
-} from "./profiles/profile-environment.ts";
+import { emptyOverlay, overlayLines, type Overlay } from "./profiles/profile-environment.ts";
+import { overlayFor } from "./profiles/profile-overlay.ts";
 import { createProfileHandlers, forgetAccounts } from "./profiles/profile-handlers.ts";
 import { createStatusReader } from "./profiles/profile-status.ts";
-import {
-  createProfileStore,
-  type ProfileStore,
-  type StoredProfile,
-} from "./profiles/profile-store.ts";
+import { createProfileStore, type ProfileStore } from "./profiles/profile-store.ts";
 import { yourFolders } from "./profiles/your-folders.ts";
 import { isInsidePath, samePath } from "./platform/paths.ts";
 import { prepareSatelliteHome, satelliteHome } from "./platform/satellite-home.ts";
@@ -36,7 +29,6 @@ import {
   windowTookFocus,
 } from "./platform/system-notices.ts";
 import { forkTerminals } from "./platform/terminal-child.ts";
-import { resolveTool } from "./platform/tools.ts";
 import { createTerminals, type Terminals } from "./platform/terminal-client.ts";
 import { boundedCount } from "./processes/bounded-count.ts";
 import { createProcesses, type Processes } from "./processes/processes-handlers.ts";
@@ -83,12 +75,6 @@ import { createQuitGate } from "./window/quit-gate.ts";
 import type { QuitFacts } from "./window/quit-question.ts";
 import { settleForQuit } from "./window/quit-settle.ts";
 import { prepareVerification, startedByDriver, underVerification } from "./window/verification.ts";
-
-async function overlayFor(profile: StoredProfile | undefined): Promise<Overlay> {
-  if (profile === undefined) return emptyOverlay;
-  const gh = profile.parts.gh === null ? undefined : await resolveTool("gh");
-  return profileOverlay(profile, gh?.args.length === 0 ? gh.file : undefined);
-}
 
 function allowedOrigin(entryUrl: string): string {
   return entryUrl.startsWith(`${appOrigin}/`) ? appOrigin : new URL(entryUrl).origin;
@@ -290,7 +276,7 @@ function assemble(home: string): Parts {
     yourFolders,
   });
   const overlayOf = async (projectId: string): Promise<Overlay> =>
-    overlayFor(await profiles.profileOf(projectId));
+    overlayFor(await profiles.profileOf(projectId), ghTooOldToStart);
   const notices = createNotices({
     inFront: () => windowCountsInFront(windowInFront),
     subject: (ref) => noticeSubject(projects.store, ref),
@@ -312,9 +298,12 @@ function assemble(home: string): Parts {
     last,
     terminals: terminalProcess,
     overlayOf,
-    signInProfile: async (id) => {
+    signInProfile: async (id, tool) => {
       const profile = await profiles.profile(id);
-      return { profile, overlay: await overlayFor(profile) };
+      return {
+        profile,
+        overlay: await overlayFor(profile, tool === "gh" ? ghTooOldToSignIn : undefined),
+      };
     },
     onNeeding: (needing) => {
       needingSessions = needing;
