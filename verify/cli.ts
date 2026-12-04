@@ -1,4 +1,5 @@
-import { resolve } from "node:path";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import type { Page } from "playwright-core";
 import {
@@ -15,6 +16,7 @@ import {
   type AppSession,
   type AppTarget,
 } from "./driver.ts";
+import { standInAccountFile } from "./stand-ins/stand-in-account.ts";
 import { terminalText } from "./terminal-screen.ts";
 
 interface StepContext {
@@ -318,6 +320,18 @@ function parseStep(raw: string): Step {
       return step(({ session }) => session.copiedNames());
     case "notices":
       return step(({ session }) => session.notices());
+    case "setup-gh": {
+      const state = needsValue();
+      if (state !== "signed-in" && state !== "signed-out") {
+        throw new Error("step setup-gh needs signed-in or signed-out");
+      }
+      return step(async ({ session }) => {
+        const folder = join(session.userHome, ".config", "gh");
+        await mkdir(folder, { recursive: true });
+        const account = state === "signed-in" ? { login: "octo-verify" } : {};
+        await writeFile(join(folder, standInAccountFile), JSON.stringify(account));
+      });
+    }
     case "restart":
       return step(async ({ session }) => {
         await session.relaunch();

@@ -1,9 +1,15 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { callOf } from "./gh-call.ts";
 import { loadScenario, type Scenario } from "../scenario.ts";
-import { profileEnvironment, signInStandIn, standInAccount } from "./stand-in-account.ts";
+import {
+  profileEnvironment,
+  signInStandIn,
+  standInAccount,
+  standInAccountFile,
+} from "./stand-in-account.ts";
 import { appendStandInEvent } from "./stand-in-log.ts";
 
 type GhEntry = Scenario["gh"][number];
@@ -94,10 +100,12 @@ function printed(answer: GhEntry): { stdout: string; stderr: string; exitCode: n
 
 function ownAccount(): { stdout: string; stderr: string; exitCode: number } | undefined {
   const folder = process.env["GH_CONFIG_DIR"];
-  if (folder === undefined || folder === "" || args[0] !== "auth" || args[1] !== "status") {
-    return undefined;
-  }
-  const login = standInAccount("GH_CONFIG_DIR")?.["login"];
+  if (args[0] !== "auth" || args[1] !== "status") return undefined;
+  const yours = folder === undefined || folder === "";
+  if (yours && !existsSync(join(homedir(), ".config", "gh", standInAccountFile))) return undefined;
+  const login = yours
+    ? standInAccount("GH_CONFIG_DIR", ".config", "gh")?.["login"]
+    : standInAccount("GH_CONFIG_DIR")?.["login"];
   return login === undefined
     ? {
         stdout: "",

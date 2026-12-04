@@ -1,5 +1,5 @@
 {
-  "description": "A repo on the Work profile, whose Claude Code has its own account, beside a Personal profile with its own Codex, signed out, and its own commits. Stand-ins report fake accounts for your setup and for Work, gh is signed in and Satellite is set to the light theme.",
+  "description": "A repo on the Work profile, whose Claude Code has its own account, beside a Personal profile with its own Codex, signed out, and its own commits. Work also has its own GitHub, not signed in yet. Stand-ins report fake accounts for your setup and for Work, your setup's gh is signed in as octo-verify, which step setup-gh switches, and Satellite is set to the light theme.",
   "repo": [
     { "write": { "path": "README.md", "content": "# Verify repo\n" } },
     { "git": ["init", "-b", "main"] },
@@ -19,6 +19,11 @@
       "content": "{\"email\":\"you@example.com\",\"subscriptionType\":\"max\"}"
     },
     {
+      "path": ".config/gh/hosts.yml",
+      "content": "github.com:\n    git_protocol: https\n    user: octo-verify\n"
+    },
+    { "path": ".config/gh/.stand-in-account.json", "content": "{\"login\":\"octo-verify\"}" },
+    {
       "path": ".codex/.stand-in-account.json",
       "content": "{\"email\":\"you@example.com\",\"planType\":\"plus\"}"
     }
@@ -30,7 +35,7 @@
       "onProject": true,
       "claude": { "account": { "email": "work@example.com", "orgName": "Example Inc" } },
       "codex": null,
-      "gh": null,
+      "gh": { "account": null },
       "commits": null
     },
     {
