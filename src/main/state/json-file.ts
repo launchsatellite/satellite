@@ -67,6 +67,12 @@ function setAsideTime(candidate: string, name: string): number | undefined {
   return /^\d+$/.test(time) ? Number(time) : undefined;
 }
 
+export async function hasSetAside(file: string): Promise<boolean> {
+  const { dir, name } = parse(file);
+  const names = await readdir(dir).catch(() => []);
+  return names.some((candidate) => setAsideTime(candidate, name) !== undefined);
+}
+
 async function keepNewestSetAside(dir: string, name: string, kept: string): Promise<void> {
   const names = await readdir(dir).catch(() => []);
   const setAside = names

@@ -6,6 +6,7 @@ import {
   realpath,
   stat,
   symlink,
+  unlink,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -261,7 +262,13 @@ describe("profile store", () => {
     await store.remove(profile.id);
     await store.flush();
     const restarted = create();
-    expect(await restarted.list()).toEqual({ profiles: [], used: [], notice: null });
+    expect(await restarted.list()).toEqual({
+      profiles: [],
+      used: [],
+      gone: [],
+      unsure: [],
+      notice: null,
+    });
     expect(await restarted.profileOf(alphaId)).toBeUndefined();
     expect(await readdir(join(home, "profiles", profile.id))).toEqual(["claude"]);
   });
@@ -345,5 +352,87 @@ describe("profile store", () => {
       "This project's profile is gone. Pick one in Project settings, then start again.",
     );
     expect(await store.profileOf(betaId)).toBeUndefined();
+  });
+
+  it("lists a project whose profile is gone, and picking your setup puts it back", async () => {
+    const { home, create } = await setUp();
+    await writeFile(
+      join(home, "project-profiles.json"),
+      JSON.stringify({ version: 1, used: [{ projectId: alphaId, profileId: unknownId }] }),
+    );
+    const store = create();
+    expect(await store.list()).toMatchObject({ profiles: [], used: [], gone: [alphaId] });
+    await store.use(alphaId, null);
+    expect(await store.profileOf(alphaId)).toBeUndefined();
+    expect((await store.list()).gone).toEqual([]);
+  });
+
+  it("writes project-profiles.json with the first profile", async () => {
+    const { home, create } = await setUp();
+    const store = create();
+    await store.save(draft("Work"));
+    await store.flush();
+    expect(JSON.parse(await readFile(join(home, "project-profiles.json"), "utf8"))).toEqual({
+      version: 1,
+      used: [],
+    });
+  });
+
+  it("a missing project-profiles.json beside a profile can't vouch for any project until each is picked", async () => {
+    const { home, create } = await setUp();
+    const first = create();
+    const { profile } = await first.save(draft("Work"));
+    await first.flush();
+    await unlink(join(home, "project-profiles.json"));
+    const store = create();
+    expect(await refusal(store.profileOf(alphaId))).toBe(unreadable);
+    expect(await refusal(store.profileOf(betaId))).toBe(unreadable);
+    const listed = await store.list();
+    expect(listed.unsure).toEqual([alphaId, betaId]);
+    expect(listed.notice).toMatch(/^Satellite can't tell which profile some projects use/);
+    await store.use(alphaId, null);
+    await store.use(betaId, profile.id);
+    expect(await store.profileOf(alphaId)).toBeUndefined();
+    expect(await store.profileOf(betaId)).toEqual(profile);
+    await store.flush();
+    const restarted = create();
+    expect(await restarted.profileOf(alphaId)).toBeUndefined();
+    expect((await restarted.list()).unsure).toEqual([]);
+    await restarted.use(betaId, null);
+    await restarted.flush();
+    const again = create();
+    expect(await again.profileOf(betaId)).toBeUndefined();
+    expect(await again.profileOf(alphaId)).toBeUndefined();
+  });
+
+  it("after a profiles.json was set aside, the next run vouches only for projects picked since", async () => {
+    const { home, create } = await setUp();
+    const first = create();
+    const { profile } = await first.save(draft("Work"));
+    await first.use(alphaId, profile.id);
+    await first.flush();
+    await writeFile(join(home, "profiles.json"), "{ not json");
+    await create().list();
+    const store = create();
+    expect(await refusal(store.profileOf(alphaId))).toBe(
+      "This project's profile is gone. Pick one in Project settings, then start again.",
+    );
+    expect(await refusal(store.profileOf(betaId))).toBe(unreadable);
+    expect(await store.list()).toMatchObject({ gone: [alphaId], unsure: [betaId] });
+    await store.use(betaId, null);
+    expect(await store.profileOf(betaId)).toBeUndefined();
+  });
+
+  it("removing a profile while Satellite can't vouch keeps its projects vouched on your setup", async () => {
+    const { home, create } = await setUp();
+    const first = create();
+    const { profile } = await first.save(draft("Work"));
+    await first.flush();
+    await unlink(join(home, "project-profiles.json"));
+    const store = create();
+    await store.use(alphaId, profile.id);
+    await store.remove(profile.id);
+    expect(await store.profileOf(alphaId)).toBeUndefined();
+    expect(await refusal(store.profileOf(betaId))).toBe(unreadable);
   });
 });

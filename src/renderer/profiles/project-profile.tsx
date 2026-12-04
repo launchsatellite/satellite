@@ -34,6 +34,10 @@ interface ProjectProfileProps {
 
 const yoursValue = "yours";
 const yourSetup = "your setup";
+const unpickedWords = {
+  gone: "This project's profile is gone. Pick one to start again.",
+  unsure: "Satellite can't tell this project's profile. Pick one to start again.",
+} as const;
 
 function signedInAccount(status: AccountStatus | "failed" | undefined): string | null {
   return status !== undefined && status !== "failed" && status.state === "signed-in"
@@ -130,14 +134,14 @@ export function ProjectProfile({
   onAskLink,
   notify,
 }: ProjectProfileProps) {
-  const { profiles, profileOf } = useProfiles();
-  const statuses = useStatuses(
-    profiles.length === 0 ? [] : [null, ...profiles.map(({ id }) => id)],
-  );
+  const { profiles, profileOf, unpicked } = useProfiles();
+  const lost = unpicked(project.id);
+  const shown = profiles.length > 0 || lost !== undefined;
+  const statuses = useStatuses(shown ? [null, ...profiles.map(({ id }) => id)] : []);
   const [asking, setAsking] = useState<ProfileView | null | undefined>(undefined);
   const [signing, setSigning] = useState<ProfileTool | null>(null);
   const [switching, setSwitching] = useState(false);
-  if (profiles.length === 0) return null;
+  if (!shown) return null;
   const current = profileOf(project.id);
   const yours = statuses.of(null);
   const own = current === undefined ? undefined : statuses.of(current.id);
@@ -155,7 +159,7 @@ export function ProjectProfile({
   };
   const pick = (value: string) => {
     const next = profiles.find(({ id }) => id === value) ?? null;
-    if ((next?.id ?? null) === (current?.id ?? null)) return;
+    if (lost === undefined && (next?.id ?? null) === (current?.id ?? null)) return;
     setSigning(null);
     if (running > 0) setAsking(next);
     else apply(next?.id ?? null);
@@ -169,7 +173,7 @@ export function ProjectProfile({
       <div className="flex flex-wrap items-center gap-3">
         <h3 className="font-display text-[15px] leading-5 font-bold tracking-[-0.02em]">Profile</h3>
         <Select
-          value={current?.id ?? yoursValue}
+          value={lost === undefined ? (current?.id ?? yoursValue) : ""}
           options={options}
           onChange={pick}
           label="Profile"
@@ -178,82 +182,91 @@ export function ProjectProfile({
           className="ml-auto w-[260px]"
         />
       </div>
-      <div className="overflow-hidden rounded-[10px] border border-line bg-raised">
-        {profileTools.map((tool) => {
-          const folder = current?.parts[tool] ?? null;
-          const part = partOf(folder === null ? yours : own, tool);
-          const signedOut = part !== undefined && part !== "failed" && part.state === "signed-out";
-          return (
-            <Line
-              key={tool}
-              name={toolNames[tool]}
-              testId={`project-profile-${tool}`}
-              end={
-                <>
-                  <AccountState status={part} testId={`project-profile-${tool}-state`} />
-                  {signedOut && folder !== null && (
-                    <SignInButton
-                      tool={tool}
-                      onSignIn={() => {
-                        setSigning(tool);
-                      }}
-                      testId={`project-profile-${tool}-sign-in`}
-                    />
-                  )}
-                </>
-              }
-            >
-              {current !== undefined && folder === null ? (
-                <SameValue status={part} />
+      {lost !== undefined ? (
+        <p data-testid="project-profile-unpicked" className="text-[12px] text-dim">
+          {unpickedWords[lost]}
+        </p>
+      ) : (
+        <div className="overflow-hidden rounded-[10px] border border-line bg-raised">
+          {profileTools.map((tool) => {
+            const folder = current?.parts[tool] ?? null;
+            const part = partOf(folder === null ? yours : own, tool);
+            const signedOut =
+              part !== undefined && part !== "failed" && part.state === "signed-out";
+            return (
+              <Line
+                key={tool}
+                name={toolNames[tool]}
+                testId={`project-profile-${tool}`}
+                end={
+                  <>
+                    <AccountState status={part} testId={`project-profile-${tool}-state`} />
+                    {signedOut && folder !== null && (
+                      <SignInButton
+                        tool={tool}
+                        onSignIn={() => {
+                          setSigning(tool);
+                        }}
+                        testId={`project-profile-${tool}-sign-in`}
+                      />
+                    )}
+                  </>
+                }
+              >
+                {current !== undefined && folder === null ? (
+                  <SameValue status={part} />
+                ) : (
+                  <AccountValue
+                    status={part}
+                    fallback={
+                      folder === null
+                        ? null
+                        : { full: folder, shown: current?.shown[tool] ?? folder }
+                    }
+                  />
+                )}
+              </Line>
+            );
+          })}
+          <Line name="Commits" testId="project-profile-commits">
+            {current === undefined ? (
+              yours === undefined ? (
+                <span className="text-dim">Checking…</span>
               ) : (
-                <AccountValue
-                  status={part}
-                  fallback={
-                    folder === null ? null : { full: folder, shown: current?.shown[tool] ?? folder }
-                  }
-                />
-              )}
-            </Line>
-          );
-        })}
-        <Line name="Commits" testId="project-profile-commits">
-          {current === undefined ? (
-            yours === undefined ? (
-              <span className="text-dim">Checking…</span>
+                <CommitsValue commits={yourCommits} mine />
+              )
+            ) : current.commits !== null ? (
+              <CommitsValue commits={current.commits} mine={false} />
             ) : (
-              <CommitsValue commits={yourCommits} mine />
-            )
-          ) : current.commits !== null ? (
-            <CommitsValue commits={current.commits} mine={false} />
-          ) : (
-            <>
-              {yourCommits !== null && (
-                <span className="block break-words">
-                  <VisibleName text={`${yourCommits.name} <${yourCommits.email}>`} />
-                </span>
-              )}
-              <span className="block text-[11.5px] text-dim">{sameAsYours}</span>
-            </>
+              <>
+                {yourCommits !== null && (
+                  <span className="block break-words">
+                    <VisibleName text={`${yourCommits.name} <${yourCommits.email}>`} />
+                  </span>
+                )}
+                <span className="block text-[11.5px] text-dim">{sameAsYours}</span>
+              </>
+            )}
+          </Line>
+          {signing !== null && current !== undefined && (
+            <div className="border-t border-line p-3">
+              <SignInTerminal
+                key={signing}
+                profileId={current.id}
+                tool={signing}
+                onDone={() => {
+                  statuses.ask(current.id, true);
+                }}
+                onClose={() => {
+                  setSigning(null);
+                }}
+                onAskLink={onAskLink}
+                notify={notify}
+              />
+            </div>
           )}
-        </Line>
-        {signing !== null && current !== undefined && (
-          <div className="border-t border-line p-3">
-            <SignInTerminal
-              key={signing}
-              profileId={current.id}
-              tool={signing}
-              onDone={() => {
-                statuses.ask(current.id, true);
-              }}
-              onClose={() => {
-                setSigning(null);
-              }}
-              onAskLink={onAskLink}
-              notify={notify}
-            />
-          </div>
-        )}
-      </div>
+        </div>
+      )}
       {current !== undefined && (
         <p className="text-[12px] text-dim">
           <Button

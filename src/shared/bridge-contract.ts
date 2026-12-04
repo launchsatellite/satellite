@@ -530,6 +530,8 @@ export const bridgeRequests = {
       used: z
         .array(z.strictObject({ projectId: z.uuid(), profileId: z.uuid() }))
         .max(projectsLimit),
+      gone: z.array(z.uuid()).max(projectsLimit),
+      unsure: z.array(z.uuid()).max(projectsLimit),
       notice: z.string().max(300).nullable(),
     }),
   },

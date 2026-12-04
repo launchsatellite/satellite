@@ -19,6 +19,7 @@ export interface Profiles {
   used: Listed["used"];
   notice: string | null;
   profileOf: (projectId: string) => ProfileView | undefined;
+  unpicked: (projectId: string) => "gone" | "unsure" | undefined;
   refresh: () => Promise<void>;
 }
 
@@ -30,6 +31,7 @@ const ProfilesContext = createContext<Profiles>({
   used: [],
   notice: null,
   profileOf: () => undefined,
+  unpicked: () => undefined,
   refresh: () => Promise.resolve(),
 });
 
@@ -63,6 +65,10 @@ export function useProfileList(
       profileOf: (projectId) => {
         const entry = used.find((candidate) => candidate.projectId === projectId);
         return entry === undefined ? undefined : profiles.find(({ id }) => id === entry.profileId);
+      },
+      unpicked: (projectId) => {
+        if (listed?.gone.includes(projectId) === true) return "gone";
+        return listed?.unsure.includes(projectId) === true ? "unsure" : undefined;
       },
       refresh: list,
     };

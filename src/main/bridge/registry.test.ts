@@ -42,7 +42,7 @@ function spies() {
     ),
     "agents.remove": vi.fn<BridgeHandler<"agents.remove">>(() => Promise.resolve({ agents: [] })),
     "profiles.list": vi.fn<BridgeHandler<"profiles.list">>(() =>
-      Promise.resolve({ profiles: [], used: [], notice: null }),
+      Promise.resolve({ profiles: [], used: [], gone: [], unsure: [], notice: null }),
     ),
     "profiles.save": vi.fn<BridgeHandler<"profiles.save">>(() =>
       Promise.resolve({ profile, skipped: [] }),
