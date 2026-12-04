@@ -109,15 +109,24 @@ function isReadable(kind: JsonReadOutcome["kind"]): boolean {
   return kind === "read" || kind === "missing";
 }
 
-function noticeFor(kind: JsonReadOutcome["kind"], file: string): string | null {
-  if (isReadable(kind)) return null;
-  if (kind === "newer") {
-    return `Your ${file} was saved by a newer Satellite, so this one won't start a project's tools. Open that newer version.`;
+export function noticeFor(
+  files: readonly (readonly [string, JsonReadOutcome["kind"]])[],
+): string | null {
+  const unread = files.filter(([, kind]) => !isReadable(kind));
+  if (unread.length === 0) return null;
+  const names = unread.map(([file]) => file).join(" and ");
+  const kinds = new Set(unread.map(([, kind]) => kind));
+  const one = unread.length === 1;
+  if (kinds.size > 1 && kinds.has("newer")) {
+    return `Satellite can't use ${names}, so it won't start a project's tools. Restart it, or open the newer Satellite that saved one of them.`;
   }
-  if (kind === "set-aside") {
-    return `Satellite couldn't read ${file} and set it aside, so it won't start a project's tools until you restart it. Then check each project's profile.`;
+  if (kinds.has("newer")) {
+    return `Your ${names} ${one ? "was" : "were"} saved by a newer Satellite, so this one won't start a project's tools. Open that newer version.`;
   }
-  return `Satellite couldn't read ${file}, so it won't start a project's tools until you restart it.`;
+  if (kinds.size === 1 && kinds.has("set-aside")) {
+    return `Satellite couldn't read ${names} and set ${one ? "it" : "them"} aside, so it won't start a project's tools until you restart it. Then check each project's profile.`;
+  }
+  return `Satellite couldn't read ${names}, so it won't start a project's tools until you restart it.`;
 }
 
 function shortened(name: string): string {
@@ -454,8 +463,10 @@ export function createProfileStore({
       const profilesKind = await loadProfiles();
       const usedKind = await loadUsed();
       const notices = [
-        noticeFor(profilesKind, "profiles.json"),
-        noticeFor(usedKind, "project-profiles.json"),
+        noticeFor([
+          ["profiles.json", profilesKind],
+          ["project-profiles.json", usedKind],
+        ]),
       ];
       const readable = isReadable(profilesKind) && isReadable(usedKind);
       await loadDoubt();

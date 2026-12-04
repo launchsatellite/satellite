@@ -14,7 +14,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { BridgeFailure } from "../bridge/registry.ts";
 import type { StoredProject } from "../projects/projects-file.ts";
-import { createProfileStore, type ProfileDraft } from "./profile-store.ts";
+import { bridgeRequests } from "../../shared/bridge-contract.ts";
+import { createProfileStore, noticeFor, type ProfileDraft } from "./profile-store.ts";
 
 const alphaId = "6f1c2a7e-3b4d-4c5e-9f60-000000000001";
 const betaId = "6f1c2a7e-3b4d-4c5e-9f60-000000000002";
@@ -512,5 +513,27 @@ describe("profile store", () => {
     await store.remove(profile.id);
     expect(await store.profileOf(alphaId)).toBeUndefined();
     expect(await refusal(store.profileOf(betaId))).toBe(doubt);
+  });
+
+  it("every mix of unreadable files gives one notice the page accepts", () => {
+    const kinds = ["read", "missing", "set-aside", "not-moved", "not-read", "newer"] as const;
+    const schema = bridgeRequests["profiles.list"].response.shape.notice;
+    for (const first of kinds) {
+      for (const second of kinds) {
+        const notice = noticeFor([
+          ["profiles.json", first],
+          ["project-profiles.json", second],
+        ]);
+        expect(schema.safeParse(notice).success).toBe(true);
+      }
+    }
+    expect(
+      noticeFor([
+        ["profiles.json", "set-aside"],
+        ["project-profiles.json", "set-aside"],
+      ]),
+    ).toBe(
+      "Satellite couldn't read profiles.json and project-profiles.json and set them aside, so it won't start a project's tools until you restart it. Then check each project's profile.",
+    );
   });
 });
