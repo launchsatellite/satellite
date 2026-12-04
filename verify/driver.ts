@@ -77,6 +77,7 @@ interface AppPaths {
   missingClaude: string | undefined;
   missingCodex: string | undefined;
   gitStandIn: boolean;
+  environment: Readonly<Record<string, string>>;
 }
 interface AppCommand {
   file: string;
@@ -111,7 +112,13 @@ const strippedVariables = new Set([
   "CLAUDECODE",
 ]);
 const strippedPrefixes = ["CLAUDE_CODE_"];
-const homeVariables = new Set(["HOME", "USERPROFILE", "CLAUDE_CONFIG_DIR"]);
+const homeVariables = new Set([
+  "HOME",
+  "USERPROFILE",
+  "CLAUDE_CONFIG_DIR",
+  "CODEX_HOME",
+  "GH_CONFIG_DIR",
+]);
 const stopSignals: NodeJS.Signals[] =
   process.platform === "win32"
     ? ["SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"]
@@ -244,6 +251,7 @@ function appEnvironment(
     missingClaude,
     missingCodex,
     gitStandIn,
+    environment,
   }: AppPaths,
 ): Record<string, string | undefined> {
   const keepsUserHome = options.realClaude === true;
@@ -252,6 +260,7 @@ function appEnvironment(
       ([key]) => !isStripped(key) && (keepsUserHome || !homeVariables.has(key.toUpperCase())),
     ),
   );
+  Object.assign(env, environment);
   if (options.target.kind === "dev") env["ELECTRON_EXEC_PATH"] = process.execPath;
   env["GIT_CONFIG_GLOBAL"] = gitConfig;
   env["GIT_CONFIG_NOSYSTEM"] = "1";
@@ -704,6 +713,7 @@ export async function launchApp(options: LaunchOptions): Promise<AppSession> {
     missingClaude,
     missingCodex,
     gitStandIn,
+    environment: scenario.environment ?? {},
   };
   const shots = join(
     outputDir,

@@ -1,0 +1,42 @@
+{
+  "description": "A clone of a local upstream with a pushed alpha workspace and no profile yet, Claude Code, Codex and gh stand-ins that report fake accounts for your setup, a fake ANTHROPIC_API_KEY in the app's environment, an empty zsh settings file so a shell asks nothing, and Satellite set to the light theme.",
+  "folders": [
+    {
+      "name": "upstream",
+      "steps": [
+        { "write": { "path": "README.md", "content": "# Verify repo\n" } },
+        { "git": ["init", "-b", "main"] },
+        { "git": ["add", "."] },
+        { "git": ["commit", "-m", "first commit"] }
+      ]
+    }
+  ],
+  "repo": [{ "git": ["clone", "../folders/upstream", "."] }],
+  "home": [
+    {
+      "path": "interface.json",
+      "content": "{\"version\":5,\"selected\":null,\"columns\":{\"left\":248,\"right\":440},\"sidebar\":\"shown\",\"theme\":\"light\",\"notifications\":true,\"guideSeen\":true,\"files\":[]}"
+    }
+  ],
+  "workspaces": [{ "name": "alpha", "steps": [{ "git": ["push", "-u", "origin", "HEAD"] }] }],
+  "userHome": [
+    { "path": ".zshrc", "content": "\n" },
+    {
+      "path": ".claude/.stand-in-account.json",
+      "content": "{\"email\":\"you@example.com\",\"subscriptionType\":\"max\"}"
+    }
+  ],
+  "environment": { "ANTHROPIC_API_KEY": "stand-in-key" },
+  "gh": [
+    { "args": ["--version"], "stdout": "gh version 2.99.0 (stand-in)\n" },
+    {
+      "args": ["auth", "status", "--active"],
+      "stdout": "github.com\n  ✓ Logged in to github.com account octo-verify (keyring)\n  - Active account: true\n"
+    }
+  ],
+  "codex": { "version": "codex-cli 0.172.0" },
+  "claude": {
+    "version": "2.1.78 (Claude Code stand-in)",
+    "script": [{ "print": "Claude Code stand-in\r\n" }, { "print": "> " }]
+  }
+}

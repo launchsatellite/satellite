@@ -1,7 +1,7 @@
 import { createInterface } from "node:readline";
 import { z } from "zod";
 import { loadScenario } from "../scenario.ts";
-import { standInAccount } from "./stand-in-account.ts";
+import { profileEnvironment, signInStandIn, standInAccount } from "./stand-in-account.ts";
 import { appendStandInEvent } from "./stand-in-log.ts";
 
 const ctrlC = "\u0003";
@@ -67,11 +67,22 @@ async function main(): Promise<void> {
     process.exitCode = signedIn ? 0 : 1;
     return;
   }
+  if (args[0] === "login") {
+    signInStandIn({ email: "work@example.com", planType: "plus" }, "CODEX_HOME", ".codex");
+    return;
+  }
   if (args[0] === "app-server") {
     answerAppServer();
     return;
   }
-  appendStandInEvent({ type: "start", tool: "codex", pid: process.pid, args, cwd: process.cwd() });
+  appendStandInEvent({
+    type: "start",
+    tool: "codex",
+    pid: process.pid,
+    args,
+    cwd: process.cwd(),
+    env: profileEnvironment(),
+  });
   if (process.stdin.isTTY) process.stdin.setRawMode(true);
   process.stdin.setEncoding("utf8").on("data", hear);
   process.stdout.write("Codex stand-in\r\n");

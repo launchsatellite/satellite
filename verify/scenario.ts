@@ -91,6 +91,7 @@ export const scenarioSchema = z.strictObject({
     .array(z.strictObject({ workspace: z.string().regex(kebabCase), knownId: z.boolean() }))
     .optional(),
   profiles: z.array(profileSchema).max(10).optional(),
+  environment: z.record(z.string().regex(/^[A-Z][A-Z0-9_]*$/), z.string()).optional(),
   gitStandIn: z.literal(true).optional(),
   gh: z.array(ghAnswerSchema),
   codex: z.strictObject({ version: z.string() }).optional(),

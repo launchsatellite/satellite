@@ -1,9 +1,17 @@
+import { profileEnvironment } from "./stand-in-account.ts";
 import { appendStandInEvent } from "./stand-in-log.ts";
 
 const ctrlC = "\u0003";
 const args = process.argv.slice(2);
 
-appendStandInEvent({ type: "start", tool: "agent", pid: process.pid, args, cwd: process.cwd() });
+appendStandInEvent({
+  type: "start",
+  tool: "agent",
+  pid: process.pid,
+  args,
+  cwd: process.cwd(),
+  env: profileEnvironment(),
+});
 if (process.stdin.isTTY) process.stdin.setRawMode(true);
 process.stdin.setEncoding("utf8").on("data", (data: string) => {
   if (data.includes(ctrlC)) process.exit(0);

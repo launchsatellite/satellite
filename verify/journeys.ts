@@ -30,6 +30,7 @@ import { workspacesJourney } from "./journeys/workspaces.ts";
 import { codexJourney } from "./journeys/codex.ts";
 import { customAgentJourney } from "./journeys/custom-agent.ts";
 import { terminalJourney } from "./journeys/terminal.ts";
+import { profilesJourney } from "./journeys/profiles.ts";
 
 export interface Journey {
   name: string;
@@ -68,6 +69,7 @@ const journeys: Journey[] = [
   terminalJourney,
   codexJourney,
   customAgentJourney,
+  profilesJourney,
 ];
 const journeyTimeoutMs = 180_000;
 const stepTimeoutMs = 15_000;

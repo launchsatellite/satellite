@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 import { loadScenario, type Scenario } from "../scenario.ts";
-import { standInAccount } from "./stand-in-account.ts";
+import { profileEnvironment, signInStandIn, standInAccount } from "./stand-in-account.ts";
 import { appendStandInEvent } from "./stand-in-log.ts";
 
 type ClaudeStep = Extract<Scenario["claude"], { script: unknown }>["script"][number];
@@ -217,12 +217,21 @@ async function main(): Promise<void> {
     process.exitCode = account === undefined ? 1 : 0;
     return;
   }
+  if (args[0] === "auth" && args[1] === "login") {
+    signInStandIn(
+      { email: "work@example.com", orgName: "Example Inc" },
+      "CLAUDE_CONFIG_DIR",
+      ".claude",
+    );
+    return;
+  }
   appendStandInEvent({
     type: "start",
     tool: "claude",
     pid: process.pid,
     parent: process.ppid,
     args,
+    env: profileEnvironment(),
   });
   const logSize = () => {
     appendStandInEvent({

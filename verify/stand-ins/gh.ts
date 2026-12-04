@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { callOf } from "./gh-call.ts";
 import { loadScenario, type Scenario } from "../scenario.ts";
-import { standInAccount } from "./stand-in-account.ts";
+import { profileEnvironment, signInStandIn, standInAccount } from "./stand-in-account.ts";
 import { appendStandInEvent } from "./stand-in-log.ts";
 
 type GhEntry = Scenario["gh"][number];
@@ -12,7 +12,15 @@ type CallEntry = Extract<GhEntry, { call: unknown }>;
 const { scenario } = await loadScenario(process.env["SATELLITE_VERIFY_SCENARIO"] ?? "");
 const args = process.argv.slice(2);
 const call = callOf(args);
-appendStandInEvent({ type: "start", tool: "gh", pid: process.pid, args, cwd: process.cwd(), call });
+appendStandInEvent({
+  type: "start",
+  tool: "gh",
+  pid: process.pid,
+  args,
+  cwd: process.cwd(),
+  call,
+  env: profileEnvironment(),
+});
 
 function isCallEntry(entry: GhEntry): entry is CallEntry {
   return "call" in entry;
@@ -105,7 +113,9 @@ function ownAccount(): { stdout: string; stderr: string; exitCode: number } | un
 
 const own = ownAccount();
 const found = exactAnswer() ?? (call === null ? undefined : callAnswer());
-if (own !== undefined) {
+if (args[0] === "auth" && args[1] === "login") {
+  signInStandIn({ login: "octo-work" }, "GH_CONFIG_DIR", ".config", "gh");
+} else if (own !== undefined) {
   process.stdout.write(own.stdout);
   process.stderr.write(own.stderr);
   process.exitCode = own.exitCode;
