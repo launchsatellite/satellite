@@ -121,7 +121,12 @@ export function AgentsFilter({ projects, agents, chosen, onChange }: AgentsFilte
           <Chip
             key={project.id}
             on={chosen.includes(project.id)}
-            label={[visibleText(project.name), sessionsWord(count), state]
+            label={[
+              visibleText(project.name),
+              profile === undefined ? undefined : visibleText(profile.name),
+              sessionsWord(count),
+              state,
+            ]
               .filter((part) => part !== undefined)
               .join(", ")}
             testId={testId}
