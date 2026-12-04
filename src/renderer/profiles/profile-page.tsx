@@ -375,6 +375,7 @@ export function ProfilePage({
   } | null>(null);
   const [signing, setSigning] = useState<ProfileTool | null>(null);
   const [removing, setRemoving] = useState(false);
+  const [unswitched, setUnswitched] = useState<readonly ProjectView[] | null>(null);
   const savedId = stored?.id ?? null;
   const statuses = useStatuses(savedId === null ? [] : [savedId]);
   const answer = savedId === null ? undefined : statuses.of(savedId);
@@ -415,15 +416,21 @@ export function ProfilePage({
       used.some((entry) => entry.projectId === projectId && entry.profileId === savedId),
     );
   const switchAll = async (
-    listed: readonly ProjectView[],
+    toSwitch: readonly ProjectView[],
     profileId: string | null,
     restart: boolean,
-  ): Promise<string | null> => {
-    let failed: string | null = null;
-    for (const project of listed) {
-      failed = (await onUse(project.id, profileId, restart)) ?? failed;
+  ): Promise<{ projects: readonly ProjectView[]; said: string } | null> => {
+    const projects: ProjectView[] = [];
+    let message = "";
+    for (const project of toSwitch) {
+      const failed = await onUse(project.id, profileId, restart);
+      if (failed === null) continue;
+      projects.push(project);
+      message = failed;
     }
-    return failed;
+    if (projects.length === 0) return null;
+    const names = projects.map(({ name }) => visibleText(name));
+    return { projects, said: `${message} It didn't finish for ${listed(names)}.` };
   };
   const runningSessions = (listed: readonly ProjectView[]) =>
     listed.reduce((total, { id: projectId }) => total + runningIn(projectId), 0);
@@ -458,7 +465,7 @@ export function ProfilePage({
     setBusy(false);
     if (failed !== null) {
       setStored(saved.profile);
-      setSaid(failed);
+      setSaid(failed.said);
       return;
     }
     if (savedId !== null) {
@@ -497,7 +504,7 @@ export function ProfilePage({
     const failed = await switchAll(using, chosen.id, false);
     if (using.length === 0) await refresh();
     if (failed !== null) {
-      setSaid(failed);
+      setSaid(failed.said);
       return;
     }
     setBase(chosen);
@@ -508,16 +515,19 @@ export function ProfilePage({
   const remove = async () => {
     if (stored === undefined) return;
     setRemoving(false);
-    const using = usingThis();
-    const result = await invoke("profiles.remove", { id: stored.id });
-    if (!result.ok) {
-      setSaid(result.error.message);
-      return;
+    const using = unswitched ?? usingThis();
+    if (unswitched === null) {
+      const result = await invoke("profiles.remove", { id: stored.id });
+      if (!result.ok) {
+        setSaid(result.error.message);
+        return;
+      }
     }
     const failed = await switchAll(using, null, true);
     await refresh();
+    setUnswitched(failed?.projects ?? null);
     if (failed !== null) {
-      setSaid(failed);
+      setSaid(failed.said);
       return;
     }
     onBack();
@@ -829,7 +839,7 @@ export function ProfilePage({
           onRestart={() => {
             setMoved(null);
             void switchAll(moved, stored.id, true).then((failed) => {
-              if (failed !== null) setSaid(failed);
+              if (failed !== null) setSaid(failed.said);
             });
           }}
         />
@@ -837,8 +847,8 @@ export function ProfilePage({
       {removing && stored !== undefined && (
         <RemoveProfileDialog
           profile={stored}
-          projects={projectNames}
-          running={runningSessions(usingThis())}
+          projects={unswitched?.map(({ name }) => name) ?? projectNames}
+          running={runningSessions(unswitched ?? usingThis())}
           onClose={() => {
             setRemoving(false);
           }}
