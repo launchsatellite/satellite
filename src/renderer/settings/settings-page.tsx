@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import type { CustomAgent, ThemeChoice } from "../../shared/bridge-contract.ts";
+import type { CustomAgent, ThemeChoice, UpdateState } from "../../shared/bridge-contract.ts";
 import { curatedTheme, curatedThemes } from "../../shared/themes/curated-themes.ts";
 import { CustomAgents } from "../agents/custom-agents.tsx";
 import { commandShortcut, useCommands } from "../commands/commands-context.tsx";
@@ -12,6 +12,7 @@ import { Segmented } from "../ui/segmented.tsx";
 import { rowLook, rowRing } from "../ui/row-look.ts";
 import { Select } from "../ui/select.tsx";
 import type { Notify } from "../ui/toast.tsx";
+import { UpdatesSection } from "../updates/updates-section.tsx";
 import { usePageEscape, useReturnFocus } from "../window/page.tsx";
 import { TopRow, type Frame } from "../window/top-row.tsx";
 
@@ -22,6 +23,9 @@ interface SettingsPageProps {
   onNotifications: (on: boolean) => void;
   answerCards: boolean;
   onAnswerCards: (on: boolean) => void;
+  updates: UpdateState;
+  updateChecks: boolean;
+  onUpdateChecks: (on: boolean) => void;
   agents: readonly CustomAgent[];
   onAgents: (agents: readonly CustomAgent[]) => void;
   guideReady: boolean;
@@ -69,6 +73,7 @@ const sections: readonly [
   { testId: "settings-tools", name: "Tools", icon: "check" },
   { testId: "settings-guide", name: "Guide", icon: "chevron-right" },
   { testId: "settings-shortcuts", name: "Keyboard shortcuts", icon: "keys" },
+  { testId: "settings-updates", name: "Updates", icon: "update" },
   { testId: "settings-about", name: "About Satellite" },
 ];
 
@@ -181,6 +186,9 @@ export function SettingsPage({
   onNotifications,
   answerCards,
   onAnswerCards,
+  updates,
+  updateChecks,
+  onUpdateChecks,
   agents,
   onAgents,
   guideReady,
@@ -367,6 +375,15 @@ export function SettingsPage({
             </Section>
             <Section title="Keyboard shortcuts" testId="settings-shortcuts">
               <ShortcutList />
+            </Section>
+            <Section title="Updates" testId="settings-updates">
+              <UpdatesSection
+                state={updates}
+                checks={updateChecks}
+                onChecks={onUpdateChecks}
+                onLink={onLink}
+                notify={notify}
+              />
             </Section>
             <Section title="About" testId="settings-about">
               <div className="flex flex-col gap-1">

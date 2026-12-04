@@ -98,7 +98,9 @@ function electronUpdaterFor(events: UpdaterEvents): AppUpdater {
 export function createAppUpdater(events: UpdaterEvents): AppUpdater | undefined {
   if (startedByDriver()) {
     const file = process.env["SATELLITE_VERIFY_UPDATES"];
-    return file !== undefined && isAbsolute(file) ? standIn(file, events) : undefined;
+    return file !== undefined && isAbsolute(file) && existsSync(file)
+      ? standIn(file, events)
+      : undefined;
   }
   const fed = app.isPackaged && existsSync(join(process.resourcesPath, "app-update.yml"));
   return fed ? electronUpdaterFor(events) : undefined;

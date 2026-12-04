@@ -1,7 +1,17 @@
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { readFileSync, unlinkSync } from "node:fs";
 import { randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, open, readFile, realpath, rm, unlink, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  open,
+  readFile,
+  realpath,
+  rename,
+  rm,
+  unlink,
+  writeFile,
+} from "node:fs/promises";
 import { createRequire } from "node:module";
 import { constants, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -50,6 +60,8 @@ export interface AppSession {
   drag(step: DragStep, testId: string): Promise<void>;
   openedLinks(): Promise<string[]>;
   copiedNames(): Promise<string[]>;
+  updateLog(): Promise<string[]>;
+  answerUpdates(answer: string): Promise<void>;
   mark(name: string): Promise<void>;
   notices(): Promise<RecordedNotice[]>;
   standInEvents(): Promise<StandInEvent[]>;
@@ -80,6 +92,7 @@ interface AppPaths {
   links: string;
   copies: string;
   notices: string;
+  updates: string;
   missingClaude: string | undefined;
   missingCodex: string | undefined;
   gitStandIn: boolean;
@@ -238,6 +251,7 @@ function appEnvironment(
     links,
     copies,
     notices,
+    updates,
     missingClaude,
     missingCodex,
     gitStandIn,
@@ -264,6 +278,7 @@ function appEnvironment(
   env["SATELLITE_VERIFY_LINKS"] = links;
   env["SATELLITE_VERIFY_COPIES"] = copies;
   env["SATELLITE_VERIFY_NOTICES"] = notices;
+  env["SATELLITE_VERIFY_UPDATES"] = updates;
   env["SATELLITE_GH"] = standIn("gh");
   if (gitStandIn) env["SATELLITE_GIT"] = standIn("git");
   if (!keepsUserHome) {
@@ -349,10 +364,11 @@ function recipeGitEnv(temp: string) {
 
 async function prepareFolders(
   temp: string,
-  { home, repo, userHome }: AppPaths,
+  { home, repo, userHome, updates }: AppPaths,
   scenario: Scenario,
 ): Promise<void> {
   const gitEnv = recipeGitEnv(temp);
+  if (scenario.updates !== undefined) await writeFile(updates, JSON.stringify(scenario.updates));
   await mkdir(home);
   await mkdir(repo);
   await mkdir(userHome);
@@ -680,6 +696,7 @@ export async function launchApp(options: LaunchOptions): Promise<AppSession> {
   const links = join(temp, "links.txt");
   const copies = join(temp, "copies.jsonl");
   const notices = join(temp, "notices.jsonl");
+  const updates = join(temp, "updates.json");
   const missingClaude = "missing" in scenario.claude ? join(temp, "missing-claude") : undefined;
   const missingCodex = scenario.codex === undefined ? join(temp, "missing-codex") : undefined;
   const gitConfig = recipeGitEnv(temp).GIT_CONFIG_GLOBAL;
@@ -695,6 +712,7 @@ export async function launchApp(options: LaunchOptions): Promise<AppSession> {
     links,
     copies,
     notices,
+    updates,
     missingClaude,
     missingCodex,
     gitStandIn,
@@ -787,6 +805,16 @@ export async function launchApp(options: LaunchOptions): Promise<AppSession> {
     async openedLinks() {
       const text = await readFile(links, "utf8").catch(() => "");
       return writtenLines(text);
+    },
+    async answerUpdates(answer) {
+      const current = z
+        .object({ version: z.string() })
+        .parse(JSON.parse(await readFile(updates, "utf8")));
+      await writeFile(`${updates}.next`, JSON.stringify({ answer, version: current.version }));
+      await rename(`${updates}.next`, updates);
+    },
+    async updateLog() {
+      return writtenLines(await readFile(`${updates}.log`, "utf8").catch(() => ""));
     },
     async copiedNames() {
       const text = await readFile(copies, "utf8").catch(() => "");

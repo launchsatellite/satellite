@@ -8,6 +8,7 @@ import type {
 } from "../../shared/bridge-contract.ts";
 import { CommandRow } from "../commands/command-row.tsx";
 import { CommandButton } from "../commands/commands-context.tsx";
+import { UpdateMark } from "../updates/update-mark.tsx";
 import { TopRow, type Frame } from "../window/top-row.tsx";
 import { Button } from "../ui/button.tsx";
 import { Icon } from "../ui/icon.tsx";
@@ -49,6 +50,7 @@ interface SidebarProps {
   hasSession: (ref: WorkspaceRef) => boolean;
   inbox: ReactNode;
   frameRight: number;
+  updateVersion: string | null;
   frame: Frame;
 }
 interface RowProps {
@@ -598,6 +600,7 @@ export function Sidebar({
   inbox,
   frame,
   frameRight,
+  updateVersion,
 }: SidebarProps) {
   const [dropAt, setDropAt] = useState<string | null>();
   const [dragged, setDragged] = useState<string>();
@@ -621,6 +624,7 @@ export function Sidebar({
         className="h-11"
       >
         <span className="flex-1" />
+        {updateVersion !== null && <UpdateMark version={updateVersion} />}
         <CommandButton
           command="sidebar.toggle"
           variant="ghost"

@@ -128,6 +128,12 @@ export const scenarioSchema = z.strictObject({
   profiles: z.array(profileSchema).max(10).optional(),
   environment: z.record(environmentName, z.string()).optional(),
   gitStandIn: z.literal(true).optional(),
+  updates: z
+    .strictObject({
+      answer: z.enum(["none", "ready", "offline", "checksum"]),
+      version: z.string().max(32),
+    })
+    .optional(),
   gh: z.array(ghAnswerSchema),
   codex: z.strictObject({ version: z.string() }).optional(),
   claude: z.union([

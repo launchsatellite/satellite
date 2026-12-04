@@ -40,6 +40,7 @@ export type CommandId =
   | "profiles.new"
   | "tools.check"
   | "guide.show"
+  | "updates.restart"
   | "theme.system"
   | "theme.light"
   | "theme.dark"

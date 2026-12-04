@@ -316,6 +316,15 @@ function parseStep(raw: string): Step {
       return step(({ session }) => session.openedLinks());
     case "copies":
       return step(({ session }) => session.copiedNames());
+    case "updates":
+      return step(({ session }) => session.updateLog());
+    case "update-answer": {
+      const answer = needsValue();
+      if (!["none", "ready", "offline", "checksum"].includes(answer)) {
+        throw new Error("step update-answer needs none, ready, offline or checksum");
+      }
+      return step(({ session }) => session.answerUpdates(answer));
+    }
     case "notices":
       return step(({ session }) => session.notices());
     case "restart":
