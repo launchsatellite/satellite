@@ -19,12 +19,19 @@ const switches = [
   { value: "off", label: "Off", testId: "settings-updates-off" },
 ] as const;
 
-const why: Record<UpdateFailure, string> = {
-  offline: "It looks offline, so it tries again later.",
-  checksum: "The download didn't match its checksum, so Satellite left it alone.",
-  "read-only": "Move Satellite to your Applications folder, then check again.",
-  other: "It tries again later.",
-};
+function why(failure: UpdateFailure, checks: boolean): string {
+  const later = checks ? "It tries again later." : "Check again later.";
+  switch (failure) {
+    case "offline":
+      return `It looks offline. ${later}`;
+    case "checksum":
+      return "The download didn't match its checksum, so Satellite left it alone.";
+    case "read-only":
+      return "Move Satellite to your Applications folder, then check again.";
+    case "other":
+      return later;
+  }
+}
 
 function sentence(state: UpdateState, checks: boolean): string {
   switch (state.phase) {
@@ -43,7 +50,7 @@ function sentence(state: UpdateState, checks: boolean): string {
     case "ready":
       return `Satellite ${state.version} is ready and installs when you quit.`;
     case "failed":
-      return `Satellite couldn't update. ${why[state.failure]}`;
+      return `Satellite couldn't update. ${why(state.failure, checks)}`;
   }
 }
 
@@ -75,7 +82,7 @@ export function UpdatesSection({ state, checks, onChecks, onLink, notify }: Upda
       </div>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex min-w-[180px] flex-1 flex-col gap-1">
-          <p className="text-[13px] text-fg">This version</p>
+          <p className="text-[13px] text-fg">Status</p>
           <p data-testid="settings-update-state" role="status" className="text-[12px] text-dim">
             {sentence(state, checks)}
           </p>

@@ -51,6 +51,7 @@ export interface AppSession {
   openedLinks(): Promise<string[]>;
   copiedNames(): Promise<string[]>;
   updateLog(): Promise<string[]>;
+  answerUpdates(answer: string): Promise<void>;
   mark(name: string): Promise<void>;
   notices(): Promise<RecordedNotice[]>;
   standInEvents(): Promise<StandInEvent[]>;
@@ -794,6 +795,12 @@ export async function launchApp(options: LaunchOptions): Promise<AppSession> {
     async openedLinks() {
       const text = await readFile(links, "utf8").catch(() => "");
       return writtenLines(text);
+    },
+    async answerUpdates(answer) {
+      const current = z
+        .object({ version: z.string() })
+        .parse(JSON.parse(await readFile(updates, "utf8")));
+      await writeFile(updates, JSON.stringify({ answer, version: current.version }));
     },
     async updateLog() {
       return writtenLines(await readFile(`${updates}.log`, "utf8").catch(() => ""));
