@@ -99,8 +99,10 @@ export function createLastSessions(home: string): LastSessions {
     const changed = change(loaded);
     if (changed === undefined) return true;
     const next = { ...loaded, ...changed };
-    if (!durable) cached = Promise.resolve(next);
-    if (!next.writable) return false;
+    if (!next.writable) {
+      cached = Promise.resolve(next);
+      return false;
+    }
     try {
       await writer.write({ version: 2, last: next.last, holds: next.holds });
       cached = Promise.resolve(next);

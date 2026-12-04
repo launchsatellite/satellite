@@ -215,6 +215,37 @@ describe("createLastSessions", () => {
     },
   );
 
+  it("a full list's set that can't save evicts nothing, so forgetProject still clears the oldest on disk", async () => {
+    const logged = vi.spyOn(console, "error").mockReturnValue(undefined);
+    try {
+      const home = await realpath(await mkdtemp(join(tmpdir(), "satellite-last-")));
+      const file = join(home, "sessions.json");
+      const filler = Array.from({ length: 4199 }, (_, index) => ({
+        projectId: `${index.toString(16).padStart(8, "0")}-0000-4000-8000-000000000000`,
+        workspace: "main",
+        sessionId: second,
+      }));
+      await writeFile(
+        file,
+        JSON.stringify({ version: 2, last: [{ ...main, sessionId: first }, ...filler], holds: [] }),
+      );
+      const last = createLastSessions(home);
+      expect(await last.get(main)).toBe(first);
+      await rename(file, `${file}.kept`);
+      await mkdir(join(file, "inside"), { recursive: true });
+      await last.set({ projectId: workspace, workspace: "main" }, second);
+      expect(await last.get(main)).toBe(first);
+      await rmdir(join(file, "inside"));
+      await rmdir(file);
+      await rename(`${file}.kept`, file);
+      await last.forgetProject(projectId);
+      await last.flush();
+      expect(await createLastSessions(home).get(main)).toBeUndefined();
+    } finally {
+      logged.mockRestore();
+    }
+  });
+
   it("a forget that can't save keeps the session, so a later forgetProject still clears it on disk", async () => {
     const logged = vi.spyOn(console, "error").mockReturnValue(undefined);
     try {
