@@ -130,6 +130,31 @@ describe("copying your setup", () => {
     });
   });
 
+  it("drops GitHub, Codex and commit variables from settings.json's env and names each one", async () => {
+    const { from, to } = await folders();
+    const dropped = [
+      "GH_TOKEN",
+      "GITHUB_TOKEN",
+      "GH_ENTERPRISE_TOKEN",
+      "OPENAI_API_KEY",
+      "CODEX_API_KEY",
+      "GIT_AUTHOR_NAME",
+      "GIT_AUTHOR_EMAIL",
+      "GIT_COMMITTER_NAME",
+      "git_committer_email",
+    ];
+    await put(from, {
+      "settings.json": JSON.stringify({
+        env: { ...Object.fromEntries(dropped.map((name) => [name, "x"])), KEEP: "yes" },
+      }),
+    });
+    const { skipped } = await copyYourSetup("claude", { folder: from, claudeJson: null }, to);
+    expect(JSON.parse(await readFile(join(to, "settings.json"), "utf8"))).toEqual({
+      env: { KEEP: "yes" },
+    });
+    expect(skipped).toEqual(dropped.map((name) => `settings.json env ${name}`));
+  });
+
   it("keeps only mcpServers from .claude.json", async () => {
     const { root, from, to } = await folders();
     await put(root, {

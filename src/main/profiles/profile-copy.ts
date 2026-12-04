@@ -1,6 +1,11 @@
 import { chmod, cp, lstat, readdir, readFile, readlink, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
-import { signInVariables, type ProfileTool } from "../../shared/profiles.ts";
+import {
+  commitVariables,
+  profileTools,
+  signInVariables,
+  type ProfileTool,
+} from "../../shared/profiles.ts";
 
 export interface YourSources {
   folder: string;
@@ -30,7 +35,8 @@ const droppedSettings = [
   "gcpAuthRefresh",
 ];
 const droppedEnv = new Set([
-  ...signInVariables.claude,
+  ...profileTools.flatMap((tool) => signInVariables[tool]),
+  ...commitVariables,
   "CLAUDE_CODE_USE_BEDROCK",
   "CLAUDE_CODE_USE_VERTEX",
   "CLAUDE_CODE_USE_FOUNDRY",
@@ -84,7 +90,7 @@ async function lockDown(path: string): Promise<void> {
   }
 }
 
-function cleanSettings(text: string): string {
+function cleanSettings(text: string, skipped: string[]): string {
   const parsed: unknown = JSON.parse(text);
   if (!isObject(parsed)) throw new Error("not an object");
   const kept = Object.fromEntries(
@@ -92,7 +98,10 @@ function cleanSettings(text: string): string {
   );
   const env = field(kept, "env");
   if (isObject(env)) {
-    kept["env"] = Object.fromEntries(Object.entries(env).filter(([key]) => !droppedEnv.has(key)));
+    const entries = Object.entries(env);
+    const dropped = entries.filter(([key]) => droppedEnv.has(key.toUpperCase()));
+    kept["env"] = Object.fromEntries(entries.filter((entry) => !dropped.includes(entry)));
+    skipped.push(...dropped.map(([key]) => `settings.json env ${key}`));
   }
   return `${JSON.stringify(kept, null, 2)}\n`;
 }
@@ -138,7 +147,11 @@ export async function copyYourSetup(
     });
 
   if (tool === "claude") {
-    await rewrite("settings.json", join(from.folder, "settings.json"), cleanSettings);
+    const dropped: string[] = [];
+    await rewrite("settings.json", join(from.folder, "settings.json"), (text) =>
+      cleanSettings(text, dropped),
+    );
+    if (!skipped.includes("settings.json")) skipped.push(...dropped);
     if (from.claudeJson !== null) await rewrite(".claude.json", from.claudeJson, mcpOnly);
   }
   if (tool === "codex") {
