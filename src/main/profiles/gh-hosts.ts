@@ -1,7 +1,9 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { open } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ghLogin } from "../../shared/bridge-contract.ts";
+import { setupGitUsesGhSignedOut, setupGithubStale } from "../../shared/profiles.ts";
 import { isMissing } from "../platform/file-system.ts";
 import { exitOfTool, runTool } from "../platform/tools.ts";
 import { emptyOverlay, type Overlay } from "./profile-environment.ts";
@@ -176,15 +178,42 @@ export async function githubVouched(
   return holdsCredential(overlay, user);
 }
 
-export async function yourGithubKept(folder: string): Promise<boolean> {
+const ghHelper = /(^|[\s/\\'"!])gh(\.exe)?['"]?\s+auth\s+git-credential(\s|$)/u;
+
+async function setupGitUsesGh(): Promise<boolean> {
+  try {
+    const run = await runTool(
+      "git",
+      ["config", "--null", "--get-regexp", "^credential\\..*helper$"],
+      { cwd: tmpdir(), timeoutMs: proofTimeoutMs, outputLimit: hostsLimit },
+    );
+    if (run === undefined) return true;
+    if (run.exitCode === 1 && run.stdout === "") return false;
+    if (run.exitCode !== 0) return true;
+    return run.stdout.split("\0").some((record) => {
+      const at = record.indexOf("\n");
+      const key = record.slice(0, at).toLowerCase();
+      const forGithub = key === "credential.helper" || /github\.com|\*/u.test(key);
+      return at !== -1 && forGithub && ghHelper.test(record.slice(at + 1));
+    });
+  } catch {
+    return true;
+  }
+}
+
+export async function yourGithubRefusal(folder: string): Promise<string | undefined> {
   const read = await readHostsFile(folder);
-  if (read === null) return true;
-  if (read === undefined) return false;
-  const lines = shapedLines(read);
-  if (lines === undefined) return false;
-  if (!lines.some((line) => line.startsWith("github.com:"))) return true;
-  const user = githubUserIn(read);
-  return user !== undefined && githubVouched(emptyOverlay, folder, user);
+  if (read === undefined) return setupGithubStale;
+  const lines = read === null ? [] : shapedLines(read);
+  if (lines === undefined) return setupGithubStale;
+  if (!lines.some((line) => line.startsWith("github.com:"))) {
+    return (await setupGitUsesGh()) ? setupGitUsesGhSignedOut : undefined;
+  }
+  const user = read === null ? undefined : githubUserIn(read);
+  if (user === undefined || !(await githubVouched(emptyOverlay, folder, user))) {
+    return setupGithubStale;
+  }
+  return undefined;
 }
 
 export async function proveGithub(overlay: Overlay, folder: string): Promise<string | undefined> {

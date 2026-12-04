@@ -6,7 +6,6 @@ import {
   ghSignedOutToStart,
   ghTooOldToSignIn,
   ghTooOldToStart,
-  setupGithubStale,
 } from "../shared/profiles.ts";
 import { createSavedAgents, type SavedAgents } from "./agents/saved-agents.ts";
 import { registerBridge } from "./bridge/bridge-ipc.ts";
@@ -23,7 +22,7 @@ import { emptyOverlay, overlayLines, type Overlay } from "./profiles/profile-env
 import { overlayFor } from "./profiles/profile-overlay.ts";
 import { accountCleanup, createProfileHandlers } from "./profiles/profile-handlers.ts";
 import { createStatusReader } from "./profiles/profile-status.ts";
-import { proveGithub, yourGithubKept } from "./profiles/gh-hosts.ts";
+import { proveGithub, yourGithubRefusal } from "./profiles/gh-hosts.ts";
 import { createProfileStore, type ProfileStore } from "./profiles/profile-store.ts";
 import { yourFolders } from "./profiles/your-folders.ts";
 import { isInsidePath, samePath } from "./platform/paths.ts";
@@ -314,9 +313,8 @@ function assemble(home: string): Parts {
         profile,
         tool === "gh" ? { tooOld: ghTooOldToSignIn } : undefined,
       );
-      if (tool === "gh" && !(await yourGithubKept((await yourFolders()).gh))) {
-        throw new BridgeFailure("refused", setupGithubStale);
-      }
+      const refusal = tool === "gh" ? await yourGithubRefusal((await yourFolders()).gh) : undefined;
+      if (refusal !== undefined) throw new BridgeFailure("refused", refusal);
       return { profile, overlay };
     },
     signedIn: async (id, tool, folder) => {
