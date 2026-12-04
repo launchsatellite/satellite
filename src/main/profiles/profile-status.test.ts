@@ -2,7 +2,7 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { runTool, type ToolRun } from "../platform/tools.ts";
+import { exitOfTool, runTool, type ToolRun } from "../platform/tools.ts";
 import { emptyOverlay, type Overlay } from "./profile-environment.ts";
 import {
   createStatusReader,
@@ -14,6 +14,7 @@ import {
 vi.mock(import("../platform/tools.ts"), async (original) => ({
   ...(await original()),
   runTool: vi.fn(),
+  exitOfTool: vi.fn(() => Promise.resolve(0)),
 }));
 
 const folder = "/home/<name>/.claude";
@@ -242,6 +243,10 @@ describe("createStatusReader", () => {
     await writeFile(join(own, "hosts.yml"), "github.com:\n    user: octo-work\n");
     expect((await reader.read(id, overlay, true)).gh).toMatchObject({ state: "signed-out" });
     expect((await reader.read(id, overlay, true, "octo-other")).gh).toMatchObject({
+      state: "signed-out",
+    });
+    vi.mocked(exitOfTool).mockResolvedValueOnce(1);
+    expect((await reader.read(id, overlay, true, "octo-work")).gh).toMatchObject({
       state: "signed-out",
     });
     const asked = vi.mocked(runTool).mock.calls.filter(([, args]) => args[0] === "auth");

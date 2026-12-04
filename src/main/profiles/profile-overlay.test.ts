@@ -9,12 +9,16 @@ import {
   ghTooOldToStart,
 } from "../../shared/profiles.ts";
 import { BridgeFailure } from "../bridge/registry.ts";
-import { resolveTool } from "../platform/tools.ts";
+import { exitOfTool, resolveTool } from "../platform/tools.ts";
 import { ghKeepsProfilesApart } from "../tools/tool-check.ts";
 import { overlayFor } from "./profile-overlay.ts";
 import type { StoredProfile } from "./profile-store.ts";
 
-vi.mock("../platform/tools.ts", () => ({ resolveTool: vi.fn() }));
+vi.mock("../platform/tools.ts", () => ({
+  resolveTool: vi.fn(),
+  runTool: vi.fn(),
+  exitOfTool: vi.fn(() => Promise.resolve(0)),
+}));
 vi.mock("../tools/tool-check.ts", () => ({ ghKeepsProfilesApart: vi.fn() }));
 
 const gh = { file: "/usr/local/bin/gh", args: [] };
@@ -58,6 +62,21 @@ describe("overlayFor", () => {
       starting,
     );
     expect(overlay.set).toEqual({ GH_CONFIG_DIR: folder });
+    expect(exitOfTool).toHaveBeenLastCalledWith(
+      "gh",
+      ["auth", "token", "--hostname", "github.com", "--user", "octo-work"],
+      expect.objectContaining({ overlay }),
+    );
+  });
+
+  it("refuses a start when gh holds no credential for the proved account any more", async () => {
+    vi.mocked(resolveTool).mockResolvedValue(gh);
+    vi.mocked(ghKeepsProfilesApart).mockResolvedValue(true);
+    vi.mocked(exitOfTool).mockResolvedValueOnce(1);
+    const folder = await ghFolder("github.com:\n    user: octo-work\n");
+    await expect(
+      overlayFor({ ...profile({ gh: folder }), ghAccount: "octo-work" }, starting),
+    ).rejects.toEqual(new BridgeFailure("refused", ghSignedOutToStart));
   });
 
   it("refuses a start on an own GitHub no sign-in through Satellite proved, and lets its sign-in run", async () => {

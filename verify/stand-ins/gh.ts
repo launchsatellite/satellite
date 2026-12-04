@@ -131,6 +131,10 @@ if (args[0] === "auth" && args[1] === "login") {
   const login = standInAccount("GH_CONFIG_DIR")?.["login"];
   if (login === undefined) process.exitCode = 1;
   else process.stdout.write(`${login}\n`);
+} else if (args[0] === "auth" && args[1] === "token") {
+  const user = args[args.indexOf("--user") + 1];
+  const login = standInAccount("GH_CONFIG_DIR", ".config", "gh")?.["login"];
+  process.exitCode = user !== undefined && user === login ? 0 : 1;
 } else if (own !== undefined) {
   process.stdout.write(own.stdout);
   process.stderr.write(own.stderr);

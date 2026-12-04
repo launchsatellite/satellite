@@ -1,7 +1,7 @@
 import { open } from "node:fs/promises";
 import { join } from "node:path";
 import { ghLogin } from "../../shared/bridge-contract.ts";
-import { runTool } from "../platform/tools.ts";
+import { exitOfTool, runTool } from "../platform/tools.ts";
 import type { Overlay } from "./profile-environment.ts";
 
 const hostsLimit = 64 * 1024;
@@ -58,6 +58,28 @@ export async function githubUser(folder: string): Promise<string | undefined> {
 
 export function sameLogin(one: string | undefined, other: string | undefined): boolean {
   return other !== undefined && one?.toLowerCase() === other.toLowerCase();
+}
+
+async function holdsCredential(overlay: Overlay, login: string): Promise<boolean> {
+  try {
+    const code = await exitOfTool(
+      "gh",
+      ["auth", "token", "--hostname", "github.com", "--user", login],
+      { overlay, timeoutMs: proofTimeoutMs },
+    );
+    return code === 0;
+  } catch {
+    return false;
+  }
+}
+
+export async function githubVouched(
+  overlay: Overlay,
+  folder: string,
+  proven: string | undefined,
+): Promise<boolean> {
+  if (proven === undefined || !sameLogin(await githubUser(folder), proven)) return false;
+  return holdsCredential(overlay, proven);
 }
 
 export async function proveGithub(overlay: Overlay, folder: string): Promise<string | undefined> {
