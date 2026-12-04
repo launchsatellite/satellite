@@ -17,3 +17,4 @@ deny claude[^;&|]*(--dangerously-skip-permissions|bypasspermissions) => Never st
 ask gh[[:space:]]+(release|repo[[:space:]]+create)|(npm|pnpm|yarn)[[:space:]]+publish => Publishing is outward-facing, a human confirms it.
 ask git[^;&|]*[[:space:]](reset[[:space:]]+--hard|clean[[:space:]]+-[a-z]*f|branch[[:space:]]+-D)|git[^;&|]*[[:space:]]push[^;&|]*--delete => This destroys work, a human confirms it.
 ask (^|[[:space:];&|(])rm[[:space:]]+-[a-z]*(rf|fr) => Recursive delete, a human confirms it.
+ask git[^;&|]*[[:space:]]push[^;&|]*([[:space:]]['"\\]*--(follow-)?tags|[[:space:]:]['"\\]*v[0-9]|refs/tags/) => Pushing a release tag starts signing, a human confirms it.
