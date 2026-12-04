@@ -34,7 +34,12 @@ export function forgetAccounts({
   stopReads: (covers: (folder: string) => boolean) => Promise<unknown>;
 }): (projectId: string) => Promise<void> {
   return async (projectId) => {
-    const { path, workspaces } = await store.project(projectId);
+    const found = await store.project(projectId).catch((error: unknown) => {
+      if (error instanceof BridgeFailure && error.code === "not-found") return undefined;
+      throw error;
+    });
+    if (found === undefined) return;
+    const { path, workspaces } = found;
     const folders = [path, ...workspaces.map((workspace) => workspace.path)];
     const [forgot, stopped] = await Promise.allSettled([
       last.forgetProject(projectId),
@@ -65,8 +70,9 @@ export function createProfileHandlers(
       return { profile: profileView(profile), skipped };
     },
     "profiles.remove": async ({ id }) => {
-      await profiles.remove(id);
-      return {};
+      const projects = await profiles.remove(id);
+      for (const projectId of projects) await forget(projectId);
+      return { projects: [...projects] };
     },
     "profiles.choose-folder": async ({ id, tool }) => {
       const profile = await profiles.chooseFolder(id, tool);

@@ -89,6 +89,61 @@ describe("profiles.use", () => {
     expect(covers(join(home, "untouched"))).toBe(false);
   });
 
+  it("removing a profile answers the projects it moved and forgets only theirs", async () => {
+    const home = await realpath(await mkdtemp(join(tmpdir(), "satellite-remove-")));
+    const setup = join(home, "setup");
+    await mkdir(setup);
+    const projects: StoredProject[] = [
+      { id: switched, path: join(home, "switched"), workspaces: [] },
+      { id: untouched, path: join(home, "untouched"), workspaces: [] },
+    ];
+    const store = {
+      list: () => Promise.resolve(projects),
+      writable: () => Promise.resolve(true),
+      project: (id: string) => {
+        const found = projects.find((project) => project.id === id);
+        return found === undefined ? Promise.reject(new Error("gone")) : Promise.resolve(found);
+      },
+    };
+    const profiles = createProfileStore({
+      home,
+      store,
+      chooseFolder: () => Promise.resolve(undefined),
+      window: () => undefined,
+      yourFolders: () =>
+        Promise.resolve({
+          claude: join(setup, "claude"),
+          codex: join(setup, "codex"),
+          gh: join(setup, "gh"),
+          claudeJson: join(setup, ".claude.json"),
+          claudeGiven: join(setup, "claude"),
+        }),
+    });
+    const last = createLastSessions(home);
+    for (const projectId of [switched, untouched]) {
+      await last.set({ projectId, workspace: "main" }, sessionId);
+    }
+    const stopReads = vi.fn<(covers: (folder: string) => boolean) => Promise<void>>(() =>
+      Promise.resolve(),
+    );
+    const handlers = createProfileHandlers(profiles, forgetAccounts({ last, store, stopReads }));
+    const draft = {
+      id: null,
+      name: "Work",
+      hue: "sky",
+      parts: { claude: same, codex: same, gh: same },
+      commits: null,
+    } as const;
+    const { profile } = await handlers["profiles.save"](draft, owner);
+    await profiles.use(switched, profile.id);
+    expect(await handlers["profiles.remove"]({ id: profile.id }, owner)).toEqual({
+      projects: [switched],
+    });
+    expect(await last.get({ projectId: switched, workspace: "main" })).toBeUndefined();
+    expect(await last.get({ projectId: untouched, workspace: "main" })).toBe(sessionId);
+    expect(await profiles.profileOf(switched)).toBeUndefined();
+  });
+
   it("fails with a sentence when the saved sessions can't be forgotten", async () => {
     const logged = vi.spyOn(console, "error").mockReturnValue(undefined);
     try {

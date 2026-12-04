@@ -548,7 +548,10 @@ export const bridgeRequests = {
       skipped: z.array(z.string().min(1).max(100)).max(20),
     }),
   },
-  "profiles.remove": { request: z.strictObject({ id: z.uuid() }), response: empty },
+  "profiles.remove": {
+    request: z.strictObject({ id: z.uuid() }),
+    response: z.strictObject({ projects: z.array(z.uuid()).max(projectsLimit) }),
+  },
   "profiles.choose-folder": {
     request: z.strictObject({ id: z.uuid(), tool: z.enum(profileTools) }),
     response: z.discriminatedUnion("outcome", [

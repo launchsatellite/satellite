@@ -48,6 +48,7 @@ interface ProfilePageProps {
   projects: readonly ProjectView[];
   runningIn: (projectId: string) => number;
   onUse: (projectId: string, profileId: string | null, restart: boolean) => Promise<string | null>;
+  onRemoved: (projectIds: readonly string[]) => void;
   onBack: () => void;
   onAskLink: (address: string) => void;
   notify: Notify;
@@ -347,6 +348,7 @@ export function ProfilePage({
   projects,
   runningIn,
   onUse,
+  onRemoved,
   onBack,
   onAskLink,
   notify,
@@ -375,7 +377,6 @@ export function ProfilePage({
   } | null>(null);
   const [signing, setSigning] = useState<ProfileTool | null>(null);
   const [removing, setRemoving] = useState(false);
-  const [unswitched, setUnswitched] = useState<readonly ProjectView[] | null>(null);
   const savedId = stored?.id ?? null;
   const statuses = useStatuses(savedId === null ? [] : [savedId]);
   const answer = savedId === null ? undefined : statuses.of(savedId);
@@ -515,21 +516,13 @@ export function ProfilePage({
   const remove = async () => {
     if (stored === undefined) return;
     setRemoving(false);
-    const using = unswitched ?? usingThis();
-    if (unswitched === null) {
-      const result = await invoke("profiles.remove", { id: stored.id });
-      if (!result.ok) {
-        setSaid(result.error.message);
-        return;
-      }
-    }
-    const failed = await switchAll(using, null, true);
+    const result = await invoke("profiles.remove", { id: stored.id });
     await refresh();
-    setUnswitched(failed?.projects ?? null);
-    if (failed !== null) {
-      setSaid(failed.said);
+    if (!result.ok) {
+      setSaid(result.error.message);
       return;
     }
+    onRemoved(result.value.projects);
     onBack();
   };
 
@@ -847,8 +840,8 @@ export function ProfilePage({
       {removing && stored !== undefined && (
         <RemoveProfileDialog
           profile={stored}
-          projects={unswitched?.map(({ name }) => name) ?? projectNames}
-          running={runningSessions(unswitched ?? usingThis())}
+          projects={projectNames}
+          running={runningSessions(usingThis())}
           onClose={() => {
             setRemoving(false);
           }}

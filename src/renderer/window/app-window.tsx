@@ -457,6 +457,15 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     },
     [restartProject, refreshProfiles],
   );
+  const profileRemoved = useCallback(
+    (projectIds: readonly string[]) => {
+      for (const projectId of projectIds) {
+        forgetReads.current(projectId);
+        restartProject(projectId);
+      }
+    },
+    [restartProject],
+  );
   const listedNames = useRef(new Map<string, string | null>());
   useEffect(() => {
     if (projects === undefined) return;
@@ -2402,6 +2411,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                   projects={projects ?? []}
                   runningIn={runningIn}
                   onUse={switchProfile}
+                  onRemoved={profileRemoved}
                   onBack={showProfiles}
                   onAskLink={askTerminalLink}
                   notify={notify}
