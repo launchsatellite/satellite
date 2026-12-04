@@ -1,14 +1,10 @@
 import { useState, type ReactNode } from "react";
 import type { ProjectView } from "../../shared/bridge-contract.ts";
-import {
-  defaultHue,
-  glyphSeedLimit,
-  projectHues,
-  type ProjectHue,
-} from "../../shared/project-glyph.ts";
+import { defaultHue, glyphSeedLimit, type ProjectHue } from "../../shared/project-glyph.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { defaultFace, useLooks, type ProjectFace } from "../looks/project-looks.tsx";
 import { Button } from "../ui/button.tsx";
+import { HueSwatches } from "../ui/hue-swatches.tsx";
 import { Icon } from "../ui/icon.tsx";
 import { Glyph, TileFace } from "../ui/project-tile.tsx";
 import { Segmented } from "../ui/segmented.tsx";
@@ -34,15 +30,6 @@ const modes = [
   { value: "glyph", label: "Glyph", testId: "look-mode-glyph" },
   { value: "image", label: "Image", testId: "look-mode-image" },
 ] as const;
-const hueNames: Record<ProjectHue, string> = {
-  sky: "Sky",
-  teal: "Teal",
-  mint: "Mint",
-  amber: "Amber",
-  rose: "Rose",
-  sand: "Sand",
-  steel: "Steel",
-};
 const focusRing =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 const states = {
@@ -88,22 +75,13 @@ function GlyphPane({
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-2">
       <Label>Colour</Label>
-      <div role="group" aria-label="Colour" className="flex flex-wrap gap-2">
-        {projectHues.map((hue) => (
-          <button
-            key={hue}
-            type="button"
-            data-hue={hue}
-            data-testid={`look-hue-${hue}`}
-            aria-label={hueNames[hue]}
-            aria-pressed={face.hue === hue}
-            onClick={() => {
-              onSave(hue, face.seed);
-            }}
-            className={`size-6 rounded-[6px] bg-(--tile-hue) ${face.hue === hue ? "shadow-[0_0_0_2px_var(--raised),0_0_0_4px_var(--tile-hue)]" : ""} ${focusRing}`}
-          />
-        ))}
-      </div>
+      <HueSwatches
+        value={face.hue}
+        onChange={(hue) => {
+          onSave(hue, face.seed);
+        }}
+        testPrefix="look-hue"
+      />
       <Label>Glyph</Label>
       <div
         role="group"

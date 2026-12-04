@@ -1,12 +1,11 @@
-import { Checkbox } from "@base-ui/react/checkbox";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ProjectView, WorkspaceView } from "../../shared/bridge-contract.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { invoke } from "../bridge/bridge-client.ts";
 import { workspaceLabel } from "../projects/use-projects.ts";
 import { Button } from "../ui/button.tsx";
+import { Checkbox } from "../ui/checkbox.tsx";
 import { Dialog } from "../ui/dialog.tsx";
-import { Icon } from "../ui/icon.tsx";
 import { withUniqueTestIds } from "../ui/unique-test-ids.ts";
 import { VisibleName } from "../ui/visible-name.tsx";
 import {
@@ -115,17 +114,12 @@ function Body({
   return (
     <section data-testid={entry.testId} className="flex flex-col gap-1">
       <label className="flex min-h-8 items-center gap-[10px] text-[13px] font-semibold text-fg">
-        <Checkbox.Root
+        <Checkbox
           checked={look.kind === "ready" && look.checked}
           disabled={disabled || !open}
-          onCheckedChange={onCheck}
-          data-testid={`${entry.testId}-check`}
-          className="flex size-4 flex-none items-center justify-center rounded-[4px] border border-ctl bg-bg text-on-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent data-[checked]:border-accent data-[checked]:bg-accent data-[disabled]:opacity-[0.38]"
-        >
-          <Checkbox.Indicator className="flex">
-            <Icon name="check" size={12} />
-          </Checkbox.Indicator>
-        </Checkbox.Root>
+          onChange={onCheck}
+          testId={`${entry.testId}-check`}
+        />
         <span className="min-w-0 break-words">
           <VisibleName text={name} />
           <span className="font-normal text-dim">
