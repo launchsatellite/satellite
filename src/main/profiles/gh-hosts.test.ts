@@ -4,7 +4,14 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { exitOfTool, runTool } from "../platform/tools.ts";
 import { emptyOverlay } from "./profile-environment.ts";
-import { githubUser, githubUserIn, githubVouched, proveGithub, tokensAgreeIn } from "./gh-hosts.ts";
+import {
+  githubUser,
+  githubUserIn,
+  githubVouched,
+  proveGithub,
+  tokensAgreeIn,
+  yourGithubKept,
+} from "./gh-hosts.ts";
 
 vi.mock(import("../platform/tools.ts"), async (original) => ({
   ...(await original()),
@@ -221,6 +228,20 @@ describe("githubVouched", () => {
     const whole = await ghFolder(hostsWith("one", "one"));
     expect(await githubVouched(emptyOverlay, whole, "octo-work")).toBe(true);
     expect(exitOfTool).toHaveBeenCalledOnce();
+  });
+});
+
+describe("yourGithubKept", () => {
+  it("lets a profile sign in only while your setup's GitHub needs no host-wide entry", async () => {
+    expect(await yourGithubKept(await ghFolder())).toBe(true);
+    expect(exitOfTool).not.toHaveBeenCalled();
+    vi.mocked(exitOfTool).mockResolvedValue(0);
+    expect(await yourGithubKept(await ghFolder(hostsWith(null, null)))).toBe(true);
+    expect(vi.mocked(exitOfTool).mock.calls[0]?.[1]).toContain("octo-work");
+    vi.mocked(exitOfTool).mockResolvedValue(1);
+    expect(await yourGithubKept(await ghFolder(hostsWith(null, null)))).toBe(false);
+    vi.mocked(exitOfTool).mockResolvedValue(0);
+    expect(await yourGithubKept(await ghFolder(hostsWith(null, "gho_Synthetic")))).toBe(false);
   });
 });
 
