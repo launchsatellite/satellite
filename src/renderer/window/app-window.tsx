@@ -446,9 +446,11 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     [allSessions],
   );
   const refreshProfiles = profileList.refresh;
+  const forgetReads = useRef<(projectId: string) => void>(() => undefined);
   const switchProfile = useCallback(
     async (projectId: string, profileId: string | null, restart = true) => {
       const result = await invoke("profiles.use", { projectId, profileId });
+      if (result.ok) forgetReads.current(projectId);
       if (result.ok && restart) restartProject(projectId);
       if (!result.ok) notify(result.error.message, "error");
       await refreshProfiles();
@@ -788,6 +790,9 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     finished: finishedHere,
     finishedElsewhere,
   });
+  useEffect(() => {
+    forgetReads.current = pullRequests.forget;
+  }, [pullRequests.forget]);
   const shownEntry = changesHere === null ? undefined : pullRequests.of(changesHere);
   const shownPullRequest = foundOf(shownEntry);
   const pullRequestFor = useCallback(

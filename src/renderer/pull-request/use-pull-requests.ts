@@ -17,6 +17,7 @@ export interface PullRequestEntry {
 export interface PullRequests {
   of: (ref: WorkspaceRef) => PullRequestEntry | undefined;
   needing: readonly PullRequestNeeding[];
+  forget: (projectId: string) => void;
 }
 interface PullRequestsInput {
   listed: readonly WorkspaceRef[];
@@ -84,6 +85,14 @@ async function read(
   return result.ok ? result.value : failedAnswer;
 }
 
+export function withoutProject<T>(
+  entries: ReadonlyMap<string, T>,
+  projectId: string,
+): ReadonlyMap<string, T> {
+  const kept = [...entries].filter(([place]) => !place.startsWith(`${projectId}/`));
+  return kept.length === entries.size ? entries : new Map(kept);
+}
+
 export function usePullRequests({
   listed,
   branches,
@@ -103,6 +112,8 @@ export function usePullRequests({
   const shownPlace = shown === null ? null : placeOf(shown);
   const shownNow = useRef(shownPlace);
   const listedKey = listed.map(placeOf).sort().join("\n");
+  const epochs = useRef(new Map<string, number>());
+  const epochOf = (projectId: string) => epochs.current.get(projectId) ?? 0;
 
   const store = useCallback((ref: WorkspaceRef, answer: PullRequestAnswer) => {
     setEntries((current) => {
@@ -165,8 +176,9 @@ export function usePullRequests({
         read: async () => {
           const fresh = freshNext.current;
           freshNext.current = false;
+          const epoch = epochOf(shown.projectId);
           const answer = await read(shown, detailNow.current, fresh);
-          if (!stopped) store(shown, answer);
+          if (!stopped && epochOf(shown.projectId) === epoch) store(shown, answer);
           return { files: answer.kind !== "unavailable", key: JSON.stringify(answer) };
         },
       },
@@ -209,8 +221,9 @@ export function usePullRequests({
       for (let next = waiting.shift(); next !== undefined; next = waiting.shift()) {
         if (!live() || !isVisible()) break;
         const { ref, fresh } = next;
+        const epoch = epochOf(ref.projectId);
         const answer = await read(ref, false, fresh);
-        if (live()) store(ref, answer);
+        if (live() && epochOf(ref.projectId) === epoch) store(ref, answer);
       }
       draining = false;
     };
@@ -290,5 +303,14 @@ export function usePullRequests({
     const live = new Set(listed.map(placeOf));
     return [...told].flatMap(([place, need]) => (live.has(place) ? [need] : []));
   }, [told, listed]);
-  return { of, needing };
+  const forget = useCallback((projectId: string) => {
+    epochs.current.set(projectId, (epochs.current.get(projectId) ?? 0) + 1);
+    const inProject = (place: string | null) => place?.startsWith(`${projectId}/`) === true;
+    setEntries((current) => withoutProject(current, projectId));
+    if (inProject(shownNow.current)) refreshShown.current();
+    for (const ref of listedNow.current) {
+      if (ref.projectId === projectId) askOther.current(placeOf(ref), true);
+    }
+  }, []);
+  return { of, needing, forget };
 }
