@@ -190,7 +190,8 @@ describe("createStatusReader", () => {
   });
 
   it("an own GitHub on gh older than 2.75 answers needs-update and never asks who is signed in", async () => {
-    const own = "/home/<name>/.satellite/profiles/work/gh";
+    const own = await mkdtemp(join(tmpdir(), "satellite-gh-"));
+    await writeFile(join(own, "hosts.yml"), "github.com:\n    user: octo-work\n");
     const overlay: Overlay = { set: { GH_CONFIG_DIR: own }, remove: [], gitConfig: [] };
     const answerWith = async (version: string) => {
       vi.mocked(runTool).mockReset();
@@ -217,6 +218,23 @@ describe("createStatusReader", () => {
       account: "octo-work",
       folder: own,
     });
+  });
+
+  it("an own GitHub with no github.com user in its folder is signed out without asking gh", async () => {
+    const own = await mkdtemp(join(tmpdir(), "satellite-gh-"));
+    const overlay: Overlay = { set: { GH_CONFIG_DIR: own }, remove: [], gitConfig: [] };
+    vi.mocked(runTool).mockImplementation((tool, args) =>
+      Promise.resolve(
+        tool === "gh" && args[0] === "--version"
+          ? ran(0, "gh version 2.75.0\n")
+          : ran(0, "github.com\n  ✓ Logged in to github.com account octo-home (keyring)\n"),
+      ),
+    );
+    const reader = createStatusReader({ folders, version: "0", show: (path) => path });
+    const { gh } = await reader.read("6f1c2a7e-3b4d-4c5e-9f60-000000000001", overlay);
+    expect(gh).toEqual({ state: "signed-out", folder: own, shown: own });
+    const asked = vi.mocked(runTool).mock.calls.filter(([, args]) => args[0] === "auth");
+    expect(asked).toHaveLength(0);
   });
 
   it("a same part answers same without running anything", async () => {

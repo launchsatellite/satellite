@@ -186,6 +186,12 @@ async function readsWithGithub(session: AppSession): Promise<void> {
   await page.getByTestId("profile-save").click();
   await page.getByTestId("restart-profile-confirm").click();
   await gone(session, "profile-page", "after Save");
+  await page.getByTestId("profiles-1-edit").click();
+  await stateIs(session, "profile-gh-state", "signed-out", "in Work's new GitHub folder");
+  await page.getByTestId("profile-gh-sign-in").click();
+  await stateIs(session, "profile-gh-state", "signed-in", "after the stand-in's gh login");
+  await page.getByTestId("close-sign-in").click();
+  await page.getByTestId("profile-page-profiles").click();
   await page.getByTestId("settings-back").click();
   const { gh } = await workFolders(session);
   assert.ok(gh !== null, "Work was saved without its own GitHub");
@@ -196,6 +202,14 @@ async function readsWithGithub(session: AppSession): Promise<void> {
       tool === "gh" && call === "pull-request" && env?.folders["GH_CONFIG_DIR"] === gh,
     from,
     "a pull request read with Work's GitHub folder",
+  );
+  const signedIn = (await starts(session)).length;
+  await page.getByTestId("new-session").click();
+  await startOf(
+    session,
+    ({ tool, env }) => tool === "claude" && env?.folders["GH_CONFIG_DIR"] === gh,
+    signedIn,
+    "Claude Code on Work's signed in GitHub",
   );
 }
 

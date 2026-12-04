@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { callOf } from "./gh-call.ts";
 import { loadScenario, type Scenario } from "../scenario.ts";
@@ -114,6 +114,13 @@ function ownAccount(): { stdout: string; stderr: string; exitCode: number } | un
 const own = ownAccount();
 const found = exactAnswer() ?? (call === null ? undefined : callAnswer());
 if (args[0] === "auth" && args[1] === "login") {
+  const folder = process.env["GH_CONFIG_DIR"];
+  if (folder !== undefined && folder !== "") {
+    writeFileSync(
+      join(folder, "hosts.yml"),
+      "github.com:\n    git_protocol: https\n    user: octo-work\n",
+    );
+  }
   signInStandIn({ login: "octo-work" }, "GH_CONFIG_DIR", ".config", "gh");
 } else if (own !== undefined) {
   process.stdout.write(own.stdout);

@@ -9,6 +9,7 @@ import {
 import { profileLimits, type ProfileTool } from "../../shared/profiles.ts";
 import { askTool, runTool, type ToolRun } from "../platform/tools.ts";
 import { shownFolder } from "../projects/project-list.ts";
+import { ghSignedIn } from "./gh-hosts.ts";
 import { authStatusArguments, keepsProfilesApart, versionNumber } from "../tools/tool-check.ts";
 import { parseGhAuthStatus } from "../tools/gh-auth.ts";
 import { folderVariables, type Overlay } from "./profile-environment.ts";
@@ -152,6 +153,7 @@ async function ghStatus(overlay: Overlay, folder: string, own: boolean): Promise
       : versionNumber(versionRun.stdout.split(/\r?\n/, 1)[0] ?? "");
   if (own && !keepsProfilesApart(version)) return { state: "needs-update", folder };
   if (version === "") return { state: "unknown", folder };
+  if (own && !(await ghSignedIn(folder))) return { state: "signed-out", folder };
   const args = [...authStatusArguments(version), ...(own ? ["--hostname", "github.com"] : [])];
   const run = await ran(() => runTool("gh", args, options));
   if (run === "missing") return { state: "missing" };

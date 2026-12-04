@@ -27,6 +27,9 @@ export const ghTooOldToSignIn =
 export const ghTooOldToStart =
   "This profile's GitHub needs gh 2.75 or newer. Update gh, then start again.";
 
+export const ghSignedOutToStart =
+  "This profile isn't signed in to GitHub yet. Sign in from Settings, Profiles, then start again.";
+
 export const ghMissingToStart =
   "This profile's GitHub needs gh 2.75 or newer. Install gh, then start again.";
 
