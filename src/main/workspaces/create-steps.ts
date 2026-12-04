@@ -65,6 +65,7 @@ interface Shared {
   folder: MadeFolder | null;
   worktreeLeft: boolean;
   included: IncludeSelection | string | null;
+  overlay?: Promise<Overlay | undefined>;
 }
 export type DefaultStart =
   { remote: null; remotes: number } | { remote: string; branch: string | null; unread?: true };
@@ -314,13 +315,19 @@ async function startFromMain(
     : `${why}, so it starts from the current commit.`;
 }
 
+function overlayOnce(context: CreationContext, shared: Shared): Promise<Overlay | undefined> {
+  const { overlay } = context;
+  shared.overlay ??= overlay === undefined ? Promise.resolve(undefined) : inStep(overlay);
+  return shared.overlay;
+}
+
 async function startFromDefault(context: CreationContext, shared: Shared): Promise<string> {
   const { root, project, signal } = context;
   const found = await inStep(() => defaultStart(root));
   if (found === undefined) throw new Error("git remote did not answer");
   if (found.remote === null) return startFromMain(root, project, shared, found.remotes);
   const { remote } = found;
-  const overlay = context.overlay === undefined ? undefined : await inStep(context.overlay);
+  const overlay = await overlayOnce(context, shared);
   const branch = found.branch ?? (await remoteDefault(root, remote, signal, overlay));
   stopIfQuitting(signal);
   if (branch === null) {
@@ -448,6 +455,7 @@ function worktreeStep(context: CreationContext, shared: Shared): CreationStepRun
           `Git still lists a worktree at the folder for ${name}. Run git worktree prune, then try again.`,
         );
       }
+      const overlay = await overlayOnce(context, shared);
       stopIfQuitting(signal);
       const folder = await makeLeafFolder(prepared.path, name, prepared.segment);
       shared.folder = folder;
@@ -457,9 +465,7 @@ function worktreeStep(context: CreationContext, shared: Shared): CreationStepRun
           ["worktree", "add", "--end-of-options", folder.path, name],
           worktreeAddMs,
           signal,
-          {
-            lazyFetch: true,
-          },
+          { lazyFetch: true, overlay },
         ),
       );
       stopIfQuitting(signal);
