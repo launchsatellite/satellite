@@ -30,12 +30,14 @@ function setup(packaged = true) {
   const check = vi.fn();
   const quitAndInstall = vi.fn();
   const restart = vi.fn();
+  const quit = vi.fn();
   const updates = createUpdates({
     updater: (given) => {
       events = given;
       return packaged ? { check, quitAndInstall } : undefined;
     },
     restart,
+    quit,
     clock,
   });
   const shown: UpdateState[] = [];
@@ -50,7 +52,7 @@ function setup(packaged = true) {
     if (events === undefined) throw new Error("the updater was never made");
     return events;
   };
-  return { updates, check, quitAndInstall, restart, advance, fire, owner, shown };
+  return { updates, check, quitAndInstall, restart, quit, advance, fire, owner, shown };
 }
 
 describe("createUpdates", () => {
@@ -117,6 +119,18 @@ describe("createUpdates", () => {
     fire().downloaded("0.8.0");
     await updates.handlers["updates.restart"]({}, owner);
     expect(restart).toHaveBeenCalledTimes(1);
+  });
+
+  it("quits anyway when the install it was asked for fails, so the window never stays without its terminals", async () => {
+    const { updates, fire, owner, quit, quitAndInstall } = setup();
+    await updates.handlers["updates.check"]({}, owner);
+    fire().downloaded("0.8.0");
+    fire().failed("a late error before any install");
+    expect(quit).not.toHaveBeenCalled();
+    updates.install();
+    expect(quitAndInstall).toHaveBeenCalledTimes(1);
+    fire().failed("Squirrel could not verify the update");
+    expect(quit).toHaveBeenCalledTimes(1);
   });
 
   it("never checks in a build that does not update itself", async () => {

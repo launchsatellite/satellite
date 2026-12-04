@@ -14,6 +14,7 @@ export interface Clock {
 export interface UpdatesOptions {
   updater: (events: UpdaterEvents) => AppUpdater | undefined;
   restart: () => void;
+  quit: () => void;
   clock: Clock;
 }
 
@@ -36,12 +37,13 @@ export function failureOf(message: string): UpdateFailure {
   return "other";
 }
 
-export function createUpdates({ updater: make, restart, clock }: UpdatesOptions): Updates {
+export function createUpdates({ updater: make, restart, quit, clock }: UpdatesOptions): Updates {
   const watching = new Set<BridgeOwner>();
   let state: UpdateState = { phase: "unavailable" };
   let enabled = false;
   let timer: { cancel(): void } | undefined;
   let lastManual = -Infinity;
+  let installing = false;
 
   const show = (next: UpdateState) => {
     state = next;
@@ -70,7 +72,8 @@ export function createUpdates({ updater: make, restart, clock }: UpdatesOptions)
     },
     failed(message) {
       console.error(`Satellite couldn't update. ${message.split("\n", 1)[0] ?? ""}`);
-      if (state.phase !== "ready") show({ phase: "failed", failure: failureOf(message) });
+      if (installing) quit();
+      else if (state.phase !== "ready") show({ phase: "failed", failure: failureOf(message) });
     },
   });
   if (updater !== undefined) state = { phase: "unchecked" };
@@ -90,7 +93,12 @@ export function createUpdates({ updater: make, restart, clock }: UpdatesOptions)
 
   return {
     install() {
-      updater?.quitAndInstall();
+      if (updater === undefined) {
+        quit();
+        return;
+      }
+      installing = true;
+      updater.quitAndInstall();
     },
     setEnabled(next) {
       if (next === enabled || updater === undefined) return;

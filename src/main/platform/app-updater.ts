@@ -1,5 +1,6 @@
 import { appendFile, readFile } from "node:fs/promises";
-import { isAbsolute } from "node:path";
+import { existsSync } from "node:fs";
+import { isAbsolute, join } from "node:path";
 import { app } from "electron";
 import electronUpdater from "electron-updater";
 import { z } from "zod";
@@ -81,7 +82,12 @@ function electronUpdaterFor(events: UpdaterEvents): AppUpdater {
   });
   return {
     check() {
-      autoUpdater.checkForUpdates().catch(() => undefined);
+      autoUpdater
+        .checkForUpdates()
+        .then((result) => {
+          if (result === null) events.current();
+        })
+        .catch(() => undefined);
     },
     quitAndInstall() {
       autoUpdater.quitAndInstall(true, true);
@@ -94,5 +100,6 @@ export function createAppUpdater(events: UpdaterEvents): AppUpdater | undefined 
     const file = process.env["SATELLITE_VERIFY_UPDATES"];
     return file !== undefined && isAbsolute(file) ? standIn(file, events) : undefined;
   }
-  return app.isPackaged ? electronUpdaterFor(events) : undefined;
+  const fed = app.isPackaged && existsSync(join(process.resourcesPath, "app-update.yml"));
+  return fed ? electronUpdaterFor(events) : undefined;
 }

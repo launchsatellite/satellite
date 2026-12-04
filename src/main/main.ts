@@ -118,7 +118,10 @@ const realClock = {
   },
 };
 
+let asking = false;
+
 function restartToUpdate(): void {
+  if (asking) return;
   leavingAs = "restart";
   app.quit();
 }
@@ -152,6 +155,9 @@ async function start({
   const shownUpdates = createUpdates({
     updater: createAppUpdater,
     restart: restartToUpdate,
+    quit: () => {
+      app.quit();
+    },
     clock: realClock,
   });
   updates = shownUpdates;
@@ -393,9 +399,14 @@ app.on(
   "before-quit",
   createQuitGate(
     async () => {
-      const leave = parts === undefined || (await askToQuit(await quitFacts(parts), leavingAs));
-      if (!leave) leavingAs = "quit";
-      return leave;
+      asking = true;
+      try {
+        const leave = parts === undefined || (await askToQuit(await quitFacts(parts), leavingAs));
+        if (!leave) leavingAs = "quit";
+        return leave;
+      } finally {
+        asking = false;
+      }
     },
     () => settleForQuit(parts, quitBoundMs),
     () => {
