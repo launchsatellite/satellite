@@ -372,45 +372,6 @@ export async function runTool(
   });
 }
 
-export async function exitOfTool(
-  tool: Tool,
-  args: readonly string[],
-  options: Pick<RunOptions, "timeoutMs" | "overlay" | "cwd"> = {},
-): Promise<number | undefined> {
-  const command = await resolveTool(tool);
-  if (command === undefined) return undefined;
-  const env = await launchEnvironment(tool, options);
-  return new Promise((resolve, reject) => {
-    const child = spawn(command.file, [...command.args, ...args], {
-      env,
-      cwd: options.cwd,
-      shell: false,
-      windowsHide: true,
-      detached: process.platform !== "win32",
-      stdio: "ignore",
-    });
-    const exited = new Promise<void>((settle) =>
-      child.once("exit", () => {
-        settle();
-      }),
-    );
-    const timer = setTimeout(() => {
-      stopChild(child, exited);
-      reject(new ToolStopped(`${tool} did not finish in time`, "time"));
-    }, options.timeoutMs ?? 30_000);
-    child.once("error", (error: NodeJS.ErrnoException) => {
-      clearTimeout(timer);
-      if (error.code === "ENOENT") resolve(undefined);
-      else reject(new Error(`${tool} did not start (${String(error.code)})`));
-    });
-    child.once("exit", (code, signal) => {
-      clearTimeout(timer);
-      if (code !== null) resolve(code);
-      else reject(new Error(`${tool} did not finish (${String(signal)})`));
-    });
-  });
-}
-
 export async function askTool(
   tool: Tool,
   args: readonly string[],

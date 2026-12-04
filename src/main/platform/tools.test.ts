@@ -8,7 +8,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   childEnvironment,
   claudeEnvironment,
-  exitOfTool,
   parseToolOverride,
   resolveTool,
   runTool,
@@ -366,31 +365,6 @@ describe("runTool", () => {
     },
     20_000,
   );
-});
-
-describe("exitOfTool", () => {
-  it("answers only the exit code and keeps nothing the tool prints", async () => {
-    vi.stubEnv(
-      "SATELLITE_GH",
-      JSON.stringify([
-        process.execPath,
-        "-e",
-        "process.stdout.write('printed-value'); process.stderr.write('printed-error'); process.exit(3)",
-      ]),
-    );
-    const written = vi.spyOn(process.stdout, "write");
-    try {
-      expect(await exitOfTool("gh", [])).toBe(3);
-      expect(written.mock.calls.flat().join("")).not.toContain("printed-value");
-    } finally {
-      written.mockRestore();
-    }
-  });
-
-  it("reads a missing tool as undefined", async () => {
-    vi.stubEnv("SATELLITE_GH", JSON.stringify([join(tmpdir(), "no-such-gh")]));
-    expect(await exitOfTool("gh", [])).toBeUndefined();
-  });
 });
 
 describe("runTool in a folder", () => {

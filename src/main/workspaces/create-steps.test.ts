@@ -18,7 +18,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StartChoice } from "../../shared/bridge-contract.ts";
 import type { StoredWorkspace } from "../projects/projects-file.ts";
 import { BridgeFailure } from "../bridge/registry.ts";
-import type { Overlay } from "../profiles/profile-environment.ts";
 import * as ignoreCheck from "../files/ignore-check.ts";
 import { creationSteps, prepareWorkspace } from "./create-steps.ts";
 import { runGit } from "./git-command.ts";
@@ -128,7 +127,6 @@ async function create(
   signal: AbortSignal = new AbortController().signal,
   failSave = false,
   beforeFailing?: (path: string) => Promise<void>,
-  overlay?: () => Promise<Overlay>,
 ) {
   const home = join(base, "home");
   await mkdir(home, { recursive: true });
@@ -141,7 +139,6 @@ async function create(
     name,
     start,
     signal,
-    overlay,
     save: async (workspace) => {
       if (failSave) {
         await beforeFailing?.(workspace.path);
@@ -425,49 +422,6 @@ describe("creationSteps", { timeout: 30_000 }, () => {
     ]);
     expect(saved).toEqual([]);
     await leftNothing(root, "broken", path);
-  });
-
-  it.skipIf(!onUnix)(
-    "checks out the worktree with the project's profile, hooks included",
-    async () => {
-      const root = await repository();
-      await commit(root, "a", "first commit\n");
-      await git(root, ["branch", "release"]);
-      const seen = join(base, "hook-saw");
-      await hook(root, "post-checkout", `git config user.email > "${seen}"`);
-      const overlay: Overlay = {
-        set: {},
-        remove: [],
-        gitConfig: [["user.email", "work@example.com"]],
-      };
-      const asked = vi.fn(() => Promise.resolve(overlay));
-      vi.mocked(runGit).mockClear();
-      const start: StartChoice = { kind: "ref", ref: "refs/heads/release" };
-      const signal = new AbortController().signal;
-      const { result } = await create(root, "on-work", start, signal, false, undefined, asked);
-      expect(result).toEqual({ ok: true });
-      const added = vi.mocked(runGit).mock.calls.find(([, args]) => args[1] === "add");
-      expect(added?.[4]).toMatchObject({ lazyFetch: true, overlay });
-      expect(asked).toHaveBeenCalledTimes(1);
-      expect((await readFile(seen, "utf8")).trim()).toBe("work@example.com");
-    },
-  );
-
-  it("refuses the worktree when the project's profile can't be read, and undoes the branch", async () => {
-    const root = await repository();
-    await commit(root, "a", "first commit\n");
-    await git(root, ["branch", "release"]);
-    const sentence =
-      "Satellite can't read your profiles, so it won't start this with a guess. Open Settings, Profiles.";
-    const refused = () => Promise.reject(new BridgeFailure("refused", sentence));
-    vi.mocked(runGit).mockClear();
-    const start: StartChoice = { kind: "ref", ref: "refs/heads/release" };
-    const signal = new AbortController().signal;
-    const { result, path } = await create(root, "unread", start, signal, false, undefined, refused);
-    expect(result).toEqual({ ok: false, step: "worktree", sentence, undone: true, left: null });
-    const ran = vi.mocked(runGit).mock.calls.map(([, args]) => args.slice(0, 2).join(" "));
-    expect(ran).not.toContain("worktree add");
-    await leftNothing(root, "unread", path);
   });
 
   it("undoes a branch git made before its run ran out of time", async () => {

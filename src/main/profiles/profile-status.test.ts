@@ -2,8 +2,8 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { exitOfTool, runTool, type ToolRun } from "../platform/tools.ts";
-import { emptyOverlay, type Overlay } from "./profile-environment.ts";
+import { runTool, type ToolRun } from "../platform/tools.ts";
+import { emptyOverlay } from "./profile-environment.ts";
 import {
   createStatusReader,
   parseClaudeStatus,
@@ -14,7 +14,6 @@ import {
 vi.mock(import("../platform/tools.ts"), async (original) => ({
   ...(await original()),
   runTool: vi.fn(),
-  exitOfTool: vi.fn(() => Promise.resolve(0)),
 }));
 
 const folder = "/home/<name>/.claude";
@@ -22,7 +21,6 @@ const folders = () =>
   Promise.resolve({
     claude: folder,
     codex: "/home/<name>/.codex",
-    gh: "/home/<name>/.config/gh",
     claudeJson: "/home/<name>/.claude.json",
     claudeGiven: folder,
   });
@@ -111,12 +109,11 @@ describe("parseCodexLogin", () => {
 describe("createStatusReader", () => {
   it("two reads of one folder at once run the tool once", async () => {
     const { promise: held, resolve: release } = Promise.withResolvers<undefined>();
-    vi.mocked(runTool).mockImplementation(async (tool, args) => {
+    vi.mocked(runTool).mockImplementation(async (tool) => {
       if (tool === "claude") {
         await held;
         return ran(0, JSON.stringify({ loggedIn: true, authMethod: "api_key" }));
       }
-      if (tool === "gh" && args[0] === "--version") return ran(0, "gh version 2.80.0\n");
       return ran(1, "");
     });
     const reader = createStatusReader({ folders, version: "0" });
@@ -137,7 +134,7 @@ describe("createStatusReader", () => {
     ];
     let running = 0;
     let most = 0;
-    vi.mocked(runTool).mockImplementation(async (tool, args) => {
+    vi.mocked(runTool).mockImplementation(async (tool) => {
       if (tool === "claude") {
         running += 1;
         most = Math.max(most, running);
@@ -146,7 +143,6 @@ describe("createStatusReader", () => {
         running -= 1;
         return ran(answer?.loggedIn === true ? 0 : 1, JSON.stringify(answer));
       }
-      if (tool === "gh" && args[0] === "--version") return ran(0, "gh version 2.80.0\n");
       return ran(1, "");
     });
     const [first, second] = holds;
@@ -175,13 +171,9 @@ describe("createStatusReader", () => {
   });
 
   it("a folder carries its shown form beside the exact one", async () => {
-    vi.mocked(runTool).mockImplementation((tool, args) => {
-      if (tool === "claude") return Promise.resolve(ran(1, JSON.stringify({ loggedIn: false })));
-      if (tool === "gh" && args[0] === "--version") {
-        return Promise.resolve(ran(0, "gh version 2.80.0\n"));
-      }
-      return Promise.resolve(ran(1, ""));
-    });
+    vi.mocked(runTool).mockImplementation((tool) =>
+      Promise.resolve(tool === "claude" ? ran(1, JSON.stringify({ loggedIn: false })) : ran(1, "")),
+    );
     const show = (path: string) => path.replace("/home/<name>", "~");
     const answer = await createStatusReader({ folders, version: "0", show }).read(
       null,
@@ -190,108 +182,11 @@ describe("createStatusReader", () => {
     expect(answer.claude).toEqual({ state: "signed-out", folder, shown: "~/.claude" });
   });
 
-  it("an own GitHub on gh older than 2.75 answers needs-update and never asks who is signed in", async () => {
-    const own = await mkdtemp(join(tmpdir(), "satellite-gh-"));
-    await writeFile(join(own, "hosts.yml"), "github.com:\n    user: octo-work\n");
-    const overlay: Overlay = { set: { GH_CONFIG_DIR: own }, remove: [], gitConfig: [] };
-    const answerWith = async (version: string) => {
-      vi.mocked(runTool).mockReset();
-      vi.mocked(runTool).mockImplementation((tool, args) =>
-        Promise.resolve(
-          tool === "gh" && args[0] === "--version"
-            ? ran(0, `gh version ${version}\n`)
-            : ran(0, "github.com\n  ✓ Logged in to github.com account octo-work (keyring)\n"),
-        ),
-      );
-      const reader = createStatusReader({ folders, version: "0", show: (path) => path });
-      return {
-        work: (
-          await reader.read("6f1c2a7e-3b4d-4c5e-9f60-000000000001", overlay, false, "octo-work")
-        ).gh,
-        yours: (await reader.read(null, emptyOverlay)).gh,
-      };
-    };
-    const old = await answerWith("2.74.2");
-    expect(old.work).toEqual({ state: "needs-update", folder: own, shown: own });
-    const ghAsks = vi.mocked(runTool).mock.calls.filter(([tool]) => tool === "gh");
-    expect(ghAsks.filter(([, args]) => args[0] === "auth")).toHaveLength(1);
-    expect(old.yours).toMatchObject({ state: "signed-in", account: "octo-work" });
-    expect((await answerWith("2.75.0")).work).toMatchObject({
-      state: "signed-in",
-      account: "octo-work",
-      folder: own,
-    });
-  });
-
-  it("an own GitHub its folder or Satellite's proof doesn't vouch for is signed out without asking gh", async () => {
-    const own = await mkdtemp(join(tmpdir(), "satellite-gh-"));
-    const overlay: Overlay = { set: { GH_CONFIG_DIR: own }, remove: [], gitConfig: [] };
-    vi.mocked(runTool).mockImplementation((tool, args) =>
-      Promise.resolve(
-        tool === "gh" && args[0] === "--version"
-          ? ran(0, "gh version 2.75.0\n")
-          : ran(0, "github.com\n  ✓ Logged in to github.com account octo-home (keyring)\n"),
-      ),
-    );
-    const reader = createStatusReader({ folders, version: "0", show: (path) => path });
-    const id = "6f1c2a7e-3b4d-4c5e-9f60-000000000001";
-    expect((await reader.read(id, overlay, true, "octo-work")).gh).toEqual({
-      state: "signed-out",
-      folder: own,
-      shown: own,
-    });
-    await writeFile(join(own, "hosts.yml"), "github.com:\n    user: octo-work\n");
-    expect((await reader.read(id, overlay, true)).gh).toMatchObject({ state: "signed-out" });
-    expect((await reader.read(id, overlay, true, "octo-other")).gh).toMatchObject({
-      state: "signed-out",
-    });
-    vi.mocked(exitOfTool).mockResolvedValueOnce(1);
-    expect((await reader.read(id, overlay, true, "octo-work")).gh).toMatchObject({
-      state: "signed-out",
-    });
-    const asked = vi.mocked(runTool).mock.calls.filter(([, args]) => args[0] === "auth");
-    expect(asked).toHaveLength(0);
-  });
-
-  it("never shares a GitHub read made under another proof, and still runs one at a time", async () => {
-    const own = await mkdtemp(join(tmpdir(), "satellite-gh-"));
-    await writeFile(join(own, "hosts.yml"), "github.com:\n    user: octo-work\n");
-    const overlay: Overlay = { set: { GH_CONFIG_DIR: own }, remove: [], gitConfig: [] };
-    const { promise: held, resolve: release } = Promise.withResolvers<undefined>();
-    let running = 0;
-    let most = 0;
-    vi.mocked(runTool).mockImplementation(async (tool, args) => {
-      if (tool !== "gh") return ran(1, "");
-      if (args[0] === "--version") {
-        running += 1;
-        most = Math.max(most, running);
-        await held;
-        running -= 1;
-        return ran(0, "gh version 2.75.0\n");
-      }
-      return ran(0, "github.com\n  ✓ Logged in to github.com account octo-work (keyring)\n");
-    });
-    const reader = createStatusReader({ folders, version: "0", show: (path) => path });
-    const id = "6f1c2a7e-3b4d-4c5e-9f60-000000000001";
-    const before = reader.read(id, overlay);
-    const after = reader.read(id, overlay, false, "octo-work");
-    release(undefined);
-    expect((await before).gh).toMatchObject({ state: "signed-out" });
-    expect((await after).gh).toMatchObject({ state: "signed-in", account: "octo-work" });
-    expect(most).toBe(1);
-  });
-
   it("a same part answers same without running anything", async () => {
     vi.mocked(runTool).mockResolvedValue(ran(1, ""));
-    const overlay: Overlay = { set: {}, remove: [], gitConfig: [] };
     const reader = createStatusReader({ folders, version: "0" });
-    const answer = await reader.read("6f1c2a7e-3b4d-4c5e-9f60-000000000001", overlay);
-    expect(answer).toEqual({
-      claude: { state: "same" },
-      codex: { state: "same" },
-      gh: { state: "same" },
-      commits: null,
-    });
+    const answer = await reader.read("6f1c2a7e-3b4d-4c5e-9f60-000000000001", emptyOverlay);
+    expect(answer).toEqual({ claude: { state: "same" }, codex: { state: "same" } });
     expect(runTool).not.toHaveBeenCalled();
   });
 });

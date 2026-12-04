@@ -1,9 +1,8 @@
 import type { ProfileView } from "../../shared/bridge-contract.ts";
 import { BridgeFailure, type BridgeHandlers } from "../bridge/registry.ts";
-import { samePath } from "../platform/paths.ts";
-import { shownFolder, type ProjectStore } from "../projects/project-list.ts";
+import { shownFolder } from "../projects/project-list.ts";
 import type { LastSessions } from "../sessions/last-sessions.ts";
-import type { AccountCleanup, ProfileStore, StoredProfile } from "./profile-store.ts";
+import type { ProfileStore, StoredProfile } from "./profile-store.ts";
 
 const unforgotten =
   "Satellite couldn't clear this project's saved conversations, so it didn't finish switching. Try again.";
@@ -13,52 +12,26 @@ export function profileView(
   show: (folder: string) => string = shownFolder,
 ): ProfileView {
   const shown = (folder: string | null) => (folder === null ? null : show(folder));
-  const { claude, codex, gh } = profile.parts;
+  const { claude, codex } = profile.parts;
   return {
     id: profile.id,
     name: profile.name,
     hue: profile.hue,
     parts: profile.parts,
-    commits: profile.commits,
-    shown: { claude: shown(claude), codex: shown(codex), gh: shown(gh) },
+    shown: { claude: shown(claude), codex: shown(codex) },
   };
 }
 
-export function accountCleanup({
-  last,
-  store,
-  stopReads,
-}: {
-  last: Pick<LastSessions, "forgetProject">;
-  store: Pick<ProjectStore, "project">;
-  stopReads: (covers: (folder: string) => boolean) => Promise<unknown>;
-}): AccountCleanup {
-  const covering = async (projectIds: readonly string[]) => {
-    const folders: string[] = [];
-    for (const projectId of projectIds) {
-      const found = await store.project(projectId).catch((error: unknown) => {
-        if (error instanceof BridgeFailure && error.code === "not-found") return undefined;
-        throw error;
-      });
-      if (found !== undefined) {
-        folders.push(found.path, ...found.workspaces.map((workspace) => workspace.path));
-      }
+export function sessionForgetter(
+  last: Pick<LastSessions, "forgetProject">,
+): (projectIds: readonly string[]) => Promise<void> {
+  return async (projectIds) => {
+    try {
+      await Promise.all(projectIds.map((projectId) => last.forgetProject(projectId)));
+    } catch (error) {
+      console.error("Satellite could not forget a project's saved sessions", error);
+      throw new BridgeFailure("failed", unforgotten);
     }
-    return (folder: string) => folders.some((own) => samePath(own, folder));
-  };
-  return {
-    async forget(projectIds) {
-      try {
-        await Promise.all(projectIds.map((projectId) => last.forgetProject(projectId)));
-      } catch (error) {
-        console.error("Satellite could not forget a project's saved sessions", error);
-        throw new BridgeFailure("failed", unforgotten);
-      }
-    },
-    async stopReads(projectIds) {
-      if (projectIds.length === 0) return;
-      await stopReads(await covering(projectIds));
-    },
   };
 }
 

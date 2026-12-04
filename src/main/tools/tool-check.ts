@@ -10,7 +10,6 @@ const versionLimit = 200;
 const firstWithActive = [2, 40, 0];
 const claudeMinimum = [2, 1, 78];
 const codexMinimum = [0, 172, 0];
-const profileGhMinimum = [2, 75, 0];
 export const claudeAnswerMs = 60_000;
 
 let running: Promise<ToolCheck> | undefined;
@@ -92,15 +91,6 @@ function keptAnswer(check: () => Promise<AgentState>) {
 
 export const launchableClaude = keptAnswer(checkClaude);
 export const launchableCodex = keptAnswer(checkCodex);
-const launchableProfileGh = keptAnswer(() => checkAgent("gh", profileGhMinimum));
-
-export async function ghKeepsProfilesApart(command: ResolvedCommand | undefined): Promise<boolean> {
-  return command !== undefined && (await launchableProfileGh(command)).state === "ready";
-}
-
-export function keepsProfilesApart(ghVersion: string): boolean {
-  return ghVersion !== "" && atLeast(ghVersion, profileGhMinimum);
-}
 
 async function readTools(): Promise<ToolCheck> {
   const [git, gh, claude] = await Promise.all([versionOf("git"), checkGh(), checkClaude()]);

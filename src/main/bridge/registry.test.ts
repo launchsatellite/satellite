@@ -22,9 +22,8 @@ const profile = {
   id: terminalId,
   name: "Work",
   hue: "sky",
-  parts: { claude: "/profiles/work/claude", codex: null, gh: null },
-  commits: null,
-  shown: { claude: "/profiles/work/claude", codex: null, gh: null },
+  parts: { claude: "/profiles/work/claude", codex: null },
+  shown: { claude: "/profiles/work/claude", codex: null },
 } as const;
 const codexCheck: AgentState = { state: "too-old", version: "0.171.0", minimum: "0.172.0" };
 
@@ -54,12 +53,7 @@ function spies() {
       Promise.resolve({ outcome: "canceled" }),
     ),
     "profiles.status": vi.fn<BridgeHandler<"profiles.status">>(() =>
-      Promise.resolve({
-        claude: { state: "same" },
-        codex: { state: "missing" },
-        gh: { state: "unknown", folder: null, shown: null },
-        commits: null,
-      }),
+      Promise.resolve({ claude: { state: "same" }, codex: { state: "missing" } }),
     ),
     "profiles.environment": vi.fn<BridgeHandler<"profiles.environment">>(() =>
       Promise.resolve({ set: [], removed: [] }),
@@ -455,8 +449,7 @@ describe("createBridgeRouter", () => {
       id: null,
       name: "Work",
       hue: "sky",
-      parts: { claude: own, codex: own, gh: own },
-      commits: null,
+      parts: { claude: own, codex: own },
     };
     const saves = [
       { name: "x".repeat(41) },
@@ -465,13 +458,9 @@ describe("createBridgeRouter", () => {
       { name: "Wo\u0000rk" },
       { name: "Work\n" },
       { path: "/Users/<name>/profile" },
-      { parts: { claude: own, codex: own, gh: own, git: own } },
-      { parts: { claude: { choice: "own", copy: false, folder: "/" }, codex: own, gh: own } },
-      { commits: { name: "A", email: "nobody" } },
-      { commits: { name: "  ", email: "a@b.c" } },
-      { commits: { name: "A\tB", email: "a@b.c" } },
-      { commits: { name: "A", email: "a @b.c" } },
-      { commits: { name: "A", email: "a@b.c\n" } },
+      { parts: { claude: own, codex: own, gh: own } },
+      { parts: { claude: { choice: "own", copy: false, folder: "/" }, codex: own } },
+      { commits: null },
     ];
     for (const extra of saves) {
       const result = await route("profiles.save", { ...save, ...extra }, owner);
@@ -484,13 +473,13 @@ describe("createBridgeRouter", () => {
       id: terminalId,
       program: "sign-in",
       profile: terminalId,
-      tool: "gh",
+      tool: "codex",
       cols: 80,
       rows: 24,
     };
     for (const extra of [
       { workspace: { projectId: terminalId, workspace: "main" } },
-      { tool: "git" },
+      { tool: "gh" },
     ]) {
       expect(await route("terminal.start", { ...start, ...extra }, owner)).toMatchObject({
         ok: false,

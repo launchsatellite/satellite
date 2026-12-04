@@ -446,23 +446,18 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     [allSessions],
   );
   const refreshProfiles = profileList.refresh;
-  const forgetReads = useRef<(projectId: string) => void>(() => undefined);
   const switchProfile = useCallback(
     async (projectId: string, profileId: string | null) => {
       const result = await invoke("profiles.use", { projectId, profileId });
-      if (result.ok) forgetReads.current(projectId);
       if (result.ok) restartProject(projectId);
       await refreshProfiles();
       return result.ok ? null : result.error.message;
     },
     [restartProject, refreshProfiles],
   );
-  const profileMoved = useCallback(
-    (projectIds: readonly string[], restart: boolean) => {
-      for (const projectId of projectIds) {
-        forgetReads.current(projectId);
-        if (restart) restartProject(projectId);
-      }
+  const restartProjects = useCallback(
+    (projectIds: readonly string[]) => {
+      for (const projectId of projectIds) restartProject(projectId);
     },
     [restartProject],
   );
@@ -799,9 +794,6 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     finished: finishedHere,
     finishedElsewhere,
   });
-  useEffect(() => {
-    forgetReads.current = pullRequests.forget;
-  }, [pullRequests.forget]);
   const shownEntry = changesHere === null ? undefined : pullRequests.of(changesHere);
   const shownPullRequest = foundOf(shownEntry);
   const pullRequestFor = useCallback(
@@ -2410,7 +2402,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                   id={page.id}
                   projects={projects ?? []}
                   runningIn={runningIn}
-                  onMoved={profileMoved}
+                  onRestart={restartProjects}
                   onBack={showProfiles}
                   onAskLink={askTerminalLink}
                   notify={notify}

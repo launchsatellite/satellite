@@ -11,12 +11,7 @@ import {
 } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { isInsidePath } from "../platform/paths.ts";
-import {
-  commitVariables,
-  profileTools,
-  signInVariables,
-  type ProfileTool,
-} from "../../shared/profiles.ts";
+import { profileTools, signInVariables, type ProfileTool } from "../../shared/profiles.ts";
 
 export interface YourSources {
   folder: string;
@@ -36,7 +31,6 @@ const listed: Record<ProfileTool, readonly string[]> = {
     "keybindings.json",
   ],
   codex: ["AGENTS.md", "prompts", "skills"],
-  gh: ["config.yml"],
 };
 const droppedSettings = [
   "apiKeyHelper",
@@ -46,12 +40,9 @@ const droppedSettings = [
   "awsCredentialExport",
   "gcpAuthRefresh",
 ];
-const droppedEnv = new Set([
-  ...profileTools.flatMap((tool) => signInVariables[tool]),
-  ...commitVariables,
-]);
+const droppedEnv = new Set(profileTools.flatMap((tool) => signInVariables[tool]));
 const pluginRecords = ["installed_plugins.json", "known_marketplaces.json"];
-const loginFiles = new Set([".credentials.json", "auth.json", "hosts.yml"]);
+const loginFiles = new Set([".credentials.json", "auth.json"]);
 const forcedLogin = /^\s*(forced_login_method|forced_chatgpt_workspace_id)\s*=/;
 const tableHeader = /^\s*\[/;
 

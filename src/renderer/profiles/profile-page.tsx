@@ -41,13 +41,12 @@ interface Draft {
   name: string;
   hue: ProjectHue;
   parts: Record<ProfileTool, { choice: Choice; copy: boolean }>;
-  commits: { choice: Choice; name: string; email: string };
 }
 interface ProfilePageProps {
   id: string | null;
   projects: readonly ProjectView[];
   runningIn: (projectId: string) => number;
-  onMoved: (projectIds: readonly string[], restart: boolean) => void;
+  onRestart: (projectIds: readonly string[]) => void;
   onBack: () => void;
   onAskLink: (address: string) => void;
   notify: Notify;
@@ -65,20 +64,12 @@ const copyLines: Readonly<Record<ProfileTool, readonly [string, string]>> = {
     "Copies config.toml, AGENTS.md, prompts and skills from your setup, once.",
     "Never your login, history or sessions, and no API key.",
   ],
-  gh: ["Copies config.yml from your setup, once.", "Never your login or a token."],
 };
-const ownLabels: Readonly<Record<ProfileTool | "commits", string>> = {
-  claude: "Own account",
-  codex: "Own account",
-  gh: "Own account",
-  commits: "Own name and email",
-};
-const badEmail = "That email doesn't look right. Use one like you@example.com.";
 
-function choices(part: ProfileTool | "commits") {
+function choices(tool: ProfileTool) {
   return [
-    { value: "same", label: sameAsYours, testId: `profile-${part}-same` },
-    { value: "own", label: ownLabels[part], testId: `profile-${part}-own` },
+    { value: "same", label: sameAsYours, testId: `profile-${tool}-same` },
+    { value: "own", label: "Own account", testId: `profile-${tool}-own` },
   ] as const;
 }
 
@@ -90,43 +81,23 @@ function draftOf(stored: ProfileView | undefined, taken: readonly ProjectHue[]):
   return {
     name: stored?.name ?? "",
     hue: stored?.hue ?? projectHues.find((hue) => !taken.includes(hue)) ?? "sky",
-    parts: { claude: part("claude"), codex: part("codex"), gh: part("gh") },
-    commits: {
-      choice: (stored?.commits ?? null) === null ? "same" : "own",
-      name: stored?.commits?.name ?? "",
-      email: stored?.commits?.email ?? "",
-    },
+    parts: { claude: part("claude"), codex: part("codex") },
   };
 }
 
 function requestOf(id: string | null, draft: Draft): BridgeRequest<"profiles.save"> {
-  const { commits } = draft;
-  return {
-    id,
-    name: draft.name.trim(),
-    hue: draft.hue,
-    parts: draft.parts,
-    commits:
-      commits.choice === "own" ? { name: commits.name.trim(), email: commits.email.trim() } : null,
-  };
+  return { id, name: draft.name.trim(), hue: draft.hue, parts: draft.parts };
 }
 
 function changesAccounts(stored: ProfileView, request: BridgeRequest<"profiles.save">): boolean {
-  return (
-    profileTools.some(
-      (tool) => (stored.parts[tool] === null) !== (request.parts[tool].choice === "same"),
-    ) || JSON.stringify(stored.commits) !== JSON.stringify(request.commits)
+  return profileTools.some(
+    (tool) => (stored.parts[tool] === null) !== (request.parts[tool].choice === "same"),
   );
 }
 
 function listed(names: readonly string[]): string {
   if (names.length <= 1) return names.join("");
   return `${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""}`;
-}
-
-function shownValue(name: string, value: string): string {
-  if (!name.startsWith("git config ")) return `${name}=${value}`;
-  return `${name} ${value === "" ? '""' : value}`;
 }
 
 function EnvironmentBox({ environment }: { environment: Environment | "failed" | null }) {
@@ -150,10 +121,10 @@ function EnvironmentBox({ environment }: { environment: Environment | "failed" |
           {environment.set.map(([name, value, shown]) => (
             <Tooltip
               key={`${name} ${value}`}
-              text={shown === value ? undefined : visibleText(shownValue(name, value))}
+              text={shown === value ? undefined : visibleText(`${name}=${value}`)}
             >
               <div>
-                <VisibleName text={shownValue(name, shown)} />
+                <VisibleName text={`${name}=${shown}`} />
               </div>
             </Tooltip>
           ))}
@@ -340,7 +311,7 @@ export function ProfilePage({
   id,
   projects,
   runningIn,
-  onMoved,
+  onRestart,
   onBack,
   onAskLink,
   notify,
@@ -369,22 +340,8 @@ export function ProfilePage({
   const [signing, setSigning] = useState<ProfileTool | null>(null);
   const [removing, setRemoving] = useState(false);
   const savedId = stored?.id ?? null;
-  const statuses = useStatuses(savedId === null ? [null] : [null, savedId]);
+  const statuses = useStatuses(savedId === null ? [] : [savedId]);
   const answer = savedId === null ? undefined : statuses.of(savedId);
-  const setupGithub = partOf(statuses.of(null), "gh");
-  const setupFirst =
-    setupGithub !== undefined && (setupGithub === "failed" || setupGithub.state !== "signed-in");
-  const { ask } = statuses;
-  useEffect(() => {
-    const again = () => {
-      ask(null, true);
-    };
-    again();
-    window.addEventListener("focus", again);
-    return () => {
-      window.removeEventListener("focus", again);
-    };
-  }, [ask]);
   const gone = id !== null && stored === undefined;
 
   useEffect(() => {
@@ -403,14 +360,7 @@ export function ProfilePage({
   }, [stored]);
   const environment = read !== null && read.of === stored ? read.environment : null;
 
-  const commitsReady =
-    draft.commits.choice === "same" ||
-    (draft.commits.name.trim() !== "" && draft.commits.email.trim() !== "");
-  const ready = draft.name.trim() !== "" && commitsReady;
-  const email = draft.commits.email.trim();
-  const emailFits =
-    draft.commits.choice === "same" ||
-    (/^[^\s@]+@[^\s@]+$/u.test(email) && email.length <= profileLimits.emailChars);
+  const ready = draft.name.trim() !== "";
 
   const change = (next: Draft) => {
     setDraft(next);
@@ -426,10 +376,6 @@ export function ProfilePage({
 
   const save = async (confirmed = false) => {
     if (busy || !ready) return;
-    if (!emailFits) {
-      setSaid(badEmail);
-      return;
-    }
     const request = requestOf(savedId, draft);
     const using = stored !== undefined && changesAccounts(stored, request) ? usingThis() : [];
     const running = using.filter(({ id: projectId }) => runningIn(projectId) > 0);
@@ -446,7 +392,7 @@ export function ProfilePage({
       return;
     }
     const saved = result.value;
-    onMoved(saved.projects, true);
+    onRestart(saved.projects);
     await refresh();
     setBusy(false);
     if (savedId !== null) {
@@ -474,7 +420,6 @@ export function ProfilePage({
     }
     if (result.value.outcome === "canceled") return;
     const { profile: chosen, projects: movedIds } = result.value;
-    onMoved(movedIds, false);
     setStored(chosen);
     setDraft((current) => ({
       ...current,
@@ -497,7 +442,7 @@ export function ProfilePage({
       setSaid(result.error.message);
       return;
     }
-    onMoved(result.value.projects, true);
+    onRestart(result.value.projects);
     onBack();
   };
 
@@ -585,7 +530,6 @@ export function ProfilePage({
                       <AccountState status={status} testId={`profile-${tool}-state`} />
                       <SignInButton
                         tool={tool}
-                        disabled={tool === "gh" && setupFirst}
                         onSignIn={() => {
                           setSigning(tool);
                         }}
@@ -637,11 +581,6 @@ export function ProfilePage({
                     />
                   </div>
                 )}
-                {own && folder !== null && tool === "gh" && setupFirst && (
-                  <p data-testid="profile-gh-setup-first" className="mt-2 text-[12px] text-dim">
-                    Sign in to GitHub in your setup first. Run gh auth login in a terminal.
-                  </p>
-                )}
                 {!own && folder !== null && (
                   <p className="mt-2 text-[12px] text-dim">Its own folder stays on disk, unused.</p>
                 )}
@@ -684,48 +623,6 @@ export function ProfilePage({
             </div>
           );
         })}
-        <Line name="Commits" testId="profile-commits" top>
-          <Segmented
-            label="Commits"
-            value={draft.commits.choice}
-            options={choices("commits")}
-            onChange={(choice) => {
-              change({ ...draft, commits: { ...draft.commits, choice } });
-            }}
-          />
-          {draft.commits.choice === "own" && (
-            <div className="mt-[10px] flex flex-wrap gap-2">
-              <Input
-                testId="profile-commits-name"
-                aria-label="Name for commits"
-                className="w-[200px] max-w-full"
-                value={draft.commits.name}
-                placeholder="Your name"
-                maxLength={profileLimits.commitNameChars}
-                autoComplete="off"
-                readOnly={busy}
-                onChange={(event) => {
-                  change({ ...draft, commits: { ...draft.commits, name: event.target.value } });
-                }}
-              />
-              <Input
-                testId="profile-commits-email"
-                aria-label="Email for commits"
-                type="email"
-                className="w-[240px] max-w-full"
-                value={draft.commits.email}
-                placeholder="you@example.com"
-                maxLength={profileLimits.emailChars}
-                spellCheck={false}
-                autoComplete="off"
-                readOnly={busy}
-                onChange={(event) => {
-                  change({ ...draft, commits: { ...draft.commits, email: event.target.value } });
-                }}
-              />
-            </div>
-          )}
-        </Line>
       </div>
       {skipped.length > 0 && (
         <p data-testid="profile-skipped" role="status" className="text-[12px] text-fg2">
@@ -812,10 +709,7 @@ export function ProfilePage({
           }}
           onRestart={() => {
             setMoved(null);
-            onMoved(
-              moved.map(({ id: projectId }) => projectId),
-              true,
-            );
+            onRestart(moved.map(({ id: projectId }) => projectId));
           }}
         />
       )}

@@ -28,8 +28,8 @@ import {
 import type { Terminal, Terminals } from "../platform/terminal-client.ts";
 import { findProgram, wordThatRunsRequest } from "../platform/saved-program.ts";
 import { windowsPty } from "../platform/windows-pty.ts";
-import { applyOverlay, folderVariables, type Overlay } from "../profiles/profile-environment.ts";
-import type { StoredProfile } from "../profiles/profile-store.ts";
+import { applyOverlay, profileOverlay } from "../profiles/profile-environment.ts";
+import type { ProfileStore } from "../profiles/profile-store.ts";
 import type { ProfileTool } from "../../shared/profiles.ts";
 import {
   childEnvironment,
@@ -94,13 +94,7 @@ interface TerminalOptions {
   agents: Pick<SavedAgents, "get">;
   terminals: Terminals;
   onNeeding: (needing: readonly Needing[]) => void;
-  overlayOf: (projectId: string) => Promise<Overlay>;
-  claudeFolderOf: (projectId: string) => Promise<string | null>;
-  signInProfile: (
-    profileId: string,
-    tool: ProfileTool,
-  ) => Promise<{ profile: StoredProfile; overlay: Overlay }>;
-  signedIn: (profileId: string, tool: ProfileTool, folder: string) => Promise<void>;
+  profiles: Pick<ProfileStore, "profile" | "profileOf">;
 }
 interface Launch {
   readonly command: ResolvedCommand;
@@ -178,9 +172,7 @@ const startFailures = {
 const logins: Readonly<Record<ProfileTool, readonly string[]>> = {
   claude: ["auth", "login"],
   codex: ["login"],
-  gh: ["auth", "login", "--hostname", "github.com", "--web", "--git-protocol", "https"],
 };
-const toolNames: Readonly<Record<ProfileTool, string>> = { ...agentNames, gh: "GitHub CLI" };
 const statusGapMs = 100;
 const pasteStart = "\u001b[200~";
 export const interruptQuietMs = 3000;
@@ -258,10 +250,7 @@ export function createTerminalSessions({
   agents,
   terminals,
   onNeeding,
-  overlayOf,
-  claudeFolderOf,
-  signInProfile,
-  signedIn,
+  profiles,
 }: TerminalOptions): TerminalSessions {
   const sessions = new Map<string, Session>();
   const unsettled = new Set<Session>();
@@ -618,11 +607,6 @@ export function createTerminalSessions({
       await last.forget(session.workspace, session.sessionId);
     }
     clearTimeout(session.statusTimer);
-    if (session.program === "sign-in" && session.cwd !== undefined) {
-      await signedIn(session.profile, session.tool, session.cwd).catch((error: unknown) => {
-        console.error("Satellite could not check a sign-in", error);
-      });
-    }
     tellExit(session, exitCode, ending);
     settle(session);
     await stopListenerOnceIdle();
@@ -752,10 +736,11 @@ export function createTerminalSessions({
 
   const workspaceLaunch = async (session: WorkspaceSession) => {
     const cwd = await folder(session.workspace);
-    const overlay = await overlayOf(session.workspace.projectId);
+    const profile = await profiles.profileOf(session.workspace.projectId);
     if (isEnded(session)) return undefined;
     session.cwd = cwd;
-    session.claudeFolder = overlay.set[folderVariables.claude] ?? null;
+    session.claudeFolder = profile?.parts.claude ?? null;
+    const overlay = profileOverlay(profile);
     const plans = {
       claude: claudeLaunch,
       codex: codexLaunch,
@@ -767,7 +752,7 @@ export function createTerminalSessions({
   };
 
   const signInLaunch = async (session: SignInSession) => {
-    const { profile, overlay } = await signInProfile(session.profile, session.tool);
+    const profile = await profiles.profile(session.profile);
     const cwd = profile.parts[session.tool];
     if (cwd === null) {
       throw new BridgeFailure(
@@ -779,12 +764,18 @@ export function createTerminalSessions({
     if (command === undefined) {
       throw new BridgeFailure(
         "tool-missing",
-        `Satellite can't find ${toolNames[session.tool]}. Install it, then start it again.`,
+        `Satellite can't find ${agentNames[session.tool]}. Install it, then start it again.`,
       );
     }
     if (isEnded(session)) return undefined;
     session.cwd = cwd;
-    return { command, args: [...logins[session.tool]], prompted: false, cwd, overlay };
+    return {
+      command,
+      args: [...logins[session.tool]],
+      prompted: false,
+      cwd,
+      overlay: profileOverlay(profile),
+    };
   };
 
   const launch = async (session: Session, size: { cols: number; rows: number }) => {
@@ -1033,8 +1024,10 @@ export function createTerminalSessions({
         const place = `${workspace.projectId}/${workspace.workspace}`;
         const prompt = (prompts.get(place) ?? 0) + 1;
         prompts.set(place, prompt);
-        void claudeFolderOf(workspace.projectId)
-          .then((now) => {
+        void profiles
+          .profileOf(workspace.projectId)
+          .then((profile) => {
+            const now = profile?.parts.claude ?? null;
             if (now !== claudeFolder || prompt <= (recordedPrompt.get(place) ?? 0)) return;
             recordedPrompt.set(place, prompt);
             return last.set(workspace, submitted);

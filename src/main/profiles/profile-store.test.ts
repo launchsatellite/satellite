@@ -69,8 +69,7 @@ function draft(name: string, overrides: Partial<ProfileDraft> = {}): ProfileDraf
     id: null,
     name,
     hue: "sky",
-    parts: { claude: own, codex: same, gh: same },
-    commits: null,
+    parts: { claude: own, codex: same },
     ...overrides,
   };
 }
@@ -78,23 +77,14 @@ function draft(name: string, overrides: Partial<ProfileDraft> = {}): ProfileDraf
 async function setUp() {
   const home = await realpath(await mkdtemp(join(tmpdir(), "satellite profiles ")));
   const setup = join(home, "setup");
-  for (const tool of ["claude", "codex", "gh"]) await mkdir(join(setup, tool), { recursive: true });
+  for (const tool of ["claude", "codex"]) await mkdir(join(setup, tool), { recursive: true });
   const projects: StoredProject[] = [
     { id: alphaId, path: join(home, "code", "alpha"), workspaces: [] },
     { id: betaId, path: join(home, "code", "beta"), workspaces: [] },
   ];
   const picked: { path: string | undefined } = { path: undefined };
   const listing = { failures: 0 };
-  const cleaned: {
-    forgot: string[][];
-    stopped: string[][];
-    fail: boolean;
-    reading?: () => Promise<unknown>;
-  } = {
-    forgot: [],
-    stopped: [],
-    fail: false,
-  };
+  const cleaned: { forgot: string[][]; fail: boolean } = { forgot: [], fail: false };
   const create = () =>
     createProfileStore({
       home,
@@ -118,20 +108,13 @@ async function setUp() {
         Promise.resolve({
           claude: join(setup, "claude"),
           codex: join(setup, "codex"),
-          gh: join(setup, "gh"),
           claudeJson: join(setup, ".claude.json"),
           claudeGiven: join(setup, "claude"),
         }),
-      accounts: {
-        forget: (ids) => {
-          if (cleaned.fail) return Promise.reject(new BridgeFailure("failed", "Not forgotten."));
-          cleaned.forgot.push([...ids]);
-          return Promise.resolve();
-        },
-        stopReads: async (ids) => {
-          cleaned.stopped.push([...ids]);
-          await cleaned.reading?.();
-        },
+      forgetSessions: (ids) => {
+        if (cleaned.fail) return Promise.reject(new BridgeFailure("failed", "Not forgotten."));
+        cleaned.forgot.push([...ids]);
+        return Promise.resolve();
       },
     });
   return { home, setup, picked, create, projects, listing, cleaned };
@@ -163,27 +146,23 @@ describe("profile store", () => {
   it("saves a profile and reads it back after a restart", async () => {
     const { create } = await setUp();
     const first = create();
-    const { profile } = await first.save(
-      draft("Work", { commits: { name: "Ada", email: "ada@example.com" } }),
-    );
+    const { profile } = await first.save(draft("Work"));
     await first.flush();
     const { profiles, notice } = await create().list();
     expect(notice).toBeNull();
     expect(profiles).toEqual([profile]);
-    expect(profile.commits).toEqual({ name: "Ada", email: "ada@example.com" });
   });
 
   it("makes each own folder in profiles/<id>/<tool> with mode 0700 and stores its real path", async () => {
     const { home, create } = await setUp();
     const store = create();
     const { profile, made } = await store.save(
-      draft("Work", { parts: { claude: own, codex: own, gh: same } }),
+      draft("Work", { parts: { claude: own, codex: own } }),
     );
     expect(made).toEqual(["claude", "codex"]);
     expect(profile.parts).toEqual({
       claude: join(home, "profiles", profile.id, "claude"),
       codex: join(home, "profiles", profile.id, "codex"),
-      gh: null,
     });
     for (const folder of [profile.parts.claude, profile.parts.codex]) {
       const info = await stat(folder ?? "");
@@ -207,7 +186,7 @@ describe("profile store", () => {
     const store = create();
     const { profile } = await store.save(draft("Work"));
     const back = await store.save(
-      draft("Work", { id: profile.id, parts: { claude: same, codex: same, gh: same } }),
+      draft("Work", { id: profile.id, parts: { claude: same, codex: same } }),
     );
     expect(back.profile.parts.claude).toBeNull();
     expect(await readdir(join(home, "profiles", profile.id))).toEqual(["claude"]);
@@ -218,9 +197,7 @@ describe("profile store", () => {
     const store = create();
     const { profile } = await store.save(draft("Work"));
     await writeFile(join(profile.parts.claude ?? "", "old-login"), "x");
-    await store.save(
-      draft("Work", { id: profile.id, parts: { claude: same, codex: same, gh: same } }),
-    );
+    await store.save(draft("Work", { id: profile.id, parts: { claude: same, codex: same } }));
     const again = await store.save(draft("Work", { id: profile.id }));
     expect(again.profile.parts.claude).toBe(
       await realpath(join(home, "profiles", profile.id, "claude-2")),
@@ -266,9 +243,9 @@ describe("profile store", () => {
     const sentence = "That folder holds your setup's own sign-in. Choose an empty folder instead.";
     await mkdir(join(setup, "claude", "inner"));
     picked.path = join(setup, "claude", "inner");
-    expect(await refusal(store.chooseFolder(profile.id, "gh"))).toBe(sentence);
+    expect(await refusal(store.chooseFolder(profile.id, "codex"))).toBe(sentence);
     picked.path = home;
-    expect(await refusal(store.chooseFolder(profile.id, "gh"))).toBe(sentence);
+    expect(await refusal(store.chooseFolder(profile.id, "codex"))).toBe(sentence);
   });
 
   it("refuses a chosen folder another profile already uses", async () => {
@@ -277,12 +254,12 @@ describe("profile store", () => {
     const first = await store.save(draft("Work"));
     const second = await store.save(draft("Home"));
     picked.path = first.profile.parts.claude ?? "";
-    expect(await refusal(store.chooseFolder(second.profile.id, "gh"))).toBe(
+    expect(await refusal(store.chooseFolder(second.profile.id, "codex"))).toBe(
       "Another profile already uses that folder. Choose another one.",
     );
     await mkdir(join(home, "fresh"));
     picked.path = join(home, "fresh");
-    expect((await store.chooseFolder(second.profile.id, "gh"))?.profile.parts.gh).toBe(
+    expect((await store.chooseFolder(second.profile.id, "codex"))?.profile.parts.codex).toBe(
       join(home, "fresh"),
     );
   });
@@ -292,15 +269,11 @@ describe("profile store", () => {
     await writeFile(join(setup, "claude", "CLAUDE.md"), "mine");
     const store = create();
     const copy = { choice: "own", copy: true } as const;
-    const { profile } = await store.save(
-      draft("Work", { parts: { claude: copy, codex: same, gh: same } }),
-    );
+    const { profile } = await store.save(draft("Work", { parts: { claude: copy, codex: same } }));
     const target = join(profile.parts.claude ?? "", "CLAUDE.md");
     expect(await readFile(target, "utf8")).toBe("mine");
     await writeFile(target, "changed");
-    await store.save(
-      draft("Work", { id: profile.id, parts: { claude: copy, codex: same, gh: same } }),
-    );
+    await store.save(draft("Work", { id: profile.id, parts: { claude: copy, codex: same } }));
     expect(await readFile(target, "utf8")).toBe("changed");
   });
 
@@ -311,7 +284,7 @@ describe("profile store", () => {
     await writeFile(join(deep, "auth.json"), "secret");
     const copy = { choice: "own", copy: true } as const;
     const { skipped } = await create().save(
-      draft("Work", { parts: { claude: copy, codex: same, gh: same } }),
+      draft("Work", { parts: { claude: copy, codex: same } }),
     );
     expect(skipped).toHaveLength(1);
     expect(skipped[0]).toHaveLength(100);
@@ -323,13 +296,13 @@ describe("profile store", () => {
     const { home, picked, create } = await setUp();
     const store = create();
     const { profile } = await store.save(draft("Work"));
-    expect(await store.chooseFolder(profile.id, "gh")).toBeUndefined();
+    expect(await store.chooseFolder(profile.id, "codex")).toBeUndefined();
     await mkdir(join(home, "mine"));
     picked.path = join(home, "mine");
-    const chosen = await store.chooseFolder(profile.id, "gh");
-    expect(chosen?.profile.parts.gh).toBe(join(home, "mine"));
+    const chosen = await store.chooseFolder(profile.id, "codex");
+    expect(chosen?.profile.parts.codex).toBe(join(home, "mine"));
     await store.flush();
-    expect((await create().profile(profile.id)).parts.gh).toBe(join(home, "mine"));
+    expect((await create().profile(profile.id)).parts.codex).toBe(join(home, "mine"));
   });
 
   it("use and profileOf round trip, and use(null) removes the entry", async () => {
@@ -379,18 +352,18 @@ describe("profile store", () => {
     await store.use(alphaId, client.id);
     const edit = { ...draft("Work"), id: work.id };
     expect((await store.save({ ...edit, hue: "teal" })).projects).toEqual([]);
-    const commits = { name: "Ada", email: "ada@example.com" };
     cleaned.forgot.length = 0;
-    expect((await store.save({ ...edit, commits })).projects).toEqual([betaId]);
+    const codexToo = { ...edit, parts: { claude: own, codex: own } };
+    expect((await store.save(codexToo)).projects).toEqual([betaId]);
     expect(cleaned.forgot).toEqual([[betaId]]);
     await mkdir(join(home, "mine"));
     picked.path = join(home, "mine");
     cleaned.fail = true;
-    expect(await refusal(store.chooseFolder(work.id, "gh"))).toBe("Not forgotten.");
-    expect((await store.profile(work.id)).parts.gh).toBeNull();
+    expect(await refusal(store.chooseFolder(work.id, "codex"))).toBe("Not forgotten.");
+    expect((await store.profile(work.id)).parts.codex).not.toBe(join(home, "mine"));
     cleaned.fail = false;
-    expect((await store.chooseFolder(work.id, "gh"))?.projects).toEqual([betaId]);
-    expect((await store.chooseFolder(work.id, "gh"))?.projects).toEqual([]);
+    expect((await store.chooseFolder(work.id, "codex"))?.projects).toEqual([betaId]);
+    expect((await store.chooseFolder(work.id, "codex"))?.projects).toEqual([]);
     expect(await store.profileOf(alphaId)).toEqual(client);
   });
 
@@ -425,22 +398,11 @@ describe("profile store", () => {
 
   it("sets aside a hand-edited profiles.json the page couldn't show", async () => {
     const { home, create } = await setUp();
-    const stored = (name: string, commits: unknown) =>
-      JSON.stringify({
-        version: 1,
-        profiles: [
-          {
-            id: alphaId,
-            name,
-            hue: "sky",
-            parts: { claude: null, codex: null, gh: null },
-            commits,
-          },
-        ],
-      });
+    const stored = (name: string, parts: unknown) =>
+      JSON.stringify({ version: 1, profiles: [{ id: alphaId, name, hue: "sky", parts }] });
     for (const text of [
-      stored("Work\u0007", null),
-      stored("Work", { name: "Ada", email: "no at sign" }),
+      stored("Work\u0007", { claude: null, codex: null }),
+      stored("Work", { claude: null, codex: null, gh: null }),
     ]) {
       await writeFile(join(home, "profiles.json"), text);
       expect((await create().list()).notice).toMatch(/set it aside/);
@@ -707,53 +669,6 @@ describe("profile store", () => {
     expect(await store.profileOf(alphaId)).toBeUndefined();
   });
 
-  it("keeps a proved GitHub account only for the folder it was proved in", async () => {
-    const { home, picked, create } = await setUp();
-    const store = create();
-    const work = { claude: same, codex: same, gh: own };
-    const { profile } = await store.save(draft("Work", { parts: work }));
-    const folder = profile.parts.gh ?? "";
-    await store.recordGithub(
-      profile.id,
-      join(home, "elsewhere"),
-      "octo-work",
-      store.githubTicket(profile.id, join(home, "elsewhere")),
-    );
-    expect((await store.profile(profile.id)).ghAccount).toBeUndefined();
-    await store.recordGithub(
-      profile.id,
-      folder,
-      "octo-work",
-      store.githubTicket(profile.id, folder),
-    );
-    await store.save(draft("Work 2", { id: profile.id, parts: work }));
-    await store.flush();
-    expect((await create().profile(profile.id)).ghAccount).toBe("octo-work");
-    await store.recordGithub(profile.id, folder, undefined, store.githubTicket(profile.id, folder));
-    expect((await store.profile(profile.id)).ghAccount).toBeUndefined();
-    await store.recordGithub(
-      profile.id,
-      folder,
-      "octo-work",
-      store.githubTicket(profile.id, folder),
-    );
-    picked.path = folder;
-    await store.chooseFolder(profile.id, "gh");
-    expect((await store.profile(profile.id)).ghAccount).toBe("octo-work");
-    await mkdir(join(home, "mine"));
-    picked.path = join(home, "mine");
-    await store.chooseFolder(profile.id, "gh");
-    expect((await store.profile(profile.id)).ghAccount).toBeUndefined();
-    await store.recordGithub(
-      profile.id,
-      join(home, "mine"),
-      "octo-work",
-      store.githubTicket(profile.id, join(home, "mine")),
-    );
-    await store.save(draft("Work", { id: profile.id, parts: { ...work, gh: same } }));
-    expect((await store.profile(profile.id)).ghAccount).toBeUndefined();
-  });
-
   it("keeps a doubted project refused until its pick is saved", async () => {
     const { home, create } = await setUp();
     const first = create();
@@ -779,19 +694,6 @@ describe("profile store", () => {
       held.entered = undefined;
     }
     expect(await store.profileOf(alphaId)).toBeUndefined();
-  });
-
-  it("a sign-in check that a later one overtook records nothing", async () => {
-    const { create } = await setUp();
-    const store = create();
-    const work = { claude: same, codex: same, gh: own };
-    const { profile } = await store.save(draft("Work", { parts: work }));
-    const folder = profile.parts.gh ?? "";
-    const earlier = store.githubTicket(profile.id, folder);
-    const later = store.githubTicket(profile.id, folder);
-    await store.recordGithub(profile.id, folder, "octo-work", later);
-    await store.recordGithub(profile.id, folder, undefined, earlier);
-    expect((await store.profile(profile.id)).ghAccount).toBe("octo-work");
   });
 
   it("a removal whose last write fails says so, and a retry or a restart finishes it", async () => {
@@ -924,29 +826,6 @@ describe("profile store", () => {
     } finally {
       logged.mockRestore();
     }
-  });
-
-  it("a read that starts the recovery of a removal never waits on itself", async () => {
-    const { home, create, cleaned } = await setUp();
-    const store = create();
-    const { profile } = await store.save(draft("Work"));
-    await store.use(alphaId, profile.id);
-    await store.flush();
-    await writeFile(
-      join(home, "project-profiles.json"),
-      JSON.stringify({
-        version: 1,
-        used: [],
-        removing: [{ profileId: profile.id, projects: [alphaId] }],
-      }),
-    );
-    await writeFile(join(home, "profiles.json"), JSON.stringify({ version: 1, profiles: [] }));
-    const later = create();
-    cleaned.reading = () => later.profileOf(alphaId);
-    cleaned.forgot.length = 0;
-    const stuck = new Promise((settled) => setTimeout(settled, 1000, "stuck"));
-    expect(await Promise.race([later.profileOf(alphaId), stuck])).toBeUndefined();
-    expect(cleaned.forgot).toEqual([[alphaId]]);
   });
 
   it("a pick during an unfinished removal keeps the project out of what the removal moves", async () => {

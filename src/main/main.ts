@@ -1,15 +1,8 @@
 import { join } from "node:path";
 import { app, dialog, session } from "electron";
 import type { InterfaceState } from "../shared/bridge-contract.ts";
-import {
-  ghMissingToStart,
-  ghSignedOutToStart,
-  ghTooOldToSignIn,
-  ghTooOldToStart,
-} from "../shared/profiles.ts";
 import { createSavedAgents, type SavedAgents } from "./agents/saved-agents.ts";
 import { registerBridge } from "./bridge/bridge-ipc.ts";
-import { BridgeFailure } from "./bridge/registry.ts";
 import { createChanges, type Changes } from "./changes/changes-handlers.ts";
 import { protectHome } from "./changes/file-sides.ts";
 import { createFiles, type Files } from "./files/files-handlers.ts";
@@ -18,11 +11,9 @@ import { createNotices, type Needing, type Notices } from "./inbox/notices.ts";
 import { cutWithElectron } from "./looks/icon-image.ts";
 import { createLooks, type Looks } from "./looks/project-looks.ts";
 import { chooseFolder, chooseImage, chooseProfileFolder } from "./platform/folder-dialog.ts";
-import { emptyOverlay, overlayLines, type Overlay } from "./profiles/profile-environment.ts";
-import { overlayFor } from "./profiles/profile-overlay.ts";
-import { accountCleanup, createProfileHandlers } from "./profiles/profile-handlers.ts";
+import { emptyOverlay, overlayLines, profileOverlay } from "./profiles/profile-environment.ts";
+import { createProfileHandlers, sessionForgetter } from "./profiles/profile-handlers.ts";
 import { createStatusReader } from "./profiles/profile-status.ts";
-import { proveGithub, yourGithubRefusal } from "./profiles/gh-hosts.ts";
 import { createProfileStore, type ProfileStore } from "./profiles/profile-store.ts";
 import { yourFolders } from "./profiles/your-folders.ts";
 import { isInsidePath, samePath } from "./platform/paths.ts";
@@ -165,12 +156,11 @@ async function start({
       ...agents.handlers,
       ...profileHandlers,
       "profiles.status": async ({ id, fresh }) => {
-        if (id === null) return statusReader.read(null, emptyOverlay, fresh);
-        const profile = await profiles.profile(id);
-        return statusReader.read(id, await overlayFor(profile), fresh, profile.ghAccount);
+        const overlay = id === null ? emptyOverlay : profileOverlay(await profiles.profile(id));
+        return statusReader.read(id, overlay, fresh);
       },
       "profiles.environment": async ({ id }) =>
-        overlayLines(await overlayFor(await profiles.profile(id)), shownFolder),
+        overlayLines(profileOverlay(await profiles.profile(id)), shownFolder),
       ...projects.handlers,
       ...looks.handlers,
       ...workspaces.handlers,
@@ -272,18 +262,8 @@ function assemble(home: string): Parts {
     chooseFolder: chooseProfileFolder,
     window: mainWindow,
     yourFolders,
-    accounts: accountCleanup({
-      last,
-      store: projects.store,
-      stopReads: (covers) => pullRequests.stopReads(covers),
-    }),
+    forgetSessions: sessionForgetter(last),
   });
-  const overlayOf = async (projectId: string): Promise<Overlay> =>
-    overlayFor(await profiles.profileOf(projectId), {
-      tooOld: ghTooOldToStart,
-      missing: ghMissingToStart,
-      signedOut: ghSignedOutToStart,
-    });
   const notices = createNotices({
     inFront: () => windowCountsInFront(windowInFront),
     subject: (ref) => noticeSubject(projects.store, ref),
@@ -304,27 +284,7 @@ function assemble(home: string): Parts {
     listener: listening,
     last,
     terminals: terminalProcess,
-    overlayOf,
-    claudeFolderOf: async (projectId) =>
-      (await profiles.profileOf(projectId))?.parts.claude ?? null,
-    signInProfile: async (id, tool) => {
-      const profile = await profiles.profile(id);
-      const overlay = await overlayFor(
-        profile,
-        tool === "gh" ? { tooOld: ghTooOldToSignIn } : undefined,
-      );
-      const refusal = tool === "gh" ? await yourGithubRefusal((await yourFolders()).gh) : undefined;
-      if (refusal !== undefined) throw new BridgeFailure("refused", refusal);
-      return { profile, overlay };
-    },
-    signedIn: async (id, tool, folder) => {
-      if (tool !== "gh") return;
-      const ticket = profiles.githubTicket(id, folder);
-      const profile = await profiles.profile(id);
-      if (profile.parts.gh !== folder) return;
-      const login = await proveGithub(await overlayFor(profile), folder);
-      await profiles.recordGithub(id, folder, login, ticket);
-    },
+    profiles,
     onNeeding: (needing) => {
       needingSessions = needing;
       notices.update([...needingSessions, ...needingPullRequests]);
@@ -333,7 +293,6 @@ function assemble(home: string): Parts {
   const pullRequests = createPullRequests({
     home,
     store: projects.store,
-    overlayOf,
     sweepEveryMs: 60_000,
     onNeeding: (needing) => {
       needingPullRequests = needing;
@@ -383,7 +342,6 @@ function assemble(home: string): Parts {
       store: projects.store,
       sessions: sessionsInside,
       inFront: () => startedByDriver() || windowInFront(),
-      overlayOf,
     }),
   };
 }

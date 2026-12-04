@@ -63,7 +63,6 @@ const claudeFiles = {
 const never = {
   ".credentials.json": "secret",
   "auth.json": "secret",
-  "hosts.yml": "secret",
   "history.jsonl": "x",
   "projects/p/chat.jsonl": "x",
   "sessions/s.json": "x",
@@ -93,10 +92,6 @@ describe("copying your setup", () => {
     expect(await listing(codex.to)).toEqual(
       ["AGENTS.md", "config.toml", "prompts/p.md", "skills/s/SKILL.md"].sort(),
     );
-    const gh = await folders();
-    await put(gh.from, { "config.yml": "x", ...never });
-    await copyYourSetup("gh", { folder: gh.from, claudeJson: null }, gh.to);
-    expect(await listing(gh.to)).toEqual(["config.yml"]);
   });
 
   it("never copies a login, history or conversations", async () => {
@@ -141,29 +136,17 @@ describe("copying your setup", () => {
     });
   });
 
-  it("drops GitHub, Codex and commit variables from settings.json's env and names each one", async () => {
+  it("drops Codex's sign-in variables from settings.json's env, names each one and keeps GitHub's, which follow your setup", async () => {
     const { from, to } = await folders();
-    const dropped = [
-      "GH_TOKEN",
-      "GITHUB_TOKEN",
-      "GH_ENTERPRISE_TOKEN",
-      "GITHUB_ENTERPRISE_TOKEN",
-      "OPENAI_API_KEY",
-      "CODEX_API_KEY",
-      "GIT_AUTHOR_NAME",
-      "GIT_AUTHOR_EMAIL",
-      "GIT_COMMITTER_NAME",
-      "git_committer_email",
-    ];
+    const dropped = ["OPENAI_API_KEY", "codex_api_key"];
+    const kept = { GH_TOKEN: "x", GIT_AUTHOR_NAME: "x", KEEP: "yes" };
     await put(from, {
       "settings.json": JSON.stringify({
-        env: { ...Object.fromEntries(dropped.map((name) => [name, "x"])), KEEP: "yes" },
+        env: { ...Object.fromEntries(dropped.map((name) => [name, "x"])), ...kept },
       }),
     });
     const { skipped } = await copyYourSetup("claude", { folder: from, claudeJson: null }, to);
-    expect(JSON.parse(await readFile(join(to, "settings.json"), "utf8"))).toEqual({
-      env: { KEEP: "yes" },
-    });
+    expect(JSON.parse(await readFile(join(to, "settings.json"), "utf8"))).toEqual({ env: kept });
     expect(skipped).toEqual(dropped.map((name) => `settings.json env ${name}`));
   });
 
@@ -240,20 +223,18 @@ describe("copying your setup", () => {
       await put(from, {
         "plugins/x/auth.json": "secret",
         "plugins/x/.credentials.json": "secret",
-        "plugins/x/hosts.yml": "secret",
         "plugins/x/keep.json": "ok",
       });
       await put(from, { "skills/a/SKILL.md": "ok" });
       await symlink(join(root, "real", "auth.json"), join(from, "plugins", "x", "login.json"));
-      await symlink(join(root, "real", "auth.json"), join(from, "skills", "a", "hosts-link"));
+      await symlink(join(root, "real", "auth.json"), join(from, "skills", "a", "auth-link"));
       await symlink(join(root, "real", "skill"), join(from, "skills", "linked"), "junction");
       const { skipped } = await copyYourSetup("claude", { folder: from, claudeJson: null }, to);
       expect(skipped.sort()).toEqual([
         "plugins/x/.credentials.json",
         "plugins/x/auth.json",
-        "plugins/x/hosts.yml",
         "plugins/x/login.json",
-        "skills/a/hosts-link",
+        "skills/a/auth-link",
       ]);
       expect(await listing(to)).toEqual(["plugins/x/keep.json", "skills/a/SKILL.md"]);
       expect((await lstat(join(to, "skills", "linked"))).isSymbolicLink()).toBe(true);

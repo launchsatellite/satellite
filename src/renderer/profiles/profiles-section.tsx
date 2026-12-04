@@ -7,7 +7,6 @@ import type { Notify } from "../ui/toast.tsx";
 import {
   AccountState,
   AccountValue,
-  CommitsValue,
   Line,
   SignInButton,
   partOf,
@@ -113,13 +112,6 @@ export function ProfilesSection({ projectCount, onEdit, onAskLink, notify }: Pro
             <AccountValue status={partOf(yours, tool)} fallback={null} />
           </Line>
         ))}
-        <Line name="Commits" testId="profiles-yours-commits">
-          {yours === undefined ? (
-            <span className="text-dim">Checking…</span>
-          ) : (
-            <CommitsValue commits={yours === "failed" ? null : yours.commits} mine />
-          )}
-        </Line>
       </Card>
       {profiles.map((profile, index) => {
         const testId = `profiles-${String(index + 1)}`;
@@ -186,9 +178,6 @@ export function ProfilesSection({ projectCount, onEdit, onAskLink, notify }: Pro
                 </Line>
               );
             })}
-            <Line name="Commits" testId={`${testId}-commits`}>
-              <CommitsValue commits={profile.commits} mine={false} />
-            </Line>
             {signing?.id === profile.id && (
               <div className="border-t border-line p-3">
                 <SignInTerminal

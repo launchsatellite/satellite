@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { AccountStatus, BridgeResponse } from "../../shared/bridge-contract.ts";
-import { ghTooOldToSignIn, type ProfileTool } from "../../shared/profiles.ts";
+import type { ProfileTool } from "../../shared/profiles.ts";
 import { invoke } from "../bridge/bridge-client.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { Button } from "../ui/button.tsx";
@@ -11,12 +11,10 @@ import { VisibleName } from "../ui/visible-name.tsx";
 type StatusAnswer = BridgeResponse<"profiles.status">;
 export type Asked = StatusAnswer | "failed" | undefined;
 type PartAsked = AccountStatus | "failed" | undefined;
-type Commits = StatusAnswer["commits"];
 
 export const toolNames: Readonly<Record<ProfileTool, string>> = {
   claude: "Claude Code",
   codex: "Codex",
-  gh: "GitHub",
 };
 export const sameAsYours = "Same as your setup";
 const yours = "yours";
@@ -113,9 +111,6 @@ export function AccountValue({ status, fallback }: { status: PartAsked; fallback
   if (part?.state === "missing") return <span className="text-dim">Not installed here</span>;
   return (
     <>
-      {part?.state === "needs-update" && (
-        <span className="block break-words text-fg2">{ghTooOldToSignIn}</span>
-      )}
       {account !== null && (
         <span className="block break-words">
           <VisibleName text={account} />
@@ -130,7 +125,6 @@ const stateWords: Readonly<Record<Exclude<AccountStatus["state"], "same">, strin
   "signed-in": "Signed in",
   "signed-out": "Signed out",
   missing: "Not installed",
-  "needs-update": "Needs an update",
   unknown: "Couldn't tell",
 };
 
@@ -162,12 +156,10 @@ export function partOf(answer: Asked, tool: ProfileTool): PartAsked {
 
 export function SignInButton({
   tool,
-  disabled = false,
   onSignIn,
   testId,
 }: {
   tool: ProfileTool;
-  disabled?: boolean;
   onSignIn: () => void;
   testId: string;
 }) {
@@ -176,26 +168,10 @@ export function SignInButton({
       variant="secondary"
       size="small"
       label={`Sign in to ${toolNames[tool]}`}
-      disabled={disabled}
       onClick={onSignIn}
       testId={testId}
     >
       Sign in
     </Button>
-  );
-}
-
-export function CommitsValue({ commits, mine }: { commits: Commits; mine: boolean }) {
-  return (
-    <>
-      {commits === null ? (
-        <span className="block text-dim">{mine ? "Not set" : sameAsYours}</span>
-      ) : (
-        <span className="block break-words">
-          <VisibleName text={`${commits.name} <${commits.email}>`} />
-        </span>
-      )}
-      {mine && <span className="block text-[11.5px] text-dim">From your git config</span>}
-    </>
   );
 }

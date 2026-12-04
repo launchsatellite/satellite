@@ -11,7 +11,6 @@ import {
   type StoredWorkspace,
 } from "../projects/projects-file.ts";
 import { copyText } from "../platform/clipboard.ts";
-import { emptyOverlay, type Overlay } from "../profiles/profile-environment.ts";
 import { answerWithin } from "../projects/repository-check.ts";
 import { recordedFolder, sessionFolder } from "../sessions/session-folder.ts";
 import type { WorkspaceSessions } from "../terminal/terminal-sessions.ts";
@@ -37,7 +36,6 @@ interface WorkspaceOptions {
   store: ProjectStore;
   sessions: WorkspaceSessions;
   inFront: () => boolean;
-  overlayOf?: (projectId: string) => Promise<Overlay>;
 }
 export interface Workspaces {
   handlers: Pick<
@@ -98,7 +96,6 @@ export function workspaceHandlers({
   store,
   sessions,
   inFront,
-  overlayOf = () => Promise.resolve(emptyOverlay),
 }: WorkspaceOptions): Workspaces {
   const quitting = new AbortController();
   const availableName = async (project: StoredProject) => {
@@ -210,7 +207,6 @@ export function workspaceHandlers({
       name,
       start,
       signal,
-      overlay: () => overlayOf(project.id),
       save: async (workspace) => {
         creation.saving = true;
         await store.addWorkspace(project.id, workspace);

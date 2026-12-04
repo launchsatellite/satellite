@@ -5,7 +5,6 @@ import { setTimeout as delay } from "node:timers/promises";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { WorkspaceRef } from "../../shared/bridge-contract.ts";
-import { ghTooOldToSignIn, type ProfileTool } from "../../shared/profiles.ts";
 import type { SavedAgent } from "../agents/saved-agents.ts";
 import { createPageOwners } from "../bridge/page-owners.ts";
 import { BridgeFailure } from "../bridge/registry.ts";
@@ -16,7 +15,6 @@ import type { HookListener } from "../sessions/hook-listener.ts";
 import type { LastSessions } from "../sessions/last-sessions.ts";
 import { ptyConnectBoundMs, treeKillBoundMs } from "../platform/process-tree.ts";
 import type { Needing } from "../inbox/notices.ts";
-import { emptyOverlay, profileOverlay, type Overlay } from "../profiles/profile-environment.ts";
 import type { StoredProfile } from "../profiles/profile-store.ts";
 import { resolveTool } from "../platform/tools.ts";
 import type { SessionEvent } from "../sessions/session-status.ts";
@@ -70,12 +68,7 @@ const work: StoredProfile = {
   id: recorded,
   name: "Work",
   hue: "sky",
-  parts: {
-    claude: "/profiles/work/claude",
-    codex: "/profiles/work/codex",
-    gh: "/profiles/work/gh",
-  },
-  commits: null,
+  parts: { claude: "/profiles/work/claude", codex: "/profiles/work/codex" },
 };
 const signIn = {
   program: "sign-in",
@@ -146,11 +139,8 @@ describe("createTerminalSessions", () => {
       last?: LastSessions;
       agents?: SavedAgent[];
       onNeeding?: (needing: readonly Needing[]) => void;
-      overlayOf?: (projectId: string) => Promise<Overlay>;
-      claudeFolderOf?: (projectId: string) => Promise<string | null>;
+      profileOf?: (projectId: string) => Promise<StoredProfile | undefined>;
       profile?: StoredProfile;
-      signInRefusal?: (tool: ProfileTool) => string | undefined;
-      signedIn?: (profileId: string, tool: ProfileTool, folder: string) => Promise<void>;
     } = {},
   ) =>
     createTerminalSessions({
@@ -168,17 +158,15 @@ describe("createTerminalSessions", () => {
       },
       terminals: { start: spawnPty, end: endTerminals },
       onNeeding: options.onNeeding ?? vi.fn(),
-      overlayOf: options.overlayOf ?? (() => Promise.resolve(emptyOverlay)),
-      claudeFolderOf: options.claudeFolderOf ?? (() => Promise.resolve(null)),
-      signInProfile: (id, tool) => {
-        const profile = options.profile ?? work;
-        const refusal = options.signInRefusal?.(tool);
-        if (refusal !== undefined) return Promise.reject(new BridgeFailure("refused", refusal));
-        return profile.id === id
-          ? Promise.resolve({ profile, overlay: profileOverlay(profile, undefined) })
-          : Promise.reject(new BridgeFailure("not-found", "That profile is not in Satellite."));
+      profiles: {
+        profileOf: options.profileOf ?? (() => Promise.resolve(undefined)),
+        profile: (id) => {
+          const profile = options.profile ?? work;
+          return profile.id === id
+            ? Promise.resolve(profile)
+            : Promise.reject(new BridgeFailure("not-found", "That profile is not in Satellite."));
+        },
       },
-      signedIn: options.signedIn ?? (() => Promise.resolve()),
     });
 
   beforeEach(async () => {
@@ -253,33 +241,17 @@ describe("createTerminalSessions", () => {
   });
 
   it("a session in a profile project starts with the overlay", async () => {
-    const overlay = profileOverlay(
-      {
-        id: recorded,
-        name: "Work",
-        hue: "sky",
-        parts: { claude: "/profiles/work/claude", codex: null, gh: null },
-        commits: { name: "Work Name", email: "work@example.com" },
-      },
-      undefined,
+    const profileOf = vi.fn(() =>
+      Promise.resolve<StoredProfile>({ ...work, parts: { ...work.parts, codex: null } }),
     );
-    const overlayOf = vi.fn(() => Promise.resolve(overlay));
-    const { handlers } = create({ listener: fakeListener(), overlayOf });
+    const { handlers } = create({ listener: fakeListener(), profileOf });
     const { mine } = owners();
     await handlers["terminal.start"]({ id: terminalId(1), ...size }, mine);
     await handlers["terminal.start"]({ id: terminalId(2), ...codex, workspace: other }, mine);
     await handlers["terminal.start"]({ id: terminalId(3), ...shell }, mine);
-    expect(overlayOf.mock.calls).toEqual([[projectId], [projectId], [projectId]]);
+    expect(profileOf.mock.calls).toEqual([[projectId], [projectId], [projectId]]);
     for (const [options] of spawnPty.mock.calls) {
-      expect(options.env).toEqual({
-        PATH: "/usr/bin",
-        CLAUDE_CONFIG_DIR: "/profiles/work/claude",
-        GIT_CONFIG_COUNT: "2",
-        GIT_CONFIG_KEY_0: "user.name",
-        GIT_CONFIG_VALUE_0: "Work Name",
-        GIT_CONFIG_KEY_1: "user.email",
-        GIT_CONFIG_VALUE_1: "work@example.com",
-      });
+      expect(options.env).toEqual({ PATH: "/usr/bin", CLAUDE_CONFIG_DIR: "/profiles/work/claude" });
     }
     expect(spawnPty).toHaveBeenCalledTimes(3);
   });
@@ -290,7 +262,7 @@ describe("createTerminalSessions", () => {
     const listener = fakeListener();
     const sessions = create({
       listener,
-      overlayOf: () => Promise.reject(new BridgeFailure("refused", sentence)),
+      profileOf: () => Promise.reject(new BridgeFailure("refused", sentence)),
     });
     const { mine } = owners();
     for (const [index, request] of [size, codex, shell].entries()) {
@@ -308,12 +280,8 @@ describe("createTerminalSessions", () => {
     const last = fakeLast(recorded);
     const { handlers } = create({ listener, last });
     const { mine } = owners();
-    const logins = {
-      claude: ["auth", "login"],
-      codex: ["login"],
-      gh: ["auth", "login", "--hostname", "github.com", "--web", "--git-protocol", "https"],
-    };
-    for (const [index, tool] of (["claude", "codex", "gh"] as const).entries()) {
+    const logins = { claude: ["auth", "login"], codex: ["login"] };
+    for (const [index, tool] of (["claude", "codex"] as const).entries()) {
       vi.mocked(resolveTool).mockClear();
       await handlers["terminal.start"]({ id: terminalId(index + 1), ...signIn, tool }, mine);
       expect(resolveTool).toHaveBeenCalledWith(tool);
@@ -325,10 +293,6 @@ describe("createTerminalSessions", () => {
           PATH: "/usr/bin",
           CLAUDE_CONFIG_DIR: "/profiles/work/claude",
           CODEX_HOME: "/profiles/work/codex",
-          GH_CONFIG_DIR: "/profiles/work/gh",
-          GIT_CONFIG_COUNT: "1",
-          GIT_CONFIG_KEY_0: "credential.https://github.com.helper",
-          GIT_CONFIG_VALUE_0: "",
         },
         cols: 80,
         rows: 12,
@@ -350,22 +314,6 @@ describe("createTerminalSessions", () => {
     });
     expect(spawnPty).not.toHaveBeenCalled();
     expect(sessions.quitStates().sessions).toBe(0);
-  });
-
-  it("a GitHub sign-in on a gh that can't keep profiles apart is refused and starts nothing", async () => {
-    const sessions = create({
-      signInRefusal: (tool) => (tool === "gh" ? ghTooOldToSignIn : undefined),
-    });
-    const { mine } = owners();
-    await expect(
-      sessions.handlers["terminal.start"]({ id: terminalId(1), ...signIn, tool: "gh" }, mine),
-    ).rejects.toMatchObject({ code: "refused", message: ghTooOldToSignIn });
-    expect(spawnPty).not.toHaveBeenCalled();
-    await sessions.handlers["terminal.start"](
-      { id: terminalId(2), ...signIn, tool: "claude" },
-      mine,
-    );
-    expect(spawnPty).toHaveBeenCalledTimes(1);
   });
 
   it("a sign-in never reaches the needing list", async () => {
@@ -393,24 +341,6 @@ describe("createTerminalSessions", () => {
     expect(last.forget).not.toHaveBeenCalled();
   });
 
-  it("checks who a sign-in signed in to before the page hears it ended", async () => {
-    const order: string[] = [];
-    const signedIn = vi.fn((profileId: string, tool: ProfileTool, folder: string) => {
-      order.push(`checked ${profileId} ${tool} ${folder}`);
-      return Promise.resolve();
-    });
-    const sessions = create({ signedIn });
-    const { mine, sent } = owners();
-    sent.mockImplementation((_page, event) => {
-      if (event === "terminal.exit") order.push("told");
-    });
-    await sessions.handlers["terminal.start"]({ id: terminalId(1), ...signIn, tool: "gh" }, mine);
-    ptys[0]?.exit(0);
-    await vi.waitFor(() => {
-      expect(order).toEqual([`checked ${work.id} gh /profiles/work/gh`, "told"]);
-    });
-  });
-
   it("a sign-in for a profile and tool already signing in is refused", async () => {
     const { handlers } = create();
     const { mine, theirs } = owners();
@@ -418,7 +348,7 @@ describe("createTerminalSessions", () => {
     await expect(
       handlers["terminal.start"]({ id: terminalId(2), ...signIn }, theirs),
     ).rejects.toMatchObject({ code: "refused", message: "A sign-in for that is already open." });
-    await handlers["terminal.start"]({ id: terminalId(3), ...signIn, tool: "gh" }, mine);
+    await handlers["terminal.start"]({ id: terminalId(3), ...signIn, tool: "codex" }, mine);
     await handlers["terminal.close"]({ id: terminalId(1) }, mine);
     await handlers["terminal.start"]({ id: terminalId(4), ...signIn }, theirs);
     expect(spawnPty).toHaveBeenCalledTimes(3);
@@ -1110,12 +1040,14 @@ describe("createTerminalSessions", () => {
   it("records the newer prompt's session when the lookups answer out of order", async () => {
     const listener = fakeListener();
     const last = fakeLast();
-    const lookups: PromiseWithResolvers<string | null>[] = [];
+    const lookups: PromiseWithResolvers<StoredProfile | undefined>[] = [];
+    const holding = { on: false };
     const sessions = create({
       listener,
       last,
-      claudeFolderOf: () => {
-        const lookup = Promise.withResolvers<string | null>();
+      profileOf: () => {
+        if (!holding.on) return Promise.resolve(undefined);
+        const lookup = Promise.withResolvers<StoredProfile | undefined>();
         lookups.push(lookup);
         return lookup.promise;
       },
@@ -1123,16 +1055,17 @@ describe("createTerminalSessions", () => {
     const { mine } = owners();
     await sessions.handlers["terminal.start"]({ id: terminalId(1), ...size }, mine);
     await sessions.handlers["terminal.start"]({ id: terminalId(2), ...size }, mine);
+    holding.on = true;
     const [first, second] = listener.open.mock.calls.map(([launchId]) => launchId);
     const older = randomUUID();
     const newer = randomUUID();
     sessions.hookEvent(first ?? "", { name: "UserPromptSubmit" }, older);
     sessions.hookEvent(second ?? "", { name: "UserPromptSubmit" }, newer);
-    lookups[1]?.resolve(null);
+    lookups[1]?.resolve(undefined);
     await vi.waitFor(() => {
       expect(last.set).toHaveBeenCalledWith(main, newer);
     });
-    lookups[0]?.resolve(null);
+    lookups[0]?.resolve(undefined);
     await new Promise((settled) => setImmediate(settled));
     expect(last.set).not.toHaveBeenCalledWith(main, older);
   });
@@ -1140,72 +1073,45 @@ describe("createTerminalSessions", () => {
   it("an old folder's later prompt never keeps a current one from recording", async () => {
     const listener = fakeListener();
     const last = fakeLast();
-    const current = { overlay: emptyOverlay };
-    const lookups: PromiseWithResolvers<string | null>[] = [];
+    const current: { profile: StoredProfile | undefined } = { profile: undefined };
+    const lookups: PromiseWithResolvers<StoredProfile | undefined>[] = [];
+    const holding = { on: false };
     const sessions = create({
       listener,
       last,
-      overlayOf: () => Promise.resolve(current.overlay),
-      claudeFolderOf: () => {
-        const lookup = Promise.withResolvers<string | null>();
+      profileOf: () => {
+        if (!holding.on) return Promise.resolve(current.profile);
+        const lookup = Promise.withResolvers<StoredProfile | undefined>();
         lookups.push(lookup);
         return lookup.promise;
       },
     });
     const { mine } = owners();
     await sessions.handlers["terminal.start"]({ id: terminalId(1), ...size }, mine);
-    current.overlay = profileOverlay(work, undefined);
+    current.profile = work;
     await sessions.handlers["terminal.start"]({ id: terminalId(2), ...size }, mine);
+    holding.on = true;
     const [old, fresh] = listener.open.mock.calls.map(([launchId]) => launchId);
     const kept = randomUUID();
     sessions.hookEvent(fresh ?? "", { name: "UserPromptSubmit" }, kept);
     sessions.hookEvent(old ?? "", { name: "UserPromptSubmit" }, randomUUID());
-    lookups[1]?.resolve(work.parts.claude);
-    lookups[0]?.resolve(work.parts.claude);
+    lookups[1]?.resolve(work);
+    lookups[0]?.resolve(work);
     await vi.waitFor(() => {
       expect(last.set).toHaveBeenCalledWith(main, kept);
     });
     expect(last.set).toHaveBeenCalledOnce();
   });
 
-  it("records a prompt's session while the profile's GitHub sign-in is gone", async () => {
-    const listener = fakeListener();
-    const last = fakeLast();
-    const signedOut = { now: false };
-    const sessions = create({
-      listener,
-      last,
-      overlayOf: () =>
-        signedOut.now
-          ? Promise.reject(new BridgeFailure("refused", "Sign in to GitHub again."))
-          : Promise.resolve(profileOverlay(work, undefined)),
-      claudeFolderOf: () => Promise.resolve(work.parts.claude),
-    });
-    const { mine } = owners();
-    await sessions.handlers["terminal.start"]({ id: terminalId(1), ...size }, mine);
-    const launchId = listener.open.mock.calls[0]?.[0] ?? "";
-    signedOut.now = true;
-    const prompted = randomUUID();
-    sessions.hookEvent(launchId, { name: "UserPromptSubmit" }, prompted);
-    await vi.waitFor(() => {
-      expect(last.set).toHaveBeenCalledWith(main, prompted);
-    });
-  });
-
   it("records a prompt's session only while the project still starts with that Claude folder", async () => {
     const listener = fakeListener();
     const last = fakeLast();
-    const current = { overlay: emptyOverlay };
-    const sessions = create({
-      listener,
-      last,
-      overlayOf: () => Promise.resolve(current.overlay),
-      claudeFolderOf: () => Promise.resolve(current.overlay.set["CLAUDE_CONFIG_DIR"] ?? null),
-    });
+    const current: { profile: StoredProfile | undefined } = { profile: undefined };
+    const sessions = create({ listener, last, profileOf: () => Promise.resolve(current.profile) });
     const { mine } = owners();
     await sessions.handlers["terminal.start"]({ id: terminalId(1), ...size }, mine);
     const old = listener.open.mock.calls[0]?.[0] ?? "";
-    current.overlay = profileOverlay(work, undefined);
+    current.profile = work;
     await sessions.handlers["terminal.start"]({ id: terminalId(2), ...size }, mine);
     const fresh = listener.open.mock.calls[1]?.[0] ?? "";
     const before = randomUUID();

@@ -4,8 +4,6 @@ import { join } from "node:path";
 import type { BrowserWindow } from "electron";
 import { z } from "zod";
 import {
-  ghLogin,
-  profileCommits,
   profileName,
   type BridgeRequest,
   type StoredProfileView,
@@ -26,7 +24,7 @@ import {
 import { copyYourSetup } from "./profile-copy.ts";
 import type { YourFolders } from "./your-folders.ts";
 
-export type StoredProfile = StoredProfileView & { ghAccount?: string };
+export type StoredProfile = StoredProfileView;
 export type ProfileDraft = BridgeRequest<"profiles.save">;
 export interface StoredProfiles {
   profiles: StoredProfile[];
@@ -50,13 +48,6 @@ export interface ProfileStore {
     id: string,
     tool: ProfileTool,
   ): Promise<{ profile: StoredProfile; projects: readonly string[] } | undefined>;
-  githubTicket(id: string, folder: string): number;
-  recordGithub(
-    id: string,
-    folder: string,
-    login: string | undefined,
-    ticket: number,
-  ): Promise<void>;
   use(projectId: string, profileId: string | null): Promise<void>;
   forgetProject(projectId: string): Promise<void>;
   flush(): Promise<void>;
@@ -67,11 +58,7 @@ interface ProfileStoreOptions {
   chooseFolder: (window: BrowserWindow | undefined) => Promise<string | undefined>;
   window: () => BrowserWindow | undefined;
   yourFolders: () => Promise<YourFolders>;
-  accounts: AccountCleanup;
-}
-export interface AccountCleanup {
-  forget(projectIds: readonly string[]): Promise<void>;
-  stopReads(projectIds: readonly string[]): Promise<void>;
+  forgetSessions: (projectIds: readonly string[]) => Promise<void>;
 }
 interface Use {
   projectId: string;
@@ -94,10 +81,7 @@ const storedProfile = z.strictObject({
   parts: z.strictObject({
     claude: folder.nullable(),
     codex: folder.nullable(),
-    gh: folder.nullable(),
   }),
-  commits: profileCommits.nullable(),
-  ghAccount: z.string().regex(ghLogin).optional(),
 });
 const profilesSchema = z
   .strictObject({
@@ -183,7 +167,7 @@ export function createProfileStore({
   chooseFolder,
   window,
   yourFolders,
-  accounts,
+  forgetSessions,
 }: ProfileStoreOptions): ProfileStore {
   const profilesFile = join(home, "profiles.json");
   const usedFile = join(home, "project-profiles.json");
@@ -298,7 +282,7 @@ export function createProfileStore({
     for (const id of removing.keys()) {
       if (profiles.some((kept) => kept.id === id)) continue;
       try {
-        await finishRemoval(id, true);
+        await finishRemoval(id);
       } catch (error) {
         console.error("Satellite could not finish removing a profile", error);
       }
@@ -366,35 +350,20 @@ export function createProfileStore({
   const changingAccounts = async <T>(
     projectIds: readonly string[],
     commit: () => Promise<T>,
-    reads = true,
   ): Promise<T> => {
-    const [forgot, stopped] = await Promise.allSettled([
-      accounts.forget(projectIds),
-      reads ? accounts.stopReads(projectIds) : undefined,
-    ]);
-    if (forgot.status === "rejected") throw forgot.reason;
-    if (stopped.status === "rejected") throw stopped.reason;
-    const done = await commit();
-    if (reads) {
-      await accounts.stopReads(projectIds).catch((error: unknown) => {
-        console.error("Satellite could not stop a project's pull request reads", error);
-      });
-    }
-    return done;
+    await forgetSessions(projectIds);
+    return commit();
   };
 
-  const finishRemoval = async (id: string, recovering = false): Promise<readonly string[]> => {
+  const finishRemoval = async (id: string): Promise<readonly string[]> => {
     const moved = removing.get(id) ?? [];
-    await changingAccounts(
-      moved,
-      () =>
-        writeUsed(
-          used,
-          new Set([...doubted].filter((projectId) => !moved.includes(projectId))),
-          new Map([...removing].filter(([profileId]) => profileId !== id)),
-          removalUnfinished,
-        ),
-      !recovering,
+    await changingAccounts(moved, () =>
+      writeUsed(
+        used,
+        new Set([...doubted].filter((projectId) => !moved.includes(projectId))),
+        new Map([...removing].filter(([profileId]) => profileId !== id)),
+        removalUnfinished,
+      ),
     );
     finished.add(id);
     return moved;
@@ -458,7 +427,7 @@ export function createProfileStore({
       }
       refuseUnwritable(await loadProfiles());
       const id = existing?.id ?? randomUUID();
-      const parts: Record<ProfileTool, string | null> = { claude: null, codex: null, gh: null };
+      const parts: Record<ProfileTool, string | null> = { claude: null, codex: null };
       const made: ProfileTool[] = [];
       const skipped: string[] = [];
       const yours = await yourFolders();
@@ -481,25 +450,14 @@ export function createProfileStore({
           parts[tool] = kept;
         }
       }
-      const profile: StoredProfile = {
-        id,
-        name: draft.name,
-        hue: draft.hue,
-        parts,
-        commits: draft.commits,
-        ...(existing?.ghAccount !== undefined && parts.gh === existing.parts.gh
-          ? { ghAccount: existing.ghAccount }
-          : {}),
-      };
+      const profile: StoredProfile = { id, name: draft.name, hue: draft.hue, parts };
       await loadUsed();
       if (!usedOnDisk) {
         await loadDoubt();
         if (!doubtAll) await writeUsed(used);
       }
       const changes =
-        existing !== undefined &&
-        (profileTools.some((tool) => existing.parts[tool] !== parts[tool]) ||
-          JSON.stringify(existing.commits) !== JSON.stringify(draft.commits));
+        existing !== undefined && profileTools.some((tool) => existing.parts[tool] !== parts[tool]);
       const projects = changes ? affectedBy(id) : [];
       await changingAccounts(projects, () =>
         writeProfiles(
@@ -591,13 +549,13 @@ export function createProfileStore({
       throw new BridgeFailure("refused", "Satellite couldn't open that folder. Choose another.");
     }
     const yours = await yourFolders();
-    if ([yours.claude, yours.codex, yours.gh].some((own) => samePath(own, real))) {
+    const ownFolders = [yours.claude, yours.codex];
+    if (ownFolders.some((own) => samePath(own, real))) {
       throw new BridgeFailure(
         "refused",
         "That's your setup's own folder. Choose Same as your setup instead.",
       );
     }
-    const ownFolders = [yours.claude, yours.codex, yours.gh];
     if (ownFolders.some((own) => isInsidePath(own, real) || isInsidePath(real, own))) {
       throw new BridgeFailure(
         "refused",
@@ -623,7 +581,6 @@ export function createProfileStore({
       const profile: StoredProfile = { ...current, parts: { ...current.parts, [tool]: real } };
       const before = current.parts[tool];
       const moved = before === null || comparablePath(before) !== comparablePath(real);
-      if (tool === "gh" && moved) delete profile.ghAccount;
       await loadUsed();
       const projects = moved ? affectedBy(id) : [];
       await changingAccounts(projects, () =>
@@ -632,24 +589,6 @@ export function createProfileStore({
       return { profile, projects };
     });
   };
-
-  const githubTickets = new Map<string, number>();
-  const githubTicket = (id: string, folder: string) => {
-    const key = JSON.stringify([id, folder]);
-    const ticket = (githubTickets.get(key) ?? 0) + 1;
-    githubTickets.set(key, ticket);
-    return ticket;
-  };
-  const recordGithub = (id: string, folder: string, login: string | undefined, ticket: number) =>
-    queued(async () => {
-      if (githubTickets.get(JSON.stringify([id, folder])) !== ticket) return;
-      const current = await find(id);
-      if (current.parts.gh !== folder || current.ghAccount === login) return;
-      const profile: StoredProfile = { ...current };
-      if (login === undefined) delete profile.ghAccount;
-      else profile.ghAccount = login;
-      await writeProfiles(profiles.map((kept) => (kept.id === id ? profile : kept)));
-    });
 
   const forgetProject = (projectId: string) =>
     queued(async () => {
@@ -740,8 +679,6 @@ export function createProfileStore({
     save,
     remove,
     chooseFolder: choose,
-    githubTicket,
-    recordGithub,
     use,
     forgetProject,
     async flush() {

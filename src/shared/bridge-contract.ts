@@ -456,15 +456,6 @@ const lookOf = z.strictObject({ projectId: z.uuid() });
 const plainText = (text: string) => text.trim() !== "" && !/\p{Cc}/u.test(text);
 export const profileName = z.string().min(1).max(profileLimits.nameChars).refine(plainText);
 const profileFolder = z.string().min(1).max(profileLimits.folderChars);
-export const profileCommits = z.strictObject({
-  name: z.string().min(1).max(profileLimits.commitNameChars).refine(plainText),
-  email: z
-    .string()
-    .min(3)
-    .max(profileLimits.emailChars)
-    .includes("@")
-    .regex(/^[^\s\p{Cc}]+$/u),
-});
 const storedProfileView = z.strictObject({
   id: z.uuid(),
   name: profileName,
@@ -472,15 +463,12 @@ const storedProfileView = z.strictObject({
   parts: z.strictObject({
     claude: profileFolder.nullable(),
     codex: profileFolder.nullable(),
-    gh: profileFolder.nullable(),
   }),
-  commits: profileCommits.nullable(),
 });
 const profileView = storedProfileView.extend({
   shown: z.strictObject({
     claude: profileFolder.nullable(),
     codex: profileFolder.nullable(),
-    gh: profileFolder.nullable(),
   }),
 });
 const partChoice = z.enum(["same", "own"]);
@@ -496,7 +484,6 @@ const accountStatus = z.discriminatedUnion("state", [
   }),
   z.strictObject({ state: z.literal("signed-out"), folder: profileFolder, shown: profileFolder }),
   z.strictObject({ state: z.literal("missing") }),
-  z.strictObject({ state: z.literal("needs-update"), folder: profileFolder, shown: profileFolder }),
   z.strictObject({
     state: z.literal("unknown"),
     folder: profileFolder.nullable(),
@@ -541,8 +528,7 @@ export const bridgeRequests = {
       id: z.uuid().nullable(),
       name: profileName,
       hue: z.enum(projectHues),
-      parts: z.strictObject({ claude: partRequest, codex: partRequest, gh: partRequest }),
-      commits: profileCommits.nullable(),
+      parts: z.strictObject({ claude: partRequest, codex: partRequest }),
     }),
     response: z.strictObject({
       profile: profileView,
@@ -567,12 +553,7 @@ export const bridgeRequests = {
   },
   "profiles.status": {
     request: z.strictObject({ id: z.uuid().nullable(), fresh: z.boolean() }),
-    response: z.strictObject({
-      claude: accountStatus,
-      codex: accountStatus,
-      gh: accountStatus,
-      commits: profileCommits.nullable(),
-    }),
+    response: z.strictObject({ claude: accountStatus, codex: accountStatus }),
   },
   "profiles.environment": {
     request: z.strictObject({ id: z.uuid() }),

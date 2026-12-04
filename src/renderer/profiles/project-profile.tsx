@@ -10,7 +10,6 @@ import { VisibleName } from "../ui/visible-name.tsx";
 import {
   AccountState,
   AccountValue,
-  CommitsValue,
   Line,
   SignInButton,
   accountText,
@@ -145,7 +144,6 @@ export function ProjectProfile({
   const current = profileOf(project.id);
   const yours = statuses.of(null);
   const own = current === undefined ? undefined : statuses.of(current.id);
-  const yourCommits = yours === undefined || yours === "failed" ? null : yours.commits;
   const nameOf = (profile: ProfileView | undefined | null) => profile?.name ?? yourSetup;
   const options = [
     { value: yoursValue, label: "Your setup" },
@@ -228,26 +226,6 @@ export function ProjectProfile({
               </Line>
             );
           })}
-          <Line name="Commits" testId="project-profile-commits">
-            {current === undefined ? (
-              yours === undefined ? (
-                <span className="text-dim">Checking…</span>
-              ) : (
-                <CommitsValue commits={yourCommits} mine />
-              )
-            ) : current.commits !== null ? (
-              <CommitsValue commits={current.commits} mine={false} />
-            ) : (
-              <>
-                {yourCommits !== null && (
-                  <span className="block break-words">
-                    <VisibleName text={`${yourCommits.name} <${yourCommits.email}>`} />
-                  </span>
-                )}
-                <span className="block text-[11.5px] text-dim">{sameAsYours}</span>
-              </>
-            )}
-          </Line>
           {signing !== null && current !== undefined && (
             <div className="border-t border-line p-3">
               <SignInTerminal

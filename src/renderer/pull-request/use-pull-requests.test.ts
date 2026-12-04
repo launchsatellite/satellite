@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PullRequestFound } from "../../shared/bridge-contract.ts";
-import { foundOf, settled, withoutProject } from "./use-pull-requests.ts";
+import { foundOf, settled } from "./use-pull-requests.ts";
 
 const threads = { kind: "read", openThreads: 2, moreThreads: 0 } as const;
 
@@ -45,18 +45,5 @@ describe("settled", () => {
     ]) {
       expect(foundOf(settled(before, other))?.detail).toBeNull();
     }
-  });
-});
-
-describe("withoutProject", () => {
-  it("drops every read of a project that changed accounts and keeps the others", () => {
-    const entries = new Map([
-      ["p1/main", 1],
-      ["p1/alpha", 2],
-      ["p10/main", 3],
-    ]);
-    expect([...withoutProject(entries, "p1")]).toEqual([["p10/main", 3]]);
-    const untouched = new Map([["p2/main", 4]]);
-    expect(withoutProject(untouched, "p1")).toBe(untouched);
   });
 });

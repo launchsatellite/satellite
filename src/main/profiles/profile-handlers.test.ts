@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { BridgeOwner } from "../bridge/registry.ts";
 import type { StoredProject } from "../projects/projects-file.ts";
 import { createLastSessions } from "../sessions/last-sessions.ts";
-import { accountCleanup, createProfileHandlers } from "./profile-handlers.ts";
+import { createProfileHandlers, sessionForgetter } from "./profile-handlers.ts";
 import { createProfileStore } from "./profile-store.ts";
 
 const switched = "0b9d6c1e-2f3a-4b5c-8d7e-9f0a1b2c3d4e";
@@ -16,7 +16,7 @@ const owner: BridgeOwner = { id: 1, emit: () => undefined, onGone: () => undefin
 const same = { choice: "same", copy: false } as const;
 
 describe("profiles.use", () => {
-  it("forgets that project's saved sessions and pull request reads and touches no other project", async () => {
+  it("forgets that project's saved sessions and touches no other project", async () => {
     const home = await realpath(await mkdtemp(join(tmpdir(), "satellite-use-")));
     const setup = join(home, "setup");
     await mkdir(setup);
@@ -39,20 +39,16 @@ describe("profiles.use", () => {
       },
     };
     const last = createLastSessions(home);
-    const stopReads = vi.fn<(covers: (folder: string) => boolean) => Promise<void>>(() =>
-      Promise.resolve(),
-    );
     const profiles = createProfileStore({
       home,
       store,
-      accounts: accountCleanup({ last, store, stopReads }),
+      forgetSessions: sessionForgetter(last),
       chooseFolder: () => Promise.resolve(undefined),
       window: () => undefined,
       yourFolders: () =>
         Promise.resolve({
           claude: join(setup, "claude"),
           codex: join(setup, "codex"),
-          gh: join(setup, "gh"),
           claudeJson: join(setup, ".claude.json"),
           claudeGiven: join(setup, "claude"),
         }),
@@ -69,8 +65,7 @@ describe("profiles.use", () => {
         id: null,
         name: "Work",
         hue: "sky",
-        parts: { claude: same, codex: same, gh: same },
-        commits: null,
+        parts: { claude: same, codex: same },
       },
       owner,
     );
@@ -83,11 +78,6 @@ describe("profiles.use", () => {
     expect(await reloaded.get(refs[0])).toBeUndefined();
     expect(await reloaded.get(refs[1])).toBeUndefined();
     expect(await reloaded.get(refs[2])).toBe(sessionId);
-    expect(stopReads).toHaveBeenCalledTimes(2);
-    const [covers] = stopReads.mock.calls[0] ?? [() => false];
-    expect(covers(join(home, "switched"))).toBe(true);
-    expect(covers(join(home, "worktrees", "fix"))).toBe(true);
-    expect(covers(join(home, "untouched"))).toBe(false);
   });
 
   it("removing a profile answers the projects it moved and forgets only theirs", async () => {
@@ -107,20 +97,16 @@ describe("profiles.use", () => {
       },
     };
     const last = createLastSessions(home);
-    const stopReads = vi.fn<(covers: (folder: string) => boolean) => Promise<void>>(() =>
-      Promise.resolve(),
-    );
     const profiles = createProfileStore({
       home,
       store,
-      accounts: accountCleanup({ last, store, stopReads }),
+      forgetSessions: sessionForgetter(last),
       chooseFolder: () => Promise.resolve(undefined),
       window: () => undefined,
       yourFolders: () =>
         Promise.resolve({
           claude: join(setup, "claude"),
           codex: join(setup, "codex"),
-          gh: join(setup, "gh"),
           claudeJson: join(setup, ".claude.json"),
           claudeGiven: join(setup, "claude"),
         }),
@@ -133,8 +119,7 @@ describe("profiles.use", () => {
       id: null,
       name: "Work",
       hue: "sky",
-      parts: { claude: same, codex: same, gh: same },
-      commits: null,
+      parts: { claude: same, codex: same },
     } as const;
     const { profile } = await handlers["profiles.save"](draft, owner);
     await profiles.use(switched, profile.id);
@@ -149,15 +134,10 @@ describe("profiles.use", () => {
   it("fails with a sentence when the saved sessions can't be forgotten", async () => {
     const logged = vi.spyOn(console, "error").mockReturnValue(undefined);
     try {
-      const accounts = accountCleanup({
-        last: { forgetProject: () => Promise.reject(new Error("disk full")) },
-        store: {
-          project: () =>
-            Promise.resolve({ id: switched, path: join(tmpdir(), "switched"), workspaces: [] }),
-        },
-        stopReads: () => Promise.resolve(),
+      const forget = sessionForgetter({
+        forgetProject: () => Promise.reject(new Error("disk full")),
       });
-      await expect(accounts.forget([switched])).rejects.toThrow(
+      await expect(forget([switched])).rejects.toThrow(
         "Satellite couldn't clear this project's saved conversations, so it didn't finish switching. Try again.",
       );
     } finally {
