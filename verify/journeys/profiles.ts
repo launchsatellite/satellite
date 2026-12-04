@@ -8,7 +8,6 @@ import type { StandInEvent } from "../stand-ins/stand-in-log.ts";
 import { terminalText } from "../terminal-screen.ts";
 import {
   gone,
-  openPanel,
   promptTimeoutMs,
   stateIs,
   terminalFocused,
@@ -29,18 +28,18 @@ const profilesFile = z.object({
   profiles: z.array(
     z.object({
       name: z.string(),
-      parts: z.object({ claude: z.string().nullable(), gh: z.string().nullable() }),
+      parts: z.object({ claude: z.string().nullable() }),
     }),
   ),
 });
 
-async function workFolders(session: AppSession): Promise<{ claude: string; gh: string | null }> {
+async function workFolder(session: AppSession): Promise<string> {
   const { profiles } = profilesFile.parse(
     JSON.parse(await readFile(join(session.home, "profiles.json"), "utf8")),
   );
   const work = profiles.find(({ name }) => name === "Work");
   if (work?.parts.claude == null) throw new Error("Work was saved without its own Claude Code");
-  return { claude: work.parts.claude, gh: work.parts.gh };
+  return work.parts.claude;
 }
 
 async function starts(session: AppSession): Promise<Start[]> {
@@ -123,7 +122,7 @@ async function addAgentAndWork(session: AppSession): Promise<string> {
   await page.getByTestId("close-sign-in").click();
   await page.getByTestId("profile-page-profiles").click();
   await page.getByTestId("settings-back").click();
-  return (await workFolders(session)).claude;
+  return workFolder(session);
 }
 
 async function putOnWork(session: AppSession): Promise<void> {
@@ -168,59 +167,6 @@ async function startEverything(session: AppSession, claudeFolder: string): Promi
   );
 }
 
-async function readsWithGithub(session: AppSession): Promise<void> {
-  const { page } = session;
-  await openPanel(session, "ready", "to read the pull request");
-  const reads = await startOf(
-    session,
-    ({ tool, call }) => tool === "gh" && call === "pull-request",
-    0,
-    "a pull request read",
-  );
-  assert.equal(reads.env?.folders["GH_CONFIG_DIR"], undefined, "a read got GH_CONFIG_DIR");
-
-  await page.getByTestId("sidebar-settings").click();
-  await page.getByTestId("profiles-1-edit").click();
-  await page.getByTestId("profile-gh-own").click();
-  const from = (await starts(session)).length;
-  await page.getByTestId("profile-save").click();
-  await page.getByTestId("restart-profile-confirm").click();
-  await gone(session, "profile-page", "after Save");
-  await page.getByTestId("profiles-1-edit").click();
-  await stateIs(session, "profile-gh-state", "signed-out", "in Work's new GitHub folder");
-  await page.getByTestId("profile-gh-sign-in").click();
-  await stateIs(session, "profile-gh-state", "signed-in", "after the stand-in's gh login");
-  const { gh } = await workFolders(session);
-  assert.ok(gh !== null, "Work was saved without its own GitHub");
-  const proved = (await starts(session)).some(
-    ({ tool, args, env }) =>
-      tool === "gh" &&
-      args.join(" ") === "api user --jq .login" &&
-      env?.folders["GH_CONFIG_DIR"] === gh,
-  );
-  assert.ok(proved, "the sign-in was never proved with gh api user in Work's folder");
-  await page.getByTestId("close-sign-in").click();
-  await page.getByTestId("profile-page-profiles").click();
-  await page.getByTestId("settings-back").click();
-  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await startOf(
-    session,
-    ({ tool, call, env }) =>
-      tool === "gh" && call === "pull-request" && env?.folders["GH_CONFIG_DIR"] === gh,
-    from,
-    "a pull request read with Work's GitHub folder",
-  );
-  const signedIn = (await starts(session)).length;
-  await page.getByTestId("new-session-menu").click();
-  await page.getByTestId("new-claude").click();
-  await startOf(
-    session,
-    ({ tool, env }) => tool === "claude" && env?.folders["GH_CONFIG_DIR"] === gh,
-    signedIn,
-    "Claude Code on Work's signed in GitHub",
-  );
-}
-
 async function switchBack(session: AppSession): Promise<void> {
   const { page } = session;
   await openProjectSettings(session);
@@ -242,7 +188,6 @@ export const profilesJourney: Journey = {
     const claudeFolder = await addAgentAndWork(session);
     await putOnWork(session);
     await startEverything(session, claudeFolder);
-    await readsWithGithub(session);
     await switchBack(session);
     assert.deepEqual(session.consoleErrors, [], "the window logged errors");
   },

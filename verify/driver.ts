@@ -386,17 +386,12 @@ async function seedProfiles(
   if (scenario.profiles === undefined) return;
   const profiles = [];
   const used = [];
-  for (const { onProject, claude, codex, gh, ...profile } of scenario.profiles) {
+  for (const { onProject, claude, codex, ...profile } of scenario.profiles) {
     const id = randomUUID();
-    const parts: Record<"claude" | "codex" | "gh", string | null> = {
-      claude: null,
-      codex: null,
-      gh: null,
-    };
+    const parts: Record<"claude" | "codex", string | null> = { claude: null, codex: null };
     for (const [tool, part] of [
       ["claude", claude],
       ["codex", codex],
-      ["gh", gh],
     ] as const) {
       if (part === null) continue;
       const folder = join(userHome, ".satellite", "profiles", id, tool);

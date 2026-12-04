@@ -7,7 +7,7 @@ import { profileTools, signInVariables } from "../../src/shared/profiles.ts";
 export const standInAccountFile = ".stand-in-account.json";
 export const standInAccountSchema = z.record(z.string(), z.string());
 
-const folderVariables = ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "GH_CONFIG_DIR"];
+const folderVariables = ["CLAUDE_CONFIG_DIR", "CODEX_HOME"];
 
 function standInFolder(variable: string, fallback: string[]): string {
   const set = process.env[variable];

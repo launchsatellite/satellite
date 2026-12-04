@@ -79,7 +79,6 @@ export const homeVariables: ReadonlySet<string> = new Set([
   "USERPROFILE",
   "CLAUDE_CONFIG_DIR",
   "CODEX_HOME",
-  "GH_CONFIG_DIR",
 ]);
 const runtimeVariables = new Set([
   "PATH",
@@ -110,8 +109,6 @@ const profileSchema = z.strictObject({
   onProject: z.boolean(),
   claude: profilePartSchema,
   codex: profilePartSchema,
-  gh: profilePartSchema,
-  commits: z.strictObject({ name: z.string().min(1), email: z.string().min(3) }).nullable(),
 });
 
 export const scenarioSchema = z.strictObject({

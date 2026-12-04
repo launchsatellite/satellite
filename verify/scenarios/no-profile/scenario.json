@@ -1,31 +1,20 @@
 {
-  "description": "A clone of a local upstream with a pushed alpha workspace and no profile yet, Claude Code, Codex and gh stand-ins that report fake accounts for your setup, your setup's gh signed in as octo-verify, a fake ANTHROPIC_API_KEY in the app's environment, an empty zsh settings file so a shell asks nothing, and Satellite set to the light theme.",
-  "folders": [
-    {
-      "name": "upstream",
-      "steps": [
-        { "write": { "path": "README.md", "content": "# Verify repo\n" } },
-        { "git": ["init", "-b", "main"] },
-        { "git": ["add", "."] },
-        { "git": ["commit", "-m", "first commit"] }
-      ]
-    }
+  "description": "A repo with an alpha workspace and no profile yet, Claude Code and Codex stand-ins that report fake accounts for your setup, a fake ANTHROPIC_API_KEY in the app's environment, an empty zsh settings file so a shell asks nothing, and Satellite set to the light theme.",
+  "repo": [
+    { "write": { "path": "README.md", "content": "# Verify repo\n" } },
+    { "git": ["init", "-b", "main"] },
+    { "git": ["add", "."] },
+    { "git": ["commit", "-m", "first commit"] }
   ],
-  "repo": [{ "git": ["clone", "../folders/upstream", "."] }],
   "home": [
     {
       "path": "interface.json",
       "content": "{\"version\":5,\"selected\":null,\"columns\":{\"left\":248,\"right\":440},\"sidebar\":\"shown\",\"theme\":\"light\",\"notifications\":true,\"guideSeen\":true,\"files\":[]}"
     }
   ],
-  "workspaces": [{ "name": "alpha", "steps": [{ "git": ["push", "-u", "origin", "HEAD"] }] }],
+  "workspaces": [{ "name": "alpha", "steps": [] }],
   "userHome": [
     { "path": ".zshrc", "content": "\n" },
-    {
-      "path": ".config/gh/hosts.yml",
-      "content": "github.com:\n    git_protocol: https\n    user: octo-verify\n"
-    },
-    { "path": ".config/gh/.stand-in-account.json", "content": "{\"login\":\"octo-verify\"}" },
     {
       "path": ".claude/.stand-in-account.json",
       "content": "{\"email\":\"you@example.com\",\"subscriptionType\":\"max\"}"
