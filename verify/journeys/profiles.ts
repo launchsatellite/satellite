@@ -204,7 +204,8 @@ async function readsWithGithub(session: AppSession): Promise<void> {
     "a pull request read with Work's GitHub folder",
   );
   const signedIn = (await starts(session)).length;
-  await page.getByTestId("new-session").click();
+  await page.getByTestId("new-session-menu").click();
+  await page.getByTestId("new-claude").click();
   await startOf(
     session,
     ({ tool, env }) => tool === "claude" && env?.folders["GH_CONFIG_DIR"] === gh,
