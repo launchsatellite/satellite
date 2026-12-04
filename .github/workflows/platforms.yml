@@ -187,5 +187,7 @@ jobs:
             release/Satellite-*.exe
             release/Satellite-*.AppImage
             release/Satellite-*.deb
+            release/Satellite-*.blockmap
+            release/latest*.yml
             release/SHA256SUMS-*.txt
             release/third-party-licenses.md
