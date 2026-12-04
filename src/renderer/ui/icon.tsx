@@ -25,11 +25,18 @@ export type IconName =
   | "more"
   | "info"
   | "image"
-  | "minus";
+  | "minus"
+  | "profile";
 
 const shapes: Record<IconName, ReactNode> = {
   plus: <path d="M8 3v10M3 8h10" />,
   minus: <path d="M3.5 8h9" />,
+  profile: (
+    <>
+      <circle cx="8" cy="5.5" r="2.5" />
+      <path d="M3.25 13.5c.75-2.35 2.5-3.5 4.75-3.5s4 1.15 4.75 3.5" />
+    </>
+  ),
   search: (
     <>
       <circle cx="7" cy="7" r="4.25" />

@@ -62,6 +62,7 @@ import {
   usePullRequests,
   type PullRequestEntry,
 } from "../pull-request/use-pull-requests.ts";
+import { profileLimits } from "../../shared/profiles.ts";
 import { repeatedNames, shownParent, shownProject } from "../../shared/project-names.ts";
 import { curatedThemes } from "../../shared/themes/curated-themes.ts";
 import { visibleText } from "../../shared/visible-text.ts";
@@ -71,6 +72,8 @@ import { uncommittedWords } from "../projects/worktree-words.ts";
 import { WorktreesPanel, WorktreesSummary } from "../projects/worktrees-panel.tsx";
 import { nextStep, pullRequestFacts, type NextStepKind } from "../projects/next-step.ts";
 import { LooksProvider } from "../looks/project-looks.tsx";
+import { ProfilePage } from "../profiles/profile-page.tsx";
+import { ProfilesProvider, useProfileList } from "../profiles/use-profiles.tsx";
 import { ProjectSettings } from "../projects/project-settings.tsx";
 import { RemoveProjectDialog } from "../projects/remove-project-dialog.tsx";
 import { runningHere } from "../projects/running-here.ts";
@@ -131,7 +134,8 @@ import { TopRow, useWindowFrame } from "./top-row.tsx";
 
 type CommandSpec = Omit<Command, "run"> & { run: () => void | Promise<void> };
 type Shown =
-  | { kind: "settings" }
+  | { kind: "settings"; section?: string }
+  | { kind: "profile"; id: string | null; key: string }
   | { kind: "agents" }
   | { kind: "repo"; projectId: string }
   | { kind: "new-workspace"; projectId: string };
@@ -268,6 +272,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const { state, update } = useInterfaceState(initial, notify);
   const { projects, add, drop, remove, move, upsertWorkspace, dropWorkspace, refresh } =
     useProjects(notify);
+  const profileList = useProfileList(projects, notify);
   const [customAgents, setCustomAgents] = useState(saved);
   const choices = useMemo(() => agentChoices(customAgents), [customAgents]);
   const lastAgent = choiceOf(choices, state.agent);
@@ -324,6 +329,12 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   }, []);
   const closePage = useCallback(() => {
     setPage(null);
+  }, []);
+  const showProfiles = useCallback(() => {
+    setPage({ kind: "settings", section: "settings-profiles" });
+  }, []);
+  const openProfile = useCallback((id: string | null) => {
+    setPage({ kind: "profile", id, key: crypto.randomUUID() });
   }, []);
   const askAboutLink = useCallback((address: string, description: string) => {
     setAsking({ address, description });
@@ -1699,6 +1710,15 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
             },
           },
           {
+            id: "profiles.new",
+            title: "New profile",
+            available: profileList.loaded && profileList.profiles.length < profileLimits.profiles,
+            run: () => {
+              setPalette(null);
+              openProfile(null);
+            },
+          },
+          {
             id: "tools.check",
             title: "Check git, gh and Claude Code",
             available: true,
@@ -1926,6 +1946,8 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     askPullRequestLink,
     guideListed,
     showGuide,
+    profileList,
+    openProfile,
     sidebarShown,
     showSidebar,
     newWorkspace,
@@ -2332,6 +2354,18 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                   frame={frameLook}
                   edges={centreEdges}
                 />
+              ) : page?.kind === "profile" ? (
+                <ProfilePage
+                  key={page.key}
+                  id={page.id}
+                  projects={projects ?? []}
+                  onBack={showProfiles}
+                  onAskLink={askTerminalLink}
+                  notify={notify}
+                  start={sidebarLead}
+                  frame={frameLook}
+                  edges={centreEdges}
+                />
               ) : page?.kind === "new-workspace" ? (
                 <NewWorkspacePage
                   key={page.projectId}
@@ -2506,6 +2540,14 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                 showGuide();
               }}
               onLink={askAboutLink}
+              projectCount={projects?.length ?? 0}
+              onNewProfile={() => {
+                openProfile(null);
+              }}
+              onEditProfile={openProfile}
+              onAskLink={askTerminalLink}
+              notify={notify}
+              section={page.section}
               onClose={closePage}
               frame={pageLook}
               sidebar={sidebarShown ? columns.sidebar : interfaceLimits.sidebar.initial}
@@ -2570,7 +2612,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   );
   return (
     <LooksProvider projects={projects} notify={notify}>
-      {content}
+      <ProfilesProvider value={profileList}>{content}</ProfilesProvider>
     </LooksProvider>
   );
 }
