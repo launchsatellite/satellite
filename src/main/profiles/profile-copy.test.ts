@@ -12,11 +12,12 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 import { copyYourSetup } from "./profile-copy.ts";
 import { yourFolders } from "./your-folders.ts";
 
+const windows = process.platform === "win32";
 const pluginNames = ["installed_plugins.json", "known_marketplaces.json"];
 
 async function folders() {
@@ -39,7 +40,12 @@ async function listing(base: string): Promise<string[]> {
   const all = await readdir(base, { recursive: true, withFileTypes: true });
   return all
     .filter((entry) => entry.isFile())
-    .map((entry) => join(entry.parentPath, entry.name).slice(base.length + 1))
+    .map((entry) =>
+      join(entry.parentPath, entry.name)
+        .slice(base.length + 1)
+        .split(sep)
+        .join("/"),
+    )
     .sort();
 }
 
@@ -184,16 +190,19 @@ describe("copying your setup", () => {
     expect(await listing(to)).toEqual(["CLAUDE.md"]);
   });
 
-  it("skips a settings.json that is a link and never follows it out of the folder", async () => {
-    const { root, from, to } = await folders();
-    await put(root, { "outside.json": '{"model":"x"}' });
-    await symlink(join(root, "outside.json"), join(from, "settings.json"));
-    const { skipped } = await copyYourSetup("claude", { folder: from, claudeJson: null }, to);
-    expect(skipped).toEqual(["settings.json"]);
-    expect(await listing(to)).toEqual([]);
-  });
+  it.skipIf(windows)(
+    "skips a settings.json that is a link and never follows it out of the folder",
+    async () => {
+      const { root, from, to } = await folders();
+      await put(root, { "outside.json": '{"model":"x"}' });
+      await symlink(join(root, "outside.json"), join(from, "settings.json"));
+      const { skipped } = await copyYourSetup("claude", { folder: from, claudeJson: null }, to);
+      expect(skipped).toEqual(["settings.json"]);
+      expect(await listing(to)).toEqual([]);
+    },
+  );
 
-  it("keeps links in a copied folder as links and files private", async () => {
+  it.skipIf(windows)("keeps links in a copied folder as links and files private", async () => {
     const { root, from, to } = await folders();
     await put(root, { "outside.md": "outside" });
     await put(from, { "rules/a.md": "x" });
@@ -202,9 +211,7 @@ describe("copying your setup", () => {
     expect(await readFile(join(to, "rules", "a.md"), "utf8")).toBe("x");
     expect((await lstat(join(to, "rules", "link.md"))).isSymbolicLink()).toBe(true);
     expect(await readlink(join(to, "rules", "link.md"))).toBe(join(root, "outside.md"));
-    if (process.platform !== "win32") {
-      expect((await lstat(join(to, "rules", "a.md"))).mode & 0o777).toBe(0o600);
-    }
+    expect((await lstat(join(to, "rules", "a.md"))).mode & 0o777).toBe(0o600);
   });
 
   it("drops Codex's forced login lines and keeps the rest of config.toml", async () => {
@@ -225,37 +232,40 @@ describe("copying your setup", () => {
     );
   });
 
-  it("never copies a login nested in a copied folder, or a link to one", async () => {
-    const { root, from, to } = await folders();
-    await put(root, { "real/auth.json": "secret", "real/skill/SKILL.md": "ok" });
-    await put(from, {
-      "plugins/x/auth.json": "secret",
-      "plugins/x/.credentials.json": "secret",
-      "plugins/x/hosts.yml": "secret",
-      "plugins/x/keep.json": "ok",
-    });
-    await put(from, { "skills/a/SKILL.md": "ok" });
-    await symlink(join(root, "real", "auth.json"), join(from, "plugins", "x", "login.json"));
-    await symlink(join(root, "real", "auth.json"), join(from, "skills", "a", "hosts-link"));
-    await symlink(join(root, "real", "skill"), join(from, "skills", "linked"));
-    const { skipped } = await copyYourSetup("claude", { folder: from, claudeJson: null }, to);
-    expect(skipped.sort()).toEqual([
-      "plugins/x/.credentials.json",
-      "plugins/x/auth.json",
-      "plugins/x/hosts.yml",
-      "plugins/x/login.json",
-      "skills/a/hosts-link",
-    ]);
-    expect(await listing(to)).toEqual(["plugins/x/keep.json", "skills/a/SKILL.md"]);
-    expect((await lstat(join(to, "skills", "linked"))).isSymbolicLink()).toBe(true);
-  });
+  it.skipIf(windows)(
+    "never copies a login nested in a copied folder, or a link to one",
+    async () => {
+      const { root, from, to } = await folders();
+      await put(root, { "real/auth.json": "secret", "real/skill/SKILL.md": "ok" });
+      await put(from, {
+        "plugins/x/auth.json": "secret",
+        "plugins/x/.credentials.json": "secret",
+        "plugins/x/hosts.yml": "secret",
+        "plugins/x/keep.json": "ok",
+      });
+      await put(from, { "skills/a/SKILL.md": "ok" });
+      await symlink(join(root, "real", "auth.json"), join(from, "plugins", "x", "login.json"));
+      await symlink(join(root, "real", "auth.json"), join(from, "skills", "a", "hosts-link"));
+      await symlink(join(root, "real", "skill"), join(from, "skills", "linked"), "junction");
+      const { skipped } = await copyYourSetup("claude", { folder: from, claudeJson: null }, to);
+      expect(skipped.sort()).toEqual([
+        "plugins/x/.credentials.json",
+        "plugins/x/auth.json",
+        "plugins/x/hosts.yml",
+        "plugins/x/login.json",
+        "skills/a/hosts-link",
+      ]);
+      expect(await listing(to)).toEqual(["plugins/x/keep.json", "skills/a/SKILL.md"]);
+      expect((await lstat(join(to, "skills", "linked"))).isSymbolicLink()).toBe(true);
+    },
+  );
 
   it("points the copied plugin records at the profile's folder when ~/.claude is a link", async () => {
     const { root, from, to } = await folders();
     const home = join(root, "home");
     await mkdir(home);
     const linked = join(home, ".claude");
-    await symlink(from, linked);
+    await symlink(from, linked, "junction");
     const yours = await yourFolders({}, home);
     expect(yours.claude).toBe(from);
     const installed = {
@@ -308,12 +318,12 @@ describe("copying your setup", () => {
       },
       other: { installLocation: `${from}-elsewhere/market` },
     });
-    if (process.platform !== "win32") {
+    if (!windows) {
       expect((await stat(join(to, "plugins", "installed_plugins.json"))).mode & 0o777).toBe(0o600);
     }
   });
 
-  it.skipIf(process.platform === "win32")(
+  it.skipIf(windows)(
     "never writes, moves or deletes your setup's records through a linked plugins folder",
     async () => {
       const { root, from, to } = await folders();

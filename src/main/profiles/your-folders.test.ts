@@ -11,12 +11,15 @@ async function temp() {
 describe("your folders", () => {
   it("falls back to the usual places under home", async () => {
     const home = await temp();
-    expect(await yourFolders({}, home, "linux")).toEqual({
+    expect(await yourFolders({}, home)).toEqual({
       claude: join(home, ".claude"),
       claudeJson: join(home, ".claude.json"),
       claudeGiven: join(home, ".claude"),
       codex: join(home, ".codex"),
-      gh: join(home, ".config", "gh"),
+      gh:
+        process.platform === "win32"
+          ? join(home, "AppData", "Roaming", "GitHub CLI")
+          : join(home, ".config", "gh"),
     });
   });
 
@@ -28,21 +31,21 @@ describe("your folders", () => {
       GH_CONFIG_DIR: join(home, "g"),
       XDG_CONFIG_HOME: join(home, "xdg"),
     };
-    expect(await yourFolders(env, home, "linux")).toEqual({
+    expect(await yourFolders(env, home)).toEqual({
       claude: join(home, "c"),
       claudeJson: join(home, "c", ".claude.json"),
       claudeGiven: join(home, "c"),
       codex: join(home, "x"),
       gh: join(home, "g"),
     });
-    expect((await yourFolders({ XDG_CONFIG_HOME: join(home, "xdg") }, home, "linux")).gh).toBe(
+    expect((await yourFolders({ XDG_CONFIG_HOME: join(home, "xdg") }, home)).gh).toBe(
       join(home, "xdg", "gh"),
     );
   });
 
   it("treats an empty variable as unset", async () => {
     const home = await temp();
-    expect((await yourFolders({ CODEX_HOME: "" }, home, "linux")).codex).toBe(join(home, ".codex"));
+    expect((await yourFolders({ CODEX_HOME: "" }, home)).codex).toBe(join(home, ".codex"));
   });
 
   it("puts GitHub's folder in AppData on Windows unless XDG_CONFIG_HOME is set, as gh does", async () => {
@@ -62,7 +65,7 @@ describe("your folders", () => {
     const home = await temp();
     await mkdir(join(home, "real"));
     await symlink(join(home, "real"), join(home, ".claude"), "junction");
-    const found = await yourFolders({}, home, "linux");
+    const found = await yourFolders({}, home);
     expect(found.claude).toBe(join(home, "real"));
     expect(found.codex).toBe(join(home, ".codex"));
   });
