@@ -8,7 +8,7 @@ After an agent opens a pull request, the one question left is what still stands 
 
 ## Scope
 
-- Ready, the rail's first panel ([015](../015-layout/spec.md)), fed by `gh` with the user's existing sign-in. Its header carries the card's pixel and answer, so it reads when folded.
+- Ready, the rail's first panel ([015](../015-layout/spec.md)), fed by `gh` with the user's existing sign-in, or the project's profile's ([019](../019-profiles/spec.md)). Its header carries the card's pixel and answer, so it reads when folded.
 - Ready is absent on a default or target branch, pushed or not. With no remote, the main workspace's branch counts as the default. Where a remote's default is unknown, no branch name is guessed, so Ready stays.
 - It appears by itself when the workspace's branch has a pull request opened by the user, their agent, or an owner, a member or a collaborator of the repository. Without one, Ready says so. When `gh` cannot answer, its sentence names the fix.
 - A card says Nothing blocks the merge with a volt pixel, or 1 thing blocks the merge or N things block the merge, then the number and the head into the base. It never says ready to merge or safe. A merged or closed pull request says Merged or Closed with no rows.
