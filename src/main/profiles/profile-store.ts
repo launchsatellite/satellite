@@ -524,7 +524,8 @@ export function createProfileStore({
       const next = profileId === null ? others : [...others, { projectId, profileId }];
       const unsettled =
         doubted.has(projectId) || [...removing.values()].some((moved) => moved.includes(projectId));
-      const same = next.length === used.length && next.every((entry) => used.includes(entry));
+      const same =
+        (used.find((entry) => entry.projectId === projectId)?.profileId ?? null) === profileId;
       if (same && !unsettled) return;
       await changingAccounts([projectId], () =>
         writeUsed(

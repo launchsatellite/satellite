@@ -368,6 +368,19 @@ describe("profile store", () => {
     expect(await store.profileOf(alphaId)).toEqual(client);
   });
 
+  it("picking the profile a project already has changes nothing, even after a restart", async () => {
+    const { create, cleaned } = await setUp();
+    const store = create();
+    const { profile } = await store.save(draft("Work"));
+    await store.use(alphaId, profile.id);
+    await store.flush();
+    cleaned.forgot.length = 0;
+    const restarted = create();
+    await restarted.use(alphaId, profile.id);
+    await restarted.use(betaId, null);
+    expect(cleaned.forgot).toEqual([]);
+  });
+
   it("forgetProject drops the project's entry", async () => {
     const { create } = await setUp();
     const store = create();
