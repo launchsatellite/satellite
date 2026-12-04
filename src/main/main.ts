@@ -70,7 +70,9 @@ import { createWatch, type Watch } from "./watch/watch-service.ts";
 import { forkWatcher } from "./watch/watcher-child.ts";
 import { workspaceHandlers, type Workspaces } from "./workspaces/workspace-handlers.ts";
 import { createQuitGate } from "./window/quit-gate.ts";
-import type { QuitFacts } from "./window/quit-question.ts";
+import type { Leaving, QuitFacts } from "./window/quit-question.ts";
+import { createAppUpdater } from "./platform/app-updater.ts";
+import { createUpdates, type Updates } from "./updates/updates.ts";
 import { settleForQuit } from "./window/quit-settle.ts";
 import { prepareVerification, startedByDriver, underVerification } from "./window/verification.ts";
 
@@ -101,6 +103,28 @@ interface Parts {
 const ptyKillAgent = "conpty_console_list_agent";
 
 let leaving = false;
+let leavingAs: Leaving = "quit";
+let updates: Updates | undefined;
+
+const realClock = {
+  now: () => performance.now(),
+  after: (ms: number, run: () => void) => {
+    const timer = setTimeout(run, ms).unref();
+    return {
+      cancel: () => {
+        clearTimeout(timer);
+      },
+    };
+  },
+};
+
+let asking = false;
+
+function restartToUpdate(): void {
+  if (asking) return;
+  leavingAs = "restart";
+  app.quit();
+}
 
 async function quitFacts({ terminals, processes }: Parts): Promise<QuitFacts> {
   const states = terminals.quitStates();
@@ -128,9 +152,19 @@ async function start({
   await app.whenReady();
   prepareSystemNotices();
   await listening;
+  const shownUpdates = createUpdates({
+    updater: createAppUpdater,
+    restart: restartToUpdate,
+    quit: () => {
+      app.quit();
+    },
+    clock: realClock,
+  });
+  updates = shownUpdates;
   const applyInterface = (state: InterfaceState) => {
     showTheme(state.theme);
     notices.setEnabled(state.notifications);
+    shownUpdates.setEnabled(state.updates);
   };
   applyInterface((await interfaceFile.load()).state);
   const entryUrl = rendererEntryUrl();
@@ -175,6 +209,7 @@ async function start({
       ...processes.handlers,
       ...linkHandlers(),
       ...windowFrameHandlers,
+      ...shownUpdates.handlers,
       ...watch.handlers,
     },
     allowedOrigin(entryUrl),
@@ -363,11 +398,21 @@ if (parts !== undefined) {
 app.on(
   "before-quit",
   createQuitGate(
-    async () => parts === undefined || askToQuit(await quitFacts(parts)),
+    async () => {
+      asking = true;
+      try {
+        const leave = parts === undefined || (await askToQuit(await quitFacts(parts), leavingAs));
+        if (!leave) leavingAs = "quit";
+        return leave;
+      } finally {
+        asking = false;
+      }
+    },
     () => settleForQuit(parts, quitBoundMs),
     () => {
       leaving = true;
-      app.quit();
+      if (leavingAs === "restart" && updates !== undefined) updates.install();
+      else app.quit();
     },
   ),
 );

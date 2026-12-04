@@ -17,6 +17,8 @@ export type BridgeErrorCode = z.output<typeof bridgeErrorCode>;
 export type ThemeChoice = z.output<typeof themeChoice>;
 export type TitleBarFrame = z.output<typeof titleBarFrame>;
 export type WindowFrame = z.output<typeof windowFrame>;
+export type UpdateState = z.output<typeof updateState>;
+export type UpdateFailure = z.output<typeof updateFailure>;
 export type SessionStatus = z.output<typeof sessionStatus>;
 export type SessionEnding = z.output<typeof sessionEnding>;
 export type TurnFailure = z.output<typeof turnFailure>;
@@ -187,6 +189,20 @@ const fileTabs = z
       .max(filesLimits.tabsPerWorkspace - 1),
   })
   .refine(({ paths, active }) => active < paths.length && new Set(paths).size === paths.length);
+export const updateVersion = z
+  .string()
+  .max(32)
+  .regex(/^\d{1,5}\.\d{1,5}\.\d{1,5}(?:-[0-9A-Za-z.]{1,12})?$/);
+const updateFailure = z.enum(["offline", "checksum", "read-only", "other"]);
+export const updateState = z.discriminatedUnion("phase", [
+  z.strictObject({ phase: z.literal("unavailable") }),
+  z.strictObject({ phase: z.literal("unchecked") }),
+  z.strictObject({ phase: z.literal("checking") }),
+  z.strictObject({ phase: z.literal("current") }),
+  z.strictObject({ phase: z.literal("downloading"), version: updateVersion }),
+  z.strictObject({ phase: z.literal("ready"), version: updateVersion }),
+  z.strictObject({ phase: z.literal("failed"), failure: updateFailure }),
+]);
 const agentId = z.enum(["claude", "codex"]);
 export const customAgentId = z.templateLiteral(["custom:", z.uuid()]);
 const agentKey = z.union([agentId, customAgentId]);
@@ -201,6 +217,7 @@ export const interfaceState = z.strictObject({
   theme: themeChoice,
   notifications: z.boolean(),
   answerCards: z.boolean(),
+  updates: z.boolean(),
   guideSeen: z.boolean(),
   agent: agentKey,
   files: z
@@ -397,6 +414,7 @@ export const defaultInterfaceState: InterfaceState = {
   theme: "system",
   notifications: true,
   answerCards: true,
+  updates: true,
   guideSeen: false,
   agent: "claude",
   files: [],
@@ -884,6 +902,9 @@ export const bridgeRequests = {
     response: empty,
   },
   "window.frame": { request: empty, response: windowFrame },
+  "updates.state": { request: empty, response: updateState },
+  "updates.check": { request: empty, response: empty },
+  "updates.restart": { request: empty, response: empty },
   "watch.start": { request: empty, response: z.strictObject({ live: watchedProjects }) },
   "links.open": {
     request: z.strictObject({ url: z.string().min(1).max(bridgeLimits.linkChars) }),
@@ -989,6 +1010,7 @@ export const bridgeEvents = {
   "notices.open": z.strictObject({ workspace: workspaceRef }),
   "window.frame": windowFrame,
   "window.settings": empty,
+  "updates.changed": updateState,
   "watch.changed": z.strictObject({ changed: watchedProjects, live: watchedProjects }),
   "pullRequests.needing": z.strictObject({
     needing: z
