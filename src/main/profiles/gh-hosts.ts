@@ -38,84 +38,56 @@ function blockUnder(lines: readonly string[], at: number): string[] {
   return block;
 }
 
-function unquoted(value: string): string {
-  return value.trim().replace(/^(["'])(.*)\1$/u, "$2");
-}
-
 function keyAt(block: readonly string[], matches: (key: string) => boolean): number {
   const depth = indentOf(block[0] ?? "");
   return block.findIndex((line) => {
     if (indentOf(line) !== depth) return false;
     const key = /^(.+?):(\s|$)/u.exec(line.trim())?.[1];
-    return key !== undefined && matches(unquoted(key));
+    return key !== undefined && matches(key);
   });
 }
 
 function scalarIn(block: readonly string[], key: string): string | undefined {
   const at = keyAt(block, (found) => found === key);
   if (at === -1) return undefined;
-  return unquoted(block[at]?.trim().slice(key.length + 1) ?? "");
+  return (
+    block[at]
+      ?.trim()
+      .slice(key.length + 1)
+      .trim() ?? ""
+  );
 }
 
-const unparsedStart = /^[-?{}[\]&*!|>%@`,#]/u;
+const ghLine = /^( *)([A-Za-z0-9._-]+):(?: ([A-Za-z0-9._@/+=~-]+))?$/u;
 
-function plainScalar(text: string): boolean {
-  if (text.startsWith('"')) return /^"[^"\\]*"$/u.test(text);
-  if (text.startsWith("'")) return /^'[^']*'$/u.test(text);
-  return !unparsedStart.test(text) && !/(:\s|\s#|["'])/u.test(text);
-}
-
-function entryOf(line: string): { key: string; value: string } | undefined {
-  const trimmed = line.trim();
-  const separator = /:(\s|$)/u.exec(trimmed);
-  if (separator === null) return undefined;
-  const key = trimmed.slice(0, separator.index);
-  const value = trimmed.slice(separator.index + 1).trim();
-  if (key === "" || !plainScalar(key) || (value !== "" && !plainScalar(value))) return undefined;
-  return { key: unquoted(key), value };
-}
-
-function plainBlock(block: readonly string[]): boolean {
-  const depths: number[] = [];
+function ghShaped(lines: readonly string[]): boolean {
+  let step: number | undefined;
   const keys: Set<string>[] = [];
   let opens = true;
-  for (const line of block) {
-    if (/^ *\t/u.test(line)) return false;
-    const entry = entryOf(line);
-    if (entry === undefined) return false;
-    const depth = indentOf(line);
-    const top = depths.at(-1);
-    if (top === undefined || depth > top) {
-      if (!opens) return false;
-      depths.push(depth);
-      keys.push(new Set());
-    } else {
-      while ((depths.at(-1) ?? -1) > depth) {
-        depths.pop();
-        keys.pop();
-      }
-      if (depths.at(-1) !== depth) return false;
-    }
-    const seen = keys.at(-1);
-    if (seen === undefined || seen.has(entry.key)) return false;
-    seen.add(entry.key);
-    opens = entry.value === "";
+  for (const line of lines) {
+    const match = ghLine.exec(line);
+    if (match === null) return false;
+    const indent = match[1]?.length ?? 0;
+    step ??= indent > 0 ? indent : undefined;
+    if (indent > 0 && (step === undefined || indent % step !== 0)) return false;
+    const level = indent === 0 || step === undefined ? 0 : indent / step;
+    if (level > keys.length || (level === keys.length && !opens)) return false;
+    if (level === keys.length) keys.push(new Set());
+    else keys.length = level + 1;
+    const seen = keys[level];
+    const key = match[2] ?? "";
+    if (seen === undefined || seen.has(key)) return false;
+    seen.add(key);
+    opens = match[3] === undefined;
   }
   return true;
 }
 
 function githubBlock(text: string): string[] | undefined {
-  const lines = text
-    .split(/\r?\n/u)
-    .filter((line) => line.trim() !== "" && !line.trimStart().startsWith("#"));
-  if (lines.some((line) => /^(---|\.\.\.)(\s|$)/u.test(line))) return undefined;
-  const named = (line: string) =>
-    indentOf(line) === 0 && /^(["']?)github\.com\1\s*:/u.test(line.trim());
-  const start = lines.findIndex(named);
-  if (start === -1 || lines.filter(named).length > 1) return undefined;
-  if (!/^["']?github\.com["']?:\s*$/u.test(lines[start] ?? "")) return undefined;
-  const block = blockUnder(lines, start);
-  return plainBlock(block) ? block : undefined;
+  const lines = text.split(/\r?\n/u).filter((line) => line.trim() !== "" && !/^ *#/u.test(line));
+  if (!ghShaped(lines)) return undefined;
+  const start = lines.indexOf("github.com:");
+  return start === -1 ? undefined : blockUnder(lines, start);
 }
 
 export function githubUserIn(text: string): string | undefined {

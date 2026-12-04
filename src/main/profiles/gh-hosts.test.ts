@@ -36,7 +36,8 @@ describe("githubUserIn", () => {
     ].join("\n");
     expect(githubUserIn(hosts)).toBe("octo-work");
     expect(githubUserIn(hosts.replaceAll("\n", "\r\n"))).toBe("octo-work");
-    expect(githubUserIn('"github.com":\n  user: "octo-work"\n')).toBe("octo-work");
+    expect(githubUserIn("# written by gh\ngithub.com:\n  user: octo-work\n")).toBe("octo-work");
+    expect(githubUserIn('"github.com":\n  user: octo-work\n')).toBeUndefined();
   });
 
   it("finds no user that is missing, nested, on another host or not a GitHub login", () => {
@@ -79,7 +80,7 @@ describe("tokensAgreeIn", () => {
     expect(tokensAgreeIn(hostsWith(null, "one"), "octo-work")).toBe(false);
     expect(tokensAgreeIn(hostsWith("two", "one"), "octo-work")).toBe(false);
     expect(tokensAgreeIn(hostsWith("one", null), "octo-work")).toBe(false);
-    expect(tokensAgreeIn(hostsWith('"one"', "one"), "octo-work")).toBe(true);
+    expect(tokensAgreeIn(hostsWith('"one"', "one"), "octo-work")).toBe(false);
     expect(tokensAgreeIn("", "octo-work")).toBe(false);
   });
 
@@ -126,6 +127,35 @@ describe("tokensAgreeIn", () => {
       tokensAgreeIn(`${hostsWith(null, null)}github.com:\n    user: octo-work\n`, "octo-work"),
     ).toBe(false);
     expect(githubUserIn('github.com:\n    user: "octo-work"\n    user: other\n')).toBeUndefined();
+  });
+
+  it("accepts the files gh writes and refuses any other line anywhere", () => {
+    const keyring = [
+      "github.com:",
+      "    users:",
+      "        octo-work:",
+      "    git_protocol: https",
+      "    user: octo-work",
+      "",
+    ].join("\n");
+    expect(githubUserIn(keyring)).toBe("octo-work");
+    expect(tokensAgreeIn(keyring, "octo-work")).toBe(true);
+    const plain = hostsWith("gho_Synthetic123", "gho_Synthetic123");
+    expect(githubUserIn(plain)).toBe("octo-work");
+    expect(tokensAgreeIn(plain, "octo-work")).toBe(true);
+    const others = `ghe.example.com:\n    user: someone\n${keyring}`;
+    expect(tokensAgreeIn(others, "octo-work")).toBe(true);
+    for (const root of [
+      "? github.com\n: {user: octo-work}",
+      '"git\\x68ub.com":\n    user: octo-work',
+      "other: {a: b}",
+      "other:  two spaces",
+      "   odd: indent",
+    ]) {
+      const text = `${root}\n${keyring}`;
+      expect(githubUserIn(text), root).toBeUndefined();
+      expect(tokensAgreeIn(text, "octo-work"), root).toBe(false);
+    }
   });
 
   it("refuses a github.com entry named twice, whatever form either one takes", () => {
