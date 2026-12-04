@@ -452,10 +452,10 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       const result = await invoke("profiles.use", { projectId, profileId });
       if (result.ok) forgetReads.current(projectId);
       if (result.ok && restart) restartProject(projectId);
-      if (!result.ok) notify(result.error.message, "error");
       await refreshProfiles();
+      return result.ok ? null : result.error.message;
     },
-    [notify, restartProject, refreshProfiles],
+    [restartProject, refreshProfiles],
   );
   const listedNames = useRef(new Map<string, string | null>());
   useEffect(() => {
@@ -2381,7 +2381,10 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                     <ProjectProfile
                       project={pageRepo}
                       running={runningIn(pageRepo.id)}
-                      onUse={(profileId) => switchProfile(pageRepo.id, profileId)}
+                      onUse={async (profileId) => {
+                        const failed = await switchProfile(pageRepo.id, profileId);
+                        if (failed !== null) notify(failed, "error");
+                      }}
                       onEdit={openProfile}
                       onAskLink={askTerminalLink}
                       notify={notify}

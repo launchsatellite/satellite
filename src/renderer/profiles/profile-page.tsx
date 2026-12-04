@@ -47,7 +47,7 @@ interface ProfilePageProps {
   id: string | null;
   projects: readonly ProjectView[];
   runningIn: (projectId: string) => number;
-  onUse: (projectId: string, profileId: string | null, restart: boolean) => Promise<void>;
+  onUse: (projectId: string, profileId: string | null, restart: boolean) => Promise<string | null>;
   onBack: () => void;
   onAskLink: (address: string) => void;
   notify: Notify;
@@ -414,6 +414,17 @@ export function ProfilePage({
     projects.filter(({ id: projectId }) =>
       used.some((entry) => entry.projectId === projectId && entry.profileId === savedId),
     );
+  const switchAll = async (
+    listed: readonly ProjectView[],
+    profileId: string | null,
+    restart: boolean,
+  ): Promise<string | null> => {
+    let failed: string | null = null;
+    for (const project of listed) {
+      failed = (await onUse(project.id, profileId, restart)) ?? failed;
+    }
+    return failed;
+  };
   const runningSessions = (listed: readonly ProjectView[]) =>
     listed.reduce((total, { id: projectId }) => total + runningIn(projectId), 0);
 
@@ -442,9 +453,14 @@ export function ProfilePage({
       return;
     }
     const saved = result.value;
-    for (const project of using) await onUse(project.id, saved.profile.id, true);
+    const failed = await switchAll(using, saved.profile.id, true);
     await refresh();
     setBusy(false);
+    if (failed !== null) {
+      setStored(saved.profile);
+      setSaid(failed);
+      return;
+    }
     if (savedId !== null) {
       if (saved.skipped.length > 0) {
         notify(`Satellite didn't copy ${listed(saved.skipped)}.`, "notice");
@@ -462,6 +478,7 @@ export function ProfilePage({
     if (busy || savedId === null) return;
     setBusy(true);
     setSaid(null);
+    if (signing === tool) setSigning(null);
     const result = await invoke("profiles.choose-folder", { id: savedId, tool });
     setBusy(false);
     if (!result.ok) {
@@ -471,15 +488,19 @@ export function ProfilePage({
     if (result.value.outcome === "canceled") return;
     const chosen = result.value.profile;
     setStored(chosen);
-    setBase(chosen);
     setDraft((current) => ({
       ...current,
       parts: { ...current.parts, [tool]: { choice: "own", copy: true } },
     }));
     statuses.ask(chosen.id);
     const using = usingThis();
-    for (const project of using) await onUse(project.id, chosen.id, false);
+    const failed = await switchAll(using, chosen.id, false);
     if (using.length === 0) await refresh();
+    if (failed !== null) {
+      setSaid(failed);
+      return;
+    }
+    setBase(chosen);
     const running = using.filter(({ id: projectId }) => runningIn(projectId) > 0);
     if (running.length > 0) setMoved(running);
   };
@@ -493,8 +514,12 @@ export function ProfilePage({
       setSaid(result.error.message);
       return;
     }
-    for (const project of using) await onUse(project.id, null, true);
+    const failed = await switchAll(using, null, true);
     await refresh();
+    if (failed !== null) {
+      setSaid(failed);
+      return;
+    }
     onBack();
   };
 
@@ -596,6 +621,7 @@ export function ProfilePage({
                   value={part.choice}
                   options={choices(tool)}
                   onChange={(choice) => {
+                    if (choice === "same" && signing === tool) setSigning(null);
                     change({
                       ...draft,
                       parts: { ...draft.parts, [tool]: { choice, copy: true } },
@@ -802,7 +828,9 @@ export function ProfilePage({
           }}
           onRestart={() => {
             setMoved(null);
-            for (const project of moved) void onUse(project.id, stored.id, true);
+            void switchAll(moved, stored.id, true).then((failed) => {
+              if (failed !== null) setSaid(failed);
+            });
           }}
         />
       )}
