@@ -521,7 +521,12 @@ export function createProfileStore({
       if (profileId !== null) await find(profileId);
       await loadDoubt();
       if (doubtAll) throw new BridgeFailure("refused", projectsUnread);
-      const others = used.filter((entry) => entry.projectId !== projectId);
+      const listed = new Set((await store.list()).map(({ id }) => id));
+      const known = (await store.writable()) ? listed : undefined;
+      const others = used.filter(
+        (entry) =>
+          entry.projectId !== projectId && (known === undefined || known.has(entry.projectId)),
+      );
       const next = profileId === null ? others : [...others, { projectId, profileId }];
       const unsettled =
         doubted.has(projectId) || [...removing.values()].some((moved) => moved.includes(projectId));

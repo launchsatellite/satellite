@@ -382,6 +382,21 @@ describe("profile store", () => {
     expect(cleaned.forgot).toEqual([]);
   });
 
+  it("a pick drops entries of projects no longer listed", async () => {
+    const { home, create, projects } = await setUp();
+    const store = create();
+    const { profile } = await store.save(draft("Work"));
+    await store.use(alphaId, profile.id);
+    projects.splice(
+      projects.findIndex(({ id }) => id === alphaId),
+      1,
+    );
+    await store.use(betaId, profile.id);
+    await store.flush();
+    const file: unknown = JSON.parse(await readFile(join(home, "project-profiles.json"), "utf8"));
+    expect(file).toEqual({ version: 1, used: [{ projectId: betaId, profileId: profile.id }] });
+  });
+
   it("forgetProject drops the project's entry", async () => {
     const { create } = await setUp();
     const store = create();
