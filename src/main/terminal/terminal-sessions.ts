@@ -1071,8 +1071,9 @@ export function createTerminalSessions({
     },
     quitStates() {
       freeGone();
-      const live = [...running].filter(({ ended }) => !ended);
-      const lost = [...running].filter((session) => session.lost).length;
+      const counted = [...running].filter(({ program }) => program !== "sign-in");
+      const live = counted.filter(({ ended }) => !ended);
+      const lost = counted.filter((session) => session.lost).length;
       return {
         sessions: live.length + lost,
         lost,

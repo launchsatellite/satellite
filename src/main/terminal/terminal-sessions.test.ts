@@ -354,10 +354,12 @@ describe("createTerminalSessions", () => {
     expect(spawnPty).toHaveBeenCalledTimes(3);
   });
 
-  it("closing the page's owner ends a sign-in", async () => {
-    const { handlers } = create();
+  it("closing the page's owner ends a sign-in, which quitting never counts", async () => {
+    const sessions = create();
+    const { handlers } = sessions;
     const { pages, first, mine } = owners();
     await handlers["terminal.start"]({ id: terminalId(1), ...signIn }, mine);
+    expect(sessions.quitStates()).toEqual({ sessions: 0, midTask: 0, unseen: 0, lost: 0 });
     pages.end(first);
     expect(ptys[0]?.kill).toHaveBeenCalledTimes(1);
   });
