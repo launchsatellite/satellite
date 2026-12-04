@@ -19,6 +19,7 @@ interface ProjectSettingsProps {
   sessions: number;
   onShowAgents: () => void;
   onRemove: () => void;
+  profile: ReactNode;
   onBack: () => void;
   frame: Frame;
   edges: { left: number; right: number };
@@ -265,6 +266,7 @@ export function ProjectSettings({
   sessions,
   onShowAgents,
   onRemove,
+  profile,
   onBack,
   frame,
   edges,
@@ -314,6 +316,7 @@ export function ProjectSettings({
           </Fact>
         </dl>
       </Section>
+      {profile}
       <section
         aria-label="Remove this project"
         className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-6"

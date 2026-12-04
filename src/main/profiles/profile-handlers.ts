@@ -1,6 +1,8 @@
 import type { ProfileView } from "../../shared/bridge-contract.ts";
 import type { BridgeHandlers } from "../bridge/registry.ts";
-import { shownFolder } from "../projects/project-list.ts";
+import { samePath } from "../platform/paths.ts";
+import { shownFolder, type ProjectStore } from "../projects/project-list.ts";
+import type { LastSessions } from "../sessions/last-sessions.ts";
 import type { ProfileStore, StoredProfile } from "./profile-store.ts";
 
 export function profileView(
@@ -12,8 +14,28 @@ export function profileView(
   return { ...profile, shown: { claude: shown(claude), codex: shown(codex), gh: shown(gh) } };
 }
 
+export function forgetAccounts({
+  last,
+  store,
+  stopReads,
+}: {
+  last: Pick<LastSessions, "forgetProject">;
+  store: Pick<ProjectStore, "project">;
+  stopReads: (covers: (folder: string) => boolean) => Promise<unknown>;
+}): (projectId: string) => Promise<void> {
+  return async (projectId) => {
+    const { path, workspaces } = await store.project(projectId);
+    const folders = [path, ...workspaces.map((workspace) => workspace.path)];
+    await Promise.all([
+      last.forgetProject(projectId),
+      stopReads((folder) => folders.some((own) => samePath(own, folder))),
+    ]);
+  };
+}
+
 export function createProfileHandlers(
   profiles: ProfileStore,
+  forget: (projectId: string) => Promise<void>,
 ): Pick<
   BridgeHandlers,
   "profiles.list" | "profiles.save" | "profiles.remove" | "profiles.choose-folder" | "profiles.use"
@@ -39,6 +61,7 @@ export function createProfileHandlers(
     },
     "profiles.use": async ({ projectId, profileId }) => {
       await profiles.use(projectId, profileId);
+      await forget(projectId);
       return {};
     },
   };

@@ -111,6 +111,7 @@ function fakeLast(sessionId?: string) {
     set: vi.fn<LastSessions["set"]>(() => Promise.resolve()),
     forget: vi.fn<LastSessions["forget"]>(() => Promise.resolve()),
     keepOnly: vi.fn<LastSessions["keepOnly"]>(() => Promise.resolve()),
+    forgetProject: vi.fn<LastSessions["forgetProject"]>(() => Promise.resolve()),
     hold: vi.fn<LastSessions["hold"]>(() => Promise.resolve(true)),
     held: vi.fn<LastSessions["held"]>(() => Promise.resolve([])),
     release: vi.fn<LastSessions["release"]>(() => Promise.resolve()),

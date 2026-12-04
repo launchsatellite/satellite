@@ -90,7 +90,7 @@ export function Line({
   );
 }
 
-function accountText(status: AccountStatus): string | null {
+export function accountText(status: AccountStatus): string | null {
   if (status.state !== "signed-in") return null;
   const words = [status.account, status.detail].filter((word) => word !== null);
   return words.length === 0 ? null : words.join(" · ");

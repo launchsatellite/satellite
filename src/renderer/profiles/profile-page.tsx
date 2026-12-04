@@ -46,6 +46,8 @@ interface Draft {
 interface ProfilePageProps {
   id: string | null;
   projects: readonly ProjectView[];
+  runningIn: (projectId: string) => number;
+  onUse: (projectId: string, profileId: string) => Promise<void>;
   onBack: () => void;
   onAskLink: (address: string) => void;
   notify: Notify;
@@ -109,6 +111,20 @@ function requestOf(id: string | null, draft: Draft): BridgeRequest<"profiles.sav
   };
 }
 
+function changesAccounts(
+  base: ProfileView,
+  now: ProfileView,
+  request: BridgeRequest<"profiles.save">,
+): boolean {
+  return (
+    profileTools.some(
+      (tool) =>
+        (base.parts[tool] === null) !== (request.parts[tool].choice === "same") ||
+        base.parts[tool] !== now.parts[tool],
+    ) || JSON.stringify(base.commits) !== JSON.stringify(request.commits)
+  );
+}
+
 function listed(names: readonly string[]): string {
   if (names.length <= 1) return names.join("");
   return `${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""}`;
@@ -159,6 +175,52 @@ function EnvironmentBox({ environment }: { environment: Environment | "failed" |
         </>
       )}
     </div>
+  );
+}
+
+function RestartDialog({
+  name,
+  projects,
+  running,
+  onClose,
+  onSave,
+}: {
+  name: string;
+  projects: readonly string[];
+  running: number;
+  onClose: () => void;
+  onSave: () => void;
+}) {
+  const shown = visibleText(name);
+  const one = running === 1;
+  return (
+    <Dialog
+      title={`Save ${shown} and restart its sessions?`}
+      testId="restart-profile-dialog"
+      returnFocusTo="profile-save"
+      onClose={onClose}
+      closable
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose} testId="restart-profile-cancel" autoFocus>
+            Cancel
+          </Button>
+          <Button onClick={onSave} testId="restart-profile-confirm">
+            Save and restart
+          </Button>
+        </>
+      }
+    >
+      <p data-testid="restart-profile-body" className="text-[13px] break-words text-fg2">
+        {one ? "1 session" : `${String(running)} sessions`} in{" "}
+        {listed(projects.map((project) => visibleText(project)))} {one ? "is" : "are"} running as{" "}
+        <b className="font-semibold text-fg">{shown}</b>.{" "}
+        {one
+          ? "It restarts with the new accounts and starts a new conversation"
+          : "They restart with the new accounts and start new conversations"}
+        , since a conversation stays with the account it ran in.
+      </p>
+    </Dialog>
   );
 }
 
@@ -228,6 +290,8 @@ function RemoveProfileDialog({
 export function ProfilePage({
   id,
   projects,
+  runningIn,
+  onUse,
   onBack,
   onAskLink,
   notify,
@@ -238,6 +302,8 @@ export function ProfilePage({
   const baseId = useId();
   const { profiles, used, refresh } = useProfiles();
   const [stored, setStored] = useState(() => profiles.find((profile) => profile.id === id));
+  const [base, setBase] = useState(stored);
+  const [restarting, setRestarting] = useState<readonly ProjectView[] | null>(null);
   const [draft, setDraft] = useState(() =>
     draftOf(
       stored,
@@ -288,21 +354,34 @@ export function ProfilePage({
     setSaid(null);
   };
 
-  const save = async () => {
+  const save = async (confirmed = false) => {
     if (busy || !ready) return;
     if (!emailFits) {
       setSaid(badEmail);
       return;
     }
+    const request = requestOf(savedId, draft);
+    const using =
+      base !== undefined && stored !== undefined && changesAccounts(base, stored, request)
+        ? projects.filter(({ id: projectId }) =>
+            used.some((entry) => entry.projectId === projectId && entry.profileId === savedId),
+          )
+        : [];
+    const running = using.filter(({ id: projectId }) => runningIn(projectId) > 0);
+    if (!confirmed && running.length > 0) {
+      setRestarting(running);
+      return;
+    }
     setBusy(true);
     setSaid(null);
-    const result = await invoke("profiles.save", requestOf(savedId, draft));
+    const result = await invoke("profiles.save", request);
     if (!result.ok) {
       setBusy(false);
       setSaid(result.error.message);
       return;
     }
     const saved = result.value;
+    for (const project of using) await onUse(project.id, saved.profile.id);
     await refresh();
     setBusy(false);
     if (savedId !== null) {
@@ -314,6 +393,7 @@ export function ProfilePage({
     }
     setSkipped(saved.skipped);
     setStored(saved.profile);
+    setBase(saved.profile);
     setDraft(draftOf(saved.profile, []));
   };
 
@@ -630,6 +710,20 @@ export function ProfilePage({
           Save
         </Button>
       </div>
+      {restarting !== null && stored !== undefined && (
+        <RestartDialog
+          name={stored.name}
+          projects={restarting.map(({ name }) => name)}
+          running={restarting.reduce((total, { id: projectId }) => total + runningIn(projectId), 0)}
+          onClose={() => {
+            setRestarting(null);
+          }}
+          onSave={() => {
+            setRestarting(null);
+            void save(true);
+          }}
+        />
+      )}
       {removing && stored !== undefined && (
         <RemoveProfileDialog
           profile={stored}

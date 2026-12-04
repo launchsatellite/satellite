@@ -17,7 +17,7 @@ import {
   profileOverlay,
   type Overlay,
 } from "./profiles/profile-environment.ts";
-import { createProfileHandlers } from "./profiles/profile-handlers.ts";
+import { createProfileHandlers, forgetAccounts } from "./profiles/profile-handlers.ts";
 import { createStatusReader } from "./profiles/profile-status.ts";
 import {
   createProfileStore,
@@ -130,6 +130,7 @@ async function start({
   changes,
   files,
   interfaceFile,
+  last,
   listening,
   looks,
   notices,
@@ -154,7 +155,14 @@ async function start({
   await hardenSession(session.defaultSession, entryUrl);
   hardenWebContents(entryUrl);
   handleAppProtocol(join(app.getAppPath(), "out/renderer"));
-  const profileHandlers = createProfileHandlers(profiles);
+  const profileHandlers = createProfileHandlers(
+    profiles,
+    forgetAccounts({
+      last,
+      store: projects.store,
+      stopReads: (covers) => pullRequests.stopReads(covers),
+    }),
+  );
   const statusReader = createStatusReader({ version: app.getVersion() });
   registerBridge(
     {

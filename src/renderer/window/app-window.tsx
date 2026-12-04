@@ -73,6 +73,7 @@ import { WorktreesPanel, WorktreesSummary } from "../projects/worktrees-panel.ts
 import { nextStep, pullRequestFacts, type NextStepKind } from "../projects/next-step.ts";
 import { LooksProvider } from "../looks/project-looks.tsx";
 import { ProfilePage } from "../profiles/profile-page.tsx";
+import { ProjectProfile } from "../profiles/project-profile.tsx";
 import { ProfilesProvider, useProfileList } from "../profiles/use-profiles.tsx";
 import { ProjectSettings } from "../projects/project-settings.tsx";
 import { RemoveProjectDialog } from "../projects/remove-project-dialog.tsx";
@@ -90,7 +91,13 @@ import { cardTurn, putOffKey } from "../answer-card/card-queue.ts";
 import { useCloseSession } from "../sessions/use-close-session.ts";
 import { agentChoices, choiceOf } from "../agents/agent-choices.ts";
 import { AgentsProvider } from "../agents/agents-context.tsx";
-import { tabLimit, tabLimitSentence, turnEnded, useSessions } from "../sessions/use-sessions.ts";
+import {
+  isRunning,
+  tabLimit,
+  tabLimitSentence,
+  turnEnded,
+  useSessions,
+} from "../sessions/use-sessions.ts";
 import { SettingsPage } from "../settings/settings-page.tsx";
 import { ToolCheckCard } from "../setup/tool-check.tsx";
 import { DropTarget } from "../ui/file-drop.tsx";
@@ -284,6 +291,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     forgetWorkspace,
     forgetGone,
     forgetProject,
+    restartProject,
   } = sessions;
   const closing = useCloseSession(sessions);
   const askToCloseSession = closing.ask;
@@ -432,6 +440,24 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   }, [projects, selectedId, selectedKey, update]);
   const allSessions = sessions.all;
   const openAgents = sessions.agents;
+  const runningIn = useCallback(
+    (projectId: string) =>
+      allSessions.filter((tab) => tab.workspace.projectId === projectId && isRunning(tab)).length,
+    [allSessions],
+  );
+  const refreshProfiles = profileList.refresh;
+  const switchProfile = useCallback(
+    async (projectId: string, profileId: string | null) => {
+      const result = await invoke("profiles.use", { projectId, profileId });
+      if (!result.ok) {
+        notify(result.error.message, "error");
+        return;
+      }
+      restartProject(projectId);
+      await refreshProfiles();
+    },
+    [notify, restartProject, refreshProfiles],
+  );
   const listedNames = useRef(new Map<string, string | null>());
   useEffect(() => {
     if (projects === undefined) return;
@@ -2349,6 +2375,16 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                   onRemove={() => {
                     askRemove(pageRepo);
                   }}
+                  profile={
+                    <ProjectProfile
+                      project={pageRepo}
+                      running={runningIn(pageRepo.id)}
+                      onUse={(profileId) => switchProfile(pageRepo.id, profileId)}
+                      onEdit={openProfile}
+                      onAskLink={askTerminalLink}
+                      notify={notify}
+                    />
+                  }
                   onBack={closePage}
                   start={sidebarLead}
                   frame={frameLook}
@@ -2359,6 +2395,8 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                   key={page.key}
                   id={page.id}
                   projects={projects ?? []}
+                  runningIn={runningIn}
+                  onUse={switchProfile}
                   onBack={showProfiles}
                   onAskLink={askTerminalLink}
                   notify={notify}

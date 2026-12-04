@@ -160,4 +160,22 @@ describe("createLastSessions", () => {
     await expect(last.set(main, "--help")).resolves.toBeUndefined();
     expect(await last.get(main)).toBeUndefined();
   });
+
+  it("forgetProject removes every saved session of that project and no other", async () => {
+    const home = await realpath(await mkdtemp(join(tmpdir(), "satellite-last-")));
+    const last = createLastSessions(home);
+    const elsewhere = {
+      projectId: "5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d",
+      workspace: "main",
+    } as const;
+    await last.set(main, first);
+    await last.set(other, second);
+    await last.set(elsewhere, first);
+    await last.forgetProject(projectId);
+    await last.flush();
+    const reloaded = createLastSessions(home);
+    expect(await reloaded.get(main)).toBeUndefined();
+    expect(await reloaded.get(other)).toBeUndefined();
+    expect(await reloaded.get(elsewhere)).toBe(first);
+  });
 });

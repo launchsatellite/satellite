@@ -3,6 +3,8 @@ import type { ProjectView } from "../../shared/bridge-contract.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { keyboardPlatform } from "../commands/shortcuts.ts";
 import { useLooks } from "../looks/project-looks.tsx";
+import { useProfiles } from "../profiles/use-profiles.tsx";
+import { ProfileMark } from "../ui/profile-mark.tsx";
 import { ProjectTile } from "../ui/project-tile.tsx";
 import { StatusPixel } from "../ui/status-pixel.tsx";
 import { withUniqueTestIds } from "../ui/unique-test-ids.ts";
@@ -78,6 +80,7 @@ function Chip({
 
 export function AgentsFilter({ projects, agents, chosen, onChange }: AgentsFilterProps) {
   const { faceOf } = useLooks();
+  const { profileOf } = useProfiles();
   const chips = withUniqueTestIds(
     projects.flatMap((project) => {
       const here = agents.filter((agent) => agent.ref.projectId === project.id);
@@ -113,6 +116,7 @@ export function AgentsFilter({ projects, agents, chosen, onChange }: AgentsFilte
       </Chip>
       {chips.map(({ project, count, pixel, testId }) => {
         const state = pixel === "idle" ? undefined : pixelLabel(pixel);
+        const profile = profileOf(project.id);
         return (
           <Chip
             key={project.id}
@@ -130,6 +134,9 @@ export function AgentsFilter({ projects, agents, chosen, onChange }: AgentsFilte
             <span dir="ltr" className="max-w-[160px] truncate [unicode-bidi:isolate]">
               <VisibleName text={project.name} />
             </span>
+            {profile !== undefined && (
+              <ProfileMark name={profile.name} hue={profile.hue} testId={`${testId}-mark`} />
+            )}
             {pixel !== "idle" && <StatusPixel state={pixel} size={6} />}
             <span className="font-pixel text-[11px] font-normal text-dim">{count}</span>
           </Chip>
