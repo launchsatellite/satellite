@@ -42,7 +42,7 @@ export interface ProfileStore {
   save(
     draft: ProfileDraft,
   ): Promise<{ profile: StoredProfile; made: ProfileTool[]; skipped: string[] }>;
-  remove(id: string): Promise<void>;
+  remove(id: string): Promise<readonly string[]>;
   chooseFolder(id: string, tool: ProfileTool): Promise<StoredProfile | undefined>;
   githubTicket(id: string, folder: string): number;
   recordGithub(
@@ -127,6 +127,10 @@ const projectsUnread = "Satellite can't read your projects right now. Try again 
 const unsureNotice =
   "Satellite can't tell which profile some projects use, so it won't start their tools. Pick each one's profile in its Project settings.";
 
+function removalStopped(name: string): string {
+  return `Removing ${name} didn't finish. Remove it again in Settings, Profiles, or pick a profile in Project settings.`;
+}
+
 function isReadable(kind: JsonReadOutcome["kind"]): boolean {
   return kind === "read" || kind === "missing";
 }
@@ -183,7 +187,7 @@ export function createProfileStore({
   let changing: Promise<unknown> = Promise.resolve();
   let choosing = false;
   let removing: ReadonlyMap<string, readonly string[]> = new Map();
-  const finished = new Set<string>();
+  const finished = new Map<string, readonly string[]>();
   let profilesWritten = false;
 
   const loadProfiles = async () => {
@@ -257,8 +261,9 @@ export function createProfileStore({
       return;
     }
     doubtAll = false;
+    const moving = new Set([...removing.values()].flat());
     for (const { id } of known) {
-      if (!used.some(({ projectId }) => projectId === id)) doubted.add(id);
+      if (!moving.has(id) && !used.some(({ projectId }) => projectId === id)) doubted.add(id);
     }
     handled = copies.slice(0, handledLimit);
     if (unwritable.has(kind)) return;
@@ -274,14 +279,13 @@ export function createProfileStore({
 
   const resumeRemovals = async () => {
     if (doubtAll || !(await profilesKnown()) || unwritable.has(await loadUsed())) return;
-    const left = new Map([...removing].filter(([id]) => profiles.some((kept) => kept.id === id)));
-    if (left.size === removing.size) return;
-    const done = [...removing.keys()].filter((id) => !left.has(id));
-    try {
-      await writeUsed(used, doubted, left);
-      for (const id of done) finished.add(id);
-    } catch (error) {
-      console.error("Satellite could not finish removing a profile", error);
+    for (const id of removing.keys()) {
+      if (profiles.some((kept) => kept.id === id)) continue;
+      try {
+        await finishRemoval(id);
+      } catch (error) {
+        console.error("Satellite could not finish removing a profile", error);
+      }
     }
   };
 
@@ -334,6 +338,18 @@ export function createProfileStore({
     doubted = nextDoubted;
     removing = nextRemoving;
     usedOnDisk = true;
+  };
+
+  const finishRemoval = async (id: string): Promise<readonly string[]> => {
+    const moved = removing.get(id) ?? [];
+    await writeUsed(
+      used,
+      new Set([...doubted].filter((projectId) => !moved.includes(projectId))),
+      new Map([...removing].filter(([profileId]) => profileId !== id)),
+      removalUnfinished,
+    );
+    finished.set(id, moved);
+    return moved;
   };
 
   const withoutProject = (projectId: string) =>
@@ -445,14 +461,15 @@ export function createProfileStore({
       refuseUnwritable(await loadProfiles());
       refuseUnwritable(await loadUsed());
       await loadDoubt();
-      const without = new Map([...removing].filter(([profileId]) => profileId !== id));
-      if (!profiles.some((profile) => profile.id === id)) {
-        if (removing.has(id) && !(await profilesKnown())) {
-          throw new BridgeFailure("refused", notSaved);
+      const profile = profiles.find((kept) => kept.id === id);
+      if (profile === undefined) {
+        if (!removing.has(id)) {
+          const done = finished.get(id);
+          if (done === undefined) throw new BridgeFailure("not-found", noProfile);
+          return done;
         }
-        if (removing.has(id)) await writeUsed(used, doubted, without, removalUnfinished);
-        else if (!finished.has(id)) throw new BridgeFailure("not-found", noProfile);
-        return;
+        if (!(await profilesKnown())) throw new BridgeFailure("refused", notSaved);
+        return finishRemoval(id);
       }
       if (!removing.has(id) && removing.size >= removingLimit) {
         throw new BridgeFailure("refused", notSaved);
@@ -474,8 +491,15 @@ export function createProfileStore({
         doubted,
         new Map([...removing, [id, moved]]),
       );
-      await writeProfiles(profiles.filter((profile) => profile.id !== id));
-      await writeUsed(used, doubted, without, removalUnfinished);
+      try {
+        await writeProfiles(profiles.filter((kept) => kept.id !== id));
+      } catch (error) {
+        if (error instanceof BridgeFailure) {
+          throw new BridgeFailure("failed", removalStopped(profile.name));
+        }
+        throw error;
+      }
+      return finishRemoval(id);
     });
 
   const use = (projectId: string, profileId: string | null) =>
@@ -642,10 +666,7 @@ export function createProfileStore({
         const removal = [...removing].find(([, moved]) => moved.includes(projectId));
         const removed = profiles.find(({ id }) => id === removal?.[0]);
         if (removed !== undefined) {
-          throw new BridgeFailure(
-            "refused",
-            `Removing ${removed.name} didn't finish. Remove it again in Settings, Profiles, or pick a profile in Project settings.`,
-          );
+          throw new BridgeFailure("refused", removalStopped(removed.name));
         }
         if (removal !== undefined || doubted.has(projectId) || doubtAll) {
           throw new BridgeFailure("refused", doubt);
