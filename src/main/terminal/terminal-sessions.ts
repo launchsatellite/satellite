@@ -256,7 +256,7 @@ export function createTerminalSessions({
   const unsettled = new Set<Session>();
   const running = new Set<Session>();
   const launches = new Map<string, WorkspaceSession>();
-  const prompts = new Map<string, number>();
+  let promptCount = 0;
   const recordedPrompt = new Map<string, number>();
   const watchedOwners = new WeakSet<BridgeOwner>();
   const goneOwners = new WeakSet<BridgeOwner>();
@@ -415,6 +415,17 @@ export function createTerminalSessions({
     session.waitOver.resolve();
   };
 
+  const placeOf = ({ projectId, workspace }: WorkspaceRef) => `${projectId}/${workspace}`;
+
+  const forgetPrompts = (session: Session) => {
+    if (session.program === "sign-in") return;
+    const place = placeOf(session.workspace);
+    const open = [...running].some(
+      (other) => other.program !== "sign-in" && placeOf(other.workspace) === place,
+    );
+    if (!open) recordedPrompt.delete(place);
+  };
+
   const freeGone = () => {
     for (const session of running) {
       if (!session.waitedOut || session.pty === undefined || !isGone(session.pty.pid)) continue;
@@ -424,6 +435,7 @@ export function createTerminalSessions({
         continue;
       }
       running.delete(session);
+      forgetPrompts(session);
       if (session.hold !== undefined) void last.release(session.hold.launch);
       void stopListenerOnceIdle();
     }
@@ -593,6 +605,7 @@ export function createTerminalSessions({
 
   const exited = async (session: Session, exitCode: number, signal: number | undefined) => {
     if (!running.delete(session)) return;
+    forgetPrompts(session);
     showStopped(session);
     await release(session);
     if (session.pty?.pid === 0 && !session.endedBySatellite) {
@@ -1002,6 +1015,9 @@ export function createTerminalSessions({
         (session) => session.program !== "sign-in" && session.workspace.projectId === projectId,
       );
       await stop(stopping);
+      for (const place of recordedPrompt.keys()) {
+        if (place.startsWith(`${projectId}/`)) recordedPrompt.delete(place);
+      }
       return !stopping.some((session) => running.has(session));
     },
     hookEvent(launchId, event, sessionId) {
@@ -1021,9 +1037,8 @@ export function createTerminalSessions({
       if (sessionId !== null) session.sessionId = sessionId;
       if (event.name === "UserPromptSubmit" && session.sessionId !== undefined) {
         const { workspace, sessionId: submitted, claudeFolder } = session;
-        const place = `${workspace.projectId}/${workspace.workspace}`;
-        const prompt = (prompts.get(place) ?? 0) + 1;
-        prompts.set(place, prompt);
+        const place = placeOf(workspace);
+        const prompt = ++promptCount;
         void profiles
           .profileOf(workspace.projectId)
           .then((profile) => {
