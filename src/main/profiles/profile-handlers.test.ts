@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { BridgeOwner } from "../bridge/registry.ts";
 import type { StoredProject } from "../projects/projects-file.ts";
 import { createLastSessions } from "../sessions/last-sessions.ts";

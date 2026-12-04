@@ -1,5 +1,5 @@
 import type { ProfileView } from "../../shared/bridge-contract.ts";
-import { BridgeFailure, type BridgeHandlers } from "../bridge/registry.ts";
+import type { BridgeHandlers } from "../bridge/registry.ts";
 import { shownFolder } from "../projects/project-list.ts";
 import type { LastSessions } from "../sessions/last-sessions.ts";
 import type { ProfileStore, StoredProfile } from "./profile-store.ts";
