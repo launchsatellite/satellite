@@ -179,8 +179,14 @@ describe("tokensAgreeIn", () => {
     ].join("\n");
     expect(githubUserIn(digits)).toBe("123");
     expect(tokensAgreeIn(digits, "123")).toBe(true);
-    const twice = digits.replace('        "123":\n', '        "123":\n        123:\n');
+    const twice = digits.replace(
+      '        "123":\n',
+      '        "123":\n            oauth_token: gho_Synthetic123\n        "123":\n',
+    );
     expect(githubUserIn(twice)).toBeUndefined();
+    expect(tokensAgreeIn(twice, "123")).toBe(false);
+    const plainBeside = digits.replace('        "123":\n', '        "123":\n        123:\n');
+    expect(githubUserIn(plainBeside)).toBeUndefined();
     expect(githubUserIn("github.com:\n    user: 123\n")).toBeUndefined();
     expect(githubUserIn("github.com:\n    user: null\n")).toBeUndefined();
   });
