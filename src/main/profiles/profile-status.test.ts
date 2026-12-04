@@ -204,7 +204,9 @@ describe("createStatusReader", () => {
       );
       const reader = createStatusReader({ folders, version: "0", show: (path) => path });
       return {
-        work: (await reader.read("6f1c2a7e-3b4d-4c5e-9f60-000000000001", overlay)).gh,
+        work: (
+          await reader.read("6f1c2a7e-3b4d-4c5e-9f60-000000000001", overlay, false, "octo-work")
+        ).gh,
         yours: (await reader.read(null, emptyOverlay)).gh,
       };
     };
@@ -220,7 +222,7 @@ describe("createStatusReader", () => {
     });
   });
 
-  it("an own GitHub with no github.com user in its folder is signed out without asking gh", async () => {
+  it("an own GitHub its folder or Satellite's proof doesn't vouch for is signed out without asking gh", async () => {
     const own = await mkdtemp(join(tmpdir(), "satellite-gh-"));
     const overlay: Overlay = { set: { GH_CONFIG_DIR: own }, remove: [], gitConfig: [] };
     vi.mocked(runTool).mockImplementation((tool, args) =>
@@ -231,8 +233,17 @@ describe("createStatusReader", () => {
       ),
     );
     const reader = createStatusReader({ folders, version: "0", show: (path) => path });
-    const { gh } = await reader.read("6f1c2a7e-3b4d-4c5e-9f60-000000000001", overlay);
-    expect(gh).toEqual({ state: "signed-out", folder: own, shown: own });
+    const id = "6f1c2a7e-3b4d-4c5e-9f60-000000000001";
+    expect((await reader.read(id, overlay, true, "octo-work")).gh).toEqual({
+      state: "signed-out",
+      folder: own,
+      shown: own,
+    });
+    await writeFile(join(own, "hosts.yml"), "github.com:\n    user: octo-work\n");
+    expect((await reader.read(id, overlay, true)).gh).toMatchObject({ state: "signed-out" });
+    expect((await reader.read(id, overlay, true, "octo-other")).gh).toMatchObject({
+      state: "signed-out",
+    });
     const asked = vi.mocked(runTool).mock.calls.filter(([, args]) => args[0] === "auth");
     expect(asked).toHaveLength(0);
   });

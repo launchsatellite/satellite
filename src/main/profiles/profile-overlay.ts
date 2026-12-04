@@ -1,7 +1,7 @@
 import { BridgeFailure } from "../bridge/registry.ts";
 import { resolveTool } from "../platform/tools.ts";
 import { ghKeepsProfilesApart } from "../tools/tool-check.ts";
-import { ghSignedIn } from "./gh-hosts.ts";
+import { githubUser, sameLogin } from "./gh-hosts.ts";
 import { emptyOverlay, profileOverlay, type Overlay } from "./profile-environment.ts";
 import type { StoredProfile } from "./profile-store.ts";
 
@@ -23,7 +23,10 @@ export async function overlayFor(
     } else if (!(await ghKeepsProfilesApart(gh))) {
       throw new BridgeFailure("refused", refusals.tooOld);
     }
-    if (refusals.signedOut !== undefined && !(await ghSignedIn(profile.parts.gh))) {
+    if (
+      refusals.signedOut !== undefined &&
+      !sameLogin(await githubUser(profile.parts.gh), profile.ghAccount)
+    ) {
       throw new BridgeFailure("refused", refusals.signedOut);
     }
   }

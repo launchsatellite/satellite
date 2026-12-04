@@ -14,7 +14,14 @@ export function profileView(
 ): ProfileView {
   const shown = (folder: string | null) => (folder === null ? null : show(folder));
   const { claude, codex, gh } = profile.parts;
-  return { ...profile, shown: { claude: shown(claude), codex: shown(codex), gh: shown(gh) } };
+  return {
+    id: profile.id,
+    name: profile.name,
+    hue: profile.hue,
+    parts: profile.parts,
+    commits: profile.commits,
+    shown: { claude: shown(claude), codex: shown(codex), gh: shown(gh) },
+  };
 }
 
 export function forgetAccounts({

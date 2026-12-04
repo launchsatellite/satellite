@@ -53,21 +53,29 @@ describe("overlayFor", () => {
     vi.mocked(resolveTool).mockResolvedValue(gh);
     vi.mocked(ghKeepsProfilesApart).mockResolvedValue(true);
     const folder = await ghFolder("github.com:\n    git_protocol: https\n    user: octo-work\n");
-    const overlay = await overlayFor(profile({ gh: folder }), starting);
+    const overlay = await overlayFor(
+      { ...profile({ gh: folder }), ghAccount: "octo-work" },
+      starting,
+    );
     expect(overlay.set).toEqual({ GH_CONFIG_DIR: folder });
   });
 
-  it("refuses a start on an own GitHub no one signed in to yet, and lets its sign-in run", async () => {
+  it("refuses a start on an own GitHub no sign-in through Satellite proved, and lets its sign-in run", async () => {
     vi.mocked(resolveTool).mockResolvedValue(gh);
     vi.mocked(ghKeepsProfilesApart).mockResolvedValue(true);
     const refused = new BridgeFailure("refused", ghSignedOutToStart);
-    for (const folder of [
-      await ghFolder(),
-      await ghFolder("github.com:\n    git_protocol: https\n"),
-      await ghFolder("enterprise.example.com:\n    user: octo-work\n"),
-    ]) {
-      await expect(overlayFor(profile({ gh: folder }), starting)).rejects.toEqual(refused);
-      const signingIn = await overlayFor(profile({ gh: folder }), { tooOld: ghTooOldToSignIn });
+    const named = "github.com:\n    user: octo-work\n";
+    for (const [hosts, ghAccount] of [
+      [undefined, "octo-work"],
+      ["github.com:\n    git_protocol: https\n", "octo-work"],
+      ["enterprise.example.com:\n    user: octo-work\n", "octo-work"],
+      [named, undefined],
+      [named, "octo-other"],
+    ] as const) {
+      const folder = await ghFolder(hosts);
+      const own = { ...profile({ gh: folder }), ...(ghAccount === undefined ? {} : { ghAccount }) };
+      await expect(overlayFor(own, starting)).rejects.toEqual(refused);
+      const signingIn = await overlayFor(own, { tooOld: ghTooOldToSignIn });
       expect(signingIn.set).toEqual({ GH_CONFIG_DIR: folder });
     }
   });

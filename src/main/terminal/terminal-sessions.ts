@@ -99,6 +99,7 @@ interface TerminalOptions {
     profileId: string,
     tool: ProfileTool,
   ) => Promise<{ profile: StoredProfile; overlay: Overlay }>;
+  signedIn: (profileId: string, tool: ProfileTool, folder: string) => Promise<void>;
 }
 interface Launch {
   readonly command: ResolvedCommand;
@@ -257,6 +258,7 @@ export function createTerminalSessions({
   onNeeding,
   overlayOf,
   signInProfile,
+  signedIn,
 }: TerminalOptions): TerminalSessions {
   const sessions = new Map<string, Session>();
   const unsettled = new Set<Session>();
@@ -611,6 +613,11 @@ export function createTerminalSessions({
       await last.forget(session.workspace, session.sessionId);
     }
     clearTimeout(session.statusTimer);
+    if (session.program === "sign-in" && session.cwd !== undefined) {
+      await signedIn(session.profile, session.tool, session.cwd).catch((error: unknown) => {
+        console.error("Satellite could not check a sign-in", error);
+      });
+    }
     tellExit(session, exitCode, ending);
     settle(session);
     await stopListenerOnceIdle();
@@ -770,6 +777,7 @@ export function createTerminalSessions({
       );
     }
     if (isEnded(session)) return undefined;
+    session.cwd = cwd;
     return { command, args: [...logins[session.tool]], prompted: false, cwd, overlay };
   };
 

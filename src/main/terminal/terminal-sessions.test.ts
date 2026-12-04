@@ -149,6 +149,7 @@ describe("createTerminalSessions", () => {
       overlayOf?: (projectId: string) => Promise<Overlay>;
       profile?: StoredProfile;
       signInRefusal?: (tool: ProfileTool) => string | undefined;
+      signedIn?: (profileId: string, tool: ProfileTool, folder: string) => Promise<void>;
     } = {},
   ) =>
     createTerminalSessions({
@@ -175,6 +176,7 @@ describe("createTerminalSessions", () => {
           ? Promise.resolve({ profile, overlay: profileOverlay(profile, undefined) })
           : Promise.reject(new BridgeFailure("not-found", "That profile is not in Satellite."));
       },
+      signedIn: options.signedIn ?? (() => Promise.resolve()),
     });
 
   beforeEach(async () => {
@@ -387,6 +389,24 @@ describe("createTerminalSessions", () => {
     expect(sent.mock.calls.map(([, event]) => event)).not.toContain("sessions.status");
     expect(last.set).not.toHaveBeenCalled();
     expect(last.forget).not.toHaveBeenCalled();
+  });
+
+  it("checks who a sign-in signed in to before the page hears it ended", async () => {
+    const order: string[] = [];
+    const signedIn = vi.fn((profileId: string, tool: ProfileTool, folder: string) => {
+      order.push(`checked ${profileId} ${tool} ${folder}`);
+      return Promise.resolve();
+    });
+    const sessions = create({ signedIn });
+    const { mine, sent } = owners();
+    sent.mockImplementation((_page, event) => {
+      if (event === "terminal.exit") order.push("told");
+    });
+    await sessions.handlers["terminal.start"]({ id: terminalId(1), ...signIn, tool: "gh" }, mine);
+    ptys[0]?.exit(0);
+    await vi.waitFor(() => {
+      expect(order).toEqual([`checked ${work.id} gh /profiles/work/gh`, "told"]);
+    });
   });
 
   it("a sign-in for a profile and tool already signing in is refused", async () => {

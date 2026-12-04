@@ -190,11 +190,18 @@ async function readsWithGithub(session: AppSession): Promise<void> {
   await stateIs(session, "profile-gh-state", "signed-out", "in Work's new GitHub folder");
   await page.getByTestId("profile-gh-sign-in").click();
   await stateIs(session, "profile-gh-state", "signed-in", "after the stand-in's gh login");
+  const { gh } = await workFolders(session);
+  assert.ok(gh !== null, "Work was saved without its own GitHub");
+  const proved = (await starts(session)).some(
+    ({ tool, args, env }) =>
+      tool === "gh" &&
+      args.join(" ") === "api user --jq .login" &&
+      env?.folders["GH_CONFIG_DIR"] === gh,
+  );
+  assert.ok(proved, "the sign-in was never proved with gh api user in Work's folder");
   await page.getByTestId("close-sign-in").click();
   await page.getByTestId("profile-page-profiles").click();
   await page.getByTestId("settings-back").click();
-  const { gh } = await workFolders(session);
-  assert.ok(gh !== null, "Work was saved without its own GitHub");
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await startOf(
     session,

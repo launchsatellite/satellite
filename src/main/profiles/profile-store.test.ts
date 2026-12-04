@@ -614,6 +614,30 @@ describe("profile store", () => {
     expect(await store.profileOf(alphaId)).toBeUndefined();
   });
 
+  it("keeps a proved GitHub account only for the folder it was proved in", async () => {
+    const { home, picked, create } = await setUp();
+    const store = create();
+    const work = { claude: same, codex: same, gh: own };
+    const { profile } = await store.save(draft("Work", { parts: work }));
+    const folder = profile.parts.gh ?? "";
+    await store.recordGithub(profile.id, join(home, "elsewhere"), "octo-work");
+    expect((await store.profile(profile.id)).ghAccount).toBeUndefined();
+    await store.recordGithub(profile.id, folder, "octo-work");
+    await store.save(draft("Work 2", { id: profile.id, parts: work }));
+    await store.flush();
+    expect((await create().profile(profile.id)).ghAccount).toBe("octo-work");
+    await store.recordGithub(profile.id, folder, undefined);
+    expect((await store.profile(profile.id)).ghAccount).toBeUndefined();
+    await store.recordGithub(profile.id, folder, "octo-work");
+    await mkdir(join(home, "mine"));
+    picked.path = join(home, "mine");
+    await store.chooseFolder(profile.id, "gh");
+    expect((await store.profile(profile.id)).ghAccount).toBeUndefined();
+    await store.recordGithub(profile.id, join(home, "mine"), "octo-work");
+    await store.save(draft("Work", { id: profile.id, parts: { ...work, gh: same } }));
+    expect((await store.profile(profile.id)).ghAccount).toBeUndefined();
+  });
+
   it("every mix of unreadable files gives one notice the page accepts", () => {
     const kinds = ["read", "missing", "set-aside", "not-moved", "not-read", "newer"] as const;
     const schema = bridgeRequests["profiles.list"].response.shape.notice;

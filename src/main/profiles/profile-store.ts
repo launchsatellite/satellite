@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { BrowserWindow } from "electron";
 import { z } from "zod";
 import {
+  ghLogin,
   profileCommits,
   profileName,
   type BridgeRequest,
@@ -25,7 +26,7 @@ import {
 import { copyYourSetup } from "./profile-copy.ts";
 import type { YourFolders } from "./your-folders.ts";
 
-export type StoredProfile = StoredProfileView;
+export type StoredProfile = StoredProfileView & { ghAccount?: string };
 export type ProfileDraft = BridgeRequest<"profiles.save">;
 export interface StoredProfiles {
   profiles: StoredProfile[];
@@ -43,6 +44,7 @@ export interface ProfileStore {
   ): Promise<{ profile: StoredProfile; made: ProfileTool[]; skipped: string[] }>;
   remove(id: string): Promise<void>;
   chooseFolder(id: string, tool: ProfileTool): Promise<StoredProfile | undefined>;
+  recordGithub(id: string, folder: string, login: string | undefined): Promise<void>;
   use(projectId: string, profileId: string | null): Promise<void>;
   forgetProject(projectId: string): Promise<void>;
   flush(): Promise<void>;
@@ -77,6 +79,7 @@ const storedProfile = z.strictObject({
     gh: folder.nullable(),
   }),
   commits: profileCommits.nullable(),
+  ghAccount: z.string().regex(ghLogin).optional(),
 });
 const profilesSchema = z
   .strictObject({
@@ -356,6 +359,9 @@ export function createProfileStore({
         hue: draft.hue,
         parts,
         commits: draft.commits,
+        ...(existing?.ghAccount !== undefined && parts.gh === existing.parts.gh
+          ? { ghAccount: existing.ghAccount }
+          : {}),
       };
       await loadUsed();
       if (!usedOnDisk) {
@@ -475,11 +481,22 @@ export function createProfileStore({
           "Another profile already uses that folder. Choose another one.",
         );
       }
-      const profile = { ...current, parts: { ...current.parts, [tool]: real } };
+      const profile: StoredProfile = { ...current, parts: { ...current.parts, [tool]: real } };
+      if (tool === "gh") delete profile.ghAccount;
       await writeProfiles(profiles.map((kept) => (kept.id === id ? profile : kept)));
       return profile;
     });
   };
+
+  const recordGithub = (id: string, folder: string, login: string | undefined) =>
+    queued(async () => {
+      const current = await find(id);
+      if (current.parts.gh !== folder || current.ghAccount === login) return;
+      const profile: StoredProfile = { ...current };
+      if (login === undefined) delete profile.ghAccount;
+      else profile.ghAccount = login;
+      await writeProfiles(profiles.map((kept) => (kept.id === id ? profile : kept)));
+    });
 
   const forgetProject = (projectId: string) =>
     queued(async () => {
@@ -551,6 +568,7 @@ export function createProfileStore({
     save,
     remove,
     chooseFolder: choose,
+    recordGithub,
     use,
     forgetProject,
     async flush() {

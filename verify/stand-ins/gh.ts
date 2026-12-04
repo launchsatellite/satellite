@@ -111,6 +111,11 @@ function ownAccount(): { stdout: string; stderr: string; exitCode: number } | un
       };
 }
 
+function provingLogin(): boolean {
+  const folder = process.env["GH_CONFIG_DIR"];
+  return folder !== undefined && folder !== "" && args.join(" ") === "api user --jq .login";
+}
+
 const own = ownAccount();
 const found = exactAnswer() ?? (call === null ? undefined : callAnswer());
 if (args[0] === "auth" && args[1] === "login") {
@@ -122,6 +127,10 @@ if (args[0] === "auth" && args[1] === "login") {
     );
   }
   signInStandIn({ login: "octo-work" }, "GH_CONFIG_DIR", ".config", "gh");
+} else if (provingLogin()) {
+  const login = standInAccount("GH_CONFIG_DIR")?.["login"];
+  if (login === undefined) process.exitCode = 1;
+  else process.stdout.write(`${login}\n`);
 } else if (own !== undefined) {
   process.stdout.write(own.stdout);
   process.stderr.write(own.stderr);

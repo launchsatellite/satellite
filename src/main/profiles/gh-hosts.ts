@@ -1,8 +1,12 @@
 import { open } from "node:fs/promises";
 import { join } from "node:path";
 import { ghLogin } from "../../shared/bridge-contract.ts";
+import { runTool } from "../platform/tools.ts";
+import type { Overlay } from "./profile-environment.ts";
 
 const hostsLimit = 64 * 1024;
+const proofTimeoutMs = 20_000;
+const proofOutputLimit = 1024;
 
 async function readHosts(folder: string): Promise<string | undefined> {
   try {
@@ -23,29 +27,52 @@ function indentOf(line: string): number {
   return line.length - line.trimStart().length;
 }
 
-export function hasGithubUser(text: string): boolean {
+export function githubUserIn(text: string): string | undefined {
   const lines = text
     .split(/\r?\n/u)
     .filter((line) => line.trim() !== "" && !line.trimStart().startsWith("#"));
   const start = lines.findIndex((line) => /^["']?github\.com["']?:\s*$/u.test(line));
-  if (start === -1) return false;
+  if (start === -1) return undefined;
   const block: string[] = [];
   for (const line of lines.slice(start + 1)) {
     if (indentOf(line) === 0) break;
     block.push(line);
   }
   const first = block[0];
-  if (first === undefined) return false;
+  if (first === undefined) return undefined;
   const depth = indentOf(first);
-  return block.some((line) => {
-    if (indentOf(line) !== depth) return false;
+  for (const line of block) {
+    if (indentOf(line) !== depth) continue;
     const value = /^user:\s*(.*)$/u.exec(line.trim())?.[1]?.trim();
-    if (value === undefined) return false;
-    return ghLogin.test(value.replace(/^(["'])(.*)\1$/u, "$2"));
-  });
+    if (value === undefined) continue;
+    const login = value.replace(/^(["'])(.*)\1$/u, "$2");
+    return ghLogin.test(login) ? login : undefined;
+  }
+  return undefined;
 }
 
-export async function ghSignedIn(folder: string): Promise<boolean> {
+export async function githubUser(folder: string): Promise<string | undefined> {
   const text = await readHosts(folder);
-  return text !== undefined && hasGithubUser(text);
+  return text === undefined ? undefined : githubUserIn(text);
+}
+
+export function sameLogin(one: string | undefined, other: string | undefined): boolean {
+  return other !== undefined && one?.toLowerCase() === other.toLowerCase();
+}
+
+export async function proveGithub(overlay: Overlay, folder: string): Promise<string | undefined> {
+  let answered: string | undefined;
+  try {
+    const run = await runTool("gh", ["api", "user", "--jq", ".login"], {
+      overlay,
+      timeoutMs: proofTimeoutMs,
+      outputLimit: proofOutputLimit,
+    });
+    const login = run?.exitCode === 0 ? run.stdout.trim() : "";
+    answered = ghLogin.test(login) ? login : undefined;
+  } catch {
+    answered = undefined;
+  }
+  const named = await githubUser(folder);
+  return sameLogin(answered, named) ? named : undefined;
 }

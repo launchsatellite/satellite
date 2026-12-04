@@ -9,7 +9,7 @@ import {
 import { profileLimits, type ProfileTool } from "../../shared/profiles.ts";
 import { askTool, runTool, type ToolRun } from "../platform/tools.ts";
 import { shownFolder } from "../projects/project-list.ts";
-import { ghSignedIn } from "./gh-hosts.ts";
+import { githubUser, sameLogin } from "./gh-hosts.ts";
 import { authStatusArguments, keepsProfilesApart, versionNumber } from "../tools/tool-check.ts";
 import { parseGhAuthStatus } from "../tools/gh-auth.ts";
 import { folderVariables, type Overlay } from "./profile-environment.ts";
@@ -143,7 +143,12 @@ async function codexStatus(overlay: Overlay, folder: string, version: string): P
   return { state: "signed-in", account: null, detail: null, ...found, folder };
 }
 
-async function ghStatus(overlay: Overlay, folder: string, own: boolean): Promise<Found> {
+async function ghStatus(
+  overlay: Overlay,
+  folder: string,
+  own: boolean,
+  proven: string | undefined,
+): Promise<Found> {
   const options = { overlay, timeoutMs: readTimeoutMs, outputLimit };
   const versionRun = await ran(() => runTool("gh", ["--version"], options));
   if (versionRun === "missing") return { state: "missing" };
@@ -153,7 +158,7 @@ async function ghStatus(overlay: Overlay, folder: string, own: boolean): Promise
       : versionNumber(versionRun.stdout.split(/\r?\n/, 1)[0] ?? "");
   if (own && !keepsProfilesApart(version)) return { state: "needs-update", folder };
   if (version === "") return { state: "unknown", folder };
-  if (own && !(await ghSignedIn(folder))) return { state: "signed-out", folder };
+  if (own && !sameLogin(await githubUser(folder), proven)) return { state: "signed-out", folder };
   const args = [...authStatusArguments(version), ...(own ? ["--hostname", "github.com"] : [])];
   const run = await ran(() => runTool("gh", args, options));
   if (run === "missing") return { state: "missing" };
@@ -260,7 +265,12 @@ export function createStatusReader({
   folders = yourFolders,
   show = shownFolder,
 }: StatusReaderOptions): {
-  read(id: string | null, overlay: Overlay, fresh?: boolean): Promise<StatusAnswer>;
+  read(
+    id: string | null,
+    overlay: Overlay,
+    fresh?: boolean,
+    ghAccount?: string,
+  ): Promise<StatusAnswer>;
 } {
   const inFlight = new Map<string, Promise<Found>>();
   const waiting = new Map<string, Promise<Found>>();
@@ -292,6 +302,7 @@ export function createStatusReader({
     id: string | null,
     overlay: Overlay,
     fresh: boolean,
+    ghAccount: string | undefined,
   ): Promise<AccountStatus> => {
     const own = overlay.set[folderVariables[tool]];
     if (id !== null && own === undefined) return { state: "same" };
@@ -299,16 +310,16 @@ export function createStatusReader({
     const asks = {
       claude: () => claudeStatus(overlay, folder),
       codex: () => codexStatus(overlay, folder, version),
-      gh: () => ghStatus(overlay, folder, own !== undefined),
+      gh: () => ghStatus(overlay, folder, own !== undefined, ghAccount),
     };
     return withShown(await joined(tool, folder, fresh, asks[tool]), show);
   };
   return {
-    async read(id, overlay, fresh = false) {
+    async read(id, overlay, fresh = false, ghAccount) {
       const [claude, codex, gh, commits] = await Promise.all([
-        statusOf("claude", id, overlay, fresh),
-        statusOf("codex", id, overlay, fresh),
-        statusOf("gh", id, overlay, fresh),
+        statusOf("claude", id, overlay, fresh, undefined),
+        statusOf("codex", id, overlay, fresh, undefined),
+        statusOf("gh", id, overlay, fresh, ghAccount),
         commitsOf(id, overlay),
       ]);
       return { claude, codex, gh, commits };

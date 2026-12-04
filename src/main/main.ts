@@ -21,6 +21,7 @@ import { emptyOverlay, overlayLines, type Overlay } from "./profiles/profile-env
 import { overlayFor } from "./profiles/profile-overlay.ts";
 import { createProfileHandlers, forgetAccounts } from "./profiles/profile-handlers.ts";
 import { createStatusReader } from "./profiles/profile-status.ts";
+import { proveGithub } from "./profiles/gh-hosts.ts";
 import { createProfileStore, type ProfileStore } from "./profiles/profile-store.ts";
 import { yourFolders } from "./profiles/your-folders.ts";
 import { isInsidePath, samePath } from "./platform/paths.ts";
@@ -170,12 +171,11 @@ async function start({
       }),
       ...agents.handlers,
       ...profileHandlers,
-      "profiles.status": async ({ id, fresh }) =>
-        statusReader.read(
-          id,
-          id === null ? emptyOverlay : await overlayFor(await profiles.profile(id)),
-          fresh,
-        ),
+      "profiles.status": async ({ id, fresh }) => {
+        if (id === null) return statusReader.read(null, emptyOverlay, fresh);
+        const profile = await profiles.profile(id);
+        return statusReader.read(id, await overlayFor(profile), fresh, profile.ghAccount);
+      },
       "profiles.environment": async ({ id }) =>
         overlayLines(await overlayFor(await profiles.profile(id)), shownFolder),
       ...projects.handlers,
@@ -316,6 +316,13 @@ function assemble(home: string): Parts {
           tool === "gh" ? { tooOld: ghTooOldToSignIn } : undefined,
         ),
       };
+    },
+    signedIn: async (id, tool, folder) => {
+      if (tool !== "gh") return;
+      const profile = await profiles.profile(id);
+      if (profile.parts.gh !== folder) return;
+      const login = await proveGithub(await overlayFor(profile), folder);
+      await profiles.recordGithub(id, folder, login);
     },
     onNeeding: (needing) => {
       needingSessions = needing;
