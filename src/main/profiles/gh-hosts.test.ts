@@ -80,7 +80,8 @@ describe("tokensAgreeIn", () => {
     expect(tokensAgreeIn(hostsWith(null, "one"), "octo-work")).toBe(false);
     expect(tokensAgreeIn(hostsWith("two", "one"), "octo-work")).toBe(false);
     expect(tokensAgreeIn(hostsWith("one", null), "octo-work")).toBe(false);
-    expect(tokensAgreeIn(hostsWith('"one"', "one"), "octo-work")).toBe(false);
+    expect(tokensAgreeIn(hostsWith('"one"', "one"), "octo-work")).toBe(true);
+    expect(tokensAgreeIn(hostsWith('"o.ne"', "o.ne"), "octo-work")).toBe(false);
     expect(tokensAgreeIn("", "octo-work")).toBe(false);
   });
 
@@ -156,6 +157,45 @@ describe("tokensAgreeIn", () => {
       expect(githubUserIn(text), root).toBeUndefined();
       expect(tokensAgreeIn(text, "octo-work"), root).toBe(false);
     }
+  });
+
+  it("reads the quoted all-digit login gh writes, and refuses it twice", () => {
+    const digits = [
+      "github.com:",
+      "    users:",
+      '        "123":',
+      "            oauth_token: gho_Synthetic123",
+      "    git_protocol: https",
+      "    oauth_token: gho_Synthetic123",
+      '    user: "123"',
+      "",
+    ].join("\n");
+    expect(githubUserIn(digits)).toBe("123");
+    expect(tokensAgreeIn(digits, "123")).toBe(true);
+    const twice = digits.replace('        "123":\n', '        "123":\n        123:\n');
+    expect(githubUserIn(twice)).toBeUndefined();
+    expect(githubUserIn("github.com:\n    user: 123\n")).toBeUndefined();
+    expect(githubUserIn("github.com:\n    user: null\n")).toBeUndefined();
+  });
+
+  it("matches the account key exactly and refuses keys that differ only by case", () => {
+    const cased = [
+      "github.com:",
+      "    users:",
+      "        OCTO-WORK:",
+      "            oauth_token: gho_SyntheticOne",
+      "        octo-work:",
+      "            oauth_token: gho_SyntheticTwo",
+      "    oauth_token: gho_SyntheticOne",
+      "    user: octo-work",
+      "",
+    ].join("\n");
+    expect(tokensAgreeIn(cased, "octo-work")).toBe(false);
+    const other = cased.replace(
+      "        octo-work:\n            oauth_token: gho_SyntheticTwo\n",
+      "",
+    );
+    expect(tokensAgreeIn(other, "octo-work")).toBe(false);
   });
 
   it("refuses a github.com entry named twice, whatever form either one takes", () => {

@@ -58,36 +58,51 @@ function scalarIn(block: readonly string[], key: string): string | undefined {
   );
 }
 
-const ghLine = /^( *)([A-Za-z0-9._-]+):(?: ([A-Za-z0-9._@/+=~-]+))?$/u;
+const plain = "[A-Za-z0-9._@/+=~-]+";
+const quoted = '"[A-Za-z0-9-]+"';
+const ghLine = new RegExp(`^( *)([A-Za-z0-9._-]+|${quoted}):(?: (${plain}|${quoted}))?$`, "u");
+const notString =
+  /^(~|null|Null|NULL|true|True|TRUE|false|False|FALSE|[-+]?\.(inf|Inf|INF)|\.(nan|NaN|NAN)|[-+]?[0-9][0-9_]*(\.[0-9_]*)?([eE][-+]?[0-9]+)?|[-+]?\.[0-9]+([eE][-+]?[0-9]+)?|0[xob][0-9a-fA-F_]+|[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}.*|<<)$/u;
 
-function ghShaped(lines: readonly string[]): boolean {
+function decoded(scalar: string | undefined): string | undefined {
+  if (scalar === undefined) return undefined;
+  if (scalar.startsWith('"')) return scalar.slice(1, -1);
+  return notString.test(scalar) ? undefined : scalar;
+}
+
+function ghShaped(lines: readonly string[]): string[] | undefined {
   let step: number | undefined;
   const keys: Set<string>[] = [];
   let opens = true;
+  const shaped: string[] = [];
   for (const line of lines) {
     const match = ghLine.exec(line);
-    if (match === null) return false;
-    const indent = match[1]?.length ?? 0;
-    step ??= indent > 0 ? indent : undefined;
-    if (indent > 0 && (step === undefined || indent % step !== 0)) return false;
-    const level = indent === 0 || step === undefined ? 0 : indent / step;
-    if (level > keys.length || (level === keys.length && !opens)) return false;
+    if (match === null) return undefined;
+    const indent = match[1] ?? "";
+    step ??= indent.length > 0 ? indent.length : undefined;
+    if (indent.length > 0 && (step === undefined || indent.length % step !== 0)) return undefined;
+    const level = indent.length === 0 || step === undefined ? 0 : indent.length / step;
+    if (level > keys.length || (level === keys.length && !opens)) return undefined;
     if (level === keys.length) keys.push(new Set());
     else keys.length = level + 1;
     const seen = keys[level];
-    const key = match[2] ?? "";
-    if (seen === undefined || seen.has(key)) return false;
+    const key = decoded(match[2]);
+    const value = decoded(match[3]);
+    if (key === undefined || seen === undefined || seen.has(key)) return undefined;
+    if (match[3] !== undefined && value === undefined) return undefined;
     seen.add(key);
-    opens = match[3] === undefined;
+    opens = value === undefined;
+    shaped.push(`${indent}${key}:${value === undefined ? "" : ` ${value}`}`);
   }
-  return true;
+  return shaped;
 }
 
 function githubBlock(text: string): string[] | undefined {
-  const lines = text.split(/\r?\n/u).filter((line) => line.trim() !== "" && !/^ *#/u.test(line));
-  if (!ghShaped(lines)) return undefined;
-  const start = lines.indexOf("github.com:");
-  return start === -1 ? undefined : blockUnder(lines, start);
+  const lines = ghShaped(
+    text.split(/\r?\n/u).filter((line) => line.trim() !== "" && !/^ *#/u.test(line)),
+  );
+  const start = lines?.indexOf("github.com:") ?? -1;
+  return lines === undefined || start === -1 ? undefined : blockUnder(lines, start);
 }
 
 export function githubUserIn(text: string): string | undefined {
@@ -108,7 +123,11 @@ export function tokensAgreeIn(text: string, login: string): boolean {
   const active = scalarIn(block, "oauth_token") ?? "";
   const usersAt = keyAt(block, (key) => key === "users");
   const users = usersAt === -1 ? [] : blockUnder(block, usersAt);
-  const userAt = keyAt(users, (key) => sameLogin(key, login));
+  const names = users
+    .filter((line) => indentOf(line) === indentOf(users[0] ?? ""))
+    .map((line) => line.trim().split(":")[0]?.toLowerCase());
+  if (new Set(names).size !== names.length) return false;
+  const userAt = keyAt(users, (key) => key === login);
   const own = userAt === -1 ? undefined : scalarIn(blockUnder(users, userAt), "oauth_token");
   if (own === undefined) return active === "";
   return active !== "" && sameSecret(active, own);
@@ -143,9 +162,10 @@ export async function githubVouched(
 ): Promise<boolean> {
   if (proven === undefined) return false;
   const text = await readHosts(folder);
-  if (text === undefined || !sameLogin(githubUserIn(text), proven)) return false;
-  if (!tokensAgreeIn(text, proven)) return false;
-  return holdsCredential(overlay, proven);
+  const user = text === undefined ? undefined : githubUserIn(text);
+  if (text === undefined || user === undefined || !sameLogin(user, proven)) return false;
+  if (!tokensAgreeIn(text, user)) return false;
+  return holdsCredential(overlay, user);
 }
 
 export async function proveGithub(overlay: Overlay, folder: string): Promise<string | undefined> {
