@@ -38,7 +38,7 @@ chmod +x <package>.AppImage
 
 Ubuntu 24.04 and newer limit unprivileged user namespaces, which Chromium's sandbox relies on, so the AppImage stops at start there and the deb is the way in. Never run Satellite with `--no-sandbox`. Linux builds are made and tested on Ubuntu 24.04 and need glibc 2.28 or newer.
 
-**Update.** Satellite never checks for updates. Install the new package over the old one, the way you installed it, and your projects and workspaces stay.
+**Update.** Satellite checks GitHub for a new version a minute after it starts and every 4 hours, downloads it quietly and shows Restart to update at the top of the sidebar. It installs when you click that or when you quit, and your projects and workspaces stay. Settings, Updates turns the checks off and checks now. A version without an updater, 0.7.0 and older, updates once by installing the new package over the old one, the way you installed it.
 
 **Move a repository.** A project whose folder moved shows as missing, and its workspaces stay in `~/.satellite/worktrees/<project>`. Put the folder back and everything returns. To move it for good, remove the project in Satellite, run `git worktree repair` in the repository's new place, which reconnects its worktrees, and add it again. Satellite finds its workspaces once more when the folder kept its name.
 

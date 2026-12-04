@@ -50,6 +50,7 @@ export interface AppSession {
   drag(step: DragStep, testId: string): Promise<void>;
   openedLinks(): Promise<string[]>;
   copiedNames(): Promise<string[]>;
+  updateLog(): Promise<string[]>;
   mark(name: string): Promise<void>;
   notices(): Promise<RecordedNotice[]>;
   standInEvents(): Promise<StandInEvent[]>;
@@ -80,6 +81,7 @@ interface AppPaths {
   links: string;
   copies: string;
   notices: string;
+  updates: string;
   missingClaude: string | undefined;
   missingCodex: string | undefined;
   gitStandIn: boolean;
@@ -238,6 +240,7 @@ function appEnvironment(
     links,
     copies,
     notices,
+    updates,
     missingClaude,
     missingCodex,
     gitStandIn,
@@ -264,6 +267,7 @@ function appEnvironment(
   env["SATELLITE_VERIFY_LINKS"] = links;
   env["SATELLITE_VERIFY_COPIES"] = copies;
   env["SATELLITE_VERIFY_NOTICES"] = notices;
+  env["SATELLITE_VERIFY_UPDATES"] = updates;
   env["SATELLITE_GH"] = standIn("gh");
   if (gitStandIn) env["SATELLITE_GIT"] = standIn("git");
   if (!keepsUserHome) {
@@ -349,10 +353,11 @@ function recipeGitEnv(temp: string) {
 
 async function prepareFolders(
   temp: string,
-  { home, repo, userHome }: AppPaths,
+  { home, repo, userHome, updates }: AppPaths,
   scenario: Scenario,
 ): Promise<void> {
   const gitEnv = recipeGitEnv(temp);
+  if (scenario.updates !== undefined) await writeFile(updates, JSON.stringify(scenario.updates));
   await mkdir(home);
   await mkdir(repo);
   await mkdir(userHome);
@@ -680,6 +685,7 @@ export async function launchApp(options: LaunchOptions): Promise<AppSession> {
   const links = join(temp, "links.txt");
   const copies = join(temp, "copies.jsonl");
   const notices = join(temp, "notices.jsonl");
+  const updates = join(temp, "updates.json");
   const missingClaude = "missing" in scenario.claude ? join(temp, "missing-claude") : undefined;
   const missingCodex = scenario.codex === undefined ? join(temp, "missing-codex") : undefined;
   const gitConfig = recipeGitEnv(temp).GIT_CONFIG_GLOBAL;
@@ -695,6 +701,7 @@ export async function launchApp(options: LaunchOptions): Promise<AppSession> {
     links,
     copies,
     notices,
+    updates,
     missingClaude,
     missingCodex,
     gitStandIn,
@@ -787,6 +794,9 @@ export async function launchApp(options: LaunchOptions): Promise<AppSession> {
     async openedLinks() {
       const text = await readFile(links, "utf8").catch(() => "");
       return writtenLines(text);
+    },
+    async updateLog() {
+      return writtenLines(await readFile(`${updates}.log`, "utf8").catch(() => ""));
     },
     async copiedNames() {
       const text = await readFile(copies, "utf8").catch(() => "");

@@ -99,6 +99,8 @@ import {
   useSessions,
 } from "../sessions/use-sessions.ts";
 import { SettingsPage } from "../settings/settings-page.tsx";
+import { UpdateMark } from "../updates/update-mark.tsx";
+import { readyVersion, useUpdates } from "../updates/use-updates.ts";
 import { ToolCheckCard } from "../setup/tool-check.tsx";
 import { DropTarget } from "../ui/file-drop.tsx";
 import { showTheme } from "../ui/shown-theme.ts";
@@ -277,6 +279,8 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   }, []);
   const toast = toasts[0];
   const { state, update } = useInterfaceState(initial, notify);
+  const updates = useUpdates();
+  const updateReady = readyVersion(updates);
   const { projects, add, drop, remove, move, upsertWorkspace, dropWorkspace, refresh } =
     useProjects(notify);
   const profileList = useProfileList(projects, notify);
@@ -1756,6 +1760,15 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
             },
           },
           {
+            id: "updates.restart",
+            title: "Restart to update",
+            available: updateReady !== null,
+            run: async () => {
+              const answer = await invoke("updates.restart", {});
+              if (!answer.ok) notify(answer.error.message, "error");
+            },
+          },
+          {
             id: "guide.show",
             title: "Show the guide",
             available: guideListed,
@@ -1921,6 +1934,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     closePage,
     modal,
     bring,
+    updateReady,
     focusedKey,
     state.notifications,
     state.answerCards,
@@ -2057,7 +2071,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   };
   const pageLook = { shown: shownFrame, covered: modal || palette !== null };
   const frameLook = { ...pageLook, covered: pageLook.covered || settingsShown };
-  const sidebarLead = sidebarShown ? null : (
+  const showSidebarButton = (
     <CommandButton
       command="sidebar.toggle"
       variant="ghost"
@@ -2070,6 +2084,12 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       testId="sidebar-show"
       className="flex-none"
     />
+  );
+  const sidebarLead = sidebarShown ? null : (
+    <>
+      {showSidebarButton}
+      {updateReady !== null && <UpdateMark version={updateReady} />}
+    </>
   );
   const centreAlone = () => {
     if (checking) return <ToolCheckCard onClose={closeCheck} />;
@@ -2319,6 +2339,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                 hasSession={hasSession}
                 frame={frameLook}
                 frameRight={width - columns.sidebar}
+                updateVersion={updateReady}
                 inbox={
                   projects === undefined ? null : (
                     <InboxList
@@ -2574,6 +2595,11 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
               answerCards={state.answerCards}
               onAnswerCards={(on) => {
                 update((current) => ({ ...current, answerCards: on }), true);
+              }}
+              updates={updates}
+              updateChecks={state.updates}
+              onUpdateChecks={(on) => {
+                update((current) => ({ ...current, updates: on }), true);
               }}
               agents={customAgents}
               onAgents={setCustomAgents}

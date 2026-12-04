@@ -133,6 +133,7 @@ async function runJourney(journey: Journey, target: AppTarget): Promise<Outcome>
     drag: (step, testId) => session.drag(step, testId),
     openedLinks: () => session.openedLinks(),
     copiedNames: () => session.copiedNames(),
+    updateLog: () => session.updateLog(),
     mark: (name) => session.mark(name),
     notices: () => session.notices(),
     consoleErrors: session.consoleErrors,
