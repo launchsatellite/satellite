@@ -19,7 +19,10 @@ import type { StoredProject } from "../projects/projects-file.ts";
 import { bridgeRequests } from "../../shared/bridge-contract.ts";
 import { createProfileStore, noticeFor, type ProfileDraft } from "./profile-store.ts";
 
-const held: { gate: Promise<undefined> | undefined } = { gate: undefined };
+const held: { gate: Promise<undefined> | undefined; entered: (() => void) | undefined } = {
+  gate: undefined,
+  entered: undefined,
+};
 
 vi.mock(import("../state/json-file.ts"), async (original) => {
   const actual = await original();
@@ -29,7 +32,10 @@ vi.mock(import("../state/json-file.ts"), async (original) => {
       const writer = actual.createJsonWriter(file);
       return {
         async write(value: unknown) {
-          if (file.endsWith("project-profiles.json")) await held.gate;
+          if (file.endsWith("project-profiles.json") && held.gate !== undefined) {
+            held.entered?.();
+            await held.gate;
+          }
           await writer.write(value);
         },
         flush: () => writer.flush(),
@@ -689,15 +695,20 @@ describe("profile store", () => {
     const store = create();
     expect(await refusal(store.profileOf(alphaId))).toBe(doubt);
     const gate = Promise.withResolvers<undefined>();
+    const entered = Promise.withResolvers<undefined>();
     held.gate = gate.promise;
+    held.entered = () => {
+      entered.resolve(undefined);
+    };
     try {
       const picking = store.use(alphaId, null);
-      await new Promise((settle) => setTimeout(settle, 20));
+      await entered.promise;
       expect(await refusal(store.profileOf(alphaId))).toBe(doubt);
       gate.resolve(undefined);
       await picking;
     } finally {
       held.gate = undefined;
+      held.entered = undefined;
     }
     expect(await store.profileOf(alphaId)).toBeUndefined();
   });
