@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { app, dialog, session } from "electron";
 import type { InterfaceState } from "../shared/bridge-contract.ts";
-import { ghTooOldToSignIn, ghTooOldToStart } from "../shared/profiles.ts";
+import { ghMissingToStart, ghTooOldToSignIn, ghTooOldToStart } from "../shared/profiles.ts";
 import { createSavedAgents, type SavedAgents } from "./agents/saved-agents.ts";
 import { registerBridge } from "./bridge/bridge-ipc.ts";
 import { createChanges, type Changes } from "./changes/changes-handlers.ts";
@@ -276,7 +276,10 @@ function assemble(home: string): Parts {
     yourFolders,
   });
   const overlayOf = async (projectId: string): Promise<Overlay> =>
-    overlayFor(await profiles.profileOf(projectId), ghTooOldToStart);
+    overlayFor(await profiles.profileOf(projectId), {
+      tooOld: ghTooOldToStart,
+      missing: ghMissingToStart,
+    });
   const notices = createNotices({
     inFront: () => windowCountsInFront(windowInFront),
     subject: (ref) => noticeSubject(projects.store, ref),
@@ -302,7 +305,10 @@ function assemble(home: string): Parts {
       const profile = await profiles.profile(id);
       return {
         profile,
-        overlay: await overlayFor(profile, tool === "gh" ? ghTooOldToSignIn : undefined),
+        overlay: await overlayFor(
+          profile,
+          tool === "gh" ? { tooOld: ghTooOldToSignIn } : undefined,
+        ),
       };
     },
     onNeeding: (needing) => {

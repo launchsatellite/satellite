@@ -20,6 +20,9 @@ export const ghTooOldToSignIn =
 export const ghTooOldToStart =
   "This profile's GitHub needs gh 2.75 or newer. Update gh, then start again.";
 
+export const ghMissingToStart =
+  "This profile's GitHub needs gh 2.75 or newer. Install gh, then start again.";
+
 export const commitVariables: readonly string[] = [
   "GIT_AUTHOR_NAME",
   "GIT_AUTHOR_EMAIL",

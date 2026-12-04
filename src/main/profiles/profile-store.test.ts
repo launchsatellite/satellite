@@ -18,6 +18,7 @@ import { createProfileStore, type ProfileDraft } from "./profile-store.ts";
 
 const alphaId = "6f1c2a7e-3b4d-4c5e-9f60-000000000001";
 const betaId = "6f1c2a7e-3b4d-4c5e-9f60-000000000002";
+const gammaId = "6f1c2a7e-3b4d-4c5e-9f60-000000000003";
 const unknownId = "6f1c2a7e-3b4d-4c5e-9f60-0000000000ff";
 const own = { choice: "own", copy: false } as const;
 const same = { choice: "same", copy: false } as const;
@@ -65,7 +66,7 @@ async function setUp() {
           claudeJson: join(setup, ".claude.json"),
         }),
     });
-  return { home, setup, picked, create };
+  return { home, setup, picked, create, projects };
 }
 
 async function refusal(run: Promise<unknown>): Promise<string> {
@@ -79,6 +80,8 @@ async function refusal(run: Promise<unknown>): Promise<string> {
 
 const unreadable =
   "Satellite can't read your profiles, so it won't start this with a guess. Open Settings, Profiles.";
+const doubt =
+  "Satellite can't tell this project's profile. Pick one in Project settings, then start again.";
 
 describe("profile store", () => {
   it("saves a profile and reads it back after a restart", async () => {
@@ -378,52 +381,66 @@ describe("profile store", () => {
     });
   });
 
-  it("a missing project-profiles.json beside a profile can't vouch for any project until each is picked", async () => {
-    const { home, create } = await setUp();
+  it("a missing project-profiles.json beside a profile doubts every project until each is picked", async () => {
+    const { home, create, projects } = await setUp();
     const first = create();
     const { profile } = await first.save(draft("Work"));
     await first.flush();
     await unlink(join(home, "project-profiles.json"));
     const store = create();
-    expect(await refusal(store.profileOf(alphaId))).toBe(unreadable);
-    expect(await refusal(store.profileOf(betaId))).toBe(unreadable);
+    expect(await refusal(store.profileOf(alphaId))).toBe(doubt);
+    expect(await refusal(store.profileOf(betaId))).toBe(doubt);
     const listed = await store.list();
     expect(listed.unsure).toEqual([alphaId, betaId]);
     expect(listed.notice).toMatch(/^Satellite can't tell which profile some projects use/);
     await store.use(alphaId, null);
-    await store.use(betaId, profile.id);
     expect(await store.profileOf(alphaId)).toBeUndefined();
-    expect(await store.profileOf(betaId)).toEqual(profile);
     await store.flush();
     const restarted = create();
     expect(await restarted.profileOf(alphaId)).toBeUndefined();
-    expect((await restarted.list()).unsure).toEqual([]);
-    await restarted.use(betaId, null);
+    expect(await refusal(restarted.profileOf(betaId))).toBe(doubt);
+    projects.push({ id: gammaId, path: join(home, "code", "gamma"), workspaces: [] });
+    expect(await restarted.profileOf(gammaId)).toBeUndefined();
+    await restarted.use(betaId, profile.id);
     await restarted.flush();
+    const file: unknown = JSON.parse(await readFile(join(home, "project-profiles.json"), "utf8"));
+    expect(file).toEqual({ version: 1, used: [{ projectId: betaId, profileId: profile.id }] });
     const again = create();
-    expect(await again.profileOf(betaId)).toBeUndefined();
-    expect(await again.profileOf(alphaId)).toBeUndefined();
+    expect(await again.profileOf(betaId)).toEqual(profile);
+    expect(await again.list()).toMatchObject({ unsure: [], notice: null });
   });
 
-  it("after a profiles.json was set aside, the next run vouches only for projects picked since", async () => {
-    const { home, create } = await setUp();
+  it("after a profiles.json was set aside, its copy doubts projects once and never again", async () => {
+    const { home, create, projects } = await setUp();
     const first = create();
     const { profile } = await first.save(draft("Work"));
     await first.use(alphaId, profile.id);
     await first.flush();
     await writeFile(join(home, "profiles.json"), "{ not json");
-    await create().list();
+    const asideRun = create();
+    expect(await refusal(asideRun.profileOf(betaId))).toBe(unreadable);
+    await asideRun.flush();
+    projects.push({ id: gammaId, path: join(home, "code", "gamma"), workspaces: [] });
     const store = create();
     expect(await refusal(store.profileOf(alphaId))).toBe(
       "This project's profile is gone. Pick one in Project settings, then start again.",
     );
-    expect(await refusal(store.profileOf(betaId))).toBe(unreadable);
+    expect(await refusal(store.profileOf(betaId))).toBe(doubt);
+    expect(await store.profileOf(gammaId)).toBeUndefined();
     expect(await store.list()).toMatchObject({ gone: [alphaId], unsure: [betaId] });
     await store.use(betaId, null);
-    expect(await store.profileOf(betaId)).toBeUndefined();
+    await store.use(alphaId, null);
+    await store.flush();
+    expect((await readdir(home)).some((name) => name.startsWith("profiles.unreadable-"))).toBe(
+      true,
+    );
+    const later = create();
+    expect(await later.profileOf(betaId)).toBeUndefined();
+    expect(await later.profileOf(alphaId)).toBeUndefined();
+    expect((await later.list()).unsure).toEqual([]);
   });
 
-  it("removing a profile while Satellite can't vouch keeps its projects vouched on your setup", async () => {
+  it("removing a profile while some projects are doubted leaves them doubted", async () => {
     const { home, create } = await setUp();
     const first = create();
     const { profile } = await first.save(draft("Work"));
@@ -433,6 +450,6 @@ describe("profile store", () => {
     await store.use(alphaId, profile.id);
     await store.remove(profile.id);
     expect(await store.profileOf(alphaId)).toBeUndefined();
-    expect(await refusal(store.profileOf(betaId))).toBe(unreadable);
+    expect(await refusal(store.profileOf(betaId))).toBe(doubt);
   });
 });

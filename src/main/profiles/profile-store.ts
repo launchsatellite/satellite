@@ -12,7 +12,7 @@ import type { ProjectStore } from "../projects/project-list.ts";
 import { projectLimit } from "../projects/projects-file.ts";
 import {
   createJsonWriter,
-  hasSetAside,
+  setAsideCopies,
   readJsonFile,
   type JsonReadOutcome,
 } from "../state/json-file.ts";
@@ -50,7 +50,7 @@ interface ProfileStoreOptions {
 }
 interface Use {
   projectId: string;
-  profileId: string | null;
+  profileId: string;
 }
 interface Kept<T> {
   kind: JsonReadOutcome["kind"];
@@ -58,6 +58,7 @@ interface Kept<T> {
 }
 
 const fileVersion = 1;
+const handledLimit = 20;
 const folder = z.string().min(1).max(profileLimits.folderChars);
 const storedProfile = z.strictObject({
   id: z.uuid(),
@@ -84,10 +85,9 @@ const profilesSchema = z
 const usedSchema = z
   .strictObject({
     version: z.literal(fileVersion),
-    used: z
-      .array(z.strictObject({ projectId: z.uuid(), profileId: z.uuid().nullable() }))
-      .max(projectLimit),
-    unsure: z.literal(true).optional(),
+    used: z.array(z.strictObject({ projectId: z.uuid(), profileId: z.uuid() })).max(projectLimit),
+    doubted: z.array(z.uuid()).max(projectLimit).optional(),
+    handled: z.array(z.string().min(1).max(100)).max(handledLimit).optional(),
   })
   .refine(({ used }) => new Set(used.map(({ projectId }) => projectId)).size === used.length);
 const unwritable = new Set<JsonReadOutcome["kind"]>(["not-moved", "not-read", "newer"]);
@@ -98,6 +98,8 @@ const noProfile = "That profile is not in Satellite.";
 const unreadable =
   "Satellite can't read your profiles, so it won't start this with a guess. Open Settings, Profiles.";
 const gone = "This project's profile is gone. Pick one in Project settings, then start again.";
+const doubt =
+  "Satellite can't tell this project's profile. Pick one in Project settings, then start again.";
 const unsureNotice =
   "Satellite can't tell which profile some projects use, so it won't start their tools. Pick each one's profile in its Project settings.";
 
@@ -138,11 +140,12 @@ export function createProfileStore({
   const usedWriter = createJsonWriter(usedFile);
   let loadingProfiles: Promise<Kept<readonly StoredProfile[]>> | undefined;
   let loadingUsed: Promise<Kept<readonly Use[]>> | undefined;
-  let loadingUnsure: Promise<boolean> | undefined;
+  let loadingDoubt: Promise<void> | undefined;
   let profiles: readonly StoredProfile[] = [];
   let used: readonly Use[] = [];
   let usedOnDisk = true;
-  let unsure = false;
+  let doubted = new Set<string>();
+  let handled: readonly string[] = [];
   let changing: Promise<unknown> = Promise.resolve();
   let choosing = false;
 
@@ -171,7 +174,8 @@ export function createProfileStore({
     ).then(({ value, outcome }) => {
       used = value.used;
       usedOnDisk = outcome.kind !== "missing";
-      unsure = value.unsure === true;
+      doubted = new Set(value.doubted ?? []);
+      handled = value.handled ?? [];
       if (!isReadable(outcome.kind)) {
         console.error(`Satellite could not use project-profiles.json, ${outcome.kind}`);
       }
@@ -180,19 +184,35 @@ export function createProfileStore({
     return (await loadingUsed).kind;
   };
 
-  const loadUnsure = async () => {
-    loadingUnsure ??= (async () => {
+  const usedFileOf = (next: readonly Use[]) => ({
+    version: fileVersion,
+    used: next,
+    ...(doubted.size > 0 ? { doubted: [...doubted] } : {}),
+    ...(handled.length > 0 ? { handled } : {}),
+  });
+
+  const loadDoubt = async () => {
+    loadingDoubt ??= (async () => {
       await loadProfiles();
       const kind = await loadUsed();
-      const asides = await Promise.all([hasSetAside(profilesFile), hasSetAside(usedFile)]);
-      unsure ||= (kind === "missing" && profiles.length > 0) || asides.includes(true);
-      return unsure;
+      const copies = [...(await setAsideCopies(profilesFile)), ...(await setAsideCopies(usedFile))];
+      const lost = kind === "missing" && profiles.length > 0;
+      if (!lost && copies.every((copy) => handled.includes(copy))) return;
+      const known = await store.list().catch(() => []);
+      for (const { id } of known) {
+        if (!used.some(({ projectId }) => projectId === id)) doubted.add(id);
+      }
+      handled = copies.slice(0, handledLimit);
+      if (unwritable.has(kind)) return;
+      try {
+        await usedWriter.write(usedFileOf(used));
+        usedOnDisk = true;
+      } catch (error) {
+        console.error("Satellite could not record the projects it can't vouch for", error);
+      }
     })();
-    return loadingUnsure;
+    await loadingDoubt;
   };
-
-  const usedFileOf = (next: readonly Use[]) =>
-    unsure ? { version: fileVersion, used: next, unsure } : { version: fileVersion, used: next };
 
   const queued = <T>(act: () => Promise<T>): Promise<T> => {
     const run = changing.then(act);
@@ -218,7 +238,7 @@ export function createProfileStore({
 
   const writeUsed = async (next: readonly Use[]) => {
     refuseUnwritable(await loadUsed());
-    await loadUnsure();
+    await loadDoubt();
     try {
       await usedWriter.write(usedFileOf(next));
     } catch (error) {
@@ -314,26 +334,26 @@ export function createProfileStore({
       await find(id);
       refuseUnwritable(await loadUsed());
       await writeProfiles(profiles.filter((profile) => profile.id !== id));
-      const named = used.filter(({ profileId }) => profileId === id);
-      if (named.length === 0) return;
-      const rest = (await loadUnsure())
-        ? used.map((entry) => (named.includes(entry) ? { ...entry, profileId: null } : entry))
-        : used.filter((entry) => !named.includes(entry));
-      await writeUsed(rest);
+      const rest = used.filter(({ profileId }) => profileId !== id);
+      if (rest.length !== used.length) await writeUsed(rest);
     });
 
   const use = (projectId: string, profileId: string | null) =>
     queued(async () => {
       await store.project(projectId);
       if (profileId !== null) await find(profileId);
-      await loadUsed();
+      await loadDoubt();
       const others = used.filter((entry) => entry.projectId !== projectId);
-      const next =
-        profileId === null && !(await loadUnsure())
-          ? others
-          : [...others, { projectId, profileId }];
-      if (next.length === used.length && next.every((entry) => used.includes(entry))) return;
-      await writeUsed(next);
+      const next = profileId === null ? others : [...others, { projectId, profileId }];
+      const wasDoubted = doubted.delete(projectId);
+      const same = next.length === used.length && next.every((entry) => used.includes(entry));
+      if (same && !wasDoubted) return;
+      try {
+        await writeUsed(next);
+      } catch (error) {
+        if (wasDoubted) doubted.add(projectId);
+        throw error;
+      }
     });
 
   const choose = async (id: string, tool: ProfileTool) => {
@@ -391,9 +411,10 @@ export function createProfileStore({
   const forgetProject = (projectId: string) =>
     queued(async () => {
       const kind = await loadUsed();
+      await loadDoubt();
       const next = used.filter((entry) => entry.projectId !== projectId);
-      if (next.length === used.length || unwritable.has(kind)) return;
-      await loadUnsure();
+      const wasDoubted = doubted.delete(projectId);
+      if ((next.length === used.length && !wasDoubted) || unwritable.has(kind)) return;
       try {
         await usedWriter.write(usedFileOf(next));
         used = next;
@@ -411,25 +432,20 @@ export function createProfileStore({
         noticeFor(usedKind, "project-profiles.json"),
       ];
       const readable = isReadable(profilesKind) && isReadable(usedKind);
-      const doubted = readable && (await loadUnsure());
+      await loadDoubt();
       const ids = new Set(profiles.map(({ id }) => id));
       const known = (await store.writable())
         ? new Set((await store.list()).map(({ id }) => id))
         : undefined;
       const listed = used.filter(({ projectId }) => known === undefined || known.has(projectId));
-      const gone = readable
-        ? listed.filter(({ profileId }) => profileId !== null && !ids.has(profileId))
+      const gone = readable ? listed.filter(({ profileId }) => !ids.has(profileId)) : [];
+      const unsureIds = readable
+        ? [...doubted].filter((id) => known === undefined || known.has(id))
         : [];
-      const unsureIds =
-        doubted && known !== undefined
-          ? [...known].filter((id) => !used.some(({ projectId }) => projectId === id))
-          : [];
       if (unsureIds.length > 0) notices.push(unsureNotice);
       return {
         profiles: [...profiles],
-        used: listed.flatMap(({ projectId, profileId }) =>
-          profileId !== null && ids.has(profileId) ? [{ projectId, profileId }] : [],
-        ),
+        used: listed.filter(({ profileId }) => ids.has(profileId)),
         gone: gone.map(({ projectId }) => projectId),
         unsure: unsureIds,
         notice: notices.filter((notice) => notice !== null).join(" ") || null,
@@ -438,13 +454,13 @@ export function createProfileStore({
     profile: find,
     async profileOf(projectId) {
       const kinds = [await loadProfiles(), await loadUsed()];
+      await loadDoubt();
       if (!kinds.every(isReadable)) throw new BridgeFailure("refused", unreadable);
       const entry = used.find((candidate) => candidate.projectId === projectId);
       if (entry === undefined) {
-        if (await loadUnsure()) throw new BridgeFailure("refused", unreadable);
+        if (doubted.has(projectId)) throw new BridgeFailure("refused", doubt);
         return undefined;
       }
-      if (entry.profileId === null) return undefined;
       const found = profiles.find(({ id }) => id === entry.profileId);
       if (found === undefined) throw new BridgeFailure("refused", gone);
       return found;
