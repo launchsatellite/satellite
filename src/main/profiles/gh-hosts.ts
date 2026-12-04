@@ -57,15 +57,51 @@ function scalarIn(block: readonly string[], key: string): string | undefined {
   return unquoted(block[at]?.trim().slice(key.length + 1) ?? "");
 }
 
-const unparsedStart = /^[-?{}[\]&*!|>%@`,]/u;
+const unparsedStart = /^[-?{}[\]&*!|>%@`,#]/u;
 
-function plainMapping(line: string): boolean {
+function plainScalar(text: string): boolean {
+  if (text.startsWith('"')) return /^"[^"\\]*"$/u.test(text);
+  if (text.startsWith("'")) return /^'[^']*'$/u.test(text);
+  return !unparsedStart.test(text) && !/(:\s|\s#|["'])/u.test(text);
+}
+
+function entryOf(line: string): { key: string; value: string } | undefined {
   const trimmed = line.trim();
-  if (unparsedStart.test(trimmed)) return false;
   const separator = /:(\s|$)/u.exec(trimmed);
-  if (separator === null) return false;
+  if (separator === null) return undefined;
+  const key = trimmed.slice(0, separator.index);
   const value = trimmed.slice(separator.index + 1).trim();
-  return !unparsedStart.test(value);
+  if (key === "" || !plainScalar(key) || (value !== "" && !plainScalar(value))) return undefined;
+  return { key: unquoted(key), value };
+}
+
+function plainBlock(block: readonly string[]): boolean {
+  const depths: number[] = [];
+  const keys: Set<string>[] = [];
+  let opens = true;
+  for (const line of block) {
+    if (/^ *\t/u.test(line)) return false;
+    const entry = entryOf(line);
+    if (entry === undefined) return false;
+    const depth = indentOf(line);
+    const top = depths.at(-1);
+    if (top === undefined || depth > top) {
+      if (!opens) return false;
+      depths.push(depth);
+      keys.push(new Set());
+    } else {
+      while ((depths.at(-1) ?? -1) > depth) {
+        depths.pop();
+        keys.pop();
+      }
+      if (depths.at(-1) !== depth) return false;
+    }
+    const seen = keys.at(-1);
+    if (seen === undefined || seen.has(entry.key)) return false;
+    seen.add(entry.key);
+    opens = entry.value === "";
+  }
+  return true;
 }
 
 function githubBlock(text: string): string[] | undefined {
@@ -73,10 +109,11 @@ function githubBlock(text: string): string[] | undefined {
     .split(/\r?\n/u)
     .filter((line) => line.trim() !== "" && !line.trimStart().startsWith("#"));
   if (lines.some((line) => /^(---|\.\.\.)(\s|$)/u.test(line))) return undefined;
-  const start = lines.findIndex((line) => /^["']?github\.com["']?:\s*$/u.test(line));
-  if (start === -1) return undefined;
+  const header = (line: string) => /^["']?github\.com["']?:\s*$/u.test(line);
+  const start = lines.findIndex(header);
+  if (start === -1 || lines.filter(header).length > 1) return undefined;
   const block = blockUnder(lines, start);
-  return block.every((line) => plainMapping(line)) ? block : undefined;
+  return plainBlock(block) ? block : undefined;
 }
 
 export function githubUserIn(text: string): string | undefined {

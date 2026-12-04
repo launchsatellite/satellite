@@ -106,6 +106,27 @@ describe("tokensAgreeIn", () => {
     expect(tokensAgreeIn(`---\n${hostsWith(null, null)}`, "octo-work")).toBe(false);
     expect(tokensAgreeIn("github.com: {user: octo-work}\n", "octo-work")).toBe(false);
   });
+
+  it("refuses quoting, scalars and keys gh never writes", () => {
+    const refused = [
+      ["    users:", "        octo-work:", '            oauth_token: "one', '              two"'],
+      ["    users:", "        octo-work:", '            oauth_token: "o\\ne"'],
+      ["    users:", "        octo-work:", "            oauth_token: |", "              one"],
+      ["    users:", "        octo-work:", "            oauth_token: one", "              two"],
+      ["    oauth_token: one", "    oauth_token: two"],
+      ["    users:", "        octo-work:", "            oauth_token: one", "        octo-work:"],
+      ["    users:", "        octo-work:", "            oauth_token: one", "      stray: x"],
+      ["    users:", "        octo-work:", "            oauth_token: one # note"],
+    ];
+    for (const lines of refused) {
+      const text = ["github.com:", ...lines, "    user: octo-work", ""].join("\n");
+      expect(tokensAgreeIn(text, "octo-work"), lines.join(" / ")).toBe(false);
+    }
+    expect(
+      tokensAgreeIn(`${hostsWith(null, null)}github.com:\n    user: octo-work\n`, "octo-work"),
+    ).toBe(false);
+    expect(githubUserIn('github.com:\n    user: "octo-work"\n    user: other\n')).toBeUndefined();
+  });
 });
 
 describe("githubVouched", () => {
