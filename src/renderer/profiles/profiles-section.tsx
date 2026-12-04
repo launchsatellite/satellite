@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { profileLimits, profileTools, type ProfileTool } from "../../shared/profiles.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { Button } from "../ui/button.tsx";
@@ -76,7 +76,10 @@ export function NewProfileButton({ onNew }: { onNew: () => void }) {
 }
 
 export function ProfilesSection({ projectCount, onEdit, onAskLink, notify }: ProfilesSectionProps) {
-  const { profiles, used, elsewhere, notice } = useProfiles();
+  const { profiles, used, elsewhere, notice, refresh } = useProfiles();
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
   const statuses = useStatuses([null, ...profiles.map(({ id }) => id)]);
   const [signing, setSigning] = useState<{ id: string; tool: ProfileTool } | null>(null);
   const yours = statuses.of(null);
