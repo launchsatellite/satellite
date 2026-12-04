@@ -154,7 +154,7 @@ export function createLastSessions(home: string): LastSessions {
           (entry) => pairOf(entry) !== pair || entry.sessionId !== sessionId,
         );
         return kept.length === last.length ? undefined : { last: kept };
-      });
+      }, true);
     },
     async keepOnly(recorded) {
       const pairs = new Set(recorded.map(pairOf));

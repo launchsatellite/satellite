@@ -215,6 +215,29 @@ describe("createLastSessions", () => {
     },
   );
 
+  it("a forget that can't save keeps the session, so a later forgetProject still clears it on disk", async () => {
+    const logged = vi.spyOn(console, "error").mockReturnValue(undefined);
+    try {
+      const home = await realpath(await mkdtemp(join(tmpdir(), "satellite-last-")));
+      const file = join(home, "sessions.json");
+      const last = createLastSessions(home);
+      await last.set(main, first);
+      await last.flush();
+      await rename(file, `${file}.kept`);
+      await mkdir(join(file, "inside"), { recursive: true });
+      await last.forget(main, first);
+      expect(await last.get(main)).toBe(first);
+      await rmdir(join(file, "inside"));
+      await rmdir(file);
+      await rename(`${file}.kept`, file);
+      await last.forgetProject(projectId);
+      await last.flush();
+      expect(await createLastSessions(home).get(main)).toBeUndefined();
+    } finally {
+      logged.mockRestore();
+    }
+  });
+
   it("forgetProject fails when it can't save, and keeps the sessions so a retry forgets them", async () => {
     const logged = vi.spyOn(console, "error").mockReturnValue(undefined);
     try {
