@@ -60,4 +60,13 @@ describe("quitQuestion", () => {
       "Quitting stops 2 sessions or terminals whose status Satellite can't see and anything still running, which Satellite couldn't check in time.",
     );
   });
+
+  it("words the question and its button for a restart to update", () => {
+    const question = quitQuestion({ ...quiet, midTask: 2, lost: 1 }, "restart");
+    expect(question.message).toBe(
+      "Restarting stops 2 sessions mid-task. Restarting doesn't stop 1 lost session or terminal, which may still be running.",
+    );
+    expect(question.buttons?.[quitButton]).toBe("Restart and update");
+    expect(question.buttons?.[question.defaultId ?? -1]).toBe("Cancel");
+  });
 });

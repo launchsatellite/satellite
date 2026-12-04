@@ -4,7 +4,13 @@ import type { ThemeChoice } from "../../shared/bridge-contract.ts";
 import { curatedLook, curatedTheme, themeSource } from "../../shared/themes/curated-themes.ts";
 import { overlayStyle, titleBarSetup } from "../platform/title-bar.ts";
 import { saveButton } from "../agents/agent-question.ts";
-import { asksToQuit, quitButton, quitQuestion, type QuitFacts } from "./quit-question.ts";
+import {
+  asksToQuit,
+  quitButton,
+  quitQuestion,
+  type Leaving,
+  type QuitFacts,
+} from "./quit-question.ts";
 import { noticesRecorded, recordQuestion } from "../platform/system-notices.ts";
 import { runsQuietly, startedByDriver } from "./verification.ts";
 import { secureWebPreferences } from "./web-preferences.ts";
@@ -43,10 +49,10 @@ export function windowInFront(): boolean {
   return window !== undefined && window.isVisible() && !window.isMinimized() && window.isFocused();
 }
 
-export async function askToQuit(facts: QuitFacts): Promise<boolean> {
+export async function askToQuit(facts: QuitFacts, leaving: Leaving): Promise<boolean> {
   const window = mainWindow();
   if (!asksToQuit(facts) || window === undefined) return true;
-  const question = quitQuestion(facts);
+  const question = quitQuestion(facts, leaving);
   if (startedByDriver()) {
     await recordQuestion(question.message);
     return true;

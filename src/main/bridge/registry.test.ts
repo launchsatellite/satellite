@@ -188,6 +188,11 @@ function spies() {
       Promise.resolve({ frame: "inset", fullScreen: false }),
     ),
     "watch.start": vi.fn<BridgeHandler<"watch.start">>(() => Promise.resolve({ live: [] })),
+    "updates.state": vi.fn<BridgeHandler<"updates.state">>(() =>
+      Promise.resolve({ phase: "unavailable" }),
+    ),
+    "updates.check": vi.fn<BridgeHandler<"updates.check">>(() => Promise.resolve({})),
+    "updates.restart": vi.fn<BridgeHandler<"updates.restart">>(() => Promise.resolve({})),
     "terminal.start": vi.fn<BridgeHandler<"terminal.start">>(() =>
       Promise.resolve({ windowsPty: null, driven: false }),
     ),

@@ -24,12 +24,13 @@ interface LoadedInterface {
   writable: boolean;
 }
 
-const fileVersion = 9;
+const fileVersion = 10;
 const storedState = interfaceState.extend({
   theme: z.string().max(100).pipe(themeChoice).catch("system"),
 });
-const version9 = storedState.extend({ version: z.literal(fileVersion) });
-const priorState = storedState.omit({ answerCards: true });
+const version10 = storedState.extend({ version: z.literal(fileVersion) });
+const version9 = storedState.omit({ updates: true }).extend({ version: z.literal(9) });
+const priorState = storedState.omit({ answerCards: true, updates: true });
 const version8 = priorState.extend({ version: z.literal(8) });
 const version7 = priorState
   .extend({ version: z.literal(7), agent: z.enum(["claude", "codex"]) })
@@ -99,10 +100,17 @@ const olderFile = z
   .union([version8, version7, version6, legacyFile])
   .transform((file): z.output<typeof version9> => ({
     ...file,
-    version: fileVersion,
+    version: 9,
     answerCards: true,
   }));
-const fileSchema = z.union([version9, olderFile]);
+const olderThanTen = z
+  .union([version9, olderFile])
+  .transform((file): z.output<typeof version10> => ({
+    ...file,
+    version: fileVersion,
+    updates: true,
+  }));
+const fileSchema = z.union([version10, olderThanTen]);
 const notices: Record<JsonReadOutcome["kind"], string | null> = {
   read: null,
   missing: null,
@@ -135,6 +143,7 @@ async function readInterfaceFile(file: string): Promise<LoadedInterface> {
       theme: value.theme,
       notifications: value.notifications,
       answerCards: value.answerCards,
+      updates: value.updates,
       agent: value.agent,
       files: value.files,
       guideSeen: outcome.kind === "read" || outcome.kind === "missing" ? value.guideSeen : true,
