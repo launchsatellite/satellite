@@ -137,6 +137,21 @@ describe("profile store", () => {
     expect(await readdir(join(home, "profiles", profile.id))).toEqual(["claude"]);
   });
 
+  it("makes a fresh folder when a part goes own again, never the one it left", async () => {
+    const { home, create } = await setUp();
+    const store = create();
+    const { profile } = await store.save(draft("Work"));
+    await writeFile(join(profile.parts.claude ?? "", "old-login"), "x");
+    await store.save(
+      draft("Work", { id: profile.id, parts: { claude: same, codex: same, gh: same } }),
+    );
+    const again = await store.save(draft("Work", { id: profile.id }));
+    expect(again.profile.parts.claude).toBe(
+      await realpath(join(home, "profiles", profile.id, "claude-2")),
+    );
+    expect(await readdir(again.profile.parts.claude ?? "")).toEqual([]);
+  });
+
   it("refuses an eleventh profile", async () => {
     const { create } = await setUp();
     const store = create();

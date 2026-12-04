@@ -12,6 +12,7 @@ import {
 import { profileLimits, profileTools, type ProfileTool } from "../../shared/profiles.ts";
 import { projectHues } from "../../shared/project-glyph.ts";
 import { BridgeFailure } from "../bridge/registry.ts";
+import { errorCode } from "../platform/file-system.ts";
 import { comparablePath, isInsidePath, samePath } from "../platform/paths.ts";
 import type { ProjectStore } from "../projects/project-list.ts";
 import { projectLimit } from "../projects/projects-file.ts";
@@ -64,6 +65,7 @@ interface Kept<T> {
 
 const fileVersion = 1;
 const handledLimit = 20;
+const folderTries = 100;
 const folder = z.string().min(1).max(profileLimits.folderChars);
 const storedProfile = z.strictObject({
   id: z.uuid(),
@@ -256,13 +258,27 @@ export function createProfileStore({
     return found;
   };
 
+  const freshFolder = async (parent: string, tool: ProfileTool): Promise<string> => {
+    for (let count = 1; count <= folderTries; count += 1) {
+      const path = join(parent, count === 1 ? tool : `${tool}-${String(count)}`);
+      try {
+        await mkdir(path, { mode: 0o700 });
+        return path;
+      } catch (error) {
+        if (errorCode(error) !== "EEXIST") throw error;
+      }
+    }
+    throw new Error("every folder name for that part is taken");
+  };
+
   const makeFolder = async (id: string, tool: ProfileTool): Promise<string> => {
-    const path = join(home, "profiles", id, tool);
+    const parent = join(home, "profiles", id);
     try {
-      await mkdir(path, { recursive: true, mode: 0o700 });
+      await mkdir(parent, { recursive: true, mode: 0o700 });
+      const path = await freshFolder(parent, tool);
       if (process.platform !== "win32") {
         await chmod(join(home, "profiles"), 0o700);
-        await chmod(join(home, "profiles", id), 0o700);
+        await chmod(parent, 0o700);
         await chmod(path, 0o700);
       }
       return await realpath(path);
