@@ -281,8 +281,10 @@ export function createProfileStore({
   const resumeRemovals = async () => {
     if (doubtAll || !(await profilesKnown()) || unwritable.has(await loadUsed())) return;
     for (const id of removing.keys()) {
-      if (profiles.some((kept) => kept.id === id)) continue;
       try {
+        if (profiles.some((kept) => kept.id === id)) {
+          await writeProfiles(profiles.filter((kept) => kept.id !== id));
+        }
         await finishRemoval(id);
       } catch (error) {
         console.error("Satellite could not finish removing a profile", error);

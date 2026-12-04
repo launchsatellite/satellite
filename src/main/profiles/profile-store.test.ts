@@ -664,7 +664,6 @@ describe("profile store", () => {
     expect((await store.list()).unsure).toEqual([alphaId]);
     await store.flush();
     await unblock("profiles.json");
-    expect(await refusal(create().profileOf(alphaId))).toBe(removingWork);
     await store.remove(profile.id);
     expect(await store.profileOf(alphaId)).toBeUndefined();
     await store.flush();
@@ -776,10 +775,9 @@ describe("profile store", () => {
     await unread.flush();
     await writeFile(file, kept);
     const back = create();
-    expect(await refusal(back.profileOf(alphaId))).toBe(removingWork);
-    expect(await back.remove(profile.id)).toEqual([alphaId]);
-    expect((await back.list()).profiles).toEqual([]);
     expect(await back.profileOf(alphaId)).toBeUndefined();
+    expect(await back.remove(profile.id)).toEqual([]);
+    expect((await back.list()).profiles).toEqual([]);
   });
 
   it("forgetting a project drops it from an unfinished removal in the same write", async () => {
@@ -805,6 +803,27 @@ describe("profile store", () => {
     await rename(`${file}.kept`, file);
   });
 
+  it("a restart before the profile write finishes the removal", async () => {
+    const { home, create } = await setUp();
+    const store = create();
+    const { profile } = await store.save(draft("Work"));
+    await store.use(alphaId, profile.id);
+    await store.flush();
+    await writeFile(
+      join(home, "project-profiles.json"),
+      JSON.stringify({
+        version: 1,
+        used: [],
+        removing: [{ profileId: profile.id, projects: [alphaId] }],
+      }),
+    );
+    const later = create();
+    expect(await later.profileOf(alphaId)).toBeUndefined();
+    expect((await later.list()).profiles).toEqual([]);
+    await later.flush();
+    expect((await create().list()).profiles).toEqual([]);
+  });
+
   it("a restart between the profile write and the last one moves the projects to your setup", async () => {
     const { home, create, cleaned } = await setUp();
     const store = create();
@@ -819,7 +838,6 @@ describe("profile store", () => {
         removing: [{ profileId: profile.id, projects: [alphaId] }],
       }),
     );
-    expect(await refusal(create().profileOf(alphaId))).toBe(removingWork);
     await writeFile(join(home, "profiles.json"), JSON.stringify({ version: 1, profiles: [] }));
     cleaned.forgot.length = 0;
     const later = create();
