@@ -262,6 +262,11 @@ function withShown(found: Found, show: (folder: string) => string): AccountStatu
   return { ...found, shown: show(found.folder) };
 }
 
+interface Joined {
+  proof: string | undefined;
+  promise: Promise<Found>;
+}
+
 export function createStatusReader({
   version,
   folders = yourFolders,
@@ -274,29 +279,38 @@ export function createStatusReader({
     ghAccount?: string,
   ): Promise<StatusAnswer>;
 } {
-  const inFlight = new Map<string, Promise<Found>>();
-  const waiting = new Map<string, Promise<Found>>();
-  const joined = (tool: ProfileTool, folder: string, fresh: boolean, ask: () => Promise<Found>) => {
+  const inFlight = new Map<string, Joined>();
+  const waiting = new Map<string, Joined>();
+  const joined = (
+    tool: ProfileTool,
+    folder: string,
+    proof: string | undefined,
+    fresh: boolean,
+    ask: () => Promise<Found>,
+  ) => {
     const key = JSON.stringify([tool, folder]);
     const queued = waiting.get(key);
-    if (queued !== undefined) return queued;
+    if (queued !== undefined && queued.proof === proof) return queued.promise;
     const running = inFlight.get(key);
-    if (running !== undefined && !fresh) return running;
+    if (queued === undefined && running !== undefined && running.proof === proof && !fresh) {
+      return running.promise;
+    }
     const begin = () => {
       const started: Promise<Found> = ask().finally(() => {
-        if (inFlight.get(key) === started) inFlight.delete(key);
+        if (inFlight.get(key)?.promise === started) inFlight.delete(key);
       });
-      inFlight.set(key, started);
+      inFlight.set(key, { proof, promise: started });
       return started;
     };
-    if (running === undefined) return begin();
-    const next: Promise<Found> = running
+    const before = queued ?? running;
+    if (before === undefined) return begin();
+    const next: Promise<Found> = before.promise
       .catch(() => undefined)
       .then(() => {
-        if (waiting.get(key) === next) waiting.delete(key);
+        if (waiting.get(key)?.promise === next) waiting.delete(key);
         return begin();
       });
-    waiting.set(key, next);
+    waiting.set(key, { proof, promise: next });
     return next;
   };
   const statusOf = async (
@@ -314,7 +328,7 @@ export function createStatusReader({
       codex: () => codexStatus(overlay, folder, version),
       gh: () => ghStatus(overlay, folder, own !== undefined, ghAccount),
     };
-    return withShown(await joined(tool, folder, fresh, asks[tool]), show);
+    return withShown(await joined(tool, folder, ghAccount, fresh, asks[tool]), show);
   };
   return {
     async read(id, overlay, fresh = false, ghAccount) {

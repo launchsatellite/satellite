@@ -253,6 +253,34 @@ describe("createStatusReader", () => {
     expect(asked).toHaveLength(0);
   });
 
+  it("never shares a GitHub read made under another proof, and still runs one at a time", async () => {
+    const own = await mkdtemp(join(tmpdir(), "satellite-gh-"));
+    await writeFile(join(own, "hosts.yml"), "github.com:\n    user: octo-work\n");
+    const overlay: Overlay = { set: { GH_CONFIG_DIR: own }, remove: [], gitConfig: [] };
+    const { promise: held, resolve: release } = Promise.withResolvers<undefined>();
+    let running = 0;
+    let most = 0;
+    vi.mocked(runTool).mockImplementation(async (tool, args) => {
+      if (tool !== "gh") return ran(1, "");
+      if (args[0] === "--version") {
+        running += 1;
+        most = Math.max(most, running);
+        await held;
+        running -= 1;
+        return ran(0, "gh version 2.75.0\n");
+      }
+      return ran(0, "github.com\n  ✓ Logged in to github.com account octo-work (keyring)\n");
+    });
+    const reader = createStatusReader({ folders, version: "0", show: (path) => path });
+    const id = "6f1c2a7e-3b4d-4c5e-9f60-000000000001";
+    const before = reader.read(id, overlay);
+    const after = reader.read(id, overlay, false, "octo-work");
+    release(undefined);
+    expect((await before).gh).toMatchObject({ state: "signed-out" });
+    expect((await after).gh).toMatchObject({ state: "signed-in", account: "octo-work" });
+    expect(most).toBe(1);
+  });
+
   it("a same part answers same without running anything", async () => {
     vi.mocked(runTool).mockResolvedValue(ran(1, ""));
     const overlay: Overlay = { set: {}, remove: [], gitConfig: [] };
