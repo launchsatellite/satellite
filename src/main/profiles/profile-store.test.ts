@@ -629,6 +629,9 @@ describe("profile store", () => {
     await store.recordGithub(profile.id, folder, undefined);
     expect((await store.profile(profile.id)).ghAccount).toBeUndefined();
     await store.recordGithub(profile.id, folder, "octo-work");
+    picked.path = folder;
+    await store.chooseFolder(profile.id, "gh");
+    expect((await store.profile(profile.id)).ghAccount).toBe("octo-work");
     await mkdir(join(home, "mine"));
     picked.path = join(home, "mine");
     await store.chooseFolder(profile.id, "gh");

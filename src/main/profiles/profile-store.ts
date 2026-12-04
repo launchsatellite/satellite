@@ -482,7 +482,9 @@ export function createProfileStore({
         );
       }
       const profile: StoredProfile = { ...current, parts: { ...current.parts, [tool]: real } };
-      if (tool === "gh") delete profile.ghAccount;
+      const moved =
+        current.parts.gh === null || comparablePath(current.parts.gh) !== comparablePath(real);
+      if (tool === "gh" && moved) delete profile.ghAccount;
       await writeProfiles(profiles.map((kept) => (kept.id === id ? profile : kept)));
       return profile;
     });
