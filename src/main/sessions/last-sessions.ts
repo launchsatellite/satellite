@@ -90,34 +90,24 @@ export function createLastSessions(home: string): LastSessions {
     return cached;
   };
   let changes: Promise<unknown> = Promise.resolve();
-  const apply = async (
-    change: (kept: Kept) => Partial<Kept> | undefined,
-    durable: boolean,
-  ): Promise<boolean> => {
+  const apply = async (change: (kept: Kept) => Partial<Kept> | undefined): Promise<boolean> => {
     const loaded = await load();
-    if (durable && !loaded.writable) return false;
     const changed = change(loaded);
     if (changed === undefined) return true;
     const next = { ...loaded, ...changed };
-    if (!next.writable) {
-      cached = Promise.resolve(next);
-      return false;
-    }
+    cached = Promise.resolve(next);
+    if (!next.writable) return false;
     try {
       await writer.write({ version: 2, last: next.last, holds: next.holds });
-      cached = Promise.resolve(next);
       return true;
     } catch (error) {
       console.error("sessions.json could not be saved", error);
       return false;
     }
   };
-  const save = (
-    change: (kept: Kept) => Partial<Kept> | undefined,
-    durable = false,
-  ): Promise<boolean> => {
+  const save = (change: (kept: Kept) => Partial<Kept> | undefined): Promise<boolean> => {
     const saved = changes
-      .then(() => apply(change, durable))
+      .then(() => apply(change))
       .catch((error: unknown) => {
         console.error("sessions.json could not be changed", error);
         return false;
@@ -156,7 +146,7 @@ export function createLastSessions(home: string): LastSessions {
           (entry) => pairOf(entry) !== pair || entry.sessionId !== sessionId,
         );
         return kept.length === last.length ? undefined : { last: kept };
-      }, true);
+      });
     },
     async keepOnly(recorded) {
       const pairs = new Set(recorded.map(pairOf));
@@ -166,11 +156,10 @@ export function createLastSessions(home: string): LastSessions {
       });
     },
     async forgetProject(projectId) {
-      const saved = await save(({ last }) => {
-        const kept = last.filter((entry) => entry.projectId !== projectId);
-        return kept.length === last.length ? undefined : { last: kept };
-      }, true);
-      if (!saved) throw new Error("sessions.json could not forget a project's sessions");
+      const saved = await save(({ last }) => ({
+        last: last.filter((entry) => entry.projectId !== projectId),
+      }));
+      if (!saved) console.error("sessions.json could not forget a project's sessions");
     },
     async hold(hold) {
       const parsed = holdSchema.safeParse(hold);

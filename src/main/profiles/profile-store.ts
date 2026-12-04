@@ -351,8 +351,11 @@ export function createProfileStore({
     projectIds: readonly string[],
     commit: () => Promise<T>,
   ): Promise<T> => {
-    await forgetSessions(projectIds);
-    return commit();
+    const done = await commit();
+    await forgetSessions(projectIds).catch((error: unknown) => {
+      console.error("Satellite could not forget a project's saved sessions", error);
+    });
+    return done;
   };
 
   const finishRemoval = async (id: string): Promise<readonly string[]> => {

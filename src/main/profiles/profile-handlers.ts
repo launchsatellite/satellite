@@ -4,9 +4,6 @@ import { shownFolder } from "../projects/project-list.ts";
 import type { LastSessions } from "../sessions/last-sessions.ts";
 import type { ProfileStore, StoredProfile } from "./profile-store.ts";
 
-const unforgotten =
-  "Satellite couldn't clear this project's saved conversations, so it didn't finish switching. Try again.";
-
 export function profileView(
   profile: StoredProfile,
   show: (folder: string) => string = shownFolder,
@@ -26,12 +23,7 @@ export function sessionForgetter(
   last: Pick<LastSessions, "forgetProject">,
 ): (projectIds: readonly string[]) => Promise<void> {
   return async (projectIds) => {
-    try {
-      await Promise.all(projectIds.map((projectId) => last.forgetProject(projectId)));
-    } catch (error) {
-      console.error("Satellite could not forget a project's saved sessions", error);
-      throw new BridgeFailure("failed", unforgotten);
-    }
+    await Promise.all(projectIds.map((projectId) => last.forgetProject(projectId)));
   };
 }
 

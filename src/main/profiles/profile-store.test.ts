@@ -342,7 +342,7 @@ describe("profile store", () => {
     expect(await readdir(join(home, "profiles", profile.id))).toEqual(["claude"]);
   });
 
-  it("an edit forgets exactly the projects on the profile before it commits", async () => {
+  it("an edit forgets exactly the projects on the profile, and a failed forget never blocks it", async () => {
     const { home, picked, create, cleaned } = await setUp();
     const store = create();
     const work = (await store.save(draft("Work"))).profile;
@@ -359,10 +359,11 @@ describe("profile store", () => {
     await mkdir(join(home, "mine"));
     picked.path = join(home, "mine");
     cleaned.fail = true;
-    expect(await refusal(store.chooseFolder(work.id, "codex"))).toBe("Not forgotten.");
-    expect((await store.profile(work.id)).parts.codex).not.toBe(join(home, "mine"));
-    cleaned.fail = false;
+    const logged = vi.spyOn(console, "error").mockReturnValue(undefined);
     expect((await store.chooseFolder(work.id, "codex"))?.projects).toEqual([betaId]);
+    logged.mockRestore();
+    cleaned.fail = false;
+    expect((await store.profile(work.id)).parts.codex).toBe(join(home, "mine"));
     expect((await store.chooseFolder(work.id, "codex"))?.projects).toEqual([]);
     expect(await store.profileOf(alphaId)).toEqual(client);
   });
@@ -796,36 +797,6 @@ describe("profile store", () => {
     expect(await later.profileOf(alphaId)).toBeUndefined();
     expect(cleaned.forgot).toEqual([[alphaId]]);
     expect(await later.remove(profile.id)).toEqual([]);
-  });
-
-  it("a recovery whose saved sessions can't be forgotten keeps the removal and its refusal", async () => {
-    const logged = vi.spyOn(console, "error").mockReturnValue(undefined);
-    try {
-      const { home, create, cleaned } = await setUp();
-      const store = create();
-      const { profile } = await store.save(draft("Work"));
-      await store.use(alphaId, profile.id);
-      await store.flush();
-      const record = {
-        version: 1,
-        used: [],
-        removing: [{ profileId: profile.id, projects: [alphaId] }],
-      };
-      await writeFile(join(home, "project-profiles.json"), JSON.stringify(record));
-      await writeFile(join(home, "profiles.json"), JSON.stringify({ version: 1, profiles: [] }));
-      cleaned.fail = true;
-      const failing = create();
-      expect(await refusal(failing.profileOf(alphaId))).toBe(removalLeft);
-      await failing.flush();
-      const saved: unknown = JSON.parse(
-        await readFile(join(home, "project-profiles.json"), "utf8"),
-      );
-      expect(saved).toEqual(record);
-      cleaned.fail = false;
-      expect(await create().profileOf(alphaId)).toBeUndefined();
-    } finally {
-      logged.mockRestore();
-    }
   });
 
   it("a pick during an unfinished removal keeps the project out of what the removal moves", async () => {

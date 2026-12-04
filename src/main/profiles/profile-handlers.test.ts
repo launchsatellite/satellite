@@ -130,18 +130,4 @@ describe("profiles.use", () => {
     expect(await last.get({ projectId: untouched, workspace: "main" })).toBe(sessionId);
     expect(await profiles.profileOf(switched)).toBeUndefined();
   });
-
-  it("fails with a sentence when the saved sessions can't be forgotten", async () => {
-    const logged = vi.spyOn(console, "error").mockReturnValue(undefined);
-    try {
-      const forget = sessionForgetter({
-        forgetProject: () => Promise.reject(new Error("disk full")),
-      });
-      await expect(forget([switched])).rejects.toThrow(
-        "Satellite couldn't clear this project's saved conversations, so it didn't finish switching. Try again.",
-      );
-    } finally {
-      logged.mockRestore();
-    }
-  });
 });
