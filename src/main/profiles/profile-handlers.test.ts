@@ -88,4 +88,23 @@ describe("profiles.use", () => {
     expect(covers(join(home, "worktrees", "fix"))).toBe(true);
     expect(covers(join(home, "untouched"))).toBe(false);
   });
+
+  it("fails with a sentence when the saved sessions can't be forgotten", async () => {
+    const logged = vi.spyOn(console, "error").mockReturnValue(undefined);
+    try {
+      const forget = forgetAccounts({
+        last: { forgetProject: () => Promise.reject(new Error("disk full")) },
+        store: {
+          project: () =>
+            Promise.resolve({ id: switched, path: join(tmpdir(), "switched"), workspaces: [] }),
+        },
+        stopReads: () => Promise.resolve(),
+      });
+      await expect(forget(switched)).rejects.toThrow(
+        "Satellite couldn't clear this project's saved conversations, so it didn't finish switching. Try again.",
+      );
+    } finally {
+      logged.mockRestore();
+    }
+  });
 });

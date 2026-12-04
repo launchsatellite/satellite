@@ -1,9 +1,12 @@
 import type { ProfileView } from "../../shared/bridge-contract.ts";
-import type { BridgeHandlers } from "../bridge/registry.ts";
+import { BridgeFailure, type BridgeHandlers } from "../bridge/registry.ts";
 import { samePath } from "../platform/paths.ts";
 import { shownFolder, type ProjectStore } from "../projects/project-list.ts";
 import type { LastSessions } from "../sessions/last-sessions.ts";
 import type { ProfileStore, StoredProfile } from "./profile-store.ts";
+
+const unforgotten =
+  "Satellite couldn't clear this project's saved conversations, so it didn't finish switching. Try again.";
 
 export function profileView(
   profile: StoredProfile,
@@ -26,10 +29,15 @@ export function forgetAccounts({
   return async (projectId) => {
     const { path, workspaces } = await store.project(projectId);
     const folders = [path, ...workspaces.map((workspace) => workspace.path)];
-    await Promise.all([
+    const [forgot, stopped] = await Promise.allSettled([
       last.forgetProject(projectId),
       stopReads((folder) => folders.some((own) => samePath(own, folder))),
     ]);
+    if (forgot.status === "rejected") {
+      console.error("Satellite could not forget a project's saved sessions", forgot.reason);
+      throw new BridgeFailure("failed", unforgotten);
+    }
+    if (stopped.status === "rejected") throw stopped.reason;
   };
 }
 
