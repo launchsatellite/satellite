@@ -1137,6 +1137,37 @@ describe("createTerminalSessions", () => {
     expect(last.set).not.toHaveBeenCalledWith(main, older);
   });
 
+  it("an old folder's later prompt never keeps a current one from recording", async () => {
+    const listener = fakeListener();
+    const last = fakeLast();
+    const current = { overlay: emptyOverlay };
+    const lookups: PromiseWithResolvers<string | null>[] = [];
+    const sessions = create({
+      listener,
+      last,
+      overlayOf: () => Promise.resolve(current.overlay),
+      claudeFolderOf: () => {
+        const lookup = Promise.withResolvers<string | null>();
+        lookups.push(lookup);
+        return lookup.promise;
+      },
+    });
+    const { mine } = owners();
+    await sessions.handlers["terminal.start"]({ id: terminalId(1), ...size }, mine);
+    current.overlay = profileOverlay(work, undefined);
+    await sessions.handlers["terminal.start"]({ id: terminalId(2), ...size }, mine);
+    const [old, fresh] = listener.open.mock.calls.map(([launchId]) => launchId);
+    const kept = randomUUID();
+    sessions.hookEvent(fresh ?? "", { name: "UserPromptSubmit" }, kept);
+    sessions.hookEvent(old ?? "", { name: "UserPromptSubmit" }, randomUUID());
+    lookups[1]?.resolve(work.parts.claude);
+    lookups[0]?.resolve(work.parts.claude);
+    await vi.waitFor(() => {
+      expect(last.set).toHaveBeenCalledWith(main, kept);
+    });
+    expect(last.set).toHaveBeenCalledOnce();
+  });
+
   it("records a prompt's session while the profile's GitHub sign-in is gone", async () => {
     const listener = fakeListener();
     const last = fakeLast();
