@@ -340,6 +340,7 @@ export function createProfileStore({
             const from = {
               folder: yours[tool],
               claudeJson: tool === "claude" ? yours.claudeJson : null,
+              given: yours.claudeGiven,
             };
             skipped.push(...(await copyYourSetup(tool, from, folder)).skipped);
           }
@@ -471,14 +472,22 @@ export function createProfileStore({
       const readable = isReadable(profilesKind) && isReadable(usedKind);
       await loadDoubt();
       const ids = new Set(profiles.map(({ id }) => id));
-      const known = (await store.writable())
-        ? new Set((await store.list()).map(({ id }) => id))
-        : undefined;
+      const projectIds = await store.list().then(
+        (projects) => projects.map(({ id }) => id),
+        () => undefined,
+      );
+      const known =
+        projectIds !== undefined && (await store.writable()) ? new Set(projectIds) : undefined;
       const listed = used.filter(({ projectId }) => known === undefined || known.has(projectId));
       const gone = readable ? listed.filter(({ profileId }) => !ids.has(profileId)) : [];
-      const unsureIds = readable
-        ? [...doubted].filter((id) => known === undefined || known.has(id))
-        : [];
+      const withoutChoice = (projectIds ?? []).filter(
+        (id) => !used.some(({ projectId }) => projectId === id),
+      );
+      const unsureIds = !readable
+        ? []
+        : doubtAll
+          ? withoutChoice
+          : [...doubted].filter((id) => known === undefined || known.has(id));
       if (unsureIds.length > 0 || (readable && doubtAll)) notices.push(unsureNotice);
       return {
         profiles: [...profiles],

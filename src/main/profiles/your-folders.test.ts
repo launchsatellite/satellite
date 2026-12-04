@@ -14,6 +14,7 @@ describe("your folders", () => {
     expect(await yourFolders({}, home, "linux")).toEqual({
       claude: join(home, ".claude"),
       claudeJson: join(home, ".claude.json"),
+      claudeGiven: join(home, ".claude"),
       codex: join(home, ".codex"),
       gh: join(home, ".config", "gh"),
     });
@@ -30,6 +31,7 @@ describe("your folders", () => {
     expect(await yourFolders(env, home, "linux")).toEqual({
       claude: join(home, "c"),
       claudeJson: join(home, "c", ".claude.json"),
+      claudeGiven: join(home, "c"),
       codex: join(home, "x"),
       gh: join(home, "g"),
     });

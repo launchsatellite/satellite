@@ -1,4 +1,5 @@
 import {
+  chmod,
   lstat,
   mkdir,
   mkdtemp,
@@ -14,6 +15,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { copyYourSetup } from "./profile-copy.ts";
+import { yourFolders } from "./your-folders.ts";
+
+const pluginNames = ["installed_plugins.json", "known_marketplaces.json"];
 
 async function folders() {
   const root = await realpath(await mkdtemp(join(tmpdir(), "satellite copy ")));
@@ -245,10 +249,14 @@ describe("copying your setup", () => {
     expect((await lstat(join(to, "skills", "linked"))).isSymbolicLink()).toBe(true);
   });
 
-  it("points the copied plugin records at the profile's folder and never back at yours", async () => {
+  it("points the copied plugin records at the profile's folder when ~/.claude is a link", async () => {
     const { root, from, to } = await folders();
-    const linked = join(root, "linked-from");
+    const home = join(root, "home");
+    await mkdir(home);
+    const linked = join(home, ".claude");
     await symlink(from, linked);
+    const yours = await yourFolders({}, home);
+    expect(yours.claude).toBe(from);
     const installed = {
       version: 2,
       plugins: {
@@ -274,7 +282,8 @@ describe("copying your setup", () => {
       "plugins/installed_plugins.json": JSON.stringify(installed),
       "plugins/known_marketplaces.json": JSON.stringify(marketplaces),
     });
-    const { skipped } = await copyYourSetup("claude", { folder: linked, claudeJson: null }, to);
+    const sources = { folder: yours.claude, claudeJson: null, given: yours.claudeGiven };
+    const { skipped } = await copyYourSetup("claude", sources, to);
     expect(skipped).toEqual([]);
     const read = async (name: string): Promise<unknown> =>
       JSON.parse(await readFile(join(to, "plugins", name), "utf8"));
@@ -302,6 +311,38 @@ describe("copying your setup", () => {
       expect((await stat(join(to, "plugins", "installed_plugins.json"))).mode & 0o777).toBe(0o600);
     }
   });
+
+  it.skipIf(process.platform === "win32")(
+    "never writes, moves or deletes your setup's records through a linked plugins folder",
+    async () => {
+      const { root, from, to } = await folders();
+      const shared = join(root, "shared-plugins");
+      await put(shared, {
+        "installed_plugins.json": JSON.stringify({
+          version: 2,
+          plugins: { "docs@market": [{ installPath: join(from, "plugins", "cache", "docs") }] },
+        }),
+        "known_marketplaces.json": "{ nope",
+      });
+      await chmod(join(shared, "installed_plugins.json"), 0o644);
+      await symlink(shared, join(from, "plugins"));
+      const before = await Promise.all(
+        pluginNames.map(async (name) => ({
+          text: await readFile(join(shared, name), "utf8"),
+          mode: (await stat(join(shared, name))).mode,
+        })),
+      );
+      const { skipped } = await copyYourSetup("claude", { folder: from, claudeJson: null }, to);
+      expect(skipped).toEqual(pluginNames.map((name) => `plugins/${name}`));
+      const after = await Promise.all(
+        pluginNames.map(async (name) => ({
+          text: await readFile(join(shared, name), "utf8"),
+          mode: (await stat(join(shared, name))).mode,
+        })),
+      );
+      expect(after).toEqual(before);
+    },
+  );
 
   it("leaves out a plugin record that isn't JSON and names it", async () => {
     const { from, to } = await folders();

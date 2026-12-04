@@ -23,6 +23,7 @@ const folders = () =>
     codex: "/home/<name>/.codex",
     gh: "/home/<name>/.config/gh",
     claudeJson: "/home/<name>/.claude.json",
+    claudeGiven: folder,
   });
 
 function ran(exitCode: number, stdout: string, stderr = ""): ToolRun {

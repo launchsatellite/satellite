@@ -7,6 +7,7 @@ export interface YourFolders {
   codex: string;
   gh: string;
   claudeJson: string;
+  claudeGiven: string;
 }
 
 function set(env: Record<string, string | undefined>, name: string): string | undefined {
@@ -40,5 +41,6 @@ export async function yourFolders(
     codex: await resolved(chosen.codex),
     gh: await resolved(chosen.gh),
     claudeJson: await resolved(chosen.claudeJson),
+    claudeGiven: chosen.claude,
   };
 }

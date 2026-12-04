@@ -10,6 +10,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { join, relative } from "node:path";
+import { isInsidePath } from "../platform/paths.ts";
 import {
   commitVariables,
   profileTools,
@@ -20,6 +21,7 @@ import {
 export interface YourSources {
   folder: string;
   claudeJson: string | null;
+  given?: string;
 }
 
 const listed: Record<ProfileTool, readonly string[]> = {
@@ -141,8 +143,32 @@ function repointed(value: unknown, moved: (text: string) => string): unknown {
   );
 }
 
-async function repointPlugins(from: string, to: string, skipped: string[]): Promise<void> {
-  const prefixes = [...new Set([from, await realpath(from).catch(() => from)])];
+async function realFolder(path: string): Promise<boolean> {
+  const info = await lstatOrUndefined(path).catch(() => undefined);
+  return info?.isDirectory() === true && !info.isSymbolicLink();
+}
+
+async function ownRecord(to: string, name: string): Promise<string | null | undefined> {
+  const folder = join(to, "plugins");
+  if (!(await realFolder(to))) return null;
+  const folderInfo = await lstatOrUndefined(folder).catch(() => undefined);
+  if (folderInfo === undefined) return undefined;
+  if (!(await realFolder(folder))) return null;
+  const path = join(folder, name);
+  const info = await lstatOrUndefined(path).catch(() => undefined);
+  if (info === undefined) return undefined;
+  if (!info.isFile()) return null;
+  const [realTo, realPath] = await Promise.all([realpath(to), realpath(path)]);
+  return isInsidePath(realTo, realPath) && realPath !== realTo ? path : null;
+}
+
+async function repointPlugins(
+  given: readonly string[],
+  to: string,
+  skipped: string[],
+): Promise<void> {
+  const resolved = await Promise.all(given.map((path) => realpath(path).catch(() => path)));
+  const prefixes = [...new Set([...given, ...resolved])];
   const moved = (text: string) => {
     for (const prefix of prefixes) {
       const rest = text.slice(prefix.length);
@@ -156,18 +182,24 @@ async function repointPlugins(from: string, to: string, skipped: string[]): Prom
     return text;
   };
   for (const name of pluginRecords) {
-    const path = join(to, "plugins", name);
-    const info = await lstatOrUndefined(path).catch(() => undefined);
-    if (info === undefined) continue;
+    const path = await ownRecord(to, name);
+    if (path === undefined) continue;
+    if (path === null) {
+      skipped.push(`plugins/${name}`);
+      continue;
+    }
+    let text: string;
     try {
-      if (!info.isFile()) throw new Error("not a regular file");
       const parsed: unknown = JSON.parse(await readFile(path, "utf8"));
-      await privateWrite(path, `${JSON.stringify(repointed(parsed, moved), null, 2)}\n`);
+      text = `${JSON.stringify(repointed(parsed, moved), null, 2)}\n`;
     } catch (error) {
       console.error(`Satellite left plugins/${name} out of a profile, ${codeOf(error)}`);
-      await unlink(path).catch(() => undefined);
+      if ((await ownRecord(to, name)) === path) await unlink(path).catch(() => undefined);
       skipped.push(`plugins/${name}`);
+      continue;
     }
+    if ((await ownRecord(to, name)) === path) await privateWrite(path, text);
+    else skipped.push(`plugins/${name}`);
   }
 }
 
@@ -232,6 +264,9 @@ export async function copyYourSetup(
       await lockDown(target);
     });
   }
-  if (tool === "claude") await repointPlugins(from.folder, to, skipped);
+  if (tool === "claude") {
+    const given = from.given === undefined ? [from.folder] : [from.given, from.folder];
+    await repointPlugins(given, to, skipped);
+  }
   return { skipped };
 }

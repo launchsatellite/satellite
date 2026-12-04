@@ -44,15 +44,16 @@ async function setUp() {
     { id: betaId, path: join(home, "code", "beta"), workspaces: [] },
   ];
   const picked: { path: string | undefined } = { path: undefined };
-  const listing = { fails: false };
+  const listing = { failures: 0 };
   const create = () =>
     createProfileStore({
       home,
       store: {
-        list: () =>
-          listing.fails
-            ? Promise.reject(new Error("projects.json unread"))
-            : Promise.resolve(projects),
+        list: () => {
+          if (listing.failures === 0) return Promise.resolve(projects);
+          listing.failures -= 1;
+          return Promise.reject(new Error("projects.json unread"));
+        },
         writable: () => Promise.resolve(true),
         project: (id) => {
           const found = projects.find((project) => project.id === id);
@@ -69,6 +70,7 @@ async function setUp() {
           codex: join(setup, "codex"),
           gh: join(setup, "gh"),
           claudeJson: join(setup, ".claude.json"),
+          claudeGiven: join(setup, "claude"),
         }),
     });
   return { home, setup, picked, create, projects, listing };
@@ -490,12 +492,13 @@ describe("profile store", () => {
     await first.save(draft("Work"));
     await first.flush();
     await unlink(join(home, "project-profiles.json"));
-    listing.fails = true;
+    listing.failures = 2;
     const store = create();
     expect(await refusal(store.profileOf(alphaId))).toBe(doubt);
     await store.flush();
     expect((await readdir(home)).includes("project-profiles.json")).toBe(false);
-    listing.fails = false;
+    expect(await store.list()).toMatchObject({ unsure: [alphaId, betaId] });
+    expect(listing.failures).toBe(0);
     expect(await refusal(store.profileOf(betaId))).toBe(doubt);
     await store.flush();
     const file: unknown = JSON.parse(await readFile(join(home, "project-profiles.json"), "utf8"));

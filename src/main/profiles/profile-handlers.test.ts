@@ -49,6 +49,7 @@ describe("profiles.use", () => {
           codex: join(setup, "codex"),
           gh: join(setup, "gh"),
           claudeJson: join(setup, ".claude.json"),
+          claudeGiven: join(setup, "claude"),
         }),
     });
     const last = createLastSessions(home);
