@@ -201,10 +201,10 @@ export function createProfileStore({
     return (await loadingUsed).kind;
   };
 
-  const usedFileOf = (next: readonly Use[]) => ({
+  const usedFileOf = (next: readonly Use[], nextDoubted: ReadonlySet<string> = doubted) => ({
     version: fileVersion,
     used: next,
-    ...(doubted.size > 0 ? { doubted: [...doubted] } : {}),
+    ...(nextDoubted.size > 0 ? { doubted: [...nextDoubted] } : {}),
     ...(handled.length > 0 ? { handled } : {}),
   });
 
@@ -262,16 +262,17 @@ export function createProfileStore({
     profiles = next;
   };
 
-  const writeUsed = async (next: readonly Use[]) => {
+  const writeUsed = async (next: readonly Use[], nextDoubted: Set<string> = doubted) => {
     refuseUnwritable(await loadUsed());
     if (doubtAll) throw new BridgeFailure("refused", projectsUnread);
     try {
-      await usedWriter.write(usedFileOf(next));
+      await usedWriter.write(usedFileOf(next, nextDoubted));
     } catch (error) {
       console.error("Satellite could not write project-profiles.json", error);
       throw new BridgeFailure("failed", notSaved);
     }
     used = next;
+    doubted = nextDoubted;
     usedOnDisk = true;
   };
 
@@ -386,26 +387,16 @@ export function createProfileStore({
         ...(removing.get(id) ?? []),
         ...used.filter(({ profileId }) => profileId === id).map(({ projectId }) => projectId),
       ];
-      if (rest.length !== used.length) {
-        const before = doubted;
-        doubted = new Set([...doubted, ...moved]);
-        try {
-          await writeUsed(rest);
-        } catch (error) {
-          doubted = before;
-          throw error;
-        }
-      }
+      if (rest.length !== used.length) await writeUsed(rest, new Set([...doubted, ...moved]));
       removing.set(id, moved);
       await writeProfiles(profiles.filter((profile) => profile.id !== id));
       removing.delete(id);
       if (!moved.some((projectId) => doubted.has(projectId))) return;
-      const before = doubted;
-      doubted = new Set([...doubted].filter((projectId) => !moved.includes(projectId)));
+      const settled = new Set([...doubted].filter((projectId) => !moved.includes(projectId)));
       try {
-        await usedWriter.write(usedFileOf(used));
+        await usedWriter.write(usedFileOf(used, settled));
+        doubted = settled;
       } catch (error) {
-        doubted = before;
         console.error("Satellite could not move a removed profile's projects to your setup", error);
       }
     });
@@ -418,15 +409,10 @@ export function createProfileStore({
       if (doubtAll) throw new BridgeFailure("refused", projectsUnread);
       const others = used.filter((entry) => entry.projectId !== projectId);
       const next = profileId === null ? others : [...others, { projectId, profileId }];
-      const wasDoubted = doubted.delete(projectId);
+      const wasDoubted = doubted.has(projectId);
       const same = next.length === used.length && next.every((entry) => used.includes(entry));
       if (same && !wasDoubted) return;
-      try {
-        await writeUsed(next);
-      } catch (error) {
-        if (wasDoubted) doubted.add(projectId);
-        throw error;
-      }
+      await writeUsed(next, new Set([...doubted].filter((kept) => kept !== projectId)));
       for (const [id, moved] of removing) {
         removing.set(
           id,
@@ -505,11 +491,13 @@ export function createProfileStore({
       const kind = await loadUsed();
       await loadDoubt();
       const next = used.filter((entry) => entry.projectId !== projectId);
-      const wasDoubted = doubted.delete(projectId);
+      const wasDoubted = doubted.has(projectId);
       if ((next.length === used.length && !wasDoubted) || unwritable.has(kind)) return;
+      const nextDoubted = new Set([...doubted].filter((kept) => kept !== projectId));
       try {
-        await usedWriter.write(usedFileOf(next));
+        await usedWriter.write(usedFileOf(next, nextDoubted));
         used = next;
+        doubted = nextDoubted;
       } catch (error) {
         console.error("Satellite could not forget a removed project's profile", error);
       }

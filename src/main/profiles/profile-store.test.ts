@@ -13,11 +13,30 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { BridgeFailure } from "../bridge/registry.ts";
 import type { StoredProject } from "../projects/projects-file.ts";
 import { bridgeRequests } from "../../shared/bridge-contract.ts";
 import { createProfileStore, noticeFor, type ProfileDraft } from "./profile-store.ts";
+
+const held: { gate: Promise<undefined> | undefined } = { gate: undefined };
+
+vi.mock(import("../state/json-file.ts"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    createJsonWriter: (file: string) => {
+      const writer = actual.createJsonWriter(file);
+      return {
+        async write(value: unknown) {
+          if (file.endsWith("project-profiles.json")) await held.gate;
+          await writer.write(value);
+        },
+        flush: () => writer.flush(),
+      };
+    },
+  };
+});
 
 const alphaId = "6f1c2a7e-3b4d-4c5e-9f60-000000000001";
 const betaId = "6f1c2a7e-3b4d-4c5e-9f60-000000000002";
@@ -639,6 +658,28 @@ describe("profile store", () => {
     await store.recordGithub(profile.id, join(home, "mine"), "octo-work");
     await store.save(draft("Work", { id: profile.id, parts: { ...work, gh: same } }));
     expect((await store.profile(profile.id)).ghAccount).toBeUndefined();
+  });
+
+  it("keeps a doubted project refused until its pick is saved", async () => {
+    const { home, create } = await setUp();
+    const first = create();
+    await first.save(draft("Work"));
+    await first.flush();
+    await unlink(join(home, "project-profiles.json"));
+    const store = create();
+    expect(await refusal(store.profileOf(alphaId))).toBe(doubt);
+    const gate = Promise.withResolvers<undefined>();
+    held.gate = gate.promise;
+    try {
+      const picking = store.use(alphaId, null);
+      await new Promise((settle) => setTimeout(settle, 20));
+      expect(await refusal(store.profileOf(alphaId))).toBe(doubt);
+      gate.resolve(undefined);
+      await picking;
+    } finally {
+      held.gate = undefined;
+    }
+    expect(await store.profileOf(alphaId)).toBeUndefined();
   });
 
   it("every mix of unreadable files gives one notice the page accepts", () => {
