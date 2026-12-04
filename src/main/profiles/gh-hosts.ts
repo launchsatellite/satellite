@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { open } from "node:fs/promises";
 import { join } from "node:path";
 import { ghLogin } from "../../shared/bridge-contract.ts";
@@ -27,28 +28,65 @@ function indentOf(line: string): number {
   return line.length - line.trimStart().length;
 }
 
-export function githubUserIn(text: string): string | undefined {
+function blockUnder(lines: readonly string[], at: number): string[] {
+  const parent = indentOf(lines[at] ?? "");
+  const block: string[] = [];
+  for (const line of lines.slice(at + 1)) {
+    if (indentOf(line) <= parent) break;
+    block.push(line);
+  }
+  return block;
+}
+
+function unquoted(value: string): string {
+  return value.trim().replace(/^(["'])(.*)\1$/u, "$2");
+}
+
+function keyAt(block: readonly string[], matches: (key: string) => boolean): number {
+  const depth = indentOf(block[0] ?? "");
+  return block.findIndex((line) => {
+    if (indentOf(line) !== depth) return false;
+    const key = /^(.+?):(\s|$)/u.exec(line.trim())?.[1];
+    return key !== undefined && matches(unquoted(key));
+  });
+}
+
+function scalarIn(block: readonly string[], key: string): string | undefined {
+  const at = keyAt(block, (found) => found === key);
+  if (at === -1) return undefined;
+  return unquoted(block[at]?.trim().slice(key.length + 1) ?? "");
+}
+
+function githubBlock(text: string): string[] | undefined {
   const lines = text
     .split(/\r?\n/u)
     .filter((line) => line.trim() !== "" && !line.trimStart().startsWith("#"));
   const start = lines.findIndex((line) => /^["']?github\.com["']?:\s*$/u.test(line));
-  if (start === -1) return undefined;
-  const block: string[] = [];
-  for (const line of lines.slice(start + 1)) {
-    if (indentOf(line) === 0) break;
-    block.push(line);
-  }
-  const first = block[0];
-  if (first === undefined) return undefined;
-  const depth = indentOf(first);
-  for (const line of block) {
-    if (indentOf(line) !== depth) continue;
-    const value = /^user:\s*(.*)$/u.exec(line.trim())?.[1]?.trim();
-    if (value === undefined) continue;
-    const login = value.replace(/^(["'])(.*)\1$/u, "$2");
-    return ghLogin.test(login) ? login : undefined;
-  }
-  return undefined;
+  return start === -1 ? undefined : blockUnder(lines, start);
+}
+
+export function githubUserIn(text: string): string | undefined {
+  const block = githubBlock(text);
+  if (block === undefined || block.length === 0) return undefined;
+  const login = scalarIn(block, "user");
+  return login !== undefined && ghLogin.test(login) ? login : undefined;
+}
+
+function sameSecret(one: string, other: string): boolean {
+  const digest = (value: string) => createHash("sha256").update(value).digest();
+  return timingSafeEqual(digest(one), digest(other));
+}
+
+export function tokensAgreeIn(text: string, login: string): boolean {
+  const block = githubBlock(text);
+  if (block === undefined) return false;
+  const active = scalarIn(block, "oauth_token") ?? "";
+  const usersAt = keyAt(block, (key) => key === "users");
+  const users = usersAt === -1 ? [] : blockUnder(block, usersAt);
+  const userAt = keyAt(users, (key) => sameLogin(key, login));
+  const own = userAt === -1 ? undefined : scalarIn(blockUnder(users, userAt), "oauth_token");
+  if (own === undefined) return active === "";
+  return active !== "" && sameSecret(active, own);
 }
 
 export async function githubUser(folder: string): Promise<string | undefined> {
@@ -78,7 +116,10 @@ export async function githubVouched(
   folder: string,
   proven: string | undefined,
 ): Promise<boolean> {
-  if (proven === undefined || !sameLogin(await githubUser(folder), proven)) return false;
+  if (proven === undefined) return false;
+  const text = await readHosts(folder);
+  if (text === undefined || !sameLogin(githubUserIn(text), proven)) return false;
+  if (!tokensAgreeIn(text, proven)) return false;
   return holdsCredential(overlay, proven);
 }
 

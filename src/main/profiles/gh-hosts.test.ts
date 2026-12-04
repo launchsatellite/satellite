@@ -2,17 +2,19 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { runTool } from "../platform/tools.ts";
+import { exitOfTool, runTool } from "../platform/tools.ts";
 import { emptyOverlay } from "./profile-environment.ts";
-import { githubUser, githubUserIn, proveGithub } from "./gh-hosts.ts";
+import { githubUser, githubUserIn, githubVouched, proveGithub, tokensAgreeIn } from "./gh-hosts.ts";
 
 vi.mock(import("../platform/tools.ts"), async (original) => ({
   ...(await original()),
   runTool: vi.fn(),
+  exitOfTool: vi.fn(),
 }));
 
 afterEach(() => {
   vi.mocked(runTool).mockReset();
+  vi.mocked(exitOfTool).mockReset();
 });
 
 async function ghFolder(hosts?: string): Promise<string> {
@@ -54,6 +56,42 @@ describe("githubUserIn", () => {
     expect(await githubUser(await ghFolder("github.com:\n    user: octo-work\n"))).toBe(
       "octo-work",
     );
+  });
+});
+
+function hostsWith(active: string | null, own: string | null): string {
+  return [
+    "github.com:",
+    "    users:",
+    "        octo-work:",
+    ...(own === null ? [] : [`            oauth_token: ${own}`]),
+    "    git_protocol: https",
+    ...(active === null ? [] : [`    oauth_token: ${active}`]),
+    "    user: octo-work",
+    "",
+  ].join("\n");
+}
+
+describe("tokensAgreeIn", () => {
+  it("vouches only when the token gh uses first is the account's own", () => {
+    expect(tokensAgreeIn(hostsWith("one", "one"), "octo-work")).toBe(true);
+    expect(tokensAgreeIn(hostsWith(null, null), "octo-work")).toBe(true);
+    expect(tokensAgreeIn(hostsWith(null, "one"), "octo-work")).toBe(false);
+    expect(tokensAgreeIn(hostsWith("two", "one"), "octo-work")).toBe(false);
+    expect(tokensAgreeIn(hostsWith("one", null), "octo-work")).toBe(false);
+    expect(tokensAgreeIn(hostsWith('"one"', "one"), "octo-work")).toBe(true);
+    expect(tokensAgreeIn("", "octo-work")).toBe(false);
+  });
+});
+
+describe("githubVouched", () => {
+  it("refuses a partial restore that keeps only the account's own token, though gh finds it", async () => {
+    vi.mocked(exitOfTool).mockResolvedValue(0);
+    const partial = await ghFolder(hostsWith(null, "one"));
+    expect(await githubVouched(emptyOverlay, partial, "octo-work")).toBe(false);
+    const whole = await ghFolder(hostsWith("one", "one"));
+    expect(await githubVouched(emptyOverlay, whole, "octo-work")).toBe(true);
+    expect(exitOfTool).toHaveBeenCalledOnce();
   });
 });
 
