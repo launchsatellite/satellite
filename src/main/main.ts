@@ -301,6 +301,10 @@ function assemble(home: string): Parts {
     last,
     terminals: terminalProcess,
     overlayOf,
+    signInProfile: async (id) => {
+      const profile = await profiles.profile(id);
+      return { profile, overlay: await overlayFor(profile) };
+    },
     onNeeding: (needing) => {
       needingSessions = needing;
       notices.update([...needingSessions, ...needingPullRequests]);

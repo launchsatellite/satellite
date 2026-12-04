@@ -29,6 +29,8 @@ import type { Terminal, Terminals } from "../platform/terminal-client.ts";
 import { findProgram, wordThatRunsRequest } from "../platform/saved-program.ts";
 import { windowsPty } from "../platform/windows-pty.ts";
 import { applyOverlay, type Overlay } from "../profiles/profile-environment.ts";
+import type { StoredProfile } from "../profiles/profile-store.ts";
+import type { ProfileTool } from "../../shared/profiles.ts";
 import {
   childEnvironment,
   claudeEnvironment,
@@ -93,18 +95,17 @@ interface TerminalOptions {
   terminals: Terminals;
   onNeeding: (needing: readonly Needing[]) => void;
   overlayOf: (projectId: string) => Promise<Overlay>;
+  signInProfile: (profileId: string) => Promise<{ profile: StoredProfile; overlay: Overlay }>;
 }
 interface Launch {
   readonly command: ResolvedCommand;
   readonly args: string[];
   readonly prompted: boolean;
 }
-interface Session {
+interface SessionCore {
   readonly id: string;
-  readonly program: Exclude<StartRequest["program"], "sign-in">;
   readonly agent: CustomAgentId | undefined;
   readonly owner: BridgeOwner;
-  readonly workspace: WorkspaceRef;
   readonly resumed: boolean;
   readonly firstMessage: string | undefined;
   readonly finished: PromiseWithResolvers<void>;
@@ -142,11 +143,22 @@ interface Session {
   endedBySatellite: boolean;
   closedByPage: boolean;
 }
+interface WorkspaceSession extends SessionCore {
+  readonly program: Exclude<StartRequest["program"], "sign-in">;
+  readonly workspace: WorkspaceRef;
+}
+interface SignInSession extends SessionCore {
+  readonly program: "sign-in";
+  readonly profile: string;
+  readonly tool: ProfileTool;
+}
+type Session = WorkspaceSession | SignInSession;
 
 const programNames = {
   ...agentNames,
   custom: "A custom agent",
   shell: "A terminal's shell",
+  "sign-in": "A sign-in",
 };
 const startFailures = {
   claude:
@@ -156,7 +168,14 @@ const startFailures = {
   custom:
     "That agent couldn't start. Nothing in your project changed. Check its command in Settings, then start it again.",
   shell: "The terminal couldn't start. Nothing in your project changed. Try opening it again.",
+  "sign-in": "The sign-in couldn't start. Nothing in the profile changed. Try it again.",
 };
+const logins: Readonly<Record<ProfileTool, readonly string[]>> = {
+  claude: ["auth", "login"],
+  codex: ["login"],
+  gh: ["auth", "login", "--hostname", "github.com", "--web", "--git-protocol", "https"],
+};
+const toolNames: Readonly<Record<ProfileTool, string>> = { ...agentNames, gh: "GitHub CLI" };
 const statusGapMs = 100;
 const pasteStart = "\u001b[200~";
 export const interruptQuietMs = 3000;
@@ -235,11 +254,12 @@ export function createTerminalSessions({
   terminals,
   onNeeding,
   overlayOf,
+  signInProfile,
 }: TerminalOptions): TerminalSessions {
   const sessions = new Map<string, Session>();
   const unsettled = new Set<Session>();
   const running = new Set<Session>();
-  const launches = new Map<string, Session>();
+  const launches = new Map<string, WorkspaceSession>();
   const watchedOwners = new WeakSet<BridgeOwner>();
   const goneOwners = new WeakSet<BridgeOwner>();
   let sweeping: Promise<void> | undefined;
@@ -253,6 +273,7 @@ export function createTerminalSessions({
   };
 
   const showStatus = (session: Session) => {
+    if (session.program === "sign-in") return;
     if (session.closedByPage || session.statusTimer !== undefined) return;
     const failure = session.state.failure ?? null;
     if (
@@ -279,9 +300,11 @@ export function createTerminalSessions({
 
   const tellNeeding = () => {
     onNeeding(
-      [...sessions.values()].flatMap(({ ended, program, state, workspace, owner }) =>
-        !ended && program !== "shell" && program !== "custom" && needsYou(state.status)
-          ? [{ workspace, owner, reason: program }]
+      [...sessions.values()].flatMap((session) =>
+        !session.ended &&
+        (session.program === "claude" || session.program === "codex") &&
+        needsYou(session.state.status)
+          ? [{ workspace: session.workspace, owner: session.owner, reason: session.program }]
           : [],
       ),
     );
@@ -433,7 +456,10 @@ export function createTerminalSessions({
 
   const inside = (folder: string) =>
     [...alive()].filter(
-      (session) => session.cwd !== undefined && isInsidePath(folder, session.cwd),
+      (session) =>
+        session.program !== "sign-in" &&
+        session.cwd !== undefined &&
+        isInsidePath(folder, session.cwd),
     );
 
   const stop = async (stopping: readonly Session[]) => {
@@ -489,7 +515,7 @@ export function createTerminalSessions({
     });
   };
 
-  const startOf = async (session: Session): Promise<ClaudeStart> => {
+  const startOf = async (session: WorkspaceSession): Promise<ClaudeStart> => {
     if (!session.resumed) {
       session.sessionId = randomUUID();
       return { kind: "new", sessionId: session.sessionId, firstMessage: session.firstMessage };
@@ -508,7 +534,7 @@ export function createTerminalSessions({
     return { kind: "resume", sessionId: recorded };
   };
 
-  const prepareHooks = async (session: Session): Promise<string | undefined> => {
+  const prepareHooks = async (session: WorkspaceSession): Promise<string | undefined> => {
     const hooks = await listener;
     if (hooks === undefined) return undefined;
     const launchId = randomUUID();
@@ -575,7 +601,11 @@ export function createTerminalSessions({
       console.error(`${programNames[session.program]} could not start`, exitCode);
     }
     const ending = endingOf(session, exitCode, signal);
-    if (ending === "resume-failed" && session.sessionId !== undefined) {
+    if (
+      ending === "resume-failed" &&
+      session.program !== "sign-in" &&
+      session.sessionId !== undefined
+    ) {
       await last.forget(session.workspace, session.sessionId);
     }
     clearTimeout(session.statusTimer);
@@ -584,17 +614,18 @@ export function createTerminalSessions({
     await stopListenerOnceIdle();
   };
 
-  const openBeside = (session: Session) =>
+  const openBeside = (session: WorkspaceSession) =>
     [...alive()].filter(
-      ({ id, program, agent, workspace }) =>
-        program === session.program &&
-        agent === session.agent &&
-        id !== session.id &&
-        workspace.projectId === session.workspace.projectId &&
-        workspace.workspace === session.workspace.workspace,
+      (other) =>
+        other.program !== "sign-in" &&
+        other.program === session.program &&
+        other.agent === session.agent &&
+        other.id !== session.id &&
+        other.workspace.projectId === session.workspace.projectId &&
+        other.workspace.workspace === session.workspace.workspace,
     );
 
-  const refuseOpenResume = async (session: Session, cwd: string, name: string) => {
+  const refuseOpenResume = async (session: WorkspaceSession, cwd: string, name: string) => {
     const before = openBeside(session);
     if (before.length > 0 && before.every(isEnded)) await settled(before);
     const saved = await last.held();
@@ -615,7 +646,10 @@ export function createTerminalSessions({
     }
   };
 
-  const codexLaunch = async (session: Session, cwd: string): Promise<Launch | undefined> => {
+  const codexLaunch = async (
+    session: WorkspaceSession,
+    cwd: string,
+  ): Promise<Launch | undefined> => {
     if (session.resumed) await refuseOpenResume(session, cwd, agentNames.codex);
     const command = await resolveTool("codex");
     if (command === undefined) {
@@ -641,7 +675,7 @@ export function createTerminalSessions({
     };
   };
 
-  const claudeLaunch = async (session: Session): Promise<Launch | undefined> => {
+  const claudeLaunch = async (session: WorkspaceSession): Promise<Launch | undefined> => {
     const start = await startOf(session);
     const command = await resolveTool("claude");
     if (command === undefined) {
@@ -666,7 +700,10 @@ export function createTerminalSessions({
     };
   };
 
-  const customLaunch = async (session: Session, cwd: string): Promise<Launch | undefined> => {
+  const customLaunch = async (
+    session: WorkspaceSession,
+    cwd: string,
+  ): Promise<Launch | undefined> => {
     const saved = session.agent === undefined ? undefined : await agents.get(session.agent);
     if (saved === undefined) {
       throw new BridgeFailure("not-found", "That agent is no longer saved. Start another one.");
@@ -699,10 +736,10 @@ export function createTerminalSessions({
     return { command: { file: shell.file, args: [] }, args: [...shell.args], prompted: false };
   };
 
-  const launch = async (session: Session, size: { cols: number; rows: number }) => {
+  const workspaceLaunch = async (session: WorkspaceSession) => {
     const cwd = await folder(session.workspace);
     const overlay = await overlayOf(session.workspace.projectId);
-    if (isEnded(session)) return;
+    if (isEnded(session)) return undefined;
     session.cwd = cwd;
     session.overlay = overlay;
     const plans = {
@@ -712,12 +749,44 @@ export function createTerminalSessions({
       shell: shellLaunch,
     };
     const planned = await plans[session.program](session, cwd);
+    return planned === undefined ? undefined : { ...planned, cwd, overlay };
+  };
+
+  const signInLaunch = async (session: SignInSession) => {
+    const { profile, overlay } = await signInProfile(session.profile);
+    const cwd = profile.parts[session.tool];
+    if (cwd === null) {
+      throw new BridgeFailure(
+        "refused",
+        "This profile uses your setup for that tool. Sign in to it as you normally do.",
+      );
+    }
+    const command = await resolveTool(session.tool);
+    if (command === undefined) {
+      throw new BridgeFailure(
+        "tool-missing",
+        `Satellite can't find ${toolNames[session.tool]}. Install it, then start it again.`,
+      );
+    }
+    if (isEnded(session)) return undefined;
+    session.overlay = overlay;
+    return { command, args: [...logins[session.tool]], prompted: false, cwd, overlay };
+  };
+
+  const launch = async (session: Session, size: { cols: number; rows: number }) => {
+    const planned =
+      session.program === "sign-in" ? await signInLaunch(session) : await workspaceLaunch(session);
     if (planned === undefined) return;
-    const { command, args, prompted } = planned;
+    const { command, args, prompted, cwd, overlay } = planned;
     const failure = startFailures[session.program];
     const env = applyOverlay(claudeEnvironment(await childEnvironment()), overlay);
     if (isEnded(session)) return;
-    if (session.resumed && session.program !== "claude" && openBeside(session).length > 0) {
+    if (
+      session.program !== "sign-in" &&
+      session.resumed &&
+      session.program !== "claude" &&
+      openBeside(session).length > 0
+    ) {
       throw new BridgeFailure(
         "refused",
         "Another session of this agent opened in this workspace. Close it, then resume.",
@@ -780,13 +849,21 @@ export function createTerminalSessions({
     if (unsettled.size >= bridgeLimits.terminals) throw atLimit();
   };
 
+  const signingIn = (request: StartRequest) =>
+    request.program === "sign-in" &&
+    [...sessions.values()].some(
+      (other) =>
+        other.program === "sign-in" &&
+        other.profile === request.profile &&
+        other.tool === request.tool,
+    );
+
   const start = async (request: StartRequest, owner: BridgeOwner) => {
-    if (request.program === "sign-in") {
-      throw new BridgeFailure("failed", "Profiles are not ready yet.");
-    }
-    const { id, program, workspace, cols, rows } = request;
+    const { id, cols, rows } = request;
     const { resume, firstMessage } =
-      request.program !== "shell" ? request : { resume: false, firstMessage: undefined };
+      request.program !== "shell" && request.program !== "sign-in"
+        ? request
+        : { resume: false, firstMessage: undefined };
     if (resume && firstMessage !== undefined) {
       throw new BridgeFailure("invalid-request", "A resumed session takes no first message.");
     }
@@ -794,12 +871,13 @@ export function createTerminalSessions({
       throw new BridgeFailure("invalid-request", "That terminal is already running.");
     }
     if (sessions.size >= 2 * bridgeLimits.terminals) throw atLimit();
-    const session: Session = {
+    if (signingIn(request)) {
+      throw new BridgeFailure("refused", "A sign-in for that is already open.");
+    }
+    const core: SessionCore = {
       id,
-      program,
       agent: request.program === "custom" ? request.agent : undefined,
       owner,
-      workspace,
       resumed: resume,
       firstMessage,
       finished: Promise.withResolvers(),
@@ -821,6 +899,10 @@ export function createTerminalSessions({
       endedBySatellite: false,
       closedByPage: false,
     };
+    const session: Session =
+      request.program === "sign-in"
+        ? { ...core, program: "sign-in", profile: request.profile, tool: request.tool }
+        : { ...core, program: request.program, workspace: request.workspace };
     sessions.set(id, session);
     watch(owner);
     try {
@@ -911,7 +993,9 @@ export function createTerminalSessions({
       },
     },
     async stopProject(projectId) {
-      const stopping = [...alive()].filter(({ workspace }) => workspace.projectId === projectId);
+      const stopping = [...alive()].filter(
+        (session) => session.program !== "sign-in" && session.workspace.projectId === projectId,
+      );
       await stop(stopping);
       return !stopping.some((session) => running.has(session));
     },
@@ -936,7 +1020,9 @@ export function createTerminalSessions({
       move(session, event);
     },
     roots() {
-      return [...running].flatMap(({ ended, owner, id, program, workspace, pty }) => {
+      return [...running].flatMap((session) => {
+        if (session.program === "sign-in") return [];
+        const { ended, owner, id, program, workspace, pty } = session;
         if (ended || pty === undefined || pty.before === null) return [];
         const shell = program === "shell";
         return [

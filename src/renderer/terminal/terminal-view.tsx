@@ -1,8 +1,3 @@
-import { FitAddon } from "@xterm/addon-fit";
-import { Unicode11Addon } from "@xterm/addon-unicode11";
-import { WebLinksAddon } from "@xterm/addon-web-links";
-import { Terminal } from "@xterm/xterm";
-import "@xterm/xterm/css/xterm.css";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -16,7 +11,6 @@ import { isCustomAgent } from "../agents/agent-choices.ts";
 import { invoke, subscribe } from "../bridge/bridge-client.ts";
 import { titleName, type Program } from "../sessions/session-names.ts";
 import { Button } from "../ui/button.tsx";
-import { codeType } from "../ui/code-type.ts";
 import { DropTarget, useFileDrop } from "../ui/file-drop.tsx";
 import { onThemeChange } from "../ui/shown-theme.ts";
 import type { Notify } from "../ui/toast.tsx";
@@ -24,6 +18,7 @@ import { droppedPaths } from "./dropped-paths.ts";
 import { gpuRenderer } from "./gpu-renderer.ts";
 import { createHeldKeyGate } from "./held-keys.ts";
 import { linkFollow } from "./link-follow.ts";
+import { newTerminal } from "./new-terminal.ts";
 import { checkedPasteChars, pastedText, shellPaste } from "./pasted-text.ts";
 import { imagePasteSequence, isShiftEnter, newlineSequence, opensLink } from "./terminal-keys.ts";
 import { terminalTheme } from "./terminal-theme.ts";
@@ -148,30 +143,7 @@ export function TerminalView({
       if ("ask" in step) ask(step.ask);
       else tell(step.refuse, "error");
     };
-    const terminal = new Terminal({
-      fontFamily: codeType.fontFamily,
-      fontSize: codeType.fontSize,
-      lineHeight: codeType.terminalLineHeight,
-      minimumContrastRatio: 4.5,
-      rescaleOverlappingGlyphs: true,
-      scrollback: 5000,
-      allowProposedApi: true,
-      theme: terminalTheme(),
-      linkHandler: {
-        activate: (event, text) => {
-          follow(event, text);
-        },
-      },
-    });
-    const fit = new FitAddon();
-    terminal.loadAddon(fit);
-    terminal.loadAddon(new Unicode11Addon());
-    terminal.loadAddon(
-      new WebLinksAddon((event, text) => {
-        follow(event, text);
-      }),
-    );
-    terminal.unicode.activeVersion = "11";
+    const { terminal, fit } = newTerminal(follow);
     terminal.open(element);
     const fitted = () => {
       if (element.clientWidth === 0 || element.clientHeight === 0) return false;

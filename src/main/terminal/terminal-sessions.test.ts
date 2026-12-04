@@ -16,6 +16,8 @@ import type { LastSessions } from "../sessions/last-sessions.ts";
 import { ptyConnectBoundMs, treeKillBoundMs } from "../platform/process-tree.ts";
 import type { Needing } from "../inbox/notices.ts";
 import { emptyOverlay, profileOverlay, type Overlay } from "../profiles/profile-environment.ts";
+import type { StoredProfile } from "../profiles/profile-store.ts";
+import { resolveTool } from "../platform/tools.ts";
 import type { SessionEvent } from "../sessions/session-status.ts";
 import {
   createTerminalSessions,
@@ -47,7 +49,7 @@ vi.mock("../platform/tools.ts", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../platform/tools.ts")>();
   return {
     ...actual,
-    resolveTool: () => Promise.resolve({ file: "claude", args: ["--from-override"] }),
+    resolveTool: vi.fn(() => Promise.resolve({ file: "claude", args: ["--from-override"] })),
     childEnvironment: () => Promise.resolve({ PATH: "/usr/bin", CLAUDECODE: "1" }),
   };
 });
@@ -63,6 +65,24 @@ const size = { program: "claude", workspace: main, resume: false, cols: 80, rows
 
 const codex = { ...size, program: "codex" } as const;
 const shell = { program: "shell", workspace: main, cols: 80, rows: 24 } as const;
+const work: StoredProfile = {
+  id: recorded,
+  name: "Work",
+  hue: "sky",
+  parts: {
+    claude: "/profiles/work/claude",
+    codex: "/profiles/work/codex",
+    gh: "/profiles/work/gh",
+  },
+  commits: null,
+};
+const signIn = {
+  program: "sign-in",
+  profile: recorded,
+  tool: "claude",
+  cols: 80,
+  rows: 12,
+} as const;
 
 function terminalId(index: number): string {
   return `6f1c2a7e-3b4d-4c5e-9f60-${index.toString().padStart(12, "0")}`;
@@ -125,6 +145,7 @@ describe("createTerminalSessions", () => {
       agents?: SavedAgent[];
       onNeeding?: (needing: readonly Needing[]) => void;
       overlayOf?: (projectId: string) => Promise<Overlay>;
+      profile?: StoredProfile;
     } = {},
   ) =>
     createTerminalSessions({
@@ -143,6 +164,12 @@ describe("createTerminalSessions", () => {
       terminals: { start: spawnPty, end: endTerminals },
       onNeeding: options.onNeeding ?? vi.fn(),
       overlayOf: options.overlayOf ?? (() => Promise.resolve(emptyOverlay)),
+      signInProfile: (id) => {
+        const profile = options.profile ?? work;
+        return profile.id === id
+          ? Promise.resolve({ profile, overlay: profileOverlay(profile, undefined) })
+          : Promise.reject(new BridgeFailure("not-found", "That profile is not in Satellite."));
+      },
     });
 
   beforeEach(async () => {
@@ -265,6 +292,101 @@ describe("createTerminalSessions", () => {
     expect(spawnPty).not.toHaveBeenCalled();
     expect(listener.open).not.toHaveBeenCalled();
     expect(sessions.quitStates().sessions).toBe(0);
+  });
+
+  it("a sign-in starts the tool's login in the profile folder with its overlay", async () => {
+    const listener = fakeListener();
+    const last = fakeLast(recorded);
+    const { handlers } = create({ listener, last });
+    const { mine } = owners();
+    const logins = {
+      claude: ["auth", "login"],
+      codex: ["login"],
+      gh: ["auth", "login", "--hostname", "github.com", "--web", "--git-protocol", "https"],
+    };
+    for (const [index, tool] of (["claude", "codex", "gh"] as const).entries()) {
+      vi.mocked(resolveTool).mockClear();
+      await handlers["terminal.start"]({ id: terminalId(index + 1), ...signIn, tool }, mine);
+      expect(resolveTool).toHaveBeenCalledWith(tool);
+      expect(spawnPty.mock.calls[index]?.[0]).toEqual({
+        command: { file: "claude", args: ["--from-override"] },
+        args: logins[tool],
+        cwd: work.parts[tool],
+        env: {
+          PATH: "/usr/bin",
+          CLAUDE_CONFIG_DIR: "/profiles/work/claude",
+          CODEX_HOME: "/profiles/work/codex",
+          GH_CONFIG_DIR: "/profiles/work/gh",
+          GIT_CONFIG_COUNT: "1",
+          GIT_CONFIG_KEY_0: "credential.https://github.com.helper",
+          GIT_CONFIG_VALUE_0: "",
+        },
+        cols: 80,
+        rows: 12,
+      });
+    }
+    expect(listener.open).not.toHaveBeenCalled();
+    expect(last.get).not.toHaveBeenCalled();
+  });
+
+  it("a sign-in for a same part is refused", async () => {
+    const profile = { ...work, parts: { ...work.parts, codex: null } };
+    const sessions = create({ profile });
+    const { mine } = owners();
+    await expect(
+      sessions.handlers["terminal.start"]({ id: terminalId(1), ...signIn, tool: "codex" }, mine),
+    ).rejects.toMatchObject({
+      code: "refused",
+      message: "This profile uses your setup for that tool. Sign in to it as you normally do.",
+    });
+    expect(spawnPty).not.toHaveBeenCalled();
+    expect(sessions.quitStates().sessions).toBe(0);
+  });
+
+  it("a sign-in never reaches the needing list", async () => {
+    const onNeeding = vi.fn<(needing: readonly Needing[]) => void>();
+    const last = fakeLast();
+    const sessions = create({ listener: fakeListener(), last, onNeeding });
+    const { mine, sent } = owners();
+    await sessions.handlers["terminal.start"]({ id: terminalId(1), ...signIn }, mine);
+    ptys[0]?.print("Opening your browser");
+    expect(sessions.roots()).toEqual([]);
+    expect(sessions.sessionsInside.countInside("/profiles/work")).toBe(0);
+    expect(await sessions.stopProject(projectId)).toBe(true);
+    expect(ptys[0]?.kill).not.toHaveBeenCalled();
+    ptys[0]?.exit(0);
+    await vi.waitFor(() => {
+      expect(sent).toHaveBeenCalledWith(expect.anything(), "terminal.exit", {
+        id: terminalId(1),
+        exitCode: 0,
+        ending: "ended",
+      });
+    });
+    for (const [needing] of onNeeding.mock.calls) expect(needing).toEqual([]);
+    expect(sent.mock.calls.map(([, event]) => event)).not.toContain("sessions.status");
+    expect(last.set).not.toHaveBeenCalled();
+    expect(last.forget).not.toHaveBeenCalled();
+  });
+
+  it("a sign-in for a profile and tool already signing in is refused", async () => {
+    const { handlers } = create();
+    const { mine, theirs } = owners();
+    await handlers["terminal.start"]({ id: terminalId(1), ...signIn }, mine);
+    await expect(
+      handlers["terminal.start"]({ id: terminalId(2), ...signIn }, theirs),
+    ).rejects.toMatchObject({ code: "refused", message: "A sign-in for that is already open." });
+    await handlers["terminal.start"]({ id: terminalId(3), ...signIn, tool: "gh" }, mine);
+    await handlers["terminal.close"]({ id: terminalId(1) }, mine);
+    await handlers["terminal.start"]({ id: terminalId(4), ...signIn }, theirs);
+    expect(spawnPty).toHaveBeenCalledTimes(3);
+  });
+
+  it("closing the page's owner ends a sign-in", async () => {
+    const { handlers } = create();
+    const { pages, first, mine } = owners();
+    await handlers["terminal.start"]({ id: terminalId(1), ...signIn }, mine);
+    pages.end(first);
+    expect(ptys[0]?.kill).toHaveBeenCalledTimes(1);
   });
 
   it("a session on your setup starts with today's environment", async () => {
