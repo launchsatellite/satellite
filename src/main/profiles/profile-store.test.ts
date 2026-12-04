@@ -83,18 +83,19 @@ async function setUp() {
     { id: betaId, path: join(home, "code", "beta"), workspaces: [] },
   ];
   const picked: { path: string | undefined } = { path: undefined };
-  const listing = { failures: 0 };
+  const listing = { failures: 0, unread: false };
   const cleaned: { forgot: string[][]; fail: boolean } = { forgot: [], fail: false };
   const create = () =>
     createProfileStore({
       home,
       store: {
         list: () => {
+          if (listing.unread) return Promise.resolve([]);
           if (listing.failures === 0) return Promise.resolve(projects);
           listing.failures -= 1;
           return Promise.reject(new Error("projects.json unread"));
         },
-        writable: () => Promise.resolve(true),
+        writable: () => Promise.resolve(!listing.unread),
         project: (id) => {
           const found = projects.find((project) => project.id === id);
           return found === undefined
@@ -575,6 +576,21 @@ describe("profile store", () => {
     await store.flush();
     const file: unknown = JSON.parse(await readFile(join(home, "project-profiles.json"), "utf8"));
     expect(file).toEqual({ version: 1, used: [], doubted: [alphaId, betaId] });
+  });
+
+  it("an unreadable projects.json is never taken as no projects, so the doubt waits for it", async () => {
+    const { home, create, listing } = await setUp();
+    const first = create();
+    await first.save(draft("Work"));
+    await first.flush();
+    await unlink(join(home, "project-profiles.json"));
+    listing.unread = true;
+    const store = create();
+    expect(await refusal(store.profileOf(alphaId))).toBe(doubt);
+    await store.flush();
+    expect((await readdir(home)).includes("project-profiles.json")).toBe(false);
+    listing.unread = false;
+    expect(await refusal(create().profileOf(alphaId))).toBe(doubt);
   });
 
   it("removing a profile while some projects are doubted leaves them doubted", async () => {

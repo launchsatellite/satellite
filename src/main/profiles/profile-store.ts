@@ -252,6 +252,7 @@ export function createProfileStore({
     let known: readonly { id: string }[];
     try {
       known = await store.list();
+      if (!(await store.writable())) throw new Error("projects.json could not be read");
     } catch (error) {
       console.error("Satellite could not list the projects to doubt", error);
       doubtAll = true;
