@@ -40,7 +40,7 @@ import { resolveTool } from "./platform/tools.ts";
 import { createTerminals, type Terminals } from "./platform/terminal-client.ts";
 import { boundedCount } from "./processes/bounded-count.ts";
 import { createProcesses, type Processes } from "./processes/processes-handlers.ts";
-import { createProjects, type Projects } from "./projects/project-list.ts";
+import { createProjects, shownFolder, type Projects } from "./projects/project-list.ts";
 import { createPullRequests, type PullRequests } from "./pull-request/pull-request-reads.ts";
 import { startHookListener, type HookListener } from "./sessions/hook-listener.ts";
 import { createLastSessions, type LastSessions } from "./sessions/last-sessions.ts";
@@ -171,13 +171,14 @@ async function start({
       }),
       ...agents.handlers,
       ...profileHandlers,
-      "profiles.status": async ({ id }) =>
+      "profiles.status": async ({ id, fresh }) =>
         statusReader.read(
           id,
           id === null ? emptyOverlay : await overlayFor(await profiles.profile(id)),
+          fresh,
         ),
       "profiles.environment": async ({ id }) =>
-        overlayLines(await overlayFor(await profiles.profile(id))),
+        overlayLines(await overlayFor(await profiles.profile(id)), shownFolder),
       ...projects.handlers,
       ...looks.handlers,
       ...workspaces.handlers,

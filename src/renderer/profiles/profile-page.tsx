@@ -17,6 +17,7 @@ import { Input } from "../ui/input.tsx";
 import { ProfileMark } from "../ui/profile-mark.tsx";
 import { Segmented } from "../ui/segmented.tsx";
 import type { Notify } from "../ui/toast.tsx";
+import { Tooltip } from "../ui/tooltip.tsx";
 import { VisibleName } from "../ui/visible-name.tsx";
 import { Page } from "../window/page.tsx";
 import type { Frame } from "../window/top-row.tsx";
@@ -118,24 +119,33 @@ function shownValue(name: string, value: string): string {
   return `${name} ${value === "" ? '""' : value}`;
 }
 
-function EnvironmentBox({ environment }: { environment: Environment | null }) {
+function EnvironmentBox({ environment }: { environment: Environment | "failed" | null }) {
   const comment = "text-dim";
   return (
     <div
       data-testid="profile-environment"
-      className="overflow-x-auto rounded-[8px] border border-line bg-bg px-3 py-[10px] font-mono text-[11.5px] leading-[1.7] whitespace-pre text-fg2"
+      className="rounded-[8px] border border-line bg-bg px-3 py-[10px] font-mono text-[11.5px] leading-[1.7] break-all whitespace-pre-wrap text-fg2"
     >
-      {environment === null ? (
+      {environment === "failed" ? (
+        <span className={`font-sans text-[12px] ${comment}`}>
+          Satellite couldn&apos;t read what a session here gets. Open this page again to retry.
+        </span>
+      ) : environment === null ? (
         <span className={comment}># reading…</span>
       ) : environment.set.length === 0 && environment.removed.length === 0 ? (
         <span className={comment}># exactly as your setup</span>
       ) : (
         <>
           {environment.set.length > 0 && <div className={comment}># set</div>}
-          {environment.set.map(([name, value]) => (
-            <div key={`${name} ${value}`}>
-              <VisibleName text={shownValue(name, value)} />
-            </div>
+          {environment.set.map(([name, value, shown]) => (
+            <Tooltip
+              key={`${name} ${value}`}
+              text={shown === value ? undefined : visibleText(shownValue(name, value))}
+            >
+              <div>
+                <VisibleName text={shownValue(name, shown)} />
+              </div>
+            </Tooltip>
           ))}
           {environment.removed.length > 0 && (
             <>
@@ -163,7 +173,10 @@ function RemoveProfileDialog({
   onClose: () => void;
   onRemove: () => void;
 }) {
-  const folders = profileTools.flatMap((tool) => profile.parts[tool] ?? []);
+  const folders = profileTools.flatMap((tool) => {
+    const full = profile.parts[tool];
+    return full === null ? [] : [{ full, shown: profile.shown[tool] ?? full }];
+  });
   return (
     <Dialog
       title={`Remove ${visibleText(profile.name)}`}
@@ -203,8 +216,8 @@ function RemoveProfileDialog({
               ? "Its folder stays where it is, with its login."
               : "Its folders stay where they are, with their logins."}
           </p>
-          {folders.map((folder) => (
-            <Path key={folder} text={folder} />
+          {folders.map(({ full, shown }) => (
+            <Path key={full} shown={shown} full={full} />
           ))}
         </div>
       )}
@@ -234,7 +247,10 @@ export function ProfilePage({
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   const [skipped, setSkipped] = useState<readonly string[]>([]);
-  const [read, setRead] = useState<{ of: ProfileView; environment: Environment } | null>(null);
+  const [read, setRead] = useState<{
+    of: ProfileView;
+    environment: Environment | "failed";
+  } | null>(null);
   const [signing, setSigning] = useState<ProfileTool | null>(null);
   const [removing, setRemoving] = useState(false);
   const savedId = stored?.id ?? null;
@@ -250,7 +266,7 @@ export function ProfilePage({
     if (stored === undefined) return;
     let current = true;
     void invoke("profiles.environment", { id: stored.id }).then((result) => {
-      if (current && result.ok) setRead({ of: stored, environment: result.value });
+      if (current) setRead({ of: stored, environment: result.ok ? result.value : "failed" });
     });
     return () => {
       current = false;
@@ -272,16 +288,6 @@ export function ProfilePage({
     setSaid(null);
   };
 
-  const persist = async (request: BridgeRequest<"profiles.save">) => {
-    const result = await invoke("profiles.save", request);
-    if (!result.ok) {
-      setSaid(result.error.message);
-      return undefined;
-    }
-    void refresh();
-    return result.value;
-  };
-
   const save = async () => {
     if (busy || !ready) return;
     if (!emailFits) {
@@ -290,9 +296,15 @@ export function ProfilePage({
     }
     setBusy(true);
     setSaid(null);
-    const saved = await persist(requestOf(savedId, draft));
+    const result = await invoke("profiles.save", requestOf(savedId, draft));
+    if (!result.ok) {
+      setBusy(false);
+      setSaid(result.error.message);
+      return;
+    }
+    const saved = result.value;
+    await refresh();
     setBusy(false);
-    if (saved === undefined) return;
     if (savedId !== null) {
       if (saved.skipped.length > 0) {
         notify(`Satellite didn't copy ${listed(saved.skipped)}.`, "notice");
@@ -306,27 +318,10 @@ export function ProfilePage({
   };
 
   const chooseFolder = async (tool: ProfileTool) => {
-    if (busy) return;
+    if (busy || savedId === null) return;
     setBusy(true);
     setSaid(null);
-    let profileId = savedId;
-    if (profileId === null) {
-      if (!ready || !emailFits) {
-        setBusy(false);
-        setSaid(ready ? badEmail : "Name the profile first, then choose its folder.");
-        return;
-      }
-      const parts = { ...draft.parts, [tool]: { choice: "same", copy: false } };
-      const saved = await persist({ ...requestOf(null, draft), parts });
-      if (saved === undefined) {
-        setBusy(false);
-        return;
-      }
-      profileId = saved.profile.id;
-      setSkipped(saved.skipped);
-      setStored(saved.profile);
-    }
-    const result = await invoke("profiles.choose-folder", { id: profileId, tool });
+    const result = await invoke("profiles.choose-folder", { id: savedId, tool });
     setBusy(false);
     if (!result.ok) {
       setSaid(result.error.message);
@@ -337,7 +332,7 @@ export function ProfilePage({
     setStored(chosen);
     setDraft((current) => ({
       ...current,
-      parts: { ...current.parts, [tool]: { choice: "own", copy: false } },
+      parts: { ...current.parts, [tool]: { choice: "own", copy: true } },
     }));
     void refresh();
     statuses.ask(chosen.id);
@@ -356,6 +351,10 @@ export function ProfilePage({
   };
 
   if (gone) return null;
+  const changed =
+    stored !== undefined &&
+    JSON.stringify(requestOf(savedId, draft)) !==
+      JSON.stringify(requestOf(savedId, draftOf(stored, [])));
   const shownName = draft.name.trim() === "" ? "New profile" : draft.name.trim();
   const title = stored === undefined ? "New profile" : visibleText(stored.name);
   const projectNames = projects
@@ -479,7 +478,10 @@ export function ProfilePage({
                 )}
                 {own && folder !== null && (
                   <div className="mt-2">
-                    <AccountValue status={status} fallback={folder} />
+                    <AccountValue
+                      status={status}
+                      fallback={{ full: folder, shown: stored?.shown[tool] ?? folder }}
+                    />
                   </div>
                 )}
                 {!own && folder !== null && (
@@ -489,8 +491,12 @@ export function ProfilePage({
                   <Button
                     variant="secondary"
                     size="small"
-                    tooltip="Use a folder this tool already signs in with"
-                    disabled={busy}
+                    tooltip={
+                      savedId === null
+                        ? "Save the profile first, then choose its folder"
+                        : "Use a folder this tool already signs in with"
+                    }
+                    disabled={busy || savedId === null}
                     onClick={() => {
                       void chooseFolder(tool);
                     }}
@@ -507,7 +513,7 @@ export function ProfilePage({
                     profileId={savedId}
                     tool={tool}
                     onDone={() => {
-                      statuses.ask(savedId);
+                      statuses.ask(savedId, true);
                     }}
                     onClose={() => {
                       setSigning(null);
@@ -573,9 +579,16 @@ export function ProfilePage({
           aria-label={`What a session in ${visibleText(stored.name)} gets`}
           className="overflow-hidden rounded-[10px] border border-line bg-raised"
         >
-          <h3 className="flex h-12 items-center px-[14px] text-[12.5px] font-semibold">
-            What a session in {visibleText(stored.name)} gets
-          </h3>
+          <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 px-[14px] py-2">
+            <h3 className="text-[12.5px] font-semibold">
+              What a session in {visibleText(stored.name)} gets
+            </h3>
+            {changed && (
+              <p data-testid="profile-environment-saved" className="text-[12px] text-dim">
+                Shows the saved profile. Save to update it.
+              </p>
+            )}
+          </div>
           <div className="px-[14px] pb-[14px]">
             <EnvironmentBox environment={environment} />
           </div>

@@ -203,11 +203,12 @@ describe("profileOverlay and applyOverlay", () => {
   it("the page's lines list the folders, then each git config pair, then what is removed", () => {
     const parts = { claude: "/p/claude", codex: null, gh: null };
     const commits = { name: "Work Person", email: "work@example.com" };
-    expect(overlayLines(profileOverlay(profile({ parts, commits }), gh))).toEqual({
+    const show = (folder: string) => folder.replace("/p", "~");
+    expect(overlayLines(profileOverlay(profile({ parts, commits }), gh), show)).toEqual({
       set: [
-        ["CLAUDE_CONFIG_DIR", "/p/claude"],
-        ["git config user.name", "Work Person"],
-        ["git config user.email", "work@example.com"],
+        ["CLAUDE_CONFIG_DIR", "/p/claude", "~/claude"],
+        ["git config user.name", "Work Person", "Work Person"],
+        ["git config user.email", "work@example.com", "work@example.com"],
       ],
       removed: [
         "ANTHROPIC_API_KEY",

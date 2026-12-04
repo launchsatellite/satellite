@@ -52,6 +52,7 @@ export type FileTabs = z.output<typeof fileTabs>;
 export type ImageType = z.output<typeof imageType>;
 export type FileSides = BridgeResponse<"changes.file">;
 export type ProjectLook = z.output<typeof projectLook>;
+export type StoredProfileView = z.output<typeof storedProfileView>;
 export type ProfileView = z.output<typeof profileView>;
 export type AccountStatus = z.output<typeof accountStatus>;
 export type PartChoice = z.output<typeof partChoice>;
@@ -464,7 +465,7 @@ const profileCommits = z.strictObject({
     .includes("@")
     .regex(/^[^\s\p{Cc}]+$/u),
 });
-const profileView = z.strictObject({
+const storedProfileView = z.strictObject({
   id: z.uuid(),
   name: profileName,
   hue: z.enum(projectHues),
@@ -475,6 +476,13 @@ const profileView = z.strictObject({
   }),
   commits: profileCommits.nullable(),
 });
+const profileView = storedProfileView.extend({
+  shown: z.strictObject({
+    claude: profileFolder.nullable(),
+    codex: profileFolder.nullable(),
+    gh: profileFolder.nullable(),
+  }),
+});
 const partChoice = z.enum(["same", "own"]);
 const partRequest = z.strictObject({ choice: partChoice, copy: z.boolean() });
 const accountStatus = z.discriminatedUnion("state", [
@@ -484,10 +492,15 @@ const accountStatus = z.discriminatedUnion("state", [
     account: z.string().max(300).nullable(),
     detail: z.string().max(300).nullable(),
     folder: profileFolder,
+    shown: profileFolder,
   }),
-  z.strictObject({ state: z.literal("signed-out"), folder: profileFolder }),
+  z.strictObject({ state: z.literal("signed-out"), folder: profileFolder, shown: profileFolder }),
   z.strictObject({ state: z.literal("missing") }),
-  z.strictObject({ state: z.literal("unknown"), folder: profileFolder.nullable() }),
+  z.strictObject({
+    state: z.literal("unknown"),
+    folder: profileFolder.nullable(),
+    shown: profileFolder.nullable(),
+  }),
 ]);
 const environmentEntries = 16;
 
@@ -541,7 +554,7 @@ export const bridgeRequests = {
     ]),
   },
   "profiles.status": {
-    request: z.strictObject({ id: z.uuid().nullable() }),
+    request: z.strictObject({ id: z.uuid().nullable(), fresh: z.boolean() }),
     response: z.strictObject({
       claude: accountStatus,
       codex: accountStatus,
@@ -553,7 +566,13 @@ export const bridgeRequests = {
     request: z.strictObject({ id: z.uuid() }),
     response: z.strictObject({
       set: z
-        .array(z.tuple([z.string().min(1).max(200), z.string().max(profileLimits.folderChars)]))
+        .array(
+          z.tuple([
+            z.string().min(1).max(200),
+            z.string().max(profileLimits.folderChars),
+            z.string().max(profileLimits.folderChars),
+          ]),
+        )
         .max(environmentEntries),
       removed: z.array(z.string().min(1).max(200)).max(environmentEntries),
     }),

@@ -127,6 +127,55 @@ describe("createStatusReader", () => {
     expect(claudeRuns).toHaveLength(1);
   });
 
+  it("a fresh read never joins one already running for that folder", async () => {
+    const { promise: held, resolve: release } = Promise.withResolvers<undefined>();
+    const answers = [
+      { loggedIn: false, authMethod: "none" },
+      { loggedIn: true, authMethod: "claude.ai", email: "work@example.com" },
+    ];
+    vi.mocked(runTool).mockImplementation(async (tool, args) => {
+      if (tool === "claude") {
+        const answer = answers.shift();
+        await held;
+        return ran(answer?.loggedIn === true ? 0 : 1, JSON.stringify(answer));
+      }
+      if (tool === "gh" && args[0] === "--version") return ran(0, "gh version 2.80.0\n");
+      return ran(1, "");
+    });
+    const reader = createStatusReader({ folders, version: "0", show: (path) => path });
+    const claudeRuns = () => vi.mocked(runTool).mock.calls.filter(([tool]) => tool === "claude");
+    const before = reader.read(null, emptyOverlay);
+    await vi.waitFor(() => {
+      expect(claudeRuns()).toHaveLength(1);
+    });
+    const after = reader.read(null, emptyOverlay, true);
+    await vi.waitFor(() => {
+      expect(claudeRuns()).toHaveLength(2);
+    });
+    const joining = reader.read(null, emptyOverlay);
+    release(undefined);
+    expect((await before).claude).toMatchObject({ state: "signed-out" });
+    expect((await after).claude).toMatchObject({ state: "signed-in", account: "work@example.com" });
+    expect((await joining).claude).toEqual((await after).claude);
+    expect(claudeRuns()).toHaveLength(2);
+  });
+
+  it("a folder carries its shown form beside the exact one", async () => {
+    vi.mocked(runTool).mockImplementation((tool, args) => {
+      if (tool === "claude") return Promise.resolve(ran(1, JSON.stringify({ loggedIn: false })));
+      if (tool === "gh" && args[0] === "--version") {
+        return Promise.resolve(ran(0, "gh version 2.80.0\n"));
+      }
+      return Promise.resolve(ran(1, ""));
+    });
+    const show = (path: string) => path.replace("/home/<name>", "~");
+    const answer = await createStatusReader({ folders, version: "0", show }).read(
+      null,
+      emptyOverlay,
+    );
+    expect(answer.claude).toEqual({ state: "signed-out", folder, shown: "~/.claude" });
+  });
+
   it("a same part answers same without running anything", async () => {
     vi.mocked(runTool).mockResolvedValue(ran(1, ""));
     const overlay: Overlay = { set: {}, remove: [], gitConfig: [] };

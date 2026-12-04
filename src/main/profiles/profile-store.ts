@@ -3,7 +3,7 @@ import { chmod, mkdir, realpath } from "node:fs/promises";
 import { join } from "node:path";
 import type { BrowserWindow } from "electron";
 import { z } from "zod";
-import type { BridgeRequest, ProfileView } from "../../shared/bridge-contract.ts";
+import type { BridgeRequest, StoredProfileView } from "../../shared/bridge-contract.ts";
 import { profileLimits, profileTools, type ProfileTool } from "../../shared/profiles.ts";
 import { projectHues } from "../../shared/project-glyph.ts";
 import { BridgeFailure } from "../bridge/registry.ts";
@@ -14,7 +14,7 @@ import { createJsonWriter, readJsonFile, type JsonReadOutcome } from "../state/j
 import { copyYourSetup } from "./profile-copy.ts";
 import type { YourFolders } from "./your-folders.ts";
 
-export type StoredProfile = ProfileView;
+export type StoredProfile = StoredProfileView;
 export type ProfileDraft = BridgeRequest<"profiles.save">;
 export interface StoredProfiles {
   profiles: StoredProfile[];

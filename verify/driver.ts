@@ -374,10 +374,15 @@ async function prepareFolders(
   await buildRepo(repo, scenario.repo, gitEnv);
   if (scenario.workspaces === undefined) return;
   const projectId = await seedWorkspaces(home, repo, scenario, gitEnv);
-  await seedProfiles(home, projectId, scenario);
+  await seedProfiles(home, userHome, projectId, scenario);
 }
 
-async function seedProfiles(home: string, projectId: string, scenario: Scenario): Promise<void> {
+async function seedProfiles(
+  home: string,
+  userHome: string,
+  projectId: string,
+  scenario: Scenario,
+): Promise<void> {
   if (scenario.profiles === undefined) return;
   const profiles = [];
   const used = [];
@@ -394,7 +399,7 @@ async function seedProfiles(home: string, projectId: string, scenario: Scenario)
       ["gh", gh],
     ] as const) {
       if (part === null) continue;
-      const folder = join(home, "profiles", id, tool);
+      const folder = join(userHome, ".satellite", "profiles", id, tool);
       await mkdir(folder, { recursive: true, mode: 0o700 });
       if (part.account !== null) {
         await writeFile(join(folder, standInAccountFile), JSON.stringify(part.account));

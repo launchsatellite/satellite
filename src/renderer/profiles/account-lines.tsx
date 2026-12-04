@@ -2,8 +2,10 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import type { AccountStatus, BridgeResponse } from "../../shared/bridge-contract.ts";
 import type { ProfileTool } from "../../shared/profiles.ts";
 import { invoke } from "../bridge/bridge-client.ts";
+import { visibleText } from "../../shared/visible-text.ts";
 import { Button } from "../ui/button.tsx";
 import { StatusPixel } from "../ui/status-pixel.tsx";
+import { Tooltip } from "../ui/tooltip.tsx";
 import { VisibleName } from "../ui/visible-name.tsx";
 
 type StatusAnswer = BridgeResponse<"profiles.status">;
@@ -21,11 +23,11 @@ const yours = "yours";
 
 export function useStatuses(ids: readonly (string | null)[]): {
   of: (id: string | null) => Asked;
-  ask: (id: string | null) => void;
+  ask: (id: string | null, fresh?: boolean) => void;
 } {
   const [answers, setAnswers] = useState<ReadonlyMap<string, StatusAnswer | "failed">>(new Map());
   const latest = useRef(new Map<string, number>());
-  const ask = useCallback((id: string | null) => {
+  const ask = useCallback((id: string | null, fresh = false) => {
     const key = id ?? yours;
     const mine = (latest.current.get(key) ?? 0) + 1;
     latest.current.set(key, mine);
@@ -34,7 +36,7 @@ export function useStatuses(ids: readonly (string | null)[]): {
       next.delete(key);
       return next;
     });
-    void invoke("profiles.status", { id }).then((result) => {
+    void invoke("profiles.status", { id, fresh }).then((result) => {
       if (latest.current.get(key) !== mine) return;
       setAnswers((current) => new Map(current).set(key, result.ok ? result.value : "failed"));
     });
@@ -50,14 +52,16 @@ export function useStatuses(ids: readonly (string | null)[]): {
   return { of, ask };
 }
 
-export function Path({ text }: { text: string }) {
+export function Path({ shown, full }: { shown: string; full: string }) {
   return (
-    <span
-      dir="ltr"
-      className="block font-mono text-[11.5px] break-all text-dim [unicode-bidi:isolate]"
-    >
-      <VisibleName text={text} />
-    </span>
+    <Tooltip text={shown === full ? undefined : visibleText(full)}>
+      <span
+        dir="ltr"
+        className="block w-fit max-w-full font-mono text-[11.5px] break-all text-dim [unicode-bidi:isolate]"
+      >
+        <VisibleName text={shown} />
+      </span>
+    </Tooltip>
   );
 }
 
@@ -92,11 +96,17 @@ function accountText(status: AccountStatus): string | null {
   return words.length === 0 ? null : words.join(" · ");
 }
 
-function folderOf(status: AccountStatus): string | null {
-  return "folder" in status ? status.folder : null;
+export interface Folder {
+  shown: string;
+  full: string;
 }
 
-export function AccountValue({ status, fallback }: { status: PartAsked; fallback: string | null }) {
+function folderOf(status: AccountStatus): Folder | null {
+  if (!("folder" in status) || status.folder === null) return null;
+  return { full: status.folder, shown: status.shown ?? status.folder };
+}
+
+export function AccountValue({ status, fallback }: { status: PartAsked; fallback: Folder | null }) {
   const part = status === undefined || status === "failed" ? undefined : status;
   const account = part === undefined ? null : accountText(part);
   const folder = (part === undefined ? null : folderOf(part)) ?? fallback;
@@ -108,7 +118,7 @@ export function AccountValue({ status, fallback }: { status: PartAsked; fallback
           <VisibleName text={account} />
         </span>
       )}
-      {folder !== null && <Path text={folder} />}
+      {folder !== null && <Path shown={folder.shown} full={folder.full} />}
     </>
   );
 }

@@ -53,14 +53,25 @@ export function profileOverlay(
   return { set, remove, gitConfig };
 }
 
-export function overlayLines(overlay: Overlay): {
-  set: [string, string][];
+export function overlayLines(
+  overlay: Overlay,
+  show: (folder: string) => string,
+): {
+  set: [string, string, string][];
   removed: string[];
 } {
   return {
     set: [
-      ...Object.entries(overlay.set),
-      ...overlay.gitConfig.map(([key, value]): [string, string] => [`git config ${key}`, value]),
+      ...Object.entries(overlay.set).map(([name, folder]): [string, string, string] => [
+        name,
+        folder,
+        show(folder),
+      ]),
+      ...overlay.gitConfig.map(([key, value]): [string, string, string] => [
+        `git config ${key}`,
+        value,
+        value,
+      ]),
     ],
     removed: [...overlay.remove],
   };

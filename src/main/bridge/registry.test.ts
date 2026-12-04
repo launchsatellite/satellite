@@ -24,6 +24,7 @@ const profile = {
   hue: "sky",
   parts: { claude: "/profiles/work/claude", codex: null, gh: null },
   commits: null,
+  shown: { claude: "/profiles/work/claude", codex: null, gh: null },
 } as const;
 const codexCheck: AgentState = { state: "too-old", version: "0.171.0", minimum: "0.172.0" };
 
@@ -54,7 +55,7 @@ function spies() {
       Promise.resolve({
         claude: { state: "same" },
         codex: { state: "missing" },
-        gh: { state: "unknown", folder: null },
+        gh: { state: "unknown", folder: null, shown: null },
         commits: null,
       }),
     ),

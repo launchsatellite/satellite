@@ -114,10 +114,11 @@ export function ProfilesSection({ projectCount, onEdit, onAskLink, notify }: Pro
           </Line>
         ))}
         <Line name="Commits" testId="profiles-yours-commits">
-          <CommitsValue
-            commits={yours === undefined || yours === "failed" ? null : yours.commits}
-            mine
-          />
+          {yours === undefined ? (
+            <span className="text-dim">Checking…</span>
+          ) : (
+            <CommitsValue commits={yours === "failed" ? null : yours.commits} mine />
+          )}
         </Line>
       </Card>
       {profiles.map((profile, index) => {
@@ -177,7 +178,10 @@ export function ProfilesSection({ projectCount, onEdit, onAskLink, notify }: Pro
                   {folder === null ? (
                     <span className="text-dim">{sameAsYours}</span>
                   ) : (
-                    <AccountValue status={part} fallback={folder} />
+                    <AccountValue
+                      status={part}
+                      fallback={{ full: folder, shown: profile.shown[tool] ?? folder }}
+                    />
                   )}
                 </Line>
               );
@@ -192,7 +196,7 @@ export function ProfilesSection({ projectCount, onEdit, onAskLink, notify }: Pro
                   profileId={profile.id}
                   tool={signing.tool}
                   onDone={() => {
-                    statuses.ask(profile.id);
+                    statuses.ask(profile.id, true);
                   }}
                   onClose={() => {
                     setSigning(null);
