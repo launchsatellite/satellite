@@ -57,3 +57,4 @@ Numbers are identifiers. They are never reused or renumbered, so "spec 004" alwa
 | 017 | [Agent choice](017-agent-choice/spec.md) | Done |
 | 018 | [Project look](018-project-look/spec.md) | Done |
 | 019 | [Profiles](019-profiles/spec.md) | In progress |
+| 020 | [Updates](020-updates/spec.md) | In progress |
