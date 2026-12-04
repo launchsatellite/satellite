@@ -421,6 +421,12 @@ export function createProfileStore({
         if (wasDoubted) doubted.add(projectId);
         throw error;
       }
+      for (const [id, moved] of removing) {
+        removing.set(
+          id,
+          moved.filter((kept) => kept !== projectId),
+        );
+      }
     });
 
   const choose = async (id: string, tool: ProfileTool) => {

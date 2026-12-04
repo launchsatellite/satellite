@@ -586,6 +586,34 @@ describe("profile store", () => {
     expect(await create().list()).toMatchObject({ profiles: [], used: [], unsure: [] });
   });
 
+  it("a retried removal never ends a doubt another profile's failed removal left", async () => {
+    const { home, create } = await setUp();
+    const store = create();
+    const first = (await store.save(draft("Work"))).profile;
+    const second = (await store.save(draft("Client"))).profile;
+    await store.use(alphaId, first.id);
+    await store.flush();
+    const file = join(home, "profiles.json");
+    const block = async () => {
+      await rename(file, `${file}.kept`);
+      await mkdir(join(file, "inside"), { recursive: true });
+    };
+    const unblock = async () => {
+      await rmdir(join(file, "inside"));
+      await rmdir(file);
+      await rename(`${file}.kept`, file);
+    };
+    await block();
+    expect(await refusal(store.remove(first.id))).toBe(notSaved);
+    await store.use(alphaId, second.id);
+    expect(await refusal(store.remove(second.id))).toBe(notSaved);
+    await unblock();
+    await store.remove(first.id);
+    expect(await refusal(store.profileOf(alphaId))).toBe(doubt);
+    await store.remove(second.id);
+    expect(await store.profileOf(alphaId)).toBeUndefined();
+  });
+
   it("every mix of unreadable files gives one notice the page accepts", () => {
     const kinds = ["read", "missing", "set-aside", "not-moved", "not-read", "newer"] as const;
     const schema = bridgeRequests["profiles.list"].response.shape.notice;
