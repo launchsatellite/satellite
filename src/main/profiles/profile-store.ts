@@ -102,6 +102,7 @@ const unreadable =
 const gone = "This project's profile is gone. Pick one in Project settings, then start again.";
 const doubt =
   "Satellite can't tell this project's profile. Pick one in Project settings, then start again.";
+const projectsUnread = "Satellite can't read your projects right now. Try again in a moment.";
 const unsureNotice =
   "Satellite can't tell which profile some projects use, so it won't start their tools. Pick each one's profile in its Project settings.";
 
@@ -160,6 +161,7 @@ export function createProfileStore({
   let handled: readonly string[] = [];
   let changing: Promise<unknown> = Promise.resolve();
   let choosing = false;
+  const removing = new Map<string, readonly string[]>();
 
   const loadProfiles = async () => {
     loadingProfiles ??= readJsonFile(
@@ -259,7 +261,7 @@ export function createProfileStore({
 
   const writeUsed = async (next: readonly Use[]) => {
     refuseUnwritable(await loadUsed());
-    await loadDoubt();
+    if (doubtAll) throw new BridgeFailure("refused", projectsUnread);
     try {
       await usedWriter.write(usedFileOf(next));
     } catch (error) {
@@ -356,7 +358,10 @@ export function createProfileStore({
         commits: draft.commits,
       };
       await loadUsed();
-      if (!usedOnDisk) await writeUsed(used);
+      if (!usedOnDisk) {
+        await loadDoubt();
+        if (!doubtAll) await writeUsed(used);
+      }
       await writeProfiles(
         existing === undefined
           ? [...profiles, profile]
@@ -369,9 +374,34 @@ export function createProfileStore({
     queued(async () => {
       await find(id);
       refuseUnwritable(await loadUsed());
-      await writeProfiles(profiles.filter((profile) => profile.id !== id));
+      await loadDoubt();
       const rest = used.filter(({ profileId }) => profileId !== id);
-      if (rest.length !== used.length) await writeUsed(rest);
+      const moved = [
+        ...(removing.get(id) ?? []),
+        ...used.filter(({ profileId }) => profileId === id).map(({ projectId }) => projectId),
+      ];
+      if (rest.length !== used.length) {
+        const before = doubted;
+        doubted = new Set([...doubted, ...moved]);
+        try {
+          await writeUsed(rest);
+        } catch (error) {
+          doubted = before;
+          throw error;
+        }
+      }
+      removing.set(id, moved);
+      await writeProfiles(profiles.filter((profile) => profile.id !== id));
+      removing.delete(id);
+      if (!moved.some((projectId) => doubted.has(projectId))) return;
+      const before = doubted;
+      doubted = new Set([...doubted].filter((projectId) => !moved.includes(projectId)));
+      try {
+        await usedWriter.write(usedFileOf(used));
+      } catch (error) {
+        doubted = before;
+        console.error("Satellite could not move a removed profile's projects to your setup", error);
+      }
     });
 
   const use = (projectId: string, profileId: string | null) =>
@@ -379,6 +409,7 @@ export function createProfileStore({
       await store.project(projectId);
       if (profileId !== null) await find(profileId);
       await loadDoubt();
+      if (doubtAll) throw new BridgeFailure("refused", projectsUnread);
       const others = used.filter((entry) => entry.projectId !== projectId);
       const next = profileId === null ? others : [...others, { projectId, profileId }];
       const wasDoubted = doubted.delete(projectId);

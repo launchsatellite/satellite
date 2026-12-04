@@ -4,6 +4,8 @@ import {
   readdir,
   readFile,
   realpath,
+  rename,
+  rmdir,
   stat,
   symlink,
   unlink,
@@ -87,6 +89,8 @@ async function refusal(run: Promise<unknown>): Promise<string> {
 
 const unreadable =
   "Satellite can't read your profiles, so it won't start this with a guess. Open Settings, Profiles.";
+const notSaved = "Satellite couldn't save the profile. Nothing changed.";
+const projectsUnread = "Satellite can't read your projects right now. Try again in a moment.";
 const doubt =
   "Satellite can't tell this project's profile. Pick one in Project settings, then start again.";
 
@@ -516,6 +520,70 @@ describe("profile store", () => {
     await store.remove(profile.id);
     expect(await store.profileOf(alphaId)).toBeUndefined();
     expect(await refusal(store.profileOf(betaId))).toBe(doubt);
+  });
+
+  it("never writes project-profiles.json on a save while it can't tell which projects to doubt", async () => {
+    const { home, create, listing } = await setUp();
+    const first = create();
+    await first.save(draft("Work"));
+    await first.flush();
+    await unlink(join(home, "project-profiles.json"));
+    listing.failures = 2;
+    const store = create();
+    await store.save(draft("Home"));
+    await store.flush();
+    expect((await readdir(home)).includes("project-profiles.json")).toBe(false);
+    expect(await refusal(create().profileOf(alphaId))).toBe(doubt);
+  });
+
+  it("refuses a pick while it can't list the projects, and records it once it can", async () => {
+    const { home, create, listing } = await setUp();
+    const first = create();
+    const { profile } = await first.save(draft("Work"));
+    await first.flush();
+    await unlink(join(home, "project-profiles.json"));
+    listing.failures = 2;
+    const store = create();
+    expect(await refusal(store.use(alphaId, null))).toBe(projectsUnread);
+    expect(await refusal(store.use(alphaId, profile.id))).toBe(projectsUnread);
+    await store.use(alphaId, profile.id);
+    expect(await store.list()).toMatchObject({
+      used: [{ projectId: alphaId, profileId: profile.id }],
+      unsure: [betaId],
+    });
+    expect(await store.profileOf(alphaId)).toEqual(profile);
+  });
+
+  it("a removal that fails part way refuses its projects and finishes on a retry", async () => {
+    const { home, create } = await setUp();
+    const store = create();
+    const { profile } = await store.save(draft("Work"));
+    await store.use(alphaId, profile.id);
+    await store.flush();
+    const block = async (name: string) => {
+      await rename(join(home, name), join(home, `${name}.kept`));
+      await mkdir(join(home, name, "inside"), { recursive: true });
+    };
+    const unblock = async (name: string) => {
+      await rmdir(join(home, name, "inside"));
+      await rmdir(join(home, name));
+      await rename(join(home, `${name}.kept`), join(home, name));
+    };
+    await block("project-profiles.json");
+    expect(await refusal(store.remove(profile.id))).toBe(notSaved);
+    expect(await store.profileOf(alphaId)).toEqual(profile);
+    await unblock("project-profiles.json");
+    await block("profiles.json");
+    expect(await refusal(store.remove(profile.id))).toBe(notSaved);
+    expect((await store.list()).profiles).toEqual([profile]);
+    expect(await refusal(store.profileOf(alphaId))).toBe(doubt);
+    await store.flush();
+    await unblock("profiles.json");
+    expect(await refusal(create().profileOf(alphaId))).toBe(doubt);
+    await store.remove(profile.id);
+    expect(await store.profileOf(alphaId)).toBeUndefined();
+    await store.flush();
+    expect(await create().list()).toMatchObject({ profiles: [], used: [], unsure: [] });
   });
 
   it("every mix of unreadable files gives one notice the page accepts", () => {
