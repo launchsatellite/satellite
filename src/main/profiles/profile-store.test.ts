@@ -896,6 +896,36 @@ describe("profile store", () => {
     expect(await later.remove(profile.id)).toEqual([]);
   });
 
+  it("a recovery whose saved sessions can't be forgotten keeps the removal and its refusal", async () => {
+    const logged = vi.spyOn(console, "error").mockReturnValue(undefined);
+    try {
+      const { home, create, cleaned } = await setUp();
+      const store = create();
+      const { profile } = await store.save(draft("Work"));
+      await store.use(alphaId, profile.id);
+      await store.flush();
+      const record = {
+        version: 1,
+        used: [],
+        removing: [{ profileId: profile.id, projects: [alphaId] }],
+      };
+      await writeFile(join(home, "project-profiles.json"), JSON.stringify(record));
+      await writeFile(join(home, "profiles.json"), JSON.stringify({ version: 1, profiles: [] }));
+      cleaned.fail = true;
+      const failing = create();
+      expect(await refusal(failing.profileOf(alphaId))).toBe(removalLeft);
+      await failing.flush();
+      const saved: unknown = JSON.parse(
+        await readFile(join(home, "project-profiles.json"), "utf8"),
+      );
+      expect(saved).toEqual(record);
+      cleaned.fail = false;
+      expect(await create().profileOf(alphaId)).toBeUndefined();
+    } finally {
+      logged.mockRestore();
+    }
+  });
+
   it("a read that starts the recovery of a removal never waits on itself", async () => {
     const { home, create, cleaned } = await setUp();
     const store = create();
