@@ -298,7 +298,7 @@ export function createProfileStore({
     for (const id of removing.keys()) {
       if (profiles.some((kept) => kept.id === id)) continue;
       try {
-        await finishRemoval(id);
+        await finishRemoval(id, true);
       } catch (error) {
         console.error("Satellite could not finish removing a profile", error);
       }
@@ -366,24 +366,35 @@ export function createProfileStore({
   const changingAccounts = async <T>(
     projectIds: readonly string[],
     commit: () => Promise<T>,
+    reads = true,
   ): Promise<T> => {
-    await accounts.forget(projectIds);
+    const [forgot, stopped] = await Promise.allSettled([
+      accounts.forget(projectIds),
+      reads ? accounts.stopReads(projectIds) : undefined,
+    ]);
+    if (forgot.status === "rejected") throw forgot.reason;
+    if (stopped.status === "rejected") throw stopped.reason;
     const done = await commit();
-    await accounts.stopReads(projectIds).catch((error: unknown) => {
-      console.error("Satellite could not stop a project's pull request reads", error);
-    });
+    if (reads) {
+      await accounts.stopReads(projectIds).catch((error: unknown) => {
+        console.error("Satellite could not stop a project's pull request reads", error);
+      });
+    }
     return done;
   };
 
-  const finishRemoval = async (id: string): Promise<readonly string[]> => {
+  const finishRemoval = async (id: string, recovering = false): Promise<readonly string[]> => {
     const moved = removing.get(id) ?? [];
-    await changingAccounts(moved, () =>
-      writeUsed(
-        used,
-        new Set([...doubted].filter((projectId) => !moved.includes(projectId))),
-        new Map([...removing].filter(([profileId]) => profileId !== id)),
-        removalUnfinished,
-      ),
+    await changingAccounts(
+      moved,
+      () =>
+        writeUsed(
+          used,
+          new Set([...doubted].filter((projectId) => !moved.includes(projectId))),
+          new Map([...removing].filter(([profileId]) => profileId !== id)),
+          removalUnfinished,
+        ),
+      !recovering,
     );
     finished.add(id);
     return moved;

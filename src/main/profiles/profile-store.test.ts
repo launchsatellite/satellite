@@ -85,7 +85,12 @@ async function setUp() {
   ];
   const picked: { path: string | undefined } = { path: undefined };
   const listing = { failures: 0 };
-  const cleaned: { forgot: string[][]; stopped: string[][]; fail: boolean } = {
+  const cleaned: {
+    forgot: string[][];
+    stopped: string[][];
+    fail: boolean;
+    reading?: () => Promise<unknown>;
+  } = {
     forgot: [],
     stopped: [],
     fail: false,
@@ -123,9 +128,9 @@ async function setUp() {
           cleaned.forgot.push([...ids]);
           return Promise.resolve();
         },
-        stopReads: (ids) => {
+        stopReads: async (ids) => {
           cleaned.stopped.push([...ids]);
-          return Promise.resolve();
+          await cleaned.reading?.();
         },
       },
     });
@@ -889,6 +894,29 @@ describe("profile store", () => {
     expect(await later.profileOf(alphaId)).toBeUndefined();
     expect(cleaned.forgot).toEqual([[alphaId]]);
     expect(await later.remove(profile.id)).toEqual([]);
+  });
+
+  it("a read that starts the recovery of a removal never waits on itself", async () => {
+    const { home, create, cleaned } = await setUp();
+    const store = create();
+    const { profile } = await store.save(draft("Work"));
+    await store.use(alphaId, profile.id);
+    await store.flush();
+    await writeFile(
+      join(home, "project-profiles.json"),
+      JSON.stringify({
+        version: 1,
+        used: [],
+        removing: [{ profileId: profile.id, projects: [alphaId] }],
+      }),
+    );
+    await writeFile(join(home, "profiles.json"), JSON.stringify({ version: 1, profiles: [] }));
+    const later = create();
+    cleaned.reading = () => later.profileOf(alphaId);
+    cleaned.forgot.length = 0;
+    const stuck = new Promise((settled) => setTimeout(settled, 1000, "stuck"));
+    expect(await Promise.race([later.profileOf(alphaId), stuck])).toBeUndefined();
+    expect(cleaned.forgot).toEqual([[alphaId]]);
   });
 
   it("a pick during an unfinished removal keeps the project out of what the removal moves", async () => {

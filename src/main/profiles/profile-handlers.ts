@@ -48,17 +48,12 @@ export function accountCleanup({
   };
   return {
     async forget(projectIds) {
-      if (projectIds.length === 0) return;
-      const covers = await covering(projectIds);
-      const [forgot, stopped] = await Promise.allSettled([
-        Promise.all(projectIds.map((projectId) => last.forgetProject(projectId))),
-        stopReads(covers),
-      ]);
-      if (forgot.status === "rejected") {
-        console.error("Satellite could not forget a project's saved sessions", forgot.reason);
+      try {
+        await Promise.all(projectIds.map((projectId) => last.forgetProject(projectId)));
+      } catch (error) {
+        console.error("Satellite could not forget a project's saved sessions", error);
         throw new BridgeFailure("failed", unforgotten);
       }
-      if (stopped.status === "rejected") throw stopped.reason;
     },
     async stopReads(projectIds) {
       if (projectIds.length === 0) return;
