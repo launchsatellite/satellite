@@ -839,6 +839,24 @@ describe("profile store", () => {
     expect((await create().list()).profiles).toEqual([]);
   });
 
+  it("a pick that starts the recovery of its profile's removal refuses the gone profile", async () => {
+    const { home, create } = await setUp();
+    const store = create();
+    const { profile } = await store.save(draft("Work"));
+    await store.flush();
+    await writeFile(
+      join(home, "project-profiles.json"),
+      JSON.stringify({
+        version: 1,
+        used: [],
+        removing: [{ profileId: profile.id, projects: [] }],
+      }),
+    );
+    const later = create();
+    await expect(later.use(alphaId, profile.id)).rejects.toThrow();
+    expect(await later.profileOf(alphaId)).toBeUndefined();
+  });
+
   it("a restart between the profile write and the last one moves the projects to your setup", async () => {
     const { home, create, cleaned } = await setUp();
     const store = create();

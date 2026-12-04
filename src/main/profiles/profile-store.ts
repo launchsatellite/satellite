@@ -518,9 +518,12 @@ export function createProfileStore({
   const use = (projectId: string, profileId: string | null) =>
     queued(async () => {
       await store.project(projectId);
-      if (profileId !== null) await find(profileId);
       await loadDoubt();
       if (doubtAll) throw new BridgeFailure("refused", projectsUnread);
+      if (profileId !== null) {
+        await find(profileId);
+        if (removing.has(profileId)) throw new BridgeFailure("not-found", noProfile);
+      }
       const listed = new Set((await store.list()).map(({ id }) => id));
       const known = (await store.writable()) ? listed : undefined;
       const others = used.filter(
