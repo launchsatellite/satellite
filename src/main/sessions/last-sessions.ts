@@ -95,6 +95,7 @@ export function createLastSessions(home: string): LastSessions {
     durable: boolean,
   ): Promise<boolean> => {
     const loaded = await load();
+    if (durable && !loaded.writable) return false;
     const changed = change(loaded);
     if (changed === undefined) return true;
     const next = { ...loaded, ...changed };

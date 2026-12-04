@@ -1,4 +1,5 @@
 import {
+  chmod,
   mkdir,
   mkdtemp,
   readdir,
@@ -187,6 +188,32 @@ describe("createLastSessions", () => {
     expect(await reloaded.get(other)).toBeUndefined();
     expect(await reloaded.get(elsewhere)).toBe(first);
   });
+
+  it("forgetProject fails when sessions.json came from a newer Satellite, with nothing known to forget", async () => {
+    const home = await realpath(await mkdtemp(join(tmpdir(), "satellite-last-")));
+    const file = join(home, "sessions.json");
+    await writeFile(file, JSON.stringify({ version: 3, last: [] }));
+    await expect(createLastSessions(home).forgetProject(projectId)).rejects.toThrow();
+    await writeFile(file, JSON.stringify({ version: 2, last: [], holds: [] }));
+    await createLastSessions(home).forgetProject(projectId);
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "forgetProject fails when sessions.json can't be read",
+    async () => {
+      const logged = vi.spyOn(console, "error").mockReturnValue(undefined);
+      const home = await realpath(await mkdtemp(join(tmpdir(), "satellite-last-")));
+      const file = join(home, "sessions.json");
+      await writeFile(file, JSON.stringify({ version: 2, last: [], holds: [] }));
+      await chmod(file, 0o000);
+      try {
+        await expect(createLastSessions(home).forgetProject(projectId)).rejects.toThrow();
+      } finally {
+        await chmod(file, 0o600);
+        logged.mockRestore();
+      }
+    },
+  );
 
   it("forgetProject fails when it can't save, and keeps the sessions so a retry forgets them", async () => {
     const logged = vi.spyOn(console, "error").mockReturnValue(undefined);
