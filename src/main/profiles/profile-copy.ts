@@ -1,4 +1,14 @@
-import { chmod, cp, lstat, readdir, readFile, readlink, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  cp,
+  lstat,
+  readdir,
+  readFile,
+  readlink,
+  realpath,
+  unlink,
+  writeFile,
+} from "node:fs/promises";
 import { join, relative } from "node:path";
 import {
   commitVariables,
@@ -38,6 +48,7 @@ const droppedEnv = new Set([
   ...profileTools.flatMap((tool) => signInVariables[tool]),
   ...commitVariables,
 ]);
+const pluginRecords = ["installed_plugins.json", "known_marketplaces.json"];
 const loginFiles = new Set([".credentials.json", "auth.json", "hosts.yml"]);
 const forcedLogin = /^\s*(forced_login_method|forced_chatgpt_workspace_id)\s*=/;
 const tableHeader = /^\s*\[/;
@@ -121,6 +132,45 @@ function mcpOnly(text: string): string | undefined {
   return `${JSON.stringify({ mcpServers }, null, 2)}\n`;
 }
 
+function repointed(value: unknown, moved: (text: string) => string): unknown {
+  if (typeof value === "string") return moved(value);
+  if (Array.isArray(value)) return value.map((item) => repointed(item, moved));
+  if (!isObject(value)) return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, item]) => [key, repointed(item, moved)]),
+  );
+}
+
+async function repointPlugins(from: string, to: string, skipped: string[]): Promise<void> {
+  const prefixes = [...new Set([from, await realpath(from).catch(() => from)])];
+  const moved = (text: string) => {
+    for (const prefix of prefixes) {
+      const rest = text.slice(prefix.length);
+      if (
+        text.startsWith(prefix) &&
+        (rest === "" || rest.startsWith("/") || rest.startsWith("\\"))
+      ) {
+        return `${to}${rest}`;
+      }
+    }
+    return text;
+  };
+  for (const name of pluginRecords) {
+    const path = join(to, "plugins", name);
+    const info = await lstatOrUndefined(path).catch(() => undefined);
+    if (info === undefined) continue;
+    try {
+      if (!info.isFile()) throw new Error("not a regular file");
+      const parsed: unknown = JSON.parse(await readFile(path, "utf8"));
+      await privateWrite(path, `${JSON.stringify(repointed(parsed, moved), null, 2)}\n`);
+    } catch (error) {
+      console.error(`Satellite left plugins/${name} out of a profile, ${codeOf(error)}`);
+      await unlink(path).catch(() => undefined);
+      skipped.push(`plugins/${name}`);
+    }
+  }
+}
+
 export async function copyYourSetup(
   tool: ProfileTool,
   from: YourSources,
@@ -182,5 +232,6 @@ export async function copyYourSetup(
       await lockDown(target);
     });
   }
+  if (tool === "claude") await repointPlugins(from.folder, to, skipped);
   return { skipped };
 }

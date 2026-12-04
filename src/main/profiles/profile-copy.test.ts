@@ -6,6 +6,7 @@ import {
   readFile,
   readlink,
   realpath,
+  stat,
   symlink,
   writeFile,
 } from "node:fs/promises";
@@ -242,5 +243,74 @@ describe("copying your setup", () => {
     ]);
     expect(await listing(to)).toEqual(["plugins/x/keep.json", "skills/a/SKILL.md"]);
     expect((await lstat(join(to, "skills", "linked"))).isSymbolicLink()).toBe(true);
+  });
+
+  it("points the copied plugin records at the profile's folder and never back at yours", async () => {
+    const { root, from, to } = await folders();
+    const linked = join(root, "linked-from");
+    await symlink(from, linked);
+    const installed = {
+      version: 2,
+      plugins: {
+        "docs@market": [
+          {
+            scope: "user",
+            installPath: join(from, "plugins", "cache", "market", "docs", "1.0.0"),
+            version: "1.0.0",
+          },
+        ],
+        "lint@market": [{ scope: "user", installPath: join(linked, "plugins", "cache", "lint") }],
+      },
+    };
+    const marketplaces = {
+      market: {
+        source: { source: "github", repo: "example/market" },
+        installLocation: join(from, "plugins", "marketplaces", "market"),
+        lastUpdated: "2026-01-01T00:00:00.000Z",
+      },
+      other: { installLocation: `${from}-elsewhere/market` },
+    };
+    await put(from, {
+      "plugins/installed_plugins.json": JSON.stringify(installed),
+      "plugins/known_marketplaces.json": JSON.stringify(marketplaces),
+    });
+    const { skipped } = await copyYourSetup("claude", { folder: linked, claudeJson: null }, to);
+    expect(skipped).toEqual([]);
+    const read = async (name: string): Promise<unknown> =>
+      JSON.parse(await readFile(join(to, "plugins", name), "utf8"));
+    expect(await read("installed_plugins.json")).toEqual({
+      version: 2,
+      plugins: {
+        "docs@market": [
+          {
+            scope: "user",
+            installPath: join(to, "plugins", "cache", "market", "docs", "1.0.0"),
+            version: "1.0.0",
+          },
+        ],
+        "lint@market": [{ scope: "user", installPath: join(to, "plugins", "cache", "lint") }],
+      },
+    });
+    expect(await read("known_marketplaces.json")).toEqual({
+      market: {
+        ...marketplaces.market,
+        installLocation: join(to, "plugins", "marketplaces", "market"),
+      },
+      other: { installLocation: `${from}-elsewhere/market` },
+    });
+    if (process.platform !== "win32") {
+      expect((await stat(join(to, "plugins", "installed_plugins.json"))).mode & 0o777).toBe(0o600);
+    }
+  });
+
+  it("leaves out a plugin record that isn't JSON and names it", async () => {
+    const { from, to } = await folders();
+    await put(from, {
+      "plugins/installed_plugins.json": "{ nope",
+      "plugins/known_marketplaces.json": "{}",
+    });
+    const { skipped } = await copyYourSetup("claude", { folder: from, claudeJson: null }, to);
+    expect(skipped).toEqual(["plugins/installed_plugins.json"]);
+    expect(await listing(join(to, "plugins"))).toEqual(["known_marketplaces.json"]);
   });
 });
