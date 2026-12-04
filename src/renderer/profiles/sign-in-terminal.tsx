@@ -3,15 +3,22 @@ import { bridgeLimits, type SessionEnding } from "../../shared/bridge-contract.t
 import type { ProfileTool } from "../../shared/profiles.ts";
 import { textChunks } from "../../shared/text-chunks.ts";
 import { invoke, subscribe } from "../bridge/bridge-client.ts";
+import { linkFollow } from "../terminal/link-follow.ts";
 import { newTerminal } from "../terminal/new-terminal.ts";
+import { pastedText } from "../terminal/pasted-text.ts";
+import { opensLink } from "../terminal/terminal-keys.ts";
 import { terminalTheme } from "../terminal/terminal-theme.ts";
 import { Button } from "../ui/button.tsx";
 import { onThemeChange } from "../ui/shown-theme.ts";
+import type { Notify } from "../ui/toast.tsx";
 
 interface SignInTerminalProps {
   profileId: string;
   tool: ProfileTool;
   onDone: () => void;
+  onClose: () => void;
+  onAskLink: (address: string) => void;
+  notify: Notify;
 }
 
 const signInRows = 12;
@@ -22,23 +29,36 @@ const endings: Record<SessionEnding, string> = {
   "resume-failed": stopped,
 };
 
-export function SignInTerminal({ profileId, tool, onDone }: SignInTerminalProps) {
+export function SignInTerminal({
+  profileId,
+  tool,
+  onDone,
+  onClose,
+  onAskLink,
+  notify,
+}: SignInTerminalProps) {
   const host = useRef<HTMLDivElement>(null);
-  const done = useRef(onDone);
+  const outward = useRef({ onDone, onAskLink, notify });
   const [notice, setNotice] = useState<string>();
 
   useEffect(() => {
-    done.current = onDone;
-  }, [onDone]);
+    outward.current = { onDone, onAskLink, notify };
+  }, [onDone, onAskLink, notify]);
 
   useEffect(() => {
     const element = host.current;
     if (element === null) return;
     const id = crypto.randomUUID();
-    const { terminal, fit } = newTerminal();
+    const { terminal, fit } = newTerminal((event, text) => {
+      const step = linkFollow(text, opensLink(event));
+      if (step === null) return;
+      const { onAskLink: ask, notify: tell } = outward.current;
+      if ("ask" in step) ask(step.ask);
+      else tell(step.refuse, "error");
+    });
     terminal.open(element);
-    const width = () => fit.proposeDimensions()?.cols ?? terminal.cols;
-    terminal.resize(width(), signInRows);
+    const width = () => (element.clientWidth === 0 ? undefined : fit.proposeDimensions()?.cols);
+    terminal.resize(width() ?? terminal.cols, signInRows);
     let cols = terminal.cols;
     let current = true;
     const end = (sentence: string) => {
@@ -55,7 +75,7 @@ export function SignInTerminal({ profileId, tool, onDone }: SignInTerminalProps)
     const stopExit = subscribe("terminal.exit", ({ id: from, ending }) => {
       if (from !== id) return;
       end(endings[ending]);
-      done.current();
+      outward.current.onDone();
     });
     let queue: Promise<unknown> = invoke("terminal.start", {
       id,
@@ -72,9 +92,17 @@ export function SignInTerminal({ profileId, tool, onDone }: SignInTerminalProps)
         queue = queue.then(() => invoke("terminal.write", { id, data: chunk }));
       }
     });
+    const pasteClipboard = (event: ClipboardEvent) => {
+      const data = event.clipboardData;
+      if (data === null) return;
+      event.preventDefault();
+      event.stopPropagation();
+      terminal.paste(pastedText(data.getData("text/plain")));
+    };
+    element.addEventListener("paste", pasteClipboard, true);
     const observer = new ResizeObserver(() => {
       const next = width();
-      if (next === cols) return;
+      if (next === undefined || next === cols) return;
       cols = next;
       terminal.resize(cols, signInRows);
       queue = queue.then(() => invoke("terminal.resize", { id, cols, rows: signInRows }));
@@ -86,6 +114,7 @@ export function SignInTerminal({ profileId, tool, onDone }: SignInTerminalProps)
     terminal.focus();
     return () => {
       current = false;
+      element.removeEventListener("paste", pasteClipboard, true);
       observer.disconnect();
       stopTheme();
       input.dispose();
@@ -105,7 +134,7 @@ export function SignInTerminal({ profileId, tool, onDone }: SignInTerminalProps)
         <p role="status" className="min-w-0 flex-1 text-[13px] text-fg2">
           {notice}
         </p>
-        <Button testId="close-sign-in" variant="secondary" size="small" onClick={onDone}>
+        <Button testId="close-sign-in" variant="secondary" size="small" onClick={onClose}>
           Close
         </Button>
       </div>

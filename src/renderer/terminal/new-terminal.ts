@@ -18,15 +18,11 @@ export function newTerminal(follow?: Follow): { terminal: Terminal; fit: FitAddo
     scrollback: 5000,
     allowProposedApi: true,
     theme: terminalTheme(),
-    ...(follow === undefined
-      ? {}
-      : {
-          linkHandler: {
-            activate: (event: MouseEvent, text: string) => {
-              follow(event, text);
-            },
-          },
-        }),
+    linkHandler: {
+      activate: (event, text) => {
+        follow?.(event, text);
+      },
+    },
   });
   const fit = new FitAddon();
   terminal.loadAddon(fit);
