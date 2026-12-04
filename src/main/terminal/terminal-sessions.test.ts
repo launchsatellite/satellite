@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { WorkspaceRef } from "../../shared/bridge-contract.ts";
 import type { SavedAgent } from "../agents/saved-agents.ts";
 import { createPageOwners } from "../bridge/page-owners.ts";
+import { BridgeFailure } from "../bridge/registry.ts";
 import { endHeld, isGone } from "../platform/session-process.ts";
 import { createTerminals, type Terminal, type Terminals } from "../platform/terminal-client.ts";
 import { launchableClaude, launchableCodex } from "../tools/tool-check.ts";
@@ -14,6 +15,8 @@ import type { HookListener } from "../sessions/hook-listener.ts";
 import type { LastSessions } from "../sessions/last-sessions.ts";
 import { ptyConnectBoundMs, treeKillBoundMs } from "../platform/process-tree.ts";
 import type { Needing } from "../inbox/notices.ts";
+import type { StoredProfile } from "../profiles/profile-store.ts";
+import { resolveTool } from "../platform/tools.ts";
 import type { SessionEvent } from "../sessions/session-status.ts";
 import {
   createTerminalSessions,
@@ -45,7 +48,7 @@ vi.mock("../platform/tools.ts", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../platform/tools.ts")>();
   return {
     ...actual,
-    resolveTool: () => Promise.resolve({ file: "claude", args: ["--from-override"] }),
+    resolveTool: vi.fn(() => Promise.resolve({ file: "claude", args: ["--from-override"] })),
     childEnvironment: () => Promise.resolve({ PATH: "/usr/bin", CLAUDECODE: "1" }),
   };
 });
@@ -61,6 +64,19 @@ const size = { program: "claude", workspace: main, resume: false, cols: 80, rows
 
 const codex = { ...size, program: "codex" } as const;
 const shell = { program: "shell", workspace: main, cols: 80, rows: 24 } as const;
+const work: StoredProfile = {
+  id: recorded,
+  name: "Work",
+  hue: "sky",
+  parts: { claude: "/profiles/work/claude", codex: "/profiles/work/codex" },
+};
+const signIn = {
+  program: "sign-in",
+  profile: recorded,
+  tool: "claude",
+  cols: 80,
+  rows: 12,
+} as const;
 
 function terminalId(index: number): string {
   return `6f1c2a7e-3b4d-4c5e-9f60-${index.toString().padStart(12, "0")}`;
@@ -89,6 +105,7 @@ function fakeLast(sessionId?: string) {
     set: vi.fn<LastSessions["set"]>(() => Promise.resolve()),
     forget: vi.fn<LastSessions["forget"]>(() => Promise.resolve()),
     keepOnly: vi.fn<LastSessions["keepOnly"]>(() => Promise.resolve()),
+    forgetProject: vi.fn<LastSessions["forgetProject"]>(() => Promise.resolve()),
     hold: vi.fn<LastSessions["hold"]>(() => Promise.resolve(true)),
     held: vi.fn<LastSessions["held"]>(() => Promise.resolve([])),
     release: vi.fn<LastSessions["release"]>(() => Promise.resolve()),
@@ -122,6 +139,8 @@ describe("createTerminalSessions", () => {
       last?: LastSessions;
       agents?: SavedAgent[];
       onNeeding?: (needing: readonly Needing[]) => void;
+      profileOf?: (projectId: string) => Promise<StoredProfile | undefined>;
+      profile?: StoredProfile;
     } = {},
   ) =>
     createTerminalSessions({
@@ -139,6 +158,15 @@ describe("createTerminalSessions", () => {
       },
       terminals: { start: spawnPty, end: endTerminals },
       onNeeding: options.onNeeding ?? vi.fn(),
+      profiles: {
+        profileOf: options.profileOf ?? (() => Promise.resolve(undefined)),
+        profile: (id) => {
+          const profile = options.profile ?? work;
+          return profile.id === id
+            ? Promise.resolve(profile)
+            : Promise.reject(new BridgeFailure("not-found", "That profile is not in Satellite."));
+        },
+      },
     });
 
   beforeEach(async () => {
@@ -210,6 +238,141 @@ describe("createTerminalSessions", () => {
     const settings = await readFile(settingsFile, "utf8");
     expect(settings).toContain(`http://127.0.0.1:4321/hook/${launchId}/Stop`);
     expect(settings).toContain(`Bearer ${secret}`);
+  });
+
+  it("a session in a profile project starts with the overlay", async () => {
+    const profileOf = vi.fn(() =>
+      Promise.resolve<StoredProfile>({ ...work, parts: { ...work.parts, codex: null } }),
+    );
+    const { handlers } = create({ listener: fakeListener(), profileOf });
+    const { mine } = owners();
+    await handlers["terminal.start"]({ id: terminalId(1), ...size }, mine);
+    await handlers["terminal.start"]({ id: terminalId(2), ...codex, workspace: other }, mine);
+    await handlers["terminal.start"]({ id: terminalId(3), ...shell }, mine);
+    expect(profileOf.mock.calls).toEqual([[projectId], [projectId], [projectId]]);
+    for (const [options] of spawnPty.mock.calls) {
+      expect(options.env).toEqual({ PATH: "/usr/bin", CLAUDE_CONFIG_DIR: "/profiles/work/claude" });
+    }
+    expect(spawnPty).toHaveBeenCalledTimes(3);
+  });
+
+  it("a session in a project whose profile can't be read is refused and starts nothing", async () => {
+    const sentence =
+      "Satellite can't read your profiles, so it won't start this with a guess. Open Settings, Profiles.";
+    const listener = fakeListener();
+    const sessions = create({
+      listener,
+      profileOf: () => Promise.reject(new BridgeFailure("refused", sentence)),
+    });
+    const { mine } = owners();
+    for (const [index, request] of [size, codex, shell].entries()) {
+      await expect(
+        sessions.handlers["terminal.start"]({ id: terminalId(index + 1), ...request }, mine),
+      ).rejects.toMatchObject({ code: "refused", message: sentence });
+    }
+    expect(spawnPty).not.toHaveBeenCalled();
+    expect(listener.open).not.toHaveBeenCalled();
+    expect(sessions.quitStates().sessions).toBe(0);
+  });
+
+  it("a sign-in starts the tool's login in the profile folder with its overlay", async () => {
+    const listener = fakeListener();
+    const last = fakeLast(recorded);
+    const { handlers } = create({ listener, last });
+    const { mine } = owners();
+    const logins = { claude: ["auth", "login"], codex: ["login"] };
+    for (const [index, tool] of (["claude", "codex"] as const).entries()) {
+      vi.mocked(resolveTool).mockClear();
+      await handlers["terminal.start"]({ id: terminalId(index + 1), ...signIn, tool }, mine);
+      expect(resolveTool).toHaveBeenCalledWith(tool);
+      expect(spawnPty.mock.calls[index]?.[0]).toEqual({
+        command: { file: "claude", args: ["--from-override"] },
+        args: logins[tool],
+        cwd: work.parts[tool],
+        env: {
+          PATH: "/usr/bin",
+          CLAUDE_CONFIG_DIR: "/profiles/work/claude",
+          CODEX_HOME: "/profiles/work/codex",
+        },
+        cols: 80,
+        rows: 12,
+      });
+    }
+    expect(listener.open).not.toHaveBeenCalled();
+    expect(last.get).not.toHaveBeenCalled();
+  });
+
+  it("a sign-in for a same part is refused", async () => {
+    const profile = { ...work, parts: { ...work.parts, codex: null } };
+    const sessions = create({ profile });
+    const { mine } = owners();
+    await expect(
+      sessions.handlers["terminal.start"]({ id: terminalId(1), ...signIn, tool: "codex" }, mine),
+    ).rejects.toMatchObject({
+      code: "refused",
+      message: "This profile uses your setup for that tool. Sign in to it as you normally do.",
+    });
+    expect(spawnPty).not.toHaveBeenCalled();
+    expect(sessions.quitStates().sessions).toBe(0);
+  });
+
+  it("a sign-in never reaches the needing list", async () => {
+    const onNeeding = vi.fn<(needing: readonly Needing[]) => void>();
+    const last = fakeLast();
+    const sessions = create({ listener: fakeListener(), last, onNeeding });
+    const { mine, sent } = owners();
+    await sessions.handlers["terminal.start"]({ id: terminalId(1), ...signIn }, mine);
+    ptys[0]?.print("Opening your browser");
+    expect(sessions.roots()).toEqual([]);
+    expect(sessions.sessionsInside.countInside("/profiles/work")).toBe(0);
+    expect(await sessions.stopProject(projectId)).toBe(true);
+    expect(ptys[0]?.kill).not.toHaveBeenCalled();
+    ptys[0]?.exit(0);
+    await vi.waitFor(() => {
+      expect(sent).toHaveBeenCalledWith(expect.anything(), "terminal.exit", {
+        id: terminalId(1),
+        exitCode: 0,
+        ending: "ended",
+      });
+    });
+    for (const [needing] of onNeeding.mock.calls) expect(needing).toEqual([]);
+    expect(sent.mock.calls.map(([, event]) => event)).not.toContain("sessions.status");
+    expect(last.set).not.toHaveBeenCalled();
+    expect(last.forget).not.toHaveBeenCalled();
+  });
+
+  it("a sign-in for a profile and tool already signing in is refused", async () => {
+    const { handlers } = create();
+    const { mine, theirs } = owners();
+    await handlers["terminal.start"]({ id: terminalId(1), ...signIn }, mine);
+    await expect(
+      handlers["terminal.start"]({ id: terminalId(2), ...signIn }, theirs),
+    ).rejects.toMatchObject({ code: "refused", message: "A sign-in for that is already open." });
+    await handlers["terminal.start"]({ id: terminalId(3), ...signIn, tool: "codex" }, mine);
+    await handlers["terminal.close"]({ id: terminalId(1) }, mine);
+    await handlers["terminal.start"]({ id: terminalId(4), ...signIn }, theirs);
+    expect(spawnPty).toHaveBeenCalledTimes(3);
+  });
+
+  it("closing the page's owner ends a sign-in, which quitting never counts", async () => {
+    const sessions = create();
+    const { handlers } = sessions;
+    const { pages, first, mine } = owners();
+    await handlers["terminal.start"]({ id: terminalId(1), ...signIn }, mine);
+    expect(sessions.quitStates()).toEqual({ sessions: 0, midTask: 0, unseen: 0, lost: 0 });
+    pages.end(first);
+    expect(ptys[0]?.kill).toHaveBeenCalledTimes(1);
+  });
+
+  it("a session on your setup starts with today's environment", async () => {
+    const { handlers } = create({ listener: fakeListener() });
+    const { mine } = owners();
+    await handlers["terminal.start"]({ id: terminalId(1), ...size }, mine);
+    await handlers["terminal.start"]({ id: terminalId(2), ...shell }, mine);
+    expect(spawnPty.mock.calls.map(([options]) => options.env)).toEqual([
+      { PATH: "/usr/bin" },
+      { PATH: "/usr/bin" },
+    ]);
   });
 
   it("starts a terminal as the user's shell, with no hooks, conversation or Claude Code check", async () => {
@@ -790,7 +953,9 @@ describe("createTerminalSessions", () => {
     sessions.hookEvent("4f5a6b7c-8d9e-4f0a-9b1c-2d3e4f5a6b7c", { name: "Stop" }, null);
     expect(statuses()).toEqual([]);
     sessions.hookEvent(launchId, { name: "UserPromptSubmit" }, null);
-    expect(last.set).toHaveBeenCalledWith(main, started);
+    await vi.waitFor(() => {
+      expect(last.set).toHaveBeenCalledWith(main, started);
+    });
     await vi.waitFor(() => {
       expect(statuses()).toEqual([{ id, status: "working", failure: null, hooksOff: false }]);
     });
@@ -869,7 +1034,96 @@ describe("createTerminalSessions", () => {
     sessions.hookEvent(launchId, { name: "Stop" }, cleared);
     sessions.hookEvent("4f5a6b7c-8d9e-4f0a-9b1c-2d3e4f5a6b7c", { name: "Stop" }, randomUUID());
     sessions.hookEvent(launchId, { name: "UserPromptSubmit" }, null);
-    expect(last.set).toHaveBeenLastCalledWith(main, cleared);
+    await vi.waitFor(() => {
+      expect(last.set).toHaveBeenLastCalledWith(main, cleared);
+    });
+  });
+
+  it("records the newer prompt's session when the lookups answer out of order", async () => {
+    const listener = fakeListener();
+    const last = fakeLast();
+    const lookups: PromiseWithResolvers<StoredProfile | undefined>[] = [];
+    const holding = { on: false };
+    const sessions = create({
+      listener,
+      last,
+      profileOf: () => {
+        if (!holding.on) return Promise.resolve(undefined);
+        const lookup = Promise.withResolvers<StoredProfile | undefined>();
+        lookups.push(lookup);
+        return lookup.promise;
+      },
+    });
+    const { mine } = owners();
+    await sessions.handlers["terminal.start"]({ id: terminalId(1), ...size }, mine);
+    await sessions.handlers["terminal.start"]({ id: terminalId(2), ...size }, mine);
+    holding.on = true;
+    const [first, second] = listener.open.mock.calls.map(([launchId]) => launchId);
+    const older = randomUUID();
+    const newer = randomUUID();
+    sessions.hookEvent(first ?? "", { name: "UserPromptSubmit" }, older);
+    sessions.hookEvent(second ?? "", { name: "UserPromptSubmit" }, newer);
+    lookups[1]?.resolve(undefined);
+    await vi.waitFor(() => {
+      expect(last.set).toHaveBeenCalledWith(main, newer);
+    });
+    lookups[0]?.resolve(undefined);
+    await new Promise((settled) => setImmediate(settled));
+    expect(last.set).not.toHaveBeenCalledWith(main, older);
+  });
+
+  it("an old folder's later prompt never keeps a current one from recording", async () => {
+    const listener = fakeListener();
+    const last = fakeLast();
+    const current: { profile: StoredProfile | undefined } = { profile: undefined };
+    const lookups: PromiseWithResolvers<StoredProfile | undefined>[] = [];
+    const holding = { on: false };
+    const sessions = create({
+      listener,
+      last,
+      profileOf: () => {
+        if (!holding.on) return Promise.resolve(current.profile);
+        const lookup = Promise.withResolvers<StoredProfile | undefined>();
+        lookups.push(lookup);
+        return lookup.promise;
+      },
+    });
+    const { mine } = owners();
+    await sessions.handlers["terminal.start"]({ id: terminalId(1), ...size }, mine);
+    current.profile = work;
+    await sessions.handlers["terminal.start"]({ id: terminalId(2), ...size }, mine);
+    holding.on = true;
+    const [old, fresh] = listener.open.mock.calls.map(([launchId]) => launchId);
+    const kept = randomUUID();
+    sessions.hookEvent(fresh ?? "", { name: "UserPromptSubmit" }, kept);
+    sessions.hookEvent(old ?? "", { name: "UserPromptSubmit" }, randomUUID());
+    lookups[1]?.resolve(work);
+    lookups[0]?.resolve(work);
+    await vi.waitFor(() => {
+      expect(last.set).toHaveBeenCalledWith(main, kept);
+    });
+    expect(last.set).toHaveBeenCalledOnce();
+  });
+
+  it("records a prompt's session only while the project still starts with that Claude folder", async () => {
+    const listener = fakeListener();
+    const last = fakeLast();
+    const current: { profile: StoredProfile | undefined } = { profile: undefined };
+    const sessions = create({ listener, last, profileOf: () => Promise.resolve(current.profile) });
+    const { mine } = owners();
+    await sessions.handlers["terminal.start"]({ id: terminalId(1), ...size }, mine);
+    const old = listener.open.mock.calls[0]?.[0] ?? "";
+    current.profile = work;
+    await sessions.handlers["terminal.start"]({ id: terminalId(2), ...size }, mine);
+    const fresh = listener.open.mock.calls[1]?.[0] ?? "";
+    const before = randomUUID();
+    const after = randomUUID();
+    sessions.hookEvent(old, { name: "UserPromptSubmit" }, before);
+    sessions.hookEvent(fresh, { name: "UserPromptSubmit" }, after);
+    await vi.waitFor(() => {
+      expect(last.set).toHaveBeenCalledWith(main, after);
+    });
+    expect(last.set).not.toHaveBeenCalledWith(main, before);
   });
 
   it("shows a busy session's status at most ten times a second", async () => {

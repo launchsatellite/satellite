@@ -4,6 +4,10 @@ import { homedir, userInfo } from "node:os";
 const marker = "__SATELLITE_ENV__";
 const droppedKeys = new Set(["PWD", "OLDPWD", "SHLVL", "_"]);
 
+export function environmentName(key: string, platform: NodeJS.Platform = process.platform): string {
+  return platform === "win32" ? key.toUpperCase() : key;
+}
+
 let loginEnvironment: Promise<Record<string, string>> | undefined;
 
 function definedEntries(env: Record<string, string | undefined>): Record<string, string> {

@@ -12,7 +12,14 @@ import { chromium, type Browser, type BrowserContext, type Page } from "playwrig
 import { z } from "zod";
 import { endWindowsTree } from "../src/main/platform/process-tree.ts";
 import { buildRepo, withoutGitVariables, writeInside } from "./repo-recipe.ts";
-import { loadScenario, type Scenario } from "./scenario.ts";
+import {
+  homeVariables,
+  loadScenario,
+  strippedPrefixes,
+  strippedVariables,
+  type Scenario,
+} from "./scenario.ts";
+import { standInAccountFile } from "./stand-ins/stand-in-account.ts";
 import { readStandInEvents, writtenLines, type StandInEvent } from "./stand-ins/stand-in-log.ts";
 
 export type AppTarget =
@@ -76,6 +83,7 @@ interface AppPaths {
   missingClaude: string | undefined;
   missingCodex: string | undefined;
   gitStandIn: boolean;
+  environment: Readonly<Record<string, string>>;
 }
 interface AppCommand {
   file: string;
@@ -101,16 +109,6 @@ const consoleErrorLimit = 200;
 const textLimit = 2000;
 const devToolsLine = /DevTools listening on (ws:\/\/\S+)/;
 const shotName = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const strippedVariables = new Set([
-  "ELECTRON_RUN_AS_NODE",
-  "NODE_OPTIONS",
-  "SATELLITE_CLAUDE",
-  "SATELLITE_CODEX",
-  "SATELLITE_GIT",
-  "CLAUDECODE",
-]);
-const strippedPrefixes = ["CLAUDE_CODE_"];
-const homeVariables = new Set(["HOME", "USERPROFILE", "CLAUDE_CONFIG_DIR"]);
 const stopSignals: NodeJS.Signals[] =
   process.platform === "win32"
     ? ["SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"]
@@ -243,6 +241,7 @@ function appEnvironment(
     missingClaude,
     missingCodex,
     gitStandIn,
+    environment,
   }: AppPaths,
 ): Record<string, string | undefined> {
   const keepsUserHome = options.realClaude === true;
@@ -251,6 +250,7 @@ function appEnvironment(
       ([key]) => !isStripped(key) && (keepsUserHome || !homeVariables.has(key.toUpperCase())),
     ),
   );
+  Object.assign(env, environment);
   if (options.target.kind === "dev") env["ELECTRON_EXEC_PATH"] = process.execPath;
   env["GIT_CONFIG_GLOBAL"] = gitConfig;
   env["GIT_CONFIG_NOSYSTEM"] = "1";
@@ -259,6 +259,7 @@ function appEnvironment(
   env["SATELLITE_VERIFY_SCENARIO"] = options.scenario;
   env["SATELLITE_VERIFY_LOG"] = log;
   env["SATELLITE_VERIFY_FOLDER_DIALOG"] = dialog;
+  env["SATELLITE_VERIFY_PROFILE_DIALOG"] = dialog;
   env["SATELLITE_VERIFY_IMAGE_DIALOG"] = imageDialog;
   env["SATELLITE_VERIFY_LINKS"] = links;
   env["SATELLITE_VERIFY_COPIES"] = copies;
@@ -371,7 +372,40 @@ async function prepareFolders(
     await buildRepo(target, folder.steps, gitEnv);
   }
   await buildRepo(repo, scenario.repo, gitEnv);
-  if (scenario.workspaces !== undefined) await seedWorkspaces(home, repo, scenario, gitEnv);
+  if (scenario.workspaces === undefined) return;
+  const projectId = await seedWorkspaces(home, repo, scenario, gitEnv);
+  await seedProfiles(home, userHome, projectId, scenario);
+}
+
+async function seedProfiles(
+  home: string,
+  userHome: string,
+  projectId: string,
+  scenario: Scenario,
+): Promise<void> {
+  if (scenario.profiles === undefined) return;
+  const profiles = [];
+  const used = [];
+  for (const { onProject, claude, codex, ...profile } of scenario.profiles) {
+    const id = randomUUID();
+    const parts: Record<"claude" | "codex", string | null> = { claude: null, codex: null };
+    for (const [tool, part] of [
+      ["claude", claude],
+      ["codex", codex],
+    ] as const) {
+      if (part === null) continue;
+      const folder = join(userHome, ".satellite", "profiles", id, tool);
+      await mkdir(folder, { recursive: true, mode: 0o700 });
+      if (part.account !== null) {
+        await writeFile(join(folder, standInAccountFile), JSON.stringify(part.account));
+      }
+      parts[tool] = await realpath(folder);
+    }
+    profiles.push({ id, ...profile, parts });
+    if (onProject) used.push({ projectId, profileId: id });
+  }
+  await writeFile(join(home, "profiles.json"), JSON.stringify({ version: 1, profiles }));
+  await writeFile(join(home, "project-profiles.json"), JSON.stringify({ version: 1, used }));
 }
 
 async function seedWorkspaces(
@@ -379,7 +413,7 @@ async function seedWorkspaces(
   repo: string,
   scenario: Scenario,
   gitEnv: Record<string, string>,
-): Promise<void> {
+): Promise<string> {
   const workspaces: { id: string; name: string; path: string; branch: string }[] = [];
   for (const { name, steps } of scenario.workspaces ?? []) {
     const folder = join(home, "worktrees", "repo", name);
@@ -393,7 +427,7 @@ async function seedWorkspaces(
   }
   const project = { id: randomUUID(), path: await realpath(repo), workspaces };
   await writeFile(join(home, "projects.json"), JSON.stringify({ version: 2, projects: [project] }));
-  if (scenario.held === undefined) return;
+  if (scenario.held === undefined) return project.id;
   const held = scenario.held.map(({ workspace, knownId }) => {
     const found = workspaces.find(({ name }) => name === workspace);
     if (found === undefined) {
@@ -419,6 +453,7 @@ async function seedWorkspaces(
     timer: 0,
   }));
   await writeFile(join(home, "sessions.json"), JSON.stringify({ version: 2, last, holds }));
+  return project.id;
 }
 
 async function forceStop(child: ChildProcess): Promise<void> {
@@ -663,6 +698,7 @@ export async function launchApp(options: LaunchOptions): Promise<AppSession> {
     missingClaude,
     missingCodex,
     gitStandIn,
+    environment: scenario.environment ?? {},
   };
   const shots = join(
     outputDir,

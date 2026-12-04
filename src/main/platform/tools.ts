@@ -2,6 +2,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { stat } from "node:fs/promises";
 import { posix, win32 } from "node:path";
 import { z } from "zod";
+import { applyOverlay, type Overlay } from "../profiles/profile-environment.ts";
 import { findExecutable } from "./executable-search.ts";
 import { isFullyQualified, samePath } from "./paths.ts";
 import { endUnixTree, endWindowsChild, forceKillGraceMs, treeKillBoundMs } from "./process-tree.ts";
@@ -13,6 +14,18 @@ export type StopReason = "time" | "stopped" | "output";
 export interface ResolvedCommand {
   readonly file: string;
   readonly args: readonly string[];
+}
+export interface RunOptions {
+  readonly timeoutMs?: number;
+  readonly signal?: AbortSignal;
+  readonly gitVariables?: Readonly<Partial<Record<GitVariable, string>>>;
+  readonly gitConfig?: readonly (readonly [string, string])[];
+  readonly bytes?: boolean;
+  readonly input?: string;
+  readonly cwd?: string;
+  readonly overlay?: Overlay;
+  readonly asSession?: boolean;
+  readonly outputLimit?: number;
 }
 export interface ToolRun {
   readonly exitCode: number;
@@ -190,6 +203,23 @@ function parseJson(text: string): unknown {
   }
 }
 
+async function launchEnvironment(tool: Tool, options: RunOptions): Promise<Record<string, string>> {
+  const shared = await childEnvironment();
+  const base =
+    options.asSession === true ? claudeEnvironment(shared) : toolEnvironment(tool, shared);
+  for (const name of tool === "git" ? gitVariables : []) {
+    const value = options.gitVariables?.[name];
+    if (value !== undefined) base[name] = value;
+  }
+  const config = tool === "git" ? (options.gitConfig ?? []) : [];
+  if (config.length > 0) base["GIT_CONFIG_COUNT"] = String(config.length);
+  config.forEach(([key, value], index) => {
+    base[`GIT_CONFIG_KEY_${String(index)}`] = key;
+    base[`GIT_CONFIG_VALUE_${String(index)}`] = value;
+  });
+  return options.overlay === undefined ? base : applyOverlay(base, options.overlay);
+}
+
 export function toolEnvironment(tool: Tool, env: Record<string, string>): Record<string, string> {
   if (tool === "git") return { ...without(env, gitReplacedKeys), ...gitQuiet };
   if (tool === "gh") return { ...without(env, ghReplacedKeys), ...ghQuiet };
@@ -258,29 +288,11 @@ export async function childEnvironment(): Promise<Record<string, string>> {
 export async function runTool(
   tool: Tool,
   args: readonly string[],
-  options: {
-    timeoutMs?: number;
-    signal?: AbortSignal;
-    gitVariables?: Readonly<Partial<Record<GitVariable, string>>>;
-    gitConfig?: readonly (readonly [string, string])[];
-    bytes?: boolean;
-    input?: string;
-    cwd?: string;
-  } = {},
+  options: RunOptions = {},
 ): Promise<ToolRun | undefined> {
   const command = await resolveTool(tool);
   if (command === undefined) return undefined;
-  const env = toolEnvironment(tool, await childEnvironment());
-  for (const name of tool === "git" ? gitVariables : []) {
-    const value = options.gitVariables?.[name];
-    if (value !== undefined) env[name] = value;
-  }
-  const config = tool === "git" ? (options.gitConfig ?? []) : [];
-  if (config.length > 0) env["GIT_CONFIG_COUNT"] = String(config.length);
-  config.forEach(([key, value], index) => {
-    env[`GIT_CONFIG_KEY_${String(index)}`] = key;
-    env[`GIT_CONFIG_VALUE_${String(index)}`] = value;
-  });
+  const env = await launchEnvironment(tool, options);
   return new Promise((resolve, reject) => {
     const launch = {
       env,
@@ -336,7 +348,7 @@ export async function runTool(
         chunk,
         stream === "stdout" && options.bytes === true ? "latin1" : "utf8",
       );
-      if (output.size > outputLimit) {
+      if (output.size > (options.outputLimit ?? outputLimit)) {
         stop(new ToolStopped(`${tool} printed more than Satellite reads`, "output"));
       } else output[stream] += chunk;
     };
@@ -357,5 +369,70 @@ export async function runTool(
         resolve({ exitCode: code, stdout: output.stdout, stderr: output.stderr });
       else reject(new Error(`${tool} did not finish (${String(signal)})`));
     });
+  });
+}
+
+export async function askTool(
+  tool: Tool,
+  args: readonly string[],
+  options: RunOptions & {
+    readonly lines: readonly string[];
+    readonly answers: (line: string) => boolean;
+    readonly timeoutMs: number;
+    readonly outputLimit: number;
+  },
+): Promise<string | undefined> {
+  const command = await resolveTool(tool);
+  if (command === undefined) return undefined;
+  const env = await launchEnvironment(tool, options);
+  return new Promise((resolve) => {
+    const child = spawn(command.file, [...command.args, ...args], {
+      env,
+      cwd: options.cwd,
+      shell: false,
+      windowsHide: true,
+      detached: process.platform !== "win32",
+      stdio: ["pipe", "pipe", "pipe"],
+    });
+    const exited = new Promise<void>((settle) =>
+      child.once("exit", () => {
+        settle();
+      }),
+    );
+    let pending = "";
+    let size = 0;
+    let done = false;
+    const finish = (answer: string | undefined) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      child.stdin.end();
+      stopChild(child, exited);
+      resolve(answer);
+    };
+    const timer = setTimeout(() => {
+      finish(undefined);
+    }, options.timeoutMs);
+    const counted = (chunk: string) => {
+      size += Buffer.byteLength(chunk, "utf8");
+      if (size > options.outputLimit) finish(undefined);
+      return !done;
+    };
+    child.stdin.on("error", () => undefined);
+    child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
+      if (!counted(chunk)) return;
+      const parts = `${pending}${chunk}`.split("\n");
+      pending = parts.pop() ?? "";
+      const answer = parts.find((line) => options.answers(line.trim()));
+      if (answer !== undefined) finish(answer.trim());
+    });
+    child.stderr.setEncoding("utf8").on("data", counted);
+    child.once("error", () => {
+      finish(undefined);
+    });
+    child.once("close", () => {
+      finish(undefined);
+    });
+    child.stdin.write(options.lines.map((line) => `${line}\n`).join(""));
   });
 }

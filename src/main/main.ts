@@ -10,7 +10,12 @@ import { noticeSubject } from "./inbox/notice-subject.ts";
 import { createNotices, type Needing, type Notices } from "./inbox/notices.ts";
 import { cutWithElectron } from "./looks/icon-image.ts";
 import { createLooks, type Looks } from "./looks/project-looks.ts";
-import { chooseFolder, chooseImage } from "./platform/folder-dialog.ts";
+import { chooseFolder, chooseImage, chooseProfileFolder } from "./platform/folder-dialog.ts";
+import { emptyOverlay, overlayLines, profileOverlay } from "./profiles/profile-environment.ts";
+import { createProfileHandlers, sessionForgetter } from "./profiles/profile-handlers.ts";
+import { createStatusReader } from "./profiles/profile-status.ts";
+import { createProfileStore, type ProfileStore } from "./profiles/profile-store.ts";
+import { yourFolders } from "./profiles/your-folders.ts";
 import { isInsidePath, samePath } from "./platform/paths.ts";
 import { prepareSatelliteHome, satelliteHome } from "./platform/satellite-home.ts";
 import {
@@ -25,7 +30,7 @@ import { forkTerminals } from "./platform/terminal-child.ts";
 import { createTerminals, type Terminals } from "./platform/terminal-client.ts";
 import { boundedCount } from "./processes/bounded-count.ts";
 import { createProcesses, type Processes } from "./processes/processes-handlers.ts";
-import { createProjects, type Projects } from "./projects/project-list.ts";
+import { createProjects, shownFolder, type Projects } from "./projects/project-list.ts";
 import { createPullRequests, type PullRequests } from "./pull-request/pull-request-reads.ts";
 import { startHookListener, type HookListener } from "./sessions/hook-listener.ts";
 import { createLastSessions, type LastSessions } from "./sessions/last-sessions.ts";
@@ -83,6 +88,7 @@ interface Parts {
   looks: Looks;
   notices: Notices;
   processes: Processes;
+  profiles: ProfileStore;
   projects: Projects;
   pullRequests: PullRequests;
   recorder: { flush(): Promise<void> };
@@ -112,6 +118,7 @@ async function start({
   looks,
   notices,
   processes,
+  profiles,
   projects,
   pullRequests,
   terminals,
@@ -131,6 +138,8 @@ async function start({
   await hardenSession(session.defaultSession, entryUrl);
   hardenWebContents(entryUrl);
   handleAppProtocol(join(app.getAppPath(), "out/renderer"));
+  const profileHandlers = createProfileHandlers(profiles);
+  const statusReader = createStatusReader({ version: app.getVersion() });
   registerBridge(
     {
       "tools.check": checkTools,
@@ -145,6 +154,13 @@ async function start({
         );
       }),
       ...agents.handlers,
+      ...profileHandlers,
+      "profiles.status": async ({ id, fresh }) => {
+        const overlay = id === null ? emptyOverlay : profileOverlay(await profiles.profile(id));
+        return statusReader.read(id, overlay, fresh);
+      },
+      "profiles.environment": async ({ id }) =>
+        overlayLines(profileOverlay(await profiles.profile(id)), shownFolder),
       ...projects.handlers,
       ...looks.handlers,
       ...workspaces.handlers,
@@ -231,6 +247,7 @@ function assemble(home: string): Parts {
       );
     },
     forgetLook: (projectId) => looks.forget(projectId),
+    forgetProfile: (projectId) => profiles.forgetProject(projectId),
   });
   const looks = createLooks({
     home,
@@ -238,6 +255,14 @@ function assemble(home: string): Parts {
     chooseImage,
     window: mainWindow,
     cut: cutWithElectron,
+  });
+  const profiles = createProfileStore({
+    home,
+    store: projects.store,
+    chooseFolder: chooseProfileFolder,
+    window: mainWindow,
+    yourFolders,
+    forgetSessions: sessionForgetter(last),
   });
   const notices = createNotices({
     inFront: () => windowCountsInFront(windowInFront),
@@ -259,6 +284,7 @@ function assemble(home: string): Parts {
     listener: listening,
     last,
     terminals: terminalProcess,
+    profiles,
     onNeeding: (needing) => {
       needingSessions = needing;
       notices.update([...needingSessions, ...needingPullRequests]);
@@ -304,6 +330,7 @@ function assemble(home: string): Parts {
     looks,
     notices,
     processes,
+    profiles,
     projects,
     pullRequests,
     recorder: { flush: recordedLines },

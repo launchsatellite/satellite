@@ -1,4 +1,13 @@
-import { mkdtemp, readdir, readFile, realpath, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rename,
+  rmdir,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -159,5 +168,33 @@ describe("createLastSessions", () => {
     const last = createLastSessions(home);
     await expect(last.set(main, "--help")).resolves.toBeUndefined();
     expect(await last.get(main)).toBeUndefined();
+  });
+
+  it("forgetProject removes every saved session of that project and no other, on disk too", async () => {
+    const logged = vi.spyOn(console, "error").mockReturnValue(undefined);
+    try {
+      const home = await realpath(await mkdtemp(join(tmpdir(), "satellite-last-")));
+      const file = join(home, "sessions.json");
+      const elsewhere = { projectId: workspace, workspace: "main" } as const;
+      const last = createLastSessions(home);
+      await last.set(main, first);
+      await last.set(elsewhere, first);
+      await last.flush();
+      await rename(file, `${file}.kept`);
+      await mkdir(join(file, "inside"), { recursive: true });
+      await last.set(other, second);
+      await last.forget(main, first);
+      await rmdir(join(file, "inside"));
+      await rmdir(file);
+      await rename(`${file}.kept`, file);
+      await last.forgetProject(projectId);
+      await last.flush();
+      const reloaded = createLastSessions(home);
+      expect(await reloaded.get(main)).toBeUndefined();
+      expect(await reloaded.get(other)).toBeUndefined();
+      expect(await reloaded.get(elsewhere)).toBe(first);
+    } finally {
+      logged.mockRestore();
+    }
   });
 });

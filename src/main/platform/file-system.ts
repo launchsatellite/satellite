@@ -56,6 +56,10 @@ export async function restrictToUser(folder: string): Promise<void> {
   if (process.platform !== "win32") await chmod(folder, 0o700);
 }
 
+export async function restrictFileToUser(file: string): Promise<void> {
+  if (process.platform !== "win32") await chmod(file, 0o600);
+}
+
 export function isTooLongForCheckouts(
   path: string,
   platform: NodeJS.Platform = process.platform,

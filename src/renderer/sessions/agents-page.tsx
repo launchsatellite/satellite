@@ -4,6 +4,8 @@ import { visibleText } from "../../shared/visible-text.ts";
 import { ageReadout, ageWords } from "../processes/process-words.ts";
 import { chipLook } from "../ui/chip.ts";
 import { rowLook, rowRing } from "../ui/row-look.ts";
+import { useProfiles } from "../profiles/use-profiles.tsx";
+import { ProfileMark } from "../ui/profile-mark.tsx";
 import { ProjectTile } from "../ui/project-tile.tsx";
 import { StatusPixel } from "../ui/status-pixel.tsx";
 import { withUniqueTestIds } from "../ui/unique-test-ids.ts";
@@ -68,6 +70,7 @@ const groupRank = new Map(agentGroups.map(({ group }, index) => [group, index]))
 function AgentRow({ agent, testId, now, onOpen }: Row & { now: number; onOpen: () => void }) {
   const age = now - agent.since;
   const place = agent.parent === undefined ? agent.project : `${agent.project} · ${agent.parent}`;
+  const profile = useProfiles().profileOf(agent.ref.projectId);
   return (
     <li>
       <button
@@ -79,7 +82,12 @@ function AgentRow({ agent, testId, now, onOpen }: Row & { now: number; onOpen: (
         <StatusPixel state={agent.pixel} />
         <ProjectTile projectId={agent.ref.projectId} size={14} />
         <span className="flex min-w-0 flex-col">
-          <span className="truncate font-semibold text-fg">{visibleLabel(agent.label)}</span>
+          <span className="flex min-w-0 items-center gap-2">
+            <span className="truncate font-semibold text-fg">{visibleLabel(agent.label)}</span>
+            {profile !== undefined && (
+              <ProfileMark name={profile.name} hue={profile.hue} testId={`${testId}-mark`} />
+            )}
+          </span>
           <span className="truncate text-[12px] text-dim">
             {visibleText(`${place} · ${agent.session}`)}
           </span>

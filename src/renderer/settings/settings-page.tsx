@@ -1,8 +1,9 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { CustomAgent, ThemeChoice } from "../../shared/bridge-contract.ts";
 import { curatedTheme, curatedThemes } from "../../shared/themes/curated-themes.ts";
 import { CustomAgents } from "../agents/custom-agents.tsx";
 import { commandShortcut, useCommands } from "../commands/commands-context.tsx";
+import { NewProfileButton, ProfilesSection } from "../profiles/profiles-section.tsx";
 import { ToolChecks } from "../setup/tool-check.tsx";
 import { Button } from "../ui/button.tsx";
 import { Icon, type IconName } from "../ui/icon.tsx";
@@ -10,6 +11,7 @@ import { KeyHint } from "../ui/key-hint.tsx";
 import { Segmented } from "../ui/segmented.tsx";
 import { rowLook, rowRing } from "../ui/row-look.ts";
 import { Select } from "../ui/select.tsx";
+import type { Notify } from "../ui/toast.tsx";
 import { usePageEscape, useReturnFocus } from "../window/page.tsx";
 import { TopRow, type Frame } from "../window/top-row.tsx";
 
@@ -25,6 +27,12 @@ interface SettingsPageProps {
   guideReady: boolean;
   onShowGuide: () => void;
   onLink: (address: string, description: string) => void;
+  projectCount: number;
+  onNewProfile: () => void;
+  onEditProfile: (id: string) => void;
+  onAskLink: (address: string) => void;
+  notify: Notify;
+  section?: string;
   onClose: () => void;
   frame: Frame;
   sidebar: number;
@@ -57,6 +65,7 @@ const sections: readonly [
   { testId: "settings-appearance", name: "Appearance", icon: "settings" },
   { testId: "settings-notifications", name: "Notifications", icon: "bell" },
   { testId: "settings-agents", name: "Agents", icon: "agents" },
+  { testId: "settings-profiles", name: "Profiles", icon: "profile" },
   { testId: "settings-tools", name: "Tools", icon: "check" },
   { testId: "settings-guide", name: "Guide", icon: "chevron-right" },
   { testId: "settings-shortcuts", name: "Keyboard shortcuts", icon: "keys" },
@@ -85,10 +94,14 @@ function ThemeSelect({
 function Section({
   title,
   testId,
+  action,
+  bare = false,
   children,
 }: {
   title: string;
   testId: string;
+  action?: ReactNode;
+  bare?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -98,16 +111,23 @@ function Section({
       data-testid={testId}
       className="flex scroll-mt-6 flex-col gap-2"
     >
-      <h3
-        id={`${testId}-title`}
-        tabIndex={-1}
-        className="font-display text-[15px] leading-5 font-bold tracking-[-0.02em] outline-none"
-      >
-        {title}
-      </h3>
-      <div className="flex flex-col gap-3 rounded-[10px] border border-line bg-raised p-4">
-        {children}
+      <div className="flex items-center justify-between gap-4">
+        <h3
+          id={`${testId}-title`}
+          tabIndex={-1}
+          className="font-display text-[15px] leading-5 font-bold tracking-[-0.02em] outline-none"
+        >
+          {title}
+        </h3>
+        {action}
       </div>
+      {bare ? (
+        children
+      ) : (
+        <div className="flex flex-col gap-3 rounded-[10px] border border-line bg-raised p-4">
+          {children}
+        </div>
+      )}
     </section>
   );
 }
@@ -166,16 +186,26 @@ export function SettingsPage({
   guideReady,
   onShowGuide,
   onLink,
+  projectCount,
+  onNewProfile,
+  onEditProfile,
+  onAskLink,
+  notify,
+  section,
   onClose,
   frame,
   sidebar,
   fallback,
 }: SettingsPageProps) {
   const credited = curatedTheme(theme);
-  const [current, setCurrent] = useState<string>(sections[0].testId);
+  const [current, setCurrent] = useState<string>(section ?? sections[0].testId);
+  const [opening] = useState(section);
   const back = useRef<HTMLDivElement>(null);
   usePageEscape(onClose);
   useReturnFocus(back, "button", fallback);
+  useLayoutEffect(() => {
+    if (opening !== undefined) document.getElementById(opening)?.scrollIntoView({ block: "start" });
+  }, [opening]);
   return (
     <div
       data-testid="settings-page"
@@ -295,6 +325,19 @@ export function SettingsPage({
             </Section>
             <Section title="Agents" testId="settings-agents">
               <CustomAgents agents={agents} onAgents={onAgents} />
+            </Section>
+            <Section
+              title="Profiles"
+              testId="settings-profiles"
+              action={<NewProfileButton onNew={onNewProfile} />}
+              bare
+            >
+              <ProfilesSection
+                projectCount={projectCount}
+                onEdit={onEditProfile}
+                onAskLink={onAskLink}
+                notify={notify}
+              />
             </Section>
             <Section title="Tools" testId="settings-tools">
               <p className={note}>

@@ -3,6 +3,8 @@ import { join, normalize } from "node:path";
 import { z } from "zod";
 import { resolveInside } from "../src/main/platform/paths.ts";
 import { hookEvents } from "../src/main/sessions/claude-launch.ts";
+import { projectHues } from "../src/shared/project-glyph.ts";
+import { standInAccountSchema } from "./stand-ins/stand-in-account.ts";
 
 export type Scenario = z.infer<typeof scenarioSchema>;
 export type RepoStep = z.infer<typeof repoStepSchema>;
@@ -63,6 +65,52 @@ const claudeStepSchema = z.union([
   z.strictObject({ exit: z.int().min(0).max(255) }),
 ]);
 
+export const strippedVariables: ReadonlySet<string> = new Set([
+  "ELECTRON_RUN_AS_NODE",
+  "NODE_OPTIONS",
+  "SATELLITE_CLAUDE",
+  "SATELLITE_CODEX",
+  "SATELLITE_GIT",
+  "CLAUDECODE",
+]);
+export const strippedPrefixes = ["CLAUDE_CODE_"];
+export const homeVariables: ReadonlySet<string> = new Set([
+  "HOME",
+  "USERPROFILE",
+  "CLAUDE_CONFIG_DIR",
+  "CODEX_HOME",
+]);
+const runtimeVariables = new Set([
+  "PATH",
+  "ELECTRON_EXEC_PATH",
+  "NODE_PATH",
+  "TMPDIR",
+  "TEMP",
+  "TMP",
+]);
+const isolatingPrefixes = [...strippedPrefixes, "GIT_", "SATELLITE_", "ELECTRON_", "NODE_"];
+
+const environmentName = z
+  .string()
+  .regex(/^[A-Z][A-Z0-9_]*$/)
+  .refine(
+    (name) =>
+      !strippedVariables.has(name) &&
+      !homeVariables.has(name) &&
+      !runtimeVariables.has(name) &&
+      !isolatingPrefixes.some((prefix) => name.startsWith(prefix)),
+    "names a variable the driver sets, removes or runs on",
+  );
+
+const profilePartSchema = z.strictObject({ account: standInAccountSchema.nullable() }).nullable();
+const profileSchema = z.strictObject({
+  name: z.string().min(1).max(40),
+  hue: z.enum(projectHues),
+  onProject: z.boolean(),
+  claude: profilePartSchema,
+  codex: profilePartSchema,
+});
+
 export const scenarioSchema = z.strictObject({
   description: z.string(),
   repo: z.array(repoStepSchema),
@@ -77,6 +125,8 @@ export const scenarioSchema = z.strictObject({
   held: z
     .array(z.strictObject({ workspace: z.string().regex(kebabCase), knownId: z.boolean() }))
     .optional(),
+  profiles: z.array(profileSchema).max(10).optional(),
+  environment: z.record(environmentName, z.string()).optional(),
   gitStandIn: z.literal(true).optional(),
   gh: z.array(ghAnswerSchema),
   codex: z.strictObject({ version: z.string() }).optional(),
@@ -111,6 +161,9 @@ export async function loadScenario(
   );
   if (parsed.data.workspaces !== undefined && seedsProjects === true) {
     throw new Error(`scenario ${name} seeds projects.json twice`);
+  }
+  if (parsed.data.profiles !== undefined && parsed.data.workspaces === undefined) {
+    throw new Error(`scenario ${name} seeds profiles without the project workspaces makes`);
   }
   return { dir, file, scenario: parsed.data };
 }

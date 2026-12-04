@@ -37,6 +37,7 @@ export type CommandId =
   | "session.right"
   | "terminal.open"
   | "settings.show"
+  | "profiles.new"
   | "tools.check"
   | "guide.show"
   | "theme.system"

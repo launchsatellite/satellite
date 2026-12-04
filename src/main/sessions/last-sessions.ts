@@ -10,6 +10,7 @@ export interface LastSessions {
   set(ref: WorkspaceRef, sessionId: string): Promise<void>;
   forget(ref: WorkspaceRef, sessionId: string): Promise<void>;
   keepOnly(recorded: readonly WorkspaceRef[]): Promise<void>;
+  forgetProject(projectId: string): Promise<void>;
   hold(hold: Hold): Promise<boolean>;
   held(sessionId?: string): Promise<readonly Hold[]>;
   release(launch: string): Promise<void>;
@@ -153,6 +154,12 @@ export function createLastSessions(home: string): LastSessions {
         const kept = last.filter((entry) => pairs.has(pairOf(entry)));
         return kept.length === last.length ? undefined : { last: kept };
       });
+    },
+    async forgetProject(projectId) {
+      const saved = await save(({ last }) => ({
+        last: last.filter((entry) => entry.projectId !== projectId),
+      }));
+      if (!saved) console.error("sessions.json could not forget a project's sessions");
     },
     async hold(hold) {
       const parsed = holdSchema.safeParse(hold);

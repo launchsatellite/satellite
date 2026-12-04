@@ -56,6 +56,7 @@ export interface Sessions {
   resumeQuietly: (ref: WorkspaceRef) => string | undefined;
   resumeOnClick: (ref: WorkspaceRef) => void;
   restart: (key: string) => void;
+  restartProject: (projectId: string) => void;
   refused: (terminalId: string) => void;
   close: (key: string) => void;
   activate: (key: string) => void;
@@ -139,6 +140,27 @@ function inPlace(tab: Pick<OpenTab, "workspace">, place: string): boolean {
 function statusOf({ program, status, ending }: OpenTab): ShownStatus {
   if (program !== "custom") return status;
   return status === "stopped" || ending !== null ? "stopped" : "running";
+}
+
+export function isRunning(tab: { status: ShownStatus; ending: SessionEnding | null }): boolean {
+  return tab.status !== "stopped" && tab.ending === null;
+}
+
+function restarted(tab: OpenTab): OpenTab {
+  return {
+    ...tab,
+    terminalId: crypto.randomUUID(),
+    title: null,
+    resume: false,
+    chosen: true,
+    status: "idle",
+    failure: null,
+    ending: null,
+    hooksOff: false,
+    needsSince: null,
+    since: Date.now(),
+    firstMessage: undefined,
+  };
 }
 
 function withoutTabs(state: State, dropped: (tab: OpenTab) => boolean): State {
@@ -314,26 +336,16 @@ export function useSessions(notify: Notify, choices: readonly AgentChoice[]): Se
     setState((current) => ({ ...current, quiet: new Set(current.quiet).add(place) }));
   }, []);
   const restart = useCallback((key: string) => {
-    const terminalId = crypto.randomUUID();
+    setState((current) => ({
+      ...current,
+      tabs: current.tabs.map((tab) => (tab.key === key ? restarted(tab) : tab)),
+    }));
+  }, []);
+  const restartProject = useCallback((projectId: string) => {
     setState((current) => ({
       ...current,
       tabs: current.tabs.map((tab) =>
-        tab.key === key
-          ? {
-              ...tab,
-              terminalId,
-              title: null,
-              resume: false,
-              chosen: true,
-              status: "idle",
-              failure: null,
-              ending: null,
-              hooksOff: false,
-              needsSince: null,
-              since: Date.now(),
-              firstMessage: undefined,
-            }
-          : tab,
+        tab.workspace.projectId === projectId && isRunning(tab) ? restarted(tab) : tab,
       ),
     }));
   }, []);
@@ -434,6 +446,7 @@ export function useSessions(notify: Notify, choices: readonly AgentChoice[]): Se
       resumeQuietly,
       resumeOnClick,
       restart,
+      restartProject,
       refused,
       close,
       activate,
@@ -455,6 +468,7 @@ export function useSessions(notify: Notify, choices: readonly AgentChoice[]): Se
     resumeQuietly,
     resumeOnClick,
     restart,
+    restartProject,
     refused,
     close,
     activate,
