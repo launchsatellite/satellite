@@ -95,6 +95,7 @@ interface TerminalOptions {
   terminals: Terminals;
   onNeeding: (needing: readonly Needing[]) => void;
   overlayOf: (projectId: string) => Promise<Overlay>;
+  claudeFolderOf: (projectId: string) => Promise<string | null>;
   signInProfile: (
     profileId: string,
     tool: ProfileTool,
@@ -157,9 +158,6 @@ interface SignInSession extends SessionCore {
   readonly tool: ProfileTool;
 }
 type Session = WorkspaceSession | SignInSession;
-
-const claudeFolderOf = (overlay: Overlay): string | null =>
-  overlay.set[folderVariables.claude] ?? null;
 
 const programNames = {
   ...agentNames,
@@ -261,6 +259,7 @@ export function createTerminalSessions({
   terminals,
   onNeeding,
   overlayOf,
+  claudeFolderOf,
   signInProfile,
   signedIn,
 }: TerminalOptions): TerminalSessions {
@@ -755,7 +754,7 @@ export function createTerminalSessions({
     const overlay = await overlayOf(session.workspace.projectId);
     if (isEnded(session)) return undefined;
     session.cwd = cwd;
-    session.claudeFolder = claudeFolderOf(overlay);
+    session.claudeFolder = overlay.set[folderVariables.claude] ?? null;
     const plans = {
       claude: claudeLaunch,
       codex: codexLaunch,
@@ -1033,10 +1032,10 @@ export function createTerminalSessions({
         const place = `${workspace.projectId}/${workspace.workspace}`;
         const prompt = (latestPrompt.get(place) ?? 0) + 1;
         latestPrompt.set(place, prompt);
-        void overlayOf(workspace.projectId)
+        void claudeFolderOf(workspace.projectId)
           .then((now) => {
             if (latestPrompt.get(place) !== prompt) return;
-            if (claudeFolderOf(now) === claudeFolder) return last.set(workspace, submitted);
+            if (now === claudeFolder) return last.set(workspace, submitted);
           })
           .catch(() => undefined);
       }

@@ -304,6 +304,8 @@ function assemble(home: string): Parts {
     last,
     terminals: terminalProcess,
     overlayOf,
+    claudeFolderOf: async (projectId) =>
+      (await profiles.profileOf(projectId))?.parts.claude ?? null,
     signInProfile: async (id, tool) => {
       const profile = await profiles.profile(id);
       return {
