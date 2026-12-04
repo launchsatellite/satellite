@@ -39,11 +39,17 @@ export interface ProfileStore {
   list(): Promise<StoredProfiles>;
   profile(id: string): Promise<StoredProfile>;
   profileOf(projectId: string): Promise<StoredProfile | undefined>;
-  save(
-    draft: ProfileDraft,
-  ): Promise<{ profile: StoredProfile; made: ProfileTool[]; skipped: string[] }>;
+  save(draft: ProfileDraft): Promise<{
+    profile: StoredProfile;
+    made: ProfileTool[];
+    skipped: string[];
+    projects: readonly string[];
+  }>;
   remove(id: string): Promise<readonly string[]>;
-  chooseFolder(id: string, tool: ProfileTool): Promise<StoredProfile | undefined>;
+  chooseFolder(
+    id: string,
+    tool: ProfileTool,
+  ): Promise<{ profile: StoredProfile; projects: readonly string[] } | undefined>;
   githubTicket(id: string, folder: string): number;
   recordGithub(
     id: string,
@@ -61,6 +67,11 @@ interface ProfileStoreOptions {
   chooseFolder: (window: BrowserWindow | undefined) => Promise<string | undefined>;
   window: () => BrowserWindow | undefined;
   yourFolders: () => Promise<YourFolders>;
+  accounts: AccountCleanup;
+}
+export interface AccountCleanup {
+  forget(projectIds: readonly string[]): Promise<void>;
+  stopReads(projectIds: readonly string[]): Promise<void>;
 }
 interface Use {
   projectId: string;
@@ -172,6 +183,7 @@ export function createProfileStore({
   chooseFolder,
   window,
   yourFolders,
+  accounts,
 }: ProfileStoreOptions): ProfileStore {
   const profilesFile = join(home, "profiles.json");
   const usedFile = join(home, "project-profiles.json");
@@ -189,7 +201,7 @@ export function createProfileStore({
   let changing: Promise<unknown> = Promise.resolve();
   let choosing = false;
   let removing: ReadonlyMap<string, readonly string[]> = new Map();
-  const finished = new Map<string, readonly string[]>();
+  const finished = new Set<string>();
   let profilesWritten = false;
 
   const loadProfiles = async () => {
@@ -344,15 +356,36 @@ export function createProfileStore({
     usedOnDisk = true;
   };
 
+  const affectedBy = (id: string): readonly string[] => [
+    ...new Set([
+      ...used.filter(({ profileId }) => profileId === id).map(({ projectId }) => projectId),
+      ...(removing.get(id) ?? []),
+    ]),
+  ];
+
+  const changingAccounts = async <T>(
+    projectIds: readonly string[],
+    commit: () => Promise<T>,
+  ): Promise<T> => {
+    await accounts.forget(projectIds);
+    const done = await commit();
+    await accounts.stopReads(projectIds).catch((error: unknown) => {
+      console.error("Satellite could not stop a project's pull request reads", error);
+    });
+    return done;
+  };
+
   const finishRemoval = async (id: string): Promise<readonly string[]> => {
     const moved = removing.get(id) ?? [];
-    await writeUsed(
-      used,
-      new Set([...doubted].filter((projectId) => !moved.includes(projectId))),
-      new Map([...removing].filter(([profileId]) => profileId !== id)),
-      removalUnfinished,
+    await changingAccounts(moved, () =>
+      writeUsed(
+        used,
+        new Set([...doubted].filter((projectId) => !moved.includes(projectId))),
+        new Map([...removing].filter(([profileId]) => profileId !== id)),
+        removalUnfinished,
+      ),
     );
-    finished.set(id, moved);
+    finished.add(id);
     return moved;
   };
 
@@ -452,12 +485,19 @@ export function createProfileStore({
         await loadDoubt();
         if (!doubtAll) await writeUsed(used);
       }
-      await writeProfiles(
-        existing === undefined
-          ? [...profiles, profile]
-          : profiles.map((kept) => (kept.id === id ? profile : kept)),
+      const changes =
+        existing !== undefined &&
+        (profileTools.some((tool) => existing.parts[tool] !== parts[tool]) ||
+          JSON.stringify(existing.commits) !== JSON.stringify(draft.commits));
+      const projects = changes ? affectedBy(id) : [];
+      await changingAccounts(projects, () =>
+        writeProfiles(
+          existing === undefined
+            ? [...profiles, profile]
+            : profiles.map((kept) => (kept.id === id ? profile : kept)),
+        ),
       );
-      return { profile, made, skipped: skipped.slice(0, 20).map(shortened) };
+      return { profile, made, skipped: skipped.slice(0, 20).map(shortened), projects };
     });
 
   const remove = (id: string) =>
@@ -468,9 +508,8 @@ export function createProfileStore({
       const profile = profiles.find((kept) => kept.id === id);
       if (profile === undefined) {
         if (!removing.has(id)) {
-          const done = finished.get(id);
-          if (done === undefined) throw new BridgeFailure("not-found", noProfile);
-          return done;
+          if (!finished.has(id)) throw new BridgeFailure("not-found", noProfile);
+          return [];
         }
         if (!(await profilesKnown())) throw new BridgeFailure("refused", notSaved);
         return finishRemoval(id);
@@ -484,16 +523,13 @@ export function createProfileStore({
           throw new BridgeFailure("refused", projectsUnread);
         },
       );
-      const moved = [
-        ...new Set([
-          ...(removing.get(id) ?? []),
-          ...used.filter(({ profileId }) => profileId === id).map(({ projectId }) => projectId),
-        ]),
-      ].filter((projectId) => known.has(projectId));
-      await writeUsed(
-        used.filter(({ profileId }) => profileId !== id),
-        doubted,
-        new Map([...removing, [id, moved]]),
+      const moved = affectedBy(id).filter((projectId) => known.has(projectId));
+      await changingAccounts(moved, () =>
+        writeUsed(
+          used.filter(({ profileId }) => profileId !== id),
+          doubted,
+          new Map([...removing, [id, moved]]),
+        ),
       );
       try {
         await writeProfiles(profiles.filter((kept) => kept.id !== id));
@@ -518,10 +554,12 @@ export function createProfileStore({
         doubted.has(projectId) || [...removing.values()].some((moved) => moved.includes(projectId));
       const same = next.length === used.length && next.every((entry) => used.includes(entry));
       if (same && !unsettled) return;
-      await writeUsed(
-        next,
-        new Set([...doubted].filter((kept) => kept !== projectId)),
-        withoutProject(projectId),
+      await changingAccounts([projectId], () =>
+        writeUsed(
+          next,
+          new Set([...doubted].filter((kept) => kept !== projectId)),
+          withoutProject(projectId),
+        ),
       );
     });
 
@@ -572,11 +610,15 @@ export function createProfileStore({
         );
       }
       const profile: StoredProfile = { ...current, parts: { ...current.parts, [tool]: real } };
-      const moved =
-        current.parts.gh === null || comparablePath(current.parts.gh) !== comparablePath(real);
+      const before = current.parts[tool];
+      const moved = before === null || comparablePath(before) !== comparablePath(real);
       if (tool === "gh" && moved) delete profile.ghAccount;
-      await writeProfiles(profiles.map((kept) => (kept.id === id ? profile : kept)));
-      return profile;
+      await loadUsed();
+      const projects = moved ? affectedBy(id) : [];
+      await changingAccounts(projects, () =>
+        writeProfiles(profiles.map((kept) => (kept.id === id ? profile : kept))),
+      );
+      return { profile, projects };
     });
   };
 

@@ -19,7 +19,7 @@ import { createLooks, type Looks } from "./looks/project-looks.ts";
 import { chooseFolder, chooseImage, chooseProfileFolder } from "./platform/folder-dialog.ts";
 import { emptyOverlay, overlayLines, type Overlay } from "./profiles/profile-environment.ts";
 import { overlayFor } from "./profiles/profile-overlay.ts";
-import { createProfileHandlers, forgetAccounts } from "./profiles/profile-handlers.ts";
+import { accountCleanup, createProfileHandlers } from "./profiles/profile-handlers.ts";
 import { createStatusReader } from "./profiles/profile-status.ts";
 import { proveGithub } from "./profiles/gh-hosts.ts";
 import { createProfileStore, type ProfileStore } from "./profiles/profile-store.ts";
@@ -122,7 +122,6 @@ async function start({
   changes,
   files,
   interfaceFile,
-  last,
   listening,
   looks,
   notices,
@@ -147,14 +146,7 @@ async function start({
   await hardenSession(session.defaultSession, entryUrl);
   hardenWebContents(entryUrl);
   handleAppProtocol(join(app.getAppPath(), "out/renderer"));
-  const profileHandlers = createProfileHandlers(
-    profiles,
-    forgetAccounts({
-      last,
-      store: projects.store,
-      stopReads: (covers) => pullRequests.stopReads(covers),
-    }),
-  );
+  const profileHandlers = createProfileHandlers(profiles);
   const statusReader = createStatusReader({ version: app.getVersion() });
   registerBridge(
     {
@@ -279,6 +271,11 @@ function assemble(home: string): Parts {
     chooseFolder: chooseProfileFolder,
     window: mainWindow,
     yourFolders,
+    accounts: accountCleanup({
+      last,
+      store: projects.store,
+      stopReads: (covers) => pullRequests.stopReads(covers),
+    }),
   });
   const overlayOf = async (projectId: string): Promise<Overlay> =>
     overlayFor(await profiles.profileOf(projectId), {

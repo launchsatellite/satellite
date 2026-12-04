@@ -45,7 +45,7 @@ function spies() {
       Promise.resolve({ profiles: [], used: [], gone: [], unsure: [], notice: null }),
     ),
     "profiles.save": vi.fn<BridgeHandler<"profiles.save">>(() =>
-      Promise.resolve({ profile, skipped: [] }),
+      Promise.resolve({ profile, skipped: [], projects: [] }),
     ),
     "profiles.remove": vi.fn<BridgeHandler<"profiles.remove">>(() =>
       Promise.resolve({ projects: [] }),

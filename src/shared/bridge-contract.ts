@@ -504,6 +504,7 @@ const accountStatus = z.discriminatedUnion("state", [
   }),
 ]);
 const environmentEntries = 20;
+const movedProjects = z.array(z.uuid()).max(projectsLimit);
 
 export const bridgeRequests = {
   "tools.check": { request: empty, response: toolCheck },
@@ -546,17 +547,22 @@ export const bridgeRequests = {
     response: z.strictObject({
       profile: profileView,
       skipped: z.array(z.string().min(1).max(100)).max(20),
+      projects: movedProjects,
     }),
   },
   "profiles.remove": {
     request: z.strictObject({ id: z.uuid() }),
-    response: z.strictObject({ projects: z.array(z.uuid()).max(projectsLimit) }),
+    response: z.strictObject({ projects: movedProjects }),
   },
   "profiles.choose-folder": {
     request: z.strictObject({ id: z.uuid(), tool: z.enum(profileTools) }),
     response: z.discriminatedUnion("outcome", [
       z.strictObject({ outcome: z.literal("canceled") }),
-      z.strictObject({ outcome: z.literal("chosen"), profile: profileView }),
+      z.strictObject({
+        outcome: z.literal("chosen"),
+        profile: profileView,
+        projects: movedProjects,
+      }),
     ]),
   },
   "profiles.status": {

@@ -85,6 +85,11 @@ async function setUp() {
   ];
   const picked: { path: string | undefined } = { path: undefined };
   const listing = { failures: 0 };
+  const cleaned: { forgot: string[][]; stopped: string[][]; fail: boolean } = {
+    forgot: [],
+    stopped: [],
+    fail: false,
+  };
   const create = () =>
     createProfileStore({
       home,
@@ -112,8 +117,19 @@ async function setUp() {
           claudeJson: join(setup, ".claude.json"),
           claudeGiven: join(setup, "claude"),
         }),
+      accounts: {
+        forget: (ids) => {
+          if (cleaned.fail) return Promise.reject(new BridgeFailure("failed", "Not forgotten."));
+          cleaned.forgot.push([...ids]);
+          return Promise.resolve();
+        },
+        stopReads: (ids) => {
+          cleaned.stopped.push([...ids]);
+          return Promise.resolve();
+        },
+      },
     });
-  return { home, setup, picked, create, projects, listing };
+  return { home, setup, picked, create, projects, listing, cleaned };
 }
 
 async function refusal(run: Promise<unknown>): Promise<string> {
@@ -261,7 +277,9 @@ describe("profile store", () => {
     );
     await mkdir(join(home, "fresh"));
     picked.path = join(home, "fresh");
-    expect((await store.chooseFolder(second.profile.id, "gh"))?.parts.gh).toBe(join(home, "fresh"));
+    expect((await store.chooseFolder(second.profile.id, "gh"))?.profile.parts.gh).toBe(
+      join(home, "fresh"),
+    );
   });
 
   it("copies your setup only into a folder made now", async () => {
@@ -304,7 +322,7 @@ describe("profile store", () => {
     await mkdir(join(home, "mine"));
     picked.path = join(home, "mine");
     const chosen = await store.chooseFolder(profile.id, "gh");
-    expect(chosen?.parts.gh).toBe(join(home, "mine"));
+    expect(chosen?.profile.parts.gh).toBe(join(home, "mine"));
     await store.flush();
     expect((await create().profile(profile.id)).parts.gh).toBe(join(home, "mine"));
   });
@@ -344,6 +362,31 @@ describe("profile store", () => {
     });
     expect(await restarted.profileOf(alphaId)).toBeUndefined();
     expect(await readdir(join(home, "profiles", profile.id))).toEqual(["claude"]);
+  });
+
+  it("an edit forgets exactly the projects on the profile before it commits", async () => {
+    const { home, picked, create, cleaned } = await setUp();
+    const store = create();
+    const work = (await store.save(draft("Work"))).profile;
+    const client = (await store.save(draft("Client"))).profile;
+    await store.use(alphaId, work.id);
+    await store.use(betaId, work.id);
+    await store.use(alphaId, client.id);
+    const edit = { ...draft("Work"), id: work.id };
+    expect((await store.save({ ...edit, hue: "teal" })).projects).toEqual([]);
+    const commits = { name: "Ada", email: "ada@example.com" };
+    cleaned.forgot.length = 0;
+    expect((await store.save({ ...edit, commits })).projects).toEqual([betaId]);
+    expect(cleaned.forgot).toEqual([[betaId]]);
+    await mkdir(join(home, "mine"));
+    picked.path = join(home, "mine");
+    cleaned.fail = true;
+    expect(await refusal(store.chooseFolder(work.id, "gh"))).toBe("Not forgotten.");
+    expect((await store.profile(work.id)).parts.gh).toBeNull();
+    cleaned.fail = false;
+    expect((await store.chooseFolder(work.id, "gh"))?.projects).toEqual([betaId]);
+    expect((await store.chooseFolder(work.id, "gh"))?.projects).toEqual([]);
+    expect(await store.profileOf(alphaId)).toEqual(client);
   });
 
   it("forgetProject drops the project's entry", async () => {
@@ -750,7 +793,7 @@ describe("profile store", () => {
     const unfinished =
       "Satellite removed the profile but couldn't move its projects to your setup yet. Try again.";
     for (const finish of ["retry", "restart"] as const) {
-      const { create } = await setUp();
+      const { create, cleaned } = await setUp();
       const store = create();
       const { profile } = await store.save(draft("Work"));
       await store.use(alphaId, profile.id);
@@ -764,8 +807,10 @@ describe("profile store", () => {
       expect(await refusal(store.profileOf(alphaId))).toBe(removalLeft);
       await store.flush();
       const done = finish === "retry" ? store : create();
-      expect(await done.remove(profile.id)).toEqual([alphaId]);
-      expect(await done.remove(profile.id)).toEqual([alphaId]);
+      cleaned.forgot.length = 0;
+      expect(await done.remove(profile.id)).toEqual(finish === "retry" ? [alphaId] : []);
+      expect(cleaned.forgot).toEqual([[alphaId]]);
+      expect(await done.remove(profile.id)).toEqual([]);
       expect(await done.profileOf(alphaId)).toBeUndefined();
       await done.flush();
       expect(await create().list()).toMatchObject({ profiles: [], used: [], unsure: [] });
@@ -824,7 +869,7 @@ describe("profile store", () => {
   });
 
   it("a restart between the profile write and the last one moves the projects to your setup", async () => {
-    const { home, create } = await setUp();
+    const { home, create, cleaned } = await setUp();
     const store = create();
     const { profile } = await store.save(draft("Work"));
     await store.use(alphaId, profile.id);
@@ -839,13 +884,15 @@ describe("profile store", () => {
     );
     expect(await refusal(create().profileOf(alphaId))).toBe(removingWork);
     await writeFile(join(home, "profiles.json"), JSON.stringify({ version: 1, profiles: [] }));
+    cleaned.forgot.length = 0;
     const later = create();
     expect(await later.profileOf(alphaId)).toBeUndefined();
-    expect(await later.remove(profile.id)).toEqual([alphaId]);
+    expect(cleaned.forgot).toEqual([[alphaId]]);
+    expect(await later.remove(profile.id)).toEqual([]);
   });
 
   it("a pick during an unfinished removal keeps the project out of what the removal moves", async () => {
-    const { home, create } = await setUp();
+    const { home, create, cleaned } = await setUp();
     const store = create();
     const work = (await store.save(draft("Work"))).profile;
     const client = (await store.save(draft("Client"))).profile;
@@ -860,7 +907,9 @@ describe("profile store", () => {
     await rmdir(join(file, "inside"));
     await rmdir(file);
     await rename(`${file}.kept`, file);
+    const picked = cleaned.forgot.length;
     expect(await store.remove(work.id)).toEqual([betaId]);
+    expect(cleaned.forgot.slice(picked).flat()).not.toContain(alphaId);
     expect(await store.profileOf(alphaId)).toEqual(client);
     expect(await store.profileOf(betaId)).toBeUndefined();
   });
