@@ -503,7 +503,7 @@ const accountStatus = z.discriminatedUnion("state", [
     shown: profileFolder.nullable(),
   }),
 ]);
-const environmentEntries = 16;
+const environmentEntries = 20;
 
 export const bridgeRequests = {
   "tools.check": { request: empty, response: toolCheck },

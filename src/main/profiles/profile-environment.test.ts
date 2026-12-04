@@ -18,6 +18,7 @@ const shellEnvironment = {
   GH_TOKEN: "f",
   GITHUB_TOKEN: "g",
   GH_ENTERPRISE_TOKEN: "h",
+  GITHUB_ENTERPRISE_TOKEN: "i",
   GIT_AUTHOR_NAME: "Someone",
   GIT_AUTHOR_EMAIL: "someone@example.com",
   GIT_COMMITTER_NAME: "Someone",
@@ -71,13 +72,14 @@ describe("profileOverlay and applyOverlay", () => {
     });
   });
 
-  it("own GitHub sets GH_CONFIG_DIR, removes its three sign-in variables and signs git in with gh", () => {
+  it("own GitHub sets GH_CONFIG_DIR, removes its four sign-in variables and signs git in with gh", () => {
     const parts = { claude: null, codex: null, gh: "/profiles/work/gh" };
     expect(applied(profile({ parts }))).toEqual({
       ...shellEnvironment,
       GH_TOKEN: undefined,
       GITHUB_TOKEN: undefined,
       GH_ENTERPRISE_TOKEN: undefined,
+      GITHUB_ENTERPRISE_TOKEN: undefined,
       GH_CONFIG_DIR: "/profiles/work/gh",
       GIT_CONFIG_COUNT: "2",
       GIT_CONFIG_KEY_0: helper,
@@ -122,6 +124,7 @@ describe("profileOverlay and applyOverlay", () => {
       GH_TOKEN: "f",
       GITHUB_TOKEN: "g",
       GH_ENTERPRISE_TOKEN: "h",
+      GITHUB_ENTERPRISE_TOKEN: "i",
       GIT_CONFIG_COUNT: "2",
       GIT_CONFIG_KEY_0: "user.name",
       GIT_CONFIG_VALUE_0: "Work Name",

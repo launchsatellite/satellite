@@ -141,6 +141,7 @@ describe("copying your setup", () => {
       "GH_TOKEN",
       "GITHUB_TOKEN",
       "GH_ENTERPRISE_TOKEN",
+      "GITHUB_ENTERPRISE_TOKEN",
       "OPENAI_API_KEY",
       "CODEX_API_KEY",
       "GIT_AUTHOR_NAME",

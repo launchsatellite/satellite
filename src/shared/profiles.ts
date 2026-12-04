@@ -19,7 +19,7 @@ export const signInVariables: Readonly<Record<ProfileTool, readonly string[]>> =
     "CLAUDE_CODE_USE_FOUNDRY",
   ],
   codex: ["OPENAI_API_KEY", "CODEX_API_KEY"],
-  gh: ["GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN"],
+  gh: ["GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"],
 };
 
 export const ghTooOldToSignIn =
