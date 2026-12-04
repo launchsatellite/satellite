@@ -82,6 +82,30 @@ describe("tokensAgreeIn", () => {
     expect(tokensAgreeIn(hostsWith('"one"', "one"), "octo-work")).toBe(true);
     expect(tokensAgreeIn("", "octo-work")).toBe(false);
   });
+
+  it("refuses any form it doesn't read as plain block mappings", () => {
+    const flow = [
+      "github.com:",
+      "    users: {octo-work: {oauth_token: one}}",
+      "    user: octo-work",
+      "",
+    ].join("\n");
+    expect(tokensAgreeIn(flow, "octo-work")).toBe(false);
+    expect(githubUserIn(flow)).toBeUndefined();
+    const forms = [
+      "    users: [octo-work]",
+      "    users: &kept",
+      "    users: *kept",
+      "    users: !!map",
+      "    - octo-work",
+      "    ? users",
+    ];
+    for (const form of forms) {
+      expect(tokensAgreeIn(`github.com:\n${form}\n    user: octo-work\n`, "octo-work")).toBe(false);
+    }
+    expect(tokensAgreeIn(`---\n${hostsWith(null, null)}`, "octo-work")).toBe(false);
+    expect(tokensAgreeIn("github.com: {user: octo-work}\n", "octo-work")).toBe(false);
+  });
 });
 
 describe("githubVouched", () => {

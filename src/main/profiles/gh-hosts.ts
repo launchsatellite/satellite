@@ -57,12 +57,26 @@ function scalarIn(block: readonly string[], key: string): string | undefined {
   return unquoted(block[at]?.trim().slice(key.length + 1) ?? "");
 }
 
+const unparsedStart = /^[-?{}[\]&*!|>%@`,]/u;
+
+function plainMapping(line: string): boolean {
+  const trimmed = line.trim();
+  if (unparsedStart.test(trimmed)) return false;
+  const separator = /:(\s|$)/u.exec(trimmed);
+  if (separator === null) return false;
+  const value = trimmed.slice(separator.index + 1).trim();
+  return !unparsedStart.test(value);
+}
+
 function githubBlock(text: string): string[] | undefined {
   const lines = text
     .split(/\r?\n/u)
     .filter((line) => line.trim() !== "" && !line.trimStart().startsWith("#"));
+  if (lines.some((line) => /^(---|\.\.\.)(\s|$)/u.test(line))) return undefined;
   const start = lines.findIndex((line) => /^["']?github\.com["']?:\s*$/u.test(line));
-  return start === -1 ? undefined : blockUnder(lines, start);
+  if (start === -1) return undefined;
+  const block = blockUnder(lines, start);
+  return block.every((line) => plainMapping(line)) ? block : undefined;
 }
 
 export function githubUserIn(text: string): string | undefined {
