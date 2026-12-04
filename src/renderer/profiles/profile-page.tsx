@@ -47,7 +47,7 @@ interface ProfilePageProps {
   id: string | null;
   projects: readonly ProjectView[];
   runningIn: (projectId: string) => number;
-  onUse: (projectId: string, profileId: string) => Promise<void>;
+  onUse: (projectId: string, profileId: string | null, restart: boolean) => Promise<void>;
   onBack: () => void;
   onAskLink: (address: string) => void;
   notify: Notify;
@@ -224,14 +224,62 @@ function RestartDialog({
   );
 }
 
+function MovedDialog({
+  name,
+  projects,
+  running,
+  onClose,
+  onRestart,
+}: {
+  name: string;
+  projects: readonly string[];
+  running: number;
+  onClose: () => void;
+  onRestart: () => void;
+}) {
+  const shown = visibleText(name);
+  const one = running === 1;
+  return (
+    <Dialog
+      title={`Restart ${shown}'s sessions?`}
+      testId="moved-profile-dialog"
+      returnFocusTo="profile-save"
+      onClose={onClose}
+      closable
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose} testId="moved-profile-later" autoFocus>
+            Later
+          </Button>
+          <Button onClick={onRestart} testId="moved-profile-restart">
+            Restart
+          </Button>
+        </>
+      }
+    >
+      <p data-testid="moved-profile-body" className="text-[13px] break-words text-fg2">
+        {one ? "1 session" : `${String(running)} sessions`} in{" "}
+        {listed(projects.map((project) => visibleText(project)))} {one ? "is" : "are"} running with{" "}
+        <b className="font-semibold text-fg">{shown}</b>&apos;s old folder.{" "}
+        {one
+          ? "It restarts with the new one and starts a new conversation"
+          : "They restart with the new one and start new conversations"}
+        , since a conversation stays with the account it ran in.
+      </p>
+    </Dialog>
+  );
+}
+
 function RemoveProfileDialog({
   profile,
   projects,
+  running,
   onClose,
   onRemove,
 }: {
   profile: ProfileView;
   projects: readonly string[];
+  running: number;
   onClose: () => void;
   onRemove: () => void;
 }) {
@@ -271,6 +319,13 @@ function RemoveProfileDialog({
           ))}
         </ul>
       )}
+      {running > 0 && (
+        <p data-testid="remove-profile-running" className="text-[13px] text-fg2">
+          {running === 1
+            ? "Its 1 running session restarts with your setup and starts a new conversation."
+            : `Their ${String(running)} running sessions restart with your setup and start new conversations.`}
+        </p>
+      )}
       {folders.length > 0 && (
         <div className="flex flex-col gap-1">
           <p className="text-[13px] text-fg2">
@@ -304,6 +359,7 @@ export function ProfilePage({
   const [stored, setStored] = useState(() => profiles.find((profile) => profile.id === id));
   const [base, setBase] = useState(stored);
   const [restarting, setRestarting] = useState<readonly ProjectView[] | null>(null);
+  const [moved, setMoved] = useState<readonly ProjectView[] | null>(null);
   const [draft, setDraft] = useState(() =>
     draftOf(
       stored,
@@ -354,6 +410,13 @@ export function ProfilePage({
     setSaid(null);
   };
 
+  const usingThis = () =>
+    projects.filter(({ id: projectId }) =>
+      used.some((entry) => entry.projectId === projectId && entry.profileId === savedId),
+    );
+  const runningSessions = (listed: readonly ProjectView[]) =>
+    listed.reduce((total, { id: projectId }) => total + runningIn(projectId), 0);
+
   const save = async (confirmed = false) => {
     if (busy || !ready) return;
     if (!emailFits) {
@@ -363,9 +426,7 @@ export function ProfilePage({
     const request = requestOf(savedId, draft);
     const using =
       base !== undefined && stored !== undefined && changesAccounts(base, stored, request)
-        ? projects.filter(({ id: projectId }) =>
-            used.some((entry) => entry.projectId === projectId && entry.profileId === savedId),
-          )
+        ? usingThis()
         : [];
     const running = using.filter(({ id: projectId }) => runningIn(projectId) > 0);
     if (!confirmed && running.length > 0) {
@@ -381,7 +442,7 @@ export function ProfilePage({
       return;
     }
     const saved = result.value;
-    for (const project of using) await onUse(project.id, saved.profile.id);
+    for (const project of using) await onUse(project.id, saved.profile.id, true);
     await refresh();
     setBusy(false);
     if (savedId !== null) {
@@ -410,22 +471,29 @@ export function ProfilePage({
     if (result.value.outcome === "canceled") return;
     const chosen = result.value.profile;
     setStored(chosen);
+    setBase(chosen);
     setDraft((current) => ({
       ...current,
       parts: { ...current.parts, [tool]: { choice: "own", copy: true } },
     }));
-    void refresh();
     statuses.ask(chosen.id);
+    const using = usingThis();
+    for (const project of using) await onUse(project.id, chosen.id, false);
+    if (using.length === 0) await refresh();
+    const running = using.filter(({ id: projectId }) => runningIn(projectId) > 0);
+    if (running.length > 0) setMoved(running);
   };
 
   const remove = async () => {
     if (stored === undefined) return;
     setRemoving(false);
+    const using = usingThis();
     const result = await invoke("profiles.remove", { id: stored.id });
     if (!result.ok) {
       setSaid(result.error.message);
       return;
     }
+    for (const project of using) await onUse(project.id, null, true);
     await refresh();
     onBack();
   };
@@ -714,7 +782,7 @@ export function ProfilePage({
         <RestartDialog
           name={stored.name}
           projects={restarting.map(({ name }) => name)}
-          running={restarting.reduce((total, { id: projectId }) => total + runningIn(projectId), 0)}
+          running={runningSessions(restarting)}
           onClose={() => {
             setRestarting(null);
           }}
@@ -724,10 +792,25 @@ export function ProfilePage({
           }}
         />
       )}
+      {moved !== null && stored !== undefined && (
+        <MovedDialog
+          name={stored.name}
+          projects={moved.map(({ name }) => name)}
+          running={runningSessions(moved)}
+          onClose={() => {
+            setMoved(null);
+          }}
+          onRestart={() => {
+            setMoved(null);
+            for (const project of moved) void onUse(project.id, stored.id, true);
+          }}
+        />
+      )}
       {removing && stored !== undefined && (
         <RemoveProfileDialog
           profile={stored}
           projects={projectNames}
+          running={runningSessions(usingThis())}
           onClose={() => {
             setRemoving(false);
           }}

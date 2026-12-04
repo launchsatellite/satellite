@@ -136,6 +136,7 @@ export function ProjectProfile({
   );
   const [asking, setAsking] = useState<ProfileView | null | undefined>(undefined);
   const [signing, setSigning] = useState<ProfileTool | null>(null);
+  const [switching, setSwitching] = useState(false);
   if (profiles.length === 0) return null;
   const current = profileOf(project.id);
   const yours = statuses.of(null);
@@ -146,12 +147,18 @@ export function ProjectProfile({
     { value: yoursValue, label: "Your setup" },
     ...profiles.map(({ id, name }) => ({ value: id, label: visibleText(name) })),
   ];
+  const apply = (profileId: string | null) => {
+    setSwitching(true);
+    void onUse(profileId).finally(() => {
+      setSwitching(false);
+    });
+  };
   const pick = (value: string) => {
     const next = profiles.find(({ id }) => id === value) ?? null;
     if ((next?.id ?? null) === (current?.id ?? null)) return;
     setSigning(null);
     if (running > 0) setAsking(next);
-    else void onUse(next?.id ?? null);
+    else apply(next?.id ?? null);
   };
   return (
     <section
@@ -166,6 +173,7 @@ export function ProjectProfile({
           options={options}
           onChange={pick}
           label="Profile"
+          disabled={switching}
           testId="project-profile"
           className="ml-auto w-[260px]"
         />
@@ -271,7 +279,7 @@ export function ProjectProfile({
           }}
           onSwitch={() => {
             setAsking(undefined);
-            void onUse(asking?.id ?? null);
+            apply(asking?.id ?? null);
           }}
         />
       )}

@@ -260,6 +260,7 @@ function appEnvironment(
   env["SATELLITE_VERIFY_SCENARIO"] = options.scenario;
   env["SATELLITE_VERIFY_LOG"] = log;
   env["SATELLITE_VERIFY_FOLDER_DIALOG"] = dialog;
+  env["SATELLITE_VERIFY_PROFILE_DIALOG"] = dialog;
   env["SATELLITE_VERIFY_IMAGE_DIALOG"] = imageDialog;
   env["SATELLITE_VERIFY_LINKS"] = links;
   env["SATELLITE_VERIFY_COPIES"] = copies;

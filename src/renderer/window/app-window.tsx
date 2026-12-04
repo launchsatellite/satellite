@@ -447,13 +447,10 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   );
   const refreshProfiles = profileList.refresh;
   const switchProfile = useCallback(
-    async (projectId: string, profileId: string | null) => {
+    async (projectId: string, profileId: string | null, restart = true) => {
       const result = await invoke("profiles.use", { projectId, profileId });
-      if (!result.ok) {
-        notify(result.error.message, "error");
-        return;
-      }
-      restartProject(projectId);
+      if (result.ok && restart) restartProject(projectId);
+      if (!result.ok) notify(result.error.message, "error");
       await refreshProfiles();
     },
     [notify, restartProject, refreshProfiles],
