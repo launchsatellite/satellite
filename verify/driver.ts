@@ -12,7 +12,13 @@ import { chromium, type Browser, type BrowserContext, type Page } from "playwrig
 import { z } from "zod";
 import { endWindowsTree } from "../src/main/platform/process-tree.ts";
 import { buildRepo, withoutGitVariables, writeInside } from "./repo-recipe.ts";
-import { loadScenario, type Scenario } from "./scenario.ts";
+import {
+  homeVariables,
+  loadScenario,
+  strippedPrefixes,
+  strippedVariables,
+  type Scenario,
+} from "./scenario.ts";
 import { standInAccountFile } from "./stand-ins/stand-in-account.ts";
 import { readStandInEvents, writtenLines, type StandInEvent } from "./stand-ins/stand-in-log.ts";
 
@@ -103,22 +109,6 @@ const consoleErrorLimit = 200;
 const textLimit = 2000;
 const devToolsLine = /DevTools listening on (ws:\/\/\S+)/;
 const shotName = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const strippedVariables = new Set([
-  "ELECTRON_RUN_AS_NODE",
-  "NODE_OPTIONS",
-  "SATELLITE_CLAUDE",
-  "SATELLITE_CODEX",
-  "SATELLITE_GIT",
-  "CLAUDECODE",
-]);
-const strippedPrefixes = ["CLAUDE_CODE_"];
-const homeVariables = new Set([
-  "HOME",
-  "USERPROFILE",
-  "CLAUDE_CONFIG_DIR",
-  "CODEX_HOME",
-  "GH_CONFIG_DIR",
-]);
 const stopSignals: NodeJS.Signals[] =
   process.platform === "win32"
     ? ["SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"]

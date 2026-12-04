@@ -182,13 +182,13 @@ async function readsWithGithub(session: AppSession): Promise<void> {
   await page.getByTestId("sidebar-settings").click();
   await page.getByTestId("profiles-1-edit").click();
   await page.getByTestId("profile-gh-own").click();
+  const from = (await starts(session)).length;
   await page.getByTestId("profile-save").click();
   await page.getByTestId("restart-profile-confirm").click();
   await gone(session, "profile-page", "after Save");
   await page.getByTestId("settings-back").click();
   const { gh } = await workFolders(session);
   assert.ok(gh !== null, "Work was saved without its own GitHub");
-  const from = (await starts(session)).length;
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await startOf(
     session,

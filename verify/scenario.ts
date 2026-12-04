@@ -65,6 +65,44 @@ const claudeStepSchema = z.union([
   z.strictObject({ exit: z.int().min(0).max(255) }),
 ]);
 
+export const strippedVariables: ReadonlySet<string> = new Set([
+  "ELECTRON_RUN_AS_NODE",
+  "NODE_OPTIONS",
+  "SATELLITE_CLAUDE",
+  "SATELLITE_CODEX",
+  "SATELLITE_GIT",
+  "CLAUDECODE",
+]);
+export const strippedPrefixes = ["CLAUDE_CODE_"];
+export const homeVariables: ReadonlySet<string> = new Set([
+  "HOME",
+  "USERPROFILE",
+  "CLAUDE_CONFIG_DIR",
+  "CODEX_HOME",
+  "GH_CONFIG_DIR",
+]);
+const runtimeVariables = new Set([
+  "PATH",
+  "ELECTRON_EXEC_PATH",
+  "NODE_PATH",
+  "TMPDIR",
+  "TEMP",
+  "TMP",
+]);
+const isolatingPrefixes = [...strippedPrefixes, "GIT_", "SATELLITE_", "ELECTRON_", "NODE_"];
+
+const environmentName = z
+  .string()
+  .regex(/^[A-Z][A-Z0-9_]*$/)
+  .refine(
+    (name) =>
+      !strippedVariables.has(name) &&
+      !homeVariables.has(name) &&
+      !runtimeVariables.has(name) &&
+      !isolatingPrefixes.some((prefix) => name.startsWith(prefix)),
+    "names a variable the driver sets, removes or runs on",
+  );
+
 const profilePartSchema = z.strictObject({ account: standInAccountSchema.nullable() }).nullable();
 const profileSchema = z.strictObject({
   name: z.string().min(1).max(40),
@@ -91,7 +129,7 @@ export const scenarioSchema = z.strictObject({
     .array(z.strictObject({ workspace: z.string().regex(kebabCase), knownId: z.boolean() }))
     .optional(),
   profiles: z.array(profileSchema).max(10).optional(),
-  environment: z.record(z.string().regex(/^[A-Z][A-Z0-9_]*$/), z.string()).optional(),
+  environment: z.record(environmentName, z.string()).optional(),
   gitStandIn: z.literal(true).optional(),
   gh: z.array(ghAnswerSchema),
   codex: z.strictObject({ version: z.string() }).optional(),
