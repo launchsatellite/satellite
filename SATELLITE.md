@@ -155,7 +155,7 @@ Project settings picks a project's profile, and the sidebar row and its Agents r
 
 ## Install and updates
 
-Satellite never checks for updates, since it loads nothing remote. A new version is a new package installed over the old one, which keeps `~/.satellite`. That folder holds every workspace's worktree with its uncommitted work, so deleting it loses that work, and archiving the workspaces in Satellite first is the safe way to leave. Builds carry no paid signature, so macOS and Windows warn before the first open, and Windows with Smart App Control on can block them with no way to allow just Satellite. [README.md](README.md) has the steps.
+Satellite never checks for updates, since it loads nothing remote. A new version is a new package installed over the old one, which keeps `~/.satellite`. That folder holds every workspace's worktree with its uncommitted work, so deleting it loses that work, and archiving the workspaces in Satellite first is the safe way to leave. macOS builds are signed with a Developer ID and notarized by Apple, so they open like any downloaded app. Windows builds carry no signature, so Windows warns before the first open and with Smart App Control on can block them with no way to allow just Satellite. [README.md](README.md) has the steps.
 
 ## Decisions
 

@@ -1,0 +1,8 @@
+extends: electron-builder.yml
+forceCodeSigning: true
+mac:
+  identity: Developer ID Application
+  hardenedRuntime: true
+  entitlements: packaging/entitlements.mac.plist
+  entitlementsInherit: packaging/entitlements.mac.plist
+  notarize: true
