@@ -114,7 +114,6 @@ interface SessionCore {
   lost: boolean;
   hold?: Hold;
   cwd?: string;
-  overlay?: Overlay;
   sessionId?: string;
   launchId?: string;
   hooks?: HookListener;
@@ -741,7 +740,6 @@ export function createTerminalSessions({
     const overlay = await overlayOf(session.workspace.projectId);
     if (isEnded(session)) return undefined;
     session.cwd = cwd;
-    session.overlay = overlay;
     const plans = {
       claude: claudeLaunch,
       codex: codexLaunch,
@@ -769,7 +767,6 @@ export function createTerminalSessions({
       );
     }
     if (isEnded(session)) return undefined;
-    session.overlay = overlay;
     return { command, args: [...logins[session.tool]], prompted: false, cwd, overlay };
   };
 

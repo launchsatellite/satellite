@@ -164,7 +164,10 @@ async function ghStatus(overlay: Overlay, folder: string, own: boolean): Promise
 
 async function globalSetting(key: string): Promise<string | undefined> {
   const run = await ran(() =>
-    runTool("git", ["config", "--global", "--get", key], { timeoutMs: readTimeoutMs, outputLimit }),
+    runTool("git", ["config", "--global", "--includes", "--get", key], {
+      timeoutMs: readTimeoutMs,
+      outputLimit,
+    }),
   );
   if (typeof run === "string" || run.exitCode !== 0) return undefined;
   return run.stdout.trim();
