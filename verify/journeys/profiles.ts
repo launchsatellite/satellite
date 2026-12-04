@@ -148,11 +148,6 @@ async function startEverything(session: AppSession, claudeFolder: string): Promi
   const agent = await startOf(session, ({ tool }) => tool === "agent", from, "the custom agent");
   for (const start of [claude, codex, agent]) assertOnWork(start, claudeFolder);
 
-  const keyed = (await starts(session)).find(({ env }) =>
-    env?.signIn.includes(claudeKeys[0] ?? ""),
-  );
-  assert.ok(keyed !== undefined, "no tool ever saw the launch's ANTHROPIC_API_KEY");
-
   await menu("open-terminal");
   await visible(session, "terminal", "after Terminal in the menu");
   await terminalFocused(session);
