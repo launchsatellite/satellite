@@ -1019,7 +1019,9 @@ describe("createTerminalSessions", () => {
     sessions.hookEvent("4f5a6b7c-8d9e-4f0a-9b1c-2d3e4f5a6b7c", { name: "Stop" }, null);
     expect(statuses()).toEqual([]);
     sessions.hookEvent(launchId, { name: "UserPromptSubmit" }, null);
-    expect(last.set).toHaveBeenCalledWith(main, started);
+    await vi.waitFor(() => {
+      expect(last.set).toHaveBeenCalledWith(main, started);
+    });
     await vi.waitFor(() => {
       expect(statuses()).toEqual([{ id, status: "working", failure: null, hooksOff: false }]);
     });
@@ -1098,7 +1100,30 @@ describe("createTerminalSessions", () => {
     sessions.hookEvent(launchId, { name: "Stop" }, cleared);
     sessions.hookEvent("4f5a6b7c-8d9e-4f0a-9b1c-2d3e4f5a6b7c", { name: "Stop" }, randomUUID());
     sessions.hookEvent(launchId, { name: "UserPromptSubmit" }, null);
-    expect(last.set).toHaveBeenLastCalledWith(main, cleared);
+    await vi.waitFor(() => {
+      expect(last.set).toHaveBeenLastCalledWith(main, cleared);
+    });
+  });
+
+  it("records a prompt's session only while the project still starts with that Claude folder", async () => {
+    const listener = fakeListener();
+    const last = fakeLast();
+    const current = { overlay: emptyOverlay };
+    const sessions = create({ listener, last, overlayOf: () => Promise.resolve(current.overlay) });
+    const { mine } = owners();
+    await sessions.handlers["terminal.start"]({ id: terminalId(1), ...size }, mine);
+    const old = listener.open.mock.calls[0]?.[0] ?? "";
+    current.overlay = profileOverlay(work, undefined);
+    await sessions.handlers["terminal.start"]({ id: terminalId(2), ...size }, mine);
+    const fresh = listener.open.mock.calls[1]?.[0] ?? "";
+    const before = randomUUID();
+    const after = randomUUID();
+    sessions.hookEvent(old, { name: "UserPromptSubmit" }, before);
+    sessions.hookEvent(fresh, { name: "UserPromptSubmit" }, after);
+    await vi.waitFor(() => {
+      expect(last.set).toHaveBeenCalledWith(main, after);
+    });
+    expect(last.set).not.toHaveBeenCalledWith(main, before);
   });
 
   it("shows a busy session's status at most ten times a second", async () => {

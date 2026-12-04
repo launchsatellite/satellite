@@ -28,7 +28,7 @@ import {
 import type { Terminal, Terminals } from "../platform/terminal-client.ts";
 import { findProgram, wordThatRunsRequest } from "../platform/saved-program.ts";
 import { windowsPty } from "../platform/windows-pty.ts";
-import { applyOverlay, type Overlay } from "../profiles/profile-environment.ts";
+import { applyOverlay, folderVariables, type Overlay } from "../profiles/profile-environment.ts";
 import type { StoredProfile } from "../profiles/profile-store.ts";
 import type { ProfileTool } from "../../shared/profiles.ts";
 import {
@@ -149,6 +149,7 @@ interface SessionCore {
 interface WorkspaceSession extends SessionCore {
   readonly program: Exclude<StartRequest["program"], "sign-in">;
   readonly workspace: WorkspaceRef;
+  claudeFolder?: string | null;
 }
 interface SignInSession extends SessionCore {
   readonly program: "sign-in";
@@ -156,6 +157,9 @@ interface SignInSession extends SessionCore {
   readonly tool: ProfileTool;
 }
 type Session = WorkspaceSession | SignInSession;
+
+const claudeFolderOf = (overlay: Overlay): string | null =>
+  overlay.set[folderVariables.claude] ?? null;
 
 const programNames = {
   ...agentNames,
@@ -750,6 +754,7 @@ export function createTerminalSessions({
     const overlay = await overlayOf(session.workspace.projectId);
     if (isEnded(session)) return undefined;
     session.cwd = cwd;
+    session.claudeFolder = claudeFolderOf(overlay);
     const plans = {
       claude: claudeLaunch,
       codex: codexLaunch,
@@ -1023,7 +1028,12 @@ export function createTerminalSessions({
       }
       if (sessionId !== null) session.sessionId = sessionId;
       if (event.name === "UserPromptSubmit" && session.sessionId !== undefined) {
-        void last.set(session.workspace, session.sessionId);
+        const { workspace, sessionId: submitted, claudeFolder } = session;
+        void overlayOf(workspace.projectId)
+          .then((now) => {
+            if (claudeFolderOf(now) === claudeFolder) return last.set(workspace, submitted);
+          })
+          .catch(() => undefined);
       }
       move(session, event);
     },
