@@ -238,54 +238,20 @@ describe("githubVouched", () => {
 });
 
 describe("yourGithubRefusal", () => {
-  const stale =
-    "Your setup's GitHub sign-in needs a refresh first. Run gh auth login once in a terminal, then sign in here again.";
-  const throughGh =
-    "Your setup's git signs in to GitHub through gh, but your setup's gh isn't signed in. Run gh auth login once in a terminal, then sign in here again.";
-  const helpers = (exitCode: number, stdout: string) => {
-    vi.mocked(runTool).mockResolvedValue({ exitCode, stdout, stderr: "" });
-  };
+  const first =
+    "Sign in to GitHub in your setup first. Run gh auth login once in a terminal, then sign in here again.";
 
-  it("vouches for your setup's own GitHub before a profile signs in", async () => {
+  it("lets a profile sign in to GitHub only while your setup's own GitHub is vouched", async () => {
     vi.mocked(exitOfTool).mockResolvedValue(0);
     expect(await yourGithubRefusal(await ghFolder(hostsWith(null, null)))).toBeUndefined();
     expect(vi.mocked(exitOfTool).mock.calls[0]?.[1]).toContain("octo-work");
+    expect(await yourGithubRefusal(await ghFolder())).toBe(first);
+    expect(await yourGithubRefusal(await ghFolder("ghe.example.com:\n    user: someone\n"))).toBe(
+      first,
+    );
+    expect(await yourGithubRefusal(await ghFolder(hostsWith(null, "gho_Synthetic")))).toBe(first);
     vi.mocked(exitOfTool).mockResolvedValue(1);
-    expect(await yourGithubRefusal(await ghFolder(hostsWith(null, null)))).toBe(stale);
-    vi.mocked(exitOfTool).mockResolvedValue(0);
-    expect(await yourGithubRefusal(await ghFolder(hostsWith(null, "gho_Synthetic")))).toBe(stale);
-    expect(await yourGithubRefusal(await ghFolder("github.com:\n    git_protocol: https\n"))).toBe(
-      stale,
-    );
-    expect(await yourGithubRefusal(await ghFolder('"github.com":\n    user: octo-work\n'))).toBe(
-      stale,
-    );
-    expect(runTool).not.toHaveBeenCalled();
-  });
-
-  it("with no GitHub in your setup's gh, refuses only when your setup's git signs in through gh", async () => {
-    const none = await ghFolder();
-    const otherHost = await ghFolder("ghe.example.com:\n    user: someone\n");
-    helpers(0, "credential.https://github.com.helper\n!/opt/homebrew/bin/gh auth git-credential\0");
-    expect(await yourGithubRefusal(none)).toBe(throughGh);
-    expect(await yourGithubRefusal(otherHost)).toBe(throughGh);
-    expect(vi.mocked(runTool).mock.calls[0]?.slice(0, 2)).toEqual([
-      "git",
-      ["config", "--null", "--get-regexp", "^credential\\..*helper$"],
-    ]);
-    helpers(0, "credential.helper\n!gh auth git-credential\0");
-    expect(await yourGithubRefusal(none)).toBe(throughGh);
-    helpers(0, "credential.helper\nosxkeychain\0");
-    expect(await yourGithubRefusal(none)).toBeUndefined();
-    helpers(0, "credential.https://ghe.example.com.helper\n!gh auth git-credential\0");
-    expect(await yourGithubRefusal(none)).toBeUndefined();
-    helpers(1, "");
-    expect(await yourGithubRefusal(none)).toBeUndefined();
-    helpers(128, "");
-    expect(await yourGithubRefusal(none)).toBe(throughGh);
-    vi.mocked(runTool).mockResolvedValue(undefined);
-    expect(await yourGithubRefusal(none)).toBe(throughGh);
-    expect(exitOfTool).not.toHaveBeenCalled();
+    expect(await yourGithubRefusal(await ghFolder(hostsWith(null, null)))).toBe(first);
   });
 });
 

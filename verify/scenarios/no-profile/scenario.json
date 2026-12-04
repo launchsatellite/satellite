@@ -1,5 +1,5 @@
 {
-  "description": "A clone of a local upstream with a pushed alpha workspace and no profile yet, Claude Code, Codex and gh stand-ins that report fake accounts for your setup, a fake ANTHROPIC_API_KEY in the app's environment, an empty zsh settings file so a shell asks nothing, and Satellite set to the light theme.",
+  "description": "A clone of a local upstream with a pushed alpha workspace and no profile yet, Claude Code, Codex and gh stand-ins that report fake accounts for your setup, your setup's gh signed in as octo-verify, a fake ANTHROPIC_API_KEY in the app's environment, an empty zsh settings file so a shell asks nothing, and Satellite set to the light theme.",
   "folders": [
     {
       "name": "upstream",
@@ -21,6 +21,11 @@
   "workspaces": [{ "name": "alpha", "steps": [{ "git": ["push", "-u", "origin", "HEAD"] }] }],
   "userHome": [
     { "path": ".zshrc", "content": "\n" },
+    {
+      "path": ".config/gh/hosts.yml",
+      "content": "github.com:\n    git_protocol: https\n    user: octo-verify\n"
+    },
+    { "path": ".config/gh/.stand-in-account.json", "content": "{\"login\":\"octo-verify\"}" },
     {
       "path": ".claude/.stand-in-account.json",
       "content": "{\"email\":\"you@example.com\",\"subscriptionType\":\"max\"}"

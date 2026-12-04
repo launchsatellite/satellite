@@ -1,10 +1,8 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { open } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ghLogin } from "../../shared/bridge-contract.ts";
-import { setupGitUsesGhSignedOut, setupGithubStale } from "../../shared/profiles.ts";
-import { isMissing } from "../platform/file-system.ts";
+import { setupGithubFirst } from "../../shared/profiles.ts";
 import { exitOfTool, runTool } from "../platform/tools.ts";
 import { emptyOverlay, type Overlay } from "./profile-environment.ts";
 
@@ -12,7 +10,7 @@ const hostsLimit = 64 * 1024;
 const proofTimeoutMs = 20_000;
 const proofOutputLimit = 1024;
 
-async function readHostsFile(folder: string): Promise<string | null | undefined> {
+async function readHosts(folder: string): Promise<string | undefined> {
   try {
     const handle = await open(join(folder, "hosts.yml"), "r");
     try {
@@ -22,14 +20,9 @@ async function readHostsFile(folder: string): Promise<string | null | undefined>
     } finally {
       await handle.close();
     }
-  } catch (error) {
-    return isMissing(error) ? null : undefined;
+  } catch {
+    return undefined;
   }
-}
-
-async function readHosts(folder: string): Promise<string | undefined> {
-  const read = await readHostsFile(folder);
-  return read ?? undefined;
 }
 
 function indentOf(line: string): number {
@@ -105,12 +98,10 @@ function ghShaped(lines: readonly string[]): string[] | undefined {
   return shaped;
 }
 
-function shapedLines(text: string): string[] | undefined {
-  return ghShaped(text.split(/\r?\n/u).filter((line) => line.trim() !== "" && !/^ *#/u.test(line)));
-}
-
 function githubBlock(text: string): string[] | undefined {
-  const lines = shapedLines(text);
+  const lines = ghShaped(
+    text.split(/\r?\n/u).filter((line) => line.trim() !== "" && !/^ *#/u.test(line)),
+  );
   const start = lines?.indexOf("github.com:") ?? -1;
   return lines === undefined || start === -1 ? undefined : blockUnder(lines, start);
 }
@@ -178,42 +169,10 @@ export async function githubVouched(
   return holdsCredential(overlay, user);
 }
 
-const ghHelper = /(^|[\s/\\'"!])gh(\.exe)?['"]?\s+auth\s+git-credential(\s|$)/u;
-
-async function setupGitUsesGh(): Promise<boolean> {
-  try {
-    const run = await runTool(
-      "git",
-      ["config", "--null", "--get-regexp", "^credential\\..*helper$"],
-      { cwd: tmpdir(), timeoutMs: proofTimeoutMs, outputLimit: hostsLimit },
-    );
-    if (run === undefined) return true;
-    if (run.exitCode === 1 && run.stdout === "") return false;
-    if (run.exitCode !== 0) return true;
-    return run.stdout.split("\0").some((record) => {
-      const at = record.indexOf("\n");
-      const key = record.slice(0, at).toLowerCase();
-      const forGithub = key === "credential.helper" || /github\.com|\*/u.test(key);
-      return at !== -1 && forGithub && ghHelper.test(record.slice(at + 1));
-    });
-  } catch {
-    return true;
-  }
-}
-
 export async function yourGithubRefusal(folder: string): Promise<string | undefined> {
-  const read = await readHostsFile(folder);
-  if (read === undefined) return setupGithubStale;
-  const lines = read === null ? [] : shapedLines(read);
-  if (lines === undefined) return setupGithubStale;
-  if (!lines.some((line) => line.startsWith("github.com:"))) {
-    return (await setupGitUsesGh()) ? setupGitUsesGhSignedOut : undefined;
-  }
-  const user = read === null ? undefined : githubUserIn(read);
-  if (user === undefined || !(await githubVouched(emptyOverlay, folder, user))) {
-    return setupGithubStale;
-  }
-  return undefined;
+  const user = await githubUser(folder);
+  const vouched = user !== undefined && (await githubVouched(emptyOverlay, folder, user));
+  return vouched ? undefined : setupGithubFirst;
 }
 
 export async function proveGithub(overlay: Overlay, folder: string): Promise<string | undefined> {

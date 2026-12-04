@@ -24,10 +24,8 @@ export const signInVariables: Readonly<Record<ProfileTool, readonly string[]>> =
 
 export const ghTooOldToSignIn =
   "This profile's GitHub needs gh 2.75 or newer. Update gh, then sign in again.";
-export const setupGithubStale =
-  "Your setup's GitHub sign-in needs a refresh first. Run gh auth login once in a terminal, then sign in here again.";
-export const setupGitUsesGhSignedOut =
-  "Your setup's git signs in to GitHub through gh, but your setup's gh isn't signed in. Run gh auth login once in a terminal, then sign in here again.";
+export const setupGithubFirst =
+  "Sign in to GitHub in your setup first. Run gh auth login once in a terminal, then sign in here again.";
 export const ghTooOldToStart =
   "This profile's GitHub needs gh 2.75 or newer. Update gh, then start again.";
 
