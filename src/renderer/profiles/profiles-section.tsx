@@ -76,7 +76,7 @@ export function NewProfileButton({ onNew }: { onNew: () => void }) {
 }
 
 export function ProfilesSection({ projectCount, onEdit, onAskLink, notify }: ProfilesSectionProps) {
-  const { profiles, used, elsewhere, notice, refresh } = useProfiles();
+  const { profiles, used, elsewhere, notice, failed, refresh } = useProfiles();
   useEffect(() => {
     void refresh();
   }, [refresh]);
@@ -89,6 +89,16 @@ export function ProfilesSection({ projectCount, onEdit, onAskLink, notify }: Pro
       <p className="text-[12px] text-dim">
         A profile gives a tool another account. Projects pick one in Project settings.
       </p>
+      {failed && (
+        <div data-testid="profiles-failed" className="flex items-center gap-3">
+          <p role="status" className="text-[12px] text-fg2">
+            Satellite couldn't read your profiles.
+          </p>
+          <Button onClick={() => void refresh()} testId="profiles-retry">
+            Try again
+          </Button>
+        </div>
+      )}
       {notice !== null && (
         <p role="status" data-testid="profiles-notice" className="text-[12px] text-fg2">
           {visibleText(notice)}

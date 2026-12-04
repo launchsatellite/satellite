@@ -15,6 +15,7 @@ import type { Notify } from "../ui/toast.tsx";
 type Listed = BridgeResponse<"profiles.list">;
 export interface Profiles {
   loaded: boolean;
+  failed: boolean;
   profiles: readonly ProfileView[];
   used: Listed["used"];
   elsewhere: number;
@@ -24,10 +25,11 @@ export interface Profiles {
   refresh: () => Promise<void>;
 }
 
-const listFailure = "Satellite couldn't read your profiles. Open Settings, Profiles to try again.";
+const listFailure = "Satellite couldn't read your profiles. Try again in Settings, Profiles.";
 
 const ProfilesContext = createContext<Profiles>({
   loaded: false,
+  failed: false,
   profiles: [],
   used: [],
   elsewhere: 0,
@@ -42,6 +44,7 @@ export function useProfileList(
   notify: Notify,
 ): Profiles {
   const [listed, setListed] = useState<Listed | null>(null);
+  const [failed, setFailed] = useState(false);
   const asked = useRef(0);
   const ids = (projects ?? []).map(({ id }) => id).join(" ");
   const list = useCallback(() => {
@@ -49,6 +52,7 @@ export function useProfileList(
     const mine = asked.current;
     return invoke("profiles.list", {}).then((result) => {
       if (mine !== asked.current) return;
+      setFailed(!result.ok);
       if (result.ok) setListed(result.value);
       else notify(listFailure, "error");
     });
@@ -61,6 +65,7 @@ export function useProfileList(
     const used = listed?.used ?? [];
     return {
       loaded: listed !== null,
+      failed,
       profiles,
       used,
       elsewhere: new Set([
@@ -79,7 +84,7 @@ export function useProfileList(
       },
       refresh: list,
     };
-  }, [listed, list]);
+  }, [listed, failed, list]);
 }
 
 export function ProfilesProvider({ value, children }: { value: Profiles; children: ReactNode }) {
