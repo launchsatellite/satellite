@@ -43,7 +43,7 @@ describe("your folders", () => {
     expect((await yourFolders({ CODEX_HOME: "" }, home, "linux")).codex).toBe(join(home, ".codex"));
   });
 
-  it("puts GitHub's folder in AppData on Windows", async () => {
+  it("puts GitHub's folder in AppData on Windows unless XDG_CONFIG_HOME is set, as gh does", async () => {
     const home = "C:\\Users\\someone";
     expect((await yourFolders({ APPDATA: "C:\\Roam" }, home, "win32")).gh).toBe(
       "C:\\Roam\\GitHub CLI",
@@ -51,6 +51,9 @@ describe("your folders", () => {
     expect((await yourFolders({}, home, "win32")).gh).toBe(
       "C:\\Users\\someone\\AppData\\Roaming\\GitHub CLI",
     );
+    expect(
+      (await yourFolders({ XDG_CONFIG_HOME: "C:\\Xdg", APPDATA: "C:\\Roam" }, home, "win32")).gh,
+    ).toBe("C:\\Xdg\\gh");
   });
 
   it("resolves links when the folder exists and keeps the text when it does not", async () => {

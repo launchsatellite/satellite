@@ -26,13 +26,13 @@ export async function yourFolders(
   const xdg = set(read, "XDG_CONFIG_HOME");
   const appData = set(read, "APPDATA");
   const winGh = join(appData ?? join(home, "AppData", "Roaming"), "GitHub CLI");
-  const unixGh = xdg === undefined ? join(home, ".config", "gh") : join(xdg, "gh");
+  const systemGh = platform === "win32" ? winGh : join(home, ".config", "gh");
   const chosen = {
     claude: claudeDir ?? join(home, ".claude"),
     claudeJson:
       claudeDir === undefined ? join(home, ".claude.json") : join(claudeDir, ".claude.json"),
     codex: set(read, "CODEX_HOME") ?? join(home, ".codex"),
-    gh: set(read, "GH_CONFIG_DIR") ?? (platform === "win32" ? winGh : unixGh),
+    gh: set(read, "GH_CONFIG_DIR") ?? (xdg === undefined ? systemGh : join(xdg, "gh")),
   };
   const resolved = async (path: string) => (await realpathOrUndefined(path)) ?? path;
   return {
