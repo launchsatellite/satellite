@@ -248,6 +248,15 @@ describe("yourGithubKept", () => {
     expect(await yourGithubKept(await ghFolder(hostsWith(null, null)))).toBe(false);
     vi.mocked(exitOfTool).mockResolvedValue(0);
     expect(await yourGithubKept(await ghFolder(hostsWith(null, "gho_Synthetic")))).toBe(false);
+    expect(await yourGithubKept(await ghFolder("ghe.example.com:\n    user: someone\n"))).toBe(
+      true,
+    );
+    expect(await yourGithubKept(await ghFolder("github.com:\n    git_protocol: https\n"))).toBe(
+      false,
+    );
+    expect(await yourGithubKept(await ghFolder('"github.com":\n    user: octo-work\n'))).toBe(
+      false,
+    );
   });
 });
 

@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { open } from "node:fs/promises";
 import { join } from "node:path";
 import { ghLogin } from "../../shared/bridge-contract.ts";
+import { isMissing } from "../platform/file-system.ts";
 import { exitOfTool, runTool } from "../platform/tools.ts";
 import { emptyOverlay, type Overlay } from "./profile-environment.ts";
 
@@ -9,7 +10,7 @@ const hostsLimit = 64 * 1024;
 const proofTimeoutMs = 20_000;
 const proofOutputLimit = 1024;
 
-async function readHosts(folder: string): Promise<string | undefined> {
+async function readHostsFile(folder: string): Promise<string | null | undefined> {
   try {
     const handle = await open(join(folder, "hosts.yml"), "r");
     try {
@@ -19,9 +20,14 @@ async function readHosts(folder: string): Promise<string | undefined> {
     } finally {
       await handle.close();
     }
-  } catch {
-    return undefined;
+  } catch (error) {
+    return isMissing(error) ? null : undefined;
   }
+}
+
+async function readHosts(folder: string): Promise<string | undefined> {
+  const read = await readHostsFile(folder);
+  return read ?? undefined;
 }
 
 function indentOf(line: string): number {
@@ -97,10 +103,12 @@ function ghShaped(lines: readonly string[]): string[] | undefined {
   return shaped;
 }
 
+function shapedLines(text: string): string[] | undefined {
+  return ghShaped(text.split(/\r?\n/u).filter((line) => line.trim() !== "" && !/^ *#/u.test(line)));
+}
+
 function githubBlock(text: string): string[] | undefined {
-  const lines = ghShaped(
-    text.split(/\r?\n/u).filter((line) => line.trim() !== "" && !/^ *#/u.test(line)),
-  );
+  const lines = shapedLines(text);
   const start = lines?.indexOf("github.com:") ?? -1;
   return lines === undefined || start === -1 ? undefined : blockUnder(lines, start);
 }
@@ -169,8 +177,14 @@ export async function githubVouched(
 }
 
 export async function yourGithubKept(folder: string): Promise<boolean> {
-  const user = await githubUser(folder);
-  return user === undefined || githubVouched(emptyOverlay, folder, user);
+  const read = await readHostsFile(folder);
+  if (read === null) return true;
+  if (read === undefined) return false;
+  const lines = shapedLines(read);
+  if (lines === undefined) return false;
+  if (!lines.some((line) => line.startsWith("github.com:"))) return true;
+  const user = githubUserIn(read);
+  return user !== undefined && githubVouched(emptyOverlay, folder, user);
 }
 
 export async function proveGithub(overlay: Overlay, folder: string): Promise<string | undefined> {
