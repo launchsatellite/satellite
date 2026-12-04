@@ -1,4 +1,5 @@
 import { profileTools, signInVariables, type ProfileTool } from "../../shared/profiles.ts";
+import { environmentName } from "../platform/user-environment.ts";
 import type { StoredProfile } from "./profile-store.ts";
 
 export interface Overlay {
@@ -44,7 +45,7 @@ export function applyOverlay(
   overlay: Overlay,
   platform: NodeJS.Platform = process.platform,
 ): Record<string, string> {
-  const nameOf = (key: string) => (platform === "win32" ? key.toUpperCase() : key);
+  const nameOf = (key: string) => environmentName(key, platform);
   const dropped = new Set([...overlay.remove, ...Object.keys(overlay.set)].map(nameOf));
   const kept = Object.entries(env).filter(([key]) => !dropped.has(nameOf(key)));
   return { ...Object.fromEntries(kept), ...overlay.set };

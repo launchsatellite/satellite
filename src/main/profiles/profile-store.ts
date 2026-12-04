@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { chmod, mkdir, realpath } from "node:fs/promises";
+import { mkdir, realpath } from "node:fs/promises";
 import { join } from "node:path";
 import type { BrowserWindow } from "electron";
 import { z } from "zod";
@@ -11,7 +11,7 @@ import {
 import { profileLimits, profileTools, type ProfileTool } from "../../shared/profiles.ts";
 import { projectHues } from "../../shared/project-glyph.ts";
 import { BridgeFailure } from "../bridge/registry.ts";
-import { errorCode } from "../platform/file-system.ts";
+import { errorCode, restrictToUser } from "../platform/file-system.ts";
 import { comparablePath, isInsidePath, samePath } from "../platform/paths.ts";
 import type { ProjectStore } from "../projects/project-list.ts";
 import { projectLimit } from "../projects/projects-file.ts";
@@ -400,11 +400,9 @@ export function createProfileStore({
     try {
       await mkdir(parent, { recursive: true, mode: 0o700 });
       const path = await freshFolder(parent, tool);
-      if (process.platform !== "win32") {
-        await chmod(join(home, "profiles"), 0o700);
-        await chmod(parent, 0o700);
-        await chmod(path, 0o700);
-      }
+      await restrictToUser(join(home, "profiles"));
+      await restrictToUser(parent);
+      await restrictToUser(path);
       return await realpath(path);
     } catch (error) {
       console.error("Satellite could not make a profile folder", error);

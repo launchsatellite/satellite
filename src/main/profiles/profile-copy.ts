@@ -10,6 +10,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { join, relative } from "node:path";
+import { restrictFileToUser } from "../platform/file-system.ts";
 import { isInsidePath } from "../platform/paths.ts";
 import { profileTools, signInVariables, type ProfileTool } from "../../shared/profiles.ts";
 
@@ -70,7 +71,7 @@ async function lstatOrUndefined(path: string) {
 
 async function privateWrite(path: string, text: string): Promise<void> {
   await writeFile(path, text, { mode: 0o600 });
-  if (process.platform !== "win32") await chmod(path, 0o600);
+  await restrictFileToUser(path);
 }
 
 async function readRegular(path: string): Promise<string | undefined> {
