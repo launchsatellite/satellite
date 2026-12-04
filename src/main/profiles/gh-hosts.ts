@@ -109,9 +109,11 @@ function githubBlock(text: string): string[] | undefined {
     .split(/\r?\n/u)
     .filter((line) => line.trim() !== "" && !line.trimStart().startsWith("#"));
   if (lines.some((line) => /^(---|\.\.\.)(\s|$)/u.test(line))) return undefined;
-  const header = (line: string) => /^["']?github\.com["']?:\s*$/u.test(line);
-  const start = lines.findIndex(header);
-  if (start === -1 || lines.filter(header).length > 1) return undefined;
+  const named = (line: string) =>
+    indentOf(line) === 0 && /^(["']?)github\.com\1\s*:/u.test(line.trim());
+  const start = lines.findIndex(named);
+  if (start === -1 || lines.filter(named).length > 1) return undefined;
+  if (!/^["']?github\.com["']?:\s*$/u.test(lines[start] ?? "")) return undefined;
   const block = blockUnder(lines, start);
   return plainBlock(block) ? block : undefined;
 }

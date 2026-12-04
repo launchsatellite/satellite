@@ -127,6 +127,20 @@ describe("tokensAgreeIn", () => {
     ).toBe(false);
     expect(githubUserIn('github.com:\n    user: "octo-work"\n    user: other\n')).toBeUndefined();
   });
+
+  it("refuses a github.com entry named twice, whatever form either one takes", () => {
+    const flowFirst = [
+      "github.com: {user: octo-work, users: {octo-work: {oauth_token: synthetic}}}",
+      hostsWith(null, null),
+    ].join("\n");
+    expect(githubUserIn(flowFirst)).toBeUndefined();
+    expect(tokensAgreeIn(flowFirst, "octo-work")).toBe(false);
+    for (const spelling of ['"github.com"', "'github.com'", "github.com"]) {
+      const twice = `${spelling}:\n    x: y\n${hostsWith(null, null)}`;
+      expect(tokensAgreeIn(twice, "octo-work"), spelling).toBe(false);
+    }
+    expect(githubUserIn("github.com: octo-work\n")).toBeUndefined();
+  });
 });
 
 describe("githubVouched", () => {
