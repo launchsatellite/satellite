@@ -23,7 +23,10 @@ asarUnpack:
   - node_modules/node-pty/build/Release/**
   - node_modules/@parcel/watcher-*/**
 npmRebuild: false
-publish: null
+publish:
+  provider: github
+  owner: launchsatellite
+  repo: satellite
 electronFuses:
   runAsNode: false
   enableCookieEncryption: false
