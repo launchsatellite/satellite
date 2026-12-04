@@ -10,8 +10,7 @@ This spec, this plan and its row in `specs/README.md`.
 
 1. **Feed config.** `electron-builder.yml` gets `publish: { provider: github, owner: launchsatellite, repo: satellite }` in place of `publish: null`, so packaging writes `app-update.yml` into the app and `latest*.yml` beside the packages. Every package step keeps `--publish never`, so nothing publishes from a build. Proof, `npm run build && npx electron-builder --mac --arm64 --publish never` writes `release/latest-mac.yml` with the `.zip`'s SHA-512 and `Satellite.app/Contents/Resources/app-update.yml` naming the repository.
 2. **Upload them.** `.github/workflows/platforms.yml` adds `release/latest*.yml` and `release/*.blockmap` to the release artifact. The macOS job packages both architectures in one run, so its one `latest-mac.yml` lists both `.zip` files. Proof, a manual run of the release workflow, whose artifacts hold `latest-mac.yml`, `latest.yml` and `latest-linux.yml`, each naming the packages beside it.
-3. **Settle the `.deb`.** Read electron-updater's `DebUpdater` and the `latest-linux.yml` from step 2. When the file lists only the AppImage, add the setting electron-builder documents for a per-target file, never a hand-written one. The answer goes into the spec's Scope and the open question goes.
-4. **Docs.** `ARCHITECTURE.md` Packaging and fuses names the files a release uploads and why. `satellite-stack` Platforms and release says the same in one line.
+3. **Docs.** `ARCHITECTURE.md` Packaging and fuses names the files a release uploads and why. `satellite-stack` Platforms and release says the same in one line.
 
 ## 3. Background updater, `spec/020-updates-main`
 

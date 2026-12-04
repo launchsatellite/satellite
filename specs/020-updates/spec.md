@@ -8,7 +8,7 @@ A new version reaches people today only when they notice it, download it and ins
 
 ## Scope
 
-- **Every system alike.** macOS, Windows and Linux get the same behaviour, the `.dmg` and `.zip` on macOS, the installer on Windows, and the AppImage and the `.deb` on Linux. A `.deb` asks for the system password when it installs, since a system package needs it. A build that was never packaged, `npm run dev` and the driver's runs included, never checks.
+- **Every system alike.** macOS, Windows and Linux get the same behaviour, the `.dmg` and `.zip` on macOS, the installer on Windows, and the AppImage and the `.deb` on Linux. A `.deb` asks for the system password when it installs, since a system package needs it, and finds its package in the same `latest-linux.yml` as the AppImage. A build that was never packaged, `npm run dev` and the driver's runs included, never checks.
 - **Checking.** Satellite checks GitHub Releases of `launchsatellite/satellite` about a minute after it starts and every 4 hours while it runs, through electron-updater with the feed written into the app when it is packaged. It reads only published releases, so a draft or a prerelease never reaches anyone, and never offers a version older than or equal to the one running.
 - **Downloading.** A newer version downloads in the background at once, from the same release, over HTTPS. It installs only when its SHA-512 matches the one the release's `latest*.yml` lists, and on macOS only when it is signed by the same Developer ID as the running app. A Windows installer that carries a signature is checked against the publisher the running app was built for. A failed check or download leaves the running version alone and tries again at the next check.
 - **Ready.** Once a version is downloaded, the sidebar's top row shows Restart to update, a small ghost icon button with the `update` icon and a 6px volt pixel at its top right, just before Hide the sidebar. With the sidebar hidden it sits right after Show the sidebar. Its tooltip and accessible name say Satellite 0.8.0 is ready. Restart to update. Restart to update in the command menu does the same. Nothing else announces it, no toast, no notification and no dialog of its own.
@@ -47,7 +47,3 @@ A Satellite feature is accepted on macOS, Windows and Linux.
 - [ ] The schedule, the states and the sentences follow the rules above. Proof, `update-state.test.ts`.
 - [ ] A release uploads the `latest*.yml` files and the blockmaps, and each lists the packages beside it with their checksums. Proof, a manual run of the release workflow and its artifacts.
 - [ ] An installed release updates itself to the next one, on Restart to update and on quit, keeping projects, workspaces and settings. Proof, a person on each system with the first release after this one, the `.deb` included.
-
-## Open questions
-
-- Whether the `.deb` updater reads its own file from `latest-linux.yml` as electron-builder 26 writes it, settled in the plan's first task.
