@@ -448,20 +448,20 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const refreshProfiles = profileList.refresh;
   const forgetReads = useRef<(projectId: string) => void>(() => undefined);
   const switchProfile = useCallback(
-    async (projectId: string, profileId: string | null, restart = true) => {
+    async (projectId: string, profileId: string | null) => {
       const result = await invoke("profiles.use", { projectId, profileId });
       if (result.ok) forgetReads.current(projectId);
-      if (result.ok && restart) restartProject(projectId);
+      if (result.ok) restartProject(projectId);
       await refreshProfiles();
       return result.ok ? null : result.error.message;
     },
     [restartProject, refreshProfiles],
   );
-  const profileRemoved = useCallback(
-    (projectIds: readonly string[]) => {
+  const profileMoved = useCallback(
+    (projectIds: readonly string[], restart: boolean) => {
       for (const projectId of projectIds) {
         forgetReads.current(projectId);
-        restartProject(projectId);
+        if (restart) restartProject(projectId);
       }
     },
     [restartProject],
@@ -2410,8 +2410,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                   id={page.id}
                   projects={projects ?? []}
                   runningIn={runningIn}
-                  onUse={switchProfile}
-                  onRemoved={profileRemoved}
+                  onMoved={profileMoved}
                   onBack={showProfiles}
                   onAskLink={askTerminalLink}
                   notify={notify}
