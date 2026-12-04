@@ -181,6 +181,7 @@ const keepPage = new Set<string>([
   "notifications.off",
   "answer-cards.on",
   "answer-cards.off",
+  "updates.restart",
   "theme.system",
   "theme.light",
   "theme.dark",

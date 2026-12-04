@@ -1,7 +1,17 @@
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { readFileSync, unlinkSync } from "node:fs";
 import { randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, open, readFile, realpath, rm, unlink, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  open,
+  readFile,
+  realpath,
+  rename,
+  rm,
+  unlink,
+  writeFile,
+} from "node:fs/promises";
 import { createRequire } from "node:module";
 import { constants, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -800,7 +810,8 @@ export async function launchApp(options: LaunchOptions): Promise<AppSession> {
       const current = z
         .object({ version: z.string() })
         .parse(JSON.parse(await readFile(updates, "utf8")));
-      await writeFile(updates, JSON.stringify({ answer, version: current.version }));
+      await writeFile(`${updates}.next`, JSON.stringify({ answer, version: current.version }));
+      await rename(`${updates}.next`, updates);
     },
     async updateLog() {
       return writtenLines(await readFile(`${updates}.log`, "utf8").catch(() => ""));
