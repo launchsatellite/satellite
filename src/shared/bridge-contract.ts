@@ -454,9 +454,9 @@ const projectLook = z.strictObject({
 const lookOf = z.strictObject({ projectId: z.uuid() });
 
 const plainText = (text: string) => text.trim() !== "" && !/\p{Cc}/u.test(text);
-const profileName = z.string().min(1).max(profileLimits.nameChars).refine(plainText);
+export const profileName = z.string().min(1).max(profileLimits.nameChars).refine(plainText);
 const profileFolder = z.string().min(1).max(profileLimits.folderChars);
-const profileCommits = z.strictObject({
+export const profileCommits = z.strictObject({
   name: z.string().min(1).max(profileLimits.commitNameChars).refine(plainText),
   email: z
     .string()

@@ -305,6 +305,30 @@ describe("profile store", () => {
     );
   });
 
+  it("sets aside a hand-edited profiles.json the page couldn't show", async () => {
+    const { home, create } = await setUp();
+    const stored = (name: string, commits: unknown) =>
+      JSON.stringify({
+        version: 1,
+        profiles: [
+          {
+            id: alphaId,
+            name,
+            hue: "sky",
+            parts: { claude: null, codex: null, gh: null },
+            commits,
+          },
+        ],
+      });
+    for (const text of [
+      stored("Work\u0007", null),
+      stored("Work", { name: "Ada", email: "no at sign" }),
+    ]) {
+      await writeFile(join(home, "profiles.json"), text);
+      expect((await create().list()).notice).toMatch(/set it aside/);
+    }
+  });
+
   it("a newer version is never written and save is refused with a sentence", async () => {
     const { home, create } = await setUp();
     const newer = JSON.stringify({ version: 2, profiles: [] });

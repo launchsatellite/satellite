@@ -3,7 +3,12 @@ import { chmod, mkdir, realpath } from "node:fs/promises";
 import { join } from "node:path";
 import type { BrowserWindow } from "electron";
 import { z } from "zod";
-import type { BridgeRequest, StoredProfileView } from "../../shared/bridge-contract.ts";
+import {
+  profileCommits,
+  profileName,
+  type BridgeRequest,
+  type StoredProfileView,
+} from "../../shared/bridge-contract.ts";
 import { profileLimits, profileTools, type ProfileTool } from "../../shared/profiles.ts";
 import { projectHues } from "../../shared/project-glyph.ts";
 import { BridgeFailure } from "../bridge/registry.ts";
@@ -62,19 +67,14 @@ const handledLimit = 20;
 const folder = z.string().min(1).max(profileLimits.folderChars);
 const storedProfile = z.strictObject({
   id: z.uuid(),
-  name: z.string().min(1).max(profileLimits.nameChars),
+  name: profileName,
   hue: z.enum(projectHues),
   parts: z.strictObject({
     claude: folder.nullable(),
     codex: folder.nullable(),
     gh: folder.nullable(),
   }),
-  commits: z
-    .strictObject({
-      name: z.string().min(1).max(profileLimits.commitNameChars),
-      email: z.string().min(3).max(profileLimits.emailChars),
-    })
-    .nullable(),
+  commits: profileCommits.nullable(),
 });
 const profilesSchema = z
   .strictObject({
