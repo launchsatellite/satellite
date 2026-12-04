@@ -45,14 +45,15 @@ function signedInAccount(status: AccountStatus | "failed" | undefined): string |
 }
 
 function accountOf(profile: ProfileView | undefined, of: (id: string | null) => Asked) {
-  const yours = of(null);
-  if (profile === undefined) return signedInAccount(partOf(yours, "claude"));
-  const own = of(profile.id);
-  const claude = profile.parts.claude === null ? partOf(yours, "claude") : partOf(own, "claude");
-  const owned = profileTools
-    .filter((tool) => profile.parts[tool] !== null)
-    .map((tool) => signedInAccount(partOf(own, tool)));
-  return [signedInAccount(claude), ...owned].find((account) => account !== null) ?? null;
+  const status = profile === undefined ? of(null) : of(profile.id);
+  const tools = profileTools.filter(
+    (tool) => profile === undefined || profile.parts[tool] !== null,
+  );
+  for (const tool of tools) {
+    const account = signedInAccount(partOf(status, tool));
+    if (account !== null) return `${toolNames[tool]} as ${account}`;
+  }
+  return null;
 }
 
 function sessionWords(count: number): { running: string; restart: string } {
