@@ -19,9 +19,14 @@ import type { StoredProject } from "../projects/projects-file.ts";
 import { bridgeRequests } from "../../shared/bridge-contract.ts";
 import { createProfileStore, noticeFor, type ProfileDraft } from "./profile-store.ts";
 
-const held: { gate: Promise<undefined> | undefined; entered: (() => void) | undefined } = {
+const held: {
+  gate: Promise<undefined> | undefined;
+  entered: (() => void) | undefined;
+  refuse: ((value: object) => boolean) | undefined;
+} = {
   gate: undefined,
   entered: undefined,
+  refuse: undefined,
 };
 
 vi.mock(import("../state/json-file.ts"), async (original) => {
@@ -35,6 +40,14 @@ vi.mock(import("../state/json-file.ts"), async (original) => {
           if (file.endsWith("project-profiles.json") && held.gate !== undefined) {
             held.entered?.();
             await held.gate;
+          }
+          if (
+            file.endsWith("project-profiles.json") &&
+            typeof value === "object" &&
+            value !== null &&
+            held.refuse?.(value) === true
+          ) {
+            throw new Error("disk full");
           }
           await writer.write(value);
         },
@@ -724,6 +737,32 @@ describe("profile store", () => {
     await store.recordGithub(profile.id, folder, "octo-work", later);
     await store.recordGithub(profile.id, folder, undefined, earlier);
     expect((await store.profile(profile.id)).ghAccount).toBe("octo-work");
+  });
+
+  it("a removal whose last write fails says so, and a retry or a restart finishes it", async () => {
+    const unfinished =
+      "Satellite removed the profile but couldn't move its projects to your setup yet. Try again.";
+    for (const finish of ["retry", "restart"] as const) {
+      const { create } = await setUp();
+      const store = create();
+      const { profile } = await store.save(draft("Work"));
+      await store.use(alphaId, profile.id);
+      held.refuse = (value) => !("removing" in value);
+      try {
+        expect(await refusal(store.remove(profile.id))).toBe(unfinished);
+      } finally {
+        held.refuse = undefined;
+      }
+      expect((await store.list()).profiles).toEqual([]);
+      expect(await refusal(store.profileOf(alphaId))).toBe(doubt);
+      await store.flush();
+      const done = finish === "retry" ? store : create();
+      if (finish === "retry") await store.remove(profile.id);
+      expect(await done.profileOf(alphaId)).toBeUndefined();
+      await done.flush();
+      expect(await create().list()).toMatchObject({ profiles: [], used: [], unsure: [] });
+      expect(await refusal(done.remove(profile.id))).toBe("That profile is not in Satellite.");
+    }
   });
 
   it("every mix of unreadable files gives one notice the page accepts", () => {

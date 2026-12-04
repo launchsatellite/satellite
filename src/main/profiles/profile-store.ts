@@ -73,6 +73,7 @@ interface Kept<T> {
 
 const fileVersion = 1;
 const handledLimit = 20;
+const removingLimit = 20;
 const folderTries = 100;
 const folder = z.string().min(1).max(profileLimits.folderChars);
 const storedProfile = z.strictObject({
@@ -99,12 +100,23 @@ const usedSchema = z
     used: z.array(z.strictObject({ projectId: z.uuid(), profileId: z.uuid() })).max(projectLimit),
     doubted: z.array(z.uuid()).max(projectLimit).optional(),
     handled: z.array(z.string().min(1).max(100)).max(handledLimit).optional(),
+    removing: z
+      .array(
+        z.strictObject({
+          profileId: z.uuid(),
+          projects: z.array(z.uuid()).max(projectLimit),
+        }),
+      )
+      .max(removingLimit)
+      .optional(),
   })
   .refine(({ used }) => new Set(used.map(({ projectId }) => projectId)).size === used.length);
 const unwritable = new Set<JsonReadOutcome["kind"]>(["not-moved", "not-read", "newer"]);
 const newerSentence =
   "Your profiles were saved by a newer Satellite, so this one won't change them. Open that newer version to change a profile.";
 const notSaved = "Satellite couldn't save the profile. Nothing changed.";
+const removalUnfinished =
+  "Satellite removed the profile but couldn't move its projects to your setup yet. Try again.";
 const noProfile = "That profile is not in Satellite.";
 const unreadable =
   "Satellite can't read your profiles, so it won't start this with a guess. Open Settings, Profiles.";
@@ -170,7 +182,7 @@ export function createProfileStore({
   let handled: readonly string[] = [];
   let changing: Promise<unknown> = Promise.resolve();
   let choosing = false;
-  const removing = new Map<string, readonly string[]>();
+  let removing: ReadonlyMap<string, readonly string[]> = new Map();
 
   const loadProfiles = async () => {
     loadingProfiles ??= readJsonFile(
@@ -199,6 +211,7 @@ export function createProfileStore({
       usedOnDisk = outcome.kind !== "missing";
       doubted = new Set(value.doubted ?? []);
       handled = value.handled ?? [];
+      removing = new Map(value.removing?.map(({ profileId, projects }) => [profileId, projects]));
       if (!isReadable(outcome.kind)) {
         console.error(`Satellite could not use project-profiles.json, ${outcome.kind}`);
       }
@@ -207,41 +220,70 @@ export function createProfileStore({
     return (await loadingUsed).kind;
   };
 
-  const usedFileOf = (next: readonly Use[], nextDoubted: ReadonlySet<string> = doubted) => ({
+  const usedFileOf = (
+    next: readonly Use[],
+    nextDoubted: ReadonlySet<string> = doubted,
+    nextRemoving: ReadonlyMap<string, readonly string[]> = removing,
+  ) => ({
     version: fileVersion,
     used: next,
     ...(nextDoubted.size > 0 ? { doubted: [...nextDoubted] } : {}),
     ...(handled.length > 0 ? { handled } : {}),
+    ...(nextRemoving.size > 0
+      ? {
+          removing: [...nextRemoving].map(([profileId, projects]) => ({
+            profileId,
+            projects: [...projects],
+          })),
+        }
+      : {}),
   });
+
+  const recoverDoubt = async () => {
+    await loadProfiles();
+    const kind = await loadUsed();
+    const copies = [...(await setAsideCopies(profilesFile)), ...(await setAsideCopies(usedFile))];
+    const lost = kind === "missing" && profiles.length > 0;
+    if (!lost && copies.every((copy) => handled.includes(copy))) return;
+    let known: readonly { id: string }[];
+    try {
+      known = await store.list();
+    } catch (error) {
+      console.error("Satellite could not list the projects to doubt", error);
+      doubtAll = true;
+      loadingDoubt = undefined;
+      return;
+    }
+    doubtAll = false;
+    for (const { id } of known) {
+      if (!used.some(({ projectId }) => projectId === id)) doubted.add(id);
+    }
+    handled = copies.slice(0, handledLimit);
+    if (unwritable.has(kind)) return;
+    try {
+      await usedWriter.write(usedFileOf(used));
+      usedOnDisk = true;
+    } catch (error) {
+      console.error("Satellite could not record the projects it can't vouch for", error);
+    }
+  };
+
+  const resumeRemovals = async () => {
+    if (doubtAll || (await loadProfiles()) !== "read" || unwritable.has(await loadUsed())) return;
+    for (const id of removing.keys()) {
+      if (profiles.some((profile) => profile.id === id)) continue;
+      try {
+        await finishRemoval(id);
+      } catch (error) {
+        console.error("Satellite could not finish removing a profile", error);
+      }
+    }
+  };
 
   const loadDoubt = async () => {
     loadingDoubt ??= (async () => {
-      await loadProfiles();
-      const kind = await loadUsed();
-      const copies = [...(await setAsideCopies(profilesFile)), ...(await setAsideCopies(usedFile))];
-      const lost = kind === "missing" && profiles.length > 0;
-      if (!lost && copies.every((copy) => handled.includes(copy))) return;
-      let known: readonly { id: string }[];
-      try {
-        known = await store.list();
-      } catch (error) {
-        console.error("Satellite could not list the projects to doubt", error);
-        doubtAll = true;
-        loadingDoubt = undefined;
-        return;
-      }
-      doubtAll = false;
-      for (const { id } of known) {
-        if (!used.some(({ projectId }) => projectId === id)) doubted.add(id);
-      }
-      handled = copies.slice(0, handledLimit);
-      if (unwritable.has(kind)) return;
-      try {
-        await usedWriter.write(usedFileOf(used));
-        usedOnDisk = true;
-      } catch (error) {
-        console.error("Satellite could not record the projects it can't vouch for", error);
-      }
+      await recoverDoubt();
+      await resumeRemovals();
     })();
     await loadingDoubt;
   };
@@ -268,18 +310,32 @@ export function createProfileStore({
     profiles = next;
   };
 
-  const writeUsed = async (next: readonly Use[], nextDoubted: Set<string> = doubted) => {
+  const writeUsed = async (
+    next: readonly Use[],
+    nextDoubted: Set<string> = doubted,
+    nextRemoving: ReadonlyMap<string, readonly string[]> = removing,
+    failure = notSaved,
+  ) => {
     refuseUnwritable(await loadUsed());
     if (doubtAll) throw new BridgeFailure("refused", projectsUnread);
     try {
-      await usedWriter.write(usedFileOf(next, nextDoubted));
+      await usedWriter.write(usedFileOf(next, nextDoubted, nextRemoving));
     } catch (error) {
       console.error("Satellite could not write project-profiles.json", error);
-      throw new BridgeFailure("failed", notSaved);
+      throw new BridgeFailure("failed", failure);
     }
     used = next;
     doubted = nextDoubted;
+    removing = nextRemoving;
     usedOnDisk = true;
+  };
+
+  const finishRemoval = async (id: string) => {
+    const moved = removing.get(id);
+    if (moved === undefined) return;
+    const settled = new Set([...doubted].filter((projectId) => !moved.includes(projectId)));
+    const rest = new Map([...removing].filter(([profileId]) => profileId !== id));
+    await writeUsed(used, settled, rest, removalUnfinished);
   };
 
   const find = async (id: string): Promise<StoredProfile> => {
@@ -385,26 +441,31 @@ export function createProfileStore({
 
   const remove = (id: string) =>
     queued(async () => {
-      await find(id);
+      await loadProfiles();
       refuseUnwritable(await loadUsed());
       await loadDoubt();
-      const rest = used.filter(({ profileId }) => profileId !== id);
-      const moved = [
-        ...(removing.get(id) ?? []),
-        ...used.filter(({ profileId }) => profileId === id).map(({ projectId }) => projectId),
-      ];
-      if (rest.length !== used.length) await writeUsed(rest, new Set([...doubted, ...moved]));
-      removing.set(id, moved);
-      await writeProfiles(profiles.filter((profile) => profile.id !== id));
-      removing.delete(id);
-      if (!moved.some((projectId) => doubted.has(projectId))) return;
-      const settled = new Set([...doubted].filter((projectId) => !moved.includes(projectId)));
-      try {
-        await usedWriter.write(usedFileOf(used, settled));
-        doubted = settled;
-      } catch (error) {
-        console.error("Satellite could not move a removed profile's projects to your setup", error);
+      const present = profiles.some((profile) => profile.id === id);
+      if (!present && !removing.has(id)) throw new BridgeFailure("not-found", noProfile);
+      if (present) {
+        const moved = [
+          ...new Set([
+            ...(removing.get(id) ?? []),
+            ...used.filter(({ profileId }) => profileId === id).map(({ projectId }) => projectId),
+          ]),
+        ];
+        if (moved.length > 0) {
+          if (!removing.has(id) && removing.size >= removingLimit) {
+            throw new BridgeFailure("refused", notSaved);
+          }
+          await writeUsed(
+            used.filter(({ profileId }) => profileId !== id),
+            new Set([...doubted, ...moved]),
+            new Map([...removing, [id, moved]]),
+          );
+        }
+        await writeProfiles(profiles.filter((profile) => profile.id !== id));
       }
+      await finishRemoval(id);
     });
 
   const use = (projectId: string, profileId: string | null) =>
@@ -418,13 +479,13 @@ export function createProfileStore({
       const wasDoubted = doubted.has(projectId);
       const same = next.length === used.length && next.every((entry) => used.includes(entry));
       if (same && !wasDoubted) return;
-      await writeUsed(next, new Set([...doubted].filter((kept) => kept !== projectId)));
-      for (const [id, moved] of removing) {
-        removing.set(
-          id,
-          moved.filter((kept) => kept !== projectId),
-        );
-      }
+      await writeUsed(
+        next,
+        new Set([...doubted].filter((kept) => kept !== projectId)),
+        new Map(
+          [...removing].map(([id, moved]) => [id, moved.filter((kept) => kept !== projectId)]),
+        ),
+      );
     });
 
   const choose = async (id: string, tool: ProfileTool) => {
