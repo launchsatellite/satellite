@@ -127,21 +127,27 @@ describe("createStatusReader", () => {
     expect(claudeRuns).toHaveLength(1);
   });
 
-  it("a fresh read never joins one already running for that folder", async () => {
-    const { promise: held, resolve: release } = Promise.withResolvers<undefined>();
+  it("a fresh read waits for the one running, then asks once for every fresh read meanwhile", async () => {
+    const holds = [Promise.withResolvers<undefined>(), Promise.withResolvers<undefined>()];
     const answers = [
       { loggedIn: false, authMethod: "none" },
       { loggedIn: true, authMethod: "claude.ai", email: "work@example.com" },
     ];
+    let running = 0;
+    let most = 0;
     vi.mocked(runTool).mockImplementation(async (tool, args) => {
       if (tool === "claude") {
+        running += 1;
+        most = Math.max(most, running);
         const answer = answers.shift();
-        await held;
+        await holds.shift()?.promise;
+        running -= 1;
         return ran(answer?.loggedIn === true ? 0 : 1, JSON.stringify(answer));
       }
       if (tool === "gh" && args[0] === "--version") return ran(0, "gh version 2.80.0\n");
       return ran(1, "");
     });
+    const [first, second] = holds;
     const reader = createStatusReader({ folders, version: "0", show: (path) => path });
     const claudeRuns = () => vi.mocked(runTool).mock.calls.filter(([tool]) => tool === "claude");
     const before = reader.read(null, emptyOverlay);
@@ -149,15 +155,21 @@ describe("createStatusReader", () => {
       expect(claudeRuns()).toHaveLength(1);
     });
     const after = reader.read(null, emptyOverlay, true);
+    const again = reader.read(null, emptyOverlay, true);
+    const joining = reader.read(null, emptyOverlay);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(claudeRuns()).toHaveLength(1);
+    first?.resolve(undefined);
+    expect((await before).claude).toMatchObject({ state: "signed-out" });
     await vi.waitFor(() => {
       expect(claudeRuns()).toHaveLength(2);
     });
-    const joining = reader.read(null, emptyOverlay);
-    release(undefined);
-    expect((await before).claude).toMatchObject({ state: "signed-out" });
+    second?.resolve(undefined);
     expect((await after).claude).toMatchObject({ state: "signed-in", account: "work@example.com" });
+    expect((await again).claude).toEqual((await after).claude);
     expect((await joining).claude).toEqual((await after).claude);
     expect(claudeRuns()).toHaveLength(2);
+    expect(most).toBe(1);
   });
 
   it("a folder carries its shown form beside the exact one", async () => {

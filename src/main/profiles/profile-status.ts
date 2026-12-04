@@ -257,15 +257,29 @@ export function createStatusReader({
   read(id: string | null, overlay: Overlay, fresh?: boolean): Promise<StatusAnswer>;
 } {
   const inFlight = new Map<string, Promise<Found>>();
+  const waiting = new Map<string, Promise<Found>>();
   const joined = (tool: ProfileTool, folder: string, fresh: boolean, ask: () => Promise<Found>) => {
     const key = JSON.stringify([tool, folder]);
+    const queued = waiting.get(key);
+    if (queued !== undefined) return queued;
     const running = inFlight.get(key);
     if (running !== undefined && !fresh) return running;
-    const started: Promise<Found> = ask().finally(() => {
-      if (inFlight.get(key) === started) inFlight.delete(key);
-    });
-    inFlight.set(key, started);
-    return started;
+    const begin = () => {
+      const started: Promise<Found> = ask().finally(() => {
+        if (inFlight.get(key) === started) inFlight.delete(key);
+      });
+      inFlight.set(key, started);
+      return started;
+    };
+    if (running === undefined) return begin();
+    const next: Promise<Found> = running
+      .catch(() => undefined)
+      .then(() => {
+        if (waiting.get(key) === next) waiting.delete(key);
+        return begin();
+      });
+    waiting.set(key, next);
+    return next;
   };
   const statusOf = async (
     tool: ProfileTool,
