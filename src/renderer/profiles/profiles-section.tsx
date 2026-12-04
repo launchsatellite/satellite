@@ -76,7 +76,7 @@ export function NewProfileButton({ onNew }: { onNew: () => void }) {
 }
 
 export function ProfilesSection({ projectCount, onEdit, onAskLink, notify }: ProfilesSectionProps) {
-  const { profiles, used, notice } = useProfiles();
+  const { profiles, used, elsewhere, notice } = useProfiles();
   const statuses = useStatuses([null, ...profiles.map(({ id }) => id)]);
   const [signing, setSigning] = useState<{ id: string; tool: ProfileTool } | null>(null);
   const yours = statuses.of(null);
@@ -96,7 +96,7 @@ export function ProfilesSection({ projectCount, onEdit, onAskLink, notify }: Pro
         head={
           <>
             <span>Your setup</span>
-            <Count count={Math.max(0, projectCount - used.length)} />
+            <Count count={Math.max(0, projectCount - elsewhere)} />
           </>
         }
       >

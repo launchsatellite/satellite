@@ -17,6 +17,7 @@ export interface Profiles {
   loaded: boolean;
   profiles: readonly ProfileView[];
   used: Listed["used"];
+  elsewhere: number;
   notice: string | null;
   profileOf: (projectId: string) => ProfileView | undefined;
   unpicked: (projectId: string) => "gone" | "unsure" | undefined;
@@ -29,6 +30,7 @@ const ProfilesContext = createContext<Profiles>({
   loaded: false,
   profiles: [],
   used: [],
+  elsewhere: 0,
   notice: null,
   profileOf: () => undefined,
   unpicked: () => undefined,
@@ -61,6 +63,11 @@ export function useProfileList(
       loaded: listed !== null,
       profiles,
       used,
+      elsewhere: new Set([
+        ...used.map(({ projectId }) => projectId),
+        ...(listed?.gone ?? []),
+        ...(listed?.unsure ?? []),
+      ]).size,
       notice: listed?.notice ?? null,
       profileOf: (projectId) => {
         const entry = used.find((candidate) => candidate.projectId === projectId);
