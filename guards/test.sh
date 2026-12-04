@@ -43,6 +43,8 @@ expect ask "git push origin 'v0.7.0'"
 expect ask 'git push origin "v0.7.0"'
 expect ask 'git push --tags'
 expect ask 'git push --follow-tags'
+expect ask "git push origin '--tags'"
+expect ask 'git push origin "--follow-tags"'
 expect ask 'git push origin refs/tags/v0.7.0'
 expect allow 'git commit -m "feat(git): stage a file"'
 expect allow 'gh pr create --base main --title x --body-file /tmp/b.md'
