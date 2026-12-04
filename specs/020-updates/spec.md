@@ -18,7 +18,7 @@ A new version reaches people today only when they notice it, download it and ins
   - Check for updates automatically, a segmented On and Off, On by default. Off stops every check Satellite makes, so it makes no request of its own to GitHub, and Check now still works.
   - Updates, one sentence and an action. Satellite 0.7.0 is up to date. Checking for updates…, Downloading Satellite 0.8.0…, Satellite 0.8.0 is ready and installs when you quit. with Restart to update, or Satellite couldn't check for updates. with why in one more sentence, such as being offline. Check now is the small secondary button while nothing is ready.
   - What's new in 0.8.0 opens that release's notes on GitHub through the link dialog, once a version is known.
-- **State.** The choice lives in `interface.json` as `updates`, `on` or `off`. What was found or downloaded lives with electron-updater in the system's cache folder for the app, never in `~/.satellite`.
+- **State.** The choice lives in `interface.json` as `updates`, `true` or `false`. What was found or downloaded lives with electron-updater in the system's cache folder for the app, never in `~/.satellite`.
 - **Releases.** The release workflow uploads `latest-mac.yml`, `latest.yml`, `latest-linux.yml` and every `.blockmap` beside the packages, so a download fetches only the changed blocks when it can. A release stays a draft until the maintainer publishes it, which is when it reaches people. A broken release is followed by a higher version, never replaced under the same number.
 
 ## Decisions
@@ -41,9 +41,9 @@ Release channels and prereleases in the app, staged rollouts, rolling back to an
 A Satellite feature is accepted on macOS, Windows and Linux.
 
 - [ ] A packaged build checks a feed, downloads a newer version, shows the mark, the command and the Settings sentence, and offers nothing for an equal or older version. Proof, a driver run on scenario `update-ready` with the stand-in updater.
-- [ ] Off stops the scheduled checks, Check now still checks, and the choice comes back after a restart. Proof, the same driver run with the stand-in's log of checks.
+- [ ] Off stops the scheduled checks, Check now still checks, and the choice comes back after a restart. Proof, the same driver run with the stand-in's log of checks, and `interface-file.test.ts` for the saved choice.
 - [ ] A failed check or a download whose checksum differs leaves no mark and says why in Settings. Proof, driver runs on `update-ready` with the stand-in offline and refusing a checksum.
-- [ ] Restart to update asks the quit question, worded for a restart, while a session works, and Cancel keeps the mark. Proof, a driver run with a working session and the notices file.
-- [ ] The schedule, the states and the sentences follow the rules above. Proof, `update-state.test.ts`.
+- [ ] Restart to update asks the quit question, worded for a restart, while a session works, then installs. Proof, a driver run with a working session, the notices file and the stand-in's log, and `quit-question.test.ts` for the wording.
+- [ ] The schedule, the states and the sentences follow the rules above. Proof, `updates.test.ts`.
 - [ ] A release uploads the `latest*.yml` files and the blockmaps, and each lists the packages beside it with their checksums. Proof, a manual run of the release workflow and its artifacts.
 - [ ] An installed release updates itself to the next one, on Restart to update and on quit, keeping projects, workspaces and settings. Proof, a person on each system with the first release after this one, the `.deb` included.
