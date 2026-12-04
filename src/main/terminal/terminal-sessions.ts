@@ -268,6 +268,7 @@ export function createTerminalSessions({
   const unsettled = new Set<Session>();
   const running = new Set<Session>();
   const launches = new Map<string, WorkspaceSession>();
+  const latestPrompt = new Map<string, number>();
   const watchedOwners = new WeakSet<BridgeOwner>();
   const goneOwners = new WeakSet<BridgeOwner>();
   let sweeping: Promise<void> | undefined;
@@ -1029,8 +1030,12 @@ export function createTerminalSessions({
       if (sessionId !== null) session.sessionId = sessionId;
       if (event.name === "UserPromptSubmit" && session.sessionId !== undefined) {
         const { workspace, sessionId: submitted, claudeFolder } = session;
+        const place = `${workspace.projectId}/${workspace.workspace}`;
+        const prompt = (latestPrompt.get(place) ?? 0) + 1;
+        latestPrompt.set(place, prompt);
         void overlayOf(workspace.projectId)
           .then((now) => {
+            if (latestPrompt.get(place) !== prompt) return;
             if (claudeFolderOf(now) === claudeFolder) return last.set(workspace, submitted);
           })
           .catch(() => undefined);

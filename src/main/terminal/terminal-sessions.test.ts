@@ -1105,6 +1105,39 @@ describe("createTerminalSessions", () => {
     });
   });
 
+  it("records the newer prompt's session when the lookups answer out of order", async () => {
+    const listener = fakeListener();
+    const last = fakeLast();
+    const lookups: PromiseWithResolvers<Overlay>[] = [];
+    const held = { on: false };
+    const sessions = create({
+      listener,
+      last,
+      overlayOf: () => {
+        if (!held.on) return Promise.resolve(emptyOverlay);
+        const lookup = Promise.withResolvers<Overlay>();
+        lookups.push(lookup);
+        return lookup.promise;
+      },
+    });
+    const { mine } = owners();
+    await sessions.handlers["terminal.start"]({ id: terminalId(1), ...size }, mine);
+    await sessions.handlers["terminal.start"]({ id: terminalId(2), ...size }, mine);
+    held.on = true;
+    const [first, second] = listener.open.mock.calls.map(([launchId]) => launchId);
+    const older = randomUUID();
+    const newer = randomUUID();
+    sessions.hookEvent(first ?? "", { name: "UserPromptSubmit" }, older);
+    sessions.hookEvent(second ?? "", { name: "UserPromptSubmit" }, newer);
+    lookups[1]?.resolve(emptyOverlay);
+    await vi.waitFor(() => {
+      expect(last.set).toHaveBeenCalledWith(main, newer);
+    });
+    lookups[0]?.resolve(emptyOverlay);
+    await new Promise((settled) => setImmediate(settled));
+    expect(last.set).not.toHaveBeenCalledWith(main, older);
+  });
+
   it("records a prompt's session only while the project still starts with that Claude folder", async () => {
     const listener = fakeListener();
     const last = fakeLast();
