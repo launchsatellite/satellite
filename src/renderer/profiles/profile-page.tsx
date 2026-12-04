@@ -369,8 +369,22 @@ export function ProfilePage({
   const [signing, setSigning] = useState<ProfileTool | null>(null);
   const [removing, setRemoving] = useState(false);
   const savedId = stored?.id ?? null;
-  const statuses = useStatuses(savedId === null ? [] : [savedId]);
+  const statuses = useStatuses(savedId === null ? [null] : [null, savedId]);
   const answer = savedId === null ? undefined : statuses.of(savedId);
+  const setupGithub = partOf(statuses.of(null), "gh");
+  const setupFirst =
+    setupGithub !== undefined && (setupGithub === "failed" || setupGithub.state !== "signed-in");
+  const { ask } = statuses;
+  useEffect(() => {
+    const again = () => {
+      ask(null, true);
+    };
+    again();
+    window.addEventListener("focus", again);
+    return () => {
+      window.removeEventListener("focus", again);
+    };
+  }, [ask]);
   const gone = id !== null && stored === undefined;
 
   useEffect(() => {
@@ -571,6 +585,7 @@ export function ProfilePage({
                       <AccountState status={status} testId={`profile-${tool}-state`} />
                       <SignInButton
                         tool={tool}
+                        disabled={tool === "gh" && setupFirst}
                         onSignIn={() => {
                           setSigning(tool);
                         }}
@@ -621,6 +636,11 @@ export function ProfilePage({
                       fallback={{ full: folder, shown: stored?.shown[tool] ?? folder }}
                     />
                   </div>
+                )}
+                {own && folder !== null && tool === "gh" && setupFirst && (
+                  <p data-testid="profile-gh-setup-first" className="mt-2 text-[12px] text-dim">
+                    Sign in to GitHub in your setup first. Run gh auth login in a terminal.
+                  </p>
                 )}
                 {!own && folder !== null && (
                   <p className="mt-2 text-[12px] text-dim">Its own folder stays on disk, unused.</p>

@@ -162,10 +162,12 @@ export function partOf(answer: Asked, tool: ProfileTool): PartAsked {
 
 export function SignInButton({
   tool,
+  disabled = false,
   onSignIn,
   testId,
 }: {
   tool: ProfileTool;
+  disabled?: boolean;
   onSignIn: () => void;
   testId: string;
 }) {
@@ -174,6 +176,7 @@ export function SignInButton({
       variant="secondary"
       size="small"
       label={`Sign in to ${toolNames[tool]}`}
+      disabled={disabled}
       onClick={onSignIn}
       testId={testId}
     >
