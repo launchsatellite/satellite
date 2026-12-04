@@ -183,6 +183,8 @@ export function createProfileStore({
   let changing: Promise<unknown> = Promise.resolve();
   let choosing = false;
   let removing: ReadonlyMap<string, readonly string[]> = new Map();
+  const finished = new Set<string>();
+  let profilesWritten = false;
 
   const loadProfiles = async () => {
     loadingProfiles ??= readJsonFile(
@@ -268,15 +270,18 @@ export function createProfileStore({
     }
   };
 
+  const profilesKnown = async () => profilesWritten || (await loadProfiles()) === "read";
+
   const resumeRemovals = async () => {
-    if (doubtAll || (await loadProfiles()) !== "read" || unwritable.has(await loadUsed())) return;
-    for (const id of removing.keys()) {
-      if (profiles.some((profile) => profile.id === id)) continue;
-      try {
-        await finishRemoval(id);
-      } catch (error) {
-        console.error("Satellite could not finish removing a profile", error);
-      }
+    if (doubtAll || !(await profilesKnown()) || unwritable.has(await loadUsed())) return;
+    const left = new Map([...removing].filter(([id]) => profiles.some((kept) => kept.id === id)));
+    if (left.size === removing.size) return;
+    const done = [...removing.keys()].filter((id) => !left.has(id));
+    try {
+      await writeUsed(used, doubted, left);
+      for (const id of done) finished.add(id);
+    } catch (error) {
+      console.error("Satellite could not finish removing a profile", error);
     }
   };
 
@@ -308,6 +313,7 @@ export function createProfileStore({
       throw new BridgeFailure("failed", notSaved);
     }
     profiles = next;
+    profilesWritten = true;
   };
 
   const writeUsed = async (
@@ -330,13 +336,8 @@ export function createProfileStore({
     usedOnDisk = true;
   };
 
-  const finishRemoval = async (id: string) => {
-    const moved = removing.get(id);
-    if (moved === undefined) return;
-    const settled = new Set([...doubted].filter((projectId) => !moved.includes(projectId)));
-    const rest = new Map([...removing].filter(([profileId]) => profileId !== id));
-    await writeUsed(used, settled, rest, removalUnfinished);
-  };
+  const withoutProject = (projectId: string) =>
+    new Map([...removing].map(([id, moved]) => [id, moved.filter((kept) => kept !== projectId)]));
 
   const find = async (id: string): Promise<StoredProfile> => {
     await loadProfiles();
@@ -441,31 +442,40 @@ export function createProfileStore({
 
   const remove = (id: string) =>
     queued(async () => {
-      await loadProfiles();
+      refuseUnwritable(await loadProfiles());
       refuseUnwritable(await loadUsed());
       await loadDoubt();
-      const present = profiles.some((profile) => profile.id === id);
-      if (!present && !removing.has(id)) throw new BridgeFailure("not-found", noProfile);
-      if (present) {
-        const moved = [
-          ...new Set([
-            ...(removing.get(id) ?? []),
-            ...used.filter(({ profileId }) => profileId === id).map(({ projectId }) => projectId),
-          ]),
-        ];
-        if (moved.length > 0) {
-          if (!removing.has(id) && removing.size >= removingLimit) {
-            throw new BridgeFailure("refused", notSaved);
-          }
-          await writeUsed(
-            used.filter(({ profileId }) => profileId !== id),
-            new Set([...doubted, ...moved]),
-            new Map([...removing, [id, moved]]),
-          );
+      const without = new Map([...removing].filter(([profileId]) => profileId !== id));
+      if (!profiles.some((profile) => profile.id === id)) {
+        if (removing.has(id) && !(await profilesKnown())) {
+          throw new BridgeFailure("refused", notSaved);
         }
-        await writeProfiles(profiles.filter((profile) => profile.id !== id));
+        if (removing.has(id)) await writeUsed(used, doubted, without, removalUnfinished);
+        else if (!finished.has(id)) throw new BridgeFailure("not-found", noProfile);
+        return;
       }
-      await finishRemoval(id);
+      if (!removing.has(id) && removing.size >= removingLimit) {
+        throw new BridgeFailure("refused", notSaved);
+      }
+      const known = await store.list().then(
+        (projects) => new Set(projects.map((project) => project.id)),
+        () => {
+          throw new BridgeFailure("refused", projectsUnread);
+        },
+      );
+      const moved = [
+        ...new Set([
+          ...(removing.get(id) ?? []),
+          ...used.filter(({ profileId }) => profileId === id).map(({ projectId }) => projectId),
+        ]),
+      ].filter((projectId) => known.has(projectId));
+      await writeUsed(
+        used.filter(({ profileId }) => profileId !== id),
+        doubted,
+        new Map([...removing, [id, moved]]),
+      );
+      await writeProfiles(profiles.filter((profile) => profile.id !== id));
+      await writeUsed(used, doubted, without, removalUnfinished);
     });
 
   const use = (projectId: string, profileId: string | null) =>
@@ -476,15 +486,14 @@ export function createProfileStore({
       if (doubtAll) throw new BridgeFailure("refused", projectsUnread);
       const others = used.filter((entry) => entry.projectId !== projectId);
       const next = profileId === null ? others : [...others, { projectId, profileId }];
-      const wasDoubted = doubted.has(projectId);
+      const unsettled =
+        doubted.has(projectId) || [...removing.values()].some((moved) => moved.includes(projectId));
       const same = next.length === used.length && next.every((entry) => used.includes(entry));
-      if (same && !wasDoubted) return;
+      if (same && !unsettled) return;
       await writeUsed(
         next,
         new Set([...doubted].filter((kept) => kept !== projectId)),
-        new Map(
-          [...removing].map(([id, moved]) => [id, moved.filter((kept) => kept !== projectId)]),
-        ),
+        withoutProject(projectId),
       );
     });
 
@@ -566,13 +575,18 @@ export function createProfileStore({
       const kind = await loadUsed();
       await loadDoubt();
       const next = used.filter((entry) => entry.projectId !== projectId);
-      const wasDoubted = doubted.has(projectId);
-      if ((next.length === used.length && !wasDoubted) || unwritable.has(kind)) return;
       const nextDoubted = new Set([...doubted].filter((kept) => kept !== projectId));
+      const nextRemoving = withoutProject(projectId);
+      const changed =
+        next.length !== used.length ||
+        nextDoubted.size !== doubted.size ||
+        [...removing.values()].some((moved) => moved.includes(projectId));
+      if (!changed || unwritable.has(kind)) return;
       try {
-        await usedWriter.write(usedFileOf(next, nextDoubted));
+        await usedWriter.write(usedFileOf(next, nextDoubted, nextRemoving));
         used = next;
         doubted = nextDoubted;
+        removing = nextRemoving;
       } catch (error) {
         console.error("Satellite could not forget a removed project's profile", error);
       }
@@ -606,7 +620,9 @@ export function createProfileStore({
         ? []
         : doubtAll
           ? withoutChoice
-          : [...doubted].filter((id) => known === undefined || known.has(id));
+          : [...new Set([...doubted, ...[...removing.values()].flat()])].filter(
+              (id) => known === undefined || known.has(id),
+            );
       if (unsureIds.length > 0 || (readable && doubtAll)) notices.push(unsureNotice);
       return {
         profiles: [...profiles],
@@ -623,7 +639,17 @@ export function createProfileStore({
       if (!kinds.every(isReadable)) throw new BridgeFailure("refused", unreadable);
       const entry = used.find((candidate) => candidate.projectId === projectId);
       if (entry === undefined) {
-        if (doubted.has(projectId) || doubtAll) throw new BridgeFailure("refused", doubt);
+        const removal = [...removing].find(([, moved]) => moved.includes(projectId));
+        const removed = profiles.find(({ id }) => id === removal?.[0]);
+        if (removed !== undefined) {
+          throw new BridgeFailure(
+            "refused",
+            `Removing ${removed.name} didn't finish. Remove it again in Settings, Profiles, or pick a profile in Project settings.`,
+          );
+        }
+        if (removal !== undefined || doubted.has(projectId) || doubtAll) {
+          throw new BridgeFailure("refused", doubt);
+        }
         return undefined;
       }
       const found = profiles.find(({ id }) => id === entry.profileId);

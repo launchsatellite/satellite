@@ -128,6 +128,8 @@ async function refusal(run: Promise<unknown>): Promise<string> {
 const unreadable =
   "Satellite can't read your profiles, so it won't start this with a guess. Open Settings, Profiles.";
 const notSaved = "Satellite couldn't save the profile. Nothing changed.";
+const removingWork =
+  "Removing Work didn't finish. Remove it again in Settings, Profiles, or pick a profile in Project settings.";
 const projectsUnread = "Satellite can't read your projects right now. Try again in a moment.";
 const doubt =
   "Satellite can't tell this project's profile. Pick one in Project settings, then start again.";
@@ -614,10 +616,11 @@ describe("profile store", () => {
     await block("profiles.json");
     expect(await refusal(store.remove(profile.id))).toBe(notSaved);
     expect((await store.list()).profiles).toEqual([profile]);
-    expect(await refusal(store.profileOf(alphaId))).toBe(doubt);
+    expect(await refusal(store.profileOf(alphaId))).toBe(removingWork);
+    expect((await store.list()).unsure).toEqual([alphaId]);
     await store.flush();
     await unblock("profiles.json");
-    expect(await refusal(create().profileOf(alphaId))).toBe(doubt);
+    expect(await refusal(create().profileOf(alphaId))).toBe(removingWork);
     await store.remove(profile.id);
     expect(await store.profileOf(alphaId)).toBeUndefined();
     await store.flush();
@@ -647,7 +650,9 @@ describe("profile store", () => {
     expect(await refusal(store.remove(second.id))).toBe(notSaved);
     await unblock();
     await store.remove(first.id);
-    expect(await refusal(store.profileOf(alphaId))).toBe(doubt);
+    expect(await refusal(store.profileOf(alphaId))).toBe(
+      "Removing Client didn't finish. Remove it again in Settings, Profiles, or pick a profile in Project settings.",
+    );
     await store.remove(second.id);
     expect(await store.profileOf(alphaId)).toBeUndefined();
   });
@@ -757,12 +762,61 @@ describe("profile store", () => {
       expect(await refusal(store.profileOf(alphaId))).toBe(doubt);
       await store.flush();
       const done = finish === "retry" ? store : create();
-      if (finish === "retry") await store.remove(profile.id);
+      await done.remove(profile.id);
       expect(await done.profileOf(alphaId)).toBeUndefined();
       await done.flush();
       expect(await create().list()).toMatchObject({ profiles: [], used: [], unsure: [] });
-      expect(await refusal(done.remove(profile.id))).toBe("That profile is not in Satellite.");
+      expect(await refusal(done.remove(unknownId))).toBe("That profile is not in Satellite.");
     }
+  });
+
+  it("keeps an unfinished removal and its refusals while profiles.json can't be read", async () => {
+    const { home, create } = await setUp();
+    const store = create();
+    const { profile } = await store.save(draft("Work"));
+    await store.use(alphaId, profile.id);
+    await store.flush();
+    const file = join(home, "profiles.json");
+    const kept = await readFile(file, "utf8");
+    await rename(file, `${file}.kept`);
+    await mkdir(join(file, "inside"), { recursive: true });
+    expect(await refusal(store.remove(profile.id))).toBe(notSaved);
+    await rmdir(join(file, "inside"));
+    await rmdir(file);
+    await rename(`${file}.kept`, file);
+    await writeFile(file, "{ not json");
+    const unread = create();
+    expect(await refusal(unread.remove(profile.id))).toBe(notSaved);
+    expect(await refusal(unread.profileOf(alphaId))).toBe(unreadable);
+    await unread.flush();
+    await writeFile(file, kept);
+    const back = create();
+    expect(await refusal(back.profileOf(alphaId))).toBe(removingWork);
+    await back.remove(profile.id);
+    expect((await back.list()).profiles).toEqual([]);
+  });
+
+  it("forgetting a project drops it from an unfinished removal in the same write", async () => {
+    const { home, create } = await setUp();
+    const store = create();
+    const { profile } = await store.save(draft("Work"));
+    await store.use(alphaId, profile.id);
+    await store.flush();
+    const file = join(home, "profiles.json");
+    await rename(file, `${file}.kept`);
+    await mkdir(join(file, "inside"), { recursive: true });
+    expect(await refusal(store.remove(profile.id))).toBe(notSaved);
+    await store.forgetProject(alphaId);
+    await store.flush();
+    const saved: unknown = JSON.parse(await readFile(join(home, "project-profiles.json"), "utf8"));
+    expect(saved).toEqual({
+      version: 1,
+      used: [],
+      removing: [{ profileId: profile.id, projects: [] }],
+    });
+    await rmdir(join(file, "inside"));
+    await rmdir(file);
+    await rename(`${file}.kept`, file);
   });
 
   it("every mix of unreadable files gives one notice the page accepts", () => {
