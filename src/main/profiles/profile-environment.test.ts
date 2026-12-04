@@ -10,6 +10,9 @@ const shellEnvironment = {
   ANTHROPIC_API_KEY: "a",
   ANTHROPIC_AUTH_TOKEN: "b",
   CLAUDE_CODE_OAUTH_TOKEN: "c",
+  CLAUDE_CODE_USE_BEDROCK: "1",
+  CLAUDE_CODE_USE_VERTEX: "1",
+  CLAUDE_CODE_USE_FOUNDRY: "1",
   OPENAI_API_KEY: "d",
   CODEX_API_KEY: "e",
   GH_TOKEN: "f",
@@ -44,13 +47,16 @@ describe("profileOverlay and applyOverlay", () => {
     );
   });
 
-  it("own Claude Code sets CLAUDE_CONFIG_DIR and removes its three sign-in variables", () => {
+  it("own Claude Code sets CLAUDE_CONFIG_DIR and removes its sign-in variables and cloud switches", () => {
     const parts = { claude: "/profiles/work/claude", codex: null, gh: null };
     expect(applied(profile({ parts }))).toEqual({
       ...shellEnvironment,
       ANTHROPIC_API_KEY: undefined,
       ANTHROPIC_AUTH_TOKEN: undefined,
       CLAUDE_CODE_OAUTH_TOKEN: undefined,
+      CLAUDE_CODE_USE_BEDROCK: undefined,
+      CLAUDE_CODE_USE_VERTEX: undefined,
+      CLAUDE_CODE_USE_FOUNDRY: undefined,
       CLAUDE_CONFIG_DIR: "/profiles/work/claude",
     });
   });
@@ -108,6 +114,9 @@ describe("profileOverlay and applyOverlay", () => {
       ANTHROPIC_API_KEY: "a",
       ANTHROPIC_AUTH_TOKEN: "b",
       CLAUDE_CODE_OAUTH_TOKEN: "c",
+      CLAUDE_CODE_USE_BEDROCK: "1",
+      CLAUDE_CODE_USE_VERTEX: "1",
+      CLAUDE_CODE_USE_FOUNDRY: "1",
       OPENAI_API_KEY: "d",
       CODEX_API_KEY: "e",
       GH_TOKEN: "f",
@@ -214,6 +223,9 @@ describe("profileOverlay and applyOverlay", () => {
         "ANTHROPIC_API_KEY",
         "ANTHROPIC_AUTH_TOKEN",
         "CLAUDE_CODE_OAUTH_TOKEN",
+        "CLAUDE_CODE_USE_BEDROCK",
+        "CLAUDE_CODE_USE_VERTEX",
+        "CLAUDE_CODE_USE_FOUNDRY",
         "GIT_AUTHOR_NAME",
         "GIT_AUTHOR_EMAIL",
         "GIT_COMMITTER_NAME",

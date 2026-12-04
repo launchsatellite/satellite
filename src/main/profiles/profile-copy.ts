@@ -37,9 +37,6 @@ const droppedSettings = [
 const droppedEnv = new Set([
   ...profileTools.flatMap((tool) => signInVariables[tool]),
   ...commitVariables,
-  "CLAUDE_CODE_USE_BEDROCK",
-  "CLAUDE_CODE_USE_VERTEX",
-  "CLAUDE_CODE_USE_FOUNDRY",
 ]);
 const loginFiles = new Set([".credentials.json", "auth.json", "hosts.yml"]);
 const forcedLogin = /^\s*(forced_login_method|forced_chatgpt_workspace_id)\s*=/;
