@@ -24,6 +24,10 @@ npm ci
 
 Tests are written only where they catch a real, likely failure. Most proof comes from running the real app.
 
+## Outside contributions
+
+Satellite belongs to the Satellite Owners, who maintain it. A pull request from anyone else is merged only once its author has signed a contributor licence agreement with them, which the maintainer brings to the pull request.
+
 ## Guards
 
 Small local checks that keep mistakes out of `main`. Each is a plain rule in a text file, so adding one means adding a line.
