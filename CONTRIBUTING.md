@@ -26,7 +26,7 @@ Tests are written only where they catch a real, likely failure. Most proof comes
 
 ## Outside contributions
 
-Satellite belongs to the Satellite Owners. A pull request from outside the project is merged only once its author has signed a contributor licence agreement with them.
+Satellite belongs to the Satellite Owners, who maintain it. A pull request from anyone else is merged only once its author has signed a contributor licence agreement with them, which the maintainer brings to the pull request.
 
 ## Guards
 
