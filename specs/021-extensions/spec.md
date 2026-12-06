@@ -21,8 +21,8 @@ A small script, `/_satellite/view.js`, and a stylesheet, `/_satellite/theme.css`
 
 - **Theme.** `theme.css` holds the four fonts and parts that mirror Satellite's own, buttons, inputs, rows, checkboxes, chips, menus, status pixels and the tab look, all drawn from the app's tokens. `view.js` sets every app token, `--bg` to `--shadow` with the paired grounds, as CSS variables on the page, sets `data-theme` to `light` or `dark`, and updates them live with every theme change, curated themes included. A view that wants its own look leaves them out.
 - **`satellite.context`.** The selected project's id, name and folder, and the workspace's name, folder and branch, with an event whenever they change.
-- **`satellite.store`.** `read`, `write`, `list` and `remove` of the extension's own files, each either for the selected project or shared across projects, with an event when a file changes on disk.
-- **`satellite.copy`.** Puts text on the clipboard.
+- **`satellite.store`.** `read`, `write`, `list` and `remove` of the extension's own files, each for the selected project, for a project the view names by its id, or shared across projects, with an event when a file changes on disk. Naming the project lets a save started before a switch land in the note it was typed in. The extension is always the one whose frame sent the call, never one the message names.
+- **`satellite.copy`.** Puts text on the clipboard, only right after a press inside that view's own frame, once per press, never after a press elsewhere in the window or in another view, so a view can't replace the clipboard behind the person's back.
 - **`satellite.open`.** Asks to open an `http` or `https` address, which Satellite shows in the link dialog it uses everywhere else, with Cancel first.
 - **`satellite.helper`.** `send` and an event for messages, present only when the extension declares a helper.
 
@@ -31,7 +31,7 @@ A small script, `/_satellite/view.js`, and a stylesheet, `/_satellite/theme.css`
 - **The rail.** The rail's title row becomes named tabs. Workspace comes first and is the rail exactly as it is today, its label still the place it shows, and every rail view of an extension that is on follows by its title, in the order set in Settings. A tab is at most 92px wide, ends in an ellipsis and shows its whole title in a tooltip. Tabs that don't fit go under a chevron at the end of the row, a menu of every rail view in order. Picking one there takes the last visible place, so the shown view always has a visible tab. The view fills the rail below the row. The shown rail tab is one choice for the whole window and comes back after a restart, so switching workspace keeps Notepad open on that project's note. A folded or hidden rail behaves as today and shows the same tab when it opens again. A tab whose extension is turned off or removed gives way to Workspace.
 - **The centre.** A view with `in` `tab` opens as a tab after the sessions, the terminal and the file and diff tabs, from the tab strip's plus menu after Terminal, or from the command menu. Its tab carries the `extension` line icon, a rounded square, never a state pixel, and one copy of each view opens per workspace. These tabs close with the workspace and don't come back after a restart.
 - **The command menu.** Show followed by the view's title for every rail view, Open followed by the title for every centre view, and Reload this view while one is shown.
-- **Lifetime.** A view loads when it is shown and unloads when it is hidden or closed. A view that fails to load says so in its place, with Reload.
+- **Lifetime.** A view loads when it is shown and unloads when it is hidden or closed. Before it unloads, Satellite tells it and waits until it answers or a second passes, so a save it starts on hiding lands first. A frame navigates only within its own extension's origin, so a view can't load another extension. A view that fails to load says so in its place, with Reload.
 
 ### Helpers
 
@@ -63,7 +63,7 @@ A small script, `/_satellite/view.js`, and a stylesheet, `/_satellite/theme.css`
 
 - One markdown note per project in the rail, `note.md` in the project's data folder, so Open in Finder shows a file any editor opens.
 - An editor on CodeMirror 6 with live preview. Markdown renders as you type, and its marks show only on the line the cursor is on. Headings, emphasis, strikethrough, inline and fenced code, quotes, lists, task lists with checkboxes that toggle on click, links and rules, following GitHub flavoured markdown.
-- Saves half a second after typing stops and when the view hides, and reloads a change made on disk unless the cursor is in the note.
+- Saves half a second after typing stops and when the view hides, each save naming the project its text belongs to, so switching project mid-save never writes into another note. The store handles one extension's requests in the order they were sent, reads included, and finishes every write it was sent even once the view is gone. So a save sent on hiding always lands, the newest text sent is what stays on disk, and a note opened again while its save is still running reads the saved text. A change made on disk reloads only while nothing typed is unsaved, otherwise the typed text wins and is saved over it.
 - Links open through `satellite.open`. No agent action, and copying is the way to hand text over.
 - Drawn only with Satellite's tokens and parts, so it matches every theme.
 
