@@ -4,5 +4,6 @@
   "name": "Notepad",
   "version": "1.0.0",
   "description": "The release the gh stand-in serves, its version taken from each tag.",
+  "icon": "icon.png",
   "views": [{ "id": "note", "title": "Notepad", "in": "rail", "page": "note.html" }]
 }

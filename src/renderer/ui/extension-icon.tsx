@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 const slotCells = [
   [1, 0],
   [2, 0],
@@ -15,14 +17,18 @@ const slotCells = [
 ] as const;
 
 export function ExtensionIcon({ icon, testId }: { icon: string | null; testId?: string }) {
+  const [broken, setBroken] = useState<string | null>(null);
   const box = "size-8 flex-none overflow-hidden rounded-[9px]";
-  if (icon !== null) {
+  if (icon !== null && icon !== broken) {
     return (
       <span data-testid={testId} data-icon="own" aria-hidden="true" className={`block ${box}`}>
         <img
           src={`data:image/png;base64,${icon}`}
           alt=""
           draggable={false}
+          onError={() => {
+            setBroken(icon);
+          }}
           className="block size-full object-cover"
         />
       </span>
