@@ -117,7 +117,7 @@ import { NewWorkspacePage } from "../workspaces/new-workspace-page.tsx";
 import type { PanelView } from "../rail/panel.tsx";
 import { Rail } from "../rail/rail.tsx";
 import { workspaceTab } from "../rail/rail-tabs.tsx";
-import { ExtensionFrame } from "../extensions/extension-frame.tsx";
+import { ExtensionSlot } from "../extensions/extension-frame.tsx";
 import { useFrameHost } from "../extensions/frame-host.ts";
 import { useInstalledViews, viewKey } from "../extensions/use-installed-views.ts";
 import { openByDefault, type PanelId } from "../rail/rail-panels.ts";
@@ -2660,16 +2660,17 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                     )
                   }
                   viewPane={
-                    viewFront !== undefined && (
-                      <ExtensionFrame
-                        key={`${hereText ?? ""} ${viewFront.key}`}
-                        view={viewFront}
-                        context={viewContext}
-                        host={frameHost}
-                        reloads={viewReloads.get(viewFront.key) ?? 0}
-                        testId="centre-view"
-                      />
-                    )
+                    <ExtensionSlot
+                      shown={
+                        viewFront !== undefined && sessionsShown && page === null && !tiled
+                          ? { id: `${hereText ?? ""} ${viewFront.key}`, view: viewFront }
+                          : undefined
+                      }
+                      context={viewContext}
+                      host={frameHost}
+                      reloads={viewFront === undefined ? 0 : (viewReloads.get(viewFront.key) ?? 0)}
+                      testId="centre-view"
+                    />
                   }
                   onSessionsFront={showSessions}
                   closing={closing.checking}
@@ -2708,16 +2709,17 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                 tab={railView?.key ?? workspaceTab}
                 onTab={showRailTab}
                 viewPane={
-                  railView !== undefined && (
-                    <ExtensionFrame
-                      key={railView.key}
-                      view={railView}
-                      context={viewContext}
-                      host={frameHost}
-                      reloads={viewReloads.get(railView.key) ?? 0}
-                      testId="rail-view"
-                    />
-                  )
+                  <ExtensionSlot
+                    shown={
+                      railView !== undefined && railOpen
+                        ? { id: railView.key, view: railView }
+                        : undefined
+                    }
+                    context={viewContext}
+                    host={frameHost}
+                    reloads={railView === undefined ? 0 : (viewReloads.get(railView.key) ?? 0)}
+                    testId="rail-view"
+                  />
                 }
                 frame={frameLook}
                 frameLeft={width - columns.rail}

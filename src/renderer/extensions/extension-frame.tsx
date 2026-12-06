@@ -3,6 +3,7 @@ import {
   viewCall,
   viewCallId,
   viewLimits,
+  viewHidden,
   viewReady,
   type ParentMessage,
   type ViewCall,
@@ -12,6 +13,7 @@ import {
   type ViewStoreChange,
 } from "../../shared/extensions/view-messages.ts";
 import { Button } from "../ui/button.tsx";
+import { VisibleName } from "../ui/visible-name.tsx";
 import { onThemeChange } from "../ui/shown-theme.ts";
 import { viewTheme } from "./view-theme.ts";
 
@@ -30,18 +32,31 @@ export interface FrameHost {
   onStoreChange: (extensionId: string, listener: (change: ViewStoreChange) => void) => () => void;
 }
 
-interface ExtensionFrameProps {
-  view: FrameView;
+interface FrameShared {
   context: ViewContext;
   host: FrameHost;
   reloads: number;
   testId: string;
 }
 
+interface ExtensionFrameProps extends FrameShared {
+  view: FrameView;
+  leaving: boolean;
+  onGone: () => void;
+}
+
+interface SlotEntry {
+  id: string;
+  mount: string;
+  view: FrameView;
+  leaving: boolean;
+}
+
 type Phase = "loading" | "ready" | "failed";
 
 const readyWithinMs = 8000;
 const activationMs = 5000;
+const hideWithinMs = 1000;
 const invalidCall = "Satellite couldn't read that call.";
 const busyCall = "This view is waiting on too many calls already.";
 
@@ -53,18 +68,26 @@ function pageAddress({ extensionId, page }: FrameView): string {
   return new URL(page, `${extensionOrigin(extensionId)}/`).href;
 }
 
-export function ExtensionFrame({ view, context, host, reloads, testId }: ExtensionFrameProps) {
+function ExtensionFrame({
+  view,
+  context,
+  host,
+  reloads,
+  testId,
+  leaving,
+  onGone,
+}: ExtensionFrameProps) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [attempt, setAttempt] = useState(0);
   const [reached, setReached] = useState<{ key: string; phase: Phase } | null>(null);
-  const latest = useRef({ context, host, view });
+  const latest = useRef({ context, host, view, leaving, onGone });
   const ready = useRef(false);
   const origin = extensionOrigin(view.extensionId);
   const key = `${pageAddress(view)} ${String(reloads)} ${String(attempt)}`;
   const phase = reached?.key === key ? reached.phase : "loading";
 
   useEffect(() => {
-    latest.current = { context, host, view };
+    latest.current = { context, host, view, leaving, onGone };
   });
 
   useEffect(() => {
@@ -76,9 +99,9 @@ export function ExtensionFrame({ view, context, host, reloads, testId }: Extensi
       if (frame.current !== null && document.activeElement === frame.current) entered = true;
     };
     const pressedHere = (call: ViewCall): boolean => {
-      if (call.method !== "copy" && call.method !== "open") return false;
+      if (call.method !== "copy") return false;
       const element = frame.current;
-      if (!call.params.pressed || element === null) return false;
+      if (!call.params.activation || element === null) return false;
       if (!navigator.userActivation.isActive || document.activeElement !== element) return false;
       const now = performance.now();
       if (!entered && now - honouredAt < activationMs) return false;
@@ -132,6 +155,10 @@ export function ExtensionFrame({ view, context, host, reloads, testId }: Extensi
         return;
       }
       if (!ready.current) return;
+      if (viewHidden.safeParse(data).success) {
+        if (latest.current.leaving) latest.current.onGone();
+        return;
+      }
       const parsed = viewCall.safeParse(data);
       if (parsed.success) {
         run(parsed.data);
@@ -160,6 +187,23 @@ export function ExtensionFrame({ view, context, host, reloads, testId }: Extensi
     };
   }, [key, origin, view.extensionId]);
 
+  useEffect(() => {
+    if (!leaving) return;
+    const gone = () => {
+      latest.current.onGone();
+    };
+    if (!ready.current) {
+      gone();
+      return;
+    }
+    const message: ParentMessage = { satellite: 1, kind: "event", name: "hide", payload: null };
+    frame.current?.contentWindow?.postMessage(message, origin);
+    const timer = window.setTimeout(gone, hideWithinMs);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [leaving, origin]);
+
   const contextText = JSON.stringify(context);
   useEffect(() => {
     if (!ready.current) return;
@@ -173,10 +217,17 @@ export function ExtensionFrame({ view, context, host, reloads, testId }: Extensi
   }, [contextText, origin]);
 
   return (
-    <div data-testid={testId} data-phase={phase} className="relative flex min-h-0 flex-1 flex-col">
+    <div
+      data-testid={leaving ? `${testId}-leaving` : testId}
+      data-phase={phase}
+      hidden={leaving}
+      className="relative flex min-h-0 flex-1 flex-col"
+    >
       {phase === "failed" ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
-          <p className="text-[13px] text-fg2">{view.title} didn't load.</p>
+          <p className="text-[13px] text-fg2">
+            <VisibleName text={view.title} /> didn't load.
+          </p>
           <Button
             variant="secondary"
             size="small"
@@ -203,4 +254,33 @@ export function ExtensionFrame({ view, context, host, reloads, testId }: Extensi
       )}
     </div>
   );
+}
+
+export function ExtensionSlot({
+  shown,
+  ...shared
+}: FrameShared & { shown: { id: string; view: FrameView } | undefined }) {
+  const [entries, setEntries] = useState<readonly SlotEntry[]>([]);
+  const live = entries.filter((entry) => !entry.leaving);
+  const settled =
+    shown === undefined ? live.length === 0 : live.length === 1 && live[0]?.id === shown.id;
+  if (!settled) {
+    setEntries((current) => [
+      ...current.map((entry) => (entry.leaving ? entry : { ...entry, leaving: true })),
+      ...(shown === undefined
+        ? []
+        : [{ id: shown.id, mount: crypto.randomUUID(), view: shown.view, leaving: false }]),
+    ]);
+  }
+  return entries.map((entry) => (
+    <ExtensionFrame
+      key={entry.mount}
+      {...shared}
+      view={!entry.leaving && shown?.id === entry.id ? shown.view : entry.view}
+      leaving={entry.leaving}
+      onGone={() => {
+        setEntries((current) => current.filter((each) => each.mount !== entry.mount));
+      }}
+    />
+  ));
 }

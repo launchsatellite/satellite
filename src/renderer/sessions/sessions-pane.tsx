@@ -596,16 +596,15 @@ export function SessionsPane({
       >
         {diffPane}
       </div>
-      {viewFront && (
-        <div
-          role="tabpanel"
-          id={viewTabPanelId}
-          aria-labelledby={viewTabLabel(files.views)}
-          className="flex min-h-0 flex-1 flex-col"
-        >
-          {viewPane}
-        </div>
-      )}
+      <div
+        role="tabpanel"
+        id={viewTabPanelId}
+        aria-labelledby={viewTabLabel(files.views)}
+        hidden={!viewFront}
+        className="flex min-h-0 flex-1 flex-col"
+      >
+        {viewPane}
+      </div>
       <div
         ref={setStage}
         hidden={tiled === null ? shownTab === undefined || covered : tiles.length === 0}

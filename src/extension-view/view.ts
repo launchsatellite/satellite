@@ -26,6 +26,7 @@ interface Listeners {
   context: Set<(context: ViewContext) => void>;
   theme: Set<(theme: { type: ThemeType }) => void>;
   store: Set<(change: ViewStoreChange) => void>;
+  hide: Set<(value: undefined) => unknown>;
 }
 
 const errorCodes: readonly ViewErrorCode[] = [
@@ -42,7 +43,12 @@ const tokenChars = 1000;
 const parent = window.parent;
 const waiting = new Map<number, Waiting>();
 const queued: Outgoing[] = [];
-const listeners: Listeners = { context: new Set(), theme: new Set(), store: new Set() };
+const listeners: Listeners = {
+  context: new Set(),
+  theme: new Set(),
+  store: new Set(),
+  hide: new Set(),
+};
 const applied = new Set<string>();
 let parentOrigin: string | null = null;
 let nextId = 1;
@@ -178,10 +184,23 @@ function settle(message: Record<string, unknown>): void {
   pending.reject(new SatelliteError(code, text));
 }
 
+async function hide(): Promise<void> {
+  await Promise.allSettled(
+    [...listeners.hide].map(async (listener) => {
+      await listener(undefined);
+    }),
+  );
+  if (parentOrigin !== null) parent.postMessage({ satellite: 1, kind: "hidden" }, parentOrigin);
+}
+
 function onEvent(name: unknown, payload: unknown): void {
   const eventName: ViewEventName | undefined =
-    name === "context" || name === "theme" || name === "store" ? name : undefined;
-  if (eventName === "context") {
+    name === "context" || name === "theme" || name === "store" || name === "hide"
+      ? name
+      : undefined;
+  if (eventName === "hide") {
+    void hide();
+  } else if (eventName === "context") {
     const context = contextOf(payload);
     if (context !== undefined) emit(listeners.context, context);
   } else if (eventName === "theme") {
@@ -250,9 +269,10 @@ const satellite = Object.freeze({
   onTheme: (listener: (theme: { type: ThemeType }) => void) => listen(listeners.theme, listener),
   store,
   copy: (text: string) =>
-    call("copy", { text, pressed: navigator.userActivation.isActive }).then(() => undefined),
+    call("copy", { text, activation: navigator.userActivation.isActive }).then(() => undefined),
   open: (url: string) =>
-    call("open", { url, pressed: navigator.userActivation.isActive }).then(() => undefined),
+    call("open", { url }).then(() => undefined),
+  onHide: (listener: () => unknown) => listen(listeners.hide, listener),
   helper: null,
 });
 

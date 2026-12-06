@@ -31,14 +31,13 @@ export const viewCall = z.discriminatedUnion("method", [
   call("store.write", z.strictObject({ name, text, shared, project })),
   call("store.list", z.strictObject({ shared, project })),
   call("store.remove", z.strictObject({ name, shared, project })),
-  call("copy", z.strictObject({ text, pressed: z.boolean() })),
-  call(
-    "open",
-    z.strictObject({ url: z.string().min(1).max(viewLimits.urlChars), pressed: z.boolean() }),
-  ),
+  call("copy", z.strictObject({ text, activation: z.boolean() })),
+  call("open", z.strictObject({ url: z.string().min(1).max(viewLimits.urlChars) })),
 ]);
 
 export const viewReady = z.strictObject({ satellite: z.literal(1), kind: z.literal("ready") });
+
+export const viewHidden = z.strictObject({ satellite: z.literal(1), kind: z.literal("hidden") });
 
 export const viewCallId = z.object({
   satellite: z.literal(1),
@@ -64,7 +63,7 @@ export interface ViewStoreChange {
   project: string | null;
 }
 
-export type ViewEventName = "context" | "theme" | "store";
+export type ViewEventName = "context" | "theme" | "store" | "hide";
 
 export type ParentMessage =
   | {

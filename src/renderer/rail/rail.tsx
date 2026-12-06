@@ -276,16 +276,15 @@ export function Rail({
           ))}
         </div>
       </div>
-      {!workspaceShown && !folded && place !== null && (
-        <div
-          role="tabpanel"
-          id="rail-view"
-          aria-labelledby={`rail-tab-${tabs.find((each) => each.key === tab)?.testKey ?? ""}`}
-          className="flex min-h-0 flex-1 flex-col"
-        >
-          {viewPane}
-        </div>
-      )}
+      <div
+        role="tabpanel"
+        id="rail-view"
+        aria-labelledby={`rail-tab-${tabs.find((each) => each.key === tab)?.testKey ?? ""}`}
+        hidden={workspaceShown || folded || place === null}
+        className="flex min-h-0 flex-1 flex-col"
+      >
+        {viewPane}
+      </div>
     </div>
   );
 }
