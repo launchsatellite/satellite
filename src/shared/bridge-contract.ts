@@ -446,7 +446,7 @@ const extensionView = z.strictObject({
   icon: z
     .string()
     .regex(/^[A-Za-z0-9+/]*={0,2}$/)
-    .max(looksLimits.iconBase64Chars)
+    .max(extensionLimits.iconBase64Chars)
     .nullable(),
   version: z.string().max(extensionLimits.versionChars),
   description: z.string().max(extensionLimits.descriptionChars),

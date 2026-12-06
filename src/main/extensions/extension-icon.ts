@@ -4,9 +4,6 @@ import { extensionLimits } from "../../shared/extensions/manifest.ts";
 import { nonBlocking, noFollow, readUpTo } from "../platform/file-system.ts";
 import { resolveInside } from "../platform/paths.ts";
 
-export type ShrinkIcon = (png: Buffer) => Buffer | undefined;
-
-export const extensionIconSide = 64;
 const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const smallestSide = 64;
 const largestSide = 1024;
@@ -19,11 +16,7 @@ function squareSide(bytes: Buffer): number | undefined {
   return width === height ? width : undefined;
 }
 
-export async function readIcon(
-  folder: string,
-  path: string,
-  shrink: ShrinkIcon,
-): Promise<string | null> {
+export async function readIcon(folder: string, path: string): Promise<string | null> {
   const file = await resolveInside(folder, path);
   const handle =
     file === undefined
@@ -37,7 +30,7 @@ export async function readIcon(
     const side = squareSide(bytes);
     if (bytes.length > extensionLimits.iconBytes || side === undefined) return null;
     if (side < smallestSide || side > largestSide) return null;
-    return shrink(bytes)?.toString("base64") ?? null;
+    return bytes.toString("base64");
   } catch {
     return null;
   } finally {

@@ -50,7 +50,7 @@ import {
 } from "./extension-store.ts";
 import { runTool } from "../platform/tools.ts";
 import { fetchRelease, latestTag, type FetchedRelease, type RunGh } from "./github-install.ts";
-import { readIcon, type ShrinkIcon } from "./extension-icon.ts";
+import { readIcon } from "./extension-icon.ts";
 import { declaredHelper, resolveHelper } from "./helper-command.ts";
 import { createHelpers, type HelperLaunch } from "./helper-process.ts";
 import { fitsHelperQuestion, helperQuestion } from "./helper-question.ts";
@@ -94,7 +94,6 @@ interface ExtensionsOptions {
   window: () => BrowserWindow | undefined;
   profiles: Pick<ProfileStore, "profileOf">;
   confirm: (question: MessageBoxOptions) => Promise<boolean>;
-  shrinkIcon: ShrinkIcon;
 }
 interface Installed {
   entry: ExtensionEntry;
@@ -194,7 +193,6 @@ export function createExtensions({
   trash,
   profiles,
   confirm,
-  shrinkIcon,
 }: ExtensionsOptions): Extensions {
   const list = createExtensionList(home);
   const pages = new Set<BridgeOwner>();
@@ -227,7 +225,7 @@ export function createExtensions({
         const folder = installedFolder(home, entry);
         const read = await readManifestFile(folder, entry.id);
         const path = read.ok ? read.manifest.icon : undefined;
-        const icon = path === undefined ? null : await readIcon(folder, path, shrinkIcon);
+        const icon = path === undefined ? null : await readIcon(folder, path);
         return { entry, read, icon };
       }),
     );

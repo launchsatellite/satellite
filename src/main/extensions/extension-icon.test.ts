@@ -14,8 +14,6 @@ function png(width: number, height: number): Buffer {
   return header;
 }
 
-const shrink = () => Buffer.from("small");
-
 async function folderWith(files: Record<string, Buffer>): Promise<string> {
   const folder = await mkdtemp(join(tmpdir(), "extension-icon-"));
   for (const [name, bytes] of Object.entries(files)) await writeFile(join(folder, name), bytes);
@@ -23,11 +21,9 @@ async function folderWith(files: Record<string, Buffer>): Promise<string> {
 }
 
 describe("readIcon", () => {
-  it("shrinks a square png inside the folder", async () => {
+  it("answers a square png inside the folder as it is", async () => {
     const folder = await folderWith({ "icon.png": png(256, 256) });
-    expect(await readIcon(folder, "icon.png", shrink)).toBe(
-      Buffer.from("small").toString("base64"),
-    );
+    expect(await readIcon(folder, "icon.png")).toBe(png(256, 256).toString("base64"));
   });
 
   it("falls back for a missing, non-square, tiny, huge or non-png file", async () => {
@@ -36,7 +32,7 @@ describe("readIcon", () => {
       "tiny.png": png(16, 16),
       "huge.png": png(4096, 4096),
       "fake.png": Buffer.from("<svg onload=alert(1)>"),
-      "heavy.png": Buffer.concat([png(256, 256), Buffer.alloc(300_000)]),
+      "heavy.png": Buffer.concat([png(256, 256), Buffer.alloc(110_000)]),
     });
     for (const name of [
       "missing.png",
@@ -46,7 +42,7 @@ describe("readIcon", () => {
       "fake.png",
       "heavy.png",
     ]) {
-      expect(await readIcon(folder, name, shrink), name).toBeNull();
+      expect(await readIcon(folder, name), name).toBeNull();
     }
   });
 
@@ -54,11 +50,6 @@ describe("readIcon", () => {
     const outside = await folderWith({ "icon.png": png(256, 256) });
     const folder = await folderWith({});
     await symlink(join(outside, "icon.png"), join(folder, "icon.png"));
-    expect(await readIcon(folder, "icon.png", shrink)).toBeNull();
-  });
-
-  it("falls back when the image doesn't decode", async () => {
-    const folder = await folderWith({ "icon.png": png(256, 256) });
-    expect(await readIcon(folder, "icon.png", () => undefined)).toBeNull();
+    expect(await readIcon(folder, "icon.png")).toBeNull();
   });
 });

@@ -7,10 +7,9 @@ import { createChanges, type Changes } from "./changes/changes-handlers.ts";
 import { protectHome } from "./changes/file-sides.ts";
 import { createFiles, type Files } from "./files/files-handlers.ts";
 import { createExtensions, type Extensions } from "./extensions/extension-handlers.ts";
-import { extensionIconSide } from "./extensions/extension-icon.ts";
 import { noticeSubject } from "./inbox/notice-subject.ts";
 import { createNotices, type Needing, type Notices } from "./inbox/notices.ts";
-import { cutWithElectron, shrinkWithElectron } from "./looks/icon-image.ts";
+import { cutWithElectron } from "./looks/icon-image.ts";
 import { createLooks, type Looks } from "./looks/project-looks.ts";
 import { chooseFolder, chooseImage, chooseProfileFolder } from "./platform/folder-dialog.ts";
 import { emptyOverlay, overlayLines, profileOverlay } from "./profiles/profile-environment.ts";
@@ -360,7 +359,6 @@ function assemble(home: string): Parts {
     trash: moveToTrash,
     profiles,
     confirm: askToConfirm,
-    shrinkIcon: shrinkWithElectron(extensionIconSide),
   });
   const processes = createProcesses({ roots: () => terminals.roots() });
   const changes = createChanges({ home, store: projects.store });
