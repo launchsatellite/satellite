@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isViewLoad, leavesView } from "./view-frames.ts";
+import { isViewLoad, leavesView, startedByWindow } from "./view-frames.ts";
 
 const served = (id: string) => id === "acme.issues";
 
@@ -29,8 +29,8 @@ describe("isViewLoad", () => {
 });
 
 describe("leavesView", () => {
-  it("cancels anything a view asks for outside its own origin", () => {
-    const view = "extension://acme.issues";
+  it("cancels anything an opaque view asks for outside its own folder's origin", () => {
+    const frame = "extension://acme.issues/index.html";
     for (const url of [
       "https://example.com/",
       "http://127.0.0.1:8080/",
@@ -40,13 +40,31 @@ describe("leavesView", () => {
       "extension://acme.other/index.html",
       "file:///etc/passwd",
     ]) {
-      expect(leavesView(url, view), url).toBe(true);
+      expect(leavesView(url, "null", frame), url).toBe(true);
+      expect(leavesView(url, "extension://acme.issues", undefined), url).toBe(true);
     }
-    expect(leavesView("extension://acme.issues/app.js", view)).toBe(false);
+    expect(leavesView("extension://acme.issues/app.js", "null", frame)).toBe(false);
+  });
+
+  it("cancels an opaque request whose frame is gone or isn't a view", () => {
+    expect(leavesView("extension://acme.issues/app.js", "null", undefined)).toBe(true);
+    expect(leavesView("https://example.com/", "null", "app://satellite/index.html")).toBe(true);
   });
 
   it("leaves the window's own requests alone", () => {
-    expect(leavesView("https://example.com/", "app://satellite")).toBe(false);
-    expect(leavesView("https://example.com/", undefined)).toBe(false);
+    expect(leavesView("https://example.com/", "app://satellite", undefined)).toBe(false);
+    expect(leavesView("https://example.com/", undefined, undefined)).toBe(false);
+  });
+});
+
+describe("startedByWindow", () => {
+  it("takes the window's top frame or the browser itself, never a view", () => {
+    expect(startedByWindow(undefined)).toBe(true);
+    expect(startedByWindow(null)).toBe(true);
+    expect(startedByWindow({ parent: null, url: "app://satellite/index.html" })).toBe(true);
+    expect(startedByWindow({ parent: {}, url: "extension://acme.issues/index.html" })).toBe(false);
+    expect(startedByWindow({ parent: null, url: "extension://acme.issues/index.html" })).toBe(
+      false,
+    );
   });
 });

@@ -39,7 +39,10 @@ async function serve(request: Request, rendererRoot: string): Promise<Response> 
 export function registerAppScheme(): void {
   protocol.registerSchemesAsPrivileged([
     { scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true } },
-    { scheme: "extension", privileges: { standard: true, secure: true, supportFetchAPI: true } },
+    {
+      scheme: "extension",
+      privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
+    },
   ]);
 }
 

@@ -1,6 +1,7 @@
 import { constants } from "node:fs";
 import { open } from "node:fs/promises";
 import { extname } from "node:path";
+import { Readable } from "node:stream";
 import { runtimeFolder } from "../../shared/extensions/manifest.ts";
 import { nonBlocking, noFollow } from "../platform/file-system.ts";
 import { resolveInside } from "../platform/paths.ts";
@@ -57,6 +58,7 @@ function headers(developmentOrigin: string | undefined, type?: string): Headers 
   const result = new Headers({
     "Content-Security-Policy": viewPolicy(developmentOrigin),
     "X-Content-Type-Options": "nosniff",
+    "Access-Control-Allow-Origin": "null",
   });
   if (type !== undefined) result.set("Content-Type", type);
   return result;
@@ -70,18 +72,17 @@ function decodedPath(pathname: string): string | undefined {
   }
 }
 
-async function readServed(file: string): Promise<Uint8Array | undefined> {
+async function openServed(file: string): Promise<ReadableStream | undefined> {
   const handle = await open(file, constants.O_RDONLY | noFollow | nonBlocking).catch(
     () => undefined,
   );
   if (handle === undefined) return undefined;
-  try {
-    const info = await handle.stat();
-    if (!info.isFile() || info.size > servedBytes) return undefined;
-    return await handle.readFile();
-  } finally {
+  const info = await handle.stat().catch(() => undefined);
+  if (info?.isFile() !== true || info.size > servedBytes) {
     await handle.close();
+    return undefined;
   }
+  return Readable.toWeb(handle.createReadStream({ end: servedBytes - 1 }));
 }
 
 async function servedFile(url: URL, origins: ExtensionOrigins): Promise<string | undefined> {
@@ -104,7 +105,7 @@ export async function serveExtension(
     request.method === "GET" && url.protocol === "extension:" && url.host === url.hostname
       ? await servedFile(url, origins)
       : undefined;
-  const body = file === undefined ? undefined : await readServed(file);
+  const body = file === undefined ? undefined : await openServed(file);
   if (file === undefined || body === undefined) {
     return new Response("Not found", { status: 404, headers: headers(origins.developmentOrigin) });
   }

@@ -25,7 +25,23 @@ export function isViewLoad(
   return isServed(url.hostname) && (fresh || originOf(frameUrl) === originOf(target));
 }
 
-export function leavesView(target: string, initiatorOrigin: string | undefined): boolean {
-  if (initiatorOrigin?.startsWith(`${viewScheme}//`) !== true) return false;
-  return originOf(target) !== initiatorOrigin;
+export function startedByWindow(
+  initiator: { parent: unknown; url: string } | null | undefined,
+): boolean {
+  if (initiator === undefined || initiator === null) return true;
+  return initiator.parent === null && parsed(initiator.url)?.protocol !== viewScheme;
+}
+
+export function leavesView(
+  target: string,
+  initiatorOrigin: string | undefined,
+  frameUrl: string | undefined,
+): boolean {
+  if (initiatorOrigin?.startsWith(`${viewScheme}//`) === true) {
+    return originOf(target) !== initiatorOrigin;
+  }
+  if (initiatorOrigin !== "null") return false;
+  const view = frameUrl === undefined ? undefined : parsed(frameUrl);
+  if (view?.protocol !== viewScheme) return true;
+  return originOf(target) !== originOf(view.href);
 }

@@ -13,7 +13,12 @@ import {
 import { BridgeFailure, type BridgeHandlers, type BridgeOwner } from "../bridge/registry.ts";
 import { revealInFolder } from "../platform/browser.ts";
 import { nonBlocking, noFollow } from "../platform/file-system.ts";
-import { isFullyQualified, isInsidePath, resolveInside } from "../platform/paths.ts";
+import {
+  isFullyQualified,
+  isInsidePath,
+  realpathOrUndefined,
+  resolveInside,
+} from "../platform/paths.ts";
 import type { ProjectStore } from "../projects/project-list.ts";
 import { shownFolder } from "../projects/project-list.ts";
 import type { Watch } from "../watch/watch-service.ts";
@@ -62,7 +67,6 @@ interface ExtensionsOptions {
   watch: Pick<Watch, "watchFiles">;
   chooseFolder: (window: BrowserWindow | undefined) => Promise<string | undefined>;
   trash: (path: string) => Promise<void>;
-  clearStorage: (origin: string) => Promise<void>;
   window: () => BrowserWindow | undefined;
 }
 interface Installed {
@@ -143,7 +147,6 @@ export function createExtensions({
   chooseFolder,
   window,
   trash,
-  clearStorage,
 }: ExtensionsOptions): Extensions {
   const list = createExtensionList(home);
   const pages = new Set<BridgeOwner>();
@@ -247,12 +250,14 @@ export function createExtensions({
   };
 
   const addFolder = async (): Promise<ExtensionEntry | undefined> => {
-    const path = await chooseFolder(window());
-    if (path === undefined) return undefined;
-    if (!isFullyQualified(path)) {
+    const chosen = await chooseFolder(window());
+    if (chosen === undefined) return undefined;
+    const path = isFullyQualified(chosen) ? await realpathOrUndefined(chosen) : undefined;
+    const realHome = (await realpathOrUndefined(home)) ?? home;
+    if (path === undefined) {
       throw new BridgeFailure("refused", "Choose a folder on this computer.");
     }
-    if (isInsidePath(path, home) || isInsidePath(home, path)) {
+    if (isInsidePath(path, realHome) || isInsidePath(realHome, path)) {
       throw new BridgeFailure("refused", "Choose a folder outside Satellite's own home.");
     }
     const read = await readManifestFile(path);
@@ -303,9 +308,6 @@ export function createExtensions({
         await loaded;
         installedOf(id);
         await trashInstalled(home, id, trash);
-        await clearStorage(`extension://${id}`).catch((error: unknown) => {
-          console.error(`Satellite could not clear the storage of ${id}`, error);
-        });
         return changed((entries) => entries.filter((each) => each.id !== id));
       },
       "extensions.reload": async ({ id }) => {
