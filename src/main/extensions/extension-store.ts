@@ -117,6 +117,19 @@ export async function storeRemove(place: StorePlace, name: string): Promise<void
   });
 }
 
+export function createStoreQueue(): <T>(id: string, work: () => Promise<T>) => Promise<T> {
+  const tails = new Map<string, Promise<unknown>>();
+  return (id, work) => {
+    const run = (tails.get(id) ?? Promise.resolve()).then(work, work);
+    const tail = run.catch(() => undefined);
+    tails.set(id, tail);
+    void tail.then(() => {
+      if (tails.get(id) === tail) tails.delete(id);
+    });
+    return run;
+  };
+}
+
 export function fingerprintOf(text: string | null): string {
   return text === null ? "gone" : createHash("sha256").update(text).digest("hex");
 }

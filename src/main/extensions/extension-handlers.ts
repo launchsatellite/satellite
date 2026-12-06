@@ -31,6 +31,7 @@ import {
   type ExtensionEntry,
 } from "./extension-list.ts";
 import {
+  createStoreQueue,
   dataFolder,
   fingerprintOf,
   sharedFolder,
@@ -226,7 +227,7 @@ export function createExtensions({
     roots = next;
     watch.watchFiles([...roots.keys()], onFiles);
   });
-  let writing: Promise<unknown> = Promise.resolve();
+  const inOrder = createStoreQueue();
 
   const place = async ({ id, project }: { id: string; project: string | null }) => {
     await loaded;
@@ -332,29 +333,26 @@ export function createExtensions({
         await rewatch();
         return {};
       },
-      "extensions.store-read": async (request) => {
-        const at = await place(request);
-        const text = await storeRead(at, request.name);
-        remember(request, request.name, text);
-        return { text };
-      },
-      "extensions.store-write": async (request) => {
-        const at = await place(request);
-        const write = writing.then(() => storeWrite(at, request.name, request.text));
-        writing = write.catch(() => undefined);
-        await write;
-        remember(request, request.name, request.text);
-        return {};
-      },
-      "extensions.store-list": async (request) => ({
-        names: await storeList(await place(request)),
-      }),
-      "extensions.store-remove": async (request) => {
-        const at = await place(request);
-        await storeRemove(at, request.name);
-        remember(request, request.name, null);
-        return {};
-      },
+      "extensions.store-read": (request) =>
+        inOrder(request.id, async () => {
+          const text = await storeRead(await place(request), request.name);
+          remember(request, request.name, text);
+          return { text };
+        }),
+      "extensions.store-write": (request) =>
+        inOrder(request.id, async () => {
+          await storeWrite(await place(request), request.name, request.text);
+          remember(request, request.name, request.text);
+          return {};
+        }),
+      "extensions.store-list": (request) =>
+        inOrder(request.id, async () => ({ names: await storeList(await place(request)) })),
+      "extensions.store-remove": (request) =>
+        inOrder(request.id, async () => {
+          await storeRemove(await place(request), request.name);
+          remember(request, request.name, null);
+          return {};
+        }),
     },
     isServed: (id) => served.has(id),
     folderOf: async (id) => {
