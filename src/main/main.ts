@@ -182,7 +182,9 @@ async function start({
     runtimeRoot: join(app.getAppPath(), "out/extension-view"),
     developmentOrigin: entryUrl.startsWith(`${appOrigin}/`) ? undefined : allowedOrigin(entryUrl),
   });
-  const profileHandlers = createProfileHandlers(profiles);
+  const profileHandlers = createProfileHandlers(profiles, () => {
+    void extensions.profilesChanged();
+  });
   const statusReader = createStatusReader({ version: app.getVersion() });
   registerBridge(
     {

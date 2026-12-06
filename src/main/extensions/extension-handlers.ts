@@ -70,6 +70,7 @@ export interface Extensions {
   isServed(id: string): boolean;
   folderOf(id: string): Promise<string | undefined>;
   hideViews(boundMs: number): Promise<void>;
+  profilesChanged(): Promise<void>;
   flush(): Promise<void>;
 }
 interface ExtensionsOptions {
@@ -517,6 +518,7 @@ export function createExtensions({
       );
       hiding.clear();
     },
+    profilesChanged: () => rewatch(),
     flush: async () => {
       await Promise.all([list.flush(), inOrder.idle(), helpers.stopAll()]);
     },

@@ -91,14 +91,17 @@ export function createHelpers({ overlayOf, emit, now = Date.now }: HelpersOption
 
   const exitedOn = (id: string, entry: Running) => {
     if (running.get(id) === entry) running.delete(id);
-    void entry.child.end();
+    const cleanup = entry.child.end();
     if (entry.stopping || closed) return;
     const at = now();
     const recent = [...(crashes.get(id) ?? []).filter((time) => at - time < minuteMs), at];
     crashes.set(id, recent);
     console.error(`The helper of ${id} stopped by itself`);
     if (recent.length <= helperLimits.crashesPerMinute && wanted.has(id)) {
-      void inTurn(() => start(id));
+      void inTurn(async () => {
+        await cleanup;
+        await start(id);
+      });
     } else fail(id);
   };
 
@@ -163,7 +166,13 @@ export function createHelpers({ overlayOf, emit, now = Date.now }: HelpersOption
       inTurn(async () => {
         wanted = next;
         context = nextContext;
-        overlay = context.project === null ? emptyOverlay : await overlayOf(context.project.id);
+        try {
+          overlay = context.project === null ? emptyOverlay : await overlayOf(context.project.id);
+        } catch (error) {
+          wanted = new Map();
+          await Promise.all([...running.keys()].map(stop));
+          throw error;
+        }
         for (const id of [...down]) if (!next.has(id)) down.delete(id);
         for (const [id, entry] of [...running]) {
           const launch = next.get(id);

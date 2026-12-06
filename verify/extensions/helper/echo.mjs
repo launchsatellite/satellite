@@ -16,8 +16,10 @@ let project = "none";
 createInterface({ input: process.stdin }).on("line", (line) => {
   const { kind, context, message } = JSON.parse(line);
   if (kind === "context") project = context.project?.name ?? "none";
-  else if (message.crash === true) process.exit(1);
-  else say({ echo: message.say, project });
+  else if (message.crash === true) {
+    child.kill();
+    process.exit(1);
+  } else say({ echo: message.say, project });
 });
 process.stdin.on("end", () => {
   child.kill();

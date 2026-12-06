@@ -46,8 +46,12 @@ async function isOn(session: AppSession): Promise<boolean> {
 async function helperPids(session: AppSession): Promise<[number, number] | undefined> {
   const file = join(session.home, "extensions", id, "data", "pids.json");
   const text = await readFile(file, "utf8").catch(() => undefined);
-  const parsed = text === undefined ? undefined : pids.safeParse(JSON.parse(text));
-  return parsed?.success === true ? parsed.data : undefined;
+  try {
+    const parsed = text === undefined ? undefined : pids.safeParse(JSON.parse(text));
+    return parsed?.success === true ? parsed.data : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 async function restarted(session: AppSession, before: number, when: string): Promise<number> {
