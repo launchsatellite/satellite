@@ -23,7 +23,7 @@ export const extensionLimits = {
 
 const label = "[a-z](?:[a-z0-9-]*[a-z0-9])?";
 const idPattern = new RegExp(`^${label}(?:\\.${label})+$`);
-const viewIdPattern = /^[a-z](?:[a-z0-9-]{0,30}[a-z0-9])?$/;
+export const viewIdPattern = /^[a-z](?:[a-z0-9-]{0,30}[a-z0-9])?$/;
 const semverPattern =
   /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*)?(?:\+[0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*)?$/;
 const pageSegment = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/;

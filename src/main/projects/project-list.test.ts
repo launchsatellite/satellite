@@ -408,6 +408,7 @@ describe("createProjects", () => {
         changed: 0,
         outside: false,
         inside: null,
+        folder: expect.any(String),
       },
       {
         key: workspace.id,
@@ -418,6 +419,7 @@ describe("createProjects", () => {
         changed: 1,
         outside: false,
         inside: null,
+        folder: expect.any(String),
       },
     ]);
   });

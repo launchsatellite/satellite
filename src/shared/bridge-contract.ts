@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { extensionId, extensionLimits } from "./extensions/manifest.ts";
+import { extensionId, extensionLimits, viewIdPattern } from "./extensions/manifest.ts";
 import { glyphSeedLimit, projectHues } from "./project-glyph.ts";
 import { profileLimits, profileTools } from "./profiles.ts";
 import { curatedThemeIds } from "./themes/curated-themes.ts";
@@ -210,8 +210,8 @@ const agentId = z.enum(["claude", "codex"]);
 export const customAgentId = z.templateLiteral(["custom:", z.uuid()]);
 const agentKey = z.union([agentId, customAgentId]);
 export const railTab = z.strictObject({
-  extensionId: z.string().regex(/^[a-z0-9][a-z0-9.-]{0,63}$/),
-  viewId: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/),
+  extensionId,
+  viewId: z.string().regex(viewIdPattern),
 });
 export const interfaceState = z.strictObject({
   selected: workspaceRef.nullable(),
@@ -246,6 +246,7 @@ const workspaceView = z.strictObject({
   changed: count.nullable(),
   outside: z.boolean(),
   inside: workspaceKey.nullable(),
+  folder: z.string().max(4096),
 });
 const projectView = z.strictObject({
   id: z.uuid(),

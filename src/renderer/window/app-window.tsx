@@ -119,7 +119,7 @@ import { Rail } from "../rail/rail.tsx";
 import { workspaceTab } from "../rail/rail-tabs.tsx";
 import { ExtensionSlot } from "../extensions/extension-frame.tsx";
 import { useFrameHost } from "../extensions/frame-host.ts";
-import { useInstalledViews, viewKey } from "../extensions/use-installed-views.ts";
+import { useInstalledViews, useWatchedViews, viewKey } from "../extensions/use-installed-views.ts";
 import { openByDefault, type PanelId } from "../rail/rail-panels.ts";
 import { useRailPanels } from "../rail/use-rail-panels.ts";
 import {
@@ -285,7 +285,7 @@ function contextOf(
         ? null
         : {
             name: workspace.name ?? workspaceLabel(project, workspace),
-            folder: workspace.key === "main" ? project.folder : "",
+            folder: workspace.folder,
             branch: workspace.branch,
           },
   };
@@ -1573,6 +1573,12 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     ...(viewFront !== undefined && sessionsShown && page === null ? [viewFront.key] : []),
     ...(railView !== undefined && railOpen ? [railView.key] : []),
   ].join("\n");
+  useWatchedViews(
+    [
+      ...(viewFront !== undefined && sessionsShown && page === null ? [viewFront] : []),
+      ...(railView !== undefined && railOpen ? [railView] : []),
+    ].map((view) => view.extensionId),
+  );
   const viewCommands = useMemo(
     (): Command[] => [
       ...railViews.map((view): Command => ({

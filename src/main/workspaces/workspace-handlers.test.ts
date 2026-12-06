@@ -241,6 +241,7 @@ describe("workspaceHandlers", { timeout: 30_000 }, () => {
       changed: null,
       outside: false,
       inside: null,
+      folder: expect.any(String),
     });
     expect(events.map((event) => `${event.step} ${event.state}`)).toEqual([
       "start running",
