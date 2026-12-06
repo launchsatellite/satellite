@@ -20,8 +20,9 @@ export interface ExtensionList {
   flush(): Promise<void>;
 }
 
-const fileVersion = 1;
+const fileVersion = 2;
 export const installedLimit = 50;
+const sha256 = z.string().regex(/^[0-9a-f]{64}$/);
 const sourceSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("github"),
@@ -34,7 +35,7 @@ const sourceSchema = z.discriminatedUnion("kind", [
       .min(1)
       .max(100)
       .regex(/^[A-Za-z0-9._/+-]+$/),
-    sha256: z.string().regex(/^[0-9a-f]{64}$/),
+    sha256,
   }),
   z.strictObject({
     kind: z.literal("folder"),
@@ -44,20 +45,49 @@ const sourceSchema = z.discriminatedUnion("kind", [
       .refine((path) => isFullyQualified(path)),
   }),
 ]);
-const entrySchema = z.strictObject({
+const entryFields = {
   id: extensionId,
   source: sourceSchema,
   version: extensionVersion,
   on: z.boolean(),
-  approved: z.array(z.string().max(extensionLimits.wordChars)).max(101).nullable(),
+};
+const entrySchema = z.strictObject({
+  ...entryFields,
+  approved: z
+    .strictObject({
+      command: z
+        .array(z.string().max(extensionLimits.wordChars))
+        .min(1)
+        .max(extensionLimits.args + 1),
+      sha256: sha256.nullable(),
+    })
+    .nullable(),
 });
-const fileSchema = z.strictObject({
-  version: z.literal(fileVersion),
-  extensions: z
-    .array(entrySchema)
-    .max(installedLimit)
-    .refine((list) => new Set(list.map(({ id }) => id)).size === list.length),
-});
+const distinctIds = (list: readonly { id: string }[]) =>
+  new Set(list.map(({ id }) => id)).size === list.length;
+const fileSchema = z.union([
+  z.strictObject({
+    version: z.literal(fileVersion),
+    extensions: z.array(entrySchema).max(installedLimit).refine(distinctIds),
+  }),
+  z
+    .strictObject({
+      version: z.literal(1),
+      extensions: z
+        .array(
+          z.strictObject({
+            ...entryFields,
+            approved: z.array(z.string().max(extensionLimits.wordChars)).max(101).nullable(),
+          }),
+        )
+        .max(installedLimit)
+        .refine(distinctIds),
+    })
+    .transform(({ extensions }) => ({
+      version: fileVersion,
+      extensions: extensions.map((entry) => ({ ...entry, approved: null })),
+    })),
+]);
 const notices: Record<JsonReadOutcome["kind"], string | null> = {
   read: null,
   missing: null,

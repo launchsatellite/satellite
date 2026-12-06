@@ -17,13 +17,13 @@ const titles = {
   resume: "Resume",
 };
 
-function plainText(text: string): string {
+export function plainText(text: string): string {
   return visibleText(text)
     .replace(/[^ -~]/gu, codePoint)
     .replace(/^ +| {2,}| +$/g, (spaces) => codePoint(" ").repeat(spaces.length));
 }
 
-function shownWord(word: string): string {
+export function shownWord(word: string): string {
   return `"${plainText(word).replace(/["\\]/g, "\\$&")}"`;
 }
 

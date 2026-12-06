@@ -28,25 +28,35 @@ const github: ExtensionEntry = {
 };
 
 describe("extension list", () => {
-  it("writes version 1 and reads the same entries back in order", async () => {
+  it("writes version 2 and reads the same entries back in order", async () => {
     const home = await mkdtemp(join(tmpdir(), "extension-list-"));
     const list = createExtensionList(home);
     await list.change(() => [folder, github]);
     await list.flush();
     const saved: unknown = JSON.parse(await readFile(join(home, "extensions.json"), "utf8"));
-    expect(saved).toMatchObject({ version: 1, extensions: [{ id: "acme.issues" }, {}] });
+    expect(saved).toMatchObject({ version: 2, extensions: [{ id: "acme.issues" }, {}] });
     expect(await createExtensionList(home).entries()).toEqual([folder, github]);
   });
 
   it("leaves a file from a newer Satellite untouched and refuses changes", async () => {
     const home = await mkdtemp(join(tmpdir(), "extension-list-"));
-    const text = JSON.stringify({ version: 2, extensions: [] });
+    const text = JSON.stringify({ version: 3, extensions: [] });
     await writeFile(join(home, "extensions.json"), text);
     const list = createExtensionList(home);
     expect(await list.entries()).toEqual([]);
     expect(await list.notice()).toContain("newer Satellite");
     await expect(list.change(() => [folder])).rejects.toThrow("newer Satellite");
     expect(await readFile(join(home, "extensions.json"), "utf8")).toBe(text);
+  });
+
+  it("reads a version 1 file with every helper approval cleared", async () => {
+    const home = await mkdtemp(join(tmpdir(), "extension-list-"));
+    const older = { ...github, approved: ["node", "helper.js"] };
+    await writeFile(
+      join(home, "extensions.json"),
+      JSON.stringify({ version: 1, extensions: [folder, older] }),
+    );
+    expect(await createExtensionList(home).entries()).toEqual([folder, github]);
   });
 
   it("sets aside a file with a version folder that climbs out", async () => {
