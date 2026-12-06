@@ -91,7 +91,7 @@ frame-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors app://sat
 
 So bundle every script, style, font and image into the folder, with relative paths. A view has no network, no permission but writing the clipboard after a press, no popup, no download and no navigation, and anything it asks for outside its own folder is cancelled.
 
-A view runs in a frame with `sandbox="allow-scripts"`, so its origin is opaque. It has no cookies, local storage, IndexedDB or cache storage, and `satellite.store` is where it keeps anything. Its files are served to any page of the app that asks, so an extension's files are never secret. Keep secrets out of them. Nothing from the web reaches a view directly.
+A view runs in a frame with `sandbox="allow-scripts"`, so its origin is opaque. It has no cookies, local storage, IndexedDB or cache storage, and `satellite.store` is where it keeps anything. Forms are blocked too, so a `<form>` never submits, and a view wires a button's click and Enter in a field itself. Its files are served to any page of the app that asks, so an extension's files are never secret. Keep secrets out of them. Nothing from the web reaches a view directly.
 
 ## The store
 
