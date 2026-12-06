@@ -136,4 +136,28 @@ describe("createWatch", () => {
     time.advance(1000);
     expect(emitted).toHaveLength(told);
   });
+
+  it("passes changed files of a data folder and rescans it whenever its watch starts", () => {
+    const first = fakeChild();
+    const second = fakeChild();
+    const time = clock();
+    let made = 0;
+    const watch = createWatch({
+      fork: () => {
+        made += 1;
+        return made === 1 ? first.child : second.child;
+      },
+      ...time,
+    });
+    const told: (string[] | undefined)[] = [];
+    watch.watchFiles(["/data/root"], (_root, paths) => told.push(paths));
+    first.tell({ kind: "watching", root: "/data/root" });
+    first.tell({ kind: "files", root: "/data/root", paths: ["/data/root/shared/a.md"] });
+    first.tell({ kind: "files", root: "/elsewhere", paths: ["/elsewhere/b.md"] });
+    first.exit();
+    time.advance(5000);
+    expect(second.posted).toEqual([["/data/root"]]);
+    second.tell({ kind: "watching", root: "/data/root" });
+    expect(told).toEqual([undefined, ["/data/root/shared/a.md"], undefined]);
+  });
 });

@@ -25,7 +25,10 @@ interface WatchOptions {
 export interface Watch {
   handlers: Pick<BridgeHandlers, "watch.start">;
   watchProjects(projects: readonly StoredProject[]): void;
-  watchFiles(roots: readonly string[], onFiles: (root: string, paths: string[]) => void): void;
+  watchFiles(
+    roots: readonly string[],
+    onFiles: (root: string, paths: string[] | undefined) => void,
+  ): void;
   stop(): void;
 }
 
@@ -51,7 +54,7 @@ export function createWatch({ fork, after = timer, now = Date.now }: WatchOption
   let cancelFlush: (() => void) | undefined;
   let told = "";
   let fileRoots: readonly string[] = [];
-  let onFiles: (root: string, paths: string[]) => void = () => undefined;
+  let onFiles: (root: string, paths: string[] | undefined) => void = () => undefined;
 
   const liveProjects = (): string[] => {
     const all = new Set([...roots.values()].flatMap(({ ids }) => [...ids]));
@@ -92,8 +95,9 @@ export function createWatch({ fork, after = timer, now = Date.now }: WatchOption
   };
 
   const onNews = (news: WatcherNews, from: WatcherChild) => {
-    if (news.kind === "files") {
-      if (fileRoots.includes(news.root)) onFiles(news.root, news.paths);
+    if (fileRoots.includes(news.root) && !roots.has(news.root)) {
+      if (news.kind === "files") onFiles(news.root, news.paths);
+      if (news.kind === "watching") onFiles(news.root, undefined);
       return;
     }
     const planned = roots.get(news.root);

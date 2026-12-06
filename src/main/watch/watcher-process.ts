@@ -79,7 +79,9 @@ function start(root: string, { ignore, files }: { ignore: string[]; files: boole
           if (error !== null || events.some((event) => event.path === root)) failed(watched);
           else if (files && !watched.over) {
             const paths = [...new Set(events.map((event) => event.path))];
-            tell({ kind: "files", root, paths: paths.slice(0, reportedPaths) });
+            for (let start = 0; start < paths.length; start += reportedPaths) {
+              tell({ kind: "files", root, paths: paths.slice(start, start + reportedPaths) });
+            }
           } else if (
             !watched.over &&
             events.some((event) => !isIgnoredLiterally(root, event.path, literal))

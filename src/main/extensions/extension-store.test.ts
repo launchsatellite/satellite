@@ -49,7 +49,8 @@ describe("extension store", () => {
       "note.html",
       ".note.md",
       "a/b.md",
-      `${"a".repeat(61)}.md`,
+      `${"a".repeat(62)}.md`,
+      `${"a".repeat(60)}.json`,
     ]) {
       await expect(storeWrite(own, name, "x"), name).rejects.toMatchObject({ code: "refused" });
     }
@@ -67,6 +68,14 @@ describe("extension store", () => {
     }
     await storeWrite(own, "n0.txt", "replacing keeps the count");
     await expect(storeWrite(own, "one-more.txt", "")).rejects.toMatchObject({ code: "limit" });
+  });
+
+  it("refuses to read a stored file over 1 MiB, whatever its size said before", async () => {
+    const { own, home } = await places();
+    const folder = join(dataFolder(home, "acme.notes"), project);
+    await mkdir(folder, { recursive: true });
+    await writeFile(join(folder, "big.txt"), "x".repeat(1_048_577));
+    await expect(storeRead(own, "big.txt")).rejects.toMatchObject({ code: "limit" });
   });
 
   it.skipIf(process.platform === "win32")("never reads through a link", async () => {

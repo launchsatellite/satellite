@@ -1,6 +1,6 @@
 import { constants } from "node:fs";
-import { mkdir, open, realpath } from "node:fs/promises";
-import { relative, sep } from "node:path";
+import { mkdir, open, readdir, realpath } from "node:fs/promises";
+import { join, relative, sep } from "node:path";
 import type { BrowserWindow } from "electron";
 import type { BridgeRequest, ExtensionView } from "../../shared/bridge-contract.ts";
 import {
@@ -12,7 +12,7 @@ import {
 } from "../../shared/extensions/manifest.ts";
 import { BridgeFailure, type BridgeHandlers, type BridgeOwner } from "../bridge/registry.ts";
 import { revealInFolder } from "../platform/browser.ts";
-import { nonBlocking, noFollow } from "../platform/file-system.ts";
+import { nonBlocking, noFollow, readUpTo } from "../platform/file-system.ts";
 import {
   isFullyQualified,
   isInsidePath,
@@ -92,7 +92,9 @@ async function readManifestFile(folder: string, id?: string): Promise<ManifestRe
   try {
     const info = await handle.stat();
     if (!info.isFile() || info.size > extensionLimits.manifestBytes) return unreadable;
-    const read = readManifest(JSON.parse(await handle.readFile("utf8")));
+    const bytes = await readUpTo(handle, extensionLimits.manifestBytes);
+    if (bytes.length > extensionLimits.manifestBytes) return unreadable;
+    const read = readManifest(JSON.parse(bytes.toString("utf8")));
     if (read.ok && id !== undefined && read.manifest.id !== id) {
       return { ok: false, problem: `Its id changed from ${id}, so add it again.` };
     }
@@ -156,6 +158,9 @@ export function createExtensions({
   let installed: Installed[] = [];
   let served = new Map<string, string>();
   let roots = new Map<string, string>();
+  const leaving = new Set<string>();
+  const rescanned = new Set<string>();
+  const inOrder = createStoreQueue();
 
   const refresh = serialized(async () => {
     const entries = await list.entries();
@@ -196,9 +201,29 @@ export function createExtensions({
     return found;
   };
 
-  const onFiles = (root: string, paths: string[]) => {
+  const know = (key: string, print: string) => {
+    if (known.size >= knownLimit) known.clear();
+    known.set(key, print);
+  };
+
+  const storedPaths = async (root: string, id: string, onDisk: boolean) => {
+    const paths = [...known.keys()]
+      .filter((key) => key.startsWith(`${id}/`))
+      .map((key) => join(root, ...key.split("/").slice(1)));
+    for (const below of onDisk ? await readdir(root).catch(() => []) : []) {
+      const names = await readdir(join(root, below)).catch(() => []);
+      paths.push(...names.map((name) => join(root, below, name)));
+    }
+    return [...new Set(paths)];
+  };
+
+  const onFiles = async (root: string, changed: string[] | undefined) => {
     const id = roots.get(root);
     if (id === undefined) return;
+    const whole =
+      changed === undefined || changed.some((path) => relative(root, path).split(sep).length < 2);
+    const paths = whole ? await storedPaths(root, id, rescanned.has(root)) : changed;
+    if (whole) rescanned.add(root);
     for (const path of paths) {
       const parts = relative(root, path).split(sep);
       const [below = "", name = ""] = parts;
@@ -206,35 +231,47 @@ export function createExtensions({
       if (below !== sharedFolder && !uuid.test(below)) continue;
       const project = below === sharedFolder ? null : below;
       const key = `${id}/${below}/${name}`;
-      void storeFingerprint({ home, id, project }, name).then((print) => {
+      void inOrder(id, async () => {
+        const print = await storeFingerprint({ home, id, project }, name);
         if (known.get(key) === print) return;
-        known.set(key, print);
-        for (const [page, ids] of watching) {
-          if (ids.has(id)) page.emit("extensions.store-changed", { id, project, name });
-        }
+        know(key, print);
+        tell({ id, project, name });
       });
+    }
+  };
+
+  const tell = (
+    change: { id: string; project: string | null; name: string },
+    from?: BridgeOwner,
+  ) => {
+    for (const [page, ids] of watching) {
+      if (page !== from && ids.has(change.id)) page.emit("extensions.store-changed", change);
     }
   };
 
   const rewatch = serialized(async () => {
     const ids = new Set([...watching.values()].flatMap((each) => [...each]));
     const next = new Map<string, string>();
-    for (const id of [...ids].filter((each) => served.has(each))) {
+    for (const id of [...ids].filter((each) => served.has(each) && !leaving.has(each))) {
       const folder = dataFolder(home, id);
       await mkdir(folder, { recursive: true, mode: 0o700 }).catch(() => undefined);
       next.set(await realpath(folder).catch(() => folder), id);
     }
     roots = next;
-    watch.watchFiles([...roots.keys()], onFiles);
+    for (const root of [...rescanned]) if (!roots.has(root)) rescanned.delete(root);
+    watch.watchFiles([...roots.keys()], (root, paths) => {
+      void onFiles(root, paths);
+    });
   });
-  const inOrder = createStoreQueue();
 
   const place = async ({ id, project }: { id: string; project: string | null }) => {
     await loaded;
     const viewed = installed.some(
       ({ entry, read }) => entry.id === id && read.ok && read.manifest.views.length > 0,
     );
-    if (!served.has(id) || !viewed) throw new BridgeFailure("refused", "That extension is off.");
+    if (!served.has(id) || !viewed || leaving.has(id)) {
+      throw new BridgeFailure("refused", "That extension is off.");
+    }
     if (project !== null && !(await store.list()).some((each) => each.id === project)) {
       throw new BridgeFailure("not-found", "That project isn't in Satellite anymore.");
     }
@@ -246,8 +283,7 @@ export function createExtensions({
     name: string,
     text: string | null,
   ) => {
-    if (known.size >= knownLimit) known.clear();
-    known.set(`${id}/${project ?? sharedFolder}/${name}`, fingerprintOf(text));
+    know(`${id}/${project ?? sharedFolder}/${name}`, fingerprintOf(text));
   };
 
   const addFolder = async (): Promise<ExtensionEntry | undefined> => {
@@ -308,8 +344,17 @@ export function createExtensions({
       "extensions.remove": async ({ id }) => {
         await loaded;
         installedOf(id);
-        await trashInstalled(home, id, trash);
-        return changed((entries) => entries.filter((each) => each.id !== id));
+        try {
+          return await inOrder(id, async () => {
+            leaving.add(id);
+            await rewatch();
+            await trashInstalled(home, id, trash);
+            return changed((entries) => entries.filter((each) => each.id !== id));
+          });
+        } finally {
+          leaving.delete(id);
+          void rewatch();
+        }
       },
       "extensions.reload": async ({ id }) => {
         await loaded;
@@ -323,13 +368,14 @@ export function createExtensions({
       },
       "extensions.watch": async ({ ids }, owner) => {
         await loaded;
-        if (!watching.has(owner)) {
+        const first = !watching.has(owner);
+        watching.set(owner, new Set(ids));
+        if (first) {
           owner.onGone(() => {
             watching.delete(owner);
             void rewatch();
           });
         }
-        watching.set(owner, new Set(ids));
         await rewatch();
         return {};
       },
@@ -339,18 +385,20 @@ export function createExtensions({
           remember(request, request.name, text);
           return { text };
         }),
-      "extensions.store-write": (request) =>
+      "extensions.store-write": (request, owner) =>
         inOrder(request.id, async () => {
           await storeWrite(await place(request), request.name, request.text);
           remember(request, request.name, request.text);
+          tell({ id: request.id, project: request.project, name: request.name }, owner);
           return {};
         }),
       "extensions.store-list": (request) =>
         inOrder(request.id, async () => ({ names: await storeList(await place(request)) })),
-      "extensions.store-remove": (request) =>
+      "extensions.store-remove": (request, owner) =>
         inOrder(request.id, async () => {
           await storeRemove(await place(request), request.name);
           remember(request, request.name, null);
+          tell({ id: request.id, project: request.project, name: request.name }, owner);
           return {};
         }),
     },
@@ -359,6 +407,8 @@ export function createExtensions({
       await loaded;
       return served.get(id);
     },
-    flush: () => list.flush(),
+    flush: async () => {
+      await Promise.all([list.flush(), inOrder.idle()]);
+    },
   };
 }
