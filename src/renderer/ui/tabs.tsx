@@ -37,6 +37,7 @@ interface TabProps {
   tooltip?: string;
   description?: string;
   close?: TabClose;
+  onPress?: () => void;
   className?: string;
   children: ReactNode;
   [data: `data-${string}`]: string | number | undefined;
@@ -99,6 +100,7 @@ export function Tab({
   tooltip,
   description,
   close,
+  onPress,
   className,
   children,
   ...data
@@ -147,6 +149,7 @@ export function Tab({
           aria-keyshortcuts={close === undefined ? undefined : "Delete"}
           data-testid={testId}
           onKeyDown={press}
+          onClick={onPress}
           className={cn(
             "flex h-full min-w-0 flex-1 items-center gap-[6px] rounded-[6px] pl-[9px] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
             close === undefined ? "pr-[9px]" : "pr-1",

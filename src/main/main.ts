@@ -5,6 +5,7 @@ import { createSavedAgents, type SavedAgents } from "./agents/saved-agents.ts";
 import { registerBridge } from "./bridge/bridge-ipc.ts";
 import { createChanges, type Changes } from "./changes/changes-handlers.ts";
 import { protectHome } from "./changes/file-sides.ts";
+import { extensionCopyHandlers } from "./extensions/extension-copy.ts";
 import { createFiles, type Files } from "./files/files-handlers.ts";
 import { noticeSubject } from "./inbox/notice-subject.ts";
 import { createNotices, type Needing, type Notices } from "./inbox/notices.ts";
@@ -208,6 +209,7 @@ async function start({
       ...pullRequests.handlers,
       ...processes.handlers,
       ...linkHandlers(),
+      ...extensionCopyHandlers(),
       ...windowFrameHandlers,
       ...shownUpdates.handlers,
       ...watch.handlers,

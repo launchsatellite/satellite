@@ -58,6 +58,7 @@ import type { Notify } from "../ui/toast.tsx";
 import { focusSessionEvent, focusedTerminal } from "./focus-session.ts";
 import { CommandButton } from "../commands/commands-context.tsx";
 import { diffTabId, diffTabPanelId } from "../changes/diff-tab.tsx";
+import { viewTabId, viewTabPanelId } from "../extensions/view-tabs.tsx";
 import { fileTabId, fileTabPanelId } from "../files/file-tabs.tsx";
 import { AgentMenu } from "./agent-menu.tsx";
 import { codexNote } from "./session-names.ts";
@@ -84,6 +85,7 @@ interface SessionsPaneProps {
   files: CentreFiles;
   fileHost: (host: HTMLDivElement | null) => void;
   diffPane: ReactNode;
+  viewPane: ReactNode;
   onSessionsFront: () => void;
   closing: ReadonlySet<string>;
   onCloseSession: (key: string) => void;
@@ -114,6 +116,11 @@ const missingLeads: Record<InstallFix["kind"] | "update", string> = {
   command: "Run this in a terminal to install it.",
   address: "Follow the steps at this address to install it.",
 };
+
+function viewTabLabel(views: CentreFiles["views"]): string | undefined {
+  const shown = views.open.find((view) => view.key === views.front);
+  return shown === undefined ? undefined : viewTabId(shown.testKey);
+}
 
 function holdsTab(tabs: Sessions["all"], key: string | undefined): boolean {
   return key !== undefined && tabs.some((tab) => tab.key === key);
@@ -364,6 +371,7 @@ export function SessionsPane({
   files,
   fileHost,
   diffPane,
+  viewPane,
   onSessionsFront,
   closing,
   onCloseSession,
@@ -377,7 +385,8 @@ export function SessionsPane({
 }: SessionsPaneProps) {
   const fileFront = tiled === null && files.front && files.active !== null;
   const diffFront = tiled === null && files.diff?.front === true;
-  const covered = fileFront || diffFront;
+  const viewFront = tiled === null && files.views.front !== null;
+  const covered = fileFront || diffFront || viewFront;
   const tabs = selected === null ? [] : sessions.tabsOf(selected);
   const agents = selected === null ? [] : sessions.agentsOf(selected);
   const activeIn = tiled === null ? sessions.activeOf : sessions.activeAgentOf;
@@ -440,7 +449,11 @@ export function SessionsPane({
     };
   }, []);
   const stripShown =
-    tiled === null && (tabs.length > 0 || files.paths.length > 0 || files.diff !== null);
+    tiled === null &&
+    (tabs.length > 0 ||
+      files.paths.length > 0 ||
+      files.diff !== null ||
+      files.views.open.length > 0);
   const byOpening = useMemo(
     () => sessions.all.toSorted((one, other) => one.opened - other.opened),
     [sessions.all],
@@ -583,6 +596,16 @@ export function SessionsPane({
       >
         {diffPane}
       </div>
+      {viewFront && (
+        <div
+          role="tabpanel"
+          id={viewTabPanelId}
+          aria-labelledby={viewTabLabel(files.views)}
+          className="flex min-h-0 flex-1 flex-col"
+        >
+          {viewPane}
+        </div>
+      )}
       <div
         ref={setStage}
         hidden={tiled === null ? shownTab === undefined || covered : tiles.length === 0}

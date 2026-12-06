@@ -36,6 +36,9 @@ export type CommandId =
   | "session.left"
   | "session.right"
   | "terminal.open"
+  | `extension.show-${string}`
+  | `extension.open-${string}`
+  | "extension.reload"
   | "settings.show"
   | "profiles.new"
   | "tools.check"

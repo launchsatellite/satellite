@@ -72,6 +72,7 @@ export const bridgeLimits = {
   workspacesNeeding: 4200,
   messageChars: 1000,
   linkChars: 2048,
+  copyChars: 1_048_576,
   firstMessageChars: 8000,
   customAgents: 20,
   agentNameChars: 40,
@@ -206,6 +207,10 @@ export const updateState = z.discriminatedUnion("phase", [
 const agentId = z.enum(["claude", "codex"]);
 export const customAgentId = z.templateLiteral(["custom:", z.uuid()]);
 const agentKey = z.union([agentId, customAgentId]);
+export const railTab = z.strictObject({
+  extensionId: z.string().regex(/^[a-z0-9][a-z0-9.-]{0,63}$/),
+  viewId: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/),
+});
 export const interfaceState = z.strictObject({
   selected: workspaceRef.nullable(),
   columns: z.strictObject({
@@ -220,6 +225,7 @@ export const interfaceState = z.strictObject({
   updates: z.boolean(),
   guideSeen: z.boolean(),
   agent: agentKey,
+  railTab: railTab.nullable(),
   files: z
     .array(fileTabs)
     .max(filesLimits.tabbedWorkspaces)
@@ -417,6 +423,7 @@ export const defaultInterfaceState: InterfaceState = {
   updates: true,
   guideSeen: false,
   agent: "claude",
+  railTab: null,
   files: [],
 };
 
@@ -908,6 +915,10 @@ export const bridgeRequests = {
   "watch.start": { request: empty, response: z.strictObject({ live: watchedProjects }) },
   "links.open": {
     request: z.strictObject({ url: z.string().min(1).max(bridgeLimits.linkChars) }),
+    response: empty,
+  },
+  "extensions.copy": {
+    request: z.strictObject({ text: z.string().min(1).max(bridgeLimits.copyChars) }),
     response: empty,
   },
   "terminal.start": {

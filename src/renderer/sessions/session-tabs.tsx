@@ -5,6 +5,7 @@ import { choiceOf } from "../agents/agent-choices.ts";
 import { useAgentChoices } from "../agents/agents-context.tsx";
 import { CommandButton } from "../commands/commands-context.tsx";
 import { DiffTab, diffTabValue } from "../changes/diff-tab.tsx";
+import { ViewTabs, viewTabValue, type CentreView } from "../extensions/view-tabs.tsx";
 import { FileTabs, fileTabValue } from "../files/file-tabs.tsx";
 import { Icon } from "../ui/icon.tsx";
 import { StatusPixel } from "../ui/status-pixel.tsx";
@@ -22,6 +23,14 @@ export interface CentreFiles {
   onActivate: (index: number) => void;
   onClose: (index: number) => void;
   diff: { path: string; front: boolean; onActivate: () => void; onClose: () => void } | null;
+  views: {
+    open: readonly CentreView[];
+    offered: readonly CentreView[];
+    front: string | null;
+    onOpen: (key: string) => void;
+    onActivate: (key: string) => void;
+    onClose: (key: string) => void;
+  };
 }
 
 interface SessionTabsProps {
@@ -85,7 +94,12 @@ export function SessionTabs({
   const noAgent = tabs.every((tab) => tab.program === "shell");
   const sessionValue = active ?? (noAgent ? startValue : null);
   const fileValue = frontPath === undefined ? sessionValue : fileTabValue(frontPath);
-  const value = files.diff?.front === true ? diffTabValue : fileValue;
+  const value =
+    files.views.front !== null
+      ? viewTabValue(files.views.front)
+      : files.diff?.front === true
+        ? diffTabValue
+        : fileValue;
   const activeAt = tabs.findIndex((tab) => tab.key === active);
   useEffect(() => {
     document
@@ -99,7 +113,9 @@ export function SessionTabs({
         value={value}
         onChange={(next) => {
           const index = files.paths.findIndex((path) => fileTabValue(path) === next);
-          if (next === diffTabValue) files.diff?.onActivate();
+          const view = files.views.open.find((each) => viewTabValue(each.key) === next);
+          if (view !== undefined) files.views.onActivate(view.key);
+          else if (next === diffTabValue) files.diff?.onActivate();
           else if (index !== -1) files.onActivate(index);
           else if (next === startValue) onStart();
           else onActivate(next);
@@ -196,6 +212,7 @@ export function SessionTabs({
         })}
         <FileTabs paths={files.paths} active={files.active} onClose={files.onClose} />
         {files.diff !== null && <DiffTab path={files.diff.path} onClose={files.diff.onClose} />}
+        <ViewTabs views={files.views.open} onClose={files.views.onClose} />
       </Tabs>
       <CommandButton
         command="session.new"
@@ -207,7 +224,7 @@ export function SessionTabs({
         testId="new-session"
         className="flex-none"
       />
-      <NewSessionMenu agent={agent} />
+      <NewSessionMenu agent={agent} views={files.views.offered} onView={files.views.onOpen} />
     </div>
   );
 }
