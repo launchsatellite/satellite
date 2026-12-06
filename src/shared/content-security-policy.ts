@@ -8,6 +8,7 @@ export function contentSecurityPolicy(mode: "production" | "development"): strin
     "font-src 'self' data:",
     development ? "connect-src 'self' ws://localhost:*" : "connect-src 'self'",
     "worker-src 'self'",
+    "frame-src extension:",
     "base-uri 'none'",
     "form-action 'none'",
     "frame-ancestors 'none'",

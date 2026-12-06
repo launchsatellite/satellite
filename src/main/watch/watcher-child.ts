@@ -1,13 +1,18 @@
 import { join } from "node:path";
 import { app, utilityProcess } from "electron";
 import { z } from "zod";
-import { forcedBackend } from "./watch-plan.ts";
+import { forcedBackend, reportedPaths, type WatchedRoot } from "./watch-plan.ts";
 import type { WatcherChild } from "./watch-service.ts";
 
 const news = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("watching"), root: z.string().min(1).max(4096) }),
   z.strictObject({ kind: z.literal("changed"), root: z.string().min(1).max(4096) }),
   z.strictObject({ kind: z.literal("error"), root: z.string().min(1).max(4096) }),
+  z.strictObject({
+    kind: z.literal("files"),
+    root: z.string().min(1).max(4096),
+    paths: z.array(z.string().min(1).max(4096)).max(reportedPaths),
+  }),
 ]);
 
 export function forkWatcher(): WatcherChild {
@@ -18,7 +23,7 @@ export function forkWatcher(): WatcherChild {
     stdio: "ignore",
   });
   let spawned = false;
-  let waiting: { root: string; ignore: string[] }[] | undefined;
+  let waiting: WatchedRoot[] | undefined;
   child.once("spawn", () => {
     spawned = true;
     if (waiting !== undefined) child.postMessage(waiting);

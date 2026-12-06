@@ -1,0 +1,415 @@
+import { constants } from "node:fs";
+import { mkdir, open, readdir, realpath } from "node:fs/promises";
+import { join, relative, sep } from "node:path";
+import type { BrowserWindow } from "electron";
+import type { BridgeRequest, ExtensionView } from "../../shared/bridge-contract.ts";
+import {
+  extensionLimits,
+  manifestFileName,
+  readManifest,
+  runsOn,
+  type ManifestRead,
+} from "../../shared/extensions/manifest.ts";
+import { BridgeFailure, type BridgeHandlers, type BridgeOwner } from "../bridge/registry.ts";
+import { revealInFolder } from "../platform/browser.ts";
+import { nonBlocking, noFollow, readUpTo } from "../platform/file-system.ts";
+import {
+  isFullyQualified,
+  isInsidePath,
+  realpathOrUndefined,
+  resolveInside,
+} from "../platform/paths.ts";
+import type { ProjectStore } from "../projects/project-list.ts";
+import { shownFolder } from "../projects/project-list.ts";
+import type { Watch } from "../watch/watch-service.ts";
+import {
+  createExtensionList,
+  installedFolder,
+  moved,
+  trashInstalled,
+  withEntry,
+  type ExtensionEntry,
+} from "./extension-list.ts";
+import {
+  createStoreQueue,
+  dataFolder,
+  fingerprintOf,
+  sharedFolder,
+  storeFingerprint,
+  storeList,
+  storeName,
+  storeRead,
+  storeRemove,
+  storeWrite,
+} from "./extension-store.ts";
+
+type Channel =
+  | "extensions.list"
+  | "extensions.add-folder"
+  | "extensions.set-on"
+  | "extensions.move"
+  | "extensions.remove"
+  | "extensions.reload"
+  | "extensions.reveal"
+  | "extensions.watch"
+  | "extensions.store-read"
+  | "extensions.store-write"
+  | "extensions.store-list"
+  | "extensions.store-remove";
+export interface Extensions {
+  handlers: Pick<BridgeHandlers, Channel>;
+  isServed(id: string): boolean;
+  folderOf(id: string): Promise<string | undefined>;
+  flush(): Promise<void>;
+}
+interface ExtensionsOptions {
+  home: string;
+  store: ProjectStore;
+  watch: Pick<Watch, "watchFiles">;
+  chooseFolder: (window: BrowserWindow | undefined) => Promise<string | undefined>;
+  trash: (path: string) => Promise<void>;
+  window: () => BrowserWindow | undefined;
+}
+interface Installed {
+  entry: ExtensionEntry;
+  read: ManifestRead;
+}
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const knownLimit = 50_000;
+
+async function readManifestFile(folder: string, id?: string): Promise<ManifestRead> {
+  const unreadable: ManifestRead = {
+    ok: false,
+    problem: `Satellite can't read its ${manifestFileName}.`,
+  };
+  const file = await resolveInside(folder, manifestFileName);
+  const handle =
+    file === undefined
+      ? undefined
+      : await open(file, constants.O_RDONLY | noFollow | nonBlocking).catch(() => undefined);
+  if (handle === undefined) return unreadable;
+  try {
+    const info = await handle.stat();
+    if (!info.isFile() || info.size > extensionLimits.manifestBytes) return unreadable;
+    const bytes = await readUpTo(handle, extensionLimits.manifestBytes);
+    if (bytes.length > extensionLimits.manifestBytes) return unreadable;
+    const read = readManifest(JSON.parse(bytes.toString("utf8")));
+    if (read.ok && id !== undefined && read.manifest.id !== id) {
+      return { ok: false, problem: `Its id changed from ${id}, so add it again.` };
+    }
+    return read;
+  } catch {
+    return unreadable;
+  } finally {
+    await handle.close();
+  }
+}
+
+function serialized<T>(work: () => Promise<T>): () => Promise<T> {
+  let queue: Promise<unknown> = Promise.resolve();
+  return () => {
+    const run = queue.then(work, work);
+    queue = run.catch(() => undefined);
+    return run;
+  };
+}
+
+function shown({ entry, read }: Installed): ExtensionView {
+  const manifest = read.ok ? read.manifest : undefined;
+  return {
+    id: entry.id,
+    name: manifest?.name ?? entry.id,
+    version: manifest?.version ?? entry.version,
+    description: manifest?.description ?? "",
+    source:
+      entry.source.kind === "folder"
+        ? { kind: "folder", folder: shownFolder(entry.source.path) }
+        : { kind: "github", repository: entry.source.repository, tag: entry.source.tag },
+    on: entry.on,
+    available: manifest === undefined || runsOn(manifest, process.platform),
+    helper: manifest?.helper !== undefined,
+    problem: read.ok ? null : read.problem,
+    views: manifest?.views ?? [],
+  };
+}
+
+function offProblem(read: ManifestRead): string | undefined {
+  if (!read.ok) return read.problem;
+  if (!runsOn(read.manifest, process.platform)) return "This extension isn't available here.";
+  if (read.manifest.helper !== undefined) {
+    return "This Satellite can't run extension helpers, so it keeps this one off.";
+  }
+  return undefined;
+}
+
+export function createExtensions({
+  home,
+  store,
+  watch,
+  chooseFolder,
+  window,
+  trash,
+}: ExtensionsOptions): Extensions {
+  const list = createExtensionList(home);
+  const pages = new Set<BridgeOwner>();
+  const watching = new Map<BridgeOwner, ReadonlySet<string>>();
+  const known = new Map<string, string>();
+  let installed: Installed[] = [];
+  let served = new Map<string, string>();
+  let roots = new Map<string, string>();
+  const leaving = new Set<string>();
+  const rescanned = new Set<string>();
+  const inOrder = createStoreQueue();
+
+  const refresh = serialized(async () => {
+    const entries = await list.entries();
+    installed = await Promise.all(
+      entries.map(async (entry) => ({
+        entry,
+        read: await readManifestFile(installedFolder(home, entry), entry.id),
+      })),
+    );
+    served = new Map(
+      installed
+        .filter(({ entry, read }) => entry.on && offProblem(read) === undefined)
+        .map(({ entry }) => [entry.id, installedFolder(home, entry)]),
+    );
+    return { extensions: installed.map(shown) };
+  });
+  const loaded = refresh().catch((error: unknown) => {
+    console.error("Satellite could not read its extensions", error);
+  });
+
+  const changed = async (next: (entries: readonly ExtensionEntry[]) => ExtensionEntry[]) => {
+    await list.change(next);
+    return told();
+  };
+
+  const told = async () => {
+    const answer = await refresh();
+    for (const page of pages) page.emit("extensions.changed", answer);
+    await rewatch();
+    return answer;
+  };
+
+  const installedOf = (id: string) => {
+    const found = installed.find(({ entry }) => entry.id === id);
+    if (found === undefined) {
+      throw new BridgeFailure("not-found", "That extension isn't installed anymore.");
+    }
+    return found;
+  };
+
+  const know = (key: string, print: string) => {
+    if (known.size >= knownLimit) known.clear();
+    known.set(key, print);
+  };
+
+  const storedPaths = async (root: string, id: string, onDisk: boolean) => {
+    const paths = [...known.keys()]
+      .filter((key) => key.startsWith(`${id}/`))
+      .map((key) => join(root, ...key.split("/").slice(1)));
+    for (const below of onDisk ? await readdir(root).catch(() => []) : []) {
+      const names = await readdir(join(root, below)).catch(() => []);
+      paths.push(...names.map((name) => join(root, below, name)));
+    }
+    return [...new Set(paths)];
+  };
+
+  const onFiles = async (root: string, changed: string[] | undefined) => {
+    const id = roots.get(root);
+    if (id === undefined) return;
+    const whole =
+      changed === undefined || changed.some((path) => relative(root, path).split(sep).length < 2);
+    const stored = whole ? await storedPaths(root, id, rescanned.has(root)) : [];
+    const paths = [...new Set([...(changed ?? []), ...stored])];
+    if (whole) rescanned.add(root);
+    for (const path of paths) {
+      const parts = relative(root, path).split(sep);
+      const [below = "", name = ""] = parts;
+      if (parts.length !== 2 || !storeName.test(name)) continue;
+      if (below !== sharedFolder && !uuid.test(below)) continue;
+      const project = below === sharedFolder ? null : below;
+      const key = `${id}/${below}/${name}`;
+      void inOrder(id, async () => {
+        const print = await storeFingerprint({ home, id, project }, name);
+        if (known.get(key) === print) return;
+        know(key, print);
+        tell({ id, project, name });
+      });
+    }
+  };
+
+  const tell = (
+    change: { id: string; project: string | null; name: string },
+    from?: BridgeOwner,
+  ) => {
+    for (const [page, ids] of watching) {
+      if (page !== from && ids.has(change.id)) page.emit("extensions.store-changed", change);
+    }
+  };
+
+  const rewatch = serialized(async () => {
+    const ids = new Set([...watching.values()].flatMap((each) => [...each]));
+    const next = new Map<string, string>();
+    for (const id of [...ids].filter((each) => served.has(each) && !leaving.has(each))) {
+      const folder = dataFolder(home, id);
+      await mkdir(folder, { recursive: true, mode: 0o700 }).catch(() => undefined);
+      next.set(await realpath(folder).catch(() => folder), id);
+    }
+    roots = next;
+    for (const root of [...rescanned]) if (!roots.has(root)) rescanned.delete(root);
+    watch.watchFiles([...roots.keys()], (root, paths) => {
+      void onFiles(root, paths);
+    });
+  });
+
+  const place = async ({ id, project }: { id: string; project: string | null }) => {
+    await loaded;
+    const viewed = installed.some(
+      ({ entry, read }) => entry.id === id && read.ok && read.manifest.views.length > 0,
+    );
+    if (!served.has(id) || !viewed || leaving.has(id)) {
+      throw new BridgeFailure("refused", "That extension is off.");
+    }
+    if (project !== null && !(await store.list()).some((each) => each.id === project)) {
+      throw new BridgeFailure("not-found", "That project isn't in Satellite anymore.");
+    }
+    return { home, id, project };
+  };
+
+  const remember = (
+    { id, project }: { id: string; project: string | null },
+    name: string,
+    text: string | null,
+  ) => {
+    know(`${id}/${project ?? sharedFolder}/${name}`, fingerprintOf(text));
+  };
+
+  const addFolder = async (): Promise<ExtensionEntry | undefined> => {
+    const chosen = await chooseFolder(window());
+    if (chosen === undefined) return undefined;
+    const path = isFullyQualified(chosen) ? await realpathOrUndefined(chosen) : undefined;
+    const realHome = (await realpathOrUndefined(home)) ?? home;
+    if (path === undefined) {
+      throw new BridgeFailure("refused", "Choose a folder on this computer.");
+    }
+    if (isInsidePath(path, realHome) || isInsidePath(realHome, path)) {
+      throw new BridgeFailure("refused", "Choose a folder outside Satellite's own home.");
+    }
+    const read = await readManifestFile(path);
+    if (!read.ok) throw new BridgeFailure("refused", read.problem);
+    if (read.manifest.id.startsWith("satellite.")) {
+      throw new BridgeFailure("refused", "Ids starting with satellite. come only from Satellite.");
+    }
+    return {
+      id: read.manifest.id,
+      source: { kind: "folder", path },
+      version: read.manifest.version,
+      on: offProblem(read) === undefined,
+      approved: null,
+    };
+  };
+
+  const setOn = async ({ id, on }: BridgeRequest<"extensions.set-on">) => {
+    await loaded;
+    const { read } = installedOf(id);
+    const problem = on ? offProblem(read) : undefined;
+    if (problem !== undefined) throw new BridgeFailure("refused", problem);
+    return changed((entries) => entries.map((each) => (each.id === id ? { ...each, on } : each)));
+  };
+
+  return {
+    handlers: {
+      "extensions.list": async (_request, owner) => {
+        await loaded;
+        if (!pages.has(owner)) {
+          pages.add(owner);
+          owner.onGone(() => pages.delete(owner));
+        }
+        return { ...(await refresh()), notice: await list.notice() };
+      },
+      "extensions.add-folder": async () => {
+        await loaded;
+        const entry = await addFolder();
+        if (entry === undefined) return { ...(await refresh()), added: false };
+        return { ...(await changed((entries) => withEntry(entries, entry))), added: true };
+      },
+      "extensions.set-on": setOn,
+      "extensions.move": async ({ id, by }) => {
+        await loaded;
+        installedOf(id);
+        return changed((entries) => moved(entries, id, by));
+      },
+      "extensions.remove": async ({ id }) => {
+        await loaded;
+        installedOf(id);
+        try {
+          return await inOrder(id, async () => {
+            leaving.add(id);
+            await rewatch();
+            await trashInstalled(home, id, trash);
+            return changed((entries) => entries.filter((each) => each.id !== id));
+          });
+        } finally {
+          leaving.delete(id);
+          void rewatch();
+        }
+      },
+      "extensions.reload": async ({ id }) => {
+        await loaded;
+        installedOf(id);
+        return told();
+      },
+      "extensions.reveal": async ({ id }) => {
+        await loaded;
+        await revealInFolder(installedFolder(home, installedOf(id).entry));
+        return {};
+      },
+      "extensions.watch": async ({ ids }, owner) => {
+        await loaded;
+        const first = !watching.has(owner);
+        watching.set(owner, new Set(ids));
+        if (first) {
+          owner.onGone(() => {
+            watching.delete(owner);
+            void rewatch();
+          });
+        }
+        await rewatch();
+        return {};
+      },
+      "extensions.store-read": (request) =>
+        inOrder(request.id, async () => {
+          const text = await storeRead(await place(request), request.name);
+          remember(request, request.name, text);
+          return { text };
+        }),
+      "extensions.store-write": (request, owner) =>
+        inOrder(request.id, async () => {
+          await storeWrite(await place(request), request.name, request.text);
+          remember(request, request.name, request.text);
+          tell({ id: request.id, project: request.project, name: request.name }, owner);
+          return {};
+        }),
+      "extensions.store-list": (request) =>
+        inOrder(request.id, async () => ({ names: await storeList(await place(request)) })),
+      "extensions.store-remove": (request, owner) =>
+        inOrder(request.id, async () => {
+          await storeRemove(await place(request), request.name);
+          remember(request, request.name, null);
+          tell({ id: request.id, project: request.project, name: request.name }, owner);
+          return {};
+        }),
+    },
+    isServed: (id) => served.has(id),
+    folderOf: async (id) => {
+      await loaded;
+      return served.get(id);
+    },
+    flush: async () => {
+      await Promise.all([list.flush(), inOrder.idle()]);
+    },
+  };
+}

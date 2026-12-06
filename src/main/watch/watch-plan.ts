@@ -4,7 +4,15 @@ import { isInsidePath } from "../platform/paths.ts";
 export type WatcherNews =
   | { kind: "watching"; root: string }
   | { kind: "changed"; root: string }
-  | { kind: "error"; root: string };
+  | { kind: "error"; root: string }
+  | { kind: "files"; root: string; paths: string[] };
+export interface WatchedRoot {
+  root: string;
+  ignore: string[];
+  files: boolean;
+}
+
+export const reportedPaths = 1000;
 
 interface WatchedProject {
   id: string;
