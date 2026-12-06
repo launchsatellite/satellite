@@ -1,0 +1,9 @@
+{
+  "apiVersion": 1,
+  "id": "verify.helper",
+  "name": "Echo",
+  "version": "1.0.0",
+  "description": "A view and an echo helper that prove approval, messages, crashes and the process tree.",
+  "views": [{ "id": "echo", "title": "Echo", "in": "rail", "page": "echo.html" }],
+  "helper": { "command": "node", "args": ["echo.mjs"] }
+}

@@ -25,5 +25,5 @@ export async function seedExtensions(
       approved: null,
     });
   }
-  await writeFile(join(home, "extensions.json"), JSON.stringify({ version: 1, extensions }));
+  await writeFile(join(home, "extensions.json"), JSON.stringify({ version: 2, extensions }));
 }
