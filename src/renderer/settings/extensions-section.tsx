@@ -338,7 +338,11 @@ export function ExtensionsSection() {
         const official =
           extension.source.kind === "github" &&
           officialFrom(extension.id, extension.source.repository) !== undefined;
-        const update = updates.get(extension.id);
+        const newest = updates.get(extension.id);
+        const update =
+          extension.source.kind === "github" && newest !== extension.source.tag
+            ? newest
+            : undefined;
         return (
           <div
             key={extension.id}
