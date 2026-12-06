@@ -27,6 +27,7 @@ import {
   windowCountsInFront,
   windowTookFocus,
 } from "./platform/system-notices.ts";
+import { moveToTrash } from "./platform/trash.ts";
 import { forkTerminals } from "./platform/terminal-child.ts";
 import { createTerminals, type Terminals } from "./platform/terminal-client.ts";
 import { boundedCount } from "./processes/bounded-count.ts";
@@ -179,7 +180,7 @@ async function start({
   handleExtensionProtocol({
     folderOf: (id) => extensions.folderOf(id),
     runtimeRoot: join(app.getAppPath(), "out/extension-view"),
-    frameAncestor: allowedOrigin(entryUrl),
+    developmentOrigin: entryUrl.startsWith(`${appOrigin}/`) ? undefined : allowedOrigin(entryUrl),
   });
   const profileHandlers = createProfileHandlers(profiles);
   const statusReader = createStatusReader({ version: app.getVersion() });
@@ -374,6 +375,8 @@ function assemble(home: string): Parts {
       watch,
       chooseFolder,
       window: mainWindow,
+      trash: moveToTrash,
+      clearStorage: (origin) => session.defaultSession.clearStorageData({ origin }),
     }),
     files,
     interfaceFile: createInterfaceFile(home),

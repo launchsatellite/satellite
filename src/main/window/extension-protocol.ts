@@ -8,9 +8,10 @@ import { resolveInside } from "../platform/paths.ts";
 export interface ExtensionOrigins {
   folderOf(id: string): Promise<string | undefined>;
   runtimeRoot: string;
-  frameAncestor: string;
+  developmentOrigin: string | undefined;
 }
 
+const windowOrigin = "app://satellite";
 const servedBytes = 20 * 1024 * 1024;
 const contentTypes: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -34,7 +35,9 @@ const contentTypes: Record<string, string> = {
   ".otf": "font/otf",
 };
 
-export function viewPolicy(frameAncestor: string): string {
+export function viewPolicy(developmentOrigin: string | undefined): string {
+  const ancestors =
+    developmentOrigin === undefined ? [windowOrigin] : [windowOrigin, developmentOrigin];
   return [
     "default-src 'none'",
     "script-src 'self'",
@@ -46,13 +49,13 @@ export function viewPolicy(frameAncestor: string): string {
     "frame-src 'none'",
     "form-action 'none'",
     "base-uri 'none'",
-    `frame-ancestors ${frameAncestor}`,
+    `frame-ancestors ${ancestors.join(" ")}`,
   ].join("; ");
 }
 
-function headers(frameAncestor: string, type?: string): Headers {
+function headers(developmentOrigin: string | undefined, type?: string): Headers {
   const result = new Headers({
-    "Content-Security-Policy": viewPolicy(frameAncestor),
+    "Content-Security-Policy": viewPolicy(developmentOrigin),
     "X-Content-Type-Options": "nosniff",
   });
   if (type !== undefined) result.set("Content-Type", type);
@@ -103,8 +106,8 @@ export async function serveExtension(
       : undefined;
   const body = file === undefined ? undefined : await readServed(file);
   if (file === undefined || body === undefined) {
-    return new Response("Not found", { status: 404, headers: headers(origins.frameAncestor) });
+    return new Response("Not found", { status: 404, headers: headers(origins.developmentOrigin) });
   }
   const type = contentTypes[extname(file).toLowerCase()] ?? "application/octet-stream";
-  return new Response(body, { status: 200, headers: headers(origins.frameAncestor, type) });
+  return new Response(body, { status: 200, headers: headers(origins.developmentOrigin, type) });
 }

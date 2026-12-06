@@ -48,7 +48,7 @@ export function hardenWebContents(entryUrl: string, isServed: (id: string) => bo
     contents.on("will-frame-navigate", (event) => {
       const allowed = event.isMainFrame
         ? isEntryReload(event.url, entry)
-        : isViewLoad(event.url, event.initiator?.parent === null, isServed);
+        : isViewLoad(event.url, event.initiator?.parent === null, event.frame?.url, isServed);
       if (!allowed) event.preventDefault();
     });
     contents.on("will-attach-webview", (event) => {

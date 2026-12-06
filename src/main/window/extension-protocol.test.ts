@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { serveExtension, type ExtensionOrigins } from "./extension-protocol.ts";
+import { serveExtension, viewPolicy, type ExtensionOrigins } from "./extension-protocol.ts";
 
 let origins: ExtensionOrigins;
 
@@ -21,7 +21,7 @@ beforeAll(async () => {
   origins = {
     folderOf: (id) => Promise.resolve(id === "acme.issues" ? folder : undefined),
     runtimeRoot,
-    frameAncestor: "app://satellite",
+    developmentOrigin: undefined,
   };
 });
 
@@ -39,8 +39,15 @@ describe("serveExtension", () => {
     const policy = response.headers.get("Content-Security-Policy") ?? "";
     expect(policy).toContain("default-src 'none'");
     expect(policy).toContain("connect-src 'self'");
-    expect(policy).toContain("frame-ancestors app://satellite");
+    expect(policy).toMatch(/frame-ancestors app:\/\/satellite$/);
     expect(policy).not.toContain("unsafe-eval");
+  });
+
+  it("lets the dev server embed views only in development", () => {
+    expect(viewPolicy(undefined)).toMatch(/frame-ancestors app:\/\/satellite$/);
+    expect(viewPolicy("http://localhost:5173")).toContain(
+      "frame-ancestors app://satellite http://localhost:5173",
+    );
   });
 
   it("serves the bare origin as index.html and an unknown type as bytes", async () => {
