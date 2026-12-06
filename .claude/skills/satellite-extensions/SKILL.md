@@ -21,7 +21,7 @@ description: "Use when changing how Satellite hosts extensions, their views, the
 | Helpers | `helper-command.ts` resolves the command, `helper-question.ts` asks, `helper-process.ts` runs it on `platform/program-process.ts` |
 | Origin and frames | `src/main/window/extension-protocol.ts` serves `extension://<id>/`, `view-frames.ts` holds the frame, request and clipboard rules `hardening.ts` applies |
 | View runtime | `src/extension-view/view.ts` and `theme.css`, built by `scripts/extension-view-build.ts` to `out/extension-view/` and served at `/_satellite/` |
-| Window | `src/renderer/extensions/`, `use-installed-views.ts` for the views, `extension-frame.tsx` for `ExtensionSlot`, `frame-host.ts` for answering a frame's calls, `view-theme.ts` for the tokens. Rail tabs sit in `src/renderer/rail/rail-tabs.tsx`, centre tabs and the commands in `app-window.tsx` |
+| Window | `src/renderer/extensions/`, `use-installed-views.ts` for the views, `extension-frame.tsx` for `ExtensionSlot`, `frame-host.ts` for answering a frame's calls, `view-theme.ts` for the tokens. Rail tabs sit in `src/renderer/rail/rail-tabs.tsx`, centre tabs and the commands in `src/renderer/window/app-window.tsx` |
 | Settings | `src/renderer/settings/extensions-section.tsx` |
 
 ## Rules that hold
@@ -31,7 +31,7 @@ description: "Use when changing how Satellite hosts extensions, their views, the
 - Changing what `view.js` or `theme.css` offers changes the contract. Keep `apiVersion` `1` compatible, or raise it with the manifest schema.
 - One extension's store calls run one at a time through `createStoreQueue`, reads included, and removals take a turn in that order, so a save sent on hiding lands first.
 - A helper runs only with the command the person approved, never through a shell, and every GitHub update asks again.
-- Satellite makes no network request of its own. Installs and update checks go through `gh` with argument arrays.
+- Installs and update checks go through `gh` with argument arrays, so the extension host makes no network request of its own.
 
 ## Proving it
 

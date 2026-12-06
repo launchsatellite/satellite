@@ -532,8 +532,9 @@ export function createExtensions({
           const tag = await newest(source.repository, id !== null).catch((error: unknown) => {
             if (id !== null) throw error;
             latest.set(source.repository.toLowerCase(), { tag: source.tag, at: Date.now() });
-            return source.tag;
+            return undefined;
           });
+          if (tag === undefined) continue;
           const now = installed.find((each) => each.entry.id === entry.id)?.entry.source;
           if (now?.kind === "github" && tag !== now.tag) updates.push({ id: entry.id, tag });
         }
