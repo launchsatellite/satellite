@@ -68,6 +68,7 @@ async function shippedOutsideTheBundle(
   return [
     ...(await Promise.all(runtime.map((name) => section(name, "LICENSE")))),
     ...(await Promise.all(fonts.map((name) => section(name, "LICENSE")))),
+    await section("pend", "LICENSE"),
     await section("material-icon-theme", "LICENSE"),
     await section("monaco-editor", "ThirdPartyNotices.txt"),
     ...curatedThemes.map(
