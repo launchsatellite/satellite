@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { invoke } from "../bridge/bridge-client.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { Button } from "../ui/button.tsx";
@@ -52,6 +52,11 @@ export function RemoveProjectDialog({
 }: RemoveProjectDialogProps) {
   const [extensionData, setExtensionData] = useState<boolean>();
   const [checking, setChecking] = useState(false);
+  const closed = useRef(false);
+  const close = () => {
+    closed.current = true;
+    onClose();
+  };
   useEffect(() => {
     void extensionDataHeld(projectId).then(setExtensionData);
   }, [projectId]);
@@ -59,6 +64,7 @@ export function RemoveProjectDialog({
     setChecking(true);
     const now = await extensionDataHeld(projectId);
     setChecking(false);
+    if (closed.current) return;
     if (now && extensionData !== true) setExtensionData(true);
     else onRemove();
   };
@@ -68,11 +74,11 @@ export function RemoveProjectDialog({
       description="Satellite forgets this project. Its folder stays where it is."
       testId="remove-project-dialog"
       returnFocusTo={["remove-project", "about-repo"]}
-      onClose={onClose}
+      onClose={close}
       closable
       footer={
         <>
-          <Button variant="ghost" onClick={onClose} testId="remove-project-cancel" autoFocus>
+          <Button variant="ghost" onClick={close} testId="remove-project-cancel" autoFocus>
             Cancel
           </Button>
           <Button

@@ -209,7 +209,7 @@ export function createExtensions({
       for (const page of pages) page.emit("extensions.helper-message", event);
     },
   });
-  const latest = new Map<string, { tag: string; at: number }>();
+  const latest = new Map<string, { tag: string | null; at: number }>();
   let installing = false;
   const stopping = new AbortController();
   const runGh: RunGh = (args, timeoutMs) =>
@@ -531,10 +531,10 @@ export function createExtensions({
           if (source.kind !== "github" || (id !== null && entry.id !== id)) continue;
           const tag = await newest(source.repository, id !== null).catch((error: unknown) => {
             if (id !== null) throw error;
-            latest.set(source.repository.toLowerCase(), { tag: source.tag, at: Date.now() });
-            return undefined;
+            latest.set(source.repository.toLowerCase(), { tag: null, at: Date.now() });
+            return null;
           });
-          if (tag === undefined) continue;
+          if (tag === null) continue;
           const now = installed.find((each) => each.entry.id === entry.id)?.entry.source;
           if (now?.kind === "github" && tag !== now.tag) updates.push({ id: entry.id, tag });
         }
@@ -546,7 +546,9 @@ export function createExtensions({
         if (source.kind !== "github") {
           throw new BridgeFailure("refused", "Only an extension from GitHub updates.");
         }
-        return install(source.repository, await newest(source.repository, false), id);
+        const tag =
+          (await newest(source.repository, false)) ?? (await newest(source.repository, true));
+        return install(source.repository, tag, id);
       },
       "extensions.project-data": async ({ projectId }) => {
         await loaded;
