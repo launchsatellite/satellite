@@ -735,7 +735,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     setAsking(next);
     return true;
   }, []);
-  const frameHost = useFrameHost({ context: viewContext, onOpen: askViewLink });
+  const frameHost = useFrameHost({ onOpen: askViewLink });
   const removable = selectedWorkspace === undefined ? undefined : selectedProject;
   const agentsOf = page?.kind === "agents" || boardShown ? onlyProject : undefined;
   const aboutRepo = pageRepo ?? agentsOf ?? removable;
@@ -787,6 +787,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   >(new Map());
   const [fileShown, setFileShown] = useState<ShownFile | null>(null);
   const changesHere = folderHere && !checking ? (sessionHere ?? null) : null;
+  const viewsOpenable = sessionHere !== undefined && folderHere && !checking;
   const shownHere = changesHere !== null;
   const hereText = changesHere === null ? null : workspacePlace(changesHere);
   const changesView: ChangesShown =
@@ -1142,7 +1143,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
           },
     views: {
       open: openHere,
-      offered: tabViews,
+      offered: viewsOpenable ? tabViews : [],
       front: viewFront?.key ?? null,
       onOpen: openView,
       onActivate: (key) => {
@@ -1595,7 +1596,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       ...tabViews.map((view): Command => ({
         id: `extension.open-${view.testKey}`,
         title: `Open ${visibleText(view.title)}`,
-        available: sessionHere !== undefined && folderHere,
+        available: viewsOpenable,
         run: () => {
           setPalette(null);
           openView(view.key);
@@ -1614,8 +1615,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       railViews,
       tabViews,
       nothingOpen,
-      sessionHere,
-      folderHere,
+      viewsOpenable,
       shownViews,
       showRail,
       showRailTab,

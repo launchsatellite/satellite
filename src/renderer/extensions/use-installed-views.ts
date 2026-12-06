@@ -19,29 +19,21 @@ export function viewKey(extensionId: string, viewId: string): string {
 }
 
 export function viewTestKey(extensionId: string, viewId: string): string {
-  return `${extensionId.replaceAll(".", "-")}-${viewId}`;
+  return `${extensionId.replaceAll(".", "_")}__${viewId}`;
 }
 
 function viewsOf(extensions: ExtensionList): InstalledView[] {
-  const seen = new Set<string>();
   return extensions.flatMap((extension) =>
     extension.on && extension.available
-      ? extension.views.flatMap((view) => {
-          const testKey = viewTestKey(extension.id, view.id);
-          if (seen.has(testKey)) return [];
-          seen.add(testKey);
-          return [
-            {
-              key: viewKey(extension.id, view.id),
-              testKey,
-              extensionId: extension.id,
-              viewId: view.id,
-              title: view.title,
-              place: view.in,
-              page: view.page,
-            },
-          ];
-        })
+      ? extension.views.map((view) => ({
+          key: viewKey(extension.id, view.id),
+          testKey: viewTestKey(extension.id, view.id),
+          extensionId: extension.id,
+          viewId: view.id,
+          title: view.title,
+          place: view.in,
+          page: view.page,
+        }))
       : [],
   );
 }

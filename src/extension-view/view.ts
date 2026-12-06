@@ -7,6 +7,10 @@ import type {
 
 type Unsubscribe = () => void;
 type ThemeType = "light" | "dark";
+interface ShownTheme {
+  type: ThemeType;
+  tokens: Readonly<Record<string, string>>;
+}
 interface StoreOptions {
   shared?: boolean;
   project?: string;
@@ -24,7 +28,7 @@ interface Outgoing {
 }
 interface Listeners {
   context: Set<(context: ViewContext) => void>;
-  theme: Set<(theme: { type: ThemeType }) => void>;
+  theme: Set<(theme: ShownTheme) => void>;
   store: Set<(change: ViewStoreChange) => void>;
   hide: Set<(value: undefined) => unknown>;
 }
@@ -55,6 +59,7 @@ let nextId = 1;
 let extensionId = "";
 let viewId = "";
 let themeType: ThemeType = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+let themeTokens: Readonly<Record<string, string>> = Object.freeze({});
 
 const pressFirst = "A view can copy only right after you press something in it.";
 
@@ -120,6 +125,10 @@ function contextOf(value: unknown): ViewContext | undefined {
   };
 }
 
+function shownTheme(): ShownTheme {
+  return Object.freeze({ type: themeType, tokens: themeTokens });
+}
+
 function applyTheme(value: unknown): boolean {
   if (!isRecord(value) || (value["type"] !== "light" && value["type"] !== "dark")) return false;
   const tokens = value["tokens"];
@@ -134,6 +143,9 @@ function applyTheme(value: unknown): boolean {
   for (const name of applied) if (!next.has(name)) root.style.removeProperty(`--${name}`);
   applied.clear();
   for (const name of next) applied.add(name);
+  themeTokens = Object.freeze(
+    Object.fromEntries([...next].map((name) => [name, root.style.getPropertyValue(`--${name}`)])),
+  );
   themeType = value["type"];
   root.dataset["theme"] = themeType;
   root.style.colorScheme = themeType;
@@ -206,7 +218,7 @@ function onEvent(name: unknown, payload: unknown): void {
     const context = contextOf(payload);
     if (context !== undefined) emit(listeners.context, context);
   } else if (eventName === "theme") {
-    if (applyTheme(payload)) emit(listeners.theme, { type: themeType });
+    if (applyTheme(payload)) emit(listeners.theme, shownTheme());
   } else if (eventName === "store" && isStoreChange(payload)) {
     emit(listeners.store, { name: payload.name, shared: payload.shared, project: payload.project });
   }
@@ -267,8 +279,8 @@ const satellite = Object.freeze({
   context: () =>
     call("context", {}).then((value) => contextOf(value) ?? { project: null, workspace: null }),
   onContext: (listener: (context: ViewContext) => void) => listen(listeners.context, listener),
-  theme: () => ({ type: themeType }),
-  onTheme: (listener: (theme: { type: ThemeType }) => void) => listen(listeners.theme, listener),
+  theme: shownTheme,
+  onTheme: (listener: (theme: ShownTheme) => void) => listen(listeners.theme, listener),
   store,
   copy: (text: string) =>
     navigator.clipboard.writeText(text).catch(() => {

@@ -34,6 +34,14 @@ export const viewCall = z.discriminatedUnion("method", [
   call("open", z.strictObject({ url: z.string().min(1).max(viewLimits.urlChars) })),
 ]);
 
+export const oversizeWrite = z.looseObject({
+  satellite: z.literal(1),
+  kind: z.literal("call"),
+  id: callId,
+  method: z.literal("store.write"),
+  params: z.looseObject({ text: z.string().min(viewLimits.textChars + 1) }),
+});
+
 export const viewReady = z.strictObject({ satellite: z.literal(1), kind: z.literal("ready") });
 
 export const viewHidden = z.strictObject({ satellite: z.literal(1), kind: z.literal("hidden") });

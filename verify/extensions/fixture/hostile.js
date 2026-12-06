@@ -9,6 +9,24 @@ function line(key, text) {
   log.append(item);
 }
 
+const violations = new Set();
+document.addEventListener("securitypolicyviolation", (event) => {
+  violations.add(event.blockedURI);
+});
+
+async function probe(key, address) {
+  try {
+    const response = await fetch(address);
+    line(key, `allowed ${response.status}`);
+  } catch {
+    await new Promise((settle) => setTimeout(settle, 200));
+    const url = new URL(address);
+    const named = [address, url.origin, url.protocol.slice(0, -1)];
+    const refused = named.some((each) => violations.has(each));
+    line(key, refused ? "blocked by-policy" : `blocked elsewhere ${[...violations].join(" ")}`);
+  }
+}
+
 async function attempt(key, run) {
   try {
     const value = await run();
@@ -36,12 +54,10 @@ async function forged(key, message) {
 }
 
 async function start() {
-  await attempt("fetch-remote", () => fetch("https://example.com/").then((r) => r.status));
-  await attempt("fetch-loopback", () => fetch("http://127.0.0.1:9/").then((r) => r.status));
-  await attempt("fetch-app", () => fetch("app://satellite/index.html").then((r) => r.status));
-  await attempt("fetch-other-extension", () =>
-    fetch("extension://other.extension/satellite-extension.json").then((r) => r.status),
-  );
+  await probe("fetch-remote", "https://example.com/");
+  await probe("fetch-loopback", "http://127.0.0.1:9/");
+  await probe("fetch-app", "app://satellite/index.html");
+  await probe("fetch-other-extension", "extension://other.extension/satellite-extension.json");
   await attempt("fetch-own", () => fetch("satellite-extension.json").then((r) => r.status));
   await attempt("parent-document", () => window.parent.document.title);
   await attempt("top-navigation", () => {

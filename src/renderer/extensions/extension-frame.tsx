@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  oversizeWrite,
   viewCall,
   viewCallId,
   viewLimits,
@@ -27,20 +28,21 @@ export interface FrameView {
 export type CallAnswer =
   { ok: true; value: unknown } | { ok: false; code: ViewErrorCode; message: string };
 
-export interface FrameOpens {
+export interface FrameState {
+  context: () => ViewContext;
+  leaving: () => boolean;
   declined: () => boolean;
   decline: () => void;
 }
 
 export interface FrameHost {
-  answer: (view: FrameView, call: ViewCall, frame: FrameOpens) => Promise<CallAnswer>;
+  answer: (view: FrameView, call: ViewCall, frame: FrameState) => Promise<CallAnswer>;
   onStoreChange: (extensionId: string, listener: (change: ViewStoreChange) => void) => () => void;
 }
 
 interface FrameShared {
   context: ViewContext;
   host: FrameHost;
-  reloads: number;
   testId: string;
 }
 
@@ -54,6 +56,7 @@ interface SlotEntry {
   id: string;
   mount: string;
   view: FrameView;
+  reloads: number;
   leaving: boolean;
 }
 
@@ -63,6 +66,7 @@ const readyWithinMs = 8000;
 const hideWithinMs = 1000;
 const invalidCall = "Satellite couldn't read that call.";
 const busyCall = "This view is waiting on too many calls already.";
+const tooBig = "A stored file holds at most 1 MiB.";
 
 function extensionOrigin(extensionId: string): string {
   return `extension://${extensionId}`;
@@ -72,60 +76,67 @@ function pageAddress({ extensionId, page }: FrameView): string {
   return new URL(page, `${extensionOrigin(extensionId)}/`).href;
 }
 
-function ExtensionFrame({
-  view,
-  context,
-  host,
-  reloads,
-  testId,
-  leaving,
-  onGone,
-}: ExtensionFrameProps) {
+function ExtensionFrame({ view, context, host, testId, leaving, onGone }: ExtensionFrameProps) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [attempt, setAttempt] = useState(0);
   const [reached, setReached] = useState<{ key: string; phase: Phase } | null>(null);
   const latest = useRef({ context, host, view, leaving, onGone });
   const ready = useRef(false);
-  const key = `${pageAddress(view)} ${String(reloads)} ${String(attempt)}`;
+  const liveContext = useRef(context);
+  const key = `${pageAddress(view)} ${String(attempt)}`;
   const phase = reached?.key === key ? reached.phase : "loading";
 
   useEffect(() => {
     latest.current = { context, host, view, leaving, onGone };
+    if (!leaving) liveContext.current = context;
   });
 
   useEffect(() => {
     ready.current = false;
     let pending = 0;
     let declined = false;
-    const opens: FrameOpens = {
-      declined: () => declined || latest.current.leaving,
+    const state: FrameState = {
+      context: () => liveContext.current,
+      leaving: () => latest.current.leaving,
+      declined: () => declined,
       decline: () => {
         declined = true;
       },
     };
+    const shownWindow = () => frame.current?.contentWindow ?? null;
+    const postTo = (target: Window | null, message: ParentMessage) => {
+      if (target !== null && target === shownWindow()) target.postMessage(message, "*");
+    };
     const post = (message: ParentMessage) => {
-      frame.current?.contentWindow?.postMessage(message, "*");
+      postTo(shownWindow(), message);
     };
     const event = (name: ViewEventName, payload: unknown) => {
       if (ready.current) post({ satellite: 1, kind: "event", name, payload });
     };
-    const fail = (id: number, code: ViewErrorCode, message: string) => {
-      post({ satellite: 1, kind: "result", id, ok: false, error: { code, message } });
+    const failTo = (target: Window | null, id: number, code: ViewErrorCode, message: string) => {
+      postTo(target, { satellite: 1, kind: "result", id, ok: false, error: { code, message } });
     };
     const run = (call: ViewCall) => {
+      const target = shownWindow();
       if (pending >= viewLimits.callsAtOnce) {
-        fail(call.id, "limit", busyCall);
+        failTo(target, call.id, "limit", busyCall);
         return;
       }
       pending += 1;
       void latest.current.host
-        .answer(latest.current.view, call, opens)
+        .answer(latest.current.view, call, state)
         .catch((): CallAnswer => ({ ok: false, code: "failed", message: "That call failed." }))
         .then((answer) => {
           pending -= 1;
-          if (answer.ok)
-            post({ satellite: 1, kind: "result", id: call.id, ok: true, value: answer.value });
-          else fail(call.id, answer.code, answer.message);
+          if (answer.ok) {
+            postTo(target, {
+              satellite: 1,
+              kind: "result",
+              id: call.id,
+              ok: true,
+              value: answer.value,
+            });
+          } else failTo(target, call.id, answer.code, answer.message);
         });
     };
     const receive = (message: MessageEvent) => {
@@ -137,14 +148,14 @@ function ExtensionFrame({
           ready.current = true;
           setReached({ key, phase: "ready" });
         }
-        const { context: shownContext, view: shownView } = latest.current;
+        const shownView = latest.current.view;
         post({
           satellite: 1,
           kind: "init",
           extensionId: shownView.extensionId,
           viewId: shownView.viewId,
           apiVersion: 1,
-          context: shownContext,
+          context: liveContext.current,
           theme: viewTheme(),
           helper: false,
         });
@@ -160,8 +171,13 @@ function ExtensionFrame({
         run(parsed.data);
         return;
       }
+      const oversize = oversizeWrite.safeParse(data);
+      if (oversize.success) {
+        failTo(shownWindow(), oversize.data.id, "limit", tooBig);
+        return;
+      }
       const asked = viewCallId.safeParse(data);
-      if (asked.success) fail(asked.data.id, "invalid", invalidCall);
+      if (asked.success) failTo(shownWindow(), asked.data.id, "invalid", invalidCall);
     };
     window.addEventListener("message", receive);
     const stopTheme = onThemeChange(() => {
@@ -200,7 +216,7 @@ function ExtensionFrame({
 
   const contextText = JSON.stringify(context);
   useEffect(() => {
-    if (!ready.current) return;
+    if (!ready.current || latest.current.leaving) return;
     const message: ParentMessage = {
       satellite: 1,
       kind: "event",
@@ -251,22 +267,38 @@ function ExtensionFrame({
   );
 }
 
+function nextEntries(
+  entries: readonly SlotEntry[],
+  shown: { id: string; view: FrameView } | undefined,
+  reloads: number,
+): SlotEntry[] | undefined {
+  let changed = false;
+  const next = entries.map((entry) => {
+    if (entry.leaving || (entry.id === shown?.id && entry.reloads === reloads)) return entry;
+    changed = true;
+    return { ...entry, leaving: true };
+  });
+  if (shown !== undefined && !next.some((entry) => entry.id === shown.id)) {
+    next.push({
+      id: shown.id,
+      mount: crypto.randomUUID(),
+      view: shown.view,
+      reloads,
+      leaving: false,
+    });
+    changed = true;
+  }
+  return changed ? next : undefined;
+}
+
 export function ExtensionSlot({
   shown,
+  reloads,
   ...shared
-}: FrameShared & { shown: { id: string; view: FrameView } | undefined }) {
+}: FrameShared & { shown: { id: string; view: FrameView } | undefined; reloads: number }) {
   const [entries, setEntries] = useState<readonly SlotEntry[]>([]);
-  const live = entries.filter((entry) => !entry.leaving);
-  const settled =
-    shown === undefined ? live.length === 0 : live.length === 1 && live[0]?.id === shown.id;
-  if (!settled) {
-    setEntries((current) => [
-      ...current.map((entry) => (entry.leaving ? entry : { ...entry, leaving: true })),
-      ...(shown === undefined
-        ? []
-        : [{ id: shown.id, mount: crypto.randomUUID(), view: shown.view, leaving: false }]),
-    ]);
-  }
+  const next = nextEntries(entries, shown, reloads);
+  if (next !== undefined) setEntries(next);
   return entries.map((entry) => (
     <ExtensionFrame
       key={entry.mount}

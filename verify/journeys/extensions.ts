@@ -5,13 +5,13 @@ import type { FrameLocator } from "playwright-core";
 import { z } from "zod";
 import type { AppSession } from "../driver.ts";
 import type { Journey } from "../journeys.ts";
-import { gone, visible, waitUntil } from "./conditions.ts";
+import { gone, openRail, visible, waitUntil } from "./conditions.ts";
 
 const waitMs = 15_000;
 const activationLapseMs = 6000;
 const hostileCopyMs = 9000;
 const clipboardAsk = "view extension://verify.fixture/notes.html";
-const fixture = "verify-fixture";
+const fixture = "verify_fixture_";
 const storedProjects = z.object({ projects: z.array(z.object({ id: z.string() })).min(1) });
 
 function frameOf(session: AppSession, testId: string): FrameLocator {
@@ -57,12 +57,13 @@ async function storedText(session: AppSession, name: string): Promise<string | u
 async function checkTabs(session: AppSession): Promise<void> {
   const { page } = session;
   await page.getByTestId("workspace-repo-main").click();
+  await openRail(session);
   await visible(session, "rail-tabs", "with the fixture extension on");
-  await visible(session, `rail-tab-${fixture}-notes`, "as a rail tab");
+  await visible(session, `rail-tab-${fixture}_notes`, "as a rail tab");
   await visible(session, "rail-tabs-more", "with more views than the rail fits");
   await page.getByTestId("rail-tabs-more").click();
-  await page.getByTestId(`rail-more-${fixture}-zeta`).click();
-  await visible(session, `rail-tab-${fixture}-zeta`, "once chosen from the overflow");
+  await page.getByTestId(`rail-more-${fixture}_zeta`).click();
+  await visible(session, `rail-tab-${fixture}_zeta`, "once chosen from the overflow");
   await visible(session, "rail-view", "with a view shown");
   await page.getByTestId("rail-tab-workspace").click();
   await visible(session, "rail-page", "back on the workspace");
@@ -70,14 +71,14 @@ async function checkTabs(session: AppSession): Promise<void> {
 
 async function checkNotes(session: AppSession): Promise<void> {
   const { page } = session;
-  await page.getByTestId(`rail-tab-${fixture}-notes`).click();
+  await page.getByTestId(`rail-tab-${fixture}_notes`).click();
   const notes = frameOf(session, "rail-view");
   await lineReads(notes, "ready", "done", "the notes view");
   await lineReads(notes, "context", "project repo", "the notes view");
   await lineReads(notes, "read", 'ok "round trip"', "the notes view");
   await lineReads(notes, "shared-after", "ok []", "the notes view");
   await lineReads(notes, "bad-name", "refused refused", "the notes view");
-  await lineReads(notes, "too-big", "refused invalid", "the notes view");
+  await lineReads(notes, "too-big", "refused limit", "the notes view");
   await lineReads(notes, "copy-unpressed", "refused refused", "the notes view");
   assert.match(
     await notes.locator("#theme").innerText(),
@@ -101,11 +102,19 @@ async function checkNotes(session: AppSession): Promise<void> {
   assert.equal(await page.getByTestId("link-address").innerText(), "https://example.com/docs");
   await page.getByTestId("link-cancel").click();
   await gone(session, "link-dialog", "after Cancel");
+  await notes.locator("#note").fill("kept through a reload");
+  await runCommand(session, "reload this view", "extension-reload");
+  await waitUntil(
+    async () => (await storedText(session, "hidden.md")) === "kept through a reload",
+    waitMs,
+    "Reload this view replaced the notes view before its hide work landed",
+  );
+  await lineReads(frameOf(session, "rail-view"), "ready", "done", "the reloaded notes view");
 }
 
 async function checkHostile(session: AppSession): Promise<void> {
   const { page } = session;
-  await page.getByTestId(`rail-tab-${fixture}-hostile`).click();
+  await page.getByTestId(`rail-tab-${fixture}_hostile`).click();
   await waitUntil(
     async () => (await storedText(session, "hidden.md")) === "ship the views",
     waitMs,
@@ -140,14 +149,13 @@ async function checkHostile(session: AppSession): Promise<void> {
     await lineReads(hostile, key, expected, "the hostile view");
   }
   for (const key of ["fetch-remote", "fetch-loopback", "fetch-app", "fetch-other-extension"]) {
-    const text = await hostile.locator(`[data-line="${key}"]`).innerText();
-    assert.match(text, / blocked /, `the hostile view reached ${key}`);
+    await lineReads(hostile, key, "blocked by-policy", "the hostile view");
   }
   assert.deepEqual(await session.copiedNames(), [clipboardAsk]);
   assert.equal(await storedText(session, "probe.md"), "hostile probe");
   await page.getByTestId("rail-tab-workspace").click();
   await gone(session, "rail-view-leaving", "a second after its hide work never settled");
-  await page.getByTestId(`rail-tab-${fixture}-hostile`).click();
+  await page.getByTestId(`rail-tab-${fixture}_hostile`).click();
   await lineReads(frameOf(session, "rail-view"), "done", "yes", "the hostile view again");
   await visible(session, "link-dialog", "once the hostile view was shown again");
   await page.getByTestId("link-cancel").click();
@@ -179,8 +187,8 @@ async function runCommand(session: AppSession, words: string, id: string): Promi
 
 async function checkCentre(session: AppSession): Promise<void> {
   const { page } = session;
-  await runCommand(session, "open board", `extension-open-${fixture}-board`);
-  await visible(session, `view-tab-${fixture}-board`, "after Open Board");
+  await runCommand(session, "open board", `extension-open-${fixture}_board`);
+  await visible(session, `view-tab-${fixture}_board`, "after Open Board");
   const board = frameOf(session, "centre-view");
   await waitUntil(
     async () => (await board.locator("#workspace").innerText()) !== "none",
@@ -190,12 +198,12 @@ async function checkCentre(session: AppSession): Promise<void> {
   await runCommand(session, "reload this view", "extension-reload");
   await visible(session, "centre-view", "after Reload this view");
   await session.screenshot("extensions-board");
-  await page.getByTestId(`close-view-${fixture}-board`).click();
-  await gone(session, `view-tab-${fixture}-board`, "after closing it");
+  await page.getByTestId(`close-view-${fixture}_board`).click();
+  await gone(session, `view-tab-${fixture}_board`, "after closing it");
   await page.getByTestId("open-terminal-here").click();
   await page.getByTestId("new-session-menu").click();
-  await page.getByTestId(`open-view-${fixture}-board`).click();
-  await visible(session, `view-tab-${fixture}-board`, "after the plus menu");
+  await page.getByTestId(`open-view-${fixture}_board`).click();
+  await visible(session, `view-tab-${fixture}_board`, "after the plus menu");
 }
 
 export const extensionsJourney: Journey = {

@@ -8,7 +8,7 @@ import { VisibleName } from "../ui/visible-name.tsx";
 import { TopRow, type Frame } from "../window/top-row.tsx";
 import { Panel, type PanelView } from "./panel.tsx";
 import { panelAfter, panelHeaderId, panelIds } from "./rail-panels.ts";
-import { RailTabs, workspaceTab, type RailTabView } from "./rail-tabs.tsx";
+import { RailTabs, workspacePanelId, workspaceTab, type RailTabView } from "./rail-tabs.tsx";
 import type { RailPanels } from "./use-rail-panels.ts";
 
 interface RailProps {
@@ -240,6 +240,13 @@ export function Rail({
       <div
         ref={area}
         hidden={folded || place === null || !workspaceShown}
+        {...(tabs.length === 0
+          ? {}
+          : {
+              role: "tabpanel",
+              id: workspacePanelId,
+              "aria-labelledby": holder === null ? "rail-tab-workspace" : holderId,
+            })}
         data-testid="rail-page"
         data-settled={panels.settled}
         onWheel={stopWaiting}

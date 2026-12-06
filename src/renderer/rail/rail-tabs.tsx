@@ -21,6 +21,7 @@ interface RailTabsProps {
 }
 
 export const workspaceTab = "workspace";
+export const workspacePanelId = "rail-workspace";
 
 const tabLook = "w-auto text-[13px] font-semibold";
 const viewLook = `${tabLook} max-w-[92px]`;
@@ -174,6 +175,7 @@ export function RailTabs({ views, shown, onShow, holder, holderId }: RailTabsPro
             value={workspaceTab}
             id={holder === null ? "rail-tab-workspace" : holderId}
             testId={holder === null ? "rail-tab-workspace" : holderId}
+            panel={workspacePanelId}
             tooltip={holder === null ? undefined : visibleText(label)}
             onPress={shown === workspaceTab ? holder?.onGo : undefined}
             className={workspaceLook}
