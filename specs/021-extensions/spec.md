@@ -23,7 +23,7 @@ A small script, `/_satellite/view.js`, and a stylesheet, `/_satellite/theme.css`
 - **`satellite.context`.** The selected project's id, name and folder, and the workspace's name, folder and branch, with an event whenever they change.
 - **`satellite.store`.** `read`, `write`, `list` and `remove` of the extension's own files, each for the selected project, for a project the view names by its id, or shared across projects, with an event when a file changes on disk. Naming the project lets a save started before a switch land in the note it was typed in. The extension is always the one whose frame sent the call, never one the message names.
 - **`satellite.copy`.** Puts text on the clipboard, only right after a press inside that view's own frame, once per press, so a view can't replace the clipboard behind the person's back.
-- **`satellite.open`.** Asks to open an `http` or `https` address, which Satellite shows in the link dialog it uses everywhere else, with Cancel first.
+- **`satellite.open`.** Asks to open an `http` or `https` address, which Satellite shows in the link dialog it uses everywhere else, with Cancel first. It works under the same rule as copy, right after a press inside the view, once per press, and never replaces a link dialog already showing.
 - **`satellite.helper`.** `send` and an event for messages, present only when the extension declares a helper.
 
 ### Where views show
