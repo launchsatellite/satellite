@@ -723,8 +723,16 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     () => contextOf(selectedProject, selectedWorkspace),
     [selectedProject, selectedWorkspace],
   );
+  const askingNow = useRef(asking);
+  useEffect(() => {
+    askingNow.current = asking;
+  });
   const askViewLink = useCallback((address: string, title: string) => {
-    setAsking({ address, description: viewLinkSentence(title) });
+    if (askingNow.current !== null) return false;
+    const next = { address, description: viewLinkSentence(title) };
+    askingNow.current = next;
+    setAsking(next);
+    return true;
   }, []);
   const frameHost = useFrameHost({ context: viewContext, onOpen: askViewLink });
   const removable = selectedWorkspace === undefined ? undefined : selectedProject;

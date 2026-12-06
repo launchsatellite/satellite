@@ -32,7 +32,10 @@ export const viewCall = z.discriminatedUnion("method", [
   call("store.list", z.strictObject({ shared, project })),
   call("store.remove", z.strictObject({ name, shared, project })),
   call("copy", z.strictObject({ text, activation: z.boolean() })),
-  call("open", z.strictObject({ url: z.string().min(1).max(viewLimits.urlChars) })),
+  call(
+    "open",
+    z.strictObject({ url: z.string().min(1).max(viewLimits.urlChars), activation: z.boolean() }),
+  ),
 ]);
 
 export const viewReady = z.strictObject({ satellite: z.literal(1), kind: z.literal("ready") });

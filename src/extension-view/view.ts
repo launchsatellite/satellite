@@ -271,7 +271,7 @@ const satellite = Object.freeze({
   copy: (text: string) =>
     call("copy", { text, activation: navigator.userActivation.isActive }).then(() => undefined),
   open: (url: string) =>
-    call("open", { url }).then(() => undefined),
+    call("open", { url, activation: navigator.userActivation.isActive }).then(() => undefined),
   onHide: (listener: () => unknown) => listen(listeners.hide, listener),
   helper: null,
 });

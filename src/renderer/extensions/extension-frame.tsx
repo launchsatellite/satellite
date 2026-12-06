@@ -99,7 +99,7 @@ function ExtensionFrame({
       if (frame.current !== null && document.activeElement === frame.current) entered = true;
     };
     const pressedHere = (call: ViewCall): boolean => {
-      if (call.method !== "copy") return false;
+      if (call.method !== "copy" && call.method !== "open") return false;
       const element = frame.current;
       if (!call.params.activation || element === null) return false;
       if (!navigator.userActivation.isActive || document.activeElement !== element) return false;
