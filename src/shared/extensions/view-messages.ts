@@ -31,7 +31,6 @@ export const viewCall = z.discriminatedUnion("method", [
   call("store.write", z.strictObject({ name, text, shared, project })),
   call("store.list", z.strictObject({ shared, project })),
   call("store.remove", z.strictObject({ name, shared, project })),
-  call("copy", z.strictObject({ text: text.min(1) })),
   call("open", z.strictObject({ url: z.string().min(1).max(viewLimits.urlChars) })),
 ]);
 

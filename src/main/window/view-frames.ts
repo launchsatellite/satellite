@@ -25,6 +25,11 @@ export function isViewLoad(
   return isServed(url.hostname) && (fresh || originOf(frameUrl) === originOf(target));
 }
 
+export function isViewPage(address: string, isServed: (id: string) => boolean): boolean {
+  const url = parsed(address);
+  return url?.protocol === viewScheme && url.host === url.hostname && isServed(url.hostname);
+}
+
 export function startedByWindow(
   initiator: { parent: unknown; url: string } | null | undefined,
 ): boolean {

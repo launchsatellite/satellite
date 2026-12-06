@@ -74,7 +74,6 @@ export const bridgeLimits = {
   workspacesNeeding: 4200,
   messageChars: 1000,
   linkChars: 2048,
-  copyChars: 1_048_576,
   firstMessageChars: 8000,
   customAgents: 20,
   agentNameChars: 40,
@@ -992,10 +991,6 @@ export const bridgeRequests = {
   },
   "links.open": {
     request: z.strictObject({ url: z.string().min(1).max(bridgeLimits.linkChars) }),
-    response: empty,
-  },
-  "extensions.copy": {
-    request: z.strictObject({ text: z.string().min(1).max(bridgeLimits.copyChars) }),
     response: empty,
   },
   "terminal.start": {

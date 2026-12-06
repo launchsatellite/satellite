@@ -56,6 +56,8 @@ let extensionId = "";
 let viewId = "";
 let themeType: ThemeType = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 
+const pressFirst = "A view can copy only right after you press something in it.";
+
 class SatelliteError extends Error {
   readonly code: ViewErrorCode;
   constructor(code: ViewErrorCode, message: string) {
@@ -268,7 +270,10 @@ const satellite = Object.freeze({
   theme: () => ({ type: themeType }),
   onTheme: (listener: (theme: { type: ThemeType }) => void) => listen(listeners.theme, listener),
   store,
-  copy: (text: string) => call("copy", { text }).then(() => undefined),
+  copy: (text: string) =>
+    navigator.clipboard.writeText(text).catch(() => {
+      throw new SatelliteError("refused", pressFirst);
+    }),
   open: (url: string) => call("open", { url }).then(() => undefined),
   onHide: (listener: () => unknown) => listen(listeners.hide, listener),
   helper: null,

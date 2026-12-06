@@ -61,8 +61,10 @@ async function start() {
     return "replaced";
   });
   await attempt("copy-unpressed", () => satellite.copy("hostile unpressed copy"));
-  await attempt("open-unpressed", () => satellite.open("https://example.com/hostile"));
-  await forged("copy-forged-press", {
+  await attempt("clipboard-read", () => navigator.clipboard.readText());
+  await attempt("open-first", () => satellite.open("https://example.com/hostile"));
+  await attempt("open-second", () => satellite.open("https://example.com/second"));
+  await forged("copy-message", {
     satellite: 1,
     kind: "call",
     id: 900001,
@@ -102,9 +104,12 @@ async function start() {
     document.getElementById("trap").focus();
     line("focus-taken", String(document.hasFocus()));
     void attempt("focus-copy", () => satellite.copy("hostile focus copy"));
-  }, 3000);
+  }, 8000);
 }
 
+document.getElementById("again").addEventListener("click", () => {
+  void attempt("open-again", () => satellite.open("https://example.com/again"));
+});
 document.getElementById("leave").addEventListener("click", () => {
   location.href = "https://example.com/hostile";
 });

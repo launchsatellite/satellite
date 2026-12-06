@@ -9,6 +9,8 @@ import { gone, visible, waitUntil } from "./conditions.ts";
 
 const waitMs = 15_000;
 const activationLapseMs = 6000;
+const hostileCopyMs = 9000;
+const clipboardAsk = "view extension://verify.fixture/notes.html";
 const fixture = "verify-fixture";
 const storedProjects = z.object({ projects: z.array(z.object({ id: z.string() })).min(1) });
 
@@ -87,15 +89,13 @@ async function checkNotes(session: AppSession): Promise<void> {
   await notes.locator("#save").click();
   await lineReads(notes, "save", "ok null", "after Save");
   assert.equal(await storedText(session, "note.md"), "ship the views");
-  const copyAt = await pressAfterLapse(session, notes, "#copy");
+  await pressAfterLapse(session, notes, "#copy");
   await waitUntil(
     async () => (await session.copiedNames()).length === 1,
     waitMs,
-    "a press inside the view never reached the window's activation",
+    "a press inside the view never let it ask for the clipboard",
   );
-  await page.mouse.click(copyAt.x, copyAt.y);
-  await lineReads(notes, "copy", "refused refused", "after a second press in one activation");
-  assert.deepEqual(await session.copiedNames(), ["ship the views"]);
+  assert.deepEqual(await session.copiedNames(), [clipboardAsk]);
   await notes.locator("#open").click();
   await visible(session, "link-dialog", "after a press on Open the docs");
   assert.equal(await page.getByTestId("link-address").innerText(), "https://example.com/docs");
@@ -113,15 +113,25 @@ async function checkHostile(session: AppSession): Promise<void> {
   );
   const hostile = frameOf(session, "rail-view");
   await lineReads(hostile, "done", "yes", "the hostile view");
+  await visible(session, "link-dialog", "after the hostile view asked to open a link");
+  assert.equal(await page.getByTestId("link-address").innerText(), "https://example.com/hostile");
+  await page.getByTestId("link-cancel").click();
+  await gone(session, "link-dialog", "after Cancel on the hostile link");
   await page.getByTestId("workspace-repo-main").click();
+  await page.waitForTimeout(hostileCopyMs);
   await lineReads(hostile, "focus-copy", "blocked SatelliteError", "after a press in the sidebar");
+  await lineReads(hostile, "open-second", "blocked SatelliteError", "with a link dialog showing");
+  await hostile.locator("#again").click();
+  await lineReads(hostile, "open-again", "blocked SatelliteError", "after Cancel");
+  assert.equal(await page.getByTestId("link-dialog").count(), 0, "a declined view asked again");
   await session.screenshot("extensions-hostile");
   for (const [key, expected] of [
     ["parent-document", "blocked SecurityError"],
     ["open-window", "blocked null"],
     ["copy-unpressed", "blocked SatelliteError"],
-    ["open-unpressed", "blocked SatelliteError"],
-    ["copy-forged-press", "blocked refused"],
+    ["clipboard-read", "blocked NotAllowedError"],
+    ["open-first", "allowed undefined"],
+    ["copy-message", "blocked invalid"],
     ["other-extension-id", "blocked invalid"],
     ["bad-method", "blocked invalid"],
     ["extra-field", "blocked invalid"],
@@ -133,12 +143,15 @@ async function checkHostile(session: AppSession): Promise<void> {
     const text = await hostile.locator(`[data-line="${key}"]`).innerText();
     assert.match(text, / blocked /, `the hostile view reached ${key}`);
   }
-  assert.deepEqual(await session.copiedNames(), ["ship the views"]);
+  assert.deepEqual(await session.copiedNames(), [clipboardAsk]);
   assert.equal(await storedText(session, "probe.md"), "hostile probe");
   await page.getByTestId("rail-tab-workspace").click();
   await gone(session, "rail-view-leaving", "a second after its hide work never settled");
   await page.getByTestId(`rail-tab-${fixture}-hostile`).click();
   await lineReads(frameOf(session, "rail-view"), "done", "yes", "the hostile view again");
+  await visible(session, "link-dialog", "once the hostile view was shown again");
+  await page.getByTestId("link-cancel").click();
+  await gone(session, "link-dialog", "after the second Cancel");
   await frameOf(session, "rail-view").locator("#leave").click();
   await waitUntil(
     () =>
@@ -153,6 +166,7 @@ async function checkHostile(session: AppSession): Promise<void> {
     page.frames().every((frame) => !frame.url().startsWith("https://example.com")),
     "the hostile view navigated to the web",
   );
+  await page.getByTestId("rail-tab-workspace").click();
 }
 
 async function runCommand(session: AppSession, words: string, id: string): Promise<void> {

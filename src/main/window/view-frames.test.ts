@@ -1,7 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { isViewLoad, leavesView, startedByWindow } from "./view-frames.ts";
+import { isViewLoad, isViewPage, leavesView, startedByWindow } from "./view-frames.ts";
 
 const served = (id: string) => id === "acme.issues";
+
+describe("isViewPage", () => {
+  it("names only a page of an extension that is on, so only its views may write the clipboard", () => {
+    expect(isViewPage("extension://acme.issues/index.html", served)).toBe(true);
+    expect(isViewPage("extension://acme.off/index.html", served)).toBe(false);
+    expect(isViewPage("extension://acme.issues:1/index.html", served)).toBe(false);
+    expect(isViewPage("app://satellite/index.html", served)).toBe(false);
+    expect(isViewPage("https://acme.issues/", served)).toBe(false);
+    expect(isViewPage("", served)).toBe(false);
+  });
+});
 
 describe("isViewLoad", () => {
   it("lets the window load a view of an extension that is on into a new frame or its own", () => {

@@ -186,7 +186,6 @@ function spies() {
       Promise.resolve({}),
     ),
     "links.open": vi.fn<BridgeHandler<"links.open">>(() => Promise.resolve({})),
-    "extensions.copy": vi.fn<BridgeHandler<"extensions.copy">>(() => Promise.resolve({})),
     "window.frame": vi.fn<BridgeHandler<"window.frame">>(() =>
       Promise.resolve({ frame: "inset", fullScreen: false }),
     ),

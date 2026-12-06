@@ -27,8 +27,13 @@ export interface FrameView {
 export type CallAnswer =
   { ok: true; value: unknown } | { ok: false; code: ViewErrorCode; message: string };
 
+export interface FrameOpens {
+  declined: () => boolean;
+  decline: () => void;
+}
+
 export interface FrameHost {
-  answer: (view: FrameView, call: ViewCall, focused: boolean) => Promise<CallAnswer>;
+  answer: (view: FrameView, call: ViewCall, frame: FrameOpens) => Promise<CallAnswer>;
   onStoreChange: (extensionId: string, listener: (change: ViewStoreChange) => void) => () => void;
 }
 
@@ -91,8 +96,13 @@ function ExtensionFrame({
   useEffect(() => {
     ready.current = false;
     let pending = 0;
-    const focused = () =>
-      !latest.current.leaving && frame.current !== null && document.activeElement === frame.current;
+    let declined = false;
+    const opens: FrameOpens = {
+      declined: () => declined || latest.current.leaving,
+      decline: () => {
+        declined = true;
+      },
+    };
     const post = (message: ParentMessage) => {
       frame.current?.contentWindow?.postMessage(message, "*");
     };
@@ -109,7 +119,7 @@ function ExtensionFrame({
       }
       pending += 1;
       void latest.current.host
-        .answer(latest.current.view, call, focused())
+        .answer(latest.current.view, call, opens)
         .catch((): CallAnswer => ({ ok: false, code: "failed", message: "That call failed." }))
         .then((answer) => {
           pending -= 1;
@@ -231,6 +241,7 @@ function ExtensionFrame({
           src={pageAddress(view)}
           title={view.title}
           sandbox="allow-scripts"
+          allow="clipboard-write"
           referrerPolicy="no-referrer"
           data-testid={`${testId}-frame`}
           className={`min-h-0 w-full flex-1 border-0 bg-transparent ${phase === "ready" ? "" : "invisible"}`}

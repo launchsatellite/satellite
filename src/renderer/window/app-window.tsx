@@ -350,6 +350,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     address: string;
     description: string;
     returnFocusTo?: readonly string[];
+    onCancel?: () => void;
   } | null>(null);
   const askTerminalLink = useCallback((address: string) => {
     setAsking({ address, description: terminalLinkSentence });
@@ -727,9 +728,9 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   useEffect(() => {
     askingNow.current = asking;
   });
-  const askViewLink = useCallback((address: string, title: string) => {
+  const askViewLink = useCallback((address: string, title: string, onCancel: () => void) => {
     if (askingNow.current !== null) return false;
-    const next = { address, description: viewLinkSentence(title) };
+    const next = { address, description: viewLinkSentence(title), onCancel };
     askingNow.current = next;
     setAsking(next);
     return true;
@@ -2856,7 +2857,10 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
               address={asking.address}
               description={asking.description}
               returnFocusTo={asking.returnFocusTo}
-              onClose={closeLink}
+              onClose={(opened) => {
+                if (!opened) asking.onCancel?.();
+                closeLink();
+              }}
               notify={notify}
             />
           )}
