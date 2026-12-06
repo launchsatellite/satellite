@@ -55,7 +55,7 @@ interface SlotEntry {
 type Phase = "loading" | "ready" | "failed";
 
 const readyWithinMs = 8000;
-const activationMs = 5000;
+const lapsePollMs = 250;
 const hideWithinMs = 1000;
 const invalidCall = "Satellite couldn't read that call.";
 const busyCall = "This view is waiting on too many calls already.";
@@ -92,23 +92,24 @@ function ExtensionFrame({
   useEffect(() => {
     ready.current = false;
     let pending = 0;
-    const honoured = { copy: Number.NEGATIVE_INFINITY, open: Number.NEGATIVE_INFINITY };
-    const entered = { copy: false, open: false };
-    const noteEntry = () => {
-      if (frame.current === null || document.activeElement !== frame.current) return;
-      entered.copy = true;
-      entered.open = true;
+    const spent = { copy: false, open: false };
+    let lapse: ReturnType<typeof setInterval> | undefined;
+    const watchLapse = () => {
+      lapse ??= setInterval(() => {
+        if (navigator.userActivation.isActive) return;
+        spent.copy = false;
+        spent.open = false;
+        clearInterval(lapse);
+        lapse = undefined;
+      }, lapsePollMs);
     };
     const pressedHere = (call: ViewCall): boolean => {
       if (call.method !== "copy" && call.method !== "open") return false;
       const element = frame.current;
-      if (!call.params.activation || element === null) return false;
-      if (!navigator.userActivation.isActive || document.activeElement !== element) return false;
-      const now = performance.now();
-      const { method } = call;
-      if (!entered[method] && now - honoured[method] < activationMs) return false;
-      entered[method] = false;
-      honoured[method] = now;
+      if (element === null || document.activeElement !== element) return false;
+      if (!navigator.userActivation.isActive || spent[call.method]) return false;
+      spent[call.method] = true;
+      watchLapse();
       return true;
     };
     const post = (message: ParentMessage) => {
@@ -170,7 +171,6 @@ function ExtensionFrame({
       if (asked.success) fail(asked.data.id, "invalid", invalidCall);
     };
     window.addEventListener("message", receive);
-    window.addEventListener("blur", noteEntry);
     const stopTheme = onThemeChange(() => {
       event("theme", viewTheme());
     });
@@ -183,7 +183,7 @@ function ExtensionFrame({
     return () => {
       window.clearTimeout(late);
       window.removeEventListener("message", receive);
-      window.removeEventListener("blur", noteEntry);
+      clearInterval(lapse);
       stopTheme();
       stopStore();
     };

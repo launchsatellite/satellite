@@ -67,7 +67,7 @@ async function start() {
     kind: "call",
     id: 900001,
     method: "copy",
-    params: { text: "hostile forged copy", activation: true },
+    params: { text: "hostile forged copy" },
   });
   await forged("other-extension-id", {
     satellite: 1,

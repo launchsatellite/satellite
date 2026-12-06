@@ -268,10 +268,8 @@ const satellite = Object.freeze({
   theme: () => ({ type: themeType }),
   onTheme: (listener: (theme: { type: ThemeType }) => void) => listen(listeners.theme, listener),
   store,
-  copy: (text: string) =>
-    call("copy", { text, activation: navigator.userActivation.isActive }).then(() => undefined),
-  open: (url: string) =>
-    call("open", { url, activation: navigator.userActivation.isActive }).then(() => undefined),
+  copy: (text: string) => call("copy", { text }).then(() => undefined),
+  open: (url: string) => call("open", { url }).then(() => undefined),
   onHide: (listener: () => unknown) => listen(listeners.hide, listener),
   helper: null,
 });

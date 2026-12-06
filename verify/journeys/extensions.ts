@@ -80,6 +80,13 @@ async function checkNotes(session: AppSession): Promise<void> {
   await notes.locator("#copy").click();
   await lineReads(notes, "copy", "ok null", "after a press on Copy");
   assert.deepEqual(await session.copiedNames(), ["ship the views"]);
+  assert.ok(
+    await page.evaluate(() => navigator.userActivation.isActive),
+    "a press inside the view never reached the window's activation",
+  );
+  await notes.locator("#copy").click();
+  await lineReads(notes, "copy", "refused refused", "after a second press in one activation");
+  assert.deepEqual(await session.copiedNames(), ["ship the views"]);
   await notes.locator("#open").click();
   await visible(session, "link-dialog", "after a press on Open the docs");
   assert.equal(await page.getByTestId("link-address").innerText(), "https://example.com/docs");
