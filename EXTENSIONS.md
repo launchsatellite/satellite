@@ -10,7 +10,7 @@ index.html
 assets/…
 ```
 
-The manifest sits at the top of the folder, and every page and file a view loads sits inside it. Satellite serves the folder at the extension's own origin, `extension://<id>/`, and `/` serves `index.html`. Paths under `/_satellite/` belong to Satellite and are served from the app's own files, so an extension's own `_satellite` folder is never reached.
+The manifest sits at the top of the folder, and every page and file a view loads sits inside it. Satellite serves the folder at the extension's own address, `extension://<id>/`, and `/` serves `index.html`. Paths under `/_satellite/` belong to Satellite and are served from the app's own files, so an extension's own `_satellite` folder is never reached.
 
 ## The manifest
 
@@ -60,7 +60,9 @@ img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'non
 frame-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors app://satellite
 ```
 
-So bundle every script, style, font and image into the folder, with relative paths. A view has no network, no permission, no popup, no download and no navigation, and anything it asks for outside its own origin is cancelled. Nothing from the web reaches a view directly.
+So bundle every script, style, font and image into the folder, with relative paths. A view has no network, no permission, no popup, no download and no navigation, and anything it asks for outside its own folder is cancelled.
+
+A view runs in a frame with `sandbox="allow-scripts"`, so its origin is opaque. It has no cookies, local storage, IndexedDB or cache storage, and `satellite.store` is where it keeps anything. Its files are served to any page of the app that asks, so an extension's files are never secret. Keep secrets out of them. Nothing from the web reaches a view directly.
 
 ## The store
 

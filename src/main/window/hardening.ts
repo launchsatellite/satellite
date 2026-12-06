@@ -1,5 +1,5 @@
 import { app, type Session } from "electron";
-import { isViewLoad, leavesView } from "./view-frames.ts";
+import { isViewLoad, leavesView, startedByWindow } from "./view-frames.ts";
 
 const unreachableProxy = "http://127.0.0.1:0";
 
@@ -34,8 +34,8 @@ export async function hardenSession(session: Session, entryUrl: string): Promise
   session.on("will-download", (event) => {
     event.preventDefault();
   });
-  session.webRequest.onBeforeRequest(({ url, initiatorOrigin }, callback) => {
-    callback({ cancel: leavesView(url, initiatorOrigin) });
+  session.webRequest.onBeforeRequest(({ url, initiatorOrigin, frame }, callback) => {
+    callback({ cancel: leavesView(url, initiatorOrigin, frame?.url) });
   });
 }
 
@@ -43,11 +43,13 @@ export function hardenWebContents(entryUrl: string, isServed: (id: string) => bo
   const entry = new URL(entryUrl);
   app.on("web-contents-created", (_event, contents) => {
     contents.on("will-navigate", (event) => {
-      if (!isEntryReload(event.url, entry)) event.preventDefault();
+      if (!isEntryReload(event.url, entry) || !startedByWindow(event.initiator)) {
+        event.preventDefault();
+      }
     });
     contents.on("will-frame-navigate", (event) => {
       const allowed = event.isMainFrame
-        ? isEntryReload(event.url, entry)
+        ? isEntryReload(event.url, entry) && startedByWindow(event.initiator)
         : isViewLoad(event.url, event.initiator?.parent === null, event.frame?.url, isServed);
       if (!allowed) event.preventDefault();
     });

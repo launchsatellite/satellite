@@ -378,7 +378,6 @@ function assemble(home: string): Parts {
       chooseFolder,
       window: mainWindow,
       trash: moveToTrash,
-      clearStorage: (origin) => session.defaultSession.clearStorageData({ origin }),
     }),
     files,
     interfaceFile: createInterfaceFile(home),

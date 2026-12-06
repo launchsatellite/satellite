@@ -60,10 +60,7 @@ const hideWithinMs = 1000;
 const invalidCall = "Satellite couldn't read that call.";
 const busyCall = "This view is waiting on too many calls already.";
 
-const frameSandbox = "allow-scripts allow-same-origin";
-const sameOrigin = frameSandbox.includes("allow-same-origin");
-
-export function extensionOrigin(extensionId: string): string {
+function extensionOrigin(extensionId: string): string {
   return `extension://${extensionId}`;
 }
 
@@ -85,8 +82,6 @@ function ExtensionFrame({
   const [reached, setReached] = useState<{ key: string; phase: Phase } | null>(null);
   const latest = useRef({ context, host, view, leaving, onGone });
   const ready = useRef(false);
-  const origin = sameOrigin ? extensionOrigin(view.extensionId) : "null";
-  const target = sameOrigin ? origin : "*";
   const key = `${pageAddress(view)} ${String(reloads)} ${String(attempt)}`;
   const phase = reached?.key === key ? reached.phase : "loading";
 
@@ -117,7 +112,7 @@ function ExtensionFrame({
       return true;
     };
     const post = (message: ParentMessage) => {
-      frame.current?.contentWindow?.postMessage(message, target);
+      frame.current?.contentWindow?.postMessage(message, "*");
     };
     const event = (name: ViewEventName, payload: unknown) => {
       if (ready.current) post({ satellite: 1, kind: "event", name, payload });
@@ -143,7 +138,7 @@ function ExtensionFrame({
     };
     const receive = (message: MessageEvent) => {
       const source = frame.current?.contentWindow;
-      if (source == null || message.source !== source || message.origin !== origin) return;
+      if (source == null || message.source !== source || message.origin !== "null") return;
       const data: unknown = message.data;
       if (viewReady.safeParse(data).success) {
         ready.current = true;
@@ -192,7 +187,7 @@ function ExtensionFrame({
       stopTheme();
       stopStore();
     };
-  }, [key, origin, target, view.extensionId]);
+  }, [key, view.extensionId]);
 
   useEffect(() => {
     if (!leaving) return;
@@ -204,12 +199,12 @@ function ExtensionFrame({
       return;
     }
     const message: ParentMessage = { satellite: 1, kind: "event", name: "hide", payload: null };
-    frame.current?.contentWindow?.postMessage(message, target);
+    frame.current?.contentWindow?.postMessage(message, "*");
     const timer = window.setTimeout(gone, hideWithinMs);
     return () => {
       window.clearTimeout(timer);
     };
-  }, [leaving, target]);
+  }, [leaving]);
 
   const contextText = JSON.stringify(context);
   useEffect(() => {
@@ -220,8 +215,8 @@ function ExtensionFrame({
       name: "context",
       payload: latest.current.context,
     };
-    frame.current?.contentWindow?.postMessage(message, target);
-  }, [contextText, target]);
+    frame.current?.contentWindow?.postMessage(message, "*");
+  }, [contextText]);
 
   return (
     <div
@@ -253,7 +248,7 @@ function ExtensionFrame({
           ref={frame}
           src={pageAddress(view)}
           title={view.title}
-          sandbox={frameSandbox}
+          sandbox="allow-scripts"
           referrerPolicy="no-referrer"
           data-testid={`${testId}-frame`}
           className={`min-h-0 w-full flex-1 border-0 bg-transparent ${phase === "ready" ? "" : "invisible"}`}
