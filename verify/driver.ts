@@ -276,6 +276,7 @@ function appEnvironment(
   env["SATELLITE_VERIFY_PROFILE_DIALOG"] = dialog;
   env["SATELLITE_VERIFY_IMAGE_DIALOG"] = imageDialog;
   env["SATELLITE_VERIFY_LINKS"] = links;
+  env["SATELLITE_VERIFY_TRASH"] = join(home, "..", "trash.txt");
   env["SATELLITE_VERIFY_COPIES"] = copies;
   env["SATELLITE_VERIFY_NOTICES"] = notices;
   env["SATELLITE_VERIFY_UPDATES"] = updates;

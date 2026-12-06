@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { extensionId, extensionLimits } from "./extensions/manifest.ts";
 import { glyphSeedLimit, projectHues } from "./project-glyph.ts";
 import { profileLimits, profileTools } from "./profiles.ts";
 import { curatedThemeIds } from "./themes/curated-themes.ts";
@@ -58,6 +59,7 @@ export type StoredProfileView = z.output<typeof storedProfileView>;
 export type ProfileView = z.output<typeof profileView>;
 export type AccountStatus = z.output<typeof accountStatus>;
 export type PartChoice = z.output<typeof partChoice>;
+export type ExtensionView = z.output<typeof extensionView>;
 export type BridgeResult<T> =
   { ok: true; value: T } | { ok: false; error: { code: BridgeErrorCode; message: string } };
 
@@ -436,6 +438,41 @@ export const firstMessage = z
 const cols = z.int().min(bridgeLimits.cols.min).max(bridgeLimits.cols.max);
 const rows = z.int().min(bridgeLimits.rows.min).max(bridgeLimits.rows.max);
 const empty = z.strictObject({});
+const installedExtensions = 50;
+const extensionView = z.strictObject({
+  id: extensionId,
+  name: z.string().min(1).max(extensionLimits.idChars),
+  version: z.string().max(extensionLimits.versionChars),
+  description: z.string().max(extensionLimits.descriptionChars),
+  source: z.discriminatedUnion("kind", [
+    z.strictObject({
+      kind: z.literal("github"),
+      repository: z.string().max(140),
+      tag: z.string().max(100),
+    }),
+    z.strictObject({ kind: z.literal("folder"), folder: z.string().max(4096) }),
+  ]),
+  on: z.boolean(),
+  available: z.boolean(),
+  helper: z.boolean(),
+  problem: z.string().max(300).nullable(),
+  views: z
+    .array(
+      z.strictObject({
+        id: z.string().max(32),
+        title: z.string().max(extensionLimits.titleChars),
+        in: z.enum(["rail", "tab"]),
+        page: z.string().max(extensionLimits.pageChars),
+      }),
+    )
+    .max(extensionLimits.views),
+});
+const extensionList = z.strictObject({
+  extensions: z.array(extensionView).max(installedExtensions),
+});
+const storeName = z.string().min(1).max(64);
+const storePlace = { id: extensionId, project: z.uuid().nullable() };
+const storeText = z.string().max(1_048_576);
 const processId = z.int().min(2).max(4_294_967_295);
 const processStart = z.int().min(1).max(8_640_000_000_000_000);
 const loopbackAddress = z
@@ -913,6 +950,45 @@ export const bridgeRequests = {
   "updates.check": { request: empty, response: empty },
   "updates.restart": { request: empty, response: empty },
   "watch.start": { request: empty, response: z.strictObject({ live: watchedProjects }) },
+  "extensions.list": {
+    request: empty,
+    response: extensionList.extend({ notice: z.string().max(300).nullable() }),
+  },
+  "extensions.add-folder": {
+    request: empty,
+    response: extensionList.extend({ added: z.boolean() }),
+  },
+  "extensions.set-on": {
+    request: z.strictObject({ id: extensionId, on: z.boolean() }),
+    response: extensionList,
+  },
+  "extensions.move": {
+    request: z.strictObject({ id: extensionId, by: z.union([z.literal(-1), z.literal(1)]) }),
+    response: extensionList,
+  },
+  "extensions.remove": { request: z.strictObject({ id: extensionId }), response: extensionList },
+  "extensions.reload": { request: z.strictObject({ id: extensionId }), response: extensionList },
+  "extensions.reveal": { request: z.strictObject({ id: extensionId }), response: empty },
+  "extensions.watch": {
+    request: z.strictObject({ ids: z.array(extensionId).max(installedExtensions) }),
+    response: empty,
+  },
+  "extensions.store-read": {
+    request: z.strictObject({ ...storePlace, name: storeName }),
+    response: z.strictObject({ text: storeText.nullable() }),
+  },
+  "extensions.store-write": {
+    request: z.strictObject({ ...storePlace, name: storeName, text: storeText }),
+    response: empty,
+  },
+  "extensions.store-list": {
+    request: z.strictObject(storePlace),
+    response: z.strictObject({ names: z.array(storeName).max(1000) }),
+  },
+  "extensions.store-remove": {
+    request: z.strictObject({ ...storePlace, name: storeName }),
+    response: empty,
+  },
   "links.open": {
     request: z.strictObject({ url: z.string().min(1).max(bridgeLimits.linkChars) }),
     response: empty,
@@ -1023,6 +1099,8 @@ export const bridgeEvents = {
   "window.settings": empty,
   "updates.changed": updateState,
   "watch.changed": z.strictObject({ changed: watchedProjects, live: watchedProjects }),
+  "extensions.changed": extensionList,
+  "extensions.store-changed": z.strictObject({ ...storePlace, name: storeName }),
   "pullRequests.needing": z.strictObject({
     needing: z
       .array(

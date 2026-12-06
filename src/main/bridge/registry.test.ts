@@ -189,6 +189,38 @@ function spies() {
       Promise.resolve({ frame: "inset", fullScreen: false }),
     ),
     "watch.start": vi.fn<BridgeHandler<"watch.start">>(() => Promise.resolve({ live: [] })),
+    "extensions.list": vi.fn<BridgeHandler<"extensions.list">>(() =>
+      Promise.resolve({ extensions: [], notice: null }),
+    ),
+    "extensions.add-folder": vi.fn<BridgeHandler<"extensions.add-folder">>(() =>
+      Promise.resolve({ extensions: [], added: false }),
+    ),
+    "extensions.set-on": vi.fn<BridgeHandler<"extensions.set-on">>(() =>
+      Promise.resolve({ extensions: [] }),
+    ),
+    "extensions.move": vi.fn<BridgeHandler<"extensions.move">>(() =>
+      Promise.resolve({ extensions: [] }),
+    ),
+    "extensions.remove": vi.fn<BridgeHandler<"extensions.remove">>(() =>
+      Promise.resolve({ extensions: [] }),
+    ),
+    "extensions.reload": vi.fn<BridgeHandler<"extensions.reload">>(() =>
+      Promise.resolve({ extensions: [] }),
+    ),
+    "extensions.reveal": vi.fn<BridgeHandler<"extensions.reveal">>(() => Promise.resolve({})),
+    "extensions.watch": vi.fn<BridgeHandler<"extensions.watch">>(() => Promise.resolve({})),
+    "extensions.store-read": vi.fn<BridgeHandler<"extensions.store-read">>(() =>
+      Promise.resolve({ text: null }),
+    ),
+    "extensions.store-write": vi.fn<BridgeHandler<"extensions.store-write">>(() =>
+      Promise.resolve({}),
+    ),
+    "extensions.store-list": vi.fn<BridgeHandler<"extensions.store-list">>(() =>
+      Promise.resolve({ names: [] }),
+    ),
+    "extensions.store-remove": vi.fn<BridgeHandler<"extensions.store-remove">>(() =>
+      Promise.resolve({}),
+    ),
     "updates.state": vi.fn<BridgeHandler<"updates.state">>(() =>
       Promise.resolve({ phase: "unavailable" }),
     ),
@@ -247,6 +279,29 @@ describe("createBridgeRouter", () => {
     for (const channel of [42, null]) {
       const result = await route(channel, {}, owner);
       expect(result).toMatchObject({ ok: false, error: { code: "unknown-channel" } });
+    }
+    noHandlerRan(handlers);
+  });
+
+  it("refuses extension store requests that name no real extension, project or bounded text", async () => {
+    const handlers = spies();
+    const route = createBridgeRouter(handlers);
+    const attacks: [string, unknown][] = [
+      ["extensions.store-read", { id: "../acme", project: null, name: "a.md" }],
+      ["extensions.store-read", { id: "acme.notes", project: "../shared", name: "a.md" }],
+      ["extensions.store-read", { id: "acme.notes", project: null, name: "a".repeat(65) }],
+      [
+        "extensions.store-write",
+        { id: "acme.notes", project: null, name: "a.md", text: "x".repeat(1_048_577) },
+      ],
+      ["extensions.store-list", { id: "acme.notes" }],
+      ["extensions.store-remove", { id: "acme.notes", project: null, name: "a.md", path: "/x" }],
+      ["extensions.move", { id: "acme.notes", by: 2 }],
+      ["extensions.watch", { ids: ["acme.notes", "Acme"] }],
+    ];
+    for (const [channel, payload] of attacks) {
+      const result = await route(channel, payload, owner);
+      expect(result, channel).toMatchObject({ ok: false, error: { code: "invalid-request" } });
     }
     noHandlerRan(handlers);
   });
