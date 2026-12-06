@@ -32,6 +32,8 @@ export const viewCall = z.discriminatedUnion("method", [
   call("store.list", z.strictObject({ shared, project })),
   call("store.remove", z.strictObject({ name, shared, project })),
   call("open", z.strictObject({ url: z.string().min(1).max(viewLimits.urlChars) })),
+  call("helper.send", z.strictObject({ text })),
+  call("helper.restart", z.strictObject({})),
 ]);
 
 export const oversizeWrite = z.looseObject({
@@ -70,7 +72,7 @@ export interface ViewStoreChange {
   project: string | null;
 }
 
-export type ViewEventName = "context" | "theme" | "store" | "hide";
+export type ViewEventName = "context" | "theme" | "store" | "hide" | "helper" | "helper-exit";
 
 export type ParentMessage =
   | {

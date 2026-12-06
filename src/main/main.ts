@@ -61,7 +61,7 @@ import { installAppMenu } from "./window/app-menu.ts";
 import { hardenSession, hardenWebContents } from "./window/hardening.ts";
 import {
   askToQuit,
-  askToSaveAgent,
+  askToConfirm,
   bringToFront,
   createMainWindow,
   mainWindow,
@@ -182,7 +182,9 @@ async function start({
     runtimeRoot: join(app.getAppPath(), "out/extension-view"),
     developmentOrigin: entryUrl.startsWith(`${appOrigin}/`) ? undefined : allowedOrigin(entryUrl),
   });
-  const profileHandlers = createProfileHandlers(profiles);
+  const profileHandlers = createProfileHandlers(profiles, () => {
+    void extensions.profilesChanged();
+  });
   const statusReader = createStatusReader({ version: app.getVersion() });
   registerBridge(
     {
@@ -324,7 +326,7 @@ function assemble(home: string): Parts {
   });
   let needingSessions: readonly Needing[] = [];
   let needingPullRequests: readonly Needing[] = [];
-  const agents = createSavedAgents({ home, confirm: askToSaveAgent });
+  const agents = createSavedAgents({ home, confirm: askToConfirm });
   const terminals = createTerminalSessions({
     home,
     agents,
@@ -355,6 +357,8 @@ function assemble(home: string): Parts {
     chooseFolder,
     window: mainWindow,
     trash: moveToTrash,
+    profiles,
+    confirm: askToConfirm,
   });
   const processes = createProcesses({ roots: () => terminals.roots() });
   const changes = createChanges({ home, store: projects.store });

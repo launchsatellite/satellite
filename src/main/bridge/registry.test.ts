@@ -237,6 +237,12 @@ function spies() {
     "extensions.store-remove": vi.fn<BridgeHandler<"extensions.store-remove">>(() =>
       Promise.resolve({}),
     ),
+    "extensions.helper-send": vi.fn<BridgeHandler<"extensions.helper-send">>(() =>
+      Promise.resolve({}),
+    ),
+    "extensions.helper-restart": vi.fn<BridgeHandler<"extensions.helper-restart">>(() =>
+      Promise.resolve({}),
+    ),
     "updates.state": vi.fn<BridgeHandler<"updates.state">>(() =>
       Promise.resolve({ phase: "unavailable" }),
     ),
@@ -262,6 +268,8 @@ const owner: BridgeOwner = {
 function noHandlerRan(handlers: ReturnType<typeof spies>): void {
   for (const handler of Object.values(handlers)) expect(handler).not.toHaveBeenCalled();
 }
+
+const noContext = { project: null, workspace: null };
 
 describe("createBridgeRouter", () => {
   it("refuses a request with a wrong shape before any handler runs", async () => {
@@ -313,7 +321,8 @@ describe("createBridgeRouter", () => {
       ["extensions.store-list", { id: "acme.notes" }],
       ["extensions.store-remove", { id: "acme.notes", project: null, name: "a.md", path: "/x" }],
       ["extensions.move", { id: "acme.notes", by: 2 }],
-      ["extensions.watch", { ids: ["acme.notes", "Acme"] }],
+      ["extensions.watch", { ids: ["acme.notes", "Acme"], context: noContext }],
+      ["extensions.helper-send", { id: "acme.notes", text: "a".repeat(1_048_577) }],
       ["extensions.add-github", { repository: "-acme/notes", tag: null }],
       ["extensions.add-github", { repository: "acme/notes", tag: "-p" }],
       ["extensions.add-github", { repository: "acme/..", tag: null }],

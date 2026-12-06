@@ -61,7 +61,7 @@ export async function askToQuit(facts: QuitFacts, leaving: Leaving): Promise<boo
   return response === quitButton;
 }
 
-export async function askToSaveAgent(question: MessageBoxOptions): Promise<boolean> {
+export async function askToConfirm(question: MessageBoxOptions): Promise<boolean> {
   const window = mainWindow();
   if (window === undefined) return false;
   if (startedByDriver() && noticesRecorded()) {
