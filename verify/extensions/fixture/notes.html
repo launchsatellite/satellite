@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Notes</title>
+    <link rel="stylesheet" href="/_satellite/theme.css" />
+    <link rel="stylesheet" href="fixture.css" />
+    <script src="/_satellite/view.js"></script>
+    <script src="notes.js" defer></script>
+  </head>
+  <body>
+    <main class="page">
+      <h1 class="sat-heading">Notes</h1>
+      <p class="sat-dim">Project <span id="project" class="sat-mono">none</span></p>
+      <p class="sat-dim">Theme <span id="theme" class="sat-mono"></span></p>
+      <label class="sat-label" for="note">Note for this project</label>
+      <textarea id="note" class="sat-textarea" placeholder="Write what's next…"></textarea>
+      <div class="actions">
+        <button id="save" type="button" class="sat-button sat-primary sat-small">Save</button>
+        <button id="copy" type="button" class="sat-button sat-small">Copy</button>
+        <button id="open" type="button" class="sat-button sat-ghost sat-small">Open the docs</button>
+      </div>
+      <div class="sat-row is-selected"><span class="sat-pixel is-working"></span>Working row</div>
+      <div class="sat-row"><input id="done" class="sat-checkbox" type="checkbox" checked />Done row</div>
+      <div class="chips"><span class="sat-chip is-on">Mine</span><span class="sat-chip">All</span></div>
+      <hr class="sat-divider" />
+      <p class="sat-label">What the view saw</p>
+      <ol id="log" class="sat-mono log"></ol>
+    </main>
+  </body>
+</html>

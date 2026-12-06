@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Board</title>
+    <link rel="stylesheet" href="/_satellite/theme.css" />
+    <link rel="stylesheet" href="fixture.css" />
+    <script src="/_satellite/view.js"></script>
+    <script src="board.js" defer></script>
+  </head>
+  <body>
+    <main class="page">
+      <h1 class="sat-heading">Board</h1>
+      <p class="sat-dim">Workspace <span id="workspace" class="sat-mono">none</span></p>
+      <div class="actions">
+        <button type="button" class="sat-button sat-primary">Primary</button>
+        <button type="button" class="sat-button">Secondary</button>
+        <button type="button" class="sat-button sat-ghost">Ghost</button>
+        <button type="button" class="sat-button sat-danger">Danger</button>
+      </div>
+      <input class="sat-input" placeholder="A field" />
+      <div class="sat-menu">
+        <button type="button" class="sat-menu-item">A menu item</button>
+        <hr class="sat-divider" />
+        <button type="button" class="sat-menu-item">Another item</button>
+      </div>
+      <div class="chips">
+        <span class="sat-pixel is-idle"></span>
+        <span class="sat-pixel is-working"></span>
+        <span class="sat-pixel is-needs-you"></span>
+        <span class="sat-pixel is-ready"></span>
+        <span class="sat-pixel is-done"></span>
+      </div>
+    </main>
+  </body>
+</html>

@@ -6,7 +6,17 @@ import tseslint from "typescript-eslint";
 import { noComments } from "./lint/no-comments.ts";
 
 export default defineConfig(
-  { ignores: ["out/", "release/", "verify-output/", "node_modules/", ".claude/", ".superpowers/"] },
+  {
+    ignores: [
+      "out/",
+      "release/",
+      "verify-output/",
+      "verify/extensions/",
+      "node_modules/",
+      ".claude/",
+      ".superpowers/",
+    ],
+  },
   js.configs.recommended,
   tseslint.configs.strictTypeChecked,
   tseslint.configs.stylisticTypeChecked,

@@ -26,7 +26,7 @@ export type CallAnswer =
   { ok: true; value: unknown } | { ok: false; code: ViewErrorCode; message: string };
 
 export interface FrameHost {
-  answer: (view: FrameView, call: ViewCall) => Promise<CallAnswer>;
+  answer: (view: FrameView, call: ViewCall, pressed: boolean) => Promise<CallAnswer>;
   onStoreChange: (extensionId: string, listener: (change: ViewStoreChange) => void) => () => void;
 }
 
@@ -41,6 +41,7 @@ interface ExtensionFrameProps {
 type Phase = "loading" | "ready" | "failed";
 
 const readyWithinMs = 8000;
+const activationMs = 5000;
 const invalidCall = "Satellite couldn't read that call.";
 const busyCall = "This view is waiting on too many calls already.";
 
@@ -69,6 +70,22 @@ export function ExtensionFrame({ view, context, host, reloads, testId }: Extensi
   useEffect(() => {
     ready.current = false;
     let pending = 0;
+    let honouredAt = Number.NEGATIVE_INFINITY;
+    let entered = false;
+    const noteEntry = () => {
+      if (frame.current !== null && document.activeElement === frame.current) entered = true;
+    };
+    const pressedHere = (call: ViewCall): boolean => {
+      if (call.method !== "copy" && call.method !== "open") return false;
+      const element = frame.current;
+      if (!call.params.pressed || element === null) return false;
+      if (!navigator.userActivation.isActive || document.activeElement !== element) return false;
+      const now = performance.now();
+      if (!entered && now - honouredAt < activationMs) return false;
+      entered = false;
+      honouredAt = now;
+      return true;
+    };
     const post = (message: ParentMessage) => {
       frame.current?.contentWindow?.postMessage(message, origin);
     };
@@ -85,7 +102,7 @@ export function ExtensionFrame({ view, context, host, reloads, testId }: Extensi
       }
       pending += 1;
       void latest.current.host
-        .answer(latest.current.view, call)
+        .answer(latest.current.view, call, pressedHere(call))
         .catch((): CallAnswer => ({ ok: false, code: "failed", message: "That call failed." }))
         .then((answer) => {
           pending -= 1;
@@ -124,6 +141,7 @@ export function ExtensionFrame({ view, context, host, reloads, testId }: Extensi
       if (asked.success) fail(asked.data.id, "invalid", invalidCall);
     };
     window.addEventListener("message", receive);
+    window.addEventListener("blur", noteEntry);
     const stopTheme = onThemeChange(() => {
       event("theme", viewTheme());
     });
@@ -136,6 +154,7 @@ export function ExtensionFrame({ view, context, host, reloads, testId }: Extensi
     return () => {
       window.clearTimeout(late);
       window.removeEventListener("message", receive);
+      window.removeEventListener("blur", noteEntry);
       stopTheme();
       stopStore();
     };
