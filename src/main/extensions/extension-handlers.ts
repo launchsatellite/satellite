@@ -1,5 +1,5 @@
 import { constants } from "node:fs";
-import { mkdir, open, readdir, realpath } from "node:fs/promises";
+import { lstat, mkdir, open, readdir, realpath, rename, rm } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import type { BrowserWindow, MessageBoxOptions } from "electron";
 import type { BridgeRequest, ExtensionView } from "../../shared/bridge-contract.ts";
@@ -11,6 +11,7 @@ import {
   runsOn,
   type ManifestRead,
 } from "../../shared/extensions/manifest.ts";
+import { officialFrom } from "../../shared/extensions/official.ts";
 import { BridgeFailure, type BridgeHandlers, type BridgeOwner } from "../bridge/registry.ts";
 import { revealInFolder } from "../platform/browser.ts";
 import { nonBlocking, noFollow, readUpTo } from "../platform/file-system.ts";
@@ -27,8 +28,10 @@ import { shownFolder } from "../projects/project-list.ts";
 import type { Watch } from "../watch/watch-service.ts";
 import {
   createExtensionList,
+  extensionsFolder,
   installedFolder,
   moved,
+  sameSource,
   trashInstalled,
   withEntry,
   type ExtensionEntry,
@@ -45,6 +48,8 @@ import {
   storeRemove,
   storeWrite,
 } from "./extension-store.ts";
+import { runTool } from "../platform/tools.ts";
+import { fetchRelease, latestTag, type FetchedRelease, type RunGh } from "./github-install.ts";
 import { declaredHelper, resolveHelper } from "./helper-command.ts";
 import { createHelpers, type HelperLaunch } from "./helper-process.ts";
 import { fitsHelperQuestion, helperQuestion } from "./helper-question.ts";
@@ -52,6 +57,10 @@ import { fitsHelperQuestion, helperQuestion } from "./helper-question.ts";
 type Channel =
   | "extensions.list"
   | "extensions.add-folder"
+  | "extensions.add-github"
+  | "extensions.check-updates"
+  | "extensions.update"
+  | "extensions.project-data"
   | "extensions.set-on"
   | "extensions.move"
   | "extensions.remove"
@@ -72,6 +81,8 @@ export interface Extensions {
   hideViews(boundMs: number): Promise<void>;
   profilesChanged(): Promise<void>;
   flush(): Promise<void>;
+  settleData(): Promise<void>;
+  forgetProject(projectId: string): Promise<void>;
 }
 interface ExtensionsOptions {
   home: string;
@@ -90,6 +101,8 @@ interface Installed {
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const knownLimit = 50_000;
+const checkEveryMs = 3_600_000;
+const projectHideMs = 1000;
 
 async function readManifestFile(folder: string, id?: string): Promise<ManifestRead> {
   const unreadable: ManifestRead = {
@@ -196,6 +209,11 @@ export function createExtensions({
       for (const page of pages) page.emit("extensions.helper-message", event);
     },
   });
+  const latest = new Map<string, { tag: string; at: number }>();
+  let installing = false;
+  const stopping = new AbortController();
+  const runGh: RunGh = (args, timeoutMs) =>
+    runTool("gh", args, { timeoutMs, signal: stopping.signal });
 
   const refresh = serialized(async () => {
     const entries = await list.entries();
@@ -400,6 +418,94 @@ export function createExtensions({
     );
   };
 
+  const placeRelease = async (
+    repository: string,
+    { tag, sha256, folder }: FetchedRelease,
+    expected: string | undefined,
+  ) => {
+    const read = await readManifestFile(folder);
+    if (!read.ok) throw new BridgeFailure("refused", read.problem);
+    const { id, version } = read.manifest;
+    if (expected !== undefined && id !== expected) {
+      throw new BridgeFailure("refused", `That release is ${id}, not ${expected}.`);
+    }
+    if (id.startsWith("satellite.") && officialFrom(id, repository) === undefined) {
+      throw new BridgeFailure("refused", "Ids starting with satellite. come only from Satellite.");
+    }
+    const source = { kind: "github" as const, repository, tag, sha256 };
+    return inOrder(id, async () => {
+      const held = (await list.entries()).find((each) => each.id === id);
+      if (held !== undefined && !sameSource(held.source, source)) {
+        throw new BridgeFailure("refused", `Another extension already uses the id ${id}.`);
+      }
+      if (held?.version.toLowerCase() === version.toLowerCase()) {
+        throw new BridgeFailure(
+          "refused",
+          `${read.manifest.name} ${version} is installed already.`,
+        );
+      }
+      const target = join(extensionsFolder(home), id, version);
+      await mkdir(join(extensionsFolder(home), id), { recursive: true, mode: 0o700 });
+      await rm(target, { recursive: true, force: true });
+      await rename(folder, target);
+      const on =
+        (held?.on ?? true) &&
+        offProblem(read) === undefined &&
+        declaredHelper(read.manifest) === undefined;
+      const answer = await changed((entries) =>
+        withEntry(entries, { id, source, version, on, approved: null }),
+      ).catch(async (error: unknown) => {
+        await rm(target, { recursive: true, force: true });
+        throw error;
+      });
+      if (held !== undefined)
+        await rm(installedFolder(home, held), { recursive: true, force: true });
+      return answer;
+    });
+  };
+
+  const install = async (repository: string, tag: string | null, expected?: string) => {
+    if (installing) throw new BridgeFailure("refused", "Satellite is still installing one.");
+    installing = true;
+    try {
+      await loaded;
+      const fetched = await fetchRelease(home, repository, tag, runGh);
+      try {
+        return await placeRelease(repository, fetched, expected);
+      } finally {
+        await fetched.done();
+      }
+    } finally {
+      installing = false;
+    }
+  };
+
+  const newest = async (repository: string, fresh: boolean) => {
+    const key = repository.toLowerCase();
+    const known = latest.get(key);
+    if (!fresh && known !== undefined && Date.now() - known.at < checkEveryMs) return known.tag;
+    const tag = await latestTag(repository, runGh);
+    latest.set(key, { tag, at: Date.now() });
+    return tag;
+  };
+
+  const hideViews = async (boundMs: number) => {
+    await Promise.all(
+      [...pages].map(
+        (page) =>
+          new Promise<void>((settle) => {
+            const timer = setTimeout(settle, boundMs);
+            hiding.set(page, () => {
+              clearTimeout(timer);
+              settle();
+            });
+            page.emit("extensions.hide-views", {});
+          }),
+      ),
+    );
+    hiding.clear();
+  };
+
   return {
     handlers: {
       "extensions.list": async (_request, owner) => {
@@ -415,6 +521,42 @@ export function createExtensions({
         const entry = await addFolder();
         if (entry === undefined) return { ...(await refresh()), added: false };
         return { ...(await changed((entries) => withEntry(entries, entry))), added: true };
+      },
+      "extensions.add-github": ({ repository, tag }) => install(repository, tag),
+      "extensions.check-updates": async ({ id }) => {
+        await loaded;
+        const updates = [];
+        for (const { entry } of installed) {
+          const { source } = entry;
+          if (source.kind !== "github" || (id !== null && entry.id !== id)) continue;
+          const tag = await newest(source.repository, id !== null).catch((error: unknown) => {
+            if (id !== null) throw error;
+            latest.set(source.repository.toLowerCase(), { tag: source.tag, at: Date.now() });
+            return source.tag;
+          });
+          if (tag !== source.tag) updates.push({ id: entry.id, tag });
+        }
+        return { updates };
+      },
+      "extensions.update": async ({ id }) => {
+        await loaded;
+        const { source } = installedOf(id).entry;
+        if (source.kind !== "github") {
+          throw new BridgeFailure("refused", "Only an extension from GitHub updates.");
+        }
+        return install(source.repository, await newest(source.repository, false), id);
+      },
+      "extensions.project-data": async ({ projectId }) => {
+        await loaded;
+        const held = await Promise.all(
+          installed.map(({ entry }) =>
+            lstat(join(dataFolder(home, entry.id), projectId)).then(
+              () => true,
+              () => false,
+            ),
+          ),
+        );
+        return { held: held.includes(true) };
       },
       "extensions.set-on": setOn,
       "extensions.move": async ({ id, by }) => {
@@ -502,25 +644,32 @@ export function createExtensions({
       await loaded;
       return served.get(id);
     },
-    hideViews: async (boundMs) => {
-      await Promise.all(
-        [...pages].map(
-          (page) =>
-            new Promise<void>((settle) => {
-              const timer = setTimeout(settle, boundMs);
-              hiding.set(page, () => {
-                clearTimeout(timer);
-                settle();
-              });
-              page.emit("extensions.hide-views", {});
-            }),
-        ),
-      );
-      hiding.clear();
-    },
+    hideViews,
     profilesChanged: () => rewatch(),
     flush: async () => {
+      stopping.abort();
       await Promise.all([list.flush(), inOrder.idle(), helpers.stopAll()]);
+    },
+    settleData: async () => {
+      await hideViews(projectHideMs);
+      await inOrder.idle();
+    },
+    forgetProject: async (projectId) => {
+      await loaded;
+      await Promise.all(
+        installed.map(({ entry }) =>
+          inOrder(entry.id, async () => {
+            const folder = join(dataFolder(home, entry.id), projectId);
+            if (
+              await lstat(folder).then(
+                () => true,
+                () => false,
+              )
+            )
+              await trash(folder);
+          }),
+        ),
+      );
     },
   };
 }

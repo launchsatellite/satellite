@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { extensionId, extensionLimits, viewIdPattern } from "./extensions/manifest.ts";
+import { githubRepository, releaseTag } from "./extensions/official.ts";
 import { glyphSeedLimit, projectHues } from "./project-glyph.ts";
 import { profileLimits, profileTools } from "./profiles.ts";
 import { curatedThemeIds } from "./themes/curated-themes.ts";
@@ -964,6 +965,23 @@ export const bridgeRequests = {
   "extensions.add-folder": {
     request: empty,
     response: extensionList.extend({ added: z.boolean() }),
+  },
+  "extensions.add-github": {
+    request: z.strictObject({ repository: githubRepository, tag: releaseTag.nullable() }),
+    response: extensionList,
+  },
+  "extensions.check-updates": {
+    request: z.strictObject({ id: extensionId.nullable() }),
+    response: z.strictObject({
+      updates: z
+        .array(z.strictObject({ id: extensionId, tag: releaseTag }))
+        .max(installedExtensions),
+    }),
+  },
+  "extensions.update": { request: z.strictObject({ id: extensionId }), response: extensionList },
+  "extensions.project-data": {
+    request: z.strictObject({ projectId: z.uuid() }),
+    response: z.strictObject({ held: z.boolean() }),
   },
   "extensions.set-on": {
     request: z.strictObject({ id: extensionId, on: z.boolean() }),

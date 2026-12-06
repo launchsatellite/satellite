@@ -12,6 +12,7 @@ export interface InstalledView {
   place: "rail" | "tab";
   page: string;
   helper: boolean;
+  version: string;
 }
 
 type ExtensionList = BridgeResponse<"extensions.set-on">["extensions"];
@@ -36,6 +37,7 @@ function viewsOf(extensions: ExtensionList): InstalledView[] {
           place: view.in,
           page: view.page,
           helper: extension.helper,
+          version: extension.version,
         }))
       : [],
   );

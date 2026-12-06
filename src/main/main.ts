@@ -296,6 +296,8 @@ function assemble(home: string): Parts {
     },
     forgetLook: (projectId) => looks.forget(projectId),
     forgetProfile: (projectId) => profiles.forgetProject(projectId),
+    settleData: () => extensions.settleData(),
+    forgetData: (projectId) => extensions.forgetProject(projectId),
   });
   const looks = createLooks({
     home,
@@ -348,6 +350,16 @@ function assemble(home: string): Parts {
     },
   });
   protectHome(home);
+  const extensions = createExtensions({
+    home,
+    store: projects.store,
+    watch,
+    chooseFolder,
+    window: mainWindow,
+    trash: moveToTrash,
+    profiles,
+    confirm: askToConfirm,
+  });
   const processes = createProcesses({ roots: () => terminals.roots() });
   const changes = createChanges({ home, store: projects.store });
   const files = createFiles({ home, store: projects.store });
@@ -371,16 +383,7 @@ function assemble(home: string): Parts {
   return {
     agents,
     changes,
-    extensions: createExtensions({
-      home,
-      store: projects.store,
-      watch,
-      chooseFolder,
-      window: mainWindow,
-      trash: moveToTrash,
-      profiles,
-      confirm: askToConfirm,
-    }),
+    extensions,
     files,
     interfaceFile: createInterfaceFile(home),
     last,

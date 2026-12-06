@@ -196,6 +196,18 @@ function spies() {
     "extensions.add-folder": vi.fn<BridgeHandler<"extensions.add-folder">>(() =>
       Promise.resolve({ extensions: [], added: false }),
     ),
+    "extensions.add-github": vi.fn<BridgeHandler<"extensions.add-github">>(() =>
+      Promise.resolve({ extensions: [] }),
+    ),
+    "extensions.check-updates": vi.fn<BridgeHandler<"extensions.check-updates">>(() =>
+      Promise.resolve({ updates: [] }),
+    ),
+    "extensions.update": vi.fn<BridgeHandler<"extensions.update">>(() =>
+      Promise.resolve({ extensions: [] }),
+    ),
+    "extensions.project-data": vi.fn<BridgeHandler<"extensions.project-data">>(() =>
+      Promise.resolve({ held: false }),
+    ),
     "extensions.set-on": vi.fn<BridgeHandler<"extensions.set-on">>(() =>
       Promise.resolve({ extensions: [] }),
     ),
@@ -311,6 +323,12 @@ describe("createBridgeRouter", () => {
       ["extensions.move", { id: "acme.notes", by: 2 }],
       ["extensions.watch", { ids: ["acme.notes", "Acme"], context: noContext }],
       ["extensions.helper-send", { id: "acme.notes", text: "a".repeat(1_048_577) }],
+      ["extensions.add-github", { repository: "-acme/notes", tag: null }],
+      ["extensions.add-github", { repository: "acme/notes", tag: "-p" }],
+      ["extensions.add-github", { repository: "acme/..", tag: null }],
+      ["extensions.check-updates", { id: "Acme" }],
+      ["extensions.update", { id: "../acme" }],
+      ["extensions.project-data", { projectId: "../shared" }],
     ];
     for (const [channel, payload] of attacks) {
       const result = await route(channel, payload, owner);

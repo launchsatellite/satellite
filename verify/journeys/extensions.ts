@@ -13,6 +13,8 @@ const hostileCopyMs = 9000;
 const watcherQuietMs = 3000;
 const clipboardAsk = "view extension://verify.fixture/notes.html";
 const fixture = "verify_fixture_";
+const settingsKeys = process.platform === "darwin" ? "Meta+Comma" : "Control+Comma";
+const notepad = "launchsatellite/satellite-notepad-extension";
 const storedProjects = z.object({ projects: z.array(z.object({ id: z.string() })).min(1) });
 
 function frameOf(session: AppSession, testId: string): FrameLocator {
@@ -46,11 +48,15 @@ async function pressAfterLapse(session: AppSession, frame: FrameLocator, selecto
   return at;
 }
 
-async function storedText(session: AppSession, name: string): Promise<string | undefined> {
+async function projectId(session: AppSession): Promise<string> {
   const { projects } = storedProjects.parse(
     JSON.parse(await readFile(join(session.home, "projects.json"), "utf8")),
   );
-  const project = projects[0]?.id ?? "";
+  return projects[0]?.id ?? "";
+}
+
+async function storedText(session: AppSession, name: string): Promise<string | undefined> {
+  const project = await projectId(session);
   const file = join(session.home, "extensions", "verify.fixture", "data", project, name);
   return readFile(file, "utf8").catch(() => undefined);
 }
@@ -246,6 +252,48 @@ async function checkCentre(session: AppSession): Promise<void> {
   await visible(session, `view-tab-${fixture}_board`, "after the plus menu");
 }
 
+async function checkInstall(session: AppSession): Promise<void> {
+  const { page } = session;
+  await page.keyboard.press(settingsKeys);
+  await page.getByTestId("settings-extensions-link").click();
+  await page.getByTestId("extensions-official-satellite_notepad-on").click();
+  await visible(session, "extensions-row-2-official", "after turning Notepad on");
+  await session.screenshot("extensions-settings");
+  const verified = (await session.standInEvents()).flatMap((event) =>
+    event.type === "start" && event.tool === "gh" && event.args[0] === "attestation"
+      ? [event.args]
+      : [],
+  );
+  assert.deepEqual(verified.at(-1)?.slice(3), [
+    "-R",
+    notepad,
+    "--signer-repo",
+    notepad,
+    "--source-ref",
+    "refs/tags/v1.1.0",
+    "--deny-self-hosted-runners",
+  ]);
+  await page.keyboard.press("Escape");
+  await page.getByTestId("workspace-repo-feature").click();
+  await page.getByTestId("workspace-menu").click();
+  await page.getByTestId("archive-workspace").click();
+  await page.getByTestId("archive-confirm").click();
+  await gone(session, "workspace-repo-feature", "after archiving it");
+  const project = await projectId(session);
+  await runCommand(session, "remove this project", "project-remove");
+  await visible(session, "remove-project-extensions", "with the fixture's notes saved");
+  await page.getByTestId("remove-project-confirm").click();
+  const trashed = join(session.home, "extensions", "verify.fixture", "data", project);
+  await waitUntil(
+    async () =>
+      (await readFile(join(session.home, "..", "trash.txt"), "utf8").catch(() => "")).includes(
+        trashed,
+      ),
+    waitMs,
+    "removing the project never moved its extension data to the Trash",
+  );
+}
+
 export const extensionsJourney: Journey = {
   name: "extensions",
   scenario: "extensions",
@@ -256,5 +304,6 @@ export const extensionsJourney: Journey = {
     if (process.platform !== "win32") await checkQuit(session);
     await checkCentre(session);
     await session.screenshot("extensions");
+    await checkInstall(session);
   },
 };

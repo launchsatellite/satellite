@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { CustomAgent, ThemeChoice, UpdateState } from "../../shared/bridge-contract.ts";
 import { curatedTheme, curatedThemes } from "../../shared/themes/curated-themes.ts";
 import { CustomAgents } from "../agents/custom-agents.tsx";
+import { ExtensionsSection } from "./extensions-section.tsx";
 import { commandShortcut, useCommands } from "../commands/commands-context.tsx";
 import { NewProfileButton, ProfilesSection } from "../profiles/profiles-section.tsx";
 import { ToolChecks } from "../setup/tool-check.tsx";
@@ -69,6 +70,7 @@ const sections: readonly [
   { testId: "settings-appearance", name: "Appearance", icon: "settings" },
   { testId: "settings-notifications", name: "Notifications", icon: "bell" },
   { testId: "settings-agents", name: "Agents", icon: "agents" },
+  { testId: "settings-extensions", name: "Extensions", icon: "extension" },
   { testId: "settings-profiles", name: "Profiles", icon: "profile" },
   { testId: "settings-tools", name: "Tools", icon: "check" },
   { testId: "settings-guide", name: "Guide", icon: "chevron-right" },
@@ -333,6 +335,9 @@ export function SettingsPage({
             </Section>
             <Section title="Agents" testId="settings-agents">
               <CustomAgents agents={agents} onAgents={onAgents} />
+            </Section>
+            <Section title="Extensions" testId="settings-extensions">
+              <ExtensionsSection />
             </Section>
             <Section
               title="Profiles"
