@@ -37,7 +37,12 @@ export interface FrameState {
 
 export interface FrameHost {
   answer: (view: FrameView, call: ViewCall, frame: FrameState) => Promise<CallAnswer>;
-  onStoreChange: (extensionId: string, listener: (change: ViewStoreChange) => void) => () => void;
+  onStoreChange: (
+    extensionId: string,
+    frame: FrameState,
+    listener: (change: ViewStoreChange) => void,
+  ) => () => void;
+  onHideAll: (hide: () => Promise<void>) => () => void;
 }
 
 interface FrameShared {
@@ -95,6 +100,7 @@ function ExtensionFrame({ view, context, host, testId, leaving, onGone }: Extens
     ready.current = false;
     let pending = 0;
     let declined = false;
+    const hiddenWaiters: (() => void)[] = [];
     const state: FrameState = {
       context: () => liveContext.current,
       leaving: () => latest.current.leaving,
@@ -163,6 +169,7 @@ function ExtensionFrame({ view, context, host, testId, leaving, onGone }: Extens
       }
       if (!ready.current) return;
       if (viewHidden.safeParse(data).success) {
+        for (const settle of hiddenWaiters.splice(0)) settle();
         if (latest.current.leaving) latest.current.onGone();
         return;
       }
@@ -183,9 +190,21 @@ function ExtensionFrame({ view, context, host, testId, leaving, onGone }: Extens
     const stopTheme = onThemeChange(() => {
       event("theme", viewTheme());
     });
-    const stopStore = latest.current.host.onStoreChange(view.extensionId, (change) => {
+    const stopStore = latest.current.host.onStoreChange(view.extensionId, state, (change) => {
       event("store", change);
     });
+    const stopHide = latest.current.host.onHideAll(
+      () =>
+        new Promise<void>((settle) => {
+          if (!ready.current) {
+            settle();
+            return;
+          }
+          hiddenWaiters.push(settle);
+          window.setTimeout(settle, hideWithinMs);
+          post({ satellite: 1, kind: "event", name: "hide", payload: null });
+        }),
+    );
     const late = window.setTimeout(() => {
       if (!ready.current) setReached({ key, phase: "failed" });
     }, readyWithinMs);
@@ -194,6 +213,8 @@ function ExtensionFrame({ view, context, host, testId, leaving, onGone }: Extens
       window.removeEventListener("message", receive);
       stopTheme();
       stopStore();
+      stopHide();
+      for (const settle of hiddenWaiters.splice(0)) settle();
     };
   }, [key, view.extensionId]);
 

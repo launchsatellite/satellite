@@ -1571,14 +1571,15 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     setArchivingMerged(null);
     focusIfLost();
   };
+  const railViewShown = railOpen && hereText !== null ? railView : undefined;
   const shownViews = [
     ...(viewFront !== undefined && sessionsShown && page === null ? [viewFront.key] : []),
-    ...(railView !== undefined && railOpen ? [railView.key] : []),
+    ...(railViewShown === undefined ? [] : [railViewShown.key]),
   ].join("\n");
   useWatchedViews(
     [
       ...(viewFront !== undefined && sessionsShown && page === null ? [viewFront] : []),
-      ...(railView !== undefined && railOpen ? [railView] : []),
+      ...(railViewShown === undefined ? [] : [railViewShown]),
     ].map((view) => view.extensionId),
   );
   const viewCommands = useMemo(
@@ -1586,7 +1587,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       ...railViews.map((view): Command => ({
         id: `extension.show-${view.testKey}`,
         title: `Show ${visibleText(view.title)}`,
-        available: !nothingOpen,
+        available: !nothingOpen && !checking,
         run: () => {
           setPalette(null);
           showRail();
@@ -1615,6 +1616,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       railViews,
       tabViews,
       nothingOpen,
+      checking,
       viewsOpenable,
       shownViews,
       showRail,
@@ -2726,9 +2728,9 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                 viewPane={
                   <ExtensionSlot
                     shown={
-                      railView !== undefined && railOpen
-                        ? { id: railView.key, view: railView }
-                        : undefined
+                      railViewShown === undefined
+                        ? undefined
+                        : { id: railViewShown.key, view: railViewShown }
                     }
                     context={viewContext}
                     host={frameHost}

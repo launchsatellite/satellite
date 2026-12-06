@@ -9,13 +9,15 @@ export interface QuitParts {
   terminals: { closeAll(): Promise<void> };
   last: { flush(): Promise<void> };
   agents: { flush(): Promise<void> };
-  extensions: { flush(): Promise<void> };
+  extensions: { hideViews(boundMs: number): Promise<void>; flush(): Promise<void> };
   interfaceFile: { flush(): Promise<void> };
   looks: { flush(): Promise<void> };
   workspaces: { stopAll(): Promise<void> };
   projects: { flush(): Promise<void> };
   recorder: { flush(): Promise<void> };
 }
+
+const viewsHideMs = 1500;
 
 export async function settleForQuit(parts: QuitParts | undefined, boundMs: number): Promise<void> {
   if (parts === undefined) return;
@@ -29,7 +31,7 @@ export async function settleForQuit(parts: QuitParts | undefined, boundMs: numbe
           .closeAll()
           .then(() => Promise.all([parts.recorder.flush(), parts.last.flush()])),
         parts.agents.flush(),
-        parts.extensions.flush(),
+        parts.extensions.hideViews(viewsHideMs).then(() => parts.extensions.flush()),
         parts.interfaceFile.flush(),
         parts.looks.flush(),
       ]),

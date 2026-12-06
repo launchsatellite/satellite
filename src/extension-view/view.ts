@@ -233,7 +233,7 @@ function receive(event: MessageEvent): void {
     if (typeof message["extensionId"] !== "string" || typeof message["viewId"] !== "string") return;
     extensionId = message["extensionId"];
     viewId = message["viewId"];
-    applyTheme(message["theme"]);
+    if (applyTheme(message["theme"])) emit(listeners.theme, shownTheme());
     parentOrigin = event.origin;
     for (const each of queued.splice(0)) parent.postMessage(each, parentOrigin);
     return;

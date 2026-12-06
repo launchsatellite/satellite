@@ -973,6 +973,7 @@ export const bridgeRequests = {
     request: z.strictObject({ ids: z.array(extensionId).max(installedExtensions) }),
     response: empty,
   },
+  "extensions.views-hidden": { request: empty, response: empty },
   "extensions.store-read": {
     request: z.strictObject({ ...storePlace, name: storeName }),
     response: z.strictObject({ text: storeText.nullable() }),
@@ -1097,6 +1098,7 @@ export const bridgeEvents = {
   "watch.changed": z.strictObject({ changed: watchedProjects, live: watchedProjects }),
   "extensions.changed": extensionList,
   "extensions.store-changed": z.strictObject({ ...storePlace, name: storeName }),
+  "extensions.hide-views": empty,
   "pullRequests.needing": z.strictObject({
     needing: z
       .array(

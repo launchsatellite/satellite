@@ -177,6 +177,24 @@ async function checkHostile(session: AppSession): Promise<void> {
   await page.getByTestId("rail-tab-workspace").click();
 }
 
+async function checkQuit(session: AppSession): Promise<void> {
+  const { page } = session;
+  await page.getByTestId(`rail-tab-${fixture}_notes`).click();
+  const notes = frameOf(session, "rail-view");
+  await lineReads(notes, "ready", "done", "the notes view before quitting");
+  await notes.locator("#note").fill("kept through a quit");
+  await session.quit();
+  assert.equal(
+    await storedText(session, "hidden.md"),
+    "kept through a quit",
+    "Satellite quit before the notes view's hide work landed",
+  );
+  await session.relaunch();
+  await session.page.getByTestId("workspace-repo-main").click();
+  await openRail(session);
+  await session.page.getByTestId("rail-tab-workspace").click();
+}
+
 async function runCommand(session: AppSession, words: string, id: string): Promise<void> {
   await session.page.getByTestId("open-command-menu").click();
   await session.page.getByTestId("palette-input").fill(words);
@@ -213,6 +231,7 @@ export const extensionsJourney: Journey = {
     await checkTabs(session);
     await checkNotes(session);
     await checkHostile(session);
+    if (process.platform !== "win32") await checkQuit(session);
     await checkCentre(session);
     await session.screenshot("extensions");
   },

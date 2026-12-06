@@ -210,6 +210,9 @@ function spies() {
     ),
     "extensions.reveal": vi.fn<BridgeHandler<"extensions.reveal">>(() => Promise.resolve({})),
     "extensions.watch": vi.fn<BridgeHandler<"extensions.watch">>(() => Promise.resolve({})),
+    "extensions.views-hidden": vi.fn<BridgeHandler<"extensions.views-hidden">>(() =>
+      Promise.resolve({}),
+    ),
     "extensions.store-read": vi.fn<BridgeHandler<"extensions.store-read">>(() =>
       Promise.resolve({ text: null }),
     ),

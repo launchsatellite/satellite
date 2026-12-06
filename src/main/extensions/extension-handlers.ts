@@ -52,6 +52,7 @@ type Channel =
   | "extensions.reload"
   | "extensions.reveal"
   | "extensions.watch"
+  | "extensions.views-hidden"
   | "extensions.store-read"
   | "extensions.store-write"
   | "extensions.store-list"
@@ -60,6 +61,7 @@ export interface Extensions {
   handlers: Pick<BridgeHandlers, Channel>;
   isServed(id: string): boolean;
   folderOf(id: string): Promise<string | undefined>;
+  hideViews(boundMs: number): Promise<void>;
   flush(): Promise<void>;
 }
 interface ExtensionsOptions {
@@ -153,6 +155,7 @@ export function createExtensions({
 }: ExtensionsOptions): Extensions {
   const list = createExtensionList(home);
   const pages = new Set<BridgeOwner>();
+  const hiding = new Map<BridgeOwner, () => void>();
   const watching = new Map<BridgeOwner, ReadonlySet<string>>();
   const known = new Map<string, string>();
   let installed: Installed[] = [];
@@ -392,6 +395,10 @@ export function createExtensions({
           tell({ id: request.id, project: request.project, name: request.name }, owner);
           return {};
         }),
+      "extensions.views-hidden": (_request, owner) => {
+        hiding.get(owner)?.();
+        return Promise.resolve({});
+      },
       "extensions.store-list": (request) =>
         inOrder(request.id, async () => ({ names: await storeList(await place(request)) })),
       "extensions.store-remove": (request, owner) =>
@@ -406,6 +413,22 @@ export function createExtensions({
     folderOf: async (id) => {
       await loaded;
       return served.get(id);
+    },
+    hideViews: async (boundMs) => {
+      await Promise.all(
+        [...pages].map(
+          (page) =>
+            new Promise<void>((settle) => {
+              const timer = setTimeout(settle, boundMs);
+              hiding.set(page, () => {
+                clearTimeout(timer);
+                settle();
+              });
+              page.emit("extensions.hide-views", {});
+            }),
+        ),
+      );
+      hiding.clear();
     },
     flush: async () => {
       await Promise.all([list.flush(), inOrder.idle()]);
