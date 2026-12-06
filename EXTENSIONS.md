@@ -10,7 +10,7 @@ index.html
 assets/…
 ```
 
-The manifest sits at the top of the folder, and every page and file a view loads sits inside it. Satellite serves the folder at the extension's own origin, `extension://<id>/`, and `/` serves `index.html`. Paths under `/_satellite/` belong to Satellite, which serves its view runtime and theme there, so an extension's own `_satellite` folder is never reached.
+The manifest sits at the top of the folder, and every page and file a view loads sits inside it. Satellite serves the folder at the extension's own origin, `extension://<id>/`, and `/` serves `index.html`. Paths under `/_satellite/` belong to Satellite and are served from the app's own files, so an extension's own `_satellite` folder is never reached.
 
 ## The manifest
 
@@ -60,7 +60,7 @@ img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'non
 frame-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors app://satellite
 ```
 
-So bundle every script, style, font and image into the folder, with relative paths. A view has no network, no permission, no popup, no download and no navigation, and anything it asks for outside its own origin is cancelled. Data from the web reaches a view only through its helper.
+So bundle every script, style, font and image into the folder, with relative paths. A view has no network, no permission, no popup, no download and no navigation, and anything it asks for outside its own origin is cancelled. Nothing from the web reaches a view directly.
 
 ## The store
 
@@ -73,9 +73,9 @@ const shared = await satellite.store.list({ shared: true });
 ```
 
 - **Places.** A call works on the selected project's folder, or on the shared folder with `{ shared: true }`. `{ project: id }` names another project Satellite knows, so a save started before a switch lands where it was edited, and an unknown id fails with `not-found`. Without a selected project, a call for a project fails with `no-project`.
-- **Names.** A plain file name matching `^[a-z0-9][a-z0-9._-]{0,59}\.(md|json|txt)$`, so at most 64 characters, with no folders.
+- **Names.** A plain file name matching `^[a-z0-9][a-z0-9._-]{0,59}\.(md|json|txt)$`, so at most 64 characters, with no folders. Names Windows keeps for devices, such as `con.txt` or `nul.md`, are refused there.
 - **Limits.** A file holds at most 1 MiB of UTF-8, and an extension holds at most 50 MiB and 1000 files across every project and the shared folder. A write over a limit fails with `limit`.
 - **Calls.** `read` answers the text or `null` for a missing file, `write` replaces the whole file, `list` answers the names in order and `remove` succeeds when the file is already gone.
 - **Safe writes.** Satellite writes to a temporary file and renames it, so a crash leaves the old text or the new one, never half of either.
 - **Changes on disk.** `onChange` reports `{ name, shared, project }` when a file changes outside the view while the view is shown, such as an edit in another app. A write the view made itself is never reported back.
-- **On disk.** Files live in `~/.satellite/extensions/<id>/data/`, one folder per project by its id and `shared/` for the rest, so any editor can open them. A view reaches its own extension's data alone.
+- **On disk.** Files live in `~/.satellite/extensions/<id>/data/`, one folder per project by its id and `shared/` for the rest, so any editor can open them. A view reaches its own extension's data alone. Removing the extension moves its data to the system Trash, so a later extension with the same id starts empty.
