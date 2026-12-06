@@ -26,6 +26,11 @@ function processesSentence(count: number): string {
     : `${String(count)} running processes they started stop with them.`;
 }
 
+async function extensionDataHeld(projectId: string): Promise<boolean> {
+  const result = await invoke("extensions.project-data", { projectId });
+  return !result.ok || result.value.held;
+}
+
 function Row({ testId, children }: { testId?: string; children: ReactNode }) {
   return (
     <div data-testid={testId} className="flex min-h-8 items-start gap-[10px] py-[6px] text-[13px]">
@@ -46,11 +51,17 @@ export function RemoveProjectDialog({
   onRemove,
 }: RemoveProjectDialogProps) {
   const [extensionData, setExtensionData] = useState<boolean>();
+  const [checking, setChecking] = useState(false);
   useEffect(() => {
-    void invoke("extensions.project-data", { projectId }).then((result) => {
-      setExtensionData(result.ok && result.value.held);
-    });
+    void extensionDataHeld(projectId).then(setExtensionData);
   }, [projectId]);
+  const remove = async () => {
+    setChecking(true);
+    const now = await extensionDataHeld(projectId);
+    setChecking(false);
+    if (now && extensionData !== true) setExtensionData(true);
+    else onRemove();
+  };
   return (
     <Dialog
       title={`Remove ${visibleText(name)}`}
@@ -65,8 +76,8 @@ export function RemoveProjectDialog({
             Cancel
           </Button>
           <Button
-            onClick={onRemove}
-            disabled={extensionData === undefined}
+            onClick={() => void remove()}
+            disabled={extensionData === undefined || checking}
             testId="remove-project-confirm"
           >
             Remove project

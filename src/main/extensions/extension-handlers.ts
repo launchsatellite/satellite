@@ -534,7 +534,8 @@ export function createExtensions({
             latest.set(source.repository.toLowerCase(), { tag: source.tag, at: Date.now() });
             return source.tag;
           });
-          if (tag !== source.tag) updates.push({ id: entry.id, tag });
+          const now = installed.find((each) => each.entry.id === entry.id)?.entry.source;
+          if (now?.kind === "github" && tag !== now.tag) updates.push({ id: entry.id, tag });
         }
         return { updates };
       },
