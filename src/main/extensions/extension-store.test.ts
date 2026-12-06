@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  createStoreQueue,
   dataFolder,
   storeFingerprint,
   storeList,
@@ -75,6 +76,21 @@ describe("extension store", () => {
     await writeFile(join(home, "secret.txt"), "secret");
     await symlink(join(home, "secret.txt"), join(folder, "leak.txt"));
     await expect(storeRead(own, "leak.txt")).rejects.toThrow();
+  });
+
+  it("answers a read queued after a write with the written text", async () => {
+    const { own } = await places();
+    const inOrder = createStoreQueue();
+    await storeWrite(own, "note.md", "before");
+    const written = "x".repeat(500_000);
+    const write = inOrder("acme.notes", () => storeWrite(own, "note.md", written));
+    const read = inOrder("acme.notes", () => storeRead(own, "note.md"));
+    const failed = inOrder("acme.notes", () => storeWrite(own, "Bad.md", ""));
+    const after = inOrder("acme.notes", () => storeRead(own, "note.md"));
+    await write;
+    expect(await read).toBe(written);
+    await expect(failed).rejects.toMatchObject({ code: "refused" });
+    expect(await after).toBe(written);
   });
 
   it("fingerprints content so the same text reads as no change", async () => {
