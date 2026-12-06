@@ -45,7 +45,8 @@ import {
   storeRemove,
   storeWrite,
 } from "./extension-store.ts";
-import { fetchRelease, latestTag, type FetchedRelease } from "./github-install.ts";
+import { runTool } from "../platform/tools.ts";
+import { fetchRelease, latestTag, type FetchedRelease, type RunGh } from "./github-install.ts";
 
 type Channel =
   | "extensions.list"
@@ -178,6 +179,9 @@ export function createExtensions({
   const inOrder = createStoreQueue();
   const latest = new Map<string, { tag: string; at: number }>();
   let installing = false;
+  const stopping = new AbortController();
+  const runGh: RunGh = (args, timeoutMs) =>
+    runTool("gh", args, { timeoutMs, signal: stopping.signal });
 
   const refresh = serialized(async () => {
     const entries = await list.entries();
@@ -337,10 +341,17 @@ export function createExtensions({
     return changed((entries) => entries.map((each) => (each.id === id ? { ...each, on } : each)));
   };
 
-  const placeRelease = async (repository: string, { tag, sha256, folder }: FetchedRelease) => {
+  const placeRelease = async (
+    repository: string,
+    { tag, sha256, folder }: FetchedRelease,
+    expected: string | undefined,
+  ) => {
     const read = await readManifestFile(folder);
     if (!read.ok) throw new BridgeFailure("refused", read.problem);
     const { id, version } = read.manifest;
+    if (expected !== undefined && id !== expected) {
+      throw new BridgeFailure("refused", `That release is ${id}, not ${expected}.`);
+    }
     if (id.startsWith("satellite.") && officialFrom(id, repository) === undefined) {
       throw new BridgeFailure("refused", "Ids starting with satellite. come only from Satellite.");
     }
@@ -373,14 +384,14 @@ export function createExtensions({
     });
   };
 
-  const install = async (repository: string, tag: string | null) => {
+  const install = async (repository: string, tag: string | null, expected?: string) => {
     if (installing) throw new BridgeFailure("refused", "Satellite is still installing one.");
     installing = true;
     try {
       await loaded;
-      const fetched = await fetchRelease(home, repository, tag);
+      const fetched = await fetchRelease(home, repository, tag, runGh);
       try {
-        return await placeRelease(repository, fetched);
+        return await placeRelease(repository, fetched, expected);
       } finally {
         await fetched.done();
       }
@@ -393,7 +404,7 @@ export function createExtensions({
     const key = repository.toLowerCase();
     const known = latest.get(key);
     if (!fresh && known !== undefined && Date.now() - known.at < checkEveryMs) return known.tag;
-    const tag = await latestTag(repository);
+    const tag = await latestTag(repository, runGh);
     latest.set(key, { tag, at: Date.now() });
     return tag;
   };
@@ -440,6 +451,7 @@ export function createExtensions({
           if (source.kind !== "github" || (id !== null && entry.id !== id)) continue;
           const tag = await newest(source.repository, id !== null).catch((error: unknown) => {
             if (id !== null) throw error;
+            latest.set(source.repository.toLowerCase(), { tag: source.tag, at: Date.now() });
             return source.tag;
           });
           if (tag !== source.tag) updates.push({ id: entry.id, tag });
@@ -452,7 +464,7 @@ export function createExtensions({
         if (source.kind !== "github") {
           throw new BridgeFailure("refused", "Only an extension from GitHub updates.");
         }
-        return install(source.repository, await newest(source.repository, false));
+        return install(source.repository, await newest(source.repository, false), id);
       },
       "extensions.project-data": async ({ projectId }) => {
         await loaded;
@@ -544,6 +556,7 @@ export function createExtensions({
     },
     hideViews,
     flush: async () => {
+      stopping.abort();
       await Promise.all([list.flush(), inOrder.idle()]);
     },
     settleData: async () => {

@@ -52,6 +52,7 @@ export async function unpackArchive(file: string, into: string): Promise<void> {
       const target = join(parent, parts.at(-1) ?? "");
       const flags = constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | noFollow;
       const stream = await zip.openReadStreamPromise(entry);
+      stream.on("error", () => undefined);
       const handle = await open(target, flags, 0o644).catch(() => {
         stream.destroy();
         return refuse("It holds the same file twice.");

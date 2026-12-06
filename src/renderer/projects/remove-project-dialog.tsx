@@ -45,7 +45,7 @@ export function RemoveProjectDialog({
   onClose,
   onRemove,
 }: RemoveProjectDialogProps) {
-  const [extensionData, setExtensionData] = useState(false);
+  const [extensionData, setExtensionData] = useState<boolean>();
   useEffect(() => {
     void invoke("extensions.project-data", { projectId }).then((result) => {
       setExtensionData(result.ok && result.value.held);
@@ -64,7 +64,11 @@ export function RemoveProjectDialog({
           <Button variant="ghost" onClick={onClose} testId="remove-project-cancel" autoFocus>
             Cancel
           </Button>
-          <Button onClick={onRemove} testId="remove-project-confirm">
+          <Button
+            onClick={onRemove}
+            disabled={extensionData === undefined}
+            testId="remove-project-confirm"
+          >
             Remove project
           </Button>
         </>
@@ -75,7 +79,7 @@ export function RemoveProjectDialog({
         {processes > 0 && (
           <Row testId="remove-project-processes">{processesSentence(processes)}</Row>
         )}
-        {extensionData && (
+        {extensionData === true && (
           <Row testId="remove-project-extensions">
             What your extensions saved for this project moves to the Trash.
           </Row>

@@ -71,7 +71,10 @@ function GithubForm({ onDone, run }: { onDone: () => void; run: Run }) {
     }
   };
   const press = (event: KeyboardEvent) => {
-    if (event.key === "Escape") onDone();
+    if (event.key === "Escape") {
+      event.preventDefault();
+      onDone();
+    }
     if (event.key === "Enter" && event.target instanceof HTMLInputElement) void install();
   };
   return (

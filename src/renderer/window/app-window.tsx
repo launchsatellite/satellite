@@ -2680,7 +2680,10 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                     <ExtensionSlot
                       shown={
                         viewFront !== undefined && sessionsShown && page === null && !tiled
-                          ? { id: `${hereText ?? ""} ${viewFront.key}`, view: viewFront }
+                          ? {
+                              id: `${hereText ?? ""} ${viewFront.key} ${viewFront.version}`,
+                              view: viewFront,
+                            }
                           : undefined
                       }
                       context={viewContext}
@@ -2730,7 +2733,10 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                     shown={
                       railViewShown === undefined
                         ? undefined
-                        : { id: railViewShown.key, view: railViewShown }
+                        : {
+                            id: `${railViewShown.key} ${railViewShown.version}`,
+                            view: railViewShown,
+                          }
                     }
                     context={viewContext}
                     host={frameHost}

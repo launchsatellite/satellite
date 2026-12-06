@@ -314,6 +314,12 @@ describe("createBridgeRouter", () => {
       ["extensions.store-remove", { id: "acme.notes", project: null, name: "a.md", path: "/x" }],
       ["extensions.move", { id: "acme.notes", by: 2 }],
       ["extensions.watch", { ids: ["acme.notes", "Acme"] }],
+      ["extensions.add-github", { repository: "-acme/notes", tag: null }],
+      ["extensions.add-github", { repository: "acme/notes", tag: "-p" }],
+      ["extensions.add-github", { repository: "acme/..", tag: null }],
+      ["extensions.check-updates", { id: "Acme" }],
+      ["extensions.update", { id: "../acme" }],
+      ["extensions.project-data", { projectId: "../shared" }],
     ];
     for (const [channel, payload] of attacks) {
       const result = await route(channel, payload, owner);

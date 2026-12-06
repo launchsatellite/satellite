@@ -6,7 +6,7 @@ import { pipeline } from "node:stream/promises";
 import { z } from "zod";
 import { releaseTag } from "../../shared/extensions/official.ts";
 import { BridgeFailure } from "../bridge/registry.ts";
-import { runTool } from "../platform/tools.ts";
+import type { runTool } from "../platform/tools.ts";
 import { archiveLimits, unpackArchive } from "./archive.ts";
 import { extensionsFolder } from "./extension-list.ts";
 
@@ -25,8 +25,6 @@ const released = z.object({ tagName: releaseTag });
 const missingGh =
   "Satellite installs from GitHub through gh. Install the GitHub CLI and sign in, then try again.";
 
-const runGh: RunGh = (args, timeoutMs) => runTool("gh", args, { timeoutMs });
-
 async function gh(run: RunGh, args: string[], timeoutMs: number, failure: string) {
   const ran = await run(args, timeoutMs).catch(() => {
     throw new BridgeFailure("failed", failure);
@@ -36,7 +34,7 @@ async function gh(run: RunGh, args: string[], timeoutMs: number, failure: string
   return ran.stdout;
 }
 
-export async function latestTag(repository: string, run: RunGh = runGh): Promise<string> {
+export async function latestTag(repository: string, run: RunGh): Promise<string> {
   const failure = `Satellite couldn't find a release of ${repository}. Check the name and that gh is signed in.`;
   const printed = await gh(
     run,
@@ -55,7 +53,7 @@ export async function fetchRelease(
   home: string,
   repository: string,
   tag: string | null,
-  run: RunGh = runGh,
+  run: RunGh,
 ): Promise<FetchedRelease> {
   const chosen = tag ?? (await latestTag(repository, run));
   await mkdir(extensionsFolder(home), { recursive: true, mode: 0o700 });
