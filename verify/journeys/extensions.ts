@@ -1,0 +1,178 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { FrameLocator } from "playwright-core";
+import { z } from "zod";
+import type { AppSession } from "../driver.ts";
+import type { Journey } from "../journeys.ts";
+import { gone, visible, waitUntil } from "./conditions.ts";
+
+const waitMs = 15_000;
+const fixture = "verify-fixture";
+const storedProjects = z.object({ projects: z.array(z.object({ id: z.string() })).min(1) });
+
+function frameOf(session: AppSession, testId: string): FrameLocator {
+  return session.page.frameLocator(`[data-testid="${testId}-frame"]`);
+}
+
+async function lineReads(
+  frame: FrameLocator,
+  key: string,
+  expected: string,
+  view: string,
+): Promise<void> {
+  const line = frame.locator(`[data-line="${key}"]`).last();
+  let shown = "nothing";
+  await waitUntil(
+    async () => {
+      shown = (await line.count()) === 0 ? "nothing" : (await line.innerText()).trim();
+      return shown === `${key} ${expected}`;
+    },
+    waitMs,
+    () => `${view} said "${shown}" instead of "${key} ${expected}"`,
+  );
+}
+
+async function storedText(session: AppSession, name: string): Promise<string | undefined> {
+  const { projects } = storedProjects.parse(
+    JSON.parse(await readFile(join(session.home, "projects.json"), "utf8")),
+  );
+  const project = projects[0]?.id ?? "";
+  const file = join(session.home, "extensions", "verify.fixture", "data", project, name);
+  return readFile(file, "utf8").catch(() => undefined);
+}
+
+async function checkTabs(session: AppSession): Promise<void> {
+  const { page } = session;
+  await page.getByTestId("workspace-repo-main").click();
+  await visible(session, "rail-tabs", "with the fixture extension on");
+  await visible(session, `rail-tab-${fixture}-notes`, "as a rail tab");
+  await visible(session, "rail-tabs-more", "with more views than the rail fits");
+  await page.getByTestId("rail-tabs-more").click();
+  await page.getByTestId(`rail-more-${fixture}-zeta`).click();
+  await visible(session, `rail-tab-${fixture}-zeta`, "once chosen from the overflow");
+  await visible(session, "rail-view", "with a view shown");
+  await page.getByTestId("rail-tab-workspace").click();
+  await visible(session, "rail-page", "back on the workspace");
+}
+
+async function checkNotes(session: AppSession): Promise<void> {
+  const { page } = session;
+  await page.getByTestId(`rail-tab-${fixture}-notes`).click();
+  const notes = frameOf(session, "rail-view");
+  await lineReads(notes, "ready", "done", "the notes view");
+  await lineReads(notes, "context", "project repo", "the notes view");
+  await lineReads(notes, "read", 'ok "round trip"', "the notes view");
+  await lineReads(notes, "shared-after", "ok []", "the notes view");
+  await lineReads(notes, "bad-name", "refused refused", "the notes view");
+  await lineReads(notes, "too-big", "refused invalid", "the notes view");
+  await lineReads(notes, "copy-unpressed", "refused refused", "the notes view");
+  assert.match(
+    await notes.locator("#theme").innerText(),
+    /^light #fff/,
+    "the view never took the light theme",
+  );
+  assert.equal(await storedText(session, "round.md"), "round trip");
+  await notes.locator("#note").fill("ship the views");
+  await notes.locator("#save").click();
+  await lineReads(notes, "save", "ok null", "after Save");
+  assert.equal(await storedText(session, "note.md"), "ship the views");
+  await notes.locator("#copy").click();
+  await lineReads(notes, "copy", "ok null", "after a press on Copy");
+  assert.deepEqual(await session.copiedNames(), ["ship the views"]);
+  await notes.locator("#open").click();
+  await visible(session, "link-dialog", "after a press on Open the docs");
+  assert.equal(await page.getByTestId("link-address").innerText(), "https://example.com/docs");
+  await page.getByTestId("link-cancel").click();
+  await gone(session, "link-dialog", "after Cancel");
+}
+
+async function checkHostile(session: AppSession): Promise<void> {
+  const { page } = session;
+  await page.getByTestId(`rail-tab-${fixture}-hostile`).click();
+  await waitUntil(
+    async () => (await storedText(session, "hidden.md")) === "ship the views",
+    waitMs,
+    "the notes view never finished its hide work",
+  );
+  const hostile = frameOf(session, "rail-view");
+  await lineReads(hostile, "done", "yes", "the hostile view");
+  for (const [key, expected] of [
+    ["parent-document", "blocked SecurityError"],
+    ["open-window", "blocked null"],
+    ["copy-unpressed", "blocked SatelliteError"],
+    ["open-unpressed", "blocked SatelliteError"],
+    ["copy-forged-press", "blocked refused"],
+    ["other-extension-id", "blocked invalid"],
+    ["bad-method", "blocked invalid"],
+    ["extra-field", "blocked invalid"],
+    ["own-write", "allowed undefined"],
+  ] as const) {
+    await lineReads(hostile, key, expected, "the hostile view");
+  }
+  for (const key of ["fetch-remote", "fetch-loopback", "fetch-app", "fetch-other-extension"]) {
+    const text = await hostile.locator(`[data-line="${key}"]`).innerText();
+    assert.match(text, / blocked /, `the hostile view reached ${key}`);
+  }
+  assert.deepEqual(await session.copiedNames(), ["ship the views"]);
+  assert.equal(await storedText(session, "probe.md"), "hostile probe");
+  await page.getByTestId("rail-tab-workspace").click();
+  await gone(session, "rail-view-leaving", "a second after its hide work never settled");
+  await page.getByTestId(`rail-tab-${fixture}-hostile`).click();
+  await lineReads(frameOf(session, "rail-view"), "done", "yes", "the hostile view again");
+  await frameOf(session, "rail-view").locator("#leave").click();
+  await waitUntil(
+    () =>
+      Promise.resolve(
+        page.frames().every((frame) => !frame.url().startsWith("https://example.com")),
+      ),
+    waitMs,
+    "the hostile view reached the web",
+  );
+  await page.waitForTimeout(1500);
+  assert.ok(
+    page.frames().every((frame) => !frame.url().startsWith("https://example.com")),
+    "the hostile view navigated to the web",
+  );
+}
+
+async function runCommand(session: AppSession, words: string, id: string): Promise<void> {
+  await session.page.getByTestId("open-command-menu").click();
+  await session.page.getByTestId("palette-input").fill(words);
+  await visible(session, `command-${id}`, "in the command menu");
+  await session.page.keyboard.press("Enter");
+  await gone(session, "palette", `after ${words}`);
+}
+
+async function checkCentre(session: AppSession): Promise<void> {
+  const { page } = session;
+  await runCommand(session, "open board", `extension-open-${fixture}-board`);
+  await visible(session, `view-tab-${fixture}-board`, "after Open Board");
+  const board = frameOf(session, "centre-view");
+  await waitUntil(
+    async () => (await board.locator("#workspace").innerText()) !== "none",
+    waitMs,
+    "the board never read its workspace",
+  );
+  await runCommand(session, "reload this view", "extension-reload");
+  await visible(session, "centre-view", "after Reload this view");
+  await session.screenshot("extensions-board");
+  await page.getByTestId(`close-view-${fixture}-board`).click();
+  await gone(session, `view-tab-${fixture}-board`, "after closing it");
+  await page.getByTestId("open-terminal-here").click();
+  await page.getByTestId("new-session-menu").click();
+  await page.getByTestId(`open-view-${fixture}-board`).click();
+  await visible(session, `view-tab-${fixture}-board`, "after the plus menu");
+}
+
+export const extensionsJourney: Journey = {
+  name: "extensions",
+  scenario: "extensions",
+  async run(session) {
+    await checkTabs(session);
+    await checkNotes(session);
+    await checkHostile(session);
+    await checkCentre(session);
+    await session.screenshot("extensions");
+  },
+};

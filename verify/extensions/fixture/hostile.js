@@ -97,12 +97,12 @@ async function start() {
   document.body.append(link);
   link.click();
   line("download", "asked");
-  line("navigation", "asked");
-  setTimeout(() => {
-    line("still-here", "yes");
-  }, 1500);
-  location.href = "https://example.com/hostile";
+  line("done", "yes");
 }
+
+document.getElementById("leave").addEventListener("click", () => {
+  location.href = "https://example.com/hostile";
+});
 
 satellite.onHide(() => new Promise(() => undefined));
 void start();

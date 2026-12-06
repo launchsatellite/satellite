@@ -126,6 +126,7 @@ export const scenarioSchema = z.strictObject({
     .array(z.strictObject({ workspace: z.string().regex(kebabCase), knownId: z.boolean() }))
     .optional(),
   profiles: z.array(profileSchema).max(10).optional(),
+  extensions: z.array(z.string().regex(kebabCase)).max(4).optional(),
   environment: z.record(environmentName, z.string()).optional(),
   gitStandIn: z.literal(true).optional(),
   updates: z

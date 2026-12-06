@@ -60,6 +60,9 @@ const hideWithinMs = 1000;
 const invalidCall = "Satellite couldn't read that call.";
 const busyCall = "This view is waiting on too many calls already.";
 
+const frameSandbox = "allow-scripts allow-same-origin";
+const sameOrigin = frameSandbox.includes("allow-same-origin");
+
 export function extensionOrigin(extensionId: string): string {
   return `extension://${extensionId}`;
 }
@@ -82,7 +85,8 @@ function ExtensionFrame({
   const [reached, setReached] = useState<{ key: string; phase: Phase } | null>(null);
   const latest = useRef({ context, host, view, leaving, onGone });
   const ready = useRef(false);
-  const origin = extensionOrigin(view.extensionId);
+  const origin = sameOrigin ? extensionOrigin(view.extensionId) : "null";
+  const target = sameOrigin ? origin : "*";
   const key = `${pageAddress(view)} ${String(reloads)} ${String(attempt)}`;
   const phase = reached?.key === key ? reached.phase : "loading";
 
@@ -93,10 +97,12 @@ function ExtensionFrame({
   useEffect(() => {
     ready.current = false;
     let pending = 0;
-    let honouredAt = Number.NEGATIVE_INFINITY;
-    let entered = false;
+    const honoured = { copy: Number.NEGATIVE_INFINITY, open: Number.NEGATIVE_INFINITY };
+    const entered = { copy: false, open: false };
     const noteEntry = () => {
-      if (frame.current !== null && document.activeElement === frame.current) entered = true;
+      if (frame.current === null || document.activeElement !== frame.current) return;
+      entered.copy = true;
+      entered.open = true;
     };
     const pressedHere = (call: ViewCall): boolean => {
       if (call.method !== "copy" && call.method !== "open") return false;
@@ -104,13 +110,14 @@ function ExtensionFrame({
       if (!call.params.activation || element === null) return false;
       if (!navigator.userActivation.isActive || document.activeElement !== element) return false;
       const now = performance.now();
-      if (!entered && now - honouredAt < activationMs) return false;
-      entered = false;
-      honouredAt = now;
+      const { method } = call;
+      if (!entered[method] && now - honoured[method] < activationMs) return false;
+      entered[method] = false;
+      honoured[method] = now;
       return true;
     };
     const post = (message: ParentMessage) => {
-      frame.current?.contentWindow?.postMessage(message, origin);
+      frame.current?.contentWindow?.postMessage(message, target);
     };
     const event = (name: ViewEventName, payload: unknown) => {
       if (ready.current) post({ satellite: 1, kind: "event", name, payload });
@@ -185,7 +192,7 @@ function ExtensionFrame({
       stopTheme();
       stopStore();
     };
-  }, [key, origin, view.extensionId]);
+  }, [key, origin, target, view.extensionId]);
 
   useEffect(() => {
     if (!leaving) return;
@@ -197,12 +204,12 @@ function ExtensionFrame({
       return;
     }
     const message: ParentMessage = { satellite: 1, kind: "event", name: "hide", payload: null };
-    frame.current?.contentWindow?.postMessage(message, origin);
+    frame.current?.contentWindow?.postMessage(message, target);
     const timer = window.setTimeout(gone, hideWithinMs);
     return () => {
       window.clearTimeout(timer);
     };
-  }, [leaving, origin]);
+  }, [leaving, target]);
 
   const contextText = JSON.stringify(context);
   useEffect(() => {
@@ -213,8 +220,8 @@ function ExtensionFrame({
       name: "context",
       payload: latest.current.context,
     };
-    frame.current?.contentWindow?.postMessage(message, origin);
-  }, [contextText, origin]);
+    frame.current?.contentWindow?.postMessage(message, target);
+  }, [contextText, target]);
 
   return (
     <div
@@ -246,7 +253,7 @@ function ExtensionFrame({
           ref={frame}
           src={pageAddress(view)}
           title={view.title}
-          sandbox="allow-scripts allow-same-origin"
+          sandbox={frameSandbox}
           referrerPolicy="no-referrer"
           data-testid={`${testId}-frame`}
           className={`min-h-0 w-full flex-1 border-0 bg-transparent ${phase === "ready" ? "" : "invisible"}`}
