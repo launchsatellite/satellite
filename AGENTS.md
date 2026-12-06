@@ -18,16 +18,18 @@ Every doc sits at the root. Docs never go in a `docs/` folder.
 | Path | What |
 | --- | --- |
 | `specs/` | numbered feature specs, the template and the index |
+| `EXTENSIONS.md` | the contract every extension builds against, the manifest, the view runtime, the store and helpers |
 | `.claude/skills/` | how to work here, one folder per skill |
 | `src/main/` | the background process, one folder per feature plus `platform/`, the only code that spawns tools and almost the only code that branches on the operating system, its few exceptions named in skill `satellite-stack` |
 | `src/preload/` | the preload that exposes `window.satellite` |
 | `src/renderer/` | the sandboxed interface, React and Tailwind, one folder per feature plus `ui/` |
 | `src/shared/` | the bridge contract and other code both processes import |
+| `src/extension-view/` | the runtime and stylesheet every extension's view loads from `/_satellite/` |
 | `verify/` | the driver, scenarios, stand-ins and journeys that prove changes in the real app |
 | `lint/` | the `no-comments` lint rule |
 | `packaging/` | the app icon and the macOS entitlements electron-builder packages |
 | `.github/` | the CI, platforms and release workflows, the task issue template and the pull request template |
-| `scripts/` | the green checkpoint `check`, the postinstall step, the checksum writer, the step that adds the other Mac architecture's watcher build, the licence notices step, the grammar line measure and the tests' temp folder |
+| `scripts/` | the green checkpoint `check`, the postinstall step, the checksum writer, the step that adds the other Mac architecture's watcher build, the licence notices step, the view runtime's build step, the grammar line measure and the tests' temp folder |
 | `guards/`, `.githooks/`, `.claude/settings.json` | the guards, owned by the maintainer. Read and run them, never edit them |
 
 A new top-level folder gets a row here in the same change.
@@ -40,6 +42,7 @@ A new top-level folder gets a row here in the same change.
 | `satellite-conventions` | writing or reviewing any code, including when a test is worth writing |
 | `satellite-stack` | adding or changing code in any part, to know where it goes, how the processes talk, how to run, build and package it, and which dependency rules apply |
 | `satellite-verify` | proving a change in the real window, writing a scenario or a stand-in step, or adding a journey |
+| `satellite-extensions` | changing the extension host, the view runtime, the store, helpers, installs or the extension fixtures and journeys |
 
 Our own skills are named `satellite-<area>`, so they are easy to find. Write or fix one in the same change whenever you explain something twice or learn how an area really works. A skill is one folder with a `SKILL.md`, frontmatter `name` equal to the folder and a one-line `description` that starts with "Use when", plus a row here. Create a skill only when its area exists.
 
