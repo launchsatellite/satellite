@@ -75,7 +75,8 @@ Load the runtime and the stylesheet first in every page.
 Every call answers a promise. A refused call rejects with an error whose `code` is `invalid`, `no-project`, `limit`, `not-found`, `refused` or `failed`, and whose message is a sentence a person can read. Every `on` function answers a function that stops listening.
 
 - **Theme.** `theme.css` holds the four fonts and parts that match Satellite's own, `sat-button` with `sat-primary`, `sat-ghost`, `sat-danger` and `sat-small`, `sat-input`, `sat-textarea`, `sat-row` with `is-selected`, `sat-checkbox`, `sat-chip`, `sat-menu` with `sat-menu-item` and `sat-divider`, `sat-pixel` in each state, and the text styles `sat-heading`, `sat-label`, `sat-dim`, `sat-mono` and `sat-empty`. `view.js` sets every token as a CSS variable, such as `--bg`, `--fg` and `--accent`, sets `data-theme` to `light` or `dark` on the root, and updates both live with every theme change.
-- **Copy and open.** Each works only right after a press inside the view's own frame, once per press. After one goes through, the next waits until that press has lapsed, about five seconds, and a fresh press. A press anywhere else in Satellite counts as no press in any view until it lapses. A call from a timer, a load or a press elsewhere in the window is refused, and so is `open` while a link dialog is already showing. `open` shows the address in Satellite's link dialog, with Cancel first.
+- **Copy.** `copy` writes plain text with the browser's own clipboard, which works only within a few seconds of a press inside the view's own frame. A call from a load, a timer long after a press, or a press anywhere else in Satellite is refused, and a view can never read the clipboard.
+- **Open.** `open` shows the address in Satellite's link dialog, with Cancel first, and needs no press. It is refused while a link dialog is already showing, and once the person cancels a view's link, that view can't ask again until it is shown again.
 - **Hiding.** Before a view unloads, Satellite calls the `onHide` listeners and waits until they all settle, or one second, so a save started there lands. Keep that work small.
 
 ## What a view can reach
@@ -88,7 +89,7 @@ img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'non
 frame-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors app://satellite
 ```
 
-So bundle every script, style, font and image into the folder, with relative paths. A view has no network, no permission, no popup, no download and no navigation, and anything it asks for outside its own folder is cancelled.
+So bundle every script, style, font and image into the folder, with relative paths. A view has no network, no permission but writing the clipboard after a press, no popup, no download and no navigation, and anything it asks for outside its own folder is cancelled.
 
 A view runs in a frame with `sandbox="allow-scripts"`, so its origin is opaque. It has no cookies, local storage, IndexedDB or cache storage, and `satellite.store` is where it keeps anything. Its files are served to any page of the app that asks, so an extension's files are never secret. Keep secrets out of them. Nothing from the web reaches a view directly.
 

@@ -51,7 +51,7 @@ Steps run in order. The first failure stops the run, and its entry carries `erro
 | `shot=<name>` | saves a screenshot, the name in kebab-case | its path |
 | `mark=<name>` | writes an empty file `<name>` into the Satellite home, so a `gh` entry with that `after` starts answering. The name is kebab case, up to 41 characters | |
 | `log` | reads what the stand-ins recorded | the events |
-| `copies` | reads the branch names Copy branch name and the texts an extension's view would have put on the clipboard, which the driver records so the real clipboard is never touched | the texts |
+| `copies` | reads the branch names Copy branch name would have put on the clipboard and, as `view <page>`, each extension page the browser let ask to write it, which the driver records and denies so the real clipboard is never touched | the texts |
 | `update-answer=<answer>` | sets what the stand-in updater answers from the next check on, `none`, `ready`, `offline` or `checksum`, in a scenario with `updates` | |
 | `updates` | reads what the stand-in updater recorded, `check` for each check and `install` for a restart to update, which then quits the app | the lines |
 | `links` | reads the addresses `links.open` would have opened, which the driver records instead of opening a browser | the addresses |
