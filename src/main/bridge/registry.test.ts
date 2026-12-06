@@ -196,6 +196,18 @@ function spies() {
     "extensions.add-folder": vi.fn<BridgeHandler<"extensions.add-folder">>(() =>
       Promise.resolve({ extensions: [], added: false }),
     ),
+    "extensions.add-github": vi.fn<BridgeHandler<"extensions.add-github">>(() =>
+      Promise.resolve({ extensions: [] }),
+    ),
+    "extensions.check-updates": vi.fn<BridgeHandler<"extensions.check-updates">>(() =>
+      Promise.resolve({ updates: [] }),
+    ),
+    "extensions.update": vi.fn<BridgeHandler<"extensions.update">>(() =>
+      Promise.resolve({ extensions: [] }),
+    ),
+    "extensions.project-data": vi.fn<BridgeHandler<"extensions.project-data">>(() =>
+      Promise.resolve({ held: false }),
+    ),
     "extensions.set-on": vi.fn<BridgeHandler<"extensions.set-on">>(() =>
       Promise.resolve({ extensions: [] }),
     ),

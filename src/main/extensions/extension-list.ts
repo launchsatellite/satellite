@@ -6,6 +6,7 @@ import {
   extensionLimits,
   extensionVersion,
 } from "../../shared/extensions/manifest.ts";
+import { githubRepository, releaseTag } from "../../shared/extensions/official.ts";
 import { BridgeFailure } from "../bridge/registry.ts";
 import { isMissing } from "../platform/file-system.ts";
 import { isFullyQualified } from "../platform/paths.ts";
@@ -25,15 +26,8 @@ export const installedLimit = 50;
 const sourceSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("github"),
-    repository: z
-      .string()
-      .max(140)
-      .regex(/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/),
-    tag: z
-      .string()
-      .min(1)
-      .max(100)
-      .regex(/^[A-Za-z0-9._/+-]+$/),
+    repository: githubRepository,
+    tag: releaseTag,
     sha256: z.string().regex(/^[0-9a-f]{64}$/),
   }),
   z.strictObject({
@@ -74,7 +68,11 @@ const unwritable = new Set<JsonReadOutcome["kind"]>(["not-moved", "not-read", "n
 
 export function sameSource(a: ExtensionSource, b: ExtensionSource): boolean {
   if (a.kind === "folder" && b.kind === "folder") return a.path === b.path;
-  return a.kind === "github" && b.kind === "github" && a.repository === b.repository;
+  return (
+    a.kind === "github" &&
+    b.kind === "github" &&
+    a.repository.toLowerCase() === b.repository.toLowerCase()
+  );
 }
 
 export function withEntry(
