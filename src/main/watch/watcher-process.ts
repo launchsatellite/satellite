@@ -4,6 +4,7 @@ import { z } from "zod";
 import {
   forcedBackend,
   isIgnoredLiterally,
+  reportedPaths,
   retryDelay,
   splitIgnores,
   steadyMs,
@@ -22,6 +23,7 @@ const plan = z
     z.strictObject({
       root: z.string().min(1).max(4096),
       ignore: z.array(z.string().min(1).max(4096)).max(200),
+      files: z.boolean(),
     }),
   )
   .max(12_000);
@@ -30,7 +32,7 @@ const backend: BackendType | undefined = forcedBackend(process.platform);
 const live = new Map<string, Watched>();
 const failures = new Map<string, number>();
 const waiting = new Set<string>();
-let wanted = new Map<string, string[]>();
+let wanted = new Map<string, { ignore: string[]; files: boolean }>();
 
 function tell(news: WatcherNews): void {
   parent.postMessage(news);
@@ -43,8 +45,8 @@ function end(watched: Watched): void {
 }
 
 function startWanted(root: string): void {
-  const ignore = wanted.get(root);
-  if (ignore !== undefined && !live.has(root) && !waiting.has(root)) start(root, ignore);
+  const plan = wanted.get(root);
+  if (plan !== undefined && !live.has(root) && !waiting.has(root)) start(root, plan);
 }
 
 function failed(watched: Watched): void {
@@ -60,9 +62,9 @@ function failed(watched: Watched): void {
   }, retryDelay(count));
 }
 
-function start(root: string, ignore: string[]): void {
+function start(root: string, { ignore, files }: { ignore: string[]; files: boolean }): void {
   const watched: Watched = {
-    key: JSON.stringify(ignore),
+    key: JSON.stringify({ ignore, files }),
     root,
     made: Promise.resolve(undefined),
     over: false,
@@ -75,7 +77,10 @@ function start(root: string, ignore: string[]): void {
       (error, events) => {
         try {
           if (error !== null || events.some((event) => event.path === root)) failed(watched);
-          else if (
+          else if (files && !watched.over) {
+            const paths = [...new Set(events.map((event) => event.path))];
+            tell({ kind: "files", root, paths: paths.slice(0, reportedPaths) });
+          } else if (
             !watched.over &&
             events.some((event) => !isIgnoredLiterally(root, event.path, literal))
           ) {
@@ -114,10 +119,10 @@ parent.on("message", ({ data }: { data: unknown }) => {
   if (backend === undefined) return;
   const parsed = plan.safeParse(data);
   if (!parsed.success) return;
-  wanted = new Map(parsed.data.map(({ root, ignore }) => [root, ignore]));
+  wanted = new Map(parsed.data.map(({ root, ignore, files }) => [root, { ignore, files }]));
   for (const watched of [...live.values()]) {
-    const ignore = wanted.get(watched.root);
-    if (ignore === undefined || JSON.stringify(ignore) !== watched.key) end(watched);
+    const plan = wanted.get(watched.root);
+    if (plan === undefined || JSON.stringify(plan) !== watched.key) end(watched);
   }
   for (const root of wanted.keys()) startWanted(root);
 });

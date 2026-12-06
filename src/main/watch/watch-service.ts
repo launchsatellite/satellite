@@ -5,11 +5,12 @@ import {
   retryDelay,
   steadyMs,
   type PlannedRoot,
+  type WatchedRoot,
   type WatcherNews,
 } from "./watch-plan.ts";
 
 export interface WatcherChild {
-  post(plan: { root: string; ignore: string[] }[]): void;
+  post(plan: WatchedRoot[]): void;
   onNews(listener: (news: WatcherNews) => void): void;
   onExit(listener: () => void): void;
   kill(): void;
@@ -24,6 +25,7 @@ interface WatchOptions {
 export interface Watch {
   handlers: Pick<BridgeHandlers, "watch.start">;
   watchProjects(projects: readonly StoredProject[]): void;
+  watchFiles(roots: readonly string[], onFiles: (root: string, paths: string[]) => void): void;
   stop(): void;
 }
 
@@ -48,6 +50,8 @@ export function createWatch({ fork, after = timer, now = Date.now }: WatchOption
   let lastFlush = Number.NEGATIVE_INFINITY;
   let cancelFlush: (() => void) | undefined;
   let told = "";
+  let fileRoots: readonly string[] = [];
+  let onFiles: (root: string, paths: string[]) => void = () => undefined;
 
   const liveProjects = (): string[] => {
     const all = new Set([...roots.values()].flatMap(({ ids }) => [...ids]));
@@ -75,7 +79,12 @@ export function createWatch({ fork, after = timer, now = Date.now }: WatchOption
     cancelFlush = after(Math.max(settleMs, lastFlush + gapMs - now()), flush);
   };
 
-  const plan = () => [...roots].map(([root, { ignore }]) => ({ root, ignore }));
+  const plan = () => [
+    ...[...roots].map(([root, { ignore }]) => ({ root, ignore, files: false })),
+    ...fileRoots
+      .filter((root) => !roots.has(root))
+      .map((root) => ({ root, ignore: [], files: true })),
+  ];
 
   const lose = (root: string) => {
     if (!watching.delete(root)) return;
@@ -83,6 +92,10 @@ export function createWatch({ fork, after = timer, now = Date.now }: WatchOption
   };
 
   const onNews = (news: WatcherNews, from: WatcherChild) => {
+    if (news.kind === "files") {
+      if (fileRoots.includes(news.root)) onFiles(news.root, news.paths);
+      return;
+    }
     const planned = roots.get(news.root);
     if (planned === undefined) return;
     if (news.kind === "watching") {
@@ -123,6 +136,11 @@ export function createWatch({ fork, after = timer, now = Date.now }: WatchOption
     after(retryDelay(restarts), start);
   };
 
+  const replan = () => {
+    if (child === undefined && restarts === 0) start();
+    else child?.post(plan());
+  };
+
   return {
     handlers: {
       "watch.start": (_request, owner) => {
@@ -146,9 +164,13 @@ export function createWatch({ fork, after = timer, now = Date.now }: WatchOption
           watching.delete(root);
         } else if (JSON.stringify(now.ignore) !== JSON.stringify(was?.ignore)) lose(root);
       }
-      if (child === undefined && restarts === 0) start();
-      else child?.post(plan());
+      replan();
       schedule();
+    },
+    watchFiles(roots, listener) {
+      fileRoots = roots;
+      onFiles = listener;
+      replan();
     },
     stop() {
       stopped = true;
