@@ -6,6 +6,7 @@ import { registerBridge } from "./bridge/bridge-ipc.ts";
 import { createChanges, type Changes } from "./changes/changes-handlers.ts";
 import { protectHome } from "./changes/file-sides.ts";
 import { createFiles, type Files } from "./files/files-handlers.ts";
+import { createExtensions, type Extensions } from "./extensions/extension-handlers.ts";
 import { noticeSubject } from "./inbox/notice-subject.ts";
 import { createNotices, type Needing, type Notices } from "./inbox/notices.ts";
 import { cutWithElectron } from "./looks/icon-image.ts";
@@ -51,6 +52,7 @@ import { checkCodexAlone, checkTools } from "./tools/tool-check.ts";
 import {
   appOrigin,
   handleAppProtocol,
+  handleExtensionProtocol,
   registerAppScheme,
   rendererEntryUrl,
 } from "./window/app-protocol.ts";
@@ -83,6 +85,7 @@ function allowedOrigin(entryUrl: string): string {
 interface Parts {
   agents: SavedAgents;
   changes: Changes;
+  extensions: Extensions;
   files: Files;
   interfaceFile: InterfaceFile;
   last: LastSessions;
@@ -136,6 +139,7 @@ async function quitFacts({ terminals, processes }: Parts): Promise<QuitFacts> {
 async function start({
   agents,
   changes,
+  extensions,
   files,
   interfaceFile,
   listening,
@@ -170,8 +174,13 @@ async function start({
   const entryUrl = rendererEntryUrl();
   installAppMenu();
   await hardenSession(session.defaultSession, entryUrl);
-  hardenWebContents(entryUrl);
+  hardenWebContents(entryUrl, (id) => extensions.isServed(id));
   handleAppProtocol(join(app.getAppPath(), "out/renderer"));
+  handleExtensionProtocol({
+    folderOf: (id) => extensions.folderOf(id),
+    runtimeRoot: join(app.getAppPath(), "out/extension-view"),
+    frameAncestor: allowedOrigin(entryUrl),
+  });
   const profileHandlers = createProfileHandlers(profiles);
   const statusReader = createStatusReader({ version: app.getVersion() });
   registerBridge(
@@ -211,6 +220,7 @@ async function start({
       ...windowFrameHandlers,
       ...shownUpdates.handlers,
       ...watch.handlers,
+      ...extensions.handlers,
     },
     allowedOrigin(entryUrl),
   );
@@ -358,6 +368,13 @@ function assemble(home: string): Parts {
   return {
     agents,
     changes,
+    extensions: createExtensions({
+      home,
+      store: projects.store,
+      watch,
+      chooseFolder,
+      window: mainWindow,
+    }),
     files,
     interfaceFile: createInterfaceFile(home),
     last,
