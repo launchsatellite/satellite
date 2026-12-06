@@ -137,7 +137,7 @@ describe("createWatch", () => {
     expect(emitted).toHaveLength(told);
   });
 
-  it("passes changed files of a data folder and rescans it after the watcher comes back", () => {
+  it("passes changed files of a data folder and rescans it whenever its watch starts", () => {
     const first = fakeChild();
     const second = fakeChild();
     const time = clock();
@@ -158,6 +158,6 @@ describe("createWatch", () => {
     time.advance(5000);
     expect(second.posted).toEqual([["/data/root"]]);
     second.tell({ kind: "watching", root: "/data/root" });
-    expect(told).toEqual([["/data/root/shared/a.md"], undefined]);
+    expect(told).toEqual([undefined, ["/data/root/shared/a.md"], undefined]);
   });
 });

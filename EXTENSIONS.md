@@ -75,7 +75,7 @@ const shared = await satellite.store.list({ shared: true });
 ```
 
 - **Places.** A call works on the selected project's folder, or on the shared folder with `{ shared: true }`. `{ project: id }` names another project Satellite knows, so a save started before a switch lands where it was edited, and an unknown id fails with `not-found`. Without a selected project, a call for a project fails with `no-project`.
-- **Names.** A plain file name matching `^[a-z0-9][a-z0-9._-]{0,59}\.(md|json|txt)$`, so at most 64 characters, with no folders. Names Windows keeps for devices, such as `con.txt` or `nul.md`, are refused there.
+- **Names.** A plain file name matching `^(?=.{1,64}$)[a-z0-9][a-z0-9._-]*\.(md|json|txt)$`, so at most 64 characters, with no folders. Names Windows keeps for devices, such as `con.txt` or `nul.md`, are refused there.
 - **Limits.** A file holds at most 1 MiB of UTF-8, and an extension holds at most 50 MiB and 1000 files across every project and the shared folder. A write over a limit fails with `limit`.
 - **Calls.** `read` answers the text or `null` for a missing file, `write` replaces the whole file, `list` answers the names in order and `remove` succeeds when the file is already gone.
 - **Safe writes.** Satellite writes to a temporary file and renames it, so a crash leaves the old text or the new one, never half of either. An extension's calls run one at a time in the order they are made, so a read after a write sees it, and a write Satellite received finishes even when the view closes.

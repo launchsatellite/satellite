@@ -159,6 +159,7 @@ export function createExtensions({
   let served = new Map<string, string>();
   let roots = new Map<string, string>();
   const leaving = new Set<string>();
+  const rescanned = new Set<string>();
   const inOrder = createStoreQueue();
 
   const refresh = serialized(async () => {
@@ -205,11 +206,11 @@ export function createExtensions({
     known.set(key, print);
   };
 
-  const storedPaths = async (root: string, id: string) => {
+  const storedPaths = async (root: string, id: string, onDisk: boolean) => {
     const paths = [...known.keys()]
       .filter((key) => key.startsWith(`${id}/`))
       .map((key) => join(root, ...key.split("/").slice(1)));
-    for (const below of await readdir(root).catch(() => [])) {
+    for (const below of onDisk ? await readdir(root).catch(() => []) : []) {
       const names = await readdir(join(root, below)).catch(() => []);
       paths.push(...names.map((name) => join(root, below, name)));
     }
@@ -219,7 +220,10 @@ export function createExtensions({
   const onFiles = async (root: string, changed: string[] | undefined) => {
     const id = roots.get(root);
     if (id === undefined) return;
-    const paths = changed ?? (await storedPaths(root, id));
+    const whole =
+      changed === undefined || changed.some((path) => relative(root, path).split(sep).length < 2);
+    const paths = whole ? await storedPaths(root, id, rescanned.has(root)) : changed;
+    if (whole) rescanned.add(root);
     for (const path of paths) {
       const parts = relative(root, path).split(sep);
       const [below = "", name = ""] = parts;
@@ -231,10 +235,17 @@ export function createExtensions({
         const print = await storeFingerprint({ home, id, project }, name);
         if (known.get(key) === print) return;
         know(key, print);
-        for (const [page, ids] of watching) {
-          if (ids.has(id)) page.emit("extensions.store-changed", { id, project, name });
-        }
+        tell({ id, project, name });
       });
+    }
+  };
+
+  const tell = (
+    change: { id: string; project: string | null; name: string },
+    from?: BridgeOwner,
+  ) => {
+    for (const [page, ids] of watching) {
+      if (page !== from && ids.has(change.id)) page.emit("extensions.store-changed", change);
     }
   };
 
@@ -247,6 +258,7 @@ export function createExtensions({
       next.set(await realpath(folder).catch(() => folder), id);
     }
     roots = next;
+    for (const root of [...rescanned]) if (!roots.has(root)) rescanned.delete(root);
     watch.watchFiles([...roots.keys()], (root, paths) => {
       void onFiles(root, paths);
     });
@@ -333,12 +345,12 @@ export function createExtensions({
         await loaded;
         installedOf(id);
         try {
-          await inOrder(id, async () => {
+          return await inOrder(id, async () => {
             leaving.add(id);
             await rewatch();
             await trashInstalled(home, id, trash);
+            return changed((entries) => entries.filter((each) => each.id !== id));
           });
-          return await changed((entries) => entries.filter((each) => each.id !== id));
         } finally {
           leaving.delete(id);
           void rewatch();
@@ -373,18 +385,20 @@ export function createExtensions({
           remember(request, request.name, text);
           return { text };
         }),
-      "extensions.store-write": (request) =>
+      "extensions.store-write": (request, owner) =>
         inOrder(request.id, async () => {
           await storeWrite(await place(request), request.name, request.text);
           remember(request, request.name, request.text);
+          tell({ id: request.id, project: request.project, name: request.name }, owner);
           return {};
         }),
       "extensions.store-list": (request) =>
         inOrder(request.id, async () => ({ names: await storeList(await place(request)) })),
-      "extensions.store-remove": (request) =>
+      "extensions.store-remove": (request, owner) =>
         inOrder(request.id, async () => {
           await storeRemove(await place(request), request.name);
           remember(request, request.name, null);
+          tell({ id: request.id, project: request.project, name: request.name }, owner);
           return {};
         }),
     },

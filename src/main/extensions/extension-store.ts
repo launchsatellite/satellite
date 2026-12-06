@@ -21,7 +21,7 @@ export interface StorePlace {
 }
 
 export const storeLimits = { fileBytes: 1_048_576, totalBytes: 52_428_800, files: 1000 };
-export const storeName = /^[a-z0-9][a-z0-9._-]{0,59}\.(?:md|json|txt)$/;
+export const storeName = /^(?=.{1,64}$)[a-z0-9][a-z0-9._-]*\.(?:md|json|txt)$/;
 export const sharedFolder = "shared";
 
 function refuse(code: "limit" | "refused", sentence: string): never {
@@ -68,14 +68,21 @@ async function readCapped(file: string): Promise<string | undefined> {
   }
 }
 
+function goneAs<T>(value: T): (error: unknown) => T {
+  return (error) => {
+    if (isMissing(error)) return value;
+    throw error;
+  };
+}
+
 async function usage(root: string, skip: string): Promise<{ files: number; bytes: number }> {
   const total = { files: 0, bytes: 0 };
-  const folders = await readdir(root, { withFileTypes: true }).catch(() => []);
+  const folders = await readdir(root, { withFileTypes: true }).catch(goneAs([]));
   for (const folder of folders.filter((entry) => entry.isDirectory())) {
-    const entries = await readdir(join(root, folder.name)).catch(() => []);
+    const entries = await readdir(join(root, folder.name)).catch(goneAs([]));
     for (const name of entries) {
       const path = join(root, folder.name, name);
-      const info = path === skip ? undefined : await lstat(path).catch(() => undefined);
+      const info = path === skip ? undefined : await lstat(path).catch(goneAs(undefined));
       if (info?.isFile() !== true) continue;
       total.files += 1;
       total.bytes += info.size;

@@ -55,7 +55,6 @@ export function createWatch({ fork, after = timer, now = Date.now }: WatchOption
   let told = "";
   let fileRoots: readonly string[] = [];
   let onFiles: (root: string, paths: string[] | undefined) => void = () => undefined;
-  const fileRootsSeen = new Set<string>();
 
   const liveProjects = (): string[] => {
     const all = new Set([...roots.values()].flatMap(({ ids }) => [...ids]));
@@ -98,8 +97,7 @@ export function createWatch({ fork, after = timer, now = Date.now }: WatchOption
   const onNews = (news: WatcherNews, from: WatcherChild) => {
     if (fileRoots.includes(news.root) && !roots.has(news.root)) {
       if (news.kind === "files") onFiles(news.root, news.paths);
-      if (news.kind === "watching" && fileRootsSeen.has(news.root)) onFiles(news.root, undefined);
-      if (news.kind === "watching") fileRootsSeen.add(news.root);
+      if (news.kind === "watching") onFiles(news.root, undefined);
       return;
     }
     const planned = roots.get(news.root);
@@ -176,7 +174,6 @@ export function createWatch({ fork, after = timer, now = Date.now }: WatchOption
     watchFiles(roots, listener) {
       fileRoots = roots;
       onFiles = listener;
-      for (const root of [...fileRootsSeen]) if (!roots.includes(root)) fileRootsSeen.delete(root);
       replan();
     },
     stop() {

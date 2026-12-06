@@ -49,7 +49,8 @@ describe("extension store", () => {
       "note.html",
       ".note.md",
       "a/b.md",
-      `${"a".repeat(61)}.md`,
+      `${"a".repeat(62)}.md`,
+      `${"a".repeat(60)}.json`,
     ]) {
       await expect(storeWrite(own, name, "x"), name).rejects.toMatchObject({ code: "refused" });
     }
