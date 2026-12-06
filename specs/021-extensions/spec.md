@@ -63,7 +63,7 @@ A small script, `/_satellite/view.js`, and a stylesheet, `/_satellite/theme.css`
 
 - One markdown note per project in the rail, `note.md` in the project's data folder, so Open in Finder shows a file any editor opens.
 - An editor on CodeMirror 6 with live preview. Markdown renders as you type, and its marks show only on the line the cursor is on. Headings, emphasis, strikethrough, inline and fenced code, quotes, lists, task lists with checkboxes that toggle on click, links and rules, following GitHub flavoured markdown.
-- Saves half a second after typing stops and when the view hides, each save naming the project its text belongs to, so switching project mid-save never writes into another note. A change made on disk reloads only while nothing typed is unsaved, otherwise the typed text wins and is saved over it.
+- Saves half a second after typing stops and when the view hides, each save naming the project its text belongs to, so switching project mid-save never writes into another note. Saves of one note run one after another and the newest text always goes last, so it is what stays on disk. A change made on disk reloads only while nothing typed is unsaved, otherwise the typed text wins and is saved over it.
 - Links open through `satellite.open`. No agent action, and copying is the way to hand text over.
 - Drawn only with Satellite's tokens and parts, so it matches every theme.
 
