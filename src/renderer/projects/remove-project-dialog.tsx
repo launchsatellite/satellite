@@ -1,10 +1,12 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { invoke } from "../bridge/bridge-client.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { Button } from "../ui/button.tsx";
 import { Dialog } from "../ui/dialog.tsx";
 import { StatusPixel } from "../ui/status-pixel.tsx";
 
 interface RemoveProjectDialogProps {
+  projectId: string;
   name: string;
   sessions: number;
   processes: number;
@@ -36,12 +38,19 @@ function Row({ testId, children }: { testId?: string; children: ReactNode }) {
 }
 
 export function RemoveProjectDialog({
+  projectId,
   name,
   sessions,
   processes,
   onClose,
   onRemove,
 }: RemoveProjectDialogProps) {
+  const [extensionData, setExtensionData] = useState(false);
+  useEffect(() => {
+    void invoke("extensions.project-data", { projectId }).then((result) => {
+      setExtensionData(result.ok && result.value.held);
+    });
+  }, [projectId]);
   return (
     <Dialog
       title={`Remove ${visibleText(name)}`}
@@ -65,6 +74,11 @@ export function RemoveProjectDialog({
         {sessions > 0 && <Row testId="remove-project-sessions">{sessionsSentence(sessions)}</Row>}
         {processes > 0 && (
           <Row testId="remove-project-processes">{processesSentence(processes)}</Row>
+        )}
+        {extensionData && (
+          <Row testId="remove-project-extensions">
+            What your extensions saved for this project moves to the Trash.
+          </Row>
         )}
         <Row>
           Claude Code and Codex keep each conversation, so{" "}

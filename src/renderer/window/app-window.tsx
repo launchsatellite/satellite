@@ -2800,6 +2800,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
           {removing !== null && (
             <RemoveProjectDialog
               key={removing.projectId}
+              projectId={removing.projectId}
               name={removing.name}
               sessions={removing.sessions}
               processes={removing.processes}

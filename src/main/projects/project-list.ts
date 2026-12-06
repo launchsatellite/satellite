@@ -40,6 +40,8 @@ interface ProjectsOptions {
   recorded: (projects: readonly StoredProject[]) => void;
   forgetLook: (projectId: string) => Promise<void>;
   forgetProfile: (projectId: string) => Promise<void>;
+  settleData: () => Promise<void>;
+  forgetData: (projectId: string) => Promise<void>;
 }
 interface ProjectAnswer {
   view: ProjectView;
@@ -233,6 +235,8 @@ export function createProjects({
   recorded,
   forgetLook,
   forgetProfile,
+  settleData,
+  forgetData,
 }: ProjectsOptions): Projects {
   const file = createProjectsFile(home);
   let projects: StoredProject[] | undefined;
@@ -507,6 +511,7 @@ export function createProjects({
     if (!(await stopProject(id, folders))) {
       throw new BridgeFailure("refused", unconfirmedStop(name));
     }
+    await settleData();
     let forgotWorkspaces = 0;
     await replace((latest) => {
       const project = latest.find((candidate) => candidate.id === id);
@@ -523,6 +528,9 @@ export function createProjects({
     });
     await forgetProfile(id).catch((error: unknown) => {
       console.error("Satellite could not forget a removed project's profile", error);
+    });
+    await forgetData(id).catch((error: unknown) => {
+      console.error("Satellite could not move a removed project's extension data", error);
     });
     return forgotWorkspaces;
   };
