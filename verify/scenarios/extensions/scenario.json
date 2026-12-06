@@ -1,5 +1,5 @@
 {
-  "description": "A repo with one commit on main and a workspace named feature, the fixture extension installed as a folder extension and on, a stand-in gh signed in, a stand-in Claude Code at its prompt, the guide already seen and Satellite set to the light theme.",
+  "description": "A repo with one commit on main and a workspace named feature, the fixture extension installed as a folder extension and on, a stand-in gh signed in that serves Notepad v1.1.0 as its latest release, a stand-in Claude Code at its prompt, the guide already seen and Satellite set to the light theme.",
   "repo": [
     { "write": { "path": "README.md", "content": "# Verify repo\n" } },
     { "git": ["init", "-b", "main"] },
@@ -19,6 +19,17 @@
     {
       "args": ["auth", "status", "--active"],
       "stdout": "github.com\n  ✓ Logged in to github.com account octo-verify (keyring)\n  - Active account: true\n"
+    },
+    {
+      "args": [
+        "release",
+        "view",
+        "-R",
+        "launchsatellite/satellite-notepad-extension",
+        "--json",
+        "tagName"
+      ],
+      "stdout": "{\"tagName\":\"v1.1.0\"}\n"
     }
   ],
   "claude": {

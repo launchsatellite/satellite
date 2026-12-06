@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { callOf } from "./gh-call.ts";
 import { loadScenario, type Scenario } from "../scenario.ts";
+import { releaseAnswer } from "./gh-release.ts";
 import { appendStandInEvent } from "./stand-in-log.ts";
 
 type GhEntry = Scenario["gh"][number];
@@ -84,7 +85,12 @@ function printed(answer: GhEntry): { stdout: string; stderr: string; exitCode: n
 }
 
 const found = exactAnswer() ?? (call === null ? undefined : callAnswer());
-if (found === undefined && call === null && ["pr", "api", "run"].includes(args[0] ?? "")) {
+const release = found === undefined ? await releaseAnswer(args) : undefined;
+if (release !== undefined) {
+  process.stdout.write(release.stdout);
+  process.stderr.write(release.stderr);
+  process.exitCode = release.exitCode;
+} else if (found === undefined && call === null && ["pr", "api", "run"].includes(args[0] ?? "")) {
   process.stderr.write("stand-in gh got arguments Satellite must never send\n");
   process.exitCode = 97;
 } else if (found === undefined && call === null) {
