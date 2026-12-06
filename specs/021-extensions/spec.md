@@ -22,7 +22,7 @@ A small script, `/_satellite/view.js`, and a stylesheet, `/_satellite/theme.css`
 - **Theme.** `theme.css` holds the four fonts and parts that mirror Satellite's own, buttons, inputs, rows, checkboxes, chips, menus, status pixels and the tab look, all drawn from the app's tokens. `view.js` sets every app token, `--bg` to `--shadow` with the paired grounds, as CSS variables on the page, sets `data-theme` to `light` or `dark`, and updates them live with every theme change, curated themes included. A view that wants its own look leaves them out.
 - **`satellite.context`.** The selected project's id, name and folder, and the workspace's name, folder and branch, with an event whenever they change.
 - **`satellite.store`.** `read`, `write`, `list` and `remove` of the extension's own files, each for the selected project, for a project the view names by its id, or shared across projects, with an event when a file changes on disk. Naming the project lets a save started before a switch land in the note it was typed in. The extension is always the one whose frame sent the call, never one the message names.
-- **`satellite.copy`.** Puts text on the clipboard, only right after a press inside that view's own frame, once per press, so a view can't replace the clipboard behind the person's back.
+- **`satellite.copy`.** Puts text on the clipboard, only right after a press inside that view's own frame, once per press, never after a press elsewhere in the window or in another view, so a view can't replace the clipboard behind the person's back.
 - **`satellite.open`.** Asks to open an `http` or `https` address, which Satellite shows in the link dialog it uses everywhere else, with Cancel first.
 - **`satellite.helper`.** `send` and an event for messages, present only when the extension declares a helper.
 
@@ -63,7 +63,7 @@ A small script, `/_satellite/view.js`, and a stylesheet, `/_satellite/theme.css`
 
 - One markdown note per project in the rail, `note.md` in the project's data folder, so Open in Finder shows a file any editor opens.
 - An editor on CodeMirror 6 with live preview. Markdown renders as you type, and its marks show only on the line the cursor is on. Headings, emphasis, strikethrough, inline and fenced code, quotes, lists, task lists with checkboxes that toggle on click, links and rules, following GitHub flavoured markdown.
-- Saves half a second after typing stops and when the view hides, each save naming the project its text belongs to, so switching project mid-save never writes into another note. Saves of one note run one after another and the newest text always goes last, so it is what stays on disk. A change made on disk reloads only while nothing typed is unsaved, otherwise the typed text wins and is saved over it.
+- Saves half a second after typing stops and when the view hides, each save naming the project its text belongs to, so switching project mid-save never writes into another note. The store handles one extension's requests in the order they were sent, reads included, and finishes every write it was sent even once the view is gone. So a save sent on hiding always lands, the newest text sent is what stays on disk, and a note opened again while its save is still running reads the saved text. A change made on disk reloads only while nothing typed is unsaved, otherwise the typed text wins and is saved over it.
 - Links open through `satellite.open`. No agent action, and copying is the way to hand text over.
 - Drawn only with Satellite's tokens and parts, so it matches every theme.
 
