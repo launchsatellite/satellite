@@ -225,7 +225,8 @@ export function createExtensions({
     if (id === undefined) return;
     const whole =
       changed === undefined || changed.some((path) => relative(root, path).split(sep).length < 2);
-    const paths = whole ? await storedPaths(root, id, rescanned.has(root)) : changed;
+    const stored = whole ? await storedPaths(root, id, rescanned.has(root)) : [];
+    const paths = [...new Set([...(changed ?? []), ...stored])];
     if (whole) rescanned.add(root);
     for (const path of paths) {
       const parts = relative(root, path).split(sep);
