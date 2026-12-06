@@ -4,6 +4,7 @@ import { app, net, protocol } from "electron";
 import { contentSecurityPolicy } from "../../shared/content-security-policy.ts";
 import { resolveInside } from "../platform/paths.ts";
 import { requestedPath } from "./app-request.ts";
+import { serveExtension, type ExtensionOrigins } from "./extension-protocol.ts";
 
 export const appOrigin = "app://satellite";
 
@@ -38,11 +39,16 @@ async function serve(request: Request, rendererRoot: string): Promise<Response> 
 export function registerAppScheme(): void {
   protocol.registerSchemesAsPrivileged([
     { scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true } },
+    { scheme: "extension", privileges: { standard: true, secure: true, supportFetchAPI: true } },
   ]);
 }
 
 export function handleAppProtocol(rendererRoot: string): void {
   protocol.handle("app", (request) => serve(request, rendererRoot));
+}
+
+export function handleExtensionProtocol(origins: ExtensionOrigins): void {
+  protocol.handle("extension", (request) => serveExtension(request, origins));
 }
 
 export function rendererEntryUrl(): string {
