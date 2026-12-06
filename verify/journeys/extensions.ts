@@ -61,16 +61,19 @@ async function storedText(session: AppSession, name: string): Promise<string | u
   return readFile(file, "utf8").catch(() => undefined);
 }
 
+async function showRailView(session: AppSession, view: string): Promise<void> {
+  await session.page.getByTestId("rail-tabs-more").click();
+  await session.page.getByTestId(`rail-more-${fixture}_${view}`).click();
+  await visible(session, `rail-tab-${fixture}_${view}`, "once chosen from the overflow");
+}
+
 async function checkTabs(session: AppSession): Promise<void> {
   const { page } = session;
   await page.getByTestId("workspace-repo-main").click();
   await openRail(session);
   await visible(session, "rail-tabs", "with the fixture extension on");
-  await visible(session, `rail-tab-${fixture}_notes`, "as a rail tab");
   await visible(session, "rail-tabs-more", "with more views than the rail fits");
-  await page.getByTestId("rail-tabs-more").click();
-  await page.getByTestId(`rail-more-${fixture}_zeta`).click();
-  await visible(session, `rail-tab-${fixture}_zeta`, "once chosen from the overflow");
+  await showRailView(session, "zeta");
   await visible(session, "rail-view", "with a view shown");
   await page.getByTestId("rail-tab-workspace").click();
   await visible(session, "rail-page", "back on the workspace");
@@ -78,7 +81,7 @@ async function checkTabs(session: AppSession): Promise<void> {
 
 async function checkNotes(session: AppSession): Promise<void> {
   const { page } = session;
-  await page.getByTestId(`rail-tab-${fixture}_notes`).click();
+  await showRailView(session, "notes");
   const notes = frameOf(session, "rail-view");
   await lineReads(notes, "ready", "done", "the notes view");
   await lineReads(notes, "context", "project repo", "the notes view");
@@ -121,7 +124,7 @@ async function checkNotes(session: AppSession): Promise<void> {
 
 async function checkHostile(session: AppSession): Promise<void> {
   const { page } = session;
-  await page.getByTestId(`rail-tab-${fixture}_hostile`).click();
+  await showRailView(session, "hostile");
   await waitUntil(
     async () => (await storedText(session, "hidden.md")) === "ship the views",
     waitMs,
@@ -162,7 +165,7 @@ async function checkHostile(session: AppSession): Promise<void> {
   assert.equal(await storedText(session, "probe.md"), "hostile probe");
   await page.getByTestId("rail-tab-workspace").click();
   await gone(session, "rail-view-leaving", "a second after its hide work never settled");
-  await page.getByTestId(`rail-tab-${fixture}_hostile`).click();
+  await showRailView(session, "hostile");
   await lineReads(frameOf(session, "rail-view"), "done", "yes", "the hostile view again");
   await visible(session, "link-dialog", "once the hostile view was shown again");
   await page.getByTestId("link-cancel").click();
@@ -185,8 +188,7 @@ async function checkHostile(session: AppSession): Promise<void> {
 }
 
 async function checkQuit(session: AppSession): Promise<void> {
-  const { page } = session;
-  await page.getByTestId(`rail-tab-${fixture}_notes`).click();
+  await showRailView(session, "notes");
   const notes = frameOf(session, "rail-view");
   await lineReads(notes, "ready", "done", "the notes view before quitting");
   await notes.locator("#note").fill("kept through a quit");
@@ -211,7 +213,7 @@ async function runCommand(session: AppSession, words: string, id: string): Promi
 }
 
 async function checkSiblings(session: AppSession, board: FrameLocator): Promise<void> {
-  await session.page.getByTestId(`rail-tab-${fixture}_notes`).click();
+  await showRailView(session, "notes");
   const notes = frameOf(session, "rail-view");
   await lineReads(notes, "ready", "done", "the notes view beside the board");
   await board.locator("#write").click();
