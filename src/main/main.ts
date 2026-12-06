@@ -61,7 +61,7 @@ import { installAppMenu } from "./window/app-menu.ts";
 import { hardenSession, hardenWebContents } from "./window/hardening.ts";
 import {
   askToQuit,
-  askToSaveAgent,
+  askToConfirm,
   bringToFront,
   createMainWindow,
   mainWindow,
@@ -322,7 +322,7 @@ function assemble(home: string): Parts {
   });
   let needingSessions: readonly Needing[] = [];
   let needingPullRequests: readonly Needing[] = [];
-  const agents = createSavedAgents({ home, confirm: askToSaveAgent });
+  const agents = createSavedAgents({ home, confirm: askToConfirm });
   const terminals = createTerminalSessions({
     home,
     agents,
@@ -376,6 +376,8 @@ function assemble(home: string): Parts {
       chooseFolder,
       window: mainWindow,
       trash: moveToTrash,
+      profiles,
+      confirm: askToConfirm,
     }),
     files,
     interfaceFile: createInterfaceFile(home),

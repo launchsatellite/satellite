@@ -31,6 +31,8 @@ interface Listeners {
   theme: Set<(theme: ShownTheme) => void>;
   store: Set<(change: ViewStoreChange) => void>;
   hide: Set<(value: undefined) => unknown>;
+  helper: Set<(message: unknown) => void>;
+  helperExit: Set<(value: undefined) => void>;
 }
 
 const errorCodes: readonly ViewErrorCode[] = [
@@ -52,11 +54,14 @@ const listeners: Listeners = {
   theme: new Set(),
   store: new Set(),
   hide: new Set(),
+  helper: new Set(),
+  helperExit: new Set(),
 };
 const applied = new Set<string>();
 let parentOrigin: string | null = null;
 let nextId = 1;
 let extensionId = "";
+let hasHelper = false;
 let viewId = "";
 let themeType: ThemeType = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 let themeTokens: Readonly<Record<string, string>> = Object.freeze({});
@@ -209,7 +214,12 @@ async function hide(): Promise<void> {
 
 function onEvent(name: unknown, payload: unknown): void {
   const eventName: ViewEventName | undefined =
-    name === "context" || name === "theme" || name === "store" || name === "hide"
+    name === "context" ||
+    name === "theme" ||
+    name === "store" ||
+    name === "hide" ||
+    name === "helper" ||
+    name === "helper-exit"
       ? name
       : undefined;
   if (eventName === "hide") {
@@ -219,6 +229,14 @@ function onEvent(name: unknown, payload: unknown): void {
     if (context !== undefined) emit(listeners.context, context);
   } else if (eventName === "theme") {
     if (applyTheme(payload)) emit(listeners.theme, shownTheme());
+  } else if (eventName === "helper" && typeof payload === "string") {
+    try {
+      emit(listeners.helper, JSON.parse(payload));
+    } catch {
+      return;
+    }
+  } else if (eventName === "helper-exit") {
+    emit(listeners.helperExit, undefined);
   } else if (eventName === "store" && isStoreChange(payload)) {
     emit(listeners.store, { name: payload.name, shared: payload.shared, project: payload.project });
   }
@@ -233,6 +251,7 @@ function receive(event: MessageEvent): void {
     if (typeof message["extensionId"] !== "string" || typeof message["viewId"] !== "string") return;
     extensionId = message["extensionId"];
     viewId = message["viewId"];
+    hasHelper = message["helper"] === true;
     if (applyTheme(message["theme"])) emit(listeners.theme, shownTheme());
     parentOrigin = event.origin;
     for (const each of queued.splice(0)) parent.postMessage(each, parentOrigin);
@@ -268,6 +287,23 @@ const store = Object.freeze({
   onChange: (listener: (change: ViewStoreChange) => void) => listen(listeners.store, listener),
 });
 
+function helperText(message: unknown): string {
+  const text: unknown = JSON.stringify(message);
+  if (typeof text !== "string") throw new SatelliteError("invalid", "A helper message is JSON.");
+  return text;
+}
+
+const helper = Object.freeze({
+  send: (message: unknown) =>
+    Promise.resolve()
+      .then(() => helperText(message))
+      .then((text) => call("helper.send", { text }))
+      .then(() => undefined),
+  onMessage: (listener: (message: unknown) => void) => listen(listeners.helper, listener),
+  onExit: (listener: () => void) => listen(listeners.helperExit, listener),
+  restart: () => call("helper.restart", {}).then(() => undefined),
+});
+
 const satellite = Object.freeze({
   apiVersion: 1,
   get extensionId() {
@@ -288,7 +324,9 @@ const satellite = Object.freeze({
     }),
   open: (url: string) => call("open", { url }).then(() => undefined),
   onHide: (listener: () => unknown) => listen(listeners.hide, listener),
-  helper: null,
+  get helper() {
+    return hasHelper ? helper : null;
+  },
 });
 
 Object.defineProperty(window, "satellite", {

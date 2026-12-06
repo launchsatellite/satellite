@@ -1581,6 +1581,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       ...(viewFront !== undefined && sessionsShown && page === null ? [viewFront] : []),
       ...(railViewShown === undefined ? [] : [railViewShown]),
     ].map((view) => view.extensionId),
+    viewContext,
   );
   const viewCommands = useMemo(
     (): Command[] => [

@@ -473,6 +473,13 @@ const extensionList = z.strictObject({
 const storeName = z.string().min(1).max(64);
 const storePlace = { id: extensionId, project: z.uuid().nullable() };
 const storeText = z.string().max(1_048_576);
+const shownText = z.string().max(4096);
+const viewContext = z.strictObject({
+  project: z.strictObject({ id: z.uuid(), name: shownText, folder: shownText }).nullable(),
+  workspace: z
+    .strictObject({ name: shownText, folder: shownText, branch: shownText.nullable() })
+    .nullable(),
+});
 const processId = z.int().min(2).max(4_294_967_295);
 const processStart = z.int().min(1).max(8_640_000_000_000_000);
 const loopbackAddress = z
@@ -970,7 +977,10 @@ export const bridgeRequests = {
   "extensions.reload": { request: z.strictObject({ id: extensionId }), response: extensionList },
   "extensions.reveal": { request: z.strictObject({ id: extensionId }), response: empty },
   "extensions.watch": {
-    request: z.strictObject({ ids: z.array(extensionId).max(installedExtensions) }),
+    request: z.strictObject({
+      ids: z.array(extensionId).max(installedExtensions),
+      context: viewContext,
+    }),
     response: empty,
   },
   "extensions.views-hidden": { request: empty, response: empty },
@@ -990,6 +1000,11 @@ export const bridgeRequests = {
     request: z.strictObject({ ...storePlace, name: storeName }),
     response: empty,
   },
+  "extensions.helper-send": {
+    request: z.strictObject({ id: extensionId, text: storeText }),
+    response: empty,
+  },
+  "extensions.helper-restart": { request: z.strictObject({ id: extensionId }), response: empty },
   "links.open": {
     request: z.strictObject({ url: z.string().min(1).max(bridgeLimits.linkChars) }),
     response: empty,
@@ -1099,6 +1114,10 @@ export const bridgeEvents = {
   "extensions.changed": extensionList,
   "extensions.store-changed": z.strictObject({ ...storePlace, name: storeName }),
   "extensions.hide-views": empty,
+  "extensions.helper-message": z.discriminatedUnion("kind", [
+    z.strictObject({ id: extensionId, kind: z.literal("message"), text: storeText }),
+    z.strictObject({ id: extensionId, kind: z.literal("exit") }),
+  ]),
   "pullRequests.needing": z.strictObject({
     needing: z
       .array(

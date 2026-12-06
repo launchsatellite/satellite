@@ -28,6 +28,7 @@ const listeners: { [E in BridgeEventName]: Set<(payload: BridgeEventPayload<E>) 
   "extensions.changed": new Set(),
   "extensions.store-changed": new Set(),
   "extensions.hide-views": new Set(),
+  "extensions.helper-message": new Set(),
 };
 let listening = false;
 
