@@ -56,7 +56,15 @@ describe("fetchRelease", () => {
       "extension.zip",
     ]);
     expect(verify?.slice(0, 2)).toEqual(["attestation", "verify"]);
-    expect(verify?.slice(3)).toEqual(["-R", repository, "--source-ref", "refs/tags/v1.2.0"]);
+    expect(verify?.slice(3)).toEqual([
+      "-R",
+      repository,
+      "--signer-repo",
+      repository,
+      "--source-ref",
+      "refs/tags/v1.2.0",
+      "--deny-self-hosted-runners",
+    ]);
     await fetched.done();
     expect(await readdir(join(home, "extensions"))).toEqual([]);
   });

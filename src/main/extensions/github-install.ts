@@ -76,7 +76,18 @@ export async function fetchRelease(
     }
     await gh(
       run,
-      ["attestation", "verify", archive, "-R", repository, "--source-ref", `refs/tags/${chosen}`],
+      [
+        "attestation",
+        "verify",
+        archive,
+        "-R",
+        repository,
+        "--signer-repo",
+        repository,
+        "--source-ref",
+        `refs/tags/${chosen}`,
+        "--deny-self-hosted-runners",
+      ],
       viewMs,
       `The ${archiveName} of ${chosen} isn't attested by a workflow of ${repository} on that tag, so Satellite didn't install it.`,
     );

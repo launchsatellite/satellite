@@ -350,7 +350,7 @@ export function createExtensions({
       if (held !== undefined && !sameSource(held.source, source)) {
         throw new BridgeFailure("refused", `Another extension already uses the id ${id}.`);
       }
-      if (held?.version === version) {
+      if (held?.version.toLowerCase() === version.toLowerCase()) {
         throw new BridgeFailure(
           "refused",
           `${read.manifest.name} ${version} is installed already.`,
@@ -358,6 +358,7 @@ export function createExtensions({
       }
       const target = join(extensionsFolder(home), id, version);
       await mkdir(join(extensionsFolder(home), id), { recursive: true, mode: 0o700 });
+      await rm(target, { recursive: true, force: true });
       await rename(folder, target);
       const on = (held?.on ?? true) && offProblem(read) === undefined;
       const answer = await changed((entries) =>

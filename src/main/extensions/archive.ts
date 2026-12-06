@@ -51,10 +51,12 @@ export async function unpackArchive(file: string, into: string): Promise<void> {
       if (folder) continue;
       const target = join(parent, parts.at(-1) ?? "");
       const flags = constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | noFollow;
-      const handle = await open(target, flags, 0o644).catch(() =>
-        refuse("It holds the same file twice."),
-      );
-      await pipeline(await zip.openReadStreamPromise(entry), handle.createWriteStream());
+      const stream = await zip.openReadStreamPromise(entry);
+      const handle = await open(target, flags, 0o644).catch(() => {
+        stream.destroy();
+        return refuse("It holds the same file twice.");
+      });
+      await pipeline(stream, handle.createWriteStream());
     }
   } catch (error) {
     if (error instanceof BridgeFailure) throw error;

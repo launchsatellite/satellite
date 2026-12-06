@@ -218,6 +218,7 @@ export function ExtensionsSection() {
   }, []);
 
   const run: Run = async (call) => {
+    if (busy) return false;
     setBusy(true);
     setSaid(null);
     const result = await call();
@@ -241,6 +242,10 @@ export function ExtensionsSection() {
       return next;
     });
     if (found === undefined) setSaid("That extension is up to date.");
+  };
+
+  const forgetUpdate = (id: string) => {
+    setUpdates((current) => new Map([...current].filter(([each]) => each !== id)));
   };
 
   const installedIds = new Set(extensions.map(({ id }) => id));
@@ -358,7 +363,11 @@ export function ExtensionsSection() {
                   size="small"
                   disabled={busy}
                   onClick={() => {
-                    void run(() => invoke("extensions.update", { id: extension.id }));
+                    void run(() => invoke("extensions.update", { id: extension.id })).then(
+                      (done) => {
+                        if (done) forgetUpdate(extension.id);
+                      },
+                    );
                   }}
                   testId={`${testId}-update`}
                 >

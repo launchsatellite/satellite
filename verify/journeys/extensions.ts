@@ -262,7 +262,15 @@ async function checkInstall(session: AppSession): Promise<void> {
       ? [event.args]
       : [],
   );
-  assert.deepEqual(verified.at(-1)?.slice(3), ["-R", notepad, "--source-ref", "refs/tags/v1.1.0"]);
+  assert.deepEqual(verified.at(-1)?.slice(3), [
+    "-R",
+    notepad,
+    "--signer-repo",
+    notepad,
+    "--source-ref",
+    "refs/tags/v1.1.0",
+    "--deny-self-hosted-runners",
+  ]);
   await page.keyboard.press("Escape");
   await page.getByTestId("workspace-repo-feature").click();
   await page.getByTestId("workspace-menu").click();
