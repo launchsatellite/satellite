@@ -15,6 +15,7 @@ export const extensionLimits = {
   descriptionChars: 140,
   versionChars: 64,
   pageChars: 256,
+  iconBytes: 262_144,
   views: 20,
   wordChars: 1000,
   args: 100,
@@ -34,14 +35,18 @@ function isPlainText(text: string): boolean {
   return text.trim() === text && visibleText(text) === text;
 }
 
-export function isPagePath(page: string): boolean {
-  const segments = page.split("/");
+function isFilePath(path: string, ending: string): boolean {
+  const segments = path.split("/");
   return (
-    page.length <= extensionLimits.pageChars &&
-    page.endsWith(".html") &&
+    path.length <= extensionLimits.pageChars &&
+    path.endsWith(ending) &&
     segments[0] !== runtimeFolder &&
     segments.every((segment) => pageSegment.test(segment))
   );
+}
+
+export function isPagePath(page: string): boolean {
+  return isFilePath(page, ".html");
 }
 
 export const extensionId = z.string().max(extensionLimits.idChars).regex(idPattern);
@@ -70,6 +75,10 @@ export const manifestSchema = z.strictObject({
   name: shownText(extensionLimits.nameChars),
   version: extensionVersion,
   description: z.string().max(extensionLimits.descriptionChars).refine(isPlainText),
+  icon: z
+    .string()
+    .refine((path) => isFilePath(path, ".png"))
+    .optional(),
   platforms: z
     .array(platform)
     .min(1)

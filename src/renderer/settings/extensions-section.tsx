@@ -11,6 +11,7 @@ import { visibleText } from "../../shared/visible-text.ts";
 import { invoke, subscribe } from "../bridge/bridge-client.ts";
 import { Button } from "../ui/button.tsx";
 import { Dialog } from "../ui/dialog.tsx";
+import { ExtensionIcon } from "../ui/extension-icon.tsx";
 import { Icon } from "../ui/icon.tsx";
 import { Input } from "../ui/input.tsx";
 import { MenuItem, menuLine, menuLook } from "../ui/menu.tsx";
@@ -310,9 +311,12 @@ export function ExtensionsSection() {
               data-testid={`extensions-official-${testKey(official.id)}`}
               className="flex min-h-10 items-center justify-between gap-4"
             >
-              <div className="flex min-w-0 flex-col">
-                <span className="text-[13px] text-fg">{official.name}</span>
-                <span className={note}>{official.description}</span>
+              <div className="flex min-w-0 items-center gap-3">
+                <ExtensionIcon icon={null} />
+                <div className="flex min-w-0 flex-col">
+                  <span className="text-[13px] text-fg">{official.name}</span>
+                  <span className={note}>{official.description}</span>
+                </div>
               </div>
               <Segmented
                 label={official.name}
@@ -349,19 +353,22 @@ export function ExtensionsSection() {
             data-testid={testId}
             className="flex min-h-10 items-center justify-between gap-3 border-t border-line pt-3"
           >
-            <div className="flex min-w-0 flex-col">
-              <span className="flex items-center gap-1 text-[13px] text-fg">
-                <VisibleName text={extension.name} />
-                {official && (
-                  <span className="text-dim" data-testid={`${testId}-official`}>
-                    <Icon name="check" />
-                  </span>
+            <div className="flex min-w-0 items-center gap-3">
+              <ExtensionIcon icon={extension.icon} testId={`${testId}-icon`} />
+              <div className="flex min-w-0 flex-col">
+                <span className="flex items-center gap-1 text-[13px] text-fg">
+                  <VisibleName text={extension.name} />
+                  {official && (
+                    <span className="text-dim" data-testid={`${testId}-official`}>
+                      <Icon name="check" />
+                    </span>
+                  )}
+                </span>
+                <span className={`truncate ${note}`}>{visibleText(details(extension))}</span>
+                {extension.problem !== null && (
+                  <span className="text-[12px] text-fg2">{visibleText(extension.problem)}</span>
                 )}
-              </span>
-              <span className={`truncate ${note}`}>{visibleText(details(extension))}</span>
-              {extension.problem !== null && (
-                <span className="text-[12px] text-fg2">{visibleText(extension.problem)}</span>
-              )}
+              </div>
             </div>
             <div className="flex flex-none items-center gap-2">
               {update !== undefined && (

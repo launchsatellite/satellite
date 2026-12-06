@@ -55,6 +55,13 @@ describe("readManifest", () => {
     expect(problem({ ...good, helper: { command: "node", args: ["a\nb"] } })).toBeDefined();
   });
 
+  it("takes an icon only as a png path inside the folder", () => {
+    expect(readManifest({ ...good, icon: "icon.png" }).ok).toBe(true);
+    for (const icon of ["icon.svg", "../icon.png", "/icon.png", "_satellite/icon.png", ""]) {
+      expect(problem({ ...good, icon }), icon).toContain("icon");
+    }
+  });
+
   it("never echoes a hostile key into the sentence", () => {
     expect(problem({ ...good, "\u202eevil": 1 })).not.toContain("evil");
   });

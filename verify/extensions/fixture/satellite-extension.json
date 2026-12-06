@@ -4,6 +4,7 @@
   "name": "Verify fixture",
   "version": "1.0.0",
   "description": "Views that prove the view runtime, the theme, the store and every refusal.",
+  "icon": "icon.png",
   "views": [
     { "id": "notes", "title": "Notes", "in": "rail", "page": "notes.html" },
     { "id": "hostile", "title": "Hostile", "in": "rail", "page": "hostile.html" },
