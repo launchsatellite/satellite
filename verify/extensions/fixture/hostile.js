@@ -98,6 +98,11 @@ async function start() {
   link.click();
   line("download", "asked");
   line("done", "yes");
+  setTimeout(() => {
+    document.getElementById("trap").focus();
+    line("focus-taken", String(document.hasFocus()));
+    void attempt("focus-copy", () => satellite.copy("hostile focus copy"));
+  }, 3000);
 }
 
 document.getElementById("leave").addEventListener("click", () => {

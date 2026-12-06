@@ -8,6 +8,7 @@ import type { Journey } from "../journeys.ts";
 import { gone, visible, waitUntil } from "./conditions.ts";
 
 const waitMs = 15_000;
+const activationLapseMs = 6000;
 const fixture = "verify-fixture";
 const storedProjects = z.object({ projects: z.array(z.object({ id: z.string() })).min(1) });
 
@@ -31,6 +32,15 @@ async function lineReads(
     waitMs,
     () => `${view} said "${shown}" instead of "${key} ${expected}"`,
   );
+}
+
+async function pressAfterLapse(session: AppSession, frame: FrameLocator, selector: string) {
+  const box = await frame.locator(selector).boundingBox();
+  assert.ok(box !== null, `${selector} has no place on screen`);
+  await session.page.waitForTimeout(activationLapseMs);
+  const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await session.page.mouse.click(at.x, at.y);
+  return at;
 }
 
 async function storedText(session: AppSession, name: string): Promise<string | undefined> {
@@ -77,14 +87,13 @@ async function checkNotes(session: AppSession): Promise<void> {
   await notes.locator("#save").click();
   await lineReads(notes, "save", "ok null", "after Save");
   assert.equal(await storedText(session, "note.md"), "ship the views");
-  await notes.locator("#copy").click();
-  await lineReads(notes, "copy", "ok null", "after a press on Copy");
-  assert.deepEqual(await session.copiedNames(), ["ship the views"]);
-  assert.ok(
-    await page.evaluate(() => navigator.userActivation.isActive),
+  const copyAt = await pressAfterLapse(session, notes, "#copy");
+  await waitUntil(
+    async () => (await session.copiedNames()).length === 1,
+    waitMs,
     "a press inside the view never reached the window's activation",
   );
-  await notes.locator("#copy").click();
+  await page.mouse.click(copyAt.x, copyAt.y);
   await lineReads(notes, "copy", "refused refused", "after a second press in one activation");
   assert.deepEqual(await session.copiedNames(), ["ship the views"]);
   await notes.locator("#open").click();
@@ -104,6 +113,9 @@ async function checkHostile(session: AppSession): Promise<void> {
   );
   const hostile = frameOf(session, "rail-view");
   await lineReads(hostile, "done", "yes", "the hostile view");
+  await page.getByTestId("workspace-repo-main").click();
+  await lineReads(hostile, "focus-copy", "blocked SatelliteError", "after a press in the sidebar");
+  await session.screenshot("extensions-hostile");
   for (const [key, expected] of [
     ["parent-document", "blocked SecurityError"],
     ["open-window", "blocked null"],

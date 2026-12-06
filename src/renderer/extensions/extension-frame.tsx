@@ -28,7 +28,7 @@ export type CallAnswer =
   { ok: true; value: unknown } | { ok: false; code: ViewErrorCode; message: string };
 
 export interface FrameHost {
-  answer: (view: FrameView, call: ViewCall, pressed: boolean) => Promise<CallAnswer>;
+  answer: (view: FrameView, call: ViewCall, focused: boolean) => Promise<CallAnswer>;
   onStoreChange: (extensionId: string, listener: (change: ViewStoreChange) => void) => () => void;
 }
 
@@ -55,7 +55,6 @@ interface SlotEntry {
 type Phase = "loading" | "ready" | "failed";
 
 const readyWithinMs = 8000;
-const lapsePollMs = 250;
 const hideWithinMs = 1000;
 const invalidCall = "Satellite couldn't read that call.";
 const busyCall = "This view is waiting on too many calls already.";
@@ -92,26 +91,8 @@ function ExtensionFrame({
   useEffect(() => {
     ready.current = false;
     let pending = 0;
-    const spent = { copy: false, open: false };
-    let lapse: ReturnType<typeof setInterval> | undefined;
-    const watchLapse = () => {
-      lapse ??= setInterval(() => {
-        if (navigator.userActivation.isActive) return;
-        spent.copy = false;
-        spent.open = false;
-        clearInterval(lapse);
-        lapse = undefined;
-      }, lapsePollMs);
-    };
-    const pressedHere = (call: ViewCall): boolean => {
-      if (call.method !== "copy" && call.method !== "open") return false;
-      const element = frame.current;
-      if (element === null || document.activeElement !== element) return false;
-      if (!navigator.userActivation.isActive || spent[call.method]) return false;
-      spent[call.method] = true;
-      watchLapse();
-      return true;
-    };
+    const focused = () =>
+      !latest.current.leaving && frame.current !== null && document.activeElement === frame.current;
     const post = (message: ParentMessage) => {
       frame.current?.contentWindow?.postMessage(message, "*");
     };
@@ -128,7 +109,7 @@ function ExtensionFrame({
       }
       pending += 1;
       void latest.current.host
-        .answer(latest.current.view, call, pressedHere(call))
+        .answer(latest.current.view, call, focused())
         .catch((): CallAnswer => ({ ok: false, code: "failed", message: "That call failed." }))
         .then((answer) => {
           pending -= 1;
@@ -142,8 +123,10 @@ function ExtensionFrame({
       if (source == null || message.source !== source || message.origin !== "null") return;
       const data: unknown = message.data;
       if (viewReady.safeParse(data).success) {
-        ready.current = true;
-        setReached({ key, phase: "ready" });
+        if (!ready.current) {
+          ready.current = true;
+          setReached({ key, phase: "ready" });
+        }
         const { context: shownContext, view: shownView } = latest.current;
         post({
           satellite: 1,
@@ -183,7 +166,6 @@ function ExtensionFrame({
     return () => {
       window.clearTimeout(late);
       window.removeEventListener("message", receive);
-      clearInterval(lapse);
       stopTheme();
       stopStore();
     };

@@ -26,6 +26,7 @@ const viewCodes: Record<BridgeErrorCode, ViewErrorCode> = {
   refused: "refused",
   failed: "failed",
 };
+const lapsePollMs = 250;
 const webOnly = "A view can open only http or https addresses.";
 
 function refused(message: string): CallAnswer {
@@ -74,6 +75,44 @@ async function store(
   }
 }
 
+interface PressGate {
+  take(method: "copy" | "open", focused: boolean): boolean;
+}
+
+function pressGate(): PressGate & { stop(): void } {
+  const spent = { copy: false, open: false };
+  let lapse: ReturnType<typeof setInterval> | undefined;
+  const watchLapse = () => {
+    lapse ??= setInterval(() => {
+      if (navigator.userActivation.isActive) return;
+      spent.copy = false;
+      spent.open = false;
+      clearInterval(lapse);
+      lapse = undefined;
+    }, lapsePollMs);
+  };
+  const spendAll = () => {
+    spent.copy = true;
+    spent.open = true;
+    watchLapse();
+  };
+  window.addEventListener("pointerdown", spendAll, true);
+  window.addEventListener("keydown", spendAll, true);
+  return {
+    take(method, focused) {
+      if (!focused || !navigator.userActivation.isActive || spent[method]) return false;
+      spent[method] = true;
+      watchLapse();
+      return true;
+    },
+    stop() {
+      window.removeEventListener("pointerdown", spendAll, true);
+      window.removeEventListener("keydown", spendAll, true);
+      clearInterval(lapse);
+    },
+  };
+}
+
 async function copy(text: string, pressed: boolean): Promise<CallAnswer> {
   if (!pressed) return refused(pressFirst);
   const result = await invoke("extensions.copy", { text });
@@ -82,7 +121,7 @@ async function copy(text: string, pressed: boolean): Promise<CallAnswer> {
 
 function open(
   url: string,
-  pressed: boolean,
+  gate: () => boolean,
   view: FrameView,
   onOpen: FrameHostOptions["onOpen"],
 ): CallAnswer {
@@ -90,26 +129,40 @@ function open(
   if (address === null || (address.protocol !== "https:" && address.protocol !== "http:")) {
     return { ok: false, code: "invalid", message: webOnly };
   }
-  if (!pressed) return refused(pressFirst);
+  if (!gate()) return refused(pressFirst);
   if (!onOpen(address.href, view.title)) return refused(askingAlready);
   return { ok: true, value: null };
 }
 
 export function useFrameHost({ context, onOpen }: FrameHostOptions): FrameHost {
   const latest = useRef({ context, onOpen });
+  const gate = useRef<PressGate | null>(null);
   useEffect(() => {
     latest.current = { context, onOpen };
   });
+  useEffect(() => {
+    const made = pressGate();
+    gate.current = made;
+    return () => {
+      made.stop();
+      gate.current = null;
+    };
+  }, []);
   return useMemo(
     (): FrameHost => ({
-      answer: async (view: FrameView, call: ViewCall, pressed: boolean): Promise<CallAnswer> => {
+      answer: async (view: FrameView, call: ViewCall, focused: boolean): Promise<CallAnswer> => {
         switch (call.method) {
           case "context":
             return { ok: true, value: latest.current.context };
           case "copy":
-            return copy(call.params.text, pressed);
+            return copy(call.params.text, gate.current?.take("copy", focused) ?? false);
           case "open":
-            return open(call.params.url, pressed, view, latest.current.onOpen);
+            return open(
+              call.params.url,
+              () => gate.current?.take("open", focused) ?? false,
+              view,
+              latest.current.onOpen,
+            );
           default:
             return store(view, call, latest.current.context.project?.id ?? null);
         }
