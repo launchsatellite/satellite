@@ -69,6 +69,14 @@ describe("extension store", () => {
     await expect(storeWrite(own, "one-more.txt", "")).rejects.toMatchObject({ code: "limit" });
   });
 
+  it("refuses to read a stored file over 1 MiB, whatever its size said before", async () => {
+    const { own, home } = await places();
+    const folder = join(dataFolder(home, "acme.notes"), project);
+    await mkdir(folder, { recursive: true });
+    await writeFile(join(folder, "big.txt"), "x".repeat(1_048_577));
+    await expect(storeRead(own, "big.txt")).rejects.toMatchObject({ code: "limit" });
+  });
+
   it.skipIf(process.platform === "win32")("never reads through a link", async () => {
     const { own, home } = await places();
     const folder = join(dataFolder(home, "acme.notes"), project);

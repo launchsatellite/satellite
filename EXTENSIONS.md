@@ -69,8 +69,8 @@ A view runs in a frame with `sandbox="allow-scripts"`, so its origin is opaque. 
 `satellite.store` keeps an extension's own files, written by Satellite on the view's behalf.
 
 ```ts
-await satellite.store.write("note.md", text);
-const text = await satellite.store.read("note.md");
+await satellite.store.write("note.md", "# Next");
+const note = await satellite.store.read("note.md");
 const shared = await satellite.store.list({ shared: true });
 ```
 

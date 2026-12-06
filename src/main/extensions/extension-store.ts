@@ -3,7 +3,13 @@ import { constants } from "node:fs";
 import { lstat, mkdir, open, readdir, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { BridgeFailure } from "../bridge/registry.ts";
-import { isMissing, isSafeFileName, nonBlocking, noFollow } from "../platform/file-system.ts";
+import {
+  isMissing,
+  isSafeFileName,
+  nonBlocking,
+  noFollow,
+  readUpTo,
+} from "../platform/file-system.ts";
 import { resolveInside } from "../platform/paths.ts";
 import { writeFileAtomically } from "../state/json-file.ts";
 import { extensionsFolder } from "./extension-list.ts";
@@ -54,8 +60,9 @@ async function readCapped(file: string): Promise<string | undefined> {
   try {
     const info = await handle.stat();
     if (!info.isFile()) refuse("refused", "That stored name isn't a plain file.");
-    if (info.size > storeLimits.fileBytes) refuse("limit", "That stored file is over 1 MiB.");
-    return await handle.readFile("utf8");
+    const bytes = await readUpTo(handle, storeLimits.fileBytes);
+    if (bytes.length > storeLimits.fileBytes) refuse("limit", "That stored file is over 1 MiB.");
+    return bytes.toString("utf8");
   } finally {
     await handle.close();
   }
@@ -117,17 +124,27 @@ export async function storeRemove(place: StorePlace, name: string): Promise<void
   });
 }
 
-export function createStoreQueue(): <T>(id: string, work: () => Promise<T>) => Promise<T> {
+export interface StoreQueue {
+  <T>(id: string, work: () => Promise<T>): Promise<T>;
+  idle(): Promise<void>;
+}
+
+export function createStoreQueue(): StoreQueue {
   const tails = new Map<string, Promise<unknown>>();
-  return (id, work) => {
-    const run = (tails.get(id) ?? Promise.resolve()).then(work, work);
-    const tail = run.catch(() => undefined);
+  const run = <T>(id: string, work: () => Promise<T>): Promise<T> => {
+    const ran = (tails.get(id) ?? Promise.resolve()).then(work, work);
+    const tail = ran.catch(() => undefined);
     tails.set(id, tail);
     void tail.then(() => {
       if (tails.get(id) === tail) tails.delete(id);
     });
-    return run;
+    return ran;
   };
+  return Object.assign(run, {
+    idle: async () => {
+      await Promise.all(tails.values());
+    },
+  });
 }
 
 export function fingerprintOf(text: string | null): string {

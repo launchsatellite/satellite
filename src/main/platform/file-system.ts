@@ -1,5 +1,5 @@
 import { constants } from "node:fs";
-import { chmod, lstat, realpath } from "node:fs/promises";
+import { chmod, lstat, realpath, type FileHandle } from "node:fs/promises";
 import { reservedWorkspaceNames } from "../../shared/workspace-name.ts";
 import { samePath } from "./paths.ts";
 
@@ -16,6 +16,17 @@ const windowsShortName = /~\d/;
 export const noFollow = "O_NOFOLLOW" in constants ? constants.O_NOFOLLOW : 0;
 export const nonBlocking = "O_NONBLOCK" in constants ? constants.O_NONBLOCK : 0;
 export const noTerminal = "O_NOCTTY" in constants ? constants.O_NOCTTY : 0;
+
+export async function readUpTo(handle: FileHandle, limit: number): Promise<Buffer> {
+  const buffer = Buffer.alloc(limit + 1);
+  let filled = 0;
+  while (filled < buffer.length) {
+    const { bytesRead } = await handle.read(buffer, filled, buffer.length - filled, filled);
+    if (bytesRead === 0) break;
+    filled += bytesRead;
+  }
+  return buffer.subarray(0, filled);
+}
 
 export function errorCode(error: unknown): unknown {
   return error instanceof Error && "code" in error ? error.code : undefined;

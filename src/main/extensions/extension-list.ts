@@ -7,6 +7,7 @@ import {
   extensionVersion,
 } from "../../shared/extensions/manifest.ts";
 import { BridgeFailure } from "../bridge/registry.ts";
+import { isMissing } from "../platform/file-system.ts";
 import { isFullyQualified } from "../platform/paths.ts";
 import { createJsonWriter, readJsonFile, type JsonReadOutcome } from "../state/json-file.ts";
 
@@ -129,13 +130,15 @@ export async function trashInstalled(
   trash: (path: string) => Promise<void>,
 ): Promise<void> {
   const folder = join(extensionsFolder(home), id);
-  if (
-    !(await lstat(folder).then(
-      () => true,
-      () => false,
-    ))
-  )
-    return;
+  try {
+    await lstat(folder);
+  } catch (error) {
+    if (isMissing(error)) return;
+    throw new BridgeFailure(
+      "failed",
+      "Satellite couldn't reach this extension's files. Try again.",
+    );
+  }
   try {
     await trash(folder);
   } catch (error) {
@@ -195,6 +198,9 @@ export function createExtensionList(home: string): ExtensionList {
       queue = run.catch(() => undefined);
       return run;
     },
-    flush: () => writer.flush(),
+    async flush() {
+      await queue;
+      await writer.flush();
+    },
   };
 }
