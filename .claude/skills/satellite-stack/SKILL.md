@@ -23,6 +23,7 @@ One folder per feature on each side, named for the domain thing, tests beside th
 - Every agent and shell a project starts takes its profile's overlay, which the terminal sessions build from `profileOf(projectId)` of the profile store and lay over the launch. `profileOf` throws its sentence when the profile can't be read, and the start fails with it, never falling back to your setup. `gh` and git never take a profile, since GitHub and commits follow your setup. `src/main/profiles/` owns the overlay, the profile files and the account reads.
 - Its messages go in `src/shared/bridge-contract.ts`, its rows in the `ARCHITECTURE.md` Bridge table.
 - `src/renderer/guide/` is the first-run guide. A control it points at carries `data-guide` with its step's name, one element per name, and the layer finds it by that attribute, never by a test id.
+- Anything an extension's view reaches, its frame, its runtime in `src/extension-view/`, the store or a helper, follows skill `satellite-extensions`.
 - A part two features share moves to `src/renderer/ui/`. Code both processes need goes in `src/shared/` and imports nothing from Electron, Node or the DOM.
 
 The renderer imports only from `src/renderer/` and `src/shared/`. Main never imports from the renderer.
