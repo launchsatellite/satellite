@@ -10,6 +10,7 @@ import { gone, openRail, visible, waitUntil } from "./conditions.ts";
 const waitMs = 15_000;
 const activationLapseMs = 6000;
 const hostileCopyMs = 9000;
+const watcherQuietMs = 3000;
 const clipboardAsk = "view extension://verify.fixture/notes.html";
 const fixture = "verify_fixture_";
 const storedProjects = z.object({ projects: z.array(z.object({ id: z.string() })).min(1) });
@@ -203,6 +204,24 @@ async function runCommand(session: AppSession, words: string, id: string): Promi
   await gone(session, "palette", `after ${words}`);
 }
 
+async function checkSiblings(session: AppSession, board: FrameLocator): Promise<void> {
+  await session.page.getByTestId(`rail-tab-${fixture}_notes`).click();
+  const notes = frameOf(session, "rail-view");
+  await lineReads(notes, "ready", "done", "the notes view beside the board");
+  await board.locator("#write").click();
+  await lineReads(board, "write", "ok", "after the board wrote a file");
+  await lineReads(notes, "store-change", "board.md false", "after the board wrote a file");
+  await session.page.waitForTimeout(watcherQuietMs);
+  const news = notes.locator('[data-line="store-change"]', { hasText: "board.md" });
+  assert.equal(await news.count(), 1, "the notes view heard the board's write more than once");
+  assert.equal(
+    await board.locator('[data-line="store-change"]', { hasText: "board.md" }).count(),
+    0,
+    "the board heard its own write back",
+  );
+  await session.page.getByTestId("rail-tab-workspace").click();
+}
+
 async function checkCentre(session: AppSession): Promise<void> {
   const { page } = session;
   await runCommand(session, "open board", `extension-open-${fixture}_board`);
@@ -213,6 +232,7 @@ async function checkCentre(session: AppSession): Promise<void> {
     waitMs,
     "the board never read its workspace",
   );
+  await checkSiblings(session, board);
   await runCommand(session, "reload this view", "extension-reload");
   await visible(session, "centre-view", "after Reload this view");
   await session.screenshot("extensions-board");
