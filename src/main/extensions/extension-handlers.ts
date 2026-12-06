@@ -50,6 +50,7 @@ import {
 } from "./extension-store.ts";
 import { runTool } from "../platform/tools.ts";
 import { fetchRelease, latestTag, type FetchedRelease, type RunGh } from "./github-install.ts";
+import { readIcon } from "./extension-icon.ts";
 import { declaredHelper, resolveHelper } from "./helper-command.ts";
 import { createHelpers, type HelperLaunch } from "./helper-process.ts";
 import { fitsHelperQuestion, helperQuestion } from "./helper-question.ts";
@@ -97,6 +98,7 @@ interface ExtensionsOptions {
 interface Installed {
   entry: ExtensionEntry;
   read: ManifestRead;
+  icon: string | null;
 }
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -153,11 +155,12 @@ function isApproved(installed: Installed): boolean {
 }
 
 function shown(installed: Installed): ExtensionView {
-  const { entry, read } = installed;
+  const { entry, read, icon } = installed;
   const manifest = read.ok ? read.manifest : undefined;
   return {
     id: entry.id,
     name: manifest?.name ?? entry.id,
+    icon,
     version: manifest?.version ?? entry.version,
     description: manifest?.description ?? "",
     source:
@@ -218,10 +221,13 @@ export function createExtensions({
   const refresh = serialized(async () => {
     const entries = await list.entries();
     installed = await Promise.all(
-      entries.map(async (entry) => ({
-        entry,
-        read: await readManifestFile(installedFolder(home, entry), entry.id),
-      })),
+      entries.map(async (entry) => {
+        const folder = installedFolder(home, entry);
+        const read = await readManifestFile(folder, entry.id);
+        const path = read.ok ? read.manifest.icon : undefined;
+        const icon = path === undefined ? null : await readIcon(folder, path);
+        return { entry, read, icon };
+      }),
     );
     served = new Map(
       installed

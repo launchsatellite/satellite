@@ -23,6 +23,7 @@ The manifest sits at the top of the folder, and every page and file a view loads
   "name": "Issues",
   "version": "1.0.0",
   "description": "Your open issues beside your agents.",
+  "icon": "icon.png",
   "platforms": ["darwin", "win32", "linux"],
   "views": [{ "id": "list", "title": "Issues", "in": "rail", "page": "index.html" }]
 }
@@ -35,6 +36,7 @@ The manifest sits at the top of the folder, and every page and file a view loads
 | `name` | 1 to 24 characters of plain text |
 | `version` | A semver version, such as `1.2.0` or `2.0.0-beta.1` |
 | `description` | At most 140 characters of plain text, empty allowed |
+| `icon` | Optional, a relative path to a `.png` file inside the folder, with the same rules as a view's `page` |
 | `platforms` | Optional, any of `darwin`, `win32` and `linux`, each once. Left out, the extension runs everywhere |
 | `views` | 1 to 20 views with distinct ids |
 | `helper` | Optional, a `command` with its `args`, or one such pair under `darwin`, `win32` or `linux`, as Helpers below says |
@@ -49,6 +51,10 @@ Each view has these fields.
 | `page` | A relative path to an `.html` file inside the folder, its parts made of letters, digits, dots, dashes and underscores, never starting with a dot or with `_satellite/` |
 
 Plain text means no control, direction or invisible characters and no space at either end. Satellite reads the manifest without running anything and refuses it whole when any field breaks a rule or when it holds a field this table doesn't name. An id belongs to the source that installed it first, so another repository or folder with the same id is refused.
+
+## The icon
+
+The icon is the extension's face in Settings and on the extensions page of launchsatellite.com. Make it a square PNG of 256 by 256 pixels, at most 100 KiB, filling the whole square, since Satellite rounds its corners. One image serves the light and the dark themes, so give it its own ground rather than a transparent one. Satellite reads it without running anything and takes only a square PNG between 64 and 1024 pixels a side, which the window draws as an image. Without an icon, or with one it can't take, the extension wears Satellite's default, a pixel frame around one pixel on a neutral tile.
 
 ## The runtime
 
@@ -143,3 +149,13 @@ await helper?.send({ ask: "issues" });
 ## Releasing
 
 Add from GitHub installs `extension.zip` from a release of your repository, the latest or the tag the person names, through their own `gh`. The archive holds the folder's files at its top, regular files and folders only, at most 2000 entries, 20 MiB per file and 100 MiB in all, and a workflow of that same repository running on that same tag on a runner GitHub hosts must attest it, as `actions/attest` does, so a file attached by hand is refused. Satellite pins the archive by its SHA-256, checks for a newer release at most once an hour while Settings shows Extensions, and installs one only when the person presses Update.
+
+## Listing
+
+The extensions page of launchsatellite.com finds extensions on GitHub by the topic `satellite-extension`. Add the topic to your repository and it shows there, with its icon, name, description and stars, once it has all of these.
+
+- A public repository that isn't a fork or archived.
+- A valid `satellite-extension.json` at the top of its default branch.
+- A latest release holding `extension.zip`, as Releasing says.
+
+The page refreshes its list about once an hour and searches it by name and description. It reads the icon from the path in the default branch's manifest, and shows the default without one. A repository that misuses the topic is left out. A listing is no review. What protects a person is the same at every install, the attested archive, the sandboxed views and the helper they approve.

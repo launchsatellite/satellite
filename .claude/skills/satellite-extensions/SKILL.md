@@ -17,6 +17,7 @@ description: "Use when changing how Satellite hosts extensions, their views, the
 | List file | `src/main/extensions/extension-list.ts`, `extensions.json` version 2, sources, order and approvals |
 | Handlers | `src/main/extensions/extension-handlers.ts`, every `extensions.*` channel, what is served, the store queue, watches and helpers |
 | Store | `src/main/extensions/extension-store.ts`, names, limits and atomic writes under `<home>/extensions/<id>/data/` |
+| Icons | `src/main/extensions/extension-icon.ts` reads and checks the PNG without decoding it, `src/renderer/ui/extension-icon.tsx` draws it or the default |
 | Installs | `src/main/extensions/github-install.ts` for the `gh` steps and `archive.ts` on `yauzl` for unpacking |
 | Helpers | `helper-command.ts` resolves the command, `helper-question.ts` asks, `helper-process.ts` runs it on `platform/program-process.ts` |
 | Origin and frames | `src/main/window/extension-protocol.ts` serves `extension://<id>/`, `view-frames.ts` holds the frame, request and clipboard rules `hardening.ts` applies |

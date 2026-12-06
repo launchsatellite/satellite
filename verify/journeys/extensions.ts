@@ -259,6 +259,11 @@ async function checkInstall(session: AppSession): Promise<void> {
   await page.getByTestId("extensions-official-satellite_notepad-on").click();
   await visible(session, "extensions-row-2-official", "after turning Notepad on");
   await session.screenshot("extensions-settings");
+  assert.equal(await page.getByTestId("extensions-row-1-icon").getAttribute("data-icon"), "own");
+  assert.equal(
+    await page.getByTestId("extensions-row-2-icon").getAttribute("data-icon"),
+    "default",
+  );
   const verified = (await session.standInEvents()).flatMap((event) =>
     event.type === "start" && event.tool === "gh" && event.args[0] === "attestation"
       ? [event.args]
