@@ -37,7 +37,7 @@ The manifest sits at the top of the folder, and every page and file a view loads
 | `description` | At most 140 characters of plain text, empty allowed |
 | `platforms` | Optional, any of `darwin`, `win32` and `linux`, each once. Left out, the extension runs everywhere |
 | `views` | 1 to 20 views with distinct ids |
-| `helper` | Optional, a `command` with its `args`, or one such pair under `darwin`, `win32` or `linux` |
+| `helper` | Optional, a `command` with its `args`, or one such pair under `darwin`, `win32` or `linux`, as Helpers below says |
 
 Each view has these fields.
 
@@ -70,7 +70,7 @@ Load the runtime and the stylesheet first in every page.
 | `copy(text)` | Puts text on the clipboard |
 | `open(url)` | Asks to open an `http` or `https` address in the browser |
 | `onHide(listener)` | Runs before the view unloads |
-| `helper` | `null` in this Satellite |
+| `helper` | The helper's messages, below, or `null` when the manifest declares none. It is set once `context()` answers |
 
 Every call answers a promise. A refused call rejects with an error whose `code` is `invalid`, `no-project`, `limit`, `not-found`, `refused` or `failed`, and whose message is a sentence a person can read. Every `on` function answers a function that stops listening.
 
@@ -110,3 +110,32 @@ const shared = await satellite.store.list({ shared: true });
 - **Safe writes.** Satellite writes to a temporary file and renames it, so a crash leaves the old text or the new one, never half of either. An extension's calls run one at a time in the order they are made, so a read after a write sees it, and a write Satellite received finishes even when the view closes.
 - **Changes on disk.** `onChange` reports `{ name, shared, project }` when a file changes outside the view while the view is shown, such as an edit in another app. A write the view made itself is never reported back.
 - **On disk.** Files live in `~/.satellite/extensions/<id>/data/`, one folder per project by its id and `shared/` for the rest, so any editor can open them. A view reaches its own extension's data alone. Removing the extension moves its data to the system Trash, so a later extension with the same id starts empty.
+
+## Helpers
+
+A helper is a program the extension brings for what a view can't do, such as reaching the web or running a tool. It runs only after the person approves its exact command.
+
+```json
+"helper": { "command": "node", "args": ["helper.js"] }
+```
+
+- **The command.** `command` is a path inside the folder, such as `./bin/helper` or `bin/helper.exe`, or a bare name Satellite finds on the `PATH`, such as `node`. A full path, a network path or a path that leaves the folder is refused, on Windows anything but an `.exe` or `.com` too, and so is any shell or program that starts others, such as `sh`, `bash`, `cmd`, `pwsh`, `env` or `xargs`, by its name and by the file it really is. Interpreters such as `node`, `python` or `deno` run, since their arguments are fixed and shown. A helper that names other systems only keeps the extension off here.
+- **Approval.** Turning on an extension with a helper asks in a system dialog, Turn on <name>?, with the version, where it came from, its views, every word of the command and the folder it runs in, and Cancel as the answer Enter gives. Satellite records the command as declared, so a program inside the folder by its path within the folder. A changed program or argument turns the extension off until the person approves it again, and so does every update from GitHub, since the code a command runs changes with its files. A folder extension asks again only when its command changes.
+- **Running.** Satellite starts the helper when the first view of its extension shows and stops it with its whole process tree when the last one goes, the extension turns off or Satellite quits. It runs in the extension's folder, never through a shell, with the environment the selected project's agents get, its profile's variables included, plus `SATELLITE_EXTENSION_DATA`, the extension's data folder. Selecting a project on another profile restarts it, so a helper that runs `gh` or `claude` always uses the right account.
+- **Messages.** Standard input and standard output carry JSON lines, at most 1 MiB a line. Satellite first writes `{"kind":"context","context":…}` with what `context()` answers and writes it again on every change, then `{"kind":"message","message":…}` for each `satellite.helper.send(message)`. Every line the helper prints is one message, delivered to every view of the extension that is shown and ready through `onMessage`. A line printed before a view is ready never reaches it, since Satellite keeps nothing, so a view asks its helper for what it needs once it starts. A line that isn't JSON is dropped, and a longer one stops the helper. Standard error goes to Satellite's log with the extension's id. Exit when standard input closes, and end your own children before you exit, since on Windows Satellite can't find them once the helper is gone.
+- **Ending.** A helper that exits by itself starts again, at most three times a minute. After that it stays stopped, `onExit` listeners run, and `satellite.helper.restart()` starts it again, such as from a Restart button.
+- **Signing in.** Satellite holds no credentials and opens no port for a helper. To sign in, open the system browser with OAuth, PKCE and a loopback redirect the helper serves itself, or ask the person to run a login command in a Terminal tab, and keep the token in the system keychain.
+
+```ts
+await satellite.context();
+const { helper } = satellite;
+helper?.onMessage((message) => render(message));
+await helper?.send({ ask: "issues" });
+```
+
+| Member | What it does |
+| --- | --- |
+| `send(message)` | Sends any JSON value to the helper. Rejects with `refused` while the helper isn't running and `limit` while it isn't reading |
+| `onMessage(listener)` | Runs for every line the helper prints, parsed |
+| `onExit(listener)` | Runs when the helper stopped and stays stopped |
+| `restart()` | Starts the helper again |

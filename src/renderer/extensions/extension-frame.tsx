@@ -23,6 +23,7 @@ export interface FrameView {
   viewId: string;
   title: string;
   page: string;
+  helper: boolean;
 }
 
 export type CallAnswer =
@@ -42,6 +43,7 @@ export interface FrameHost {
     frame: FrameState,
     listener: (change: ViewStoreChange) => void,
   ) => () => void;
+  onHelper: (extensionId: string, listener: (text: string | null) => void) => () => void;
   onHideAll: (hide: () => Promise<void>) => () => void;
 }
 
@@ -163,7 +165,7 @@ function ExtensionFrame({ view, context, host, testId, leaving, onGone }: Extens
           apiVersion: 1,
           context: liveContext.current,
           theme: viewTheme(),
-          helper: false,
+          helper: shownView.helper,
         });
         return;
       }
@@ -193,6 +195,10 @@ function ExtensionFrame({ view, context, host, testId, leaving, onGone }: Extens
     const stopStore = latest.current.host.onStoreChange(view.extensionId, state, (change) => {
       event("store", change);
     });
+    const stopHelper = latest.current.host.onHelper(view.extensionId, (text) => {
+      if (text === null) event("helper-exit", null);
+      else event("helper", text);
+    });
     const stopHide = latest.current.host.onHideAll(
       () =>
         new Promise<void>((settle) => {
@@ -213,6 +219,7 @@ function ExtensionFrame({ view, context, host, testId, leaving, onGone }: Extens
       window.removeEventListener("message", receive);
       stopTheme();
       stopStore();
+      stopHelper();
       stopHide();
       for (const settle of hiddenWaiters.splice(0)) settle();
     };

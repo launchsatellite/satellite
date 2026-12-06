@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { BridgeResponse } from "../../shared/bridge-contract.ts";
+import type { ViewContext } from "../../shared/extensions/view-messages.ts";
 import { invoke, subscribe } from "../bridge/bridge-client.ts";
 
 export interface InstalledView {
@@ -10,6 +11,7 @@ export interface InstalledView {
   title: string;
   place: "rail" | "tab";
   page: string;
+  helper: boolean;
 }
 
 type ExtensionList = BridgeResponse<"extensions.set-on">["extensions"];
@@ -33,6 +35,7 @@ function viewsOf(extensions: ExtensionList): InstalledView[] {
           title: view.title,
           place: view.in,
           page: view.page,
+          helper: extension.helper,
         }))
       : [],
   );
@@ -52,9 +55,17 @@ export function useInstalledViews(): readonly InstalledView[] {
   return views;
 }
 
-export function useWatchedViews(extensionIds: readonly string[]): void {
+export function useWatchedViews(extensionIds: readonly string[], context: ViewContext): void {
   const ids = [...new Set(extensionIds)].sort().join(" ");
+  const latest = useRef(context);
   useEffect(() => {
-    void invoke("extensions.watch", { ids: ids === "" ? [] : ids.split(" ") });
-  }, [ids]);
+    latest.current = context;
+  });
+  const contextText = JSON.stringify(context);
+  useEffect(() => {
+    void invoke("extensions.watch", {
+      ids: ids === "" ? [] : ids.split(" "),
+      context: latest.current,
+    });
+  }, [ids, contextText]);
 }

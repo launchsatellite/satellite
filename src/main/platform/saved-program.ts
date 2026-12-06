@@ -22,7 +22,7 @@ const networkPath = "Satellite doesn't run a program from a network path.";
 const batchFile =
   "On Windows Satellite runs only .exe and .com programs, since a batch file needs a shell.";
 
-function isName(program: string, platform: NodeJS.Platform): boolean {
+export function isProgramName(program: string, platform: NodeJS.Platform): boolean {
   return !(platform === "win32" ? /[\\/:]/ : /\//).test(program);
 }
 
@@ -31,7 +31,7 @@ export function programProblem(
   platform: NodeJS.Platform = process.platform,
 ): string | undefined {
   if (isNetworkPath(program, platform)) return networkPath;
-  const named = isName(program, platform);
+  const named = isProgramName(program, platform);
   if (!named && !isFullyQualified(program, platform)) return nameOrPath;
   if (platform !== "win32") return named && !isSafeFileName(program) ? nameOrPath : undefined;
   const parts = named ? [program] : program.slice(3).split(/[\\/]/);
@@ -42,7 +42,7 @@ export function programProblem(
 
 export async function findProgram(program: string): Promise<string | undefined> {
   if (programProblem(program) !== undefined) return undefined;
-  if (!isName(program, process.platform)) {
+  if (!isProgramName(program, process.platform)) {
     return (await isRunnableFile(program)) ? program : undefined;
   }
   return findExecutable(program, await userEnvironment());
@@ -57,6 +57,13 @@ async function programNames(word: string, platform: NodeJS.Platform): Promise<st
   const local = isFullyQualified(word, platform) && !isNetworkPath(word, platform);
   const real = local ? await realpath(word).catch(() => word) : word;
   return [word, real].map((path) => programName(path, platform));
+}
+
+export async function runsOtherPrograms(
+  program: string,
+  platform: NodeJS.Platform = process.platform,
+): Promise<boolean> {
+  return (await programNames(program, platform)).some((name) => runners.has(name));
 }
 
 export async function wordThatRunsRequest(

@@ -1,8 +1,9 @@
 import { constants } from "node:fs";
 import { mkdir, open, readdir, realpath } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
-import type { BrowserWindow } from "electron";
+import type { BrowserWindow, MessageBoxOptions } from "electron";
 import type { BridgeRequest, ExtensionView } from "../../shared/bridge-contract.ts";
+import type { ViewContext } from "../../shared/extensions/view-messages.ts";
 import {
   extensionLimits,
   manifestFileName,
@@ -19,6 +20,8 @@ import {
   realpathOrUndefined,
   resolveInside,
 } from "../platform/paths.ts";
+import { profileOverlay } from "../profiles/profile-environment.ts";
+import type { ProfileStore } from "../profiles/profile-store.ts";
 import type { ProjectStore } from "../projects/project-list.ts";
 import { shownFolder } from "../projects/project-list.ts";
 import type { Watch } from "../watch/watch-service.ts";
@@ -42,6 +45,9 @@ import {
   storeRemove,
   storeWrite,
 } from "./extension-store.ts";
+import { declaredHelper, resolveHelper } from "./helper-command.ts";
+import { createHelpers, type HelperLaunch } from "./helper-process.ts";
+import { fitsHelperQuestion, helperQuestion } from "./helper-question.ts";
 
 type Channel =
   | "extensions.list"
@@ -56,12 +62,15 @@ type Channel =
   | "extensions.store-read"
   | "extensions.store-write"
   | "extensions.store-list"
-  | "extensions.store-remove";
+  | "extensions.store-remove"
+  | "extensions.helper-send"
+  | "extensions.helper-restart";
 export interface Extensions {
   handlers: Pick<BridgeHandlers, Channel>;
   isServed(id: string): boolean;
   folderOf(id: string): Promise<string | undefined>;
   hideViews(boundMs: number): Promise<void>;
+  profilesChanged(): Promise<void>;
   flush(): Promise<void>;
 }
 interface ExtensionsOptions {
@@ -71,6 +80,8 @@ interface ExtensionsOptions {
   chooseFolder: (window: BrowserWindow | undefined) => Promise<string | undefined>;
   trash: (path: string) => Promise<void>;
   window: () => BrowserWindow | undefined;
+  profiles: Pick<ProfileStore, "profileOf">;
+  confirm: (question: MessageBoxOptions) => Promise<boolean>;
 }
 interface Installed {
   entry: ExtensionEntry;
@@ -117,7 +128,19 @@ function serialized<T>(work: () => Promise<T>): () => Promise<T> {
   };
 }
 
-function shown({ entry, read }: Installed): ExtensionView {
+function approvalOf({ entry, read }: Installed): ExtensionEntry["approved"] {
+  const command = read.ok ? declaredHelper(read.manifest) : undefined;
+  if (command === undefined) return null;
+  return { command, sha256: entry.source.kind === "github" ? entry.source.sha256 : null };
+}
+
+function isApproved(installed: Installed): boolean {
+  const approval = approvalOf(installed);
+  return approval === null || JSON.stringify(approval) === JSON.stringify(installed.entry.approved);
+}
+
+function shown(installed: Installed): ExtensionView {
+  const { entry, read } = installed;
   const manifest = read.ok ? read.manifest : undefined;
   return {
     id: entry.id,
@@ -128,7 +151,7 @@ function shown({ entry, read }: Installed): ExtensionView {
       entry.source.kind === "folder"
         ? { kind: "folder", folder: shownFolder(entry.source.path) }
         : { kind: "github", repository: entry.source.repository, tag: entry.source.tag },
-    on: entry.on,
+    on: entry.on && isApproved(installed),
     available: manifest === undefined || runsOn(manifest, process.platform),
     helper: manifest?.helper !== undefined,
     problem: read.ok ? null : read.problem,
@@ -139,8 +162,8 @@ function shown({ entry, read }: Installed): ExtensionView {
 function offProblem(read: ManifestRead): string | undefined {
   if (!read.ok) return read.problem;
   if (!runsOn(read.manifest, process.platform)) return "This extension isn't available here.";
-  if (read.manifest.helper !== undefined) {
-    return "This Satellite can't run extension helpers, so it keeps this one off.";
+  if (read.manifest.helper !== undefined && declaredHelper(read.manifest) === undefined) {
+    return "This extension's helper doesn't run here.";
   }
   return undefined;
 }
@@ -152,6 +175,8 @@ export function createExtensions({
   chooseFolder,
   window,
   trash,
+  profiles,
+  confirm,
 }: ExtensionsOptions): Extensions {
   const list = createExtensionList(home);
   const pages = new Set<BridgeOwner>();
@@ -164,6 +189,13 @@ export function createExtensions({
   const leaving = new Set<string>();
   const rescanned = new Set<string>();
   const inOrder = createStoreQueue();
+  let context: ViewContext = { project: null, workspace: null };
+  const helpers = createHelpers({
+    overlayOf: async (projectId) => profileOverlay(await profiles.profileOf(projectId)),
+    emit: (event) => {
+      for (const page of pages) page.emit("extensions.helper-message", event);
+    },
+  });
 
   const refresh = serialized(async () => {
     const entries = await list.entries();
@@ -175,7 +207,7 @@ export function createExtensions({
     );
     served = new Map(
       installed
-        .filter(({ entry, read }) => entry.on && offProblem(read) === undefined)
+        .filter((each) => each.entry.on && offProblem(each.read) === undefined && isApproved(each))
         .map(({ entry }) => [entry.id, installedFolder(home, entry)]),
     );
     return { extensions: installed.map(shown) };
@@ -266,6 +298,18 @@ export function createExtensions({
     watch.watchFiles([...roots.keys()], (root, paths) => {
       void onFiles(root, paths);
     });
+    const launches = new Map<string, HelperLaunch>();
+    for (const { entry, read } of installed) {
+      const folder = served.get(entry.id);
+      const command = read.ok ? declaredHelper(read.manifest) : undefined;
+      if (!ids.has(entry.id) || leaving.has(entry.id) || folder === undefined) continue;
+      if (command !== undefined) {
+        launches.set(entry.id, { folder, command, data: dataFolder(home, entry.id) });
+      }
+    }
+    await helpers.run(launches, context).catch((error: unknown) => {
+      console.error("Satellite could not start or stop extension helpers", error);
+    });
   });
 
   const place = async ({ id, project }: { id: string; project: string | null }) => {
@@ -310,17 +354,50 @@ export function createExtensions({
       id: read.manifest.id,
       source: { kind: "folder", path },
       version: read.manifest.version,
-      on: offProblem(read) === undefined,
+      on: offProblem(read) === undefined && read.manifest.helper === undefined,
       approved: null,
     };
   };
 
+  const approve = async (found: Installed): Promise<boolean> => {
+    const approval = approvalOf(found);
+    if (approval === null || isApproved(found) || !found.read.ok) return true;
+    const { entry, read } = found;
+    const folder = installedFolder(home, entry);
+    const resolved = await resolveHelper(folder, approval.command);
+    if (!resolved.ok) throw new BridgeFailure("refused", resolved.problem);
+    if (!fitsHelperQuestion(approval.command)) {
+      throw new BridgeFailure(
+        "refused",
+        "This helper's command is too long to show, so it stays off.",
+      );
+    }
+    const source =
+      entry.source.kind === "folder"
+        ? shownFolder(entry.source.path)
+        : `${entry.source.repository} at ${entry.source.tag}`;
+    return confirm(
+      helperQuestion({
+        name: read.manifest.name,
+        version: read.manifest.version,
+        source,
+        views: read.manifest.views.map(({ title }) => title),
+        command: approval.command,
+        folder: shownFolder(folder),
+      }),
+    );
+  };
+
   const setOn = async ({ id, on }: BridgeRequest<"extensions.set-on">) => {
     await loaded;
-    const { read } = installedOf(id);
-    const problem = on ? offProblem(read) : undefined;
+    const found = installedOf(id);
+    const problem = on ? offProblem(found.read) : undefined;
     if (problem !== undefined) throw new BridgeFailure("refused", problem);
-    return changed((entries) => entries.map((each) => (each.id === id ? { ...each, on } : each)));
+    if (on && !(await approve(found))) return refresh();
+    const approved = on ? approvalOf(found) : found.entry.approved;
+    return changed((entries) =>
+      entries.map((each) => (each.id === id ? { ...each, on, approved } : each)),
+    );
   };
 
   return {
@@ -370,8 +447,9 @@ export function createExtensions({
         await revealInFolder(installedFolder(home, installedOf(id).entry));
         return {};
       },
-      "extensions.watch": async ({ ids }, owner) => {
+      "extensions.watch": async ({ ids, context: shownContext }, owner) => {
         await loaded;
+        context = shownContext;
         const first = !watching.has(owner);
         watching.set(owner, new Set(ids));
         if (first) {
@@ -409,6 +487,15 @@ export function createExtensions({
           tell({ id: request.id, project: request.project, name: request.name }, owner);
           return {};
         }),
+      "extensions.helper-send": ({ id, text }) => {
+        helpers.send(id, text);
+        return Promise.resolve({});
+      },
+      "extensions.helper-restart": async ({ id }) => {
+        await loaded;
+        await helpers.restart(id);
+        return {};
+      },
     },
     isServed: (id) => served.has(id),
     folderOf: async (id) => {
@@ -431,8 +518,9 @@ export function createExtensions({
       );
       hiding.clear();
     },
+    profilesChanged: () => rewatch(),
     flush: async () => {
-      await Promise.all([list.flush(), inOrder.idle()]);
+      await Promise.all([list.flush(), inOrder.idle(), helpers.stopAll()]);
     },
   };
 }

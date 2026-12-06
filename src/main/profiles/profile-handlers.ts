@@ -29,6 +29,7 @@ export function sessionForgetter(
 
 export function createProfileHandlers(
   profiles: ProfileStore,
+  changed: () => void = () => undefined,
 ): Pick<
   BridgeHandlers,
   "profiles.list" | "profiles.save" | "profiles.remove" | "profiles.choose-folder" | "profiles.use"
@@ -40,11 +41,17 @@ export function createProfileHandlers(
     },
     "profiles.save": async (draft) => {
       const { profile, skipped, projects } = await profiles.save(draft);
+      changed();
       return { profile: profileView(profile), skipped, projects: [...projects] };
     },
-    "profiles.remove": async ({ id }) => ({ projects: [...(await profiles.remove(id))] }),
+    "profiles.remove": async ({ id }) => {
+      const projects = [...(await profiles.remove(id))];
+      changed();
+      return { projects };
+    },
     "profiles.choose-folder": async ({ id, tool }) => {
       const chosen = await profiles.chooseFolder(id, tool);
+      changed();
       return chosen === undefined
         ? { outcome: "canceled" }
         : {
@@ -55,6 +62,7 @@ export function createProfileHandlers(
     },
     "profiles.use": async ({ projectId, profileId }) => {
       await profiles.use(projectId, profileId);
+      changed();
       return {};
     },
   };

@@ -127,6 +127,19 @@ export function useFrameHost({ onOpen }: FrameHostOptions): FrameHost {
             return { ok: true, value: frame.context() };
           case "open":
             return open(call.params.url, view, frame, latest.current.onOpen);
+          case "helper.send":
+            return answered(
+              await invoke("extensions.helper-send", {
+                id: view.extensionId,
+                text: call.params.text,
+              }),
+              () => null,
+            );
+          case "helper.restart":
+            return answered(
+              await invoke("extensions.helper-restart", { id: view.extensionId }),
+              () => null,
+            );
           default:
             return store(view, call, frame.context().project?.id ?? null, (id, change) => {
               for (const watcher of watchers.current) {
@@ -146,6 +159,10 @@ export function useFrameHost({ onOpen }: FrameHostOptions): FrameHost {
           stop();
         };
       },
+      onHelper: (extensionId, listener) =>
+        subscribe("extensions.helper-message", (event) => {
+          if (event.id === extensionId) listener(event.kind === "message" ? event.text : null);
+        }),
       onHideAll: (hide) => {
         hiders.current.add(hide);
         return () => {
