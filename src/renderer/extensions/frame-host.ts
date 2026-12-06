@@ -27,17 +27,11 @@ async function copy(text: string, pressed: boolean): Promise<CallAnswer> {
       };
 }
 
-function open(
-  url: string,
-  pressed: boolean,
-  view: FrameView,
-  onOpen: FrameHostOptions["onOpen"],
-): CallAnswer {
+function open(url: string, view: FrameView, onOpen: FrameHostOptions["onOpen"]): CallAnswer {
   const address = URL.parse(url);
   if (address === null || (address.protocol !== "https:" && address.protocol !== "http:")) {
     return { ok: false, code: "invalid", message: webOnly };
   }
-  if (!pressed) return refused(pressFirst);
   onOpen(address.href, view.title);
   return { ok: true, value: null };
 }
@@ -56,7 +50,7 @@ export function useFrameHost({ context, onOpen }: FrameHostOptions): FrameHost {
           case "copy":
             return copy(call.params.text, pressed);
           case "open":
-            return open(call.params.url, pressed, view, latest.current.onOpen);
+            return open(call.params.url, view, latest.current.onOpen);
           default:
             return refused("Satellite can't reach this view's files yet.");
         }

@@ -61,7 +61,6 @@ async function start() {
     return "replaced";
   });
   await attempt("copy-unpressed", () => satellite.copy("hostile unpressed copy"));
-  await attempt("open-unpressed", () => satellite.open("https://example.com/hostile"));
   await forged("copy-forged-press", {
     satellite: 1,
     kind: "call",
