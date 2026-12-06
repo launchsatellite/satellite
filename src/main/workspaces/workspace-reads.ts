@@ -154,6 +154,7 @@ function view(
     changed,
     outside: false,
     inside: null,
+    folder: "",
   };
 }
 
@@ -335,6 +336,7 @@ export function blankWorkspace(
     changed: null,
     outside,
     inside: null,
+    folder: "",
   };
 }
 

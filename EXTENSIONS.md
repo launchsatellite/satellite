@@ -50,6 +50,35 @@ Each view has these fields.
 
 Plain text means no control, direction or invisible characters and no space at either end. Satellite reads the manifest without running anything and refuses it whole when any field breaks a rule or when it holds a field this table doesn't name. An id belongs to the source that installed it first, so another repository or folder with the same id is refused.
 
+## The runtime
+
+Load the runtime and the stylesheet first in every page.
+
+```html
+<link rel="stylesheet" href="/_satellite/theme.css" />
+<script src="/_satellite/view.js"></script>
+```
+
+`view.js` gives the page a frozen `window.satellite`.
+
+| Member | What it does |
+| --- | --- |
+| `apiVersion`, `extensionId`, `viewId` | The contract version, `1`, and which view this page is |
+| `context()`, `onContext(listener)` | The selected project's id, name and folder and the workspace's name, folder and branch, either `null` when nothing is selected |
+| `theme()`, `onTheme(listener)` | `{ type, tokens }`, the theme Satellite shows |
+| `store` | Read, write, list and remove the extension's own files, below |
+| `copy(text)` | Puts text on the clipboard |
+| `open(url)` | Asks to open an `http` or `https` address in the browser |
+| `onHide(listener)` | Runs before the view unloads |
+| `helper` | `null` in this Satellite |
+
+Every call answers a promise. A refused call rejects with an error whose `code` is `invalid`, `no-project`, `limit`, `not-found`, `refused` or `failed`, and whose message is a sentence a person can read. Every `on` function answers a function that stops listening.
+
+- **Theme.** `theme.css` holds the four fonts and parts that match Satellite's own, `sat-button` with `sat-primary`, `sat-ghost`, `sat-danger` and `sat-small`, `sat-input`, `sat-textarea`, `sat-row` with `is-selected`, `sat-checkbox`, `sat-chip`, `sat-menu` with `sat-menu-item` and `sat-divider`, `sat-pixel` in each state, and the text styles `sat-heading`, `sat-label`, `sat-dim`, `sat-mono` and `sat-empty`. `view.js` sets every token as a CSS variable, such as `--bg`, `--fg` and `--accent`, sets `data-theme` to `light` or `dark` on the root, and updates both live with every theme change.
+- **Copy.** `copy` writes plain text with the browser's own clipboard, which works only within a few seconds of a press inside the view's own frame. A call from a load, a timer long after a press, or a press anywhere else in Satellite is refused, and a view can never read the clipboard.
+- **Open.** `open` shows the address in Satellite's link dialog, with Cancel first, and needs no press. It is refused while a link dialog is already showing, and once the person cancels a view's link, that view can't ask again until it is shown again.
+- **Hiding.** Before a view unloads, on a reload and when Satellite quits or its window closes too, Satellite calls the `onHide` listeners and waits until they all settle, or one second, so a save started there lands. Store calls made then without a project go to the project the view was showing. Keep that work small.
+
 ## What a view can reach
 
 A view loads only from its own folder. Every response carries this policy, so a page can't loosen it.
@@ -60,7 +89,7 @@ img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'non
 frame-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors app://satellite
 ```
 
-So bundle every script, style, font and image into the folder, with relative paths. A view has no network, no permission, no popup, no download and no navigation, and anything it asks for outside its own folder is cancelled.
+So bundle every script, style, font and image into the folder, with relative paths. A view has no network, no permission but writing the clipboard after a press, no popup, no download and no navigation, and anything it asks for outside its own folder is cancelled.
 
 A view runs in a frame with `sandbox="allow-scripts"`, so its origin is opaque. It has no cookies, local storage, IndexedDB or cache storage, and `satellite.store` is where it keeps anything. Its files are served to any page of the app that asks, so an extension's files are never secret. Keep secrets out of them. Nothing from the web reaches a view directly.
 

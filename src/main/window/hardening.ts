@@ -1,5 +1,6 @@
 import { app, type Session } from "electron";
-import { isViewLoad, leavesView, startedByWindow } from "./view-frames.ts";
+import { viewClipboardAllowed } from "../platform/clipboard.ts";
+import { isViewLoad, isViewPage, leavesView, startedByWindow } from "./view-frames.ts";
 
 const unreachableProxy = "http://127.0.0.1:0";
 
@@ -15,9 +16,22 @@ function isEntryReload(target: string, entry: URL): boolean {
   );
 }
 
-export async function hardenSession(session: Session, entryUrl: string): Promise<void> {
-  session.setPermissionRequestHandler((_contents, _permission, callback) => {
-    callback(false);
+export async function hardenSession(
+  session: Session,
+  entryUrl: string,
+  isServed: (id: string) => boolean,
+): Promise<void> {
+  session.setPermissionRequestHandler((_contents, permission, callback, details) => {
+    if (
+      permission !== "clipboard-sanitized-write" ||
+      !isViewPage(details.requestingUrl, isServed)
+    ) {
+      callback(false);
+      return;
+    }
+    void viewClipboardAllowed(details.requestingUrl).then(callback, () => {
+      callback(false);
+    });
   });
   session.setPermissionCheckHandler(() => false);
   session.setDevicePermissionHandler(() => false);

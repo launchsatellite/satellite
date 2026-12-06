@@ -3,7 +3,7 @@ import { realpathSync } from "node:fs";
 import { lstat, stat } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import type { BrowserWindow } from "electron";
-import type { ProjectView } from "../../shared/bridge-contract.ts";
+import type { ProjectView, WorkspaceView } from "../../shared/bridge-contract.ts";
 import { movedBefore } from "../../shared/project-order.ts";
 import { BridgeFailure, type BridgeHandlers } from "../bridge/registry.ts";
 import { isDevicePath, isNetworkPath, samePath } from "../platform/paths.ts";
@@ -120,13 +120,29 @@ function unread(project: StoredProject, missing: Missing | null, home: string): 
     folder: shownFolder(project.path),
     missing,
     ...(own.length === 0 ? {} : { worktrees: `worktrees/${projectSegment(project.path)}` }),
-    workspaces: [
+    workspaces: withFolders(project, [
       blankWorkspace("main", null, false),
       ...project.workspaces.map((workspace) =>
         blankWorkspace(workspace.id, workspace.name, isOutsidePath(home, workspace.path)),
       ),
-    ],
+    ]),
   };
+}
+
+function withFolders(
+  project: StoredProject,
+  workspaces: readonly WorkspaceView[],
+  adopted: readonly { workspace: { id: string; path: string } }[] = [],
+): WorkspaceView[] {
+  const paths = new Map<string, string>([
+    ["main", project.path],
+    ...project.workspaces.map(({ id, path }): [string, string] => [id, path]),
+    ...adopted.map(({ workspace }): [string, string] => [workspace.id, workspace.path]),
+  ]);
+  return workspaces.map((workspace) => {
+    const path = paths.get(workspace.key);
+    return path === undefined ? workspace : { ...workspace, folder: shownFolder(path) };
+  });
 }
 
 function direct<T>(work: () => Promise<T>): Promise<T> {
@@ -246,7 +262,10 @@ export function createProjects({
         blocked: () => creating.has(project.id),
       });
       return {
-        view: { ...unread(project, null, home), workspaces: read.workspaces },
+        view: {
+          ...unread(project, null, home),
+          workspaces: withFolders(project, read.workspaces, read.adoptions),
+        },
         drops: read.drops,
         adoptions: read.adoptions,
         halfMade: read.halfMade,

@@ -7,7 +7,7 @@ import { promisify } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { bridgeEvents, type BridgeEventPayload } from "../../shared/bridge-contract.ts";
 import { BridgeFailure, type BridgeOwner } from "../bridge/registry.ts";
-import type { ProjectStore } from "../projects/project-list.ts";
+import { shownFolder, type ProjectStore } from "../projects/project-list.ts";
 import type { StoredProject, StoredWorkspace } from "../projects/projects-file.ts";
 import type { WorkspaceSessions } from "../terminal/terminal-sessions.ts";
 import { workspaceHandlers } from "./workspace-handlers.ts";
@@ -241,6 +241,7 @@ describe("workspaceHandlers", { timeout: 30_000 }, () => {
       changed: null,
       outside: false,
       inside: null,
+      folder: shownFolder(project.workspaces[0]?.path ?? ""),
     });
     expect(events.map((event) => `${event.step} ${event.state}`)).toEqual([
       "start running",

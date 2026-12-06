@@ -12,6 +12,7 @@ function workspace(key: string, inside: string | null = null): WorkspaceView {
     changed: null,
     outside: inside !== null,
     inside,
+    folder: "",
   };
 }
 

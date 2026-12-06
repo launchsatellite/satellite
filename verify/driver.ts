@@ -22,6 +22,7 @@ import { chromium, type Browser, type BrowserContext, type Page } from "playwrig
 import { z } from "zod";
 import { endWindowsTree } from "../src/main/platform/process-tree.ts";
 import { buildRepo, withoutGitVariables, writeInside } from "./repo-recipe.ts";
+import { seedExtensions } from "./seed-extensions.ts";
 import {
   homeVariables,
   loadScenario,
@@ -389,6 +390,7 @@ async function prepareFolders(
     await buildRepo(target, folder.steps, gitEnv);
   }
   await buildRepo(repo, scenario.repo, gitEnv);
+  if (scenario.extensions !== undefined) await seedExtensions(temp, home, scenario.extensions);
   if (scenario.workspaces === undefined) return;
   const projectId = await seedWorkspaces(home, repo, scenario, gitEnv);
   await seedProfiles(home, userHome, projectId, scenario);

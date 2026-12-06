@@ -5,6 +5,7 @@ import {
   filesLimits,
   interfaceLimits,
   interfaceState,
+  railTab,
   themeChoice,
   type FileTabs,
   type InterfaceState,
@@ -24,13 +25,16 @@ interface LoadedInterface {
   writable: boolean;
 }
 
-export const fileVersion = 10;
+export const fileVersion = 11;
 const storedState = interfaceState.extend({
   theme: z.string().max(100).pipe(themeChoice).catch("system"),
+  railTab: railTab.nullable().catch(null),
 });
-const version10 = storedState.extend({ version: z.literal(fileVersion) });
-const version9 = storedState.omit({ updates: true }).extend({ version: z.literal(9) });
-const priorState = storedState.omit({ answerCards: true, updates: true });
+const version11 = storedState.extend({ version: z.literal(fileVersion) });
+const tenState = storedState.omit({ railTab: true });
+const version10 = tenState.extend({ version: z.literal(10) });
+const version9 = tenState.omit({ updates: true }).extend({ version: z.literal(9) });
+const priorState = tenState.omit({ answerCards: true, updates: true });
 const version8 = priorState.extend({ version: z.literal(8) });
 const version7 = priorState
   .extend({ version: z.literal(7), agent: z.enum(["claude", "codex"]) })
@@ -107,10 +111,17 @@ const olderThanTen = z
   .union([version9, olderFile])
   .transform((file): z.output<typeof version10> => ({
     ...file,
-    version: fileVersion,
+    version: 10,
     updates: true,
   }));
-const fileSchema = z.union([version10, olderThanTen]);
+const olderThanEleven = z
+  .union([version10, olderThanTen])
+  .transform((file): z.output<typeof version11> => ({
+    ...file,
+    version: fileVersion,
+    railTab: null,
+  }));
+const fileSchema = z.union([version11, olderThanEleven]);
 const notices: Record<JsonReadOutcome["kind"], string | null> = {
   read: null,
   missing: null,
@@ -145,6 +156,7 @@ async function readInterfaceFile(file: string): Promise<LoadedInterface> {
       answerCards: value.answerCards,
       updates: value.updates,
       agent: value.agent,
+      railTab: value.railTab,
       files: value.files,
       guideSeen: outcome.kind === "read" || outcome.kind === "missing" ? value.guideSeen : true,
     },

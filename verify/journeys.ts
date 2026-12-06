@@ -31,6 +31,7 @@ import { codexJourney } from "./journeys/codex.ts";
 import { customAgentJourney } from "./journeys/custom-agent.ts";
 import { terminalJourney } from "./journeys/terminal.ts";
 import { profilesJourney } from "./journeys/profiles.ts";
+import { extensionsJourney } from "./journeys/extensions.ts";
 
 export interface Journey {
   name: string;
@@ -70,6 +71,7 @@ const journeys: Journey[] = [
   codexJourney,
   customAgentJourney,
   profilesJourney,
+  extensionsJourney,
 ];
 const journeyTimeoutMs = 180_000;
 const stepTimeoutMs = 15_000;

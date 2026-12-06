@@ -2,6 +2,7 @@ import type { BridgeResponse, StartChoice, WorkspaceRef } from "../../shared/bri
 import { BridgeFailure, type BridgeHandlers, type BridgeOwner } from "../bridge/registry.ts";
 import {
   projectName,
+  shownFolder,
   workspaceLimitSentence,
   type ProjectStore,
 } from "../projects/project-list.ts";
@@ -237,6 +238,7 @@ export function workspaceHandlers({
         changed: null,
         outside: false,
         inside: null,
+        folder: shownFolder(made.path),
       },
     };
   };

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { extensionId, extensionLimits } from "./extensions/manifest.ts";
+import { extensionId, extensionLimits, viewIdPattern } from "./extensions/manifest.ts";
 import { glyphSeedLimit, projectHues } from "./project-glyph.ts";
 import { profileLimits, profileTools } from "./profiles.ts";
 import { curatedThemeIds } from "./themes/curated-themes.ts";
@@ -208,6 +208,10 @@ export const updateState = z.discriminatedUnion("phase", [
 const agentId = z.enum(["claude", "codex"]);
 export const customAgentId = z.templateLiteral(["custom:", z.uuid()]);
 const agentKey = z.union([agentId, customAgentId]);
+export const railTab = z.strictObject({
+  extensionId,
+  viewId: z.string().regex(viewIdPattern),
+});
 export const interfaceState = z.strictObject({
   selected: workspaceRef.nullable(),
   columns: z.strictObject({
@@ -222,6 +226,7 @@ export const interfaceState = z.strictObject({
   updates: z.boolean(),
   guideSeen: z.boolean(),
   agent: agentKey,
+  railTab: railTab.nullable(),
   files: z
     .array(fileTabs)
     .max(filesLimits.tabbedWorkspaces)
@@ -240,6 +245,7 @@ const workspaceView = z.strictObject({
   changed: count.nullable(),
   outside: z.boolean(),
   inside: workspaceKey.nullable(),
+  folder: z.string().max(4096),
 });
 const projectView = z.strictObject({
   id: z.uuid(),
@@ -419,6 +425,7 @@ export const defaultInterfaceState: InterfaceState = {
   updates: true,
   guideSeen: false,
   agent: "claude",
+  railTab: null,
   files: [],
 };
 
@@ -966,6 +973,7 @@ export const bridgeRequests = {
     request: z.strictObject({ ids: z.array(extensionId).max(installedExtensions) }),
     response: empty,
   },
+  "extensions.views-hidden": { request: empty, response: empty },
   "extensions.store-read": {
     request: z.strictObject({ ...storePlace, name: storeName }),
     response: z.strictObject({ text: storeText.nullable() }),
@@ -1090,6 +1098,7 @@ export const bridgeEvents = {
   "watch.changed": z.strictObject({ changed: watchedProjects, live: watchedProjects }),
   "extensions.changed": extensionList,
   "extensions.store-changed": z.strictObject({ ...storePlace, name: storeName }),
+  "extensions.hide-views": empty,
   "pullRequests.needing": z.strictObject({
     needing: z
       .array(

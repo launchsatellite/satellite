@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type FocusEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, type FocusEvent, type ReactNode } from "react";
 import { isLost } from "../changes/lost-focus.ts";
 import { CommandButton } from "../commands/commands-context.tsx";
 import { Icon } from "../ui/icon.tsx";
@@ -8,6 +8,7 @@ import { VisibleName } from "../ui/visible-name.tsx";
 import { TopRow, type Frame } from "../window/top-row.tsx";
 import { Panel, type PanelView } from "./panel.tsx";
 import { panelAfter, panelHeaderId, panelIds } from "./rail-panels.ts";
+import { RailTabs, workspacePanelId, workspaceTab, type RailTabView } from "./rail-tabs.tsx";
 import type { RailPanels } from "./use-rail-panels.ts";
 
 interface RailProps {
@@ -21,6 +22,10 @@ interface RailProps {
   settled: boolean;
   views: readonly (PanelView | false)[];
   panels: RailPanels;
+  tabs: readonly RailTabView[];
+  tab: string;
+  onTab: (key: string) => void;
+  viewPane: ReactNode;
 }
 
 interface Reading {
@@ -83,6 +88,10 @@ export function Rail({
   settled,
   views: every,
   panels,
+  tabs,
+  tab,
+  onTab,
+  viewPane,
 }: RailProps) {
   const area = useRef<HTMLDivElement>(null);
   const reading = useRef<Reading | null>(null);
@@ -95,10 +104,12 @@ export function Rail({
   const views = every.filter((view) => view !== false);
   const shown = views.map(({ id }) => id);
   const order = shown.join(" ");
+  const workspaceShown = tabs.length === 0 || tab === workspaceTab;
+  const shownOpen = open && workspaceShown;
 
   useLayoutEffect(() => {
     const element = area.current;
-    if (element === null || place === null || !open) return;
+    if (element === null || place === null || !shownOpen) return;
     const wanted = scrollOf(place);
     const restore = () => {
       element.scrollTop = wanted;
@@ -122,13 +133,13 @@ export function Rail({
       waiting.current = null;
       observer.disconnect();
     };
-  }, [place, open, scrollOf, keepScroll]);
+  }, [place, shownOpen, scrollOf, keepScroll]);
 
   useLayoutEffect(() => {
     const element = area.current;
     const held = settledAt.current === place;
-    settledAt.current = settled && open ? place : null;
-    if (element === null || place === null || !open) return;
+    settledAt.current = settled && shownOpen ? place : null;
+    if (element === null || place === null || !shownOpen) return;
     const before = reading.current;
     const still = held && waiting.current === null && before?.place === place;
     if (still && element.scrollTop === 0) {
@@ -136,12 +147,12 @@ export function Rail({
       if (section !== undefined) element.scrollTop = section.offsetTop - before.at;
     }
     reading.current = readingIn(element, place);
-  }, [order, place, open, settled]);
+  }, [order, place, shownOpen, settled]);
 
   useLayoutEffect(() => {
     const element = area.current;
     if (element === null || asked === null || asked === done.current) return;
-    if (!open || asked.place !== place) return;
+    if (!shownOpen || asked.place !== place) return;
     done.current = asked;
     waiting.current = null;
     const section = sectionsIn(element).find((each) => each.dataset["panel"] === asked.id);
@@ -151,11 +162,11 @@ export function Rail({
     if (asked.focus) {
       document.getElementById(panelHeaderId(asked.id))?.focus({ preventScroll: true });
     }
-  }, [asked, place, open, keepScroll]);
+  }, [asked, place, shownOpen, keepScroll]);
 
   useEffect(() => {
     const lost = inside.current;
-    if (lost === null || !open || !isLost()) return;
+    if (lost === null || !shownOpen || !isLost()) return;
     const id = panelIds.find((each) => each === lost);
     const next =
       id === undefined ? (panelAfter("worktrees", shown) ?? "files") : panelAfter(id, shown);
@@ -189,27 +200,31 @@ export function Rail({
         <TopRow frame={frame} left={frameLeft} right={0} className="h-11" />
       ) : (
         <TopRow frame={frame} left={frameLeft} right={0} className="h-11 gap-2">
-          <span data-guide="views" className="flex min-w-0">
-            {holder === null ? (
-              <span className="px-1 text-[13px] font-semibold text-fg">Workspace</span>
-            ) : (
-              <button
-                type="button"
-                id={holderId}
-                data-testid={holderId}
-                onClick={holder.onGo}
-                className={`flex h-7 min-w-0 items-center gap-[6px] px-1 text-[12.5px] text-fg2 ${rowLook(false)} ${rowRing}`}
-              >
-                <span className="flex flex-none text-dim">
-                  <Icon name="arrow-left" size={13} />
-                </span>
-                <span dir="ltr" className="truncate [unicode-bidi:isolate]">
-                  Inside <VisibleName text={holder.label} />
-                </span>
-              </button>
-            )}
-          </span>
-          <span className="flex-1" />
+          {tabs.length > 0 ? (
+            <RailTabs views={tabs} shown={tab} onShow={onTab} holder={holder} holderId={holderId} />
+          ) : (
+            <span data-guide="views" className="flex min-w-0">
+              {holder === null ? (
+                <span className="px-1 text-[13px] font-semibold text-fg">Workspace</span>
+              ) : (
+                <button
+                  type="button"
+                  id={holderId}
+                  data-testid={holderId}
+                  onClick={holder.onGo}
+                  className={`flex h-7 min-w-0 items-center gap-[6px] px-1 text-[12.5px] text-fg2 ${rowLook(false)} ${rowRing}`}
+                >
+                  <span className="flex flex-none text-dim">
+                    <Icon name="arrow-left" size={13} />
+                  </span>
+                  <span dir="ltr" className="truncate [unicode-bidi:isolate]">
+                    Inside <VisibleName text={holder.label} />
+                  </span>
+                </button>
+              )}
+            </span>
+          )}
+          {tabs.length === 0 && <span className="flex-1" />}
           <CommandButton
             command="rail.toggle"
             variant="ghost"
@@ -224,7 +239,14 @@ export function Rail({
       {place !== null && folded && <FoldedRail needsYou={needsYou} />}
       <div
         ref={area}
-        hidden={folded || place === null}
+        hidden={folded || place === null || !workspaceShown}
+        {...(tabs.length === 0
+          ? {}
+          : {
+              role: "tabpanel",
+              id: workspacePanelId,
+              "aria-labelledby": holder === null ? "rail-tab-workspace" : holderId,
+            })}
         data-testid="rail-page"
         data-settled={panels.settled}
         onWheel={stopWaiting}
@@ -260,6 +282,15 @@ export function Rail({
             />
           ))}
         </div>
+      </div>
+      <div
+        role="tabpanel"
+        id="rail-view"
+        aria-labelledby={`rail-tab-${tabs.find((each) => each.key === tab)?.testKey ?? ""}`}
+        hidden={workspaceShown || folded || place === null}
+        className="flex min-h-0 flex-1 flex-col"
+      >
+        {viewPane}
       </div>
     </div>
   );

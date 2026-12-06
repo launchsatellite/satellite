@@ -27,7 +27,8 @@ export type IconName =
   | "info"
   | "image"
   | "minus"
-  | "profile";
+  | "profile"
+  | "extension";
 
 const shapes: Record<IconName, ReactNode> = {
   plus: <path d="M8 3v10M3 8h10" />,
@@ -65,6 +66,7 @@ const shapes: Record<IconName, ReactNode> = {
     </>
   ),
   close: <path d="M4 4l8 8M12 4l-8 8" />,
+  extension: <rect x="2.75" y="2.75" width="10.5" height="10.5" rx="2.5" />,
   refresh: <path d="M13 8a5 5 0 1 1-1.46-3.54M13 2.75v2.5h-2.5" />,
   branch: (
     <>

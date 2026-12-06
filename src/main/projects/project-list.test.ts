@@ -394,7 +394,7 @@ describe("createProjects", () => {
     );
   });
   it("lists a workspace with its branch and changed files", async () => {
-    const { workspace, projects } = await repoWithWorkspace();
+    const { workspace, projects, repo } = await repoWithWorkspace();
     await writeFile(join(workspace.path, "new"), "new\n");
     const answer = await projects.handlers["projects.list"]({}, owner);
     expect(answer.dropped).toEqual([]);
@@ -408,6 +408,7 @@ describe("createProjects", () => {
         changed: 0,
         outside: false,
         inside: null,
+        folder: shownFolder(repo),
       },
       {
         key: workspace.id,
@@ -418,6 +419,7 @@ describe("createProjects", () => {
         changed: 1,
         outside: false,
         inside: null,
+        folder: shownFolder(workspace.path),
       },
     ]);
   });

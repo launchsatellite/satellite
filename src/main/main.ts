@@ -174,7 +174,7 @@ async function start({
   applyInterface((await interfaceFile.load()).state);
   const entryUrl = rendererEntryUrl();
   installAppMenu();
-  await hardenSession(session.defaultSession, entryUrl);
+  await hardenSession(session.defaultSession, entryUrl, (id) => extensions.isServed(id));
   hardenWebContents(entryUrl, (id) => extensions.isServed(id));
   handleAppProtocol(join(app.getAppPath(), "out/renderer"));
   handleExtensionProtocol({

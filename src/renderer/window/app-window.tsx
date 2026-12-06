@@ -13,6 +13,7 @@ import {
   type WorkspaceRef,
   type WorkspaceView,
 } from "../../shared/bridge-contract.ts";
+import type { ViewContext } from "../../shared/extensions/view-messages.ts";
 import { invoke, subscribe } from "../bridge/bridge-client.ts";
 import { branchIsCalm, changeTotals, hasChanges } from "../changes/change-totals.ts";
 import { ChangesSummary, changeCount } from "../changes/changes-summary.tsx";
@@ -115,6 +116,10 @@ import {
 import { NewWorkspacePage } from "../workspaces/new-workspace-page.tsx";
 import type { PanelView } from "../rail/panel.tsx";
 import { Rail } from "../rail/rail.tsx";
+import { workspaceTab } from "../rail/rail-tabs.tsx";
+import { ExtensionSlot } from "../extensions/extension-frame.tsx";
+import { useFrameHost } from "../extensions/frame-host.ts";
+import { useInstalledViews, useWatchedViews, viewKey } from "../extensions/use-installed-views.ts";
 import { openByDefault, type PanelId } from "../rail/rail-panels.ts";
 import { useRailPanels } from "../rail/use-rail-panels.ts";
 import {
@@ -264,6 +269,28 @@ function guarded(
   }));
 }
 
+function viewLinkSentence(title: string): string {
+  return `${visibleText(title)} asks to open this address in your browser.`;
+}
+
+function contextOf(
+  project: ProjectView | undefined,
+  workspace: WorkspaceView | undefined,
+): ViewContext {
+  if (project === undefined) return { project: null, workspace: null };
+  return {
+    project: { id: project.id, name: project.name, folder: project.folder },
+    workspace:
+      workspace === undefined
+        ? null
+        : {
+            name: workspace.name ?? workspaceLabel(project, workspace),
+            folder: workspace.folder,
+            branch: workspace.branch,
+          },
+  };
+}
+
 export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowProps) {
   const shownFrame = useWindowFrame(frame);
   const [toasts, setToasts] = useState<QueuedToast[]>(() =>
@@ -323,6 +350,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     address: string;
     description: string;
     returnFocusTo?: readonly string[];
+    onCancel?: () => void;
   } | null>(null);
   const askTerminalLink = useCallback((address: string) => {
     setAsking({ address, description: terminalLinkSentence });
@@ -539,6 +567,41 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   }, [railShape, railFolds, update]);
   const [palette, setPalette] = useState<PaletteMode | null>(null);
   const [checking, setChecking] = useState(false);
+  const installedViews = useInstalledViews();
+  const railViews = useMemo(
+    () => installedViews.filter((view) => view.place === "rail"),
+    [installedViews],
+  );
+  const tabViews = useMemo(
+    () => installedViews.filter((view) => view.place === "tab"),
+    [installedViews],
+  );
+  const railTabKey =
+    state.railTab === null ? null : viewKey(state.railTab.extensionId, state.railTab.viewId);
+  const railView = railViews.find((view) => view.key === railTabKey);
+  const showRailTab = useCallback(
+    (key: string) => {
+      const view = railViews.find((each) => each.key === key);
+      update(
+        (current) =>
+          view === undefined && current.railTab === null
+            ? current
+            : {
+                ...current,
+                railTab:
+                  view === undefined
+                    ? null
+                    : { extensionId: view.extensionId, viewId: view.viewId },
+              },
+        true,
+      );
+    },
+    [railViews, update],
+  );
+  const [viewReloads, setViewReloads] = useState<ReadonlyMap<string, number>>(new Map());
+  const reloadView = useCallback((key: string) => {
+    setViewReloads((current) => new Map(current).set(key, (current.get(key) ?? 0) + 1));
+  }, []);
   const guideUnplaced = useCallback(() => {
     notify(checking ? guideWaitsForToolsSentence : guideWaitsSentence, "info");
   }, [notify, checking]);
@@ -657,6 +720,22 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const selectedWorkspace = selectedProject?.workspaces.find(
     (workspace) => workspace.key === selectedKey,
   );
+  const viewContext = useMemo(
+    () => contextOf(selectedProject, selectedWorkspace),
+    [selectedProject, selectedWorkspace],
+  );
+  const askingNow = useRef(asking);
+  useEffect(() => {
+    askingNow.current = asking;
+  });
+  const askViewLink = useCallback((address: string, title: string, onCancel: () => void) => {
+    if (askingNow.current !== null) return false;
+    const next = { address, description: viewLinkSentence(title), onCancel };
+    askingNow.current = next;
+    setAsking(next);
+    return true;
+  }, []);
+  const frameHost = useFrameHost({ onOpen: askViewLink });
   const removable = selectedWorkspace === undefined ? undefined : selectedProject;
   const agentsOf = page?.kind === "agents" || boardShown ? onlyProject : undefined;
   const aboutRepo = pageRepo ?? agentsOf ?? removable;
@@ -702,9 +781,13 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const [diffInline, setDiffInline] = useState(false);
   const [diffNarrow, setDiffNarrow] = useState(true);
   const [fileHost, setFileHost] = useState<HTMLDivElement | null>(null);
-  const [front, setFront] = useState<{ place: string; tab: "file" | "diff" } | null>(null);
+  const [front, setFront] = useState<{ place: string; tab: "file" | "diff" | "view" } | null>(null);
+  const [openViews, setOpenViews] = useState<
+    ReadonlyMap<string, { keys: readonly string[]; active: string }>
+  >(new Map());
   const [fileShown, setFileShown] = useState<ShownFile | null>(null);
   const changesHere = folderHere && !checking ? (sessionHere ?? null) : null;
+  const viewsOpenable = sessionHere !== undefined && folderHere && !checking;
   const shownHere = changesHere !== null;
   const hereText = changesHere === null ? null : workspacePlace(changesHere);
   const changesView: ChangesShown =
@@ -785,9 +868,10 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const showPanel = useCallback(
     (id: PanelId, ref: WorkspaceRef | null, focus = false) => {
       showRail();
+      showRailTab(workspaceTab);
       if (ref !== null) askPanel({ place: workspacePlace(ref), id, focus });
     },
-    [showRail, askPanel],
+    [showRail, showRailTab, askPanel],
   );
   const railReads = shownHere && railOpen;
   const filesShown = railReads && panels.isOpen("files");
@@ -940,6 +1024,48 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const showSessions = useCallback(() => {
     setFront(null);
   }, []);
+  const viewsHere = hereText === null ? undefined : openViews.get(hereText);
+  const openHere = (viewsHere?.keys ?? []).flatMap((key) =>
+    tabViews.filter((view) => view.key === key),
+  );
+  const activeView = openHere.find((view) => view.key === viewsHere?.active) ?? openHere.at(-1);
+  const viewFront = frontHere === "view" ? activeView : undefined;
+  const openView = useCallback(
+    (key: string) => {
+      if (hereText === null) return;
+      setBoardView(null);
+      setPage((shown) => (creating ? shown : null));
+      setOpenViews((current) => {
+        const keys = current.get(hereText)?.keys ?? [];
+        return new Map(current).set(hereText, {
+          keys: keys.includes(key) ? keys : [...keys, key],
+          active: key,
+        });
+      });
+      setFront({ place: hereText, tab: "view" });
+    },
+    [hereText, creating],
+  );
+  const closeView = useCallback(
+    (key: string) => {
+      if (hereText === null) return;
+      setOpenViews((current) => {
+        const shown = current.get(hereText);
+        if (shown === undefined) return current;
+        const keys = shown.keys.filter((each) => each !== key);
+        const next = new Map(current);
+        if (keys.length === 0) next.delete(hereText);
+        else
+          next.set(hereText, {
+            keys,
+            active: shown.active === key ? (keys.at(-1) ?? "") : shown.active,
+          });
+        return next;
+      });
+      if (activeView?.key === key && frontHere === "view") setFront(null);
+    },
+    [hereText, activeView, frontHere],
+  );
   const review = useReview({
     diff,
     files: diff === null ? [] : filesOf(changesIn[diff.view].list),
@@ -1015,6 +1141,23 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
             },
             onClose: closeDiff,
           },
+    views: {
+      open: openHere,
+      offered: viewsOpenable ? tabViews : [],
+      front: viewFront?.key ?? null,
+      onOpen: openView,
+      onActivate: (key) => {
+        if (hereText === null) return;
+        setOpenViews((current) => {
+          const shown = current.get(hereText);
+          return shown === undefined
+            ? current
+            : new Map(current).set(hereText, { ...shown, active: key });
+        });
+        setFront({ place: hereText, tab: "view" });
+      },
+      onClose: closeView,
+    },
   };
   const openedByName = useRef<string | null>(null);
   const openFound = useCallback(
@@ -1428,6 +1571,60 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     setArchivingMerged(null);
     focusIfLost();
   };
+  const railViewShown = railOpen && hereText !== null ? railView : undefined;
+  const shownViews = [
+    ...(viewFront !== undefined && sessionsShown && page === null ? [viewFront.key] : []),
+    ...(railViewShown === undefined ? [] : [railViewShown.key]),
+  ].join("\n");
+  useWatchedViews(
+    [
+      ...(viewFront !== undefined && sessionsShown && page === null ? [viewFront] : []),
+      ...(railViewShown === undefined ? [] : [railViewShown]),
+    ].map((view) => view.extensionId),
+  );
+  const viewCommands = useMemo(
+    (): Command[] => [
+      ...railViews.map((view): Command => ({
+        id: `extension.show-${view.testKey}`,
+        title: `Show ${visibleText(view.title)}`,
+        available: !nothingOpen && !checking,
+        run: () => {
+          setPalette(null);
+          showRail();
+          showRailTab(view.key);
+        },
+      })),
+      ...tabViews.map((view): Command => ({
+        id: `extension.open-${view.testKey}`,
+        title: `Open ${visibleText(view.title)}`,
+        available: viewsOpenable,
+        run: () => {
+          setPalette(null);
+          openView(view.key);
+        },
+      })),
+      {
+        id: "extension.reload",
+        title: "Reload this view",
+        available: shownViews !== "",
+        run: () => {
+          for (const key of shownViews.split("\n")) reloadView(key);
+        },
+      },
+    ],
+    [
+      railViews,
+      tabViews,
+      nothingOpen,
+      checking,
+      viewsOpenable,
+      shownViews,
+      showRail,
+      showRailTab,
+      openView,
+      reloadView,
+    ],
+  );
   const registry = useMemo(() => {
     const theme = (choice: ThemeChoice) => () => {
       update((current) => ({ ...current, theme: choice }), true);
@@ -1560,6 +1757,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
               );
             },
           },
+          ...viewCommands,
           {
             id: "session.close",
             title: "Close this session",
@@ -1932,6 +2130,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       ),
     );
   }, [
+    viewCommands,
     closePage,
     modal,
     bring,
@@ -2477,6 +2676,19 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                       />
                     )
                   }
+                  viewPane={
+                    <ExtensionSlot
+                      shown={
+                        viewFront !== undefined && sessionsShown && page === null && !tiled
+                          ? { id: `${hereText ?? ""} ${viewFront.key}`, view: viewFront }
+                          : undefined
+                      }
+                      context={viewContext}
+                      host={frameHost}
+                      reloads={viewFront === undefined ? 0 : (viewReloads.get(viewFront.key) ?? 0)}
+                      testId="centre-view"
+                    />
+                  }
                   onSessionsFront={showSessions}
                   closing={closing.checking}
                   onCloseSession={askToCloseSession}
@@ -2510,6 +2722,22 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
               className="relative flex min-h-0 flex-col bg-win"
             >
               <Rail
+                tabs={railViews}
+                tab={railView?.key ?? workspaceTab}
+                onTab={showRailTab}
+                viewPane={
+                  <ExtensionSlot
+                    shown={
+                      railViewShown === undefined
+                        ? undefined
+                        : { id: railViewShown.key, view: railViewShown }
+                    }
+                    context={viewContext}
+                    host={frameHost}
+                    reloads={railView === undefined ? 0 : (viewReloads.get(railView.key) ?? 0)}
+                    testId="rail-view"
+                  />
+                }
                 frame={frameLook}
                 frameLeft={width - columns.rail}
                 folded={railShape === "folded"}
@@ -2631,7 +2859,10 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
               address={asking.address}
               description={asking.description}
               returnFocusTo={asking.returnFocusTo}
-              onClose={closeLink}
+              onClose={(opened) => {
+                if (!opened) asking.onCancel?.();
+                closeLink();
+              }}
               notify={notify}
             />
           )}

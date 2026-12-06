@@ -7,7 +7,7 @@ interface LinkDialogProps {
   address: string;
   description: string;
   returnFocusTo?: readonly string[] | undefined;
-  onClose: () => void;
+  onClose: (opened: boolean) => void;
   notify: Notify;
 }
 
@@ -34,17 +34,26 @@ export function LinkDialog({
       description={description}
       testId="link-dialog"
       returnFocusTo={returnFocusTo}
-      onClose={onClose}
+      onClose={() => {
+        onClose(false);
+      }}
       closable
       footer={
         <>
-          <Button variant="ghost" onClick={onClose} testId="link-cancel" autoFocus>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              onClose(false);
+            }}
+            testId="link-cancel"
+            autoFocus
+          >
             Cancel
           </Button>
           <Button
             onClick={() => {
               void openLink(address, notify).then((opened) => {
-                if (opened) onClose();
+                if (opened) onClose(true);
               });
             }}
             testId="link-open"

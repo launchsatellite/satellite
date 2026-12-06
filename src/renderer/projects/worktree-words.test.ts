@@ -12,6 +12,7 @@ function words(change: Partial<WorkspaceView>): string {
     changed: null,
     outside: true,
     inside: "main",
+    folder: "",
     ...change,
   });
 }

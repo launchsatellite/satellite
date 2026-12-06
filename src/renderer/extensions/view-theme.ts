@@ -1,0 +1,29 @@
+import type { ViewTheme } from "../../shared/extensions/view-messages.ts";
+import {
+  appTokens,
+  pairedGrounds,
+  pixelTokens,
+  textTokens,
+} from "../../shared/themes/theme-look.ts";
+import { shownLook } from "../ui/shown-theme.ts";
+
+const viewTokens = [
+  ...appTokens,
+  "on-accent",
+  "shadow",
+  "selection",
+  ...pairedGrounds.flatMap((ground) =>
+    [...textTokens, ...pixelTokens].map((token) => `${ground}-${token}`),
+  ),
+];
+
+export function viewTheme(): ViewTheme {
+  const styles = getComputedStyle(document.documentElement);
+  const tokens: Record<string, string> = {};
+  for (const name of viewTokens) {
+    const value = styles.getPropertyValue(`--${name}`).trim();
+    if (value !== "") tokens[name] = value;
+  }
+  const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+  return { type: shownLook()?.type ?? (dark ? "dark" : "light"), tokens };
+}
