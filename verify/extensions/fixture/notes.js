@@ -72,4 +72,7 @@ document.getElementById("copy").addEventListener("click", () => {
 document.getElementById("open").addEventListener("click", () => {
   void outcome("open", () => satellite.open("https://example.com/docs"));
 });
+satellite.onHide(() =>
+  satellite.store.write("hidden.md", document.getElementById("note").value || "hidden"),
+);
 void start();

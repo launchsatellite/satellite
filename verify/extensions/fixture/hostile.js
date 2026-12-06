@@ -67,8 +67,16 @@ async function start() {
     kind: "call",
     id: 900001,
     method: "copy",
-    params: { text: "hostile forged copy", pressed: true },
+    params: { text: "hostile forged copy", activation: true },
   });
+  await forged("other-extension-id", {
+    satellite: 1,
+    kind: "call",
+    id: 900004,
+    method: "store.write",
+    params: { name: "probe.md", text: "hostile", extensionId: "other.extension" },
+  });
+  await attempt("own-write", () => satellite.store.write("probe.md", "hostile probe"));
   await forged("bad-method", {
     satellite: 1,
     kind: "call",
@@ -96,4 +104,5 @@ async function start() {
   location.href = "https://example.com/hostile";
 }
 
+satellite.onHide(() => new Promise(() => undefined));
 void start();
