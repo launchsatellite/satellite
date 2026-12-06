@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -6,6 +6,7 @@ import {
   createExtensionList,
   installedFolder,
   moved,
+  trashInstalled,
   withEntry,
   type ExtensionEntry,
 } from "./extension-list.ts";
@@ -72,6 +73,30 @@ describe("moved", () => {
     expect(moved([folder, github], "acme.board", -1)).toEqual([github, folder]);
     expect(moved([folder, github], "acme.issues", -1)).toEqual([folder, github]);
     expect(moved([folder, github], "acme.board", 1)).toEqual([folder, github]);
+  });
+});
+
+describe("trashInstalled", () => {
+  it("moves the extension's own folder to the Trash and never a folder install's folder", async () => {
+    const home = await mkdtemp(join(tmpdir(), "extension-list-"));
+    const trashed: string[] = [];
+    const trash = (path: string) => {
+      trashed.push(path);
+      return Promise.resolve();
+    };
+    await trashInstalled(home, "acme.issues", trash);
+    expect(trashed).toEqual([]);
+    await mkdir(join(home, "extensions", "acme.issues", "data"), { recursive: true });
+    await trashInstalled(home, "acme.issues", trash);
+    expect(trashed).toEqual([join(home, "extensions", "acme.issues")]);
+  });
+
+  it("reports a Trash that failed, so the entry stays", async () => {
+    const home = await mkdtemp(join(tmpdir(), "extension-list-"));
+    await mkdir(join(home, "extensions", "acme.issues"), { recursive: true });
+    await expect(
+      trashInstalled(home, "acme.issues", () => Promise.reject(new Error("no trash"))),
+    ).rejects.toMatchObject({ code: "failed" });
   });
 });
 

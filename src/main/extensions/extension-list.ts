@@ -1,3 +1,4 @@
+import { lstat } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import {
@@ -120,6 +121,30 @@ export function installedFolder(home: string, entry: ExtensionEntry): string {
   return entry.source.kind === "folder"
     ? entry.source.path
     : join(extensionsFolder(home), entry.id, entry.version);
+}
+
+export async function trashInstalled(
+  home: string,
+  id: string,
+  trash: (path: string) => Promise<void>,
+): Promise<void> {
+  const folder = join(extensionsFolder(home), id);
+  if (
+    !(await lstat(folder).then(
+      () => true,
+      () => false,
+    ))
+  )
+    return;
+  try {
+    await trash(folder);
+  } catch (error) {
+    console.error(`Satellite could not move ${id} to the Trash`, error);
+    throw new BridgeFailure(
+      "failed",
+      "Satellite couldn't move this extension's files to the Trash, so it kept the extension. Try again.",
+    );
+  }
 }
 
 export function createExtensionList(home: string): ExtensionList {

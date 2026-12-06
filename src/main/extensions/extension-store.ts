@@ -3,7 +3,7 @@ import { constants } from "node:fs";
 import { lstat, mkdir, open, readdir, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { BridgeFailure } from "../bridge/registry.ts";
-import { isMissing, nonBlocking, noFollow } from "../platform/file-system.ts";
+import { isMissing, isSafeFileName, nonBlocking, noFollow } from "../platform/file-system.ts";
 import { resolveInside } from "../platform/paths.ts";
 import { writeFileAtomically } from "../state/json-file.ts";
 import { extensionsFolder } from "./extension-list.ts";
@@ -23,7 +23,7 @@ function refuse(code: "limit" | "refused", sentence: string): never {
 }
 
 function checkedName(name: string): string {
-  if (!storeName.test(name)) {
+  if (!storeName.test(name) || !isSafeFileName(name)) {
     refuse(
       "refused",
       "A stored file needs a plain lowercase name ending in .md, .json or .txt, at most 64 characters.",

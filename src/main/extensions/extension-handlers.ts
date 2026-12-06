@@ -13,7 +13,7 @@ import {
 import { BridgeFailure, type BridgeHandlers, type BridgeOwner } from "../bridge/registry.ts";
 import { revealInFolder } from "../platform/browser.ts";
 import { nonBlocking, noFollow } from "../platform/file-system.ts";
-import { isFullyQualified, resolveInside } from "../platform/paths.ts";
+import { isFullyQualified, isInsidePath, resolveInside } from "../platform/paths.ts";
 import type { ProjectStore } from "../projects/project-list.ts";
 import { shownFolder } from "../projects/project-list.ts";
 import type { Watch } from "../watch/watch-service.ts";
@@ -21,6 +21,7 @@ import {
   createExtensionList,
   installedFolder,
   moved,
+  trashInstalled,
   withEntry,
   type ExtensionEntry,
 } from "./extension-list.ts";
@@ -60,6 +61,8 @@ interface ExtensionsOptions {
   store: ProjectStore;
   watch: Pick<Watch, "watchFiles">;
   chooseFolder: (window: BrowserWindow | undefined) => Promise<string | undefined>;
+  trash: (path: string) => Promise<void>;
+  clearStorage: (origin: string) => Promise<void>;
   window: () => BrowserWindow | undefined;
 }
 interface Installed {
@@ -96,6 +99,15 @@ async function readManifestFile(folder: string, id?: string): Promise<ManifestRe
   }
 }
 
+function serialized<T>(work: () => Promise<T>): () => Promise<T> {
+  let queue: Promise<unknown> = Promise.resolve();
+  return () => {
+    const run = queue.then(work, work);
+    queue = run.catch(() => undefined);
+    return run;
+  };
+}
+
 function shown({ entry, read }: Installed): ExtensionView {
   const manifest = read.ok ? read.manifest : undefined;
   return {
@@ -130,6 +142,8 @@ export function createExtensions({
   watch,
   chooseFolder,
   window,
+  trash,
+  clearStorage,
 }: ExtensionsOptions): Extensions {
   const list = createExtensionList(home);
   const pages = new Set<BridgeOwner>();
@@ -139,7 +153,7 @@ export function createExtensions({
   let served = new Map<string, string>();
   let roots = new Map<string, string>();
 
-  const refresh = async () => {
+  const refresh = serialized(async () => {
     const entries = await list.entries();
     installed = await Promise.all(
       entries.map(async (entry) => ({
@@ -153,7 +167,7 @@ export function createExtensions({
         .map(({ entry }) => [entry.id, installedFolder(home, entry)]),
     );
     return { extensions: installed.map(shown) };
-  };
+  });
   const loaded = refresh().catch((error: unknown) => {
     console.error("Satellite could not read its extensions", error);
   });
@@ -198,7 +212,7 @@ export function createExtensions({
     }
   };
 
-  const rewatch = async () => {
+  const rewatch = serialized(async () => {
     const ids = new Set([...watching.values()].flatMap((each) => [...each]));
     const next = new Map<string, string>();
     for (const id of [...ids].filter((each) => served.has(each))) {
@@ -208,11 +222,15 @@ export function createExtensions({
     }
     roots = next;
     watch.watchFiles([...roots.keys()], onFiles);
-  };
+  });
+  let writing: Promise<unknown> = Promise.resolve();
 
   const place = async ({ id, project }: { id: string; project: string | null }) => {
     await loaded;
-    if (!served.has(id)) throw new BridgeFailure("refused", "That extension is off.");
+    const viewed = installed.some(
+      ({ entry, read }) => entry.id === id && read.ok && read.manifest.views.length > 0,
+    );
+    if (!served.has(id) || !viewed) throw new BridgeFailure("refused", "That extension is off.");
     if (project !== null && !(await store.list()).some((each) => each.id === project)) {
       throw new BridgeFailure("not-found", "That project isn't in Satellite anymore.");
     }
@@ -231,8 +249,12 @@ export function createExtensions({
   const addFolder = async (): Promise<ExtensionEntry | undefined> => {
     const path = await chooseFolder(window());
     if (path === undefined) return undefined;
-    if (!isFullyQualified(path))
+    if (!isFullyQualified(path)) {
       throw new BridgeFailure("refused", "Choose a folder on this computer.");
+    }
+    if (isInsidePath(path, home) || isInsidePath(home, path)) {
+      throw new BridgeFailure("refused", "Choose a folder outside Satellite's own home.");
+    }
     const read = await readManifestFile(path);
     if (!read.ok) throw new BridgeFailure("refused", read.problem);
     if (read.manifest.id.startsWith("satellite.")) {
@@ -280,6 +302,10 @@ export function createExtensions({
       "extensions.remove": async ({ id }) => {
         await loaded;
         installedOf(id);
+        await trashInstalled(home, id, trash);
+        await clearStorage(`extension://${id}`).catch((error: unknown) => {
+          console.error(`Satellite could not clear the storage of ${id}`, error);
+        });
         return changed((entries) => entries.filter((each) => each.id !== id));
       },
       "extensions.reload": async ({ id }) => {
@@ -312,7 +338,9 @@ export function createExtensions({
       },
       "extensions.store-write": async (request) => {
         const at = await place(request);
-        await storeWrite(at, request.name, request.text);
+        const write = writing.then(() => storeWrite(at, request.name, request.text));
+        writing = write.catch(() => undefined);
+        await write;
         remember(request, request.name, request.text);
         return {};
       },
