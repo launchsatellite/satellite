@@ -7,6 +7,7 @@ import {
   interruptsTurn,
   mainThread,
   nextState,
+  primaryClick,
   type SessionEvent,
   type SessionState,
 } from "./session-status.ts";
@@ -162,12 +163,40 @@ describe("answersQuestion", () => {
     expect(["\r", "1", "3", "\u001b[Z"].map(answersQuestion)).toEqual([true, true, true, true]);
   });
 
+  it("takes no click as a key answer", () => {
+    expect(answersQuestion("\u001b[<0;41;11m")).toBe(false);
+  });
+
   it("takes no Escape, arrow, letter, paste or typed text as an answer", () => {
     expect(
       ["\u001b", "\u001b[B", "y", "12", "\u001b[200~1\u001b[201~", "fix it\r", ""].map(
         answersQuestion,
       ),
     ).toEqual([false, false, false, false, false, false, false]);
+  });
+});
+
+describe("primaryClick", () => {
+  it("reads a press or release of the primary button with no modifier and its cell", () => {
+    expect(["\u001b[<0;41;11M", "\u001b[<0;41;11m"].map(primaryClick)).toEqual([
+      { pressed: true, cell: "41;11" },
+      { pressed: false, cell: "41;11" },
+    ]);
+  });
+
+  it("reads no motion, wheel, other button, modified click or joined reports", () => {
+    expect(
+      [
+        "\u001b[<32;41;11M",
+        "\u001b[<35;41;11M",
+        "\u001b[<64;41;11M",
+        "\u001b[<2;41;11m",
+        "\u001b[<4;41;11m",
+        "\u001b[<16;41;11m",
+        "\u001b[<0;41;11m\u001b[<0;41;11M",
+        "1",
+      ].map(primaryClick),
+    ).toEqual(Array.from({ length: 8 }, () => undefined));
   });
 });
 
