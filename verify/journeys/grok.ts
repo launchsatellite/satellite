@@ -6,6 +6,7 @@ import { promptTimeoutMs, stateIs, terminalFocused, visible, waitUntil } from ".
 
 const own = ["--no-leader"];
 const request = "login fix";
+const reports = process.platform !== "win32";
 
 async function starts(session: AppSession) {
   return (await session.standInEvents()).flatMap((event) =>
@@ -50,11 +51,15 @@ export const grokJourney: Journey = {
     await visible(session, "new-grok", "in the agent menu");
     assert.equal(await page.getByTestId("resume-grok").count(), 0, "Grok Build offered a resume");
     await page.getByTestId("new-grok").click();
-    await shows(session, "Reports on", "once Grok Build asked whether Satellite reads reports");
+    await shows(
+      session,
+      reports ? "Reports on" : "Reports off",
+      "once Grok Build asked whether Satellite reads reports",
+    );
     assert.deepEqual((await starts(session)).at(-1)?.args, own);
     await terminalFocused(session);
     await says(session, "work");
-    await stateIs(session, "session-tab-1", "working", "from Grok Build's report");
+    if (reports) await stateIs(session, "session-tab-1", "working", "from Grok Build's report");
     const tab = await page.getByTestId("session-tab-1").innerText();
     assert.ok(
       tab.includes("Grok Build") && !tab.includes("Working"),
@@ -70,6 +75,7 @@ export const grokJourney: Journey = {
     await page.getByTestId("create-workspace").click();
     await shows(session, `> ${request}`, "in the new workspace");
     assert.deepEqual((await starts(session)).at(-1)?.args, [...own, "--", request]);
+    if (!reports) return;
     await stateIs(session, "session-tab-1", "working", "from Grok Build's first report");
     await terminalFocused(session);
     await says(session, "ask");

@@ -606,25 +606,43 @@ describe("createTerminalSessions", () => {
       expect(spawnPty).not.toHaveBeenCalled();
     });
 
-    it("answers the support question, whole or cut, and follows the reports that come after", async () => {
+    it.skipIf(process.platform === "win32")(
+      "answers the support question, whole or cut, and follows the reports that come after",
+      async () => {
+        const sessions = create();
+        const { mine, sent } = owners();
+        await sessions.handlers["terminal.start"]({ id: terminalId(1), ...grok }, mine);
+        ptys[0]?.print(question.slice(0, 5));
+        expect(ptys[0]?.write).not.toHaveBeenCalled();
+        ptys[0]?.print(`${question.slice(5)}\u001b[c`);
+        ptys[0]?.print(question);
+        expect(ptys[0]?.write).toHaveBeenCalledExactlyOnceWith(question);
+        expect(sessions.closeState(terminalId(1), mine)).toEqual({ midTask: false, unseen: true });
+        ptys[0]?.print(report("blocked") + "\u001b]7501;state=working:id=sub\u001b\\");
+        expect(sessions.closeState(terminalId(1), mine)).toEqual({ midTask: true, unseen: false });
+        await vi.waitFor(() => {
+          expect(sent).toHaveBeenCalledWith(
+            expect.anything(),
+            "sessions.status",
+            expect.objectContaining({ status: "needs-you" }),
+          );
+        });
+      },
+    );
+
+    it("answers no support question on Windows, where the system's terminal answers first", async () => {
       const sessions = create();
-      const { mine, sent } = owners();
-      await sessions.handlers["terminal.start"]({ id: terminalId(1), ...grok }, mine);
-      ptys[0]?.print(question.slice(0, 5));
-      expect(ptys[0]?.write).not.toHaveBeenCalled();
-      ptys[0]?.print(`${question.slice(5)}\u001b[c`);
+      const { mine } = owners();
+      const platform = process.platform;
+      Object.defineProperty(process, "platform", { value: "win32" });
+      try {
+        await sessions.handlers["terminal.start"]({ id: terminalId(1), ...grok }, mine);
+      } finally {
+        Object.defineProperty(process, "platform", { value: platform });
+      }
       ptys[0]?.print(question);
-      expect(ptys[0]?.write).toHaveBeenCalledExactlyOnceWith(question);
+      expect(ptys[0]?.write).not.toHaveBeenCalled();
       expect(sessions.closeState(terminalId(1), mine)).toEqual({ midTask: false, unseen: true });
-      ptys[0]?.print(report("blocked") + "\u001b]7501;state=working:id=sub\u001b\\");
-      expect(sessions.closeState(terminalId(1), mine)).toEqual({ midTask: true, unseen: false });
-      await vi.waitFor(() => {
-        expect(sent).toHaveBeenCalledWith(
-          expect.anything(),
-          "sessions.status",
-          expect.objectContaining({ status: "needs-you" }),
-        );
-      });
     });
 
     it("answers the support question once, and never for Claude Code, Codex or a terminal", async () => {

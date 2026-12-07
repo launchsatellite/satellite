@@ -876,7 +876,7 @@ export function createTerminalSessions({
     session.pty = pty;
     running.add(session);
     const readReports = readsReports(session.program) ? createReportReader() : undefined;
-    let answers = session.program === "grok";
+    let answers = session.program === "grok" && process.platform !== "win32";
     pty.onData((data) => {
       if (session.ended) return;
       const read = readReports?.(data);
