@@ -40,6 +40,20 @@ describe("createInterfaceFile", () => {
     expect(await readFile(file, "utf8")).toBe(original);
   });
 
+  it("leaves a layout from a newer version exactly as it is and saves nothing over it", async () => {
+    const home = await mkdtemp(join(tmpdir(), "satellite-interface-file-"));
+    const file = join(home, "interface.json");
+    const original = '{"version":13,"agent":"later"}';
+    await writeFile(file, original);
+    const interfaceFile = createInterfaceFile(home);
+    const { state, notice } = await interfaceFile.load();
+    await interfaceFile.save(saved);
+    await interfaceFile.flush();
+    expect(state).toEqual({ ...defaultInterfaceState, guideSeen: true });
+    expect(notice).toMatch(/newer Satellite/);
+    expect(await readFile(file, "utf8")).toBe(original);
+  });
+
   it.skipIf(!permissionsApply)(
     "never writes over a bad layout file it could not move aside",
     async () => {

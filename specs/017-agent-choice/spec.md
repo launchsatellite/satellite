@@ -68,4 +68,4 @@ Codex is proven with a stand-in built from its source, and Grok Build with one b
 - [x] Satellite answers the support question once, in Grok Build sessions only, in time for Grok Build to report, and those reports move its pixel, Inbox and the closing question while child records do nothing. Proof, unit tests and journey `grok`.
 - [x] Its tab keeps the name Grok Build while its title changes. Proof, journey `grok`.
 - [x] A missing Grok Build, or one older than 2.0.13, shows how to install or update it and never starts. Proof, journey `grok` and unit tests.
-- [x] A layout that names Grok Build as the last used agent is one an older Satellite leaves alone. Proof, unit tests.
+- [x] A layout saved by a newer Satellite stays untouched, and this one starts with a fresh layout it doesn't save. A Satellite from before this change sets such a layout aside and starts fresh. Proof, unit tests.

@@ -139,7 +139,8 @@ const notices: Record<JsonReadOutcome["kind"], string | null> = {
     "Satellite couldn't read its saved layout or move it aside, so it started fresh and won't save layout changes for now.",
   "not-read":
     "Satellite couldn't open its saved layout, so it started fresh, left the file as it is and won't save layout changes for now.",
-  newer: null,
+  newer:
+    "Your layout was saved by a newer Satellite, so this one leaves it untouched and starts with a fresh one it won't save.",
 };
 const saveFailure =
   "Satellite couldn't save the layout. It keeps working and saves again on the next change.";
@@ -149,10 +150,12 @@ function clamp(value: number, { min, max }: { min: number; max: number }): numbe
 }
 
 async function readInterfaceFile(file: string): Promise<LoadedInterface> {
-  const { value, outcome } = await readJsonFile(file, fileSchema, {
-    ...defaultInterfaceState,
-    version: fileVersion,
-  });
+  const { value, outcome } = await readJsonFile(
+    file,
+    fileSchema,
+    { ...defaultInterfaceState, version: fileVersion },
+    fileVersion,
+  );
   return {
     state: {
       selected: value.selected,
@@ -169,7 +172,8 @@ async function readInterfaceFile(file: string): Promise<LoadedInterface> {
       guideSeen: outcome.kind === "read" || outcome.kind === "missing" ? value.guideSeen : true,
     },
     notice: notices[outcome.kind],
-    writable: outcome.kind !== "not-moved" && outcome.kind !== "not-read",
+    writable:
+      outcome.kind !== "not-moved" && outcome.kind !== "not-read" && outcome.kind !== "newer",
   };
 }
 
