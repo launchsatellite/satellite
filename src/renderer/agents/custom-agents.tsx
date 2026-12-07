@@ -192,8 +192,8 @@ export function CustomAgents({ agents, onAgents }: CustomAgentsProps) {
   return (
     <div ref={root} className="flex flex-col gap-3">
       <p className={note}>
-        Claude Code and Codex are built in. Add your own agent and it runs its own interface in a
-        session, with your rights. Satellite shows only whether it runs.
+        Claude Code, Codex and Grok Build are built in. Add your own agent and it runs its own
+        interface in a session, with your rights. Satellite shows only whether it runs.
       </p>
       {draft === null && agents.length > 0 && (
         <ul className="flex flex-col gap-2">

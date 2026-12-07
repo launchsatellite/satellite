@@ -7,6 +7,7 @@ import {
   authStatusArguments,
   checkClaude,
   checkCodexAlone,
+  checkGrokAlone,
   checkTools,
   claudeAnswerMs,
   launchableClaude,
@@ -107,8 +108,14 @@ describe("checkTools", () => {
     await checkTools();
     expect(run).toHaveBeenCalledTimes(8);
     expect(run).not.toHaveBeenCalledWith("codex", expect.anything(), expect.anything());
+    expect(run).not.toHaveBeenCalledWith("grok", expect.anything(), expect.anything());
     await Promise.all(Array.from({ length: 50 }, () => checkCodexAlone()));
     expect(run).toHaveBeenCalledTimes(9);
+    run.mockResolvedValue({ exitCode: 0, stdout: "grok 2.0.12 (a1b2c3d)\n", stderr: "" });
+    const grok = await Promise.all(Array.from({ length: 50 }, () => checkGrokAlone()));
+    expect(run).toHaveBeenCalledTimes(10);
+    expect(run).toHaveBeenLastCalledWith("grok", ["--version"], expect.anything());
+    expect(grok[49]).toEqual({ state: "too-old", version: "2.0.12", minimum: "2.0.13" });
   });
 
   it("reads a sign-in check that runs out of time as unconfirmed", async () => {

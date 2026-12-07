@@ -49,7 +49,7 @@ import {
   quitBoundMs,
   type TerminalSessions,
 } from "./terminal/terminal-sessions.ts";
-import { checkCodexAlone, checkTools } from "./tools/tool-check.ts";
+import { checkCodexAlone, checkGrokAlone, checkTools } from "./tools/tool-check.ts";
 import {
   appOrigin,
   handleAppProtocol,
@@ -190,6 +190,7 @@ async function start({
     {
       "tools.check": checkTools,
       "tools.check-codex": checkCodexAlone,
+      "tools.check-grok": checkGrokAlone,
       ...interfaceHandlers(interfaceFile, applyInterface, async () => {
         const recorded = await projects.store.list();
         return new Set(

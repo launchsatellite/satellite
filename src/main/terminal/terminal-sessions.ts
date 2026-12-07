@@ -42,9 +42,14 @@ import { claudeArgs, hookSettings, type ClaudeStart } from "../sessions/claude-l
 import type { HookListener } from "../sessions/hook-listener.ts";
 import type { LastSessions } from "../sessions/last-sessions.ts";
 import type { RunningRoot } from "../processes/processes-handlers.ts";
-import { launchableClaude, launchableCodex } from "../tools/tool-check.ts";
+import { launchableClaude, launchableCodex, launchableGrok } from "../tools/tool-check.ts";
 import { codexArgs } from "../sessions/codex-launch.ts";
-import { createReportReader, type ReportedStatus } from "../sessions/status-reports.ts";
+import { grokArgs } from "../sessions/grok-launch.ts";
+import {
+  createReportReader,
+  supportReply,
+  type ReportedStatus,
+} from "../sessions/status-reports.ts";
 import { drivenByVerify } from "../window/verification.ts";
 import {
   answersQuestion,
@@ -168,6 +173,7 @@ const startFailures = {
     "Claude Code couldn't start. Nothing in your project changed. Start it again, and reinstall Claude Code if it keeps failing.",
   codex:
     "Codex couldn't start. Nothing in your project changed. Start it again, and reinstall Codex if it keeps failing.",
+  grok: "Grok Build couldn't start. Nothing in your project changed. Start it again, and reinstall Grok Build if it keeps failing.",
   custom:
     "That agent couldn't start. Nothing in your project changed. Check its command in Settings, then start it again.",
   shell: "The terminal couldn't start. Nothing in your project changed. Try opening it again.",
@@ -220,21 +226,25 @@ function holdOf({ pty, sessionId, cwd }: Session): Hold | undefined {
   return { ...lostProcessOf(pty), launch: pty.launch, sessionId, folder: cwd };
 }
 
-function codexStatus({ reported, report, state }: Session) {
+function readsReports(program: Session["program"]): boolean {
+  return program === "codex" || program === "grok";
+}
+
+function reportedStatus({ reported, report, state }: Session) {
   return report ?? (reported ? state.status : "unseen");
 }
 
 function isMidTask(session: Session): boolean {
   const { program, hooks, hooksOff, state } = session;
   const hooked = hooks !== undefined && !hooksOff;
-  const status = program === "codex" ? codexStatus(session) : hooked ? state.status : "unseen";
+  const status = readsReports(program) ? reportedStatus(session) : hooked ? state.status : "unseen";
   return status !== "unseen" && (status === "working" || needsYou(status));
 }
 
 function isUnseen(session: Session): boolean {
   const { program, hooks, hooksOff, pty } = session;
   const unhooked = program === "claude" && (hooks === undefined || hooksOff);
-  const unreported = program === "codex" && codexStatus(session) === "unseen";
+  const unreported = readsReports(program) && reportedStatus(session) === "unseen";
   return program === "custom" || unhooked || unreported || pty?.before === null;
 }
 
@@ -305,7 +315,9 @@ export function createTerminalSessions({
       [...sessions.values()].flatMap((session) =>
         !session.ended &&
         session.dismissed !== true &&
-        (session.program === "claude" || session.program === "codex") &&
+        (session.program === "claude" ||
+          session.program === "codex" ||
+          session.program === "grok") &&
         needsYou(session.state.status)
           ? [{ workspace: session.workspace, owner: session.owner, reason: session.program }]
           : [],
@@ -696,6 +708,32 @@ export function createTerminalSessions({
     };
   };
 
+  const grokLaunch = async (session: WorkspaceSession): Promise<Launch | undefined> => {
+    if (session.resumed) {
+      throw new BridgeFailure(
+        "invalid-request",
+        "Grok Build lists its recent sessions when it starts. Start it, then pick one there.",
+      );
+    }
+    const command = await resolveTool("grok");
+    if (command === undefined) {
+      throw new BridgeFailure(
+        "tool-missing",
+        "Satellite can't find Grok Build. Install it, then start it again.",
+      );
+    }
+    const installed = await launchableGrok(command);
+    if (installed.state === "too-old") {
+      throw new BridgeFailure(
+        "tool-missing",
+        `Grok Build ${installed.version} is older than the ${installed.minimum} Satellite needs. Update it, then start it again.`,
+      );
+    }
+    if (isEnded(session)) return undefined;
+    session.sessionId = randomUUID();
+    return { command, args: grokArgs(session.firstMessage), prompted: false };
+  };
+
   const claudeLaunch = async (session: WorkspaceSession): Promise<Launch | undefined> => {
     const start = await startOf(session);
     const command = await resolveTool("claude");
@@ -767,6 +805,7 @@ export function createTerminalSessions({
     const plans = {
       claude: claudeLaunch,
       codex: codexLaunch,
+      grok: grokLaunch,
       custom: customLaunch,
       shell: shellLaunch,
     };
@@ -836,10 +875,16 @@ export function createTerminalSessions({
     session.prompted = prompted;
     session.pty = pty;
     running.add(session);
-    const readReport = session.program === "codex" ? createReportReader() : undefined;
+    const readReports = readsReports(session.program) ? createReportReader() : undefined;
+    let answers = session.program === "grok";
     pty.onData((data) => {
       if (session.ended) return;
-      session.report = readReport?.(data) ?? session.report;
+      const read = readReports?.(data);
+      if (answers && read?.asked === true) {
+        answers = false;
+        pty.write(supportReply);
+      }
+      session.report = read?.status ?? session.report;
       showReport(session);
       if (session.program === "claude") heardOutput(session);
       session.owner.emit("terminal.data", { id: session.id, data });

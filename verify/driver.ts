@@ -96,6 +96,7 @@ interface AppPaths {
   updates: string;
   missingClaude: string | undefined;
   missingCodex: string | undefined;
+  missingGrok: string | undefined;
   gitStandIn: boolean;
   environment: Readonly<Record<string, string>>;
 }
@@ -229,7 +230,7 @@ function command(target: AppTarget, repo: string): AppCommand {
   };
 }
 
-function standIn(tool: "claude" | "codex" | "gh" | "git"): string {
+function standIn(tool: "claude" | "codex" | "grok" | "gh" | "git"): string {
   return JSON.stringify([process.execPath, join(import.meta.dirname, "stand-ins", `${tool}.ts`)]);
 }
 
@@ -255,6 +256,7 @@ function appEnvironment(
     updates,
     missingClaude,
     missingCodex,
+    missingGrok,
     gitStandIn,
     environment,
   }: AppPaths,
@@ -289,6 +291,8 @@ function appEnvironment(
   }
   env["SATELLITE_CODEX"] =
     missingCodex === undefined ? standIn("codex") : JSON.stringify([missingCodex]);
+  env["SATELLITE_GROK"] =
+    missingGrok === undefined ? standIn("grok") : JSON.stringify([missingGrok]);
   if (missingClaude !== undefined) env["SATELLITE_CLAUDE"] = JSON.stringify([missingClaude]);
   else if (options.realClaude !== true) env["SATELLITE_CLAUDE"] = standIn("claude");
   return env;
@@ -702,6 +706,7 @@ export async function launchApp(options: LaunchOptions): Promise<AppSession> {
   const updates = join(temp, "updates.json");
   const missingClaude = "missing" in scenario.claude ? join(temp, "missing-claude") : undefined;
   const missingCodex = scenario.codex === undefined ? join(temp, "missing-codex") : undefined;
+  const missingGrok = scenario.grok === undefined ? join(temp, "missing-grok") : undefined;
   const gitConfig = recipeGitEnv(temp).GIT_CONFIG_GLOBAL;
   const gitStandIn = scenario.gitStandIn === true;
   const paths = {
@@ -718,6 +723,7 @@ export async function launchApp(options: LaunchOptions): Promise<AppSession> {
     updates,
     missingClaude,
     missingCodex,
+    missingGrok,
     gitStandIn,
     environment: scenario.environment ?? {},
   };

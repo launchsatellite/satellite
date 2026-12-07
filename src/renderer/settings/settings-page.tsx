@@ -354,7 +354,8 @@ export function SettingsPage({
             </Section>
             <Section title="Tools" testId="settings-tools">
               <p className={note}>
-                Satellite runs your own git, gh and Claude Code, and Codex if you start it.
+                Satellite runs your own git, gh and Claude Code, and Codex or Grok Build if you
+                start them.
               </p>
               <ToolChecks testPrefix="settings-check" />
             </Section>

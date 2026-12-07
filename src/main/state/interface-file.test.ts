@@ -40,6 +40,20 @@ describe("createInterfaceFile", () => {
     expect(await readFile(file, "utf8")).toBe(original);
   });
 
+  it("leaves a layout from a newer version exactly as it is and saves nothing over it", async () => {
+    const home = await mkdtemp(join(tmpdir(), "satellite-interface-file-"));
+    const file = join(home, "interface.json");
+    const original = '{"version":13,"agent":"later"}';
+    await writeFile(file, original);
+    const interfaceFile = createInterfaceFile(home);
+    const { state, notice } = await interfaceFile.load();
+    await interfaceFile.save(saved);
+    await interfaceFile.flush();
+    expect(state).toEqual({ ...defaultInterfaceState, guideSeen: true });
+    expect(notice).toMatch(/newer Satellite/);
+    expect(await readFile(file, "utf8")).toBe(original);
+  });
+
   it.skipIf(!permissionsApply)(
     "never writes over a bad layout file it could not move aside",
     async () => {
@@ -68,14 +82,14 @@ describe("createInterfaceFile", () => {
     expect(notice).toMatch(/set that file aside and started fresh\.$/);
   });
 
-  it("writes the layout as version 11 with whether the guide was seen, the sidebar and the rail", async () => {
+  it("writes the layout as version 12 with whether the guide was seen, the sidebar and the rail", async () => {
     const home = await mkdtemp(join(tmpdir(), "satellite-interface-file-"));
     const interfaceFile = createInterfaceFile(home);
     await interfaceFile.save({ ...saved, notifications: false, sidebar: "hidden", rail: "hidden" });
     await interfaceFile.flush();
     const written: unknown = JSON.parse(await readFile(join(home, "interface.json"), "utf8"));
     expect(written).toMatchObject({
-      version: 11,
+      version: 12,
       sidebar: "hidden",
       rail: "hidden",
       notifications: false,
@@ -122,6 +136,19 @@ describe("createInterfaceFile", () => {
     expect((await createInterfaceFile(home).load()).state.railTab).toEqual(railTab);
   });
 
+  it("reads a version 11 layout as it is and keeps Grok Build chosen later", async () => {
+    const home = await mkdtemp(join(tmpdir(), "satellite-interface-file-"));
+    await writeFile(
+      join(home, "interface.json"),
+      JSON.stringify({ version: 11, ...saved, agent: "codex" }),
+    );
+    const interfaceFile = createInterfaceFile(home);
+    expect((await interfaceFile.load()).state).toEqual({ ...saved, agent: "codex" });
+    await interfaceFile.save({ ...saved, agent: "grok" });
+    await interfaceFile.flush();
+    expect((await createInterfaceFile(home).load()).state.agent).toBe("grok");
+  });
+
   it("falls back to Workspace for a rail tab that names no valid view", async () => {
     const home = await mkdtemp(join(tmpdir(), "satellite-interface-file-"));
     const railTab = { extensionId: "../climb", viewId: "note" };
@@ -159,7 +186,7 @@ describe("createInterfaceFile", () => {
     const next = await createInterfaceFile(home).load();
     expect(JSON.parse(await readFile(file, "utf8"))).toEqual({
       ...defaultInterfaceState,
-      version: 11,
+      version: 12,
       guideSeen: true,
     });
     expect(next).toEqual({ state: { ...defaultInterfaceState, guideSeen: true }, notice: null });
@@ -302,13 +329,14 @@ describe("createInterfaceFile", () => {
     }
   });
 
-  it("sets aside a version 11 file with a field it does not know or an unknown agent, a version 8 file with answer cards, a version 7 file with a custom agent, a version 6 file with an agent, a version 5 file with a rail and a version 10 file with a rail tab", async () => {
+  it("sets aside a version 11 file with a field it does not know, an unknown agent or Grok Build, a version 8 file with answer cards, a version 7 file with a custom agent, a version 6 file with an agent, a version 5 file with a rail and a version 10 file with a rail tab", async () => {
     const files = [
       { version: 10, ...saved },
       { version: 8, ...saved },
       { version: 11, ...saved, extra: true },
       { version: 11, ...saved, agent: "constructor" },
       { version: 11, ...saved, agent: "custom:mine" },
+      { version: 11, ...saved, agent: "grok" },
       { version: 7, ...beforeCards, agent: `custom:${randomUUID()}` },
       { version: 6, ...beforeCards },
       { version: 5, ...beforeCards },

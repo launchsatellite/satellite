@@ -87,7 +87,7 @@ describe("spawnPty", () => {
         resolve("ended");
       });
       pty.onData((data) => {
-        const status = read(data);
+        const { status } = read(data);
         if (status !== undefined) resolve(status);
       });
     });

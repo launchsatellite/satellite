@@ -9,11 +9,16 @@ const codexScript: InstallFix = {
   kind: "command",
   text: "curl -fsSL https://chatgpt.com/codex/install.sh | sh",
 };
+const grokScript: InstallFix = {
+  kind: "command",
+  text: "curl -fsSL https://x.ai/cli/unified/install.sh | bash",
+};
 const macos: Record<Tool, InstallFix> = {
   git: { kind: "command", text: "xcode-select --install" },
   gh: { kind: "command", text: "brew install gh" },
   claude: claudeScript,
   codex: codexScript,
+  grok: grokScript,
 };
 const windows: Record<Tool, InstallFix> = {
   git: { kind: "command", text: "winget install --id Git.Git -e --source winget" },
@@ -23,12 +28,17 @@ const windows: Record<Tool, InstallFix> = {
     kind: "command",
     text: 'powershell -ExecutionPolicy ByPass -c "irm https://chatgpt.com/codex/install.ps1 | iex"',
   },
+  grok: {
+    kind: "command",
+    text: 'powershell -ExecutionPolicy ByPass -c "irm https://x.ai/cli/unified/install.ps1 | iex"',
+  },
 };
 const linux: Record<Tool, InstallFix> = {
   git: { kind: "address", text: "https://git-scm.com/install/linux" },
   gh: { kind: "address", text: "https://github.com/cli/cli/blob/trunk/docs/install_linux.md" },
   claude: claudeScript,
   codex: codexScript,
+  grok: grokScript,
 };
 
 export function installCommand(tool: Tool): InstallFix {

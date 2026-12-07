@@ -4,7 +4,11 @@ import { createReportReader } from "./status-reports.ts";
 const report = (body: string, end = "\u001b\\") => `\u001b]7501;${body}${end}`;
 const read = (...chunks: string[]) => {
   const reader = createReportReader();
-  return chunks.map(reader).findLast((status) => status !== undefined);
+  return chunks.map((chunk) => reader(chunk).status).findLast((status) => status !== undefined);
+};
+const asks = (...chunks: string[]) => {
+  const reader = createReportReader();
+  return chunks.map((chunk) => reader(chunk).asked);
 };
 
 describe("createReportReader", () => {
@@ -52,6 +56,23 @@ describe("createReportReader", () => {
     expect(read(data)).toBeUndefined();
     expect(read(...data.split(/(?=[^])/u))).toBeUndefined();
     expect(read(data, report("state=working"))).toBe("working");
+  });
+
+  it("hears the support question, whole or cut, beside a report", () => {
+    expect(asks(report("?"))).toEqual([true]);
+    expect(asks(report(" ? ", "\u0007"))).toEqual([true]);
+    expect(asks("\u001b]75", "01;?\u001b", "\\")).toEqual([false, false, true]);
+    expect(asks(report("?") + report("state=working"), "")).toEqual([true, false]);
+    expect(read(report("?") + report("state=working"))).toBe("working");
+  });
+
+  it.each([
+    ["an answer with lists", report("?:states=idle")],
+    ["a report", report("state=done")],
+    ["no end", "\u001b]7501;?"],
+    ["another sequence", "\u001b]0;7501;?\u0007"],
+  ])("hears no support question in %s", (_, data) => {
+    expect(asks(data)).toEqual([false]);
   });
 
   it("finds the next report right after a broken one", () => {

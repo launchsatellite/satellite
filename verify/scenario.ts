@@ -70,6 +70,7 @@ export const strippedVariables: ReadonlySet<string> = new Set([
   "NODE_OPTIONS",
   "SATELLITE_CLAUDE",
   "SATELLITE_CODEX",
+  "SATELLITE_GROK",
   "SATELLITE_GIT",
   "CLAUDECODE",
 ]);
@@ -137,6 +138,7 @@ export const scenarioSchema = z.strictObject({
     .optional(),
   gh: z.array(ghAnswerSchema),
   codex: z.strictObject({ version: z.string() }).optional(),
+  grok: z.strictObject({ version: z.string() }).optional(),
   claude: z.union([
     z.strictObject({
       version: z.string(),

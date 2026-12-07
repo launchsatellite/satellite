@@ -26,6 +26,7 @@ const profile = {
   shown: { claude: "/profiles/work/claude", codex: null },
 } as const;
 const codexCheck: AgentState = { state: "too-old", version: "0.171.0", minimum: "0.172.0" };
+const grokCheck: AgentState = { state: "too-old", version: "1.0.106", minimum: "2.0.13" };
 
 function spies() {
   const handlers = {
@@ -33,6 +34,7 @@ function spies() {
     "tools.check-codex": vi.fn<BridgeHandler<"tools.check-codex">>(() =>
       Promise.resolve(codexCheck),
     ),
+    "tools.check-grok": vi.fn<BridgeHandler<"tools.check-grok">>(() => Promise.resolve(grokCheck)),
     "agents.list": vi.fn<BridgeHandler<"agents.list">>(() =>
       Promise.resolve({ agents: [], notice: null }),
     ),
@@ -456,12 +458,15 @@ describe("createBridgeRouter", () => {
       { program: "codex-nightly" },
       { program: ["codex"] },
     ];
-    for (const extra of codexExtras) {
-      const result = await route("terminal.start", { ...codex, ...extra }, owner);
-      expect(result, JSON.stringify(extra)).toMatchObject({
-        ok: false,
-        error: { code: "invalid-request" },
-      });
+    const grok = { ...codex, program: "grok" };
+    for (const extra of [...codexExtras, { program: "grok-build" }, { leader: true }]) {
+      for (const start of [codex, grok]) {
+        const result = await route("terminal.start", { ...start, ...extra }, owner);
+        expect(result, JSON.stringify(extra)).toMatchObject({
+          ok: false,
+          error: { code: "invalid-request" },
+        });
+      }
     }
     const custom = { ...codex, program: "custom", agent: `custom:${terminalId}` };
     const customExtras = [
@@ -492,6 +497,8 @@ describe("createBridgeRouter", () => {
     expect(handlers["terminal.start"]).toHaveBeenCalledWith(custom, owner);
     expect(await route("terminal.start", codex, owner)).toMatchObject({ ok: true });
     expect(handlers["terminal.start"]).toHaveBeenCalledWith(codex, owner);
+    expect(await route("terminal.start", grok, owner)).toMatchObject({ ok: true });
+    expect(handlers["terminal.start"]).toHaveBeenCalledWith(grok, owner);
     expect(await route("terminal.start", valid, owner)).toMatchObject({ ok: true });
     expect(handlers["terminal.start"]).toHaveBeenCalledWith(valid, owner);
     expect(await route("terminal.start", shell, owner)).toMatchObject({ ok: true });
@@ -1040,6 +1047,7 @@ describe("createBridgeRouter", () => {
     expect(handlers["terminal.resize"]).toHaveBeenCalledWith(request, owner);
     expect(await route("tools.check", {}, owner)).toEqual({ ok: true, value: toolCheck });
     expect(await route("tools.check-codex", {}, owner)).toEqual({ ok: true, value: codexCheck });
+    expect(await route("tools.check-grok", {}, owner)).toEqual({ ok: true, value: grokCheck });
   });
 
   it("turns a BridgeFailure into its code and message and any other error into failed without its stack", async () => {
