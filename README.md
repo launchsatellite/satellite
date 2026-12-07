@@ -6,7 +6,7 @@ Agents stay in orbit and do the work. You stay at the centre.
 
 ## Status
 
-Early. Satellite holds your projects in one window and gives each piece of work a workspace, a worktree and branch made in one step with your agent started in it, and archived once you have seen what would be lost. The real Claude Code, Codex as a preview or an agent you add runs in a terminal in the centre, the rail beside it reads the workspace's changes, files and what still blocks its pull request, and Inbox says when an agent waits on you. One click on a project shows every live agent in it at once. Extensions add views of your own to the rail or beside your sessions, and [EXTENSIONS.md](EXTENSIONS.md) says how to build one. A short guide walks a first project through it. [SATELLITE.md](SATELLITE.md) says what the product is, and the [specs index](specs/README.md) shows what is built.
+Early. Satellite holds your projects in one window and gives each piece of work a workspace, a worktree and branch made in one step with your agent started in it, and archived once you have seen what would be lost. The real Claude Code, Codex or an agent you add runs in a terminal in the centre, the rail beside it reads the workspace's changes, files and what still blocks its pull request, and Inbox says when an agent waits on you. One click on a project shows every live agent in it at once. Extensions add views of your own to the rail or beside your sessions, and [EXTENSIONS.md](EXTENSIONS.md) says how to build one. A short guide walks a first project through it. [SATELLITE.md](SATELLITE.md) says what the product is, and the [specs index](specs/README.md) shows what is built.
 
 ## Install
 

@@ -92,7 +92,7 @@ const labels: Record<Kind, string> = {
   message: "Start with a message",
   resume: "Resume",
 };
-const reserved = new Set([...Object.values(agentNames), "Codex (preview)", "Terminal"].map(folded));
+const reserved = new Set([...Object.values(agentNames), "Terminal"].map(folded));
 const notSaved = "Satellite couldn't save your agents. Nothing changed. Try again.";
 
 function folded(name: string): string {

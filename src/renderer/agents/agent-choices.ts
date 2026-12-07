@@ -23,7 +23,7 @@ const claude: AgentChoice = {
 const codex: AgentChoice = {
   agent: "codex",
   name: agentNames.codex,
-  label: `${agentNames.codex} (preview)`,
+  label: agentNames.codex,
   testKey: "codex",
   takesMessage: true,
   listsSessions: true,

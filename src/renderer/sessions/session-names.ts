@@ -13,7 +13,6 @@ interface NamedSession {
   workspace: { projectId: string; workspace: string };
 }
 
-export const codexNote = "Codex is a preview here. It hasn't been tested with a real account.";
 export const terminalName = "Terminal";
 
 const nameChars = 80;
