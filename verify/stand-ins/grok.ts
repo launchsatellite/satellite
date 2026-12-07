@@ -13,6 +13,7 @@ const states: ReadonlyMap<string, string> = new Map([
 
 const args = process.argv.slice(2);
 let line = "";
+let held = "";
 let probe = "";
 let support: "asking" | "on" | "off" = "asking";
 let waiting: string | undefined;
@@ -20,22 +21,42 @@ let spin = 0;
 
 function typedText(data: string): string {
   let typed = "";
-  for (let at = 0; at < data.length; at += 1) {
+  let at = 0;
+  while (at < data.length) {
     if (data[at] !== escape) {
       typed += data[at] ?? "";
+      at += 1;
       continue;
     }
-    const kind = data[at + 1];
-    at += 1;
-    if (kind === "]") {
-      while (at + 1 < data.length && data[at + 1] !== "\u0007" && data[at + 1] !== escape) at += 1;
-      at += data[at + 1] === escape ? 2 : 1;
-    } else if (kind === "[") {
-      while (at + 1 < data.length && !/[A-Za-z~]/u.test(data[at + 1] ?? "")) at += 1;
-      at += 1;
-    } else if (kind === "O") at += 1;
+    const end = sequenceEnd(data, at);
+    if (end === undefined) {
+      held = data.slice(at);
+      return typed;
+    }
+    at = end;
   }
+  held = "";
   return typed;
+}
+
+function sequenceEnd(data: string, start: number): number | undefined {
+  const kind = data[start + 1];
+  if (kind === undefined) return undefined;
+  if (kind === "]") {
+    for (let at = start + 2; at < data.length; at += 1) {
+      if (data[at] === "\u0007") return at + 1;
+      if (data[at] === escape) return at + 1 < data.length ? at + 2 : undefined;
+    }
+    return undefined;
+  }
+  if (kind === "[") {
+    for (let at = start + 2; at < data.length; at += 1) {
+      if (/[A-Za-z~]/u.test(data[at] ?? "")) return at + 1;
+    }
+    return undefined;
+  }
+  if (kind === "O") return start + 2 < data.length ? start + 3 : undefined;
+  return start + 2;
 }
 
 function title(text: string): void {
@@ -66,7 +87,7 @@ function hear(data: string): void {
     if (probe.includes(`${escape}]7501;?`)) settle("on");
     else if (attributesReply.test(probe)) settle("off");
   }
-  const typed = typedText(data);
+  const typed = typedText(held + data);
   process.stdout.write(typed.replaceAll("\r", "\r\n"));
   line += typed;
   const at = line.lastIndexOf("\r");
