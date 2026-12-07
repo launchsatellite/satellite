@@ -61,6 +61,8 @@ const escape = "\u001b";
 const ctrlC = "\u0003";
 const shiftTab = "\u001b[Z";
 const answerKeys = new Set(["\r", shiftTab, "0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]);
+const clickStart = "\u001b[<0;";
+const clickEnd = /^\d{1,4};\d{1,4}m$/;
 
 function asking(current: SessionState, agent: Agent): SessionState {
   const askers = current.status === "needs-you" ? current.askers : [];
@@ -96,7 +98,10 @@ export function failureOf(error: unknown): TurnFailure {
 }
 
 export function answersQuestion(data: string): boolean {
-  return answerKeys.has(data);
+  return (
+    answerKeys.has(data) ||
+    (data.startsWith(clickStart) && clickEnd.test(data.slice(clickStart.length)))
+  );
 }
 
 export function declinesQuestion(data: string): boolean {
