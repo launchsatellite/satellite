@@ -32,7 +32,7 @@ People work with more than one coding agent, and some build their own. Each sess
 | `--no-daemon` for Codex | Codex's shared background server | Work in a shared server would outlive the session and hide from Running processes, closing and crash recovery. |
 | Status reports for Codex | Codex hooks, reading its screen | Its hooks need the user's trust, which Satellite never gives for them. A screen changes with every release. |
 | `--no-leader` for Grok Build | Grok's shared background service | Work in a shared service would outlive the session and hide from Running processes, closing and crash recovery. |
-| Answering Grok Build's support question once | Grok Build's hooks, its terminal title, a setting written into its config | Its hooks run only in a folder the user trusted, from files that are the user's. Its title changes with every release and setting. Its config is the user's. |
+| Answering Grok Build's support question once, apart from on Windows | Grok Build's hooks, its terminal title, a setting written into its config | Its hooks run only in a folder the user trusted, from files that are the user's. Its title changes with every release and setting. Its config is the user's. |
 | Grok Build's own start screen for earlier sessions | `--resume` with no id | That resumes the folder's newest session, which can be another tab's. |
 | Codex's own list to resume | `resume --last` | The last session can be another tab's. |
 | Codex named like Claude Code | Codex (preview) with a note that it has not been tested with a real account | Built-in agents are equals, and Codex's support is proven with a stand-in built from its source. |
@@ -66,7 +66,7 @@ Codex is proven with a stand-in built from its source, and Grok Build with one b
 - [x] The choices look right in light and dark. Proof, screenshots.
 - [x] Grok Build starts in the workspace's folder with `--no-leader` and the request as one argument after `--`, and offers no resume. Proof, unit tests and journey `grok`.
 - [x] On macOS and Linux Satellite answers the support question once, in Grok Build sessions only, in time for Grok Build to report, and those reports move its pixel, Inbox and the closing question while child records do nothing. Proof, unit tests and journey `grok`.
-- [x] On Windows Satellite never answers, and a Grok Build session reads as unseen, so closing and quitting ask. Proof, a unit test and journey `grok` on Windows.
+- [x] On Windows Satellite doesn't answer, and a Grok Build session reads as unseen, so closing and quitting ask. Proof, a unit test and journey `grok` on Windows.
 - [x] Its tab keeps the name Grok Build while its title changes. Proof, journey `grok`.
 - [x] A missing Grok Build, or one older than 2.0.13, shows how to install or update it and never starts. Proof, journey `grok` and unit tests.
 - [x] A layout saved by a newer Satellite stays untouched, and this one starts with a fresh layout it doesn't save. A Satellite from before this change sets such a layout aside and starts fresh. Proof, unit tests.

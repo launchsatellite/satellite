@@ -75,7 +75,12 @@ export const grokJourney: Journey = {
     await page.getByTestId("create-workspace").click();
     await shows(session, `> ${request}`, "in the new workspace");
     assert.deepEqual((await starts(session)).at(-1)?.args, [...own, "--", request]);
-    if (!reports) return;
+    if (!reports) {
+      await page.getByTestId("close-session-1").click();
+      await visible(session, "close-session-dialog", "with Grok Build's status unseen");
+      await page.getByTestId("close-session-cancel").click();
+      return;
+    }
     await stateIs(session, "session-tab-1", "working", "from Grok Build's first report");
     await terminalFocused(session);
     await says(session, "ask");
