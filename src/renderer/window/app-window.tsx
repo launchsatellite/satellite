@@ -38,10 +38,12 @@ import {
 import { useGuide } from "../guide/use-guide.ts";
 import { InboxList } from "../inbox/inbox-list.tsx";
 import {
+  dismissKey,
   inboxReasons,
   inboxRows,
   nextInboxTarget,
   noticeTarget,
+  type InboxReason,
   type InboxTarget,
 } from "../inbox/inbox.ts";
 import type { ShownFile } from "../files/files-view.tsx";
@@ -88,7 +90,7 @@ import { closingPlace } from "../sessions/closing-place.ts";
 import { LinkDialog } from "../sessions/link-dialog.tsx";
 import { SessionsPane } from "../sessions/sessions-pane.tsx";
 import { AnswerCard, type CardSlot } from "../answer-card/answer-card.tsx";
-import { cardTurn, putOffKey } from "../answer-card/card-queue.ts";
+import { cardTurn } from "../answer-card/card-queue.ts";
 import { useCloseSession } from "../sessions/use-close-session.ts";
 import { agentChoices, choiceOf } from "../agents/agent-choices.ts";
 import { AgentsProvider } from "../agents/agents-context.tsx";
@@ -1303,25 +1305,30 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const askProcessPort = useCallback((url: string) => {
     setAsking({ address: url, description: portLinkSentence });
   }, []);
+  const allReasons = useMemo(
+    () => inboxReasons(openAgents, pullRequests.needing),
+    [openAgents, pullRequests.needing],
+  );
+  const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
   const inbox = useMemo(
     () =>
-      inboxRows(inboxReasons(openAgents, pullRequests.needing), ({ projectId, workspace }) =>
-        (projects ?? []).some(
-          (project) =>
-            project.id === projectId &&
-            project.workspaces.some((listed) => listed.key === workspace),
-        ),
+      inboxRows(
+        allReasons.filter((reason) => !dismissed.has(dismissKey(reason))),
+        ({ projectId, workspace }) =>
+          (projects ?? []).some(
+            (project) =>
+              project.id === projectId &&
+              project.workspaces.some((listed) => listed.key === workspace),
+          ),
       ),
-    [openAgents, pullRequests.needing, projects],
+    [allReasons, dismissed, projects],
   );
   const [onScreenTabs, setOnScreenTabs] = useState("");
-  const [putOff, setPutOff] = useState<ReadonlySet<string>>(new Set());
   const [cardSlot, setCardSlot] = useState<CardSlot | null>(null);
   const waitingReasons = useMemo(() => inbox.flatMap((row) => row.reasons), [inbox]);
   const waitingTabs = useMemo(
-    () =>
-      new Set(waitingReasons.flatMap((reason) => (reason.kind === "session" ? [reason.tab] : []))),
-    [waitingReasons],
+    () => new Set(allReasons.flatMap((reason) => (reason.kind === "session" ? [reason.tab] : []))),
+    [allReasons],
   );
   const paneShown = sessionsShown && (page === null || settingsShown);
   const turn = useMemo(
@@ -1330,24 +1337,27 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
         ? cardTurn(
             waitingReasons,
             new Set(paneShown ? onScreenTabs.split(" ").filter((key) => key !== "") : []),
-            putOff,
           )
         : undefined,
-    [state.answerCards, waitingReasons, paneShown, onScreenTabs, putOff],
+    [state.answerCards, waitingReasons, paneShown, onScreenTabs],
   );
-  const putOffCard = useCallback(
-    (reason: { tab: string; since: number }) => {
-      setPutOff(
+  const dismiss = useCallback(
+    (reasons: readonly InboxReason[]) => {
+      const live = new Set(allReasons.map(dismissKey));
+      setDismissed(
         (current) =>
-          new Set([
-            ...[...current].filter((key) =>
-              waitingReasons.some((one) => one.kind === "session" && putOffKey(one) === key),
-            ),
-            putOffKey(reason),
-          ]),
+          new Set([...[...current].filter((key) => live.has(key)), ...reasons.map(dismissKey)]),
       );
+      for (const reason of reasons) {
+        void invoke(
+          "inbox.dismiss",
+          reason.kind === "session"
+            ? { session: reason.terminalId }
+            : { pullRequest: reason.workspace },
+        );
+      }
     },
-    [waitingReasons],
+    [allReasons],
   );
   const needing = useMemo(
     () => inbox.map(({ workspace }) => `${workspace.projectId}/${workspace.workspace}`).join("\n"),
@@ -2548,6 +2558,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                       projects={projects}
                       selected={state.selected}
                       onOpen={openFromInbox}
+                      onDismiss={dismiss}
                     />
                   )
                 }
@@ -2712,7 +2723,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                   projects={projects}
                   onSlot={setCardSlot}
                   onOpenWorkspace={openFromInbox}
-                  onPutOff={putOffCard}
+                  onDismiss={dismiss}
                 />
               )}
               {folderOver === "centre" && (

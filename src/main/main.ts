@@ -220,6 +220,12 @@ async function start({
       ...pullRequests.handlers,
       ...processes.handlers,
       ...linkHandlers(),
+      "inbox.dismiss": (request, owner) =>
+        Promise.resolve().then(() => {
+          if ("session" in request) terminals.dismiss(request.session, owner);
+          else pullRequests.dismiss(request.pullRequest, owner);
+          return {};
+        }),
       ...windowFrameHandlers,
       ...shownUpdates.handlers,
       ...watch.handlers,

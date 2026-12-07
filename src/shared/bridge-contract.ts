@@ -1028,6 +1028,13 @@ export const bridgeRequests = {
     response: empty,
   },
   "extensions.helper-restart": { request: z.strictObject({ id: extensionId }), response: empty },
+  "inbox.dismiss": {
+    request: z.union([
+      z.strictObject({ session: terminalId }),
+      z.strictObject({ pullRequest: workspaceRef }),
+    ]),
+    response: empty,
+  },
   "links.open": {
     request: z.strictObject({ url: z.string().min(1).max(bridgeLimits.linkChars) }),
     response: empty,

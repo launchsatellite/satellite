@@ -1197,6 +1197,30 @@ describe("createTerminalSessions", () => {
       expect(ptys[0]?.write.mock.calls).toEqual([["1"], ["\u001b"]]);
     });
 
+    it("stops counting a dismissed need until the session needs you anew", async () => {
+      const listener = fakeListener();
+      const onNeeding = vi.fn<(needing: readonly Needing[]) => void>();
+      const sessions = create({ listener, onNeeding });
+      const { mine, theirs } = owners();
+      const id = terminalId(1);
+      await sessions.handlers["terminal.start"]({ id, ...size }, mine);
+      const launchId = listener.open.mock.calls[0]?.[0] ?? "";
+      const counted = () => onNeeding.mock.calls.at(-1)?.[0].length;
+      sessions.hookEvent(launchId, { name: "PermissionRequest", agent: "" }, null);
+      expect(counted()).toBe(1);
+      expect(() => {
+        sessions.dismiss(id, theirs);
+      }).toThrow();
+      sessions.dismiss(id, mine);
+      expect(counted()).toBe(0);
+      sessions.hookEvent(launchId, { name: "PermissionRequest", agent: "helper" }, null);
+      expect(counted()).toBe(0);
+      sessions.hookEvent(launchId, { name: "PostToolUse", agent: "" }, null);
+      sessions.hookEvent(launchId, { name: "PostToolUse", agent: "helper" }, null);
+      sessions.hookEvent(launchId, { name: "PermissionRequest", agent: "" }, null);
+      expect(counted()).toBe(1);
+    });
+
     it("answers on a click whose release lands where it was pressed, never on a drag", async () => {
       const { id, latest, write, hook } = await started();
       const asking = { id, status: "needs-you", failure: null, hooksOff: false };

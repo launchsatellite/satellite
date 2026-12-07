@@ -1,20 +1,29 @@
 import { useLayoutEffect, useRef } from "react";
 import type { ProjectView, WorkspaceRef } from "../../shared/bridge-contract.ts";
 import { repeatedNames, shownProject } from "../../shared/project-names.ts";
+import { visibleText } from "../../shared/visible-text.ts";
 import { workspaceLabel } from "../projects/use-projects.ts";
+import { Button } from "../ui/button.tsx";
 import { ProjectTile } from "../ui/project-tile.tsx";
 import { rowLook, rowRing } from "../ui/row-look.ts";
 import { Tooltip } from "../ui/tooltip.tsx";
 import { withUniqueTestIds } from "../ui/unique-test-ids.ts";
 import { VisibleName } from "../ui/visible-name.tsx";
 import { WorkspaceIcon } from "../ui/workspace-icon.tsx";
-import { reasonSentence, rowName, type InboxRow, type InboxTarget } from "./inbox.ts";
+import {
+  reasonSentence,
+  rowName,
+  type InboxReason,
+  type InboxRow,
+  type InboxTarget,
+} from "./inbox.ts";
 
 interface InboxListProps {
   rows: readonly InboxRow[];
   projects: readonly ProjectView[];
   selected: WorkspaceRef | null;
   onOpen: (target: InboxTarget) => void;
+  onDismiss: (reasons: readonly InboxReason[]) => void;
 }
 interface ShownRow {
   key: string;
@@ -25,6 +34,7 @@ interface ShownRow {
   sentence: string;
 }
 
+const hoverAction = "opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100";
 const focusRing =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 
@@ -56,7 +66,7 @@ function shownRows(rows: readonly InboxRow[], projects: readonly ProjectView[]):
   );
 }
 
-export function InboxList({ rows, projects, selected, onOpen }: InboxListProps) {
+export function InboxList({ rows, projects, selected, onOpen, onDismiss }: InboxListProps) {
   const shown = shownRows(rows, projects);
   const keys = shown.map(({ key }) => key).join("\n");
   const section = useRef<HTMLElement>(null);
@@ -72,7 +82,9 @@ export function InboxList({ rows, projects, selected, onOpen }: InboxListProps) 
     focused.current = null;
     const active = document.activeElement;
     if (active !== null && active !== document.body && active.isConnected) return;
-    const buttons = [...(list.current?.querySelectorAll("button") ?? [])];
+    const buttons = [
+      ...(list.current?.querySelectorAll<HTMLButtonElement>("button[data-reason]") ?? []),
+    ];
     const next = buttons[Math.min(was.indexOf(key), buttons.length - 1)] ?? section.current;
     next?.focus();
   }, [keys]);
@@ -110,24 +122,27 @@ export function InboxList({ rows, projects, selected, onOpen }: InboxListProps) 
             const current = selected?.projectId === projectId && selected.workspace === workspace;
             const full = rowName(label, project, sentence);
             return (
-              <li key={key}>
+              <li
+                key={key}
+                className="group relative"
+                onFocus={() => {
+                  focused.current = key;
+                }}
+                onBlur={(event) => {
+                  if (event.currentTarget.isConnected) focused.current = null;
+                }}
+              >
                 <Tooltip text={full}>
                   <button
                     type="button"
                     data-testid={testId}
                     data-reason={row.reasons[0]?.kind}
                     aria-label={full}
-                    onFocus={() => {
-                      focused.current = key;
-                    }}
-                    onBlur={(event) => {
-                      if (event.currentTarget.isConnected) focused.current = null;
-                    }}
                     onClick={() => {
                       const [oldest] = row.reasons;
                       if (oldest !== undefined) onOpen(oldest);
                     }}
-                    className={`flex w-full items-start gap-2 px-2 py-[6px] text-left text-[13px] whitespace-nowrap ${rowLook(current)} ${rowRing}`}
+                    className={`flex w-full items-start gap-2 px-2 py-[6px] text-left text-[13px] whitespace-nowrap group-hover:pr-8 group-has-[:focus-visible]:pr-8 ${rowLook(current)} ${rowRing}`}
                   >
                     <span className="mt-[3px] flex flex-none">
                       <ProjectTile projectId={projectId} size={14} />
@@ -156,6 +171,19 @@ export function InboxList({ rows, projects, selected, onOpen }: InboxListProps) 
                     </span>
                   </button>
                 </Tooltip>
+                <span className={`absolute top-[4px] right-[2px] flex ${hoverAction}`}>
+                  <Button
+                    variant="ghost"
+                    size="small"
+                    icon="close"
+                    label="Dismiss"
+                    tooltip={`Dismiss ${visibleText(label)}`}
+                    testId={`${testId}-dismiss`}
+                    onClick={() => {
+                      onDismiss(row.reasons);
+                    }}
+                  />
+                </span>
               </li>
             );
           })}

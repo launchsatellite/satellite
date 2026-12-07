@@ -82,6 +82,7 @@ export interface TerminalSessions {
   sessionsInside: WorkspaceSessions;
   stopProject(projectId: string): Promise<boolean>;
   hookEvent(launchId: string, event: SessionEvent, sessionId: string | null): void;
+  dismiss(id: string, owner: BridgeOwner): void;
   roots(): RunningRoot[];
   closeState(id: string, owner: BridgeOwner): { midTask: boolean; unseen: boolean } | undefined;
   quitStates(): { sessions: number; midTask: number; unseen: number; lost: number };
@@ -133,6 +134,7 @@ interface SessionCore {
   report?: ReportedStatus | undefined;
   reportTimer?: NodeJS.Timeout | undefined;
   typed: boolean;
+  dismissed?: boolean;
   pressedAt?: string;
   submittedAt?: number;
   prompted?: boolean;
@@ -302,6 +304,7 @@ export function createTerminalSessions({
     onNeeding(
       [...sessions.values()].flatMap((session) =>
         !session.ended &&
+        session.dismissed !== true &&
         (session.program === "claude" || session.program === "codex") &&
         needsYou(session.state.status)
           ? [{ workspace: session.workspace, owner: session.owner, reason: session.program }]
@@ -312,6 +315,7 @@ export function createTerminalSessions({
 
   const move = (session: Session, event: SessionEvent) => {
     session.state = nextState(session.state, event);
+    if (!needsYou(session.state.status)) session.dismissed = false;
     tellNeeding();
     showStatus(session);
   };
@@ -1025,6 +1029,12 @@ export function createTerminalSessions({
         if (place.startsWith(`${projectId}/`)) recordedPrompt.delete(place);
       }
       return !stopping.some((session) => running.has(session));
+    },
+    dismiss(id, owner) {
+      const session = held(id, owner);
+      if (session.ended || !needsYou(session.state.status)) return;
+      session.dismissed = true;
+      tellNeeding();
     },
     hookEvent(launchId, event, sessionId) {
       const session = launches.get(launchId);
