@@ -7,7 +7,7 @@ import { KeyHint } from "./key-hint.tsx";
 import { Tooltip } from "./tooltip.tsx";
 
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "link";
-type ButtonSize = "default" | "small";
+type ButtonSize = "default" | "small" | "large";
 
 export interface ButtonProps {
   children?: ReactNode;
@@ -42,6 +42,8 @@ const buttonVariants = cva(
       size: {
         default: "h-7 gap-2 px-3 text-[13px]",
         small: "h-6 gap-1.5 px-2 text-[12px]",
+        large:
+          "h-10 gap-2.5 rounded-[8px] px-[18px] text-[15px] [&>kbd]:ml-1.5 [&>kbd]:text-[11.5px]",
       },
       square: { true: "px-0", false: "" },
       disabled: { true: "opacity-[0.38]", false: "active:translate-y-px" },
@@ -49,6 +51,7 @@ const buttonVariants = cva(
     compoundVariants: [
       { square: true, size: "default", className: "w-7" },
       { square: true, size: "small", className: "w-6" },
+      { square: true, size: "large", className: "w-10" },
       {
         disabled: false,
         variant: "primary",

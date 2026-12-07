@@ -12,10 +12,18 @@ interface AgentMenuProps {
   onAgent: (agent: AgentKey) => void;
   last?: readonly { icon?: IconName; label: string; testId: string; run: () => void }[];
   disabled?: boolean;
-  size?: "default" | "small";
+  size?: "default" | "small" | "large";
+  look?: "quiet" | "primary" | "secondary";
 }
 
-const sizes = { default: "h-7 w-6", small: "h-6 w-5" };
+const sizes = { default: "h-7 w-6", small: "h-6 w-5", large: "h-10 w-10" };
+const looks = {
+  quiet: "rounded-[6px] text-fg2 hover:bg-hover data-popup-open:bg-hover",
+  primary:
+    "rounded-[8px] rounded-l-[3px] bg-pri-bg text-pri-fg hover:brightness-110 data-popup-open:brightness-110",
+  secondary:
+    "rounded-[8px] rounded-l-[3px] border border-ctl bg-bg text-fg hover:bg-hover data-popup-open:bg-hover",
+};
 
 export function AgentMenu({
   label,
@@ -25,6 +33,7 @@ export function AgentMenu({
   last = [],
   disabled = false,
   size = "default",
+  look = "quiet",
 }: AgentMenuProps) {
   const choices = useAgentChoices();
   const chosen = useRef<() => void>(undefined);
@@ -52,7 +61,7 @@ export function AgentMenu({
         data-testid={testId}
         aria-label={label}
         disabled={disabled}
-        className={`inline-flex flex-none items-center justify-center rounded-[6px] text-fg2 hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-[0.38] data-popup-open:bg-hover ${sizes[size]}`}
+        className={`inline-flex flex-none items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-[0.38] ${looks[look]} ${sizes[size]}`}
       >
         <Icon name="chevron-down" />
       </Menu.Trigger>
