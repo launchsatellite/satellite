@@ -61,7 +61,6 @@ import { diffTabId, diffTabPanelId } from "../changes/diff-tab.tsx";
 import { viewTabId, viewTabPanelId } from "../extensions/view-tabs.tsx";
 import { fileTabId, fileTabPanelId } from "../files/file-tabs.tsx";
 import { AgentMenu } from "./agent-menu.tsx";
-import { codexNote } from "./session-names.ts";
 import { stopSentence } from "./stop-reasons.ts";
 import { SessionTabs, sessionPanelId, sessionTabId, type CentreFiles } from "./session-tabs.tsx";
 import { tabLimit, tabLimitSentence, type Sessions } from "./use-sessions.ts";
@@ -296,11 +295,6 @@ function EmptyWorkspace({
       </p>
       {missing !== undefined && !isCustomAgent(missing.agent) && (
         <InstallStep key={missing.agent} agent={missing.agent} />
-      )}
-      {agent === "codex" && (
-        <p data-testid="codex-note" className="max-w-[440px] text-[12px] text-balance text-dim">
-          {codexNote}
-        </p>
       )}
       <div
         ref={actions}

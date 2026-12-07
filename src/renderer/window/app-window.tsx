@@ -1741,9 +1741,9 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
             available: sessionHere !== undefined && folderHere,
             run: newSession(lastAgent.agent),
           },
-          ...choices.map(({ agent, label }) => ({
+          ...choices.map(({ agent, name }) => ({
             id: `agent.${agent}` as const,
-            title: `Start ${label}`,
+            title: `Start ${name}`,
             available: sessionHere !== undefined && folderHere,
             run: newSession(agent),
           })),

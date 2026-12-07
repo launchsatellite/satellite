@@ -25,7 +25,6 @@ import { useAgentChoices } from "../agents/agents-context.tsx";
 import { invoke, subscribe } from "../bridge/bridge-client.ts";
 import { keyboardPlatform, matchesShortcut, shortcutLabel } from "../commands/shortcuts.ts";
 import { AgentMenu } from "../sessions/agent-menu.tsx";
-import { codexNote } from "../sessions/session-names.ts";
 import { Button } from "../ui/button.tsx";
 import { fieldLook, Input } from "../ui/input.tsx";
 import { Select } from "../ui/select.tsx";
@@ -502,11 +501,6 @@ export function NewWorkspacePage({
             blocked ??
               `The branch takes the name too. ${agentName} starts in it${trimmed === "" ? "" : " with your words as its first message"}.`,
           )}
-        </p>
-      )}
-      {agent === "codex" && (
-        <p data-testid="codex-note" className="text-center text-[12px] text-dim">
-          {codexNote}
         </p>
       )}
       {phase.kind === "reading" && (
