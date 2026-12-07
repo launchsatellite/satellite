@@ -613,6 +613,7 @@ describe("createTerminalSessions", () => {
       ptys[0]?.print(question.slice(0, 5));
       expect(ptys[0]?.write).not.toHaveBeenCalled();
       ptys[0]?.print(`${question.slice(5)}\u001b[c`);
+      ptys[0]?.print(question);
       expect(ptys[0]?.write).toHaveBeenCalledExactlyOnceWith(question);
       expect(sessions.closeState(terminalId(1), mine)).toEqual({ midTask: false, unseen: true });
       ptys[0]?.print(report("blocked") + "\u001b]7501;state=working:id=sub\u001b\\");
@@ -626,11 +627,12 @@ describe("createTerminalSessions", () => {
       });
     });
 
-    it("answers no support question for Claude Code or a terminal", async () => {
+    it("answers the support question once, and never for Claude Code, Codex or a terminal", async () => {
       const sessions = create({ listener: fakeListener() });
       const { mine } = owners();
       await sessions.handlers["terminal.start"]({ id: terminalId(1), ...size }, mine);
       await sessions.handlers["terminal.start"]({ id: terminalId(2), ...shell }, mine);
+      await sessions.handlers["terminal.start"]({ id: terminalId(3), ...codex }, mine);
       for (const pty of ptys) pty.print(question);
       for (const pty of ptys) expect(pty.write).not.toHaveBeenCalled();
     });

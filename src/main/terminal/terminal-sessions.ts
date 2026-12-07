@@ -876,10 +876,14 @@ export function createTerminalSessions({
     session.pty = pty;
     running.add(session);
     const readReports = readsReports(session.program) ? createReportReader() : undefined;
+    let answers = session.program === "grok";
     pty.onData((data) => {
       if (session.ended) return;
       const read = readReports?.(data);
-      if (read?.asked === true) pty.write(supportReply);
+      if (answers && read?.asked === true) {
+        answers = false;
+        pty.write(supportReply);
+      }
       session.report = read?.status ?? session.report;
       showReport(session);
       if (session.program === "claude") heardOutput(session);

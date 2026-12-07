@@ -105,8 +105,7 @@ export function RemoveProjectDialog({
           Claude Code, Codex and Grok Build keep each conversation, so{" "}
           <span className="font-mono text-[12px]">claude --resume</span>,{" "}
           <span className="font-mono text-[12px]">codex resume</span> or{" "}
-          <span className="font-mono text-[12px]">grok --resume</span> in the folder picks it up
-          again.
+          <span className="font-mono text-[12px]">grok</span> in the folder picks it up again.
         </Row>
       </div>
     </Dialog>
