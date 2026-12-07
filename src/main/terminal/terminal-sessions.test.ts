@@ -1197,6 +1197,20 @@ describe("createTerminalSessions", () => {
       expect(ptys[0]?.write.mock.calls).toEqual([["1"], ["\u001b"]]);
     });
 
+    it("answers on a click whose release lands where it was pressed, never on a drag", async () => {
+      const { id, latest, write, hook } = await started();
+      const asking = { id, status: "needs-you", failure: null, hooksOff: false };
+      hook({ name: "PermissionRequest", agent: "" });
+      for (const data of ["\u001b[<0;4;9M", "\u001b[<32;5;9M", "\u001b[<0;5;9m"]) await write(data);
+      await write("\u001b[<0;6;9m");
+      await vi.advanceTimersByTimeAsync(200);
+      expect(latest()).toEqual(asking);
+      await write("\u001b[<0;4;9M");
+      await write("\u001b[<0;4;9m");
+      await vi.advanceTimersByTimeAsync(200);
+      expect(latest()).toEqual({ ...asking, status: "working" });
+    });
+
     it("rests once a turn stays quiet after an interrupt, and a tool finishing waits it out", async () => {
       const { id, latest, write, hook } = await started();
       hook({ name: "UserPromptSubmit" });
