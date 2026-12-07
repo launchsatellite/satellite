@@ -66,7 +66,7 @@ export function quitQuestion(
     type: "warning",
     message: sentences.join(" "),
     detail:
-      "Claude Code picks up a workspace's conversation when you next open it, once Satellite knows its last session ended. Codex sessions stay in Codex's own list. Custom agents and terminals don't come back by themselves.",
+      "Claude Code picks up a workspace's conversation when you next open it, once Satellite knows its last session ended. Codex and Grok Build keep their sessions in their own lists. Custom agents and terminals don't come back by themselves.",
     buttons: [button, "Cancel"],
     defaultId: 1,
     cancelId: 1,

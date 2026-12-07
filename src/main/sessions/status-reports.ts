@@ -1,8 +1,13 @@
 import type { SessionStatus } from "../../shared/bridge-contract.ts";
 
 export type ReportedStatus = Exclude<SessionStatus, "stopped"> | "unseen";
+export interface ReadReports {
+  status: ReportedStatus | undefined;
+  asked: boolean;
+}
 
 const opening = "\u001b]7501;";
+export const supportReply = "\u001b]7501;?\u001b\\";
 const escape = "\u001b";
 const bell = "\u0007";
 const reportChars = 4096;
@@ -37,18 +42,19 @@ function cutOpening(text: string): string {
   return opening.startsWith(tail) ? tail : "";
 }
 
-export function createReportReader(): (data: string) => ReportedStatus | undefined {
+export function createReportReader(): (data: string) => ReadReports {
   let pending = "";
   return (data) => {
     const text = pending + data;
     pending = "";
     let newest: ReportedStatus | undefined;
+    let asked = false;
     let from = 0;
     for (;;) {
       const start = text.indexOf(opening, from);
       if (start === -1) {
         pending = cutOpening(text.slice(from));
-        return newest;
+        return { status: newest, asked };
       }
       const body = start + opening.length;
       const end = controlAt(text, body);
@@ -56,11 +62,13 @@ export function createReportReader(): (data: string) => ReportedStatus | undefin
       if (isCut) {
         if (text.length - start < reportChars) pending = text.slice(start);
         else if (end !== -1) pending = escape;
-        return newest;
+        return { status: newest, asked };
       }
       const closes = text[end] === bell ? 1 : text.startsWith("\u001b\\", end) ? 2 : 0;
       if (closes > 0 && end + closes - start <= reportChars) {
-        newest = statusOf(text.slice(body, end)) ?? newest;
+        const content = text.slice(body, end);
+        if (content.trim() === "?") asked = true;
+        else newest = statusOf(content) ?? newest;
       }
       from = text[end] === escape && closes === 0 ? end : end + Math.max(closes, 1);
     }

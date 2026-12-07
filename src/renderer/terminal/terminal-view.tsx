@@ -156,7 +156,7 @@ export function TerminalView({
     let title: string | null = null;
     let titleTimer = 0;
     const titles = terminal.onTitleChange((next) => {
-      if (program === "shell" || program === "custom") return;
+      if (program === "shell" || program === "custom" || program === "grok") return;
       const named = titleName(next, program);
       if (named === undefined) return;
       title = named;

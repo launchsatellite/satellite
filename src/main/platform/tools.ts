@@ -8,7 +8,7 @@ import { isFullyQualified, samePath } from "./paths.ts";
 import { endUnixTree, endWindowsChild, forceKillGraceMs, treeKillBoundMs } from "./process-tree.ts";
 import { userEnvironment } from "./user-environment.ts";
 
-export type Tool = "git" | "gh" | "claude" | "codex";
+export type Tool = "git" | "gh" | "claude" | "codex" | "grok";
 export type GitVariable = (typeof gitVariables)[number];
 export type StopReason = "time" | "stopped" | "output";
 export interface ResolvedCommand {
@@ -54,6 +54,7 @@ const toolOverrideVariables: Readonly<Partial<Record<Tool, string>>> = {
   gh: "SATELLITE_GH",
   claude: "SATELLITE_CLAUDE",
   codex: "SATELLITE_CODEX",
+  grok: "SATELLITE_GROK",
 };
 
 const appLaunchKeys = new Set([

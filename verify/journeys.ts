@@ -28,6 +28,7 @@ import { sessionsJourney } from "./journeys/sessions.ts";
 import { settingsJourney } from "./journeys/settings.ts";
 import { workspacesJourney } from "./journeys/workspaces.ts";
 import { codexJourney } from "./journeys/codex.ts";
+import { grokJourney } from "./journeys/grok.ts";
 import { customAgentJourney } from "./journeys/custom-agent.ts";
 import { terminalJourney } from "./journeys/terminal.ts";
 import { profilesJourney } from "./journeys/profiles.ts";
@@ -70,6 +71,7 @@ const journeys: Journey[] = [
   crashJourney,
   terminalJourney,
   codexJourney,
+  grokJourney,
   customAgentJourney,
   profilesJourney,
   extensionsJourney,

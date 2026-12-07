@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { z } from "zod";
 import {
+  customAgentId,
   defaultInterfaceState,
   filesLimits,
   interfaceLimits,
@@ -25,13 +26,17 @@ interface LoadedInterface {
   writable: boolean;
 }
 
-export const fileVersion = 11;
+export const fileVersion = 12;
 const storedState = interfaceState.extend({
   theme: z.string().max(100).pipe(themeChoice).catch("system"),
   railTab: railTab.nullable().catch(null),
 });
-const version11 = storedState.extend({ version: z.literal(fileVersion) });
-const tenState = storedState.omit({ railTab: true });
+const version12 = storedState.extend({ version: z.literal(fileVersion) });
+const elevenState = storedState.extend({
+  agent: z.union([z.enum(["claude", "codex"]), customAgentId]),
+});
+const version11 = elevenState.extend({ version: z.literal(11) });
+const tenState = elevenState.omit({ railTab: true });
 const version10 = tenState.extend({ version: z.literal(10) });
 const version9 = tenState.omit({ updates: true }).extend({ version: z.literal(9) });
 const priorState = tenState.omit({ answerCards: true, updates: true });
@@ -118,10 +123,13 @@ const olderThanEleven = z
   .union([version10, olderThanTen])
   .transform((file): z.output<typeof version11> => ({
     ...file,
-    version: fileVersion,
+    version: 11,
     railTab: null,
   }));
-const fileSchema = z.union([version11, olderThanEleven]);
+const olderThanTwelve = z
+  .union([version11, olderThanEleven])
+  .transform((file): z.output<typeof version12> => ({ ...file, version: fileVersion }));
+const fileSchema = z.union([version12, olderThanTwelve]);
 const notices: Record<JsonReadOutcome["kind"], string | null> = {
   read: null,
   missing: null,

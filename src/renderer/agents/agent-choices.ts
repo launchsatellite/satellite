@@ -26,6 +26,14 @@ const codex: AgentChoice = {
   listsSessions: true,
 };
 
+const grok: AgentChoice = {
+  agent: "grok",
+  name: agentNames.grok,
+  testKey: "grok",
+  takesMessage: true,
+  listsSessions: false,
+};
+
 export function isCustomAgent(agent: AgentKey): agent is CustomAgentId {
   return agent.startsWith("custom:");
 }
@@ -34,6 +42,7 @@ export function agentChoices(custom: readonly CustomAgent[]): AgentChoice[] {
   return [
     claude,
     codex,
+    grok,
     ...custom.map(({ id, name, message, resume }, index) => ({
       agent: id,
       name: visibleText(name),

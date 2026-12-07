@@ -103,6 +103,7 @@ const updateFixes: Record<AgentId, InstallFix> = {
     text: "https://code.claude.com/docs/en/setup#update-claude-code",
   },
   codex: { kind: "address", text: "https://github.com/openai/codex#quickstart" },
+  grok: { kind: "address", text: "https://docs.grok.com/build/overview#update" },
 };
 const heldSentence = {
   check:
@@ -130,9 +131,12 @@ function InstallStep({ agent }: { agent: AgentId }) {
   useEffect(() => {
     let current = true;
     const check = async (): Promise<AgentState | undefined> => {
-      if (agent === "codex") {
-        const codex = await invoke("tools.check-codex", {});
-        return codex.ok ? codex.value : undefined;
+      if (agent !== "claude") {
+        const found = await invoke(
+          agent === "codex" ? "tools.check-codex" : "tools.check-grok",
+          {},
+        );
+        return found.ok ? found.value : undefined;
       }
       const all = await invoke("tools.check", {});
       return all.ok ? all.value.claude : undefined;

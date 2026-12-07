@@ -10,10 +10,12 @@ const versionLimit = 200;
 const firstWithActive = [2, 40, 0];
 const claudeMinimum = [2, 1, 78];
 const codexMinimum = [0, 172, 0];
+const grokMinimum = [2, 0, 13];
 export const claudeAnswerMs = 60_000;
 
 let running: Promise<ToolCheck> | undefined;
 let runningCodex: Promise<AgentState> | undefined;
+let runningGrok: Promise<AgentState> | undefined;
 
 function logFailure(error: unknown, fallback: string): void {
   console.error(error instanceof Error ? error.message : fallback);
@@ -66,6 +68,10 @@ export function checkCodex(): Promise<AgentState> {
   return checkAgent("codex", codexMinimum);
 }
 
+export function checkGrok(): Promise<AgentState> {
+  return checkAgent("grok", grokMinimum);
+}
+
 async function fileKey(file: string): Promise<string | undefined> {
   try {
     const { size, mtimeMs } = await stat(file);
@@ -91,6 +97,7 @@ function keptAnswer(check: () => Promise<AgentState>) {
 
 export const launchableClaude = keptAnswer(checkClaude);
 export const launchableCodex = keptAnswer(checkCodex);
+export const launchableGrok = keptAnswer(checkGrok);
 
 async function readTools(): Promise<ToolCheck> {
   const [git, gh, claude] = await Promise.all([versionOf("git"), checkGh(), checkClaude()]);
@@ -116,6 +123,13 @@ export function checkCodexAlone(): Promise<AgentState> {
     runningCodex = undefined;
   });
   return runningCodex;
+}
+
+export function checkGrokAlone(): Promise<AgentState> {
+  runningGrok ??= checkGrok().finally(() => {
+    runningGrok = undefined;
+  });
+  return runningGrok;
 }
 
 export function checkTools(): Promise<ToolCheck> {

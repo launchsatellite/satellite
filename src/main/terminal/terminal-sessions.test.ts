@@ -10,7 +10,7 @@ import { createPageOwners } from "../bridge/page-owners.ts";
 import { BridgeFailure } from "../bridge/registry.ts";
 import { endHeld, isGone } from "../platform/session-process.ts";
 import { createTerminals, type Terminal, type Terminals } from "../platform/terminal-client.ts";
-import { launchableClaude, launchableCodex } from "../tools/tool-check.ts";
+import { launchableClaude, launchableCodex, launchableGrok } from "../tools/tool-check.ts";
 import type { HookListener } from "../sessions/hook-listener.ts";
 import type { LastSessions } from "../sessions/last-sessions.ts";
 import { ptyConnectBoundMs, treeKillBoundMs } from "../platform/process-tree.ts";
@@ -40,6 +40,7 @@ vi.mock("../platform/session-process.ts", async (importOriginal) => ({
 vi.mock("../tools/tool-check.ts", () => ({
   launchableClaude: vi.fn(() => Promise.resolve({ state: "ready", version: "2.1.78" })),
   launchableCodex: vi.fn(() => Promise.resolve({ state: "ready", version: "0.172.0" })),
+  launchableGrok: vi.fn(() => Promise.resolve({ state: "ready", version: "2.0.13" })),
 }));
 vi.mock("../platform/user-shell.ts", () => ({
   userShell: () => Promise.resolve({ file: "/bin/zsh", args: ["-l"] }),
@@ -63,6 +64,7 @@ const other: WorkspaceRef = { projectId, workspace: otherWorkspace };
 const size = { program: "claude", workspace: main, resume: false, cols: 80, rows: 24 } as const;
 
 const codex = { ...size, program: "codex" } as const;
+const grok = { ...size, program: "grok" } as const;
 const shell = { program: "shell", workspace: main, cols: 80, rows: 24 } as const;
 const work: StoredProfile = {
   id: recorded,
@@ -558,6 +560,79 @@ describe("createTerminalSessions", () => {
         handlers["terminal.start"]({ id: terminalId(2), ...custom, resume: true }, mine),
       ).rejects.toMatchObject({ code: "refused" });
       expect(spawnPty).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("with Grok Build", () => {
+    const report = (state: string) => `\u001b]7501;state=${state}:app=grok\u001b\\`;
+    const question = "\u001b]7501;?\u001b\\";
+
+    it("starts Grok Build on its own, out of a shared background service, with the request after the options", async () => {
+      const listener = fakeListener();
+      const last = fakeLast(recorded);
+      const { handlers } = create({ listener, last });
+      const { mine } = owners();
+      vi.mocked(launchableClaude).mockClear();
+      await handlers["terminal.start"]({ id: terminalId(1), ...grok }, mine);
+      await handlers["terminal.start"](
+        { id: terminalId(2), ...grok, workspace: other, firstMessage: "login --yolo" },
+        mine,
+      );
+      expect(spawnPty.mock.calls[0]?.[0]).toMatchObject({ args: ["--no-leader"] });
+      expect(spawnPty.mock.calls[1]?.[0]).toMatchObject({
+        args: ["--no-leader", "--", "login --yolo"],
+        cwd: folders.get(otherWorkspace),
+        env: { PATH: "/usr/bin" },
+      });
+      expect(listener.open).not.toHaveBeenCalled();
+      expect(last.get).not.toHaveBeenCalled();
+      expect(launchableClaude).not.toHaveBeenCalled();
+    });
+
+    it("never runs a Grok Build older than Satellite needs, and resumes nothing", async () => {
+      vi.mocked(launchableGrok).mockResolvedValueOnce({
+        state: "too-old",
+        version: "1.0.106",
+        minimum: "2.0.13",
+      });
+      const { handlers } = create();
+      const { mine } = owners();
+      await expect(
+        handlers["terminal.start"]({ id: terminalId(1), ...grok }, mine),
+      ).rejects.toMatchObject({ code: "tool-missing" });
+      await expect(
+        handlers["terminal.start"]({ id: terminalId(2), ...grok, resume: true }, mine),
+      ).rejects.toMatchObject({ code: "invalid-request" });
+      expect(spawnPty).not.toHaveBeenCalled();
+    });
+
+    it("answers the support question, whole or cut, and follows the reports that come after", async () => {
+      const sessions = create();
+      const { mine, sent } = owners();
+      await sessions.handlers["terminal.start"]({ id: terminalId(1), ...grok }, mine);
+      ptys[0]?.print(question.slice(0, 5));
+      expect(ptys[0]?.write).not.toHaveBeenCalled();
+      ptys[0]?.print(`${question.slice(5)}\u001b[c`);
+      expect(ptys[0]?.write).toHaveBeenCalledExactlyOnceWith(question);
+      expect(sessions.closeState(terminalId(1), mine)).toEqual({ midTask: false, unseen: true });
+      ptys[0]?.print(report("blocked") + "\u001b]7501;state=working:id=sub\u001b\\");
+      expect(sessions.closeState(terminalId(1), mine)).toEqual({ midTask: true, unseen: false });
+      await vi.waitFor(() => {
+        expect(sent).toHaveBeenCalledWith(
+          expect.anything(),
+          "sessions.status",
+          expect.objectContaining({ status: "needs-you" }),
+        );
+      });
+    });
+
+    it("answers no support question for Claude Code or a terminal", async () => {
+      const sessions = create({ listener: fakeListener() });
+      const { mine } = owners();
+      await sessions.handlers["terminal.start"]({ id: terminalId(1), ...size }, mine);
+      await sessions.handlers["terminal.start"]({ id: terminalId(2), ...shell }, mine);
+      for (const pty of ptys) pty.print(question);
+      for (const pty of ptys) expect(pty.write).not.toHaveBeenCalled();
     });
   });
 

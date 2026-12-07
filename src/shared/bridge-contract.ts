@@ -206,7 +206,7 @@ export const updateState = z.discriminatedUnion("phase", [
   z.strictObject({ phase: z.literal("ready"), version: updateVersion }),
   z.strictObject({ phase: z.literal("failed"), failure: updateFailure }),
 ]);
-const agentId = z.enum(["claude", "codex"]);
+const agentId = z.enum(["claude", "codex", "grok"]);
 export const customAgentId = z.templateLiteral(["custom:", z.uuid()]);
 const agentKey = z.union([agentId, customAgentId]);
 export const railTab = z.strictObject({
@@ -571,6 +571,7 @@ const movedProjects = z.array(z.uuid()).max(projectsLimit);
 export const bridgeRequests = {
   "tools.check": { request: empty, response: toolCheck },
   "tools.check-codex": { request: empty, response: agentState },
+  "tools.check-grok": { request: empty, response: agentState },
   "agents.list": {
     request: empty,
     response: z.strictObject({
@@ -1053,6 +1054,15 @@ export const bridgeRequests = {
       z.strictObject({
         id: terminalId,
         program: z.literal("codex"),
+        workspace: workspaceRef,
+        resume: z.boolean(),
+        firstMessage: firstMessage.optional(),
+        cols,
+        rows,
+      }),
+      z.strictObject({
+        id: terminalId,
+        program: z.literal("grok"),
         workspace: workspaceRef,
         resume: z.boolean(),
         firstMessage: firstMessage.optional(),
