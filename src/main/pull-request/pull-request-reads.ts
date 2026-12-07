@@ -205,7 +205,7 @@ export function createPullRequests({
   const logging = new Map<string, Promise<BridgeResponse<"pullRequest.log">>>();
   const lastLogs = new Map<string, { at: number; answer: BridgeResponse<"pullRequest.log"> }>();
   let told = "";
-  const dismissed = new Map<string, string>();
+  const dismissed = new Map<string, { owner: BridgeOwner; needs: string }>();
   const toldPages = new Map<BridgeOwner, string>();
 
   const tellPages = (needing: readonly (Needing & { needs: readonly PullRequestNeed[] })[]) => {
@@ -231,8 +231,8 @@ export function createPullRequests({
     });
     tellPages(needing);
     const current = new Map(needing.map((entry) => [keyOf(entry.workspace), needsOf(entry)]));
-    for (const [key, needs] of dismissed) {
-      if (current.get(key) !== needs) dismissed.delete(key);
+    for (const [key, { owner, needs }] of dismissed) {
+      if (current.get(key) !== needs || owners.get(key) !== owner) dismissed.delete(key);
     }
     const counted = needing.filter((entry) => !dismissed.has(keyOf(entry.workspace)));
     const signature = counted
@@ -557,7 +557,7 @@ export function createPullRequests({
       const key = keyOf(workspace);
       const needs = memory.get(key)?.kept?.needs ?? [];
       if (owners.get(key) !== owner || needs.length === 0) return;
-      dismissed.set(key, needsOf({ needs }));
+      dismissed.set(key, { owner, needs: needsOf({ needs }) });
       tellNeeding();
     },
     handlers: {

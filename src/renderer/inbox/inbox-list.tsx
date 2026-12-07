@@ -82,7 +82,9 @@ export function InboxList({ rows, projects, selected, onOpen, onDismiss }: Inbox
     focused.current = null;
     const active = document.activeElement;
     if (active !== null && active !== document.body && active.isConnected) return;
-    const buttons = [...(list.current?.querySelectorAll("button") ?? [])];
+    const buttons = [
+      ...(list.current?.querySelectorAll<HTMLButtonElement>("button[data-reason]") ?? []),
+    ];
     const next = buttons[Math.min(was.indexOf(key), buttons.length - 1)] ?? section.current;
     next?.focus();
   }, [keys]);
@@ -120,19 +122,22 @@ export function InboxList({ rows, projects, selected, onOpen, onDismiss }: Inbox
             const current = selected?.projectId === projectId && selected.workspace === workspace;
             const full = rowName(label, project, sentence);
             return (
-              <li key={key} className="group relative">
+              <li
+                key={key}
+                className="group relative"
+                onFocus={() => {
+                  focused.current = key;
+                }}
+                onBlur={(event) => {
+                  if (event.currentTarget.isConnected) focused.current = null;
+                }}
+              >
                 <Tooltip text={full}>
                   <button
                     type="button"
                     data-testid={testId}
                     data-reason={row.reasons[0]?.kind}
                     aria-label={full}
-                    onFocus={() => {
-                      focused.current = key;
-                    }}
-                    onBlur={(event) => {
-                      if (event.currentTarget.isConnected) focused.current = null;
-                    }}
                     onClick={() => {
                       const [oldest] = row.reasons;
                       if (oldest !== undefined) onOpen(oldest);

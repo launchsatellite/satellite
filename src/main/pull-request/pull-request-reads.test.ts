@@ -711,6 +711,13 @@ describe("pull request reads", { timeout: 30_000 }, () => {
     advance(10_000);
     await read(first);
     expect(needing).toHaveBeenLastCalledWith([{ workspace: first, owner, reason: "pull-request" }]);
+    reads.dismiss(first, owner);
+    expect(needing).toHaveBeenLastCalledWith([]);
+    const reloaded: BridgeOwner = { id: 2, emit: vi.fn(), onGone: () => undefined };
+    await reads.handlers["pullRequest.read"]({ workspace: first, detail: false }, reloaded);
+    expect(needing).toHaveBeenLastCalledWith([
+      { workspace: first, owner: reloaded, reason: "pull-request" },
+    ]);
   });
 
   it("keeps needing through an offline answer and drops it when signed out", async () => {
