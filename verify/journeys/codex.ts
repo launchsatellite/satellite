@@ -81,11 +81,11 @@ export const codexJourney: Journey = {
     await visible(session, "start-session", "after Codex ended");
     assert.equal(await page.getByTestId("terminal-notice").innerText(), "Codex ended.");
     await page.getByTestId("close-session-1").click();
-    await visible(session, "start-session", "with Codex as the last used agent");
+    await visible(session, "sessions-empty", "with Codex as the last used agent");
     assert.equal(await page.getByTestId("start-session").innerText(), "Start Codex");
     await session.relaunch();
     ({ page } = session);
-    await visible(session, "start-session", "after a restart with Codex as the last used agent");
+    await visible(session, "sessions-empty", "after a restart with Codex as the last used agent");
     assert.equal(await page.getByTestId("start-session").innerText(), "Start Codex");
     assert.equal((await starts(session)).length, 1, "a restart started an agent by itself");
 

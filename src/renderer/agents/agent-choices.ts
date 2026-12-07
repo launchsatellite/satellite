@@ -6,7 +6,6 @@ import { visibleText } from "../../shared/visible-text.ts";
 export interface AgentChoice {
   agent: AgentKey;
   name: string;
-  label: string;
   testKey: string;
   takesMessage: boolean;
   listsSessions: boolean;
@@ -15,7 +14,6 @@ export interface AgentChoice {
 const claude: AgentChoice = {
   agent: "claude",
   name: agentNames.claude,
-  label: agentNames.claude,
   testKey: "claude",
   takesMessage: true,
   listsSessions: false,
@@ -23,7 +21,6 @@ const claude: AgentChoice = {
 const codex: AgentChoice = {
   agent: "codex",
   name: agentNames.codex,
-  label: agentNames.codex,
   testKey: "codex",
   takesMessage: true,
   listsSessions: true,
@@ -40,7 +37,6 @@ export function agentChoices(custom: readonly CustomAgent[]): AgentChoice[] {
     ...custom.map(({ id, name, message, resume }, index) => ({
       agent: id,
       name: visibleText(name),
-      label: visibleText(name),
       testKey: `custom-${String(index + 1)}`,
       takesMessage: message !== null,
       listsSessions: resume !== null,
