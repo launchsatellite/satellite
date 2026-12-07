@@ -20,7 +20,7 @@ interface AnswerCardProps {
   projects: readonly ProjectView[];
   onSlot: (slot: CardSlot | null) => void;
   onOpenWorkspace: (reason: SessionReason) => void;
-  onPutOff: (reason: SessionReason) => void;
+  onDismiss: (reasons: readonly SessionReason[]) => void;
 }
 interface Named {
   reason: SessionReason;
@@ -64,7 +64,7 @@ export function AnswerCard({
   projects,
   onSlot,
   onOpenWorkspace,
-  onPutOff,
+  onDismiss,
 }: AnswerCardProps) {
   const shown = turn === undefined ? undefined : named(turn.reason, projects);
   const tab = shown?.reason.tab;
@@ -248,13 +248,13 @@ export function AnswerCard({
         </button>
         <Button
           onClick={() => {
-            onPutOff(shown.reason);
+            onDismiss([shown.reason]);
           }}
           variant="ghost"
           size="small"
           icon="close"
-          label="Not now"
-          testId="answer-card-not-now"
+          label="Dismiss"
+          testId="answer-card-dismiss"
         />
       </div>
       {more}

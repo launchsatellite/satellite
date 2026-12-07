@@ -307,6 +307,17 @@ async function keptAfterRestart(session: AppSession): Promise<void> {
   await textIs(session, "inbox-count", "1", "with alpha asking after the restart");
 }
 
+async function dismissed(session: AppSession): Promise<void> {
+  await select(session, "beta");
+  await visible(session, "answer-card", "with alpha asking after the restart");
+  const before = (await session.notices()).length;
+  await session.page.getByTestId("answer-card-dismiss").click();
+  await gone(session, "answer-card", "after Dismiss");
+  await gone(session, "inbox-repo-alpha", "after Dismiss");
+  await textIs(session, "inbox-count", "0", "after Dismiss");
+  await recorderAnswers(session, before, [cleared, closed], "after Dismiss");
+}
+
 export const inboxJourney: Journey = {
   name: "inbox",
   scenario: "inbox",
@@ -319,5 +330,6 @@ export const inboxJourney: Journey = {
     await openAndAnswer(session);
     await doneUntilSeen(session);
     await keptAfterRestart(session);
+    await dismissed(session);
   },
 };

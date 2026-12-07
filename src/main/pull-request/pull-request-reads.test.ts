@@ -692,6 +692,27 @@ describe("pull request reads", { timeout: 30_000 }, () => {
     expect(emitted).toHaveBeenLastCalledWith("pullRequests.needing", { needing: [] });
   });
 
+  it("stops counting dismissed needs for the badge until they change, while the page keeps them", async () => {
+    const { answer, read, reads, needing, advance } = await setup();
+    const stranger: BridgeOwner = { id: 9, emit: vi.fn(), onGone: () => undefined };
+    await answer("view", { stdout: viewJson([{ conclusion: "FAILURE" }]) });
+    await read(first);
+    reads.dismiss(first, stranger);
+    expect(needing).toHaveBeenCalledTimes(1);
+    reads.dismiss(first, owner);
+    expect(needing).toHaveBeenLastCalledWith([]);
+    expect(emitted).toHaveBeenLastCalledWith("pullRequests.needing", {
+      needing: [{ workspace: first, needs: ["checks"] }],
+    });
+    await answer("view", { stdout: viewJson([{ conclusion: "SUCCESS" }]) });
+    advance(10_000);
+    await read(first);
+    await answer("view", { stdout: viewJson([{ conclusion: "FAILURE" }]) });
+    advance(10_000);
+    await read(first);
+    expect(needing).toHaveBeenLastCalledWith([{ workspace: first, owner, reason: "pull-request" }]);
+  });
+
   it("keeps needing through an offline answer and drops it when signed out", async () => {
     const { answer, read, needing, advance } = await setup();
     await answer("view", { stdout: viewJson([{ conclusion: "FAILURE" }]) });

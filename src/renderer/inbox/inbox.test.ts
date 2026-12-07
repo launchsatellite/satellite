@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { SessionStatus, WorkspaceRef } from "../../shared/bridge-contract.ts";
+import type { PullRequestNeed, SessionStatus, WorkspaceRef } from "../../shared/bridge-contract.ts";
 import type { SessionTab } from "../sessions/use-sessions.ts";
 import {
+  dismissKey,
   inboxReasons,
   inboxRows,
   needsSince,
@@ -149,6 +150,24 @@ describe("inbox", () => {
     expect(needsSince({ status: "working", needsSince: null }, "needs-you", next)).toBe(2);
     expect(needsSince({ status: "idle", needsSince: null }, "done", next)).toBeNull();
     expect(counter).toBe(2);
+  });
+
+  it("keeps a dismissed reason hidden only until it needs you anew or its needs change", () => {
+    const [asked] = inboxReasons([tab(alpha, 1, "needs-you", 1)], []);
+    const [askedAgain] = inboxReasons([tab(alpha, 1, "needs-you", 4)], []);
+    const request = (needs: PullRequestNeed[], since: number) =>
+      inboxReasons([], [{ workspace: alpha, needs, since, at: 0 }])[0];
+    const [checks, review, back] = [
+      request(["checks"], 2),
+      request(["checks", "review"], 2),
+      request(["checks"], 5),
+    ];
+    if (asked?.kind !== "session" || !askedAgain || !checks || !review || !back) {
+      throw new Error("no reasons");
+    }
+    const keys = [asked, askedAgain, checks, review, back].map(dismissKey);
+    expect(new Set(keys).size).toBe(5);
+    expect(dismissKey(asked)).toBe(dismissKey({ ...asked, session: "Renamed" }));
   });
 
   it("opens a clicked notification's workspace only while it still needs you", () => {

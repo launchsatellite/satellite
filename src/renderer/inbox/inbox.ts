@@ -99,6 +99,11 @@ export function inboxReasons(
   return [...sessions, ...requests];
 }
 
+export function dismissKey(reason: InboxReason): string {
+  if (reason.kind === "session") return `session:${reason.tab}:${String(reason.since)}`;
+  return `pull-request:${placeOf(reason.workspace)}:${String(reason.since)}:${reason.needs.join(" ")}`;
+}
+
 export function inboxRows(
   reasons: readonly InboxReason[],
   listed: (ref: WorkspaceRef) => boolean,

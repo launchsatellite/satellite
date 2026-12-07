@@ -185,6 +185,7 @@ function spies() {
     "workspaces.copy-branch": vi.fn<BridgeHandler<"workspaces.copy-branch">>(() =>
       Promise.resolve({}),
     ),
+    "inbox.dismiss": vi.fn<BridgeHandler<"inbox.dismiss">>(() => Promise.resolve({})),
     "links.open": vi.fn<BridgeHandler<"links.open">>(() => Promise.resolve({})),
     "window.frame": vi.fn<BridgeHandler<"window.frame">>(() =>
       Promise.resolve({ frame: "inset", fullScreen: false }),
@@ -767,6 +768,28 @@ describe("createBridgeRouter", () => {
       expect(result).toMatchObject({ ok: false, error: { code: "invalid-request" } });
     }
     noHandlerRan(handlers);
+  });
+
+  it("refuses a dismissal naming anything but one session id or one workspace", async () => {
+    const handlers = spies();
+    const route = createBridgeRouter(handlers);
+    const workspace = { projectId: terminalId, workspace: "main" };
+    const payloads = [
+      {},
+      { session: "alpha" },
+      { session: terminalId, pullRequest: workspace },
+      { session: terminalId, extra: true },
+      { pullRequest: { ...workspace, workspace: "../x" } },
+      { pullRequest: { ...workspace, folder: "/tmp" } },
+    ];
+    for (const payload of payloads) {
+      const result = await route("inbox.dismiss", payload, owner);
+      expect(result).toMatchObject({ ok: false, error: { code: "invalid-request" } });
+    }
+    noHandlerRan(handlers);
+    expect(await route("inbox.dismiss", { pullRequest: workspace }, owner)).toMatchObject({
+      ok: true,
+    });
   });
 
   it("refuses interface state out of bounds", async () => {

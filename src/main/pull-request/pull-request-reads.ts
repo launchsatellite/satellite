@@ -34,6 +34,7 @@ import { branchFacts, isPushed, type BranchFacts } from "./pushed-branch.ts";
 
 export interface PullRequests {
   handlers: Pick<BridgeHandlers, "pullRequest.read" | "pullRequest.log">;
+  dismiss(workspace: WorkspaceRef, owner: BridgeOwner): void;
   stopReads(covers: (folder: string) => boolean): Promise<void>;
   stopAll(): Promise<void>;
   sweepStale(): Promise<void>;
@@ -98,6 +99,10 @@ function isRateLimited(answer: PullRequestAnswer): boolean {
 
 function addressKey({ host, owner, repo, number }: PullRequestPlace): string {
   return `${host}/${owner}/${repo}#${String(number)}`;
+}
+
+function needsOf({ needs }: { needs: readonly PullRequestNeed[] }): string {
+  return needs.join(" ");
 }
 
 function keyOf({ projectId, workspace }: WorkspaceRef): string {
@@ -200,6 +205,7 @@ export function createPullRequests({
   const logging = new Map<string, Promise<BridgeResponse<"pullRequest.log">>>();
   const lastLogs = new Map<string, { at: number; answer: BridgeResponse<"pullRequest.log"> }>();
   let told = "";
+  const dismissed = new Map<string, string>();
   const toldPages = new Map<BridgeOwner, string>();
 
   const tellPages = (needing: readonly (Needing & { needs: readonly PullRequestNeed[] })[]) => {
@@ -224,12 +230,17 @@ export function createPullRequests({
         : [];
     });
     tellPages(needing);
-    const signature = needing
+    const current = new Map(needing.map((entry) => [keyOf(entry.workspace), needsOf(entry)]));
+    for (const [key, needs] of dismissed) {
+      if (current.get(key) !== needs) dismissed.delete(key);
+    }
+    const counted = needing.filter((entry) => !dismissed.has(keyOf(entry.workspace)));
+    const signature = counted
       .map(({ workspace, owner }) => `${keyOf(workspace)}@${String(owner.id)}`)
       .join("\n");
     if (signature === told) return;
     told = signature;
-    onNeeding(needing.map(({ workspace, owner, reason }) => ({ workspace, owner, reason })));
+    onNeeding(counted.map(({ workspace, owner, reason }) => ({ workspace, owner, reason })));
   };
 
   const remember = (
@@ -542,6 +553,13 @@ export function createPullRequests({
 
   return {
     sweepStale,
+    dismiss(workspace, owner) {
+      const key = keyOf(workspace);
+      const needs = memory.get(key)?.kept?.needs ?? [];
+      if (owners.get(key) !== owner || needs.length === 0) return;
+      dismissed.set(key, needsOf({ needs }));
+      tellNeeding();
+    },
     handlers: {
       "pullRequest.read": async ({ workspace, detail, fresh = false }, owner) => {
         const key = keyOf(workspace);
