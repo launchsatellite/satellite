@@ -609,7 +609,13 @@ describe("createTerminalSessions", () => {
     it("answers the support question, whole or cut, and follows the reports that come after", async () => {
       const sessions = create();
       const { mine, sent } = owners();
-      await sessions.handlers["terminal.start"]({ id: terminalId(1), ...grok }, mine);
+      const platform = process.platform;
+      Object.defineProperty(process, "platform", { value: "linux" });
+      try {
+        await sessions.handlers["terminal.start"]({ id: terminalId(1), ...grok }, mine);
+      } finally {
+        Object.defineProperty(process, "platform", { value: platform });
+      }
       ptys[0]?.print(question.slice(0, 5));
       expect(ptys[0]?.write).not.toHaveBeenCalled();
       ptys[0]?.print(`${question.slice(5)}\u001b[c`);
@@ -625,6 +631,21 @@ describe("createTerminalSessions", () => {
           expect.objectContaining({ status: "needs-you" }),
         );
       });
+    });
+
+    it("answers no support question on Windows, where the system's terminal answers first", async () => {
+      const sessions = create();
+      const { mine } = owners();
+      const platform = process.platform;
+      Object.defineProperty(process, "platform", { value: "win32" });
+      try {
+        await sessions.handlers["terminal.start"]({ id: terminalId(1), ...grok }, mine);
+      } finally {
+        Object.defineProperty(process, "platform", { value: platform });
+      }
+      ptys[0]?.print(question);
+      expect(ptys[0]?.write).not.toHaveBeenCalled();
+      expect(sessions.closeState(terminalId(1), mine)).toEqual({ midTask: false, unseen: true });
     });
 
     it("answers the support question once, and never for Claude Code, Codex or a terminal", async () => {
