@@ -469,27 +469,29 @@ function ProjectRows({
           <span className={`-ml-[2px] flex flex-none text-dim ${folded ? "" : caretReveal}`}>
             <Caret folded={folded} />
           </span>
-          <span className="ml-auto flex flex-none items-center gap-2 font-normal">
-            {missing ? (
-              <span className="font-pixel text-[11px] text-dim uppercase">Missing</span>
-            ) : (
-              folded && (
-                <span className="flex group-hover:hidden group-has-[:focus-visible]:hidden group-has-[[data-popup-open]]:hidden">
-                  <FoldedReadout
-                    pixel={mostUrgentPixel(
-                      refs.map((ref) =>
-                        rowPixel(pullRequestFor(ref), pixelFor(ref.projectId, ref.workspace)),
-                      ),
-                    )}
-                    sessions={refs.filter(hasSession).length}
-                  />
-                </span>
-              )
-            )}
-            {profile !== undefined && (
-              <ProfileLetter name={profile.name} hue={profile.hue} testId={`mark-${testId}`} />
-            )}
-          </span>
+          {(missing || folded || profile !== undefined) && (
+            <span className="ml-auto flex flex-none items-center gap-2 font-normal">
+              {missing ? (
+                <span className="font-pixel text-[11px] text-dim uppercase">Missing</span>
+              ) : (
+                folded && (
+                  <span className="flex group-hover:hidden group-has-[:focus-visible]:hidden group-has-[[data-popup-open]]:hidden">
+                    <FoldedReadout
+                      pixel={mostUrgentPixel(
+                        refs.map((ref) =>
+                          rowPixel(pullRequestFor(ref), pixelFor(ref.projectId, ref.workspace)),
+                        ),
+                      )}
+                      sessions={refs.filter(hasSession).length}
+                    />
+                  </span>
+                )
+              )}
+              {profile !== undefined && (
+                <ProfileLetter name={profile.name} hue={profile.hue} testId={`mark-${testId}`} />
+              )}
+            </span>
+          )}
         </button>
         <span
           className={`absolute inset-y-0 right-[2px] flex items-center gap-[2px] ${hoverAction}`}
