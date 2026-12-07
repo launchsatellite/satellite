@@ -51,6 +51,7 @@ import {
   declinesQuestion,
   interruptsTurn,
   nextState,
+  primaryClick,
   type SessionEvent,
   type SessionState,
 } from "../sessions/session-status.ts";
@@ -134,6 +135,7 @@ interface SessionCore {
   reportTimer?: NodeJS.Timeout | undefined;
   typed: boolean;
   dismissed?: boolean;
+  pressedAt?: string;
   submittedAt?: number;
   prompted?: boolean;
   outputAt: number;
@@ -347,10 +349,14 @@ export function createTerminalSessions({
       session.outputAt = session.submittedAt;
     }
     session.typed = data !== "\r" && (!data.startsWith("\u001b") || data.startsWith(pasteStart));
+    const click = primaryClick(data);
+    const clicked = click?.pressed === false && click.cell === session.pressedAt;
+    session.pressedAt = click?.pressed === true ? click.cell : undefined;
     const { status } = session.state;
     if (status === "needs-you" && declinesQuestion(data)) move(session, { name: "DeclineKey" });
-    else if (status === "needs-you" && answersQuestion(data)) move(session, { name: "AnswerKey" });
-    else if (status === "working" && interruptsTurn(data)) awaitQuiet(session);
+    else if (status === "needs-you" && (answersQuestion(data) || clicked)) {
+      move(session, { name: "AnswerKey" });
+    } else if (status === "working" && interruptsTurn(data)) awaitQuiet(session);
   };
 
   const heardOutput = (session: Session) => {

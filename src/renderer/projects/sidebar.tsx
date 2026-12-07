@@ -18,7 +18,7 @@ import { Tooltip } from "../ui/tooltip.tsx";
 import { withUniqueTestIds } from "../ui/unique-test-ids.ts";
 import { StatusPixel, type PixelState } from "../ui/status-pixel.tsx";
 import { WorkspaceIcon } from "../ui/workspace-icon.tsx";
-import { ProfileMark } from "../ui/profile-mark.tsx";
+import { ProfileLetter } from "../ui/profile-mark.tsx";
 import { ProjectTile } from "../ui/project-tile.tsx";
 import { VisibleName } from "../ui/visible-name.tsx";
 import { mostUrgentPixel, pixelLabel } from "../sessions/session-pixel.ts";
@@ -436,7 +436,6 @@ function ProjectRows({
   }));
   const missing = project.missing !== null;
   const profile = useProfiles().profileOf(project.id);
-  const end = profile === undefined ? "ml-auto" : "";
   return (
     <>
       <div
@@ -470,32 +469,28 @@ function ProjectRows({
           <span className={`-ml-[2px] flex flex-none text-dim ${folded ? "" : caretReveal}`}>
             <Caret folded={folded} />
           </span>
-          {profile !== undefined && (
-            <span className="ml-auto flex max-w-[45%] min-w-0 font-normal">
-              <ProfileMark name={profile.name} hue={profile.hue} testId={`mark-${testId}`} />
+          {(missing || folded || profile !== undefined) && (
+            <span className="ml-auto flex flex-none items-center gap-2 font-normal">
+              {missing ? (
+                <span className="font-pixel text-[11px] text-dim uppercase">Missing</span>
+              ) : (
+                folded && (
+                  <span className="flex group-hover:hidden group-has-[:focus-visible]:hidden group-has-[[data-popup-open]]:hidden">
+                    <FoldedReadout
+                      pixel={mostUrgentPixel(
+                        refs.map((ref) =>
+                          rowPixel(pullRequestFor(ref), pixelFor(ref.projectId, ref.workspace)),
+                        ),
+                      )}
+                      sessions={refs.filter(hasSession).length}
+                    />
+                  </span>
+                )
+              )}
+              {profile !== undefined && (
+                <ProfileLetter name={profile.name} hue={profile.hue} testId={`mark-${testId}`} />
+              )}
             </span>
-          )}
-          {missing ? (
-            <span
-              className={`${end} flex-none font-pixel text-[11px] font-normal text-dim uppercase`}
-            >
-              Missing
-            </span>
-          ) : (
-            folded && (
-              <span
-                className={`${end} flex flex-none group-hover:hidden group-has-[:focus-visible]:hidden group-has-[[data-popup-open]]:hidden`}
-              >
-                <FoldedReadout
-                  pixel={mostUrgentPixel(
-                    refs.map((ref) =>
-                      rowPixel(pullRequestFor(ref), pixelFor(ref.projectId, ref.workspace)),
-                    ),
-                  )}
-                  sessions={refs.filter(hasSession).length}
-                />
-              </span>
-            )
           )}
         </button>
         <span
