@@ -395,8 +395,8 @@ export function BoardHeader({
 
 export function NoTiles({ text }: { text: string }) {
   return (
-    <div className="flex flex-1 items-center justify-center p-8 text-center">
-      <p data-testid="board-empty" className="max-w-[360px] text-[13px] text-fg2">
+    <div className="grid flex-1 grid-rows-[minmax(32px,2fr)_auto_minmax(32px,3fr)] justify-items-center p-8 text-center">
+      <p data-testid="board-empty" className="row-start-2 max-w-[440px] text-[16px] text-fg2">
         {text}
       </p>
     </div>

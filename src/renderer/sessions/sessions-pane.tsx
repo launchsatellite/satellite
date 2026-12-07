@@ -200,6 +200,8 @@ function EmptyWorkspace({
     <span className="inline-flex items-center gap-0.5">
       <Button
         variant={variant}
+        size="large"
+        className="rounded-r-[3px]"
         testId="start-session"
         onClick={({ detail }) => {
           if (detail < 2) open(agent, false);
@@ -210,6 +212,8 @@ function EmptyWorkspace({
       <AgentMenu
         label="Start another agent"
         testId="start-menu"
+        size="large"
+        look={variant}
         agent={agent}
         onAgent={(chosen) => {
           open(chosen, false);
@@ -276,85 +280,91 @@ function EmptyWorkspace({
   }, [resumable, unconfirmed, checked, resumingQuietly]);
   if (resumable === undefined || resumingQuietly) return <div className="flex-1" />;
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
-      <p
-        ref={sentence}
-        role={
-          missing !== undefined || limited || unconfirmed !== null || checked ? "status" : undefined
-        }
-        tabIndex={-1}
-        data-testid="sessions-empty"
-        className="max-w-[440px] outline-none text-[13px] text-balance [overflow-wrap:anywhere] text-fg2"
-      >
-        {missing?.sentence ??
-          (limited ? tabLimitSentence : undefined) ??
-          (resumable
-            ? "Your last session here can pick up where it left off."
-            : unconfirmed !== null
-              ? heldSentence[unconfirmed]
-              : holder === null
-                ? `No ${name} session here yet.`
-                : `This worktree is inside ${visibleText(holder.label)}, so a session there may already be working on it.`)}
-        {unchanged && <span className="mt-2 block">Still not confirmed.</span>}
-      </p>
-      {missing !== undefined && !isCustomAgent(missing.agent) && (
-        <InstallStep key={missing.agent} agent={missing.agent} />
-      )}
-      <div
-        ref={actions}
-        data-guide="session"
-        className="flex flex-wrap items-center justify-center gap-[10px]"
-      >
-        {resumable ? (
-          <>
-            <Button
-              key="resume"
-              testId="resume-session"
-              onClick={({ detail }) => {
-                if (detail < 2) open("claude", true);
-              }}
-            >
-              Resume session
-            </Button>
-            {startButton(`Start a new ${name} session`, "secondary")}
-          </>
-        ) : unconfirmed !== null ? (
-          <>
-            {unconfirmed === "check" && (
+    <div className="grid flex-1 grid-rows-[minmax(24px,2fr)_auto_minmax(24px,3fr)] justify-items-center overflow-y-auto p-6 text-center">
+      <div className="row-start-2 flex flex-col items-center gap-6">
+        <p
+          ref={sentence}
+          role={
+            missing !== undefined || limited || unconfirmed !== null || checked
+              ? "status"
+              : undefined
+          }
+          tabIndex={-1}
+          data-testid="sessions-empty"
+          className="max-w-[480px] outline-none text-[16px] text-balance [overflow-wrap:anywhere] text-fg2"
+        >
+          {missing?.sentence ??
+            (limited ? tabLimitSentence : undefined) ??
+            (resumable
+              ? "Your last session here can pick up where it left off."
+              : unconfirmed !== null
+                ? heldSentence[unconfirmed]
+                : holder === null
+                  ? `No ${name} session here yet.`
+                  : `This worktree is inside ${visibleText(holder.label)}, so a session there may already be working on it.`)}
+          {unchanged && <span className="mt-2 block">Still not confirmed.</span>}
+        </p>
+        {missing !== undefined && !isCustomAgent(missing.agent) && (
+          <InstallStep key={missing.agent} agent={missing.agent} />
+        )}
+        <div
+          ref={actions}
+          data-guide="session"
+          className="flex flex-wrap items-center justify-center gap-[10px]"
+        >
+          {resumable ? (
+            <>
               <Button
-                key="check"
-                testId="check-again"
-                onClick={() => {
-                  void checkAgain();
+                key="resume"
+                size="large"
+                testId="resume-session"
+                onClick={({ detail }) => {
+                  if (detail < 2) open("claude", true);
                 }}
               >
-                Check again
+                Resume session
               </Button>
-            )}
-            {startButton(`Start a new ${name} session`, "secondary")}
-          </>
-        ) : (
-          <>
-            {holder !== null && (
-              <Button testId="go-to-holder" onClick={holder.onGo}>
-                <span className="max-w-[32ch] truncate">Go to {visibleText(holder.label)}</span>
-              </Button>
-            )}
-            {startButton(
-              holder === null ? `Start ${name}` : `Start ${name} here`,
-              holder === null ? "primary" : "secondary",
-            )}
-          </>
-        )}
+              {startButton(`Start a new ${name} session`, "secondary")}
+            </>
+          ) : unconfirmed !== null ? (
+            <>
+              {unconfirmed === "check" && (
+                <Button
+                  key="check"
+                  size="large"
+                  testId="check-again"
+                  onClick={() => {
+                    void checkAgain();
+                  }}
+                >
+                  Check again
+                </Button>
+              )}
+              {startButton(`Start a new ${name} session`, "secondary")}
+            </>
+          ) : (
+            <>
+              {holder !== null && (
+                <Button size="large" testId="go-to-holder" onClick={holder.onGo}>
+                  <span className="max-w-[32ch] truncate">Go to {visibleText(holder.label)}</span>
+                </Button>
+              )}
+              {startButton(
+                holder === null ? `Start ${name}` : `Start ${name} here`,
+                holder === null ? "primary" : "secondary",
+              )}
+            </>
+          )}
+        </div>
+        <CommandButton
+          command="terminal.open"
+          variant="ghost"
+          icon="terminal"
+          testId="open-terminal-here"
+        >
+          Open a terminal
+        </CommandButton>
       </div>
-      <CommandButton
-        command="terminal.open"
-        variant="ghost"
-        icon="terminal"
-        testId="open-terminal-here"
-      >
-        Open a terminal
-      </CommandButton>
     </div>
   );
 }
