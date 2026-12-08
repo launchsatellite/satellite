@@ -16,7 +16,7 @@ import {
 import { Button } from "../ui/button.tsx";
 import { VisibleName } from "../ui/visible-name.tsx";
 import { onThemeChange } from "../ui/shown-theme.ts";
-import { viewTheme } from "./view-theme.ts";
+import { type ViewGround, viewTheme } from "./view-theme.ts";
 
 export interface FrameView {
   extensionId: string;
@@ -48,6 +48,7 @@ export interface FrameHost {
 }
 
 interface FrameShared {
+  ground: ViewGround;
   context: ViewContext;
   host: FrameHost;
   testId: string;
@@ -83,18 +84,26 @@ function pageAddress({ extensionId, page }: FrameView): string {
   return new URL(page, `${extensionOrigin(extensionId)}/`).href;
 }
 
-function ExtensionFrame({ view, context, host, testId, leaving, onGone }: ExtensionFrameProps) {
+function ExtensionFrame({
+  view,
+  ground,
+  context,
+  host,
+  testId,
+  leaving,
+  onGone,
+}: ExtensionFrameProps) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [attempt, setAttempt] = useState(0);
   const [reached, setReached] = useState<{ key: string; phase: Phase } | null>(null);
-  const latest = useRef({ context, host, view, leaving, onGone });
+  const latest = useRef({ ground, context, host, view, leaving, onGone });
   const ready = useRef(false);
   const liveContext = useRef(context);
   const key = `${pageAddress(view)} ${String(attempt)}`;
   const phase = reached?.key === key ? reached.phase : "loading";
 
   useEffect(() => {
-    latest.current = { context, host, view, leaving, onGone };
+    latest.current = { ground, context, host, view, leaving, onGone };
     if (!leaving) liveContext.current = context;
   });
 
@@ -164,7 +173,7 @@ function ExtensionFrame({ view, context, host, testId, leaving, onGone }: Extens
           viewId: shownView.viewId,
           apiVersion: 1,
           context: liveContext.current,
-          theme: viewTheme(),
+          theme: viewTheme(latest.current.ground),
           helper: shownView.helper,
         });
         return;
@@ -190,7 +199,7 @@ function ExtensionFrame({ view, context, host, testId, leaving, onGone }: Extens
     };
     window.addEventListener("message", receive);
     const stopTheme = onThemeChange(() => {
-      event("theme", viewTheme());
+      event("theme", viewTheme(latest.current.ground));
     });
     const stopStore = latest.current.host.onStoreChange(view.extensionId, state, (change) => {
       event("store", change);

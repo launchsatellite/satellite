@@ -39,6 +39,20 @@ async function lineReads(
   );
 }
 
+async function groundMatches(session: AppSession, testId: string, view: string): Promise<void> {
+  const behind = await session.page.getByTestId(`${testId}-frame`).evaluate((frame) => {
+    for (let at = frame.parentElement; at !== null; at = at.parentElement) {
+      const colour = getComputedStyle(at).backgroundColor;
+      if (colour !== "rgba(0, 0, 0, 0)" && colour !== "transparent") return colour;
+    }
+    return "none";
+  });
+  const page = await frameOf(session, testId)
+    .locator("body")
+    .evaluate((body) => getComputedStyle(body).backgroundColor);
+  assert.equal(page, behind, `${view} drew ${page} on a ground of ${behind}`);
+}
+
 async function pressAfterLapse(session: AppSession, frame: FrameLocator, selector: string) {
   const box = await frame.locator(selector).boundingBox();
   assert.ok(box !== null, `${selector} has no place on screen`);
@@ -95,6 +109,7 @@ async function checkNotes(session: AppSession): Promise<void> {
     /^light #fff/,
     "the view never took the light theme",
   );
+  await groundMatches(session, "rail-view", "the notes view");
   assert.equal(await storedText(session, "round.md"), "round trip");
   await notes.locator("#note").fill("ship the views");
   await notes.locator("#save").click();
@@ -240,6 +255,7 @@ async function checkCentre(session: AppSession): Promise<void> {
     waitMs,
     "the board never read its workspace",
   );
+  await groundMatches(session, "centre-view", "the board");
   await checkSiblings(session, board);
   await runCommand(session, "reload this view", "extension-reload");
   await visible(session, "centre-view", "after Reload this view");

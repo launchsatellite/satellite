@@ -2698,6 +2698,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                             }
                           : undefined
                       }
+                      ground="bg"
                       context={viewContext}
                       host={frameHost}
                       reloads={viewFront === undefined ? 0 : (viewReloads.get(viewFront.key) ?? 0)}
@@ -2750,6 +2751,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                             view: railViewShown,
                           }
                     }
+                    ground="win"
                     context={viewContext}
                     host={frameHost}
                     reloads={railView === undefined ? 0 : (viewReloads.get(railView.key) ?? 0)}

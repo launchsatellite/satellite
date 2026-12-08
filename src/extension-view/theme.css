@@ -100,7 +100,7 @@
 html,
 body {
   margin: 0;
-  background: var(--bg);
+  background: var(--ground, var(--bg));
   color: var(--fg);
   font-family: var(--font-sans);
   font-size: 13px;
