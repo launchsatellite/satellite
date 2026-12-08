@@ -234,7 +234,7 @@ An extension's view is a page in a frame Satellite draws, so the tabs, the frame
 
 The extensions whose id starts `satellite.` look like one family, so a person knows ours at a glance in Settings, on launchsatellite.com and in the rail.
 
-- The icon is a 256px PNG on a 16 by 16 grid of 16px cells, so it stays sharp at 64 and 32. A void ground, one glyph of 8 by 8 cells in flat paper at columns 4 to 11 and rows 3 to 10, and under it the family's mosaic strip in rows 13 to 15, the same blocks on every icon. Only the glyph changes. It is drawn on whole cells, straight on the grid, in one colour like Twin, and says what the extension does, a page for Notepad.
+- The icon is a 256px PNG on a 16 by 16 grid of 16px cells, so it stays sharp at 64 and 32. Rows and columns count from 0 at the top left, so the last of each is 15. A void ground, one glyph of 8 by 8 cells in flat paper at columns 4 to 11 and rows 3 to 10, and under it the family's mosaic strip in rows 13 to 15, the same blocks on every icon. Only the glyph changes. It is drawn on whole cells, straight on the grid, in one colour like Twin, and says what the extension does, a page for Notepad.
 - The strip, row by row, where `.` is void, `u` ultraviolet, `l` lilac, `y` volt, `p` paper and `g` grey `#2E2E33`. It carries no signal block, since an icon never needs you.
 
 ```text
