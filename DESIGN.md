@@ -226,6 +226,7 @@ The shadow keeps Satellite's value for the theme's type, and the title bar overl
 An extension's view is a page in a frame Satellite draws, so the tabs, the frame's edges and every question it asks stay Satellite's and a view can never pass for part of the app. Inside, a view looks native by drawing only with the app's tokens and parts from `/_satellite/theme.css`.
 
 - Every app token reaches the page as the same CSS variable the app reads, `--bg` to `--danger` with `--on-accent`, `--shadow` and, under a curated theme, the paired ground variables such as `--raised-fg`, and `data-theme` on its root says `light` or `dark`. They change live with the theme.
+- `--ground` is the colour of the place a view sits in, `win` in the rail and `bg` in the centre, and the page is painted in it, so a view continues the surface around it with no seam.
 - The parts mirror the kit. `.sat-button` with `.sat-primary`, `.sat-ghost`, `.sat-danger` and `.sat-small`, `.sat-input` and `.sat-textarea`, `.sat-row` with `.is-selected`, `.sat-checkbox`, `.sat-chip` with `.is-on`, `.sat-pixel` in the five states, `.sat-menu` and `.sat-menu-item`, `.sat-divider`, and the text styles `.sat-heading`, `.sat-label`, `.sat-dim`, `.sat-mono` and `.sat-empty`. The four fonts come as `--font-sans`, `--font-display`, `--font-mono` and `--font-pixel`.
 - A view that fails to load says so in its place, its title and didn't load. in `fg2` with Reload as a small secondary button.
 - A view that wants a look of its own leaves `theme.css` out.
@@ -244,7 +245,7 @@ row 15  upuuyulluugpuuyl
 ```
 
 - The void ground serves light and dark with one image. A full mosaic frame is the app icon's alone, since at 32px it passes for Satellite itself. An ultraviolet field reads as working and a project hue as a project, so neither grounds an official icon.
-- A rail view sits on the rail's own ground, transparent with no card and no header, and opens with a `line` hairline across its top like the rail's panels, its content 12px from the rail's edge. A readout sits at its bottom right in Geist Pixel 11 `dim`. A card or a header of its own is space the rail never asked for.
+- A rail view sits on the rail's own ground, its page painted in `--ground` with no card and no header, and opens with a `line` hairline across its top like the rail's panels, its content 12px from the rail's edge. A readout sits at its bottom right in Geist Pixel 11 `dim`. A card or a header of its own is space the rail never asked for.
 
 ## Motion
 
