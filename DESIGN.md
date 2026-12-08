@@ -230,6 +230,22 @@ An extension's view is a page in a frame Satellite draws, so the tabs, the frame
 - A view that fails to load says so in its place, its title and didn't load. in `fg2` with Reload as a small secondary button.
 - A view that wants a look of its own leaves `theme.css` out.
 
+### Official extensions
+
+The extensions whose id starts `satellite.` look like one family, so a person knows ours at a glance in Settings, on launchsatellite.com and in the rail.
+
+- The icon is a 256px PNG on a 16 by 16 grid of 16px cells, so it stays sharp at 64 and 32. Rows and columns count from 0 at the top left, so the last of each is 15. A void ground, one glyph of 8 by 8 cells in flat paper at columns 4 to 11 and rows 3 to 10, and under it the family's mosaic strip in rows 13 to 15, the same blocks on every icon. Only the glyph changes. It is drawn on whole cells, straight on the grid, in one colour like Twin, and says what the extension does, a page for Notepad.
+- The strip, row by row, where `.` is void, `u` ultraviolet, `l` lilac, `y` volt, `p` paper and `g` grey `#2E2E33`. It carries no signal block, since an icon never needs you.
+
+```text
+row 13  u.....l.....y...
+row 14  uullggyuuupuulgu
+row 15  upuuyulluugpuuyl
+```
+
+- The void ground serves light and dark with one image. A full mosaic frame is the app icon's alone, since at 32px it passes for Satellite itself. An ultraviolet field reads as working and a project hue as a project, so neither grounds an official icon.
+- A rail view sits in a card like the centre, on `bg` with a `line` hairline and a 10px corner, right under the rail's tabs and 8px in from its sides and bottom. A 36px header over a `line` hairline names what the view shows, its subject in `fg` semibold 12.5 and a detail in `dim` Geist Mono 12, with any readout at its right in Geist Pixel 11 `dim`. Readouts live there and never float over content.
+
 ## Motion
 
 Broadcast moves in steps on the pixel grid, never with easing. In the app motion is functional at 120ms, and status changes step. The launch moment and the start page's slowly shifting mosaic are the brand's own animations. The mosaic field resolves into Twin, then the wordmark arrives, over 4.2 seconds. With reduced motion every animation shows its final frame.

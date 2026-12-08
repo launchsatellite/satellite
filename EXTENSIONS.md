@@ -56,6 +56,8 @@ Plain text means no control, direction or invisible characters and no space at e
 
 The icon is the extension's face in Settings and on the extensions page of launchsatellite.com. Make it a square PNG of 256 by 256 pixels, at most 100 KiB, filling the whole square, since Satellite rounds its corners. One image serves the light and the dark themes, so give it its own ground rather than a transparent one. Satellite reads it without running anything and takes only a square PNG between 64 and 1024 pixels a side, which the window draws as an image. Without an icon, or with one it can't take, the extension wears Satellite's default, a pixel frame around one pixel on a neutral tile.
 
+Official extensions, the ones whose id starts `satellite.`, share one icon family and one view layout, drawn in the Official extensions section of [DESIGN.md](DESIGN.md).
+
 ## The runtime
 
 Load the runtime and the stylesheet first in every page.
