@@ -244,7 +244,7 @@ row 15  upuuyulluugpuuyl
 ```
 
 - The void ground serves light and dark with one image. A full mosaic frame is the app icon's alone, since at 32px it passes for Satellite itself. An ultraviolet field reads as working and a project hue as a project, so neither grounds an official icon.
-- A rail view sits in a card like the centre, on `bg` with a `line` hairline and a 10px corner, right under the rail's tabs and 8px in from its sides and bottom. A 36px header over a `line` hairline names what the view shows, its subject in `fg` semibold 12.5 and a detail in `dim` Geist Mono 12, with any readout at its right in Geist Pixel 11 `dim`. Readouts live there and never float over content.
+- A rail view sits on the rail's own ground, transparent with no card and no header, and opens with a `line` hairline across its top like the rail's panels, its content 12px from the rail's edge. A readout sits at its bottom right in Geist Pixel 11 `dim`. A card or a header of its own is space the rail never asked for.
 
 ## Motion
 
