@@ -10,7 +10,7 @@ Everything in Satellite belongs to a project, so a question about your week, res
 
 ### The room
 
-- The Deck is one folder Satellite owns, `~/.satellite/deck`, made the first time the Deck opens, with mode `0700` off Windows. Satellite never writes into it, moves it or removes it, so what is there is yours or your agents'. It is no Git repository, and Satellite runs no `git` in it.
+- The Deck is one folder, `~/.satellite/deck`, made the first time the Deck opens, with mode `0700` off Windows. The folder and what is in it are yours and your agents', since Satellite only makes it and reads it. It is no Git repository, so Satellite reads it with no `git`, and a link in its place is refused.
 - There is one Deck. It is no project, so the project list, Remove this project, Project settings and Archive never touch it, and it has no workspaces.
 - Its agents and its terminal run on your setup, as a project with no profile does ([019](../019-profiles/spec.md)).
 
@@ -27,7 +27,7 @@ Everything in Satellite belongs to a project, so a question about your week, res
 - Its sessions are tabs, as in any workspace, with every agent of [017](../017-agent-choice/spec.md) in the plus menu, resume of Claude Code and Codex conversations started there, the Terminal tab of [016](../016-terminal/spec.md) and open files.
 - The rail's first tab reads Deck and holds Files ([007](../007-files/spec.md)) for the Deck's folder, read only, with no Git letters, and Running ([009](../009-running-processes/spec.md)) for what its sessions started. Ready, Changes, Commits and Worktrees are left out. Extension rail views follow as tabs, and an extension view sees the Deck as its context, as Decisions says.
 - An empty Deck shows one sentence, Your room in Satellite, its line Ask anything, try an idea, shape Satellite. One folder that's yours., and the large button that starts the last used agent with its chevron.
-- New workspace while the Deck is shown works in the project used last.
+- New workspace while the Deck is shown works in the first project in the sidebar, as it does with nothing selected.
 - Whether the Deck was shown comes back after a restart, like the selected workspace.
 
 ### Everywhere else
@@ -44,6 +44,7 @@ Everything in Satellite belongs to a project, so a question about your week, res
 | A plate at the top of the sidebar with a live line | A sidebar row like a workspace's, or an icon-only button | A row reads as one more item in a list, and an icon alone says nothing about what it opens. A place you go deserves a name and a shape of its own, and its line says what happens inside. |
 | The name Deck | Home, Base, Bridge, Lab, Hangar, Uplink | On a ship the deck is where you talk, plan and steer. Home reads as a page and is already the home folder's name in Inbox, Base and Bridge already mean the base branch and the bridge between the processes, Lab fits experiments but not a chat about your week, Hangar reads slowly, and an icon named Uplink was hard to understand. |
 | One shared folder | A folder per session or per topic | One folder lets every agent there read what the others wrote, so the room learns you. Separate pieces of work are separate sessions, as tabs. |
+| Your folder inside `~/.satellite` | A folder you pick, or one in your home folder | Satellite's home is the one place it keeps a folder of its own making, so the Deck lives beside its state and leaves the rest of your home alone, while what agents write there stays yours. |
 | Nothing preset in the folder | Satellite's own instructions and skills written into it | The room is yours. What an agent there needs it asks for, and nothing Satellite writes has to be kept in step with it. |
 | No workspaces and no Git | Worktrees inside the Deck | A workspace exists to keep agents' changes to one repository apart. The Deck has no repository, so parallel work is more sessions in one folder. |
 | No handoff feature | A Hand off button that turns a file into a new workspace's request | You take what is worth building to a project yourself, through New workspace, which already starts a task in one step. |
@@ -65,11 +66,12 @@ A Satellite feature is accepted on macOS, Windows and Linux.
 - [ ] Agents lists the Deck session under Deck with a Deck chip first in the filter, and the Board shows its tile. Proof, a verify scenario.
 - [ ] The Terminal tab opens a shell in the Deck's folder, and Codex and a custom agent start there. Proof, a verify scenario with stand-ins.
 - [ ] The rail shows Deck as its first tab, Files lists the Deck's folder with no Git letters, and Ready, Changes, Commits and Worktrees are absent. A file written by the session shows in Files by itself. Proof, a verify scenario.
-- [ ] Satellite runs no `git` or `gh` in the Deck's folder. Changes, pull request and workspace requests for the Deck answer not found without starting a tool, and Files lists it without its ignore check. Proof, handler tests and a folder listing test.
+- [ ] Satellite runs no `git` or `gh` in the Deck's folder. Changes, pull request and workspace requests for the Deck answer not found without starting a tool, and Files lists and finds names in it without `git`. Proof, handler tests and folder listing and name index tests.
 - [ ] An extension rail view shown in the Deck gets the Deck as its context, and its store keeps its files apart from every project's. Proof, the extension fixture in a verify scenario and a store test.
 - [ ] A Deck session and an extension helper shown in the Deck start on your setup even when the profile files can't be read. Proof, tests with a profile store that refuses.
+- [ ] A link put in the Deck's place after it was made is refused by sessions and Files, and removing a project that holds `~/.satellite` stops nothing in the Deck. Proof, tests.
 - [ ] The Deck shown before quitting is shown again after a restart, and its Claude Code conversation is offered to resume. Proof, a verify scenario across a restart.
-- [ ] New workspace while the Deck is shown opens in the project used last. Proof, a verify scenario.
+- [ ] New workspace while the Deck is shown opens in the first project in the sidebar. Proof, a verify scenario.
 - [ ] The plate, the Deck's header and its empty sentence match DESIGN.md in light and dark. Proof, screenshots of both.
 
 ## Next
