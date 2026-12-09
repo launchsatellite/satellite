@@ -2,7 +2,7 @@ import { mkdir, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { filesLimits } from "../../shared/bridge-contract.ts";
-import { rankFiles, rankReadable, readableNames, readNames } from "./name-index.ts";
+import { rankFiles, rankReadable, readableNames, readNames, walkNames } from "./name-index.ts";
 import {
   git,
   isolateGit,
@@ -163,5 +163,47 @@ describe("rankReadable", () => {
     const names = index.kind === "names" ? index.names : [];
     expect(names).toContain("payroll.csv");
     expect(await rankReadable(root, "p", names)).toEqual([]);
+  });
+});
+
+describe("walkNames", () => {
+  it("finds the folder's own files with no git, skipping links, .git and node_modules", async () => {
+    const root = await makeRepository();
+    const deck = join(root, "deck");
+    await put(root, {
+      ".gitignore": "*.log\n",
+      "outside.md": "x",
+      "deck/a.log": "x",
+      "deck/notes/plan.md": "x",
+      "deck/node_modules/pkg/index.js": "x",
+      "deck/.git/HEAD": "x",
+    });
+    await symlink(join(root, "outside.md"), join(deck, "link.md"));
+    const index = await walkNames(deck);
+    expect(index.kind === "names" ? index.names.sort() : index.kind).toEqual([
+      "a.log",
+      "notes/plan.md",
+    ]);
+  });
+
+  it("stops at the limit", async () => {
+    const root = await scratch();
+    await put(root, { "a.md": "x", "b.md": "x", "c.md": "x" });
+    expect(await walkNames(root, undefined, 2)).toEqual({ kind: "too-many" });
+  });
+
+  it("counts folders toward the limit and fails when the folder is gone", async () => {
+    const root = await scratch();
+    await mkdir(join(root, "a/b/c"), { recursive: true });
+    expect(await walkNames(root, undefined, 2)).toEqual({ kind: "too-many" });
+    expect(await walkNames(join(root, "gone"))).toEqual({ kind: "failed" });
+  });
+
+  it("stops when the read is abandoned", async () => {
+    const root = await scratch();
+    await put(root, { "a.md": "x" });
+    const controller = new AbortController();
+    controller.abort(new Error("moved on"));
+    await expect(walkNames(root, controller.signal)).rejects.toThrow("moved on");
   });
 });

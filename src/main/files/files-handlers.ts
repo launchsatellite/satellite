@@ -5,8 +5,9 @@ import { BridgeFailure, type BridgeHandlers, type BridgeOwner } from "../bridge/
 import type { ProjectStore } from "../projects/project-list.ts";
 import { sessionFolder } from "../sessions/session-folder.ts";
 import { readFileForViewing } from "./file-read.ts";
+import { isDeck } from "../../shared/deck.ts";
 import { listFolders } from "./folder-listing.ts";
-import { rankReadable, readNames } from "./name-index.ts";
+import { rankReadable, readNames, walkNames } from "./name-index.ts";
 
 export interface Files {
   handlers: Pick<BridgeHandlers, "files.list" | "files.read" | "files.find">;
@@ -93,9 +94,10 @@ export function createFiles({ home, store }: { home: string; store: ProjectStore
     folders: readonly string[],
     folder: string,
     signal: AbortSignal,
+    ignores: boolean,
   ): Promise<FilesList> => {
     const unique = [...new Set(folders)];
-    const listings = await listFolders(folder, unique, signal);
+    const listings = await listFolders(folder, unique, signal, { ignores });
     return {
       folders: unique.map((path, at) => ({ path, listing: listings[at] ?? { state: "failed" } })),
     };
@@ -106,12 +108,13 @@ export function createFiles({ home, store }: { home: string; store: ProjectStore
     folder: string,
     query: string,
     signal: AbortSignal,
+    git: boolean,
   ): Promise<FilesFind> => {
     const cached = page.names;
     if (cached?.folder === folder && Date.now() - cached.at < nameIndexMs) {
       return { kind: "found", paths: await rankReadable(folder, query, cached.names, signal) };
     }
-    const index = await readNames(folder, signal);
+    const index = git ? await readNames(folder, signal) : await walkNames(folder, signal);
     signal.throwIfAborted();
     if (index.kind !== "names") {
       page.names = undefined;
@@ -125,7 +128,7 @@ export function createFiles({ home, store }: { home: string; store: ProjectStore
     handlers: {
       "files.list": ({ workspace, folders }, owner) =>
         owned(pageOf(owner), "list", workspace, (folder, signal) =>
-          listed(folders, folder, signal),
+          listed(folders, folder, signal, !isDeck(workspace.projectId)),
         ),
       "files.read": ({ workspace, path, known }, owner): Promise<FileRead> =>
         owned(pageOf(owner), "read", workspace, (folder, signal) =>
@@ -134,7 +137,7 @@ export function createFiles({ home, store }: { home: string; store: ProjectStore
       "files.find": ({ workspace, query }, owner) => {
         const page = pageOf(owner);
         return owned(page, "find", workspace, (folder, signal) =>
-          found(page, folder, query, signal),
+          found(page, folder, query, signal, !isDeck(workspace.projectId)),
         );
       },
     },

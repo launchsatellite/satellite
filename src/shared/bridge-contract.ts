@@ -964,6 +964,11 @@ export const bridgeRequests = {
   "updates.check": { request: empty, response: empty },
   "updates.restart": { request: empty, response: empty },
   "watch.start": { request: empty, response: z.strictObject({ live: watchedProjects }) },
+  "deck.prepare": {
+    request: empty,
+    response: z.strictObject({ folder: z.string().min(1).max(4096) }),
+  },
+  "deck.reveal": { request: empty, response: empty },
   "extensions.list": {
     request: empty,
     response: extensionList.extend({ notice: z.string().max(300).nullable() }),

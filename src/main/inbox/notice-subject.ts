@@ -1,4 +1,5 @@
 import type { WorkspaceRef } from "../../shared/bridge-contract.ts";
+import { deckName, isDeck } from "../../shared/deck.ts";
 import { repeatedNames, shownParent } from "../../shared/project-names.ts";
 import type { StoredProject } from "../projects/projects-file.ts";
 import { parentName, shownProjectName, type ProjectStore } from "../projects/project-list.ts";
@@ -12,6 +13,7 @@ export async function noticeSubject(
   store: ProjectStore,
   ref: WorkspaceRef,
 ): Promise<NoticeSubject | undefined> {
+  if (isDeck(ref.projectId)) return { project: deckName, parent: null, workspace: null };
   const listed = await store.list();
   const project = listed.find(({ id }) => id === ref.projectId);
   if (project === undefined) return undefined;

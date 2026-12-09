@@ -13,6 +13,7 @@ import {
 } from "../../shared/extensions/manifest.ts";
 import { officialFrom } from "../../shared/extensions/official.ts";
 import { BridgeFailure, type BridgeHandlers, type BridgeOwner } from "../bridge/registry.ts";
+import { isDeck } from "../../shared/deck.ts";
 import { revealInFolder } from "../platform/browser.ts";
 import { nonBlocking, noFollow, readUpTo } from "../platform/file-system.ts";
 import {
@@ -344,7 +345,11 @@ export function createExtensions({
     if (!served.has(id) || !viewed || leaving.has(id)) {
       throw new BridgeFailure("refused", "That extension is off.");
     }
-    if (project !== null && !(await store.list()).some((each) => each.id === project)) {
+    if (
+      project !== null &&
+      !isDeck(project) &&
+      !(await store.list()).some((each) => each.id === project)
+    ) {
       throw new BridgeFailure("not-found", "That project isn't in Satellite anymore.");
     }
     return { home, id, project };

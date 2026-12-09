@@ -70,6 +70,10 @@ import {
 } from "./window/main-window.ts";
 import { windowFrameHandlers } from "./window/window-frame.ts";
 import { createWatch, type Watch } from "./watch/watch-service.ts";
+import { deckId } from "../shared/deck.ts";
+import { deckFolder, deckHandlers, deckProject, onYourSetup, withDeck } from "./deck/deck.ts";
+import type { StoredProject } from "./projects/projects-file.ts";
+import type { BridgeHandlers } from "./bridge/registry.ts";
 import { forkWatcher } from "./watch/watcher-child.ts";
 import { workspaceHandlers, type Workspaces } from "./workspaces/workspace-handlers.ts";
 import { createQuitGate } from "./window/quit-gate.ts";
@@ -86,6 +90,7 @@ function allowedOrigin(entryUrl: string): string {
 interface Parts {
   agents: SavedAgents;
   changes: Changes;
+  deck: Pick<BridgeHandlers, "deck.prepare" | "deck.reveal">;
   extensions: Extensions;
   files: Files;
   interfaceFile: InterfaceFile;
@@ -140,6 +145,7 @@ async function quitFacts({ terminals, processes }: Parts): Promise<QuitFacts> {
 async function start({
   agents,
   changes,
+  deck,
   extensions,
   files,
   interfaceFile,
@@ -193,12 +199,13 @@ async function start({
       "tools.check-grok": checkGrokAlone,
       ...interfaceHandlers(interfaceFile, applyInterface, async () => {
         const recorded = await projects.store.list();
-        return new Set(
-          recorded.flatMap(({ id, workspaces }) => [
+        return new Set([
+          `${deckId}/main`,
+          ...recorded.flatMap(({ id, workspaces }) => [
             `${id}/main`,
             ...workspaces.map((workspace) => `${id}/${workspace.id}`),
           ]),
-        );
+        ]);
       }),
       ...agents.handlers,
       ...profileHandlers,
@@ -230,6 +237,7 @@ async function start({
       ...windowFrameHandlers,
       ...shownUpdates.handlers,
       ...watch.handlers,
+      ...deck,
       ...extensions.handlers,
     },
     allowedOrigin(entryUrl),
@@ -280,6 +288,12 @@ function assemble(home: string): Parts {
     return undefined;
   });
   const watch = createWatch({ fork: forkWatcher });
+  let stored: readonly StoredProject[] = [];
+  let deckOpened = false;
+  const watchAll = () => {
+    watch.watchProjects(deckOpened ? [...stored, deckProject(home)] : stored);
+  };
+  const deckStore = (store: Projects["store"]) => withDeck(store, home);
   const projects = createProjects({
     home,
     chooseFolder,
@@ -293,9 +307,10 @@ function assemble(home: string): Parts {
       return ended;
     },
     recorded: (list) => {
-      watch.watchProjects(list);
+      stored = list;
+      watchAll();
       void last.keepOnly(
-        list.flatMap((project) => [
+        [...list, deckProject(home)].flatMap((project) => [
           { projectId: project.id, workspace: "main" },
           ...project.workspaces.map(({ id }) => ({ projectId: project.id, workspace: id })),
         ]),
@@ -337,11 +352,11 @@ function assemble(home: string): Parts {
   const terminals = createTerminalSessions({
     home,
     agents,
-    folder: (ref) => sessionFolder(home, projects.store, ref),
+    folder: (ref) => sessionFolder(home, deckStore(projects.store), ref),
     listener: listening,
     last,
     terminals: terminalProcess,
-    profiles,
+    profiles: onYourSetup(profiles),
     onNeeding: (needing) => {
       needingSessions = needing;
       notices.update([...needingSessions, ...needingPullRequests]);
@@ -364,12 +379,12 @@ function assemble(home: string): Parts {
     chooseFolder,
     window: mainWindow,
     trash: moveToTrash,
-    profiles,
+    profiles: onYourSetup(profiles),
     confirm: askToConfirm,
   });
   const processes = createProcesses({ roots: () => terminals.roots() });
   const changes = createChanges({ home, store: projects.store });
-  const files = createFiles({ home, store: projects.store });
+  const files = createFiles({ home, store: deckStore(projects.store) });
   const stopReads = (covers: (folder: string) => boolean) =>
     Promise.all([
       changes.stopReads(covers),
@@ -382,7 +397,7 @@ function assemble(home: string): Parts {
     stopInside: async (folder: string) => {
       const [ended] = await Promise.all([
         terminals.sessionsInside.stopInside(folder),
-        stopReads((at) => isInsidePath(folder, at)),
+        stopReads((at) => isInsidePath(folder, at) && !samePath(at, deckFolder(home))),
       ]);
       return ended;
     },
@@ -390,6 +405,11 @@ function assemble(home: string): Parts {
   return {
     agents,
     changes,
+    deck: deckHandlers(home, () => {
+      if (deckOpened) return;
+      deckOpened = true;
+      watchAll();
+    }),
     extensions,
     files,
     interfaceFile: createInterfaceFile(home),

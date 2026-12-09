@@ -193,6 +193,10 @@ function spies() {
       Promise.resolve({ frame: "inset", fullScreen: false }),
     ),
     "watch.start": vi.fn<BridgeHandler<"watch.start">>(() => Promise.resolve({ live: [] })),
+    "deck.prepare": vi.fn<BridgeHandler<"deck.prepare">>(() =>
+      Promise.resolve({ folder: "~/.satellite/deck" }),
+    ),
+    "deck.reveal": vi.fn<BridgeHandler<"deck.reveal">>(() => Promise.resolve({})),
     "extensions.list": vi.fn<BridgeHandler<"extensions.list">>(() =>
       Promise.resolve({ extensions: [], notice: null }),
     ),
@@ -338,6 +342,20 @@ describe("createBridgeRouter", () => {
       expect(result, channel).toMatchObject({ ok: false, error: { code: "invalid-request" } });
     }
     noHandlerRan(handlers);
+  });
+
+  it("refuses a Deck request that carries anything, a folder above all", async () => {
+    const handlers = spies();
+    const route = createBridgeRouter(handlers);
+    for (const channel of ["deck.prepare", "deck.reveal"]) {
+      const result = await route(channel, { folder: "/etc" }, owner);
+      expect(result, channel).toMatchObject({ ok: false, error: { code: "invalid-request" } });
+    }
+    noHandlerRan(handlers);
+    expect(await route("deck.prepare", {}, owner)).toEqual({
+      ok: true,
+      value: { folder: "~/.satellite/deck" },
+    });
   });
 
   it("refuses terminal data over the size limit", async () => {

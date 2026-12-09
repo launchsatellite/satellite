@@ -21,6 +21,8 @@ import { sessionFolder } from "../sessions/session-folder.ts";
 import { workspaceHandlers } from "../workspaces/workspace-handlers.ts";
 import { createProjects, parentName, shownFolder, shownProjectName } from "./project-list.ts";
 import type { StoredProject, StoredWorkspace } from "./projects-file.ts";
+import { deckRef } from "../../shared/deck.ts";
+import { prepareDeck } from "../deck/deck.ts";
 
 const owner: BridgeOwner = { id: 1, emit: () => undefined, onGone: () => undefined };
 const hung = vi.hoisted(() => {
@@ -199,6 +201,31 @@ function projectsIn(
     ...stops,
   });
 }
+
+describe("the Deck and the project store", () => {
+  it("is no project, so every Git feature that reads the store refuses it", async () => {
+    const home = await realpath(await mkdtemp(join(tmpdir(), "satellite-deck-store-")));
+    await prepareDeck(home);
+    const { store } = projectsIn(home);
+    expect(await store.list()).toEqual([]);
+    await expect(sessionFolder(home, store, deckRef)).rejects.toMatchObject({
+      code: "not-found",
+    });
+    const { handlers } = workspaceHandlers({
+      home,
+      store,
+      sessions: {
+        countInside: () => 0,
+        lostInside: () => Promise.resolve(false),
+        stopInside: () => Promise.resolve(true),
+      },
+      inFront: () => true,
+    });
+    await expect(
+      handlers["workspaces.copy-branch"]({ workspace: deckRef }, owner),
+    ).rejects.toMatchObject({ code: "not-found" });
+  });
+});
 
 describe("parentName, shownProjectName and shownFolder", () => {
   it("never names the user's home folder as a project's parent", () => {

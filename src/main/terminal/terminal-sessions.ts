@@ -1,3 +1,4 @@
+import { isDeck } from "../../shared/deck.ts";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import {
@@ -490,6 +491,7 @@ export function createTerminalSessions({
     [...alive()].filter(
       (session) =>
         session.program !== "sign-in" &&
+        !isDeck(session.workspace.projectId) &&
         session.cwd !== undefined &&
         isInsidePath(folder, session.cwd),
     );
