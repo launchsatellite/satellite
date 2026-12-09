@@ -13,7 +13,8 @@ export async function noticeSubject(
   store: ProjectStore,
   ref: WorkspaceRef,
 ): Promise<NoticeSubject | undefined> {
-  if (isDeck(ref.projectId)) return { project: deckName, parent: null, workspace: null };
+  if (isDeck(ref.projectId))
+    return { project: deckName, parent: null, workspace: null, deck: true };
   const listed = await store.list();
   const project = listed.find(({ id }) => id === ref.projectId);
   if (project === undefined) return undefined;

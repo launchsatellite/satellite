@@ -1,3 +1,4 @@
+import { isDeck } from "../../shared/deck.ts";
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { agentStateWords } from "../sessions/agent-list.ts";
 import { pixelOf } from "../sessions/session-pixel.ts";
@@ -254,7 +255,13 @@ export function CompactState({
         {agentStateWords(tile.tab)}
       </span>
       <span className="max-w-full truncate text-[12px] text-dim">
-        <VisibleName text={`${repo} · ${tile.label} · ${tile.tab.name}`} />
+        <VisibleName
+          text={
+            isDeck(tile.ref.projectId)
+              ? `${tile.label} · ${tile.tab.name}`
+              : `${repo} · ${tile.label} · ${tile.tab.name}`
+          }
+        />
       </span>
       <span className="text-[11.5px] text-dim">Grow the tile to see the terminal.</span>
     </div>

@@ -1,4 +1,5 @@
 import { agentNames } from "../../shared/agent-names.ts";
+import { deckName } from "../../shared/deck.ts";
 import { noticeName } from "../../shared/notice-name.ts";
 import type { Needing } from "./notices.ts";
 
@@ -6,6 +7,7 @@ export interface NoticeSubject {
   project: string;
   parent: string | null;
   workspace: string | null;
+  deck?: true;
 }
 export interface NoticeText {
   title: string;
@@ -25,7 +27,13 @@ export function noticeText(
       body: "Open Satellite to answer them in Inbox.",
     };
   }
-  const { workspace, parent } = subjects[0];
+  const { workspace, parent, deck } = subjects[0];
+  if (deck === true) {
+    return {
+      title: `${deckName} needs you`,
+      body: `${agentNames[reason === "pull-request" ? "claude" : reason]} is waiting for you in the ${deckName}.`,
+    };
+  }
   const name = noticeName(subjects[0].project, workspace === null ? "A project" : "a project");
   const project =
     parent === null ? name : `${name} in ${noticeName(parent, "a folder", noticeParentLimit)}`;

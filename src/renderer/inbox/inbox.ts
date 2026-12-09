@@ -145,6 +145,10 @@ export function nextInboxTarget(
   return rows[(at + 1) % rows.length]?.reasons[0];
 }
 
+export function placeName(label: string, project: string): string {
+  return project === "" ? visibleText(label) : `${visibleText(label)}, ${project}`;
+}
+
 export function rowName(label: string, project: string, sentence: string): string {
-  return `${visibleText(label)}, ${project}. ${sentence}`;
+  return `${placeName(label, project)}. ${sentence}`;
 }

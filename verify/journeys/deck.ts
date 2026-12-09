@@ -47,6 +47,7 @@ export const deckJourney: Journey = {
       "the plate never showed that the session needs you",
     );
     assert.equal(await line.innerText(), "Plan the week needs you");
+    assert.equal(await page.getByTestId("inbox-Deck-Deck-name").innerText(), "Deck");
 
     await writeFile(join(folder, "note.md"), "# A note\n");
     await page.getByTestId("files-row-0").click({ timeout: promptTimeoutMs });
