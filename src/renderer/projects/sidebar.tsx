@@ -12,7 +12,6 @@ import { UpdateMark } from "../updates/update-mark.tsx";
 import { TopRow, type Frame } from "../window/top-row.tsx";
 import { Button } from "../ui/button.tsx";
 import { Icon } from "../ui/icon.tsx";
-import { Lockup } from "../ui/lockup.tsx";
 import { rowLook, rowRing } from "../ui/row-look.ts";
 import { Tooltip } from "../ui/tooltip.tsx";
 import { withUniqueTestIds } from "../ui/unique-test-ids.ts";
@@ -48,6 +47,7 @@ interface SidebarProps {
   pullRequestFor: (ref: WorkspaceRef) => PullRequestFound | null;
   processesFor: (ref: WorkspaceRef) => number;
   hasSession: (ref: WorkspaceRef) => boolean;
+  deck: ReactNode;
   inbox: ReactNode;
   frameRight: number;
   updateVersion: string | null;
@@ -592,6 +592,7 @@ export function Sidebar({
   pullRequestFor,
   processesFor,
   hasSession,
+  deck,
   inbox,
   frame,
   frameRight,
@@ -620,6 +621,17 @@ export function Sidebar({
       >
         <span className="flex-1" />
         {updateVersion !== null && <UpdateMark version={updateVersion} />}
+        <span data-guide="workspace" className="flex">
+          <CommandButton
+            command="workspace.new"
+            variant="ghost"
+            size="small"
+            icon="compose"
+            label="New workspace"
+            tooltip="New workspace"
+            testId="sidebar-new-workspace"
+          />
+        </span>
         <CommandButton
           command="sidebar.toggle"
           variant="ghost"
@@ -633,15 +645,7 @@ export function Sidebar({
         />
       </TopRow>
       <div className="flex flex-none flex-col px-2">
-        <Lockup testId="sidebar-lockup" />
-        <span data-guide="workspace" className="flex pb-[10px]">
-          <CommandButton
-            command="workspace.new"
-            icon="plus"
-            testId="sidebar-new-workspace"
-            className="w-full justify-start gap-[7px] px-[10px] text-[12.5px] [&>kbd]:ml-auto"
-          />
-        </span>
+        {deck}
         <CommandRow
           command="palette.commands"
           icon="search"

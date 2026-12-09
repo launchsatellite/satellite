@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 export type IconName =
   | "plus"
+  | "compose"
   | "search"
   | "close"
   | "refresh"
@@ -32,6 +33,12 @@ export type IconName =
 
 const shapes: Record<IconName, ReactNode> = {
   plus: <path d="M8 3v10M3 8h10" />,
+  compose: (
+    <>
+      <path d="M8.5 2.75H4A1.25 1.25 0 0 0 2.75 4v8A1.25 1.25 0 0 0 4 13.25h8A1.25 1.25 0 0 0 13.25 12V7.5" />
+      <path d="m7 9 .5-2 5-5 1.5 1.5-5 5z" />
+    </>
+  ),
   minus: <path d="M3.5 8h9" />,
   profile: (
     <>
