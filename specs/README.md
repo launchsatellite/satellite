@@ -59,4 +59,4 @@ Numbers are identifiers. They are never reused or renumbered, so "spec 004" alwa
 | 019 | [Profiles](019-profiles/spec.md) | In progress |
 | 020 | [Updates](020-updates/spec.md) | In progress |
 | 021 | [Extensions](021-extensions/spec.md) | In progress |
-| 022 | [Deck](022-deck/spec.md) | Draft |
+| 022 | [Deck](022-deck/spec.md) | In progress |

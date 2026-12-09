@@ -71,11 +71,12 @@
 
 ## Stage 2 · pull request 2, the plate and the room
 
-### Task 3: Places, the plate and the tile
+### Task 3: Places, the plate, the tile and the sidebar's top
 
 **Files:**
 - Create: `src/renderer/deck/deck-view.ts`, `src/renderer/deck/deck-line.ts`, `src/renderer/deck/deck-line.test.ts`, `src/renderer/deck/deck-plate.tsx`, `src/renderer/deck/use-deck.ts`
-- Modify: `src/renderer/ui/project-tile.tsx` (the Deck draws `Twin` on a neutral tile at every size), `src/renderer/projects/sidebar.tsx:651` (a `deck` slot before `{inbox}`)
+- Modify: `src/renderer/ui/project-tile.tsx` (the Deck draws `Twin` on a neutral tile at every size), `src/renderer/ui/icon.tsx` (a `compose` icon, a square with a pencil), `src/renderer/projects/sidebar.tsx:614-651` (New workspace becomes a small ghost icon `CommandButton` with test id `sidebar-new-workspace` before Hide the sidebar, the `Lockup` and the filled button go, a `deck` slot comes first under the top row, then Search or run a command)
+- Delete: `src/renderer/ui/lockup.tsx`, once nothing imports it
 
 **Interfaces:**
 - Produces: `deckView(folder: string): ProjectView`, one `main` workspace named `Deck` with `branch: null`, `missing: null`. `placesOf(projects: readonly ProjectView[] | undefined, deck: ProjectView | undefined): ProjectView[] | undefined`, the Deck first. `plateLine(tabs: readonly SessionTab[]): { text: string; needs: boolean }`. `useDeck(): { deck: ProjectView | undefined; open: () => Promise<boolean> }`, which calls `deck.prepare` once when the Deck is first shown or was selected at start. `DeckPlate({ tabs, shown, onOpen })` with `data-testid="deck-plate"`.
@@ -83,8 +84,9 @@
 - [ ] **Step 1: Write the failing tests** in `deck-line.test.ts`: no tabs gives `Ask anything, try an idea`. A tab needing you gives `<name> needs you` with `needs: true` and wins over a working one. Otherwise working beats done beats running beats idle, ties by tab order. A tab with no name yet uses the agent's name, as its tab does.
 - [ ] **Step 2: Run** `npx vitest run src/renderer/deck` and see them fail.
 - [ ] **Step 3: Implement** `deck-line.ts`, then the plate per DESIGN.md: `bg` with a `line` edge and a 10px corner, 8px inside the sidebar's rows, a 28px tile with a 7px corner on `hover` with a `ctl` edge, Deck at 13px semibold, the readout in Geist Pixel 11, the line at 12px `dim`, `sigfg` and a `signal` edge mixed into `line` while needs is true, `sel` with a `ctl` edge while shown, focus ring 2px with a 2px gap. One `button`, accessible name `Deck, <state>, <line>`.
-- [ ] **Step 4: Run** the tests and `npm run typecheck`, green.
-- [ ] **Step 5: Commit** `feat(deck): draw the Deck's plate in the sidebar`
+- [ ] **Step 4: Rework the sidebar's top** as Files says, and run `npm run journeys -- frame guide`, which press `sidebar-new-workspace`, green.
+- [ ] **Step 5: Run** the tests and `npm run typecheck`, green.
+- [ ] **Step 6: Commit** `feat(deck): draw the Deck's plate first in the sidebar, under New workspace as an icon`
 
 ### Task 4: Opening the Deck
 
@@ -126,7 +128,7 @@
 ### Task 6: Docs true, spec done
 
 **Files:**
-- Modify: `SATELLITE.md` (Concepts row Deck, and the Session, Workspace and Inbox rows that say every session runs in a workspace of a project, the Left column list and the rail's title row in Layout, principle 6's sentence on what lives in `~/.satellite`, a Deck section after Sessions, Decisions rows from the spec), the living specs whose Scope the Deck changes, `specs/005-inbox-and-notifications/spec.md` (rows name a project), `specs/014-agents/spec.md` (chips per project), `specs/015-layout/spec.md` (the rail's first tab), `specs/021-extensions/spec.md` (the view context), `DESIGN.md` (the plate under Components, the Deck's header and empty sentence under App), `EXTENSIONS.md` (a view in the Deck gets a place named Deck with its folder as its context, data kept under the Deck's id), `specs/022-deck/spec.md` (status Done, every acceptance box ticked with its proof), `specs/README.md` (Done), skill `satellite-extensions` if its context paragraph names projects only
+- Modify: `SATELLITE.md` (Concepts row Deck, and the Session, Workspace and Inbox rows that say every session runs in a workspace of a project, the Left column list and the rail's title row in Layout, principle 6's sentence on what lives in `~/.satellite`, a Deck section after Sessions, Decisions rows from the spec), the living specs whose Scope the Deck changes, `specs/005-inbox-and-notifications/spec.md` (rows name a project), `specs/014-agents/spec.md` (chips per project), `specs/015-layout/spec.md` (the rail's first tab), `specs/021-extensions/spec.md` (the view context), `DESIGN.md` (the plate under Components, the sidebar's top row with New workspace as an icon and no lockup, the Deck's header and empty sentence under App), `specs/015-layout/spec.md` and `SATELLITE.md`'s Left column row, which name the mark, its name and New workspace at the sidebar's top, `EXTENSIONS.md` (a view in the Deck gets a place named Deck with its folder as its context, data kept under the Deck's id), `specs/022-deck/spec.md` (status Done, every acceptance box ticked with its proof), `specs/README.md` (Done), skill `satellite-extensions` if its context paragraph names projects only
 - Delete: `specs/022-deck/plan.md`
 
 - [ ] **Step 1: Read** every doc and spec above for sentences the Deck made wrong, such as "every view shows the selected workspace", "running in a workspace" and "Workspace" as the rail's only first tab.

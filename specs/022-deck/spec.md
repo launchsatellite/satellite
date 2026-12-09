@@ -1,6 +1,6 @@
 # 022 Deck
 
-Status **Draft** · Depends on **004, 005, 007, 009, 014, 015, 016, 017, 021**
+Status **In progress** · Depends on **004, 005, 007, 009, 014, 015, 016, 017, 021**
 
 ## Why
 
@@ -14,9 +14,14 @@ Everything in Satellite belongs to a project, so a question about your week, res
 - There is one Deck. It is no project, so the project list, Remove this project, Project settings and Archive never touch it, and it has no workspaces.
 - Its agents and its terminal run on your setup, as a project with no profile does ([019](../019-profiles/spec.md)).
 
+### The sidebar's top
+
+- The sidebar's top row holds the traffic lights on macOS, then New workspace as a small ghost icon button with the `compose` icon and Cmd+N in its tooltip, then Hide the sidebar. The lockup's row and the filled New workspace button leave the sidebar, and the Twin mark leads it from the Deck's tile.
+- Under the top row come the Deck's plate, then Search or run a command, then Inbox and Projects.
+
 ### The plate
 
-- The Deck sits at the top of the sidebar as a plate, under Search or run a command and above Inbox, the only shape of its kind there. It holds the Twin mark on a neutral tile, the word Deck, at its right the most urgent pixel of its sessions and how many sessions it holds, and under the name one live line.
+- The Deck's plate is the only shape of its kind in the sidebar. It holds the Twin mark on a neutral tile, the word Deck, at its right the most urgent pixel of its sessions and how many sessions it holds, and under the name one live line.
 - The line says Ask anything, try an idea while no session is open, the name of the session that needs you as `<session> needs you` in `sigfg` while one does, and otherwise the name of its busiest session, working before done before running before idle. A session's name is what its agent gave it, as on its tab.
 - While a session there needs you, the plate takes a `signal` edge. While the Deck is shown, it takes the selected fill. Pressing it, or Enter on it, opens the Deck. Its accessible name reads Deck, the state and the line.
 - The command Go to the Deck, on Cmd+0, or Ctrl+Shift+0 on Windows and Linux, opens it from anywhere.
@@ -42,6 +47,7 @@ Everything in Satellite belongs to a project, so a question about your week, res
 | --- | --- | --- |
 | One room outside every project | Asking in a project, or a scratch project you add yourself | A personal question or an idea before its task belongs to no repository, and a project must be a Git repository whose files Satellite leaves alone. |
 | A plate at the top of the sidebar with a live line | A sidebar row like a workspace's, or an icon-only button | A row reads as one more item in a list, and an icon alone says nothing about what it opens. A place you go deserves a name and a shape of its own, and its line says what happens inside. |
+| The Deck first, New workspace as an icon in the top row, no lockup | The lockup on its own row over a filled New workspace button, the mark beside the traffic lights, or only a quieter button | The filled button was the loudest thing in the sidebar for an action already on Cmd+N, the command menu and every project's row, and the lockup repeated what the dock says while the top row stood empty. The Deck's tile carries the mark where the lockup was, the top row does work beside the traffic lights, and what's live moves up about 70px. |
 | The name Deck | Home, Base, Bridge, Lab, Hangar, Uplink | On a ship the deck is where you talk, plan and steer. Home reads as a page and is already the home folder's name in Inbox, Base and Bridge already mean the base branch and the bridge between the processes, Lab fits experiments but not a chat about your week, Hangar reads slowly, and an icon named Uplink was hard to understand. |
 | One shared folder | A folder per session or per topic | One folder lets every agent there read what the others wrote, so the room learns you. Separate pieces of work are separate sessions, as tabs. |
 | Your folder inside `~/.satellite` | A folder you pick, or one in your home folder | Satellite's home is the one place it keeps a folder of its own making, so the Deck lives beside its state and leaves the rest of your home alone, while what agents write there stays yours. |
@@ -59,7 +65,8 @@ Handing work from the Deck to a project. Tools that let an agent drive Satellite
 
 A Satellite feature is accepted on macOS, Windows and Linux.
 
-- [ ] The plate shows above Inbox with the Twin tile, Deck and the line Ask anything, try an idea on a fresh home, and `~/.satellite/deck` is made, with mode `0700` off Windows, only once the Deck opens. Proof, a verify scenario on a fresh home and the `deck` journey.
+- [ ] The sidebar's top row holds New workspace as an icon button beside Hide the sidebar, with no lockup and no filled button, and the plate sits first under it, above Search or run a command. Proof, screenshots in light and dark on macOS and a verify scenario on Linux.
+- [ ] The plate shows above Search with the Twin tile, Deck and the line Ask anything, try an idea on a fresh home, and `~/.satellite/deck` is made, with mode `0700` off Windows, only once the Deck opens. Proof, a verify scenario on a fresh home and the `deck` journey.
 - [ ] Pressing the plate, Enter on it and Cmd+0 or Ctrl+Shift+0 open the Deck in the centre with its header, the empty sentence and the large start button, and the plate takes the selected fill. Proof, the `deck` journey.
 - [ ] A stand-in Claude Code session starts in `~/.satellite/deck`, its tab shows in the Deck, the plate's line shows its name and its pixel shows working, and the count reads 1. Proof, the `deck` journey with the stand-in agent.
 - [ ] A Deck session that needs you gives the plate a `signal` edge and the line `<session> needs you`, adds an Inbox row named Deck with no project, a notification naming Deck, and Go to what needs you opens it. Proof, a verify scenario with the stand-in's needs-you hook.
