@@ -191,4 +191,19 @@ describe("walkNames", () => {
     await put(root, { "a.md": "x", "b.md": "x", "c.md": "x" });
     expect(await walkNames(root, undefined, 2)).toEqual({ kind: "too-many" });
   });
+
+  it("counts folders toward the limit and fails when the folder is gone", async () => {
+    const root = await scratch();
+    await mkdir(join(root, "a/b/c"), { recursive: true });
+    expect(await walkNames(root, undefined, 2)).toEqual({ kind: "too-many" });
+    expect(await walkNames(join(root, "gone"))).toEqual({ kind: "failed" });
+  });
+
+  it("stops when the read is abandoned", async () => {
+    const root = await scratch();
+    await put(root, { "a.md": "x" });
+    const controller = new AbortController();
+    controller.abort(new Error("moved on"));
+    await expect(walkNames(root, controller.signal)).rejects.toThrow("moved on");
+  });
 });

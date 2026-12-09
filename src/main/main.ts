@@ -397,7 +397,7 @@ function assemble(home: string): Parts {
     stopInside: async (folder: string) => {
       const [ended] = await Promise.all([
         terminals.sessionsInside.stopInside(folder),
-        stopReads((at) => isInsidePath(folder, at) && !isInsidePath(deckFolder(home), at)),
+        stopReads((at) => isInsidePath(folder, at) && !samePath(at, deckFolder(home))),
       ]);
       return ended;
     },

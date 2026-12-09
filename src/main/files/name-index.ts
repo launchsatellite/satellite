@@ -1,8 +1,14 @@
-import { lstat, readdir } from "node:fs/promises";
+import { lstat, opendir } from "node:fs/promises";
 import { join, posix } from "node:path";
 import { filesLimits } from "../../shared/bridge-contract.ts";
 import { fuzzyScore } from "../../shared/fuzzy-match.ts";
-import { confinedFolder, isChangePath } from "../changes/file-sides.ts";
+import {
+  confinedFolder,
+  isChangePath,
+  markStuck,
+  rootsWithStuckReads,
+  withinTime,
+} from "../changes/file-sides.ts";
 import { storedObjects, readGit } from "../workspaces/git-command.ts";
 
 type NameIndex = { kind: "names"; names: string[] } | { kind: "too-many" | "hung" | "failed" };
@@ -49,27 +55,49 @@ export async function readNames(
 
 const unwalked = new Set([".git", "node_modules"]);
 
+async function walk(
+  root: string,
+  signal: AbortSignal | undefined,
+  limit: number,
+  deadline: number,
+): Promise<NameIndex> {
+  const names: string[] = [];
+  const folders = [""];
+  for (const folder of folders) {
+    const listing = await opendir(join(root, folder)).catch(() => undefined);
+    if (listing === undefined) {
+      if (folder === "") return { kind: "failed" };
+      continue;
+    }
+    for await (const entry of listing) {
+      signal?.throwIfAborted();
+      if (Date.now() > deadline) return { kind: "hung" };
+      const name = folder === "" ? entry.name : posix.join(folder, entry.name);
+      if (entry.isDirectory() && !unwalked.has(entry.name)) folders.push(name);
+      else if (entry.isFile() && isChangePath(name)) names.push(name);
+      if (names.length + folders.length > limit) return { kind: "too-many" };
+    }
+  }
+  return { kind: "names", names };
+}
+
 export async function walkNames(
   root: string,
   signal?: AbortSignal,
   limit = filesLimits.findNames,
   timeoutMs = findReadMs,
 ): Promise<NameIndex> {
-  const deadline = Date.now() + timeoutMs;
-  const names: string[] = [];
-  const folders = [""];
-  for (let folder = folders.shift(); folder !== undefined; folder = folders.shift()) {
-    signal?.throwIfAborted();
-    if (Date.now() > deadline) return { kind: "hung" };
-    const entries = await readdir(join(root, folder), { withFileTypes: true }).catch(() => []);
-    for (const entry of entries) {
-      const name = folder === "" ? entry.name : posix.join(folder, entry.name);
-      if (entry.isDirectory() && !unwalked.has(entry.name)) folders.push(name);
-      else if (entry.isFile() && isChangePath(name)) names.push(name);
-      if (names.length > limit) return { kind: "too-many" };
-    }
-  }
-  return { kind: "names", names };
+  if (rootsWithStuckReads.has(root)) return { kind: "hung" };
+  const walking = walk(root, signal, limit, Date.now() + timeoutMs).catch(
+    (error: unknown): NameIndex => {
+      if (signal?.aborted === true) throw error;
+      return { kind: "failed" };
+    },
+  );
+  const answer = await withinTime(walking, timeoutMs);
+  if (answer !== undefined) return answer;
+  markStuck(root, walking);
+  return { kind: "hung" };
 }
 
 function keep(list: Ranked[], entry: Ranked): void {
