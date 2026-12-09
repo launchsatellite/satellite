@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Journey } from "../journeys.ts";
-import { promptTimeoutMs, startClaude, visible, waitUntil } from "./conditions.ts";
+import { openRail, promptTimeoutMs, startClaude, visible, waitUntil } from "./conditions.ts";
 
 const deckKeys = process.platform === "darwin" ? "Meta+0" : "Control+Shift+0";
 
@@ -50,6 +50,7 @@ export const deckJourney: Journey = {
     assert.equal(await page.getByTestId("inbox-Deck-Deck-name").innerText(), "Deck");
 
     await writeFile(join(folder, "note.md"), "# A note\n");
+    await openRail(session);
     await page.getByTestId("files-row-0").click({ timeout: promptTimeoutMs });
     assert.equal(await page.getByTestId("file-tab-0").innerText(), "note.md");
 
