@@ -59,7 +59,7 @@ import { focusColumn } from "./focus-column.ts";
 import { folderDropLabel, useFolderDrop } from "../projects/folder-drop.ts";
 import { Sidebar } from "../projects/sidebar.tsx";
 import { DeckPlate } from "../deck/deck-plate.tsx";
-import { placesOf } from "../deck/deck-view.ts";
+import { placesOf, placesWords } from "../deck/deck-view.ts";
 import { useDeck } from "../deck/use-deck.ts";
 import { deckId, deckRef, isDeck } from "../../shared/deck.ts";
 import { linkSentence } from "../pull-request/pull-request-words.ts";
@@ -402,8 +402,8 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     filterNow.current = filter;
   }, [filter]);
   const chosen = useMemo(
-    () => filter.filter((id) => projects?.some((project) => project.id === id) === true),
-    [filter, projects],
+    () => filter.filter((id) => places?.some((project) => project.id === id) === true),
+    [filter, places],
   );
   const changeFilter = useCallback(
     (next: readonly string[] | ((current: readonly string[]) => readonly string[])) => {
@@ -414,6 +414,8 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   );
   const onlyProject =
     chosen.length === 1 ? projects?.find((project) => project.id === chosen[0]) : undefined;
+  const onlyPlace =
+    chosen.length === 1 ? places?.find((project) => project.id === chosen[0]) : undefined;
   const boardShown = boardView !== null && projects !== undefined;
   const tiled = boardShown;
   useLayoutEffect(() => {
@@ -435,11 +437,11 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const everyTile = useMemo(
     () =>
       withUniqueTestIds(
-        (projects ?? [])
+        (places ?? [])
           .flatMap((project) => repoTiles(project, sessions))
           .map((tile) => ({ ...tile, testId: `${tile.repo}-${tile.testKey}` })),
       ).map(({ testId, ...tile }) => ({ ...tile, testKey: testId })),
-    [projects, sessions],
+    [places, sessions],
   );
   const filteredTiles = useMemo(
     () =>
@@ -1349,13 +1351,13 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       inboxRows(
         allReasons.filter((reason) => !dismissed.has(dismissKey(reason))),
         ({ projectId, workspace }) =>
-          (projects ?? []).some(
+          (places ?? []).some(
             (project) =>
               project.id === projectId &&
               project.workspaces.some((listed) => listed.key === workspace),
           ),
       ),
-    [allReasons, dismissed, projects],
+    [allReasons, dismissed, places],
   );
   const [onScreenTabs, setOnScreenTabs] = useState("");
   const [cardSlot, setCardSlot] = useState<CardSlot | null>(null);
@@ -1442,8 +1444,8 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       );
   }, [pixelFor, projects]);
   const agents = useMemo(
-    () => agentList(sessions.listed, projects ?? [], pullRequestFor, pullRequests.needing),
-    [sessions.listed, projects, pullRequestFor, pullRequests.needing],
+    () => agentList(sessions.listed, places ?? [], pullRequestFor, pullRequests.needing),
+    [sessions.listed, places, pullRequestFor, pullRequests.needing],
   );
   const openAgent = useCallback(
     (agent: AgentItem) => {
@@ -2305,19 +2307,19 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     : {
         tiles,
         filled: boardView.filled,
-        named: onlyProject === undefined,
+        named: onlyPlace === undefined,
         empty:
           chosen.length === 0
             ? "No agent session is open in any project."
-            : "No agent session is open in the projects shown.",
+            : "No agent session is open in what the filter shows.",
         onFocus: focusTile,
         onChoose: chooseTile,
         onTakeOff: takeTileOff,
         board,
       };
   const filterRow =
-    projects === undefined ? null : (
-      <AgentsFilter projects={projects} agents={agents} chosen={chosen} onChange={changeFilter} />
+    places === undefined ? null : (
+      <AgentsFilter projects={places} agents={agents} chosen={chosen} onChange={changeFilter} />
     );
   const centreEdges = {
     left: sidebarShown ? columns.sidebar + 1 : 9,
@@ -2356,8 +2358,8 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
         <>
           <BoardHeader
             count={filteredTiles.length}
-            repos={new Set(filteredTiles.map((tile) => tile.ref.projectId)).size}
-            only={onlyProject}
+            where={placesWords(filteredTiles.map((tile) => tile.ref.projectId))}
+            only={onlyPlace}
             onAll={() => {
               changeFilter([]);
             }}
@@ -2620,10 +2622,10 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                   />
                 }
                 inbox={
-                  projects === undefined ? null : (
+                  places === undefined ? null : (
                     <InboxList
                       rows={inbox}
-                      projects={projects}
+                      projects={places}
                       selected={state.selected}
                       onOpen={openFromInbox}
                       onDismiss={dismiss}
@@ -2658,7 +2660,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                       : agents.filter((agent) => chosen.includes(agent.ref.projectId))
                   }
                   every={agents}
-                  projects={projects ?? []}
+                  projects={places ?? []}
                   chosen={chosen}
                   onFilter={changeFilter}
                   onOpen={openAgent}
@@ -2785,11 +2787,11 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                   onScreen={setOnScreenTabs}
                 />
               </div>
-              {projects !== undefined && (
+              {places !== undefined && (
                 <AnswerCard
                   turn={turn}
                   waiting={waitingTabs}
-                  projects={projects}
+                  projects={places}
                   onSlot={setCardSlot}
                   onOpenWorkspace={openFromInbox}
                   onDismiss={dismiss}
@@ -2978,7 +2980,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
               place={closingPlace(
                 closing.question.tab.workspace,
                 page === null && boardTiles === null ? sessionHere : undefined,
-                projects ?? [],
+                places ?? [],
               )}
               facts={closing.question.facts}
               onClose={closing.cancel}

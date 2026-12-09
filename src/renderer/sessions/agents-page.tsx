@@ -1,3 +1,5 @@
+import { isDeck } from "../../shared/deck.ts";
+import { placesWords } from "../deck/deck-view.ts";
 import { useEffect, useState, type ReactNode } from "react";
 import type { ProjectView } from "../../shared/bridge-contract.ts";
 import { visibleText } from "../../shared/visible-text.ts";
@@ -37,14 +39,14 @@ function plural(count: number, one: string): string {
 function leadOf(agents: readonly AgentItem[], filtered: boolean): string {
   if (agents.length === 0) {
     return filtered
-      ? "No agent session is open in the projects shown."
+      ? "No agent session is open in what the filter shows."
       : "No agent session is open in any project.";
   }
-  const repos = new Set(agents.map((agent) => agent.ref.projectId)).size;
   const needing = agents.filter((agent) => agent.group === "needs-you").length;
   const asking =
     needing === 0 ? "" : needing === 1 ? " 1 needs you." : ` ${String(needing)} need you.`;
-  return `${plural(agents.length, "session")} in ${plural(repos, "project")}.${asking}`;
+  const where = placesWords(agents.map((agent) => agent.ref.projectId));
+  return `${plural(agents.length, "session")} in ${where}.${asking}`;
 }
 
 function useNow(): number {
@@ -70,6 +72,7 @@ const groupRank = new Map(agentGroups.map(({ group }, index) => [group, index]))
 function AgentRow({ agent, testId, now, onOpen }: Row & { now: number; onOpen: () => void }) {
   const age = now - agent.since;
   const place = agent.parent === undefined ? agent.project : `${agent.project} · ${agent.parent}`;
+  const under = isDeck(agent.ref.projectId) ? agent.session : `${place} · ${agent.session}`;
   const profile = useProfiles().profileOf(agent.ref.projectId);
   return (
     <li>
@@ -88,9 +91,7 @@ function AgentRow({ agent, testId, now, onOpen }: Row & { now: number; onOpen: (
               <ProfileMark name={profile.name} hue={profile.hue} testId={`${testId}-mark`} />
             )}
           </span>
-          <span className="truncate text-[12px] text-dim">
-            {visibleText(`${place} · ${agent.session}`)}
-          </span>
+          <span className="truncate text-[12px] text-dim">{visibleText(under)}</span>
         </span>
         <span className="truncate text-fg2">{agent.state}</span>
         <span>

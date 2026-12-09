@@ -6,6 +6,7 @@ import { deckId, deckRef } from "../../shared/deck.ts";
 import type { ProjectStore } from "../projects/project-list.ts";
 import type { StoredProject } from "../projects/projects-file.ts";
 import { noticeSubject } from "../inbox/notice-subject.ts";
+import { noticeText } from "../inbox/notice-text.ts";
 import type { ProfileStore } from "../profiles/profile-store.ts";
 import { sessionFolder } from "../sessions/session-folder.ts";
 import { deckFolder, onYourSetup, prepareDeck, withDeck } from "./deck.ts";
@@ -124,7 +125,11 @@ describe("the Deck elsewhere", () => {
       project: "Deck",
       parent: null,
       workspace: null,
+      deck: true,
     });
+    expect(noticeText([{ project: "Deck", parent: null, workspace: null, deck: true }], 1)).toEqual(
+      { title: "Deck needs you", body: "Claude Code is waiting for you in the Deck." },
+    );
   });
 
   it("runs on your setup even when the profiles can't be read", async () => {

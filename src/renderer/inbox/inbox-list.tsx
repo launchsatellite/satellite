@@ -1,3 +1,4 @@
+import { isDeck } from "../../shared/deck.ts";
 import { useLayoutEffect, useRef } from "react";
 import type { ProjectView, WorkspaceRef } from "../../shared/bridge-contract.ts";
 import { repeatedNames, shownProject } from "../../shared/project-names.ts";
@@ -58,7 +59,7 @@ function shownRows(rows: readonly InboxRow[], projects: readonly ProjectView[]):
           row,
           testId: `inbox-${project.name}-${workspace.name ?? "main"}`,
           label: workspaceLabel(project, workspace),
-          project: shownProject(project, repeated),
+          project: isDeck(project.id) ? "" : shownProject(project, repeated),
           sentence: reasonSentence(row),
         },
       ];
@@ -158,9 +159,11 @@ export function InboxList({ rows, projects, selected, onOpen, onDismiss }: Inbox
                         >
                           <VisibleName text={label} />
                         </span>
-                        <span className="max-w-full min-w-0 truncate text-[12px] text-dim">
-                          {project}
-                        </span>
+                        {project !== "" && (
+                          <span className="max-w-full min-w-0 truncate text-[12px] text-dim">
+                            {project}
+                          </span>
+                        )}
                       </span>
                       <span
                         data-testid={`${testId}-reason`}

@@ -1,5 +1,5 @@
 import type { ProjectView } from "../../shared/bridge-contract.ts";
-import { deckId, deckName } from "../../shared/deck.ts";
+import { deckId, deckName, isDeck } from "../../shared/deck.ts";
 
 export function deckView(folder: string): ProjectView {
   return {
@@ -30,4 +30,13 @@ export function placesOf(
 ): ProjectView[] | undefined {
   if (projects === undefined) return undefined;
   return deck === undefined ? [...projects] : [deck, ...projects];
+}
+
+export function placesWords(projectIds: Iterable<string>): string {
+  const ids = new Set(projectIds);
+  const inDeck = [...ids].some(isDeck);
+  const repos = ids.size - (inDeck ? 1 : 0);
+  const projects = repos === 1 ? "1 project" : `${String(repos)} projects`;
+  if (!inDeck) return projects;
+  return repos === 0 ? "the Deck" : `${projects} and the Deck`;
 }

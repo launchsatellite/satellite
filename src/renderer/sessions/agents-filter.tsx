@@ -1,3 +1,4 @@
+import { isDeck } from "../../shared/deck.ts";
 import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
 import type { ProjectView } from "../../shared/bridge-contract.ts";
 import { visibleText } from "../../shared/visible-text.ts";
@@ -122,7 +123,7 @@ export function AgentsFilter({ projects, agents, chosen, onChange }: AgentsFilte
             key={project.id}
             on={chosen.includes(project.id)}
             label={[
-              visibleText(project.name),
+              isDeck(project.id) ? "The Deck" : visibleText(project.name),
               profile === undefined ? undefined : visibleText(profile.name),
               sessionsWord(count),
               state,

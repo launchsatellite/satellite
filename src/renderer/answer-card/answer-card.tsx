@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ProjectView } from "../../shared/bridge-contract.ts";
 import { repeatedNames, shownProject } from "../../shared/project-names.ts";
-import { sessionSentence, type SessionReason } from "../inbox/inbox.ts";
+import { isDeck } from "../../shared/deck.ts";
+import { placeName, sessionSentence, type SessionReason } from "../inbox/inbox.ts";
 import { workspaceLabel } from "../projects/use-projects.ts";
 import { Button } from "../ui/button.tsx";
 import { ProjectTile } from "../ui/project-tile.tsx";
@@ -40,7 +41,7 @@ function named(reason: SessionReason, projects: readonly ProjectView[]): Named |
   return {
     reason,
     label: workspaceLabel(project, workspace),
-    project: shownProject(project, repeatedNames(projects)),
+    project: isDeck(project.id) ? "" : shownProject(project, repeatedNames(projects)),
     agent: reason.agent,
   };
 }
@@ -167,7 +168,7 @@ export function AnswerCard({
         className="absolute right-4 bottom-4 z-30 w-[min(600px,calc(100%-32px))]"
       >
         <section
-          aria-label={`${opened.label}, ${opened.project}. ${sentence}`}
+          aria-label={`${placeName(opened.label, opened.project)}. ${sentence}`}
           className={`flex flex-col border-signal ${cardLook}`}
         >
           <div className="flex h-11 items-center gap-2 pr-2 pl-3">
@@ -184,7 +185,7 @@ export function AnswerCard({
                 <VisibleName text={opened.label} />
               </span>
               <span className="truncate text-[12px] text-dim">
-                {opened.project} · {opened.agent}
+                {opened.project === "" ? opened.agent : `${opened.project} · ${opened.agent}`}
               </span>
             </button>
             <span className="ml-auto flex-none">
@@ -228,7 +229,7 @@ export function AnswerCard({
           type="button"
           ref={trigger}
           data-testid="answer-card-open"
-          aria-label={`${shown.label}, ${shown.project}. ${sentence} Answer here.`}
+          aria-label={`${placeName(shown.label, shown.project)}. ${sentence} Answer here.`}
           onClick={(event) => {
             const centre = event.currentTarget.closest("main")?.clientWidth ?? 0;
             if (centre < narrowCentre) {
