@@ -39,10 +39,9 @@ function plural(count: number, one: string): string {
 function leadOf(agents: readonly AgentItem[], filtered: boolean): string {
   if (agents.length === 0) {
     return filtered
-      ? "No agent session is open in the projects shown."
+      ? "No agent session is open in what the filter shows."
       : "No agent session is open in any project.";
   }
-
   const needing = agents.filter((agent) => agent.group === "needs-you").length;
   const asking =
     needing === 0 ? "" : needing === 1 ? " 1 needs you." : ` ${String(needing)} need you.`;

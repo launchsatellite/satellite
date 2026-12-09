@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ProjectView } from "../../shared/bridge-contract.ts";
 import { deckRef } from "../../shared/deck.ts";
+import { repeatedNames } from "../../shared/project-names.ts";
 import { rowName } from "../inbox/inbox.ts";
 import { workspaceLabel } from "../projects/use-projects.ts";
 import { closingPlace } from "../sessions/closing-place.ts";
@@ -36,5 +37,9 @@ describe("the Deck among the places", () => {
     expect(placesWords([repo.id, repo.id])).toBe("1 project");
     expect(placesWords([deck.id])).toBe("the Deck");
     expect(placesWords([deck.id, repo.id, "other"])).toBe("2 projects and the Deck");
+  });
+
+  it("never makes a project named Deck read as repeated", () => {
+    expect(repeatedNames([deck, { ...repo, name: "Deck" }]).size).toBe(0);
   });
 });

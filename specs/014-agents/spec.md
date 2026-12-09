@@ -13,7 +13,7 @@ With agents running in several projects at once, the sidebar shows each workspac
 - A row is the status pixel, the workspace's name with its project and the session's name under it, with the parent folder when two project names read the same, the state in words, with why a session stopped when it knows, such as Hit a usage limit or Stopped unexpectedly, the pull request's number or No PR, and how long it has been in that state. A row says only what Claude Code's hooks, Codex's status reports ([017](../017-agent-choice/spec.md)) and gh say, and for a custom agent only whether it runs, and Satellite never reads a session's screen.
 - Needs you goes longest waiting first, every other group in sidebar order, and the list follows the sessions live.
 - Enter or a click on a row opens its workspace on that session and puts focus in its terminal, as an Inbox row does. Escape goes back.
-- With no session open anywhere it says No agent session is open in any project, and with a filter on and none in its projects, No agent session is open in the projects shown.
+- With no session open anywhere it says No agent session is open in any project, and with a filter on and none in its projects, No agent session is open in what the filter shows.
 
 ### Filter by project
 

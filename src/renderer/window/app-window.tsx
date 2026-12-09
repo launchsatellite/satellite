@@ -414,6 +414,8 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   );
   const onlyProject =
     chosen.length === 1 ? projects?.find((project) => project.id === chosen[0]) : undefined;
+  const onlyPlace =
+    chosen.length === 1 ? places?.find((project) => project.id === chosen[0]) : undefined;
   const boardShown = boardView !== null && projects !== undefined;
   const tiled = boardShown;
   useLayoutEffect(() => {
@@ -2305,11 +2307,11 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     : {
         tiles,
         filled: boardView.filled,
-        named: onlyProject === undefined,
+        named: onlyPlace === undefined,
         empty:
           chosen.length === 0
             ? "No agent session is open in any project."
-            : "No agent session is open in the projects shown.",
+            : "No agent session is open in what the filter shows.",
         onFocus: focusTile,
         onChoose: chooseTile,
         onTakeOff: takeTileOff,
@@ -2357,7 +2359,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
           <BoardHeader
             count={filteredTiles.length}
             where={placesWords(filteredTiles.map((tile) => tile.ref.projectId))}
-            only={onlyProject}
+            only={onlyPlace}
             onAll={() => {
               changeFilter([]);
             }}
