@@ -1,4 +1,4 @@
-import { lstat } from "node:fs/promises";
+import { lstat, readdir } from "node:fs/promises";
 import { join, posix } from "node:path";
 import { filesLimits } from "../../shared/bridge-contract.ts";
 import { fuzzyScore } from "../../shared/fuzzy-match.ts";
@@ -45,6 +45,31 @@ export async function readNames(
     if (names.size > limit) return { kind: "too-many" };
   }
   return { kind: "names", names: [...names] };
+}
+
+const unwalked = new Set([".git", "node_modules"]);
+
+export async function walkNames(
+  root: string,
+  signal?: AbortSignal,
+  limit = filesLimits.findNames,
+  timeoutMs = findReadMs,
+): Promise<NameIndex> {
+  const deadline = Date.now() + timeoutMs;
+  const names: string[] = [];
+  const folders = [""];
+  for (let folder = folders.shift(); folder !== undefined; folder = folders.shift()) {
+    signal?.throwIfAborted();
+    if (Date.now() > deadline) return { kind: "hung" };
+    const entries = await readdir(join(root, folder), { withFileTypes: true }).catch(() => []);
+    for (const entry of entries) {
+      const name = folder === "" ? entry.name : posix.join(folder, entry.name);
+      if (entry.isDirectory() && !unwalked.has(entry.name)) folders.push(name);
+      else if (entry.isFile() && isChangePath(name)) names.push(name);
+      if (names.length > limit) return { kind: "too-many" };
+    }
+  }
+  return { kind: "names", names };
 }
 
 function keep(list: Ranked[], entry: Ranked): void {

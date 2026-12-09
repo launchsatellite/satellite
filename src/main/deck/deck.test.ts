@@ -5,8 +5,10 @@ import { describe, expect, it } from "vitest";
 import { deckId, deckRef } from "../../shared/deck.ts";
 import type { ProjectStore } from "../projects/project-list.ts";
 import type { StoredProject } from "../projects/projects-file.ts";
+import { noticeSubject } from "../inbox/notice-subject.ts";
+import type { ProfileStore } from "../profiles/profile-store.ts";
 import { sessionFolder } from "../sessions/session-folder.ts";
-import { deckFolder, prepareDeck, withDeck } from "./deck.ts";
+import { deckFolder, onYourSetup, prepareDeck, withDeck } from "./deck.ts";
 
 const projectId = "0b9d6c1e-2f3a-4b5c-8d7e-9f0a1b2c3d4e";
 const refusal = { code: "failed", message: "Satellite couldn't make the Deck's folder." };
@@ -112,5 +114,27 @@ describe("withDeck", () => {
       code: "not-found",
       message: "That folder is gone, so nothing can start there.",
     });
+  });
+});
+
+describe("the Deck elsewhere", () => {
+  it("names a notice Deck, with no project after it", async () => {
+    const store = storeOf({ id: projectId, path: "/code/alpha", workspaces: [] });
+    expect(await noticeSubject(store, deckRef)).toEqual({
+      project: "Deck",
+      parent: null,
+      workspace: null,
+    });
+  });
+
+  it("runs on your setup even when the profiles can't be read", async () => {
+    const unreadable = new Error("Satellite can't read your profiles.");
+    const profiles: Pick<ProfileStore, "profile" | "profileOf"> = {
+      profile: () => Promise.reject(unreadable),
+      profileOf: () => Promise.reject(unreadable),
+    };
+    const shown = onYourSetup(profiles);
+    expect(await shown.profileOf(deckId)).toBeUndefined();
+    await expect(shown.profileOf(projectId)).rejects.toBe(unreadable);
   });
 });

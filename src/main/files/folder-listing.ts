@@ -181,6 +181,7 @@ export async function listFolders(
   root: string,
   folders: readonly string[],
   signal?: AbortSignal,
+  { ignores = true }: { ignores?: boolean } = {},
 ): Promise<FolderListing[]> {
   const prepared: (FolderListing | Prepared)[] = [];
   for (const folder of folders) {
@@ -189,11 +190,13 @@ export async function listFolders(
     else if (rootsWithStuckReads.has(root)) prepared.push(hung);
     else prepared.push(await guarded(root, () => prepare(root, folder)));
   }
-  const ignored = await ignoredAmong(
-    root,
-    prepared.flatMap((result) => (isListing(result) ? [] : [result.paths])),
-    signal,
-  );
+  const ignored = ignores
+    ? await ignoredAmong(
+        root,
+        prepared.flatMap((result) => (isListing(result) ? [] : [result.paths])),
+        signal,
+      )
+    : new Set<string>();
   const listings: FolderListing[] = [];
   for (const result of prepared) {
     if (isListing(result)) listings.push(result);

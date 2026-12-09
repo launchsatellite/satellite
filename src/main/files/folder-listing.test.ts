@@ -71,6 +71,16 @@ describe("listFolders", () => {
       ["~file:b.log", "file:b.ts"],
     ]);
   });
+
+  it("runs no ignore check when asked, as for the Deck inside a repository", async () => {
+    const root = await makeRepository();
+    const deck = join(root, "deck");
+    await put(root, { ".gitignore": "*.log\n", "deck/a.log": "x", "deck/b.md": "x" });
+    vi.mocked(checkIgnored).mockClear();
+    const listings = await listFolders(deck, [""], undefined, { ignores: false });
+    expect(vi.mocked(checkIgnored)).not.toHaveBeenCalled();
+    expect(listings.map(shown)).toEqual([["file:a.log", "file:b.md"]]);
+  });
 });
 
 describe("listFolders when the one check fails", () => {
