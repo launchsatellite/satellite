@@ -11,7 +11,7 @@ type FolderProblem = Exclude<FolderListing["state"], "listed">;
 
 export const openingFolderSentence = "Opening the folder…";
 export const emptyFolderSentence = "Empty";
-export const emptyWorkspaceSentence = "This workspace has no files yet.";
+export const emptyRootSentence = "No files here yet.";
 export const pickFileSentence = "Pick a file from the tree, or find one by name.";
 export const openingFileSentence = "Opening the file…";
 export const viewerFailedSentence =

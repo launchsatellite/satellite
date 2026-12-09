@@ -1,0 +1,77 @@
+{
+  "description": "One repo on main with a workspace alpha, a stand-in gh, and a stand-in Claude Code that names its session Plan the week, takes a prompt on Enter, then asks to run Bash on the next Enter, so the Deck's plate can show a working and a waiting session. Satellite is set to the light theme.",
+  "repo": [
+    {
+      "write": {
+        "path": "README.md",
+        "content": "# Verify repo\n"
+      }
+    },
+    {
+      "git": ["init", "-b", "main"]
+    },
+    {
+      "git": ["add", "."]
+    },
+    {
+      "git": ["commit", "-m", "first commit"]
+    }
+  ],
+  "home": [
+    {
+      "path": "interface.json",
+      "content": "{\"version\":1,\"selected\":null,\"columns\":{\"left\":248,\"right\":440},\"theme\":\"light\"}"
+    }
+  ],
+  "workspaces": [
+    {
+      "name": "alpha",
+      "steps": []
+    }
+  ],
+  "gh": [
+    {
+      "args": ["--version"],
+      "stdout": "gh version 2.99.0 (stand-in)\n"
+    },
+    {
+      "args": ["auth", "status", "--active"],
+      "stdout": "github.com\n  ✓ Logged in to github.com account octo-verify (keyring)\n  - Active account: true\n"
+    }
+  ],
+  "claude": {
+    "version": "2.1.78 (Claude Code stand-in)",
+    "script": [
+      {
+        "print": "Claude Code stand-in\r\n"
+      },
+      {
+        "print": "\u001b[?2004h> "
+      },
+      {
+        "await": "\r"
+      },
+      {
+        "hook": "UserPromptSubmit"
+      },
+      {
+        "print": "\u001b]0;◐ Plan the week\u0007\r\nWorking on it.\r\n"
+      },
+      {
+        "await": "\r"
+      },
+      {
+        "hook": "PermissionRequest",
+        "fields": {
+          "tool_name": "Bash"
+        }
+      },
+      {
+        "print": "Allow Bash to run? Press y to allow.\r\n"
+      },
+      {
+        "await": "y"
+      }
+    ]
+  }
+}

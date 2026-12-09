@@ -58,6 +58,10 @@ import { PasteDialog } from "../terminal/paste-dialog.tsx";
 import { focusColumn } from "./focus-column.ts";
 import { folderDropLabel, useFolderDrop } from "../projects/folder-drop.ts";
 import { Sidebar } from "../projects/sidebar.tsx";
+import { DeckPlate } from "../deck/deck-plate.tsx";
+import { placesOf } from "../deck/deck-view.ts";
+import { useDeck } from "../deck/use-deck.ts";
+import { deckId, deckRef, isDeck } from "../../shared/deck.ts";
 import { linkSentence } from "../pull-request/pull-request-words.ts";
 import { ReadySummary, ReadyView } from "../pull-request/ready-view.tsx";
 import {
@@ -82,6 +86,7 @@ import { ProjectSettings } from "../projects/project-settings.tsx";
 import { RemoveProjectDialog } from "../projects/remove-project-dialog.tsx";
 import { runningHere } from "../projects/running-here.ts";
 import { WorkspaceHeader } from "../projects/workspace-header.tsx";
+import { DeckHeader } from "../deck/deck-header.tsx";
 import { agentList, type AgentItem } from "../sessions/agent-list.ts";
 import { AgentsPage } from "../sessions/agents-page.tsx";
 import { focusSession } from "../sessions/focus-session.ts";
@@ -313,6 +318,8 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const updateReady = readyVersion(updates);
   const { projects, add, drop, remove, move, upsertWorkspace, dropWorkspace, refresh } =
     useProjects(notify);
+  const { deck, open: openDeck, reveal: revealDeck } = useDeck(notify);
+  const places = useMemo(() => placesOf(projects, deck), [projects, deck]);
   const profileList = useProfileList(projects, notify);
   const [customAgents, setCustomAgents] = useState(saved);
   const choices = useMemo(() => agentChoices(customAgents), [customAgents]);
@@ -460,9 +467,17 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   }, [tileHere, state.selected, update]);
   const selectedId = selection?.projectId;
   const selectedKey = selection?.workspace;
+  const deckHere = selectedId !== undefined && isDeck(selectedId);
+  const deckWaits = deckHere && deck === undefined;
   useEffect(() => {
-    if (projects === undefined || selectedId === undefined) return;
-    const project = projects.find((listed) => listed.id === selectedId);
+    if (!deckWaits) return;
+    void openDeck().then((opened) => {
+      if (!opened) update((current) => ({ ...current, selected: null }), true);
+    });
+  }, [deckWaits, openDeck, update]);
+  useEffect(() => {
+    if (places === undefined || selectedId === undefined || deckWaits) return;
+    const project = places.find((listed) => listed.id === selectedId);
     if (project === undefined) {
       update((current) => ({ ...current, selected: null }), true);
       return;
@@ -472,7 +487,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       (current) => ({ ...current, selected: { projectId: project.id, workspace: "main" } }),
       true,
     );
-  }, [projects, selectedId, selectedKey, update]);
+  }, [places, selectedId, selectedKey, deckWaits, update]);
   const allSessions = sessions.all;
   const openAgents = sessions.agents;
   const runningIn = useCallback(
@@ -507,7 +522,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     const gone = new Map<string, { ref: WorkspaceRef; name: string | null }>();
     for (const { workspace } of allSessions) {
       const place = `${workspace.projectId}/${workspace.workspace}`;
-      if (listed.has(place)) continue;
+      if (listed.has(place) || isDeck(workspace.projectId)) continue;
       const projectListed = projects.some((project) => project.id === workspace.projectId);
       const name = projectListed ? (listedNames.current.get(place) ?? null) : null;
       gone.set(place, { ref: workspace, name });
@@ -626,6 +641,12 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     },
     [choose],
   );
+  const showDeck = useCallback(() => {
+    setPalette(null);
+    void openDeck().then((opened) => {
+      if (opened) select(deckRef);
+    });
+  }, [openDeck, select]);
   const focusedKey = tileHere?.tab.key;
   const bring = board.bring;
   const chooseTile = useCallback(
@@ -718,7 +739,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     boardFocused.current = boardAsked;
     if (tileHere !== undefined) focusSession(tileHere.tab.terminalId);
   }, [boardShown, board.laidOut, tileHere, boardAsked]);
-  const selectedProject = projects?.find((project) => project.id === selectedId);
+  const selectedProject = places?.find((project) => project.id === selectedId);
   const selectedWorkspace = selectedProject?.workspaces.find(
     (workspace) => workspace.key === selectedKey,
   );
@@ -738,7 +759,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     return true;
   }, []);
   const frameHost = useFrameHost({ onOpen: askViewLink });
-  const removable = selectedWorkspace === undefined ? undefined : selectedProject;
+  const removable = selectedWorkspace === undefined || deckHere ? undefined : selectedProject;
   const agentsOf = page?.kind === "agents" || boardShown ? onlyProject : undefined;
   const aboutRepo = pageRepo ?? agentsOf ?? removable;
   const removableAt = removable === undefined ? -1 : (projects?.indexOf(removable) ?? -1);
@@ -749,7 +770,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       : (projects[removableAt + 2]?.id ?? null);
   const workspaceHome = agentsOf ?? selectedProject;
   const newWorkspaceIn = (
-    workspaceHome?.missing === null
+    workspaceHome?.missing === null && !isDeck(workspaceHome.id)
       ? workspaceHome
       : projects?.find((project) => project.missing === null)
   )?.id;
@@ -789,6 +810,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   >(new Map());
   const [fileShown, setFileShown] = useState<ShownFile | null>(null);
   const changesHere = folderHere && !checking ? (sessionHere ?? null) : null;
+  const gitHere = deckHere ? null : changesHere;
   const viewsOpenable = sessionHere !== undefined && folderHere && !checking;
   const shownHere = changesHere !== null;
   const hereText = changesHere === null ? null : workspacePlace(changesHere);
@@ -880,12 +902,12 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const pullRequests = usePullRequests({
     listed: listedRefs,
     branches: listedBranches,
-    shown: changesHere,
+    shown: gitHere,
     detail: railReads && panels.isOpen("ready"),
     finished: finishedHere,
     finishedElsewhere,
   });
-  const shownEntry = changesHere === null ? undefined : pullRequests.of(changesHere);
+  const shownEntry = gitHere === null ? undefined : pullRequests.of(gitHere);
   const shownPullRequest = foundOf(shownEntry);
   const pullRequestFor = useCallback(
     (ref: WorkspaceRef) => foundOf(pullRequests.of(ref)),
@@ -914,18 +936,18 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     open: openDiffTab,
     close: closeDiff,
     see: seeDiff,
-  } = useOpenDiffs(changesHere, isListed);
+  } = useOpenDiffs(gitHere, isListed);
   const frontHere = hereText !== null && front?.place === hereText ? front.tab : null;
   const diffFront = frontHere === "diff" && diff !== null;
   const diffShown = diffFront && sessionsShown && page === null && !tiled;
   const visit = useVisit(diff, diffShown);
   const visitIn = (view: ChangesShown) => (diff?.view === view ? visit : null);
-  const branchChanges = useChanges(changesHere, "branch", true, finishedHere, visitIn("branch"));
+  const branchChanges = useChanges(gitHere, "branch", true, finishedHere, visitIn("branch"));
   const uncommittedRead =
     diff?.view === "uncommitted" ||
     (railReads && (filesShown || changesView === "uncommitted" || branchIsCalm(branchChanges)));
   const uncommittedChanges = useChanges(
-    changesHere,
+    gitHere,
     "uncommitted",
     uncommittedRead,
     finishedHere,
@@ -935,10 +957,11 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const changes = changesIn[changesView];
   const changed = hasChanges(branchChanges, uncommittedChanges);
   if (hereText !== null && !panels.settled) {
-    if (!mainHere) panels.settle(openByDefault(false, true));
+    if (deckHere) panels.settle(openByDefault(true, false));
+    else if (!mainHere) panels.settle(openByDefault(false, true));
     else if (changed !== undefined) panels.settle(openByDefault(true, changed));
   }
-  const changesListed = shownHere && changed !== false;
+  const changesListed = shownHere && !deckHere && changed !== false;
   const changesShown = railReads && changesListed && panels.isOpen("changes");
   const answerHere = shownEntry?.answer ?? null;
   const readyListed =
@@ -955,8 +978,9 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     branchChanges.list?.changes.kind === "unavailable"
       ? branchChanges.list.changes.reason
       : undefined;
-  const commitsListed =
-    branchList === undefined
+  const commitsListed = deckHere
+    ? false
+    : branchList === undefined
       ? branchChanges.error !== null
       : commits === null
         ? branchReason !== "no-commits"
@@ -1709,6 +1733,13 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
             },
           },
           {
+            id: "deck.show",
+            title: "Go to the Deck",
+            shortcut: { key: "0" },
+            available: true,
+            run: showDeck,
+          },
+          {
             id: "workspace.new",
             title: "New workspace",
             shortcut: { key: "n" },
@@ -2142,6 +2173,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     );
   }, [
     viewCommands,
+    showDeck,
     closePage,
     modal,
     bring,
@@ -2350,6 +2382,22 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
         </>
       );
     }
+    if (deckHere) {
+      return (
+        <DeckHeader
+          folder={selectedProject.folder}
+          processes={processesHere.length}
+          onShowProcesses={() => {
+            showPanel("running", changesHere);
+          }}
+          onReveal={revealDeck}
+          railHidden={railShape === "hidden"}
+          frame={frameLook}
+          edges={centreEdges}
+          lead={sidebarLead}
+        />
+      );
+    }
     return (
       <>
         <WorkspaceHeader
@@ -2441,21 +2489,22 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
               />
             ),
           },
-          nested.length > 0 && {
-            id: "worktrees",
-            count: String(nested.length),
-            summary: <WorktreesSummary needing={nestedNeeding} />,
-            body: reads("worktrees") && (
-              <WorktreesPanel
-                project={selectedProject}
-                worktrees={nested}
-                pixelFor={pixelFor}
-                pullRequestFor={pullRequestFor}
-                hasSession={hasSession}
-                onOpen={select}
-              />
-            ),
-          },
+          nested.length > 0 &&
+            !deckHere && {
+              id: "worktrees",
+              count: String(nested.length),
+              summary: <WorktreesSummary needing={nestedNeeding} />,
+              body: reads("worktrees") && (
+                <WorktreesPanel
+                  project={selectedProject}
+                  worktrees={nested}
+                  pixelFor={pixelFor}
+                  pullRequestFor={pullRequestFor}
+                  hasSession={hasSession}
+                  onOpen={select}
+                />
+              ),
+            },
           runningListed && {
             id: "running",
             count: String(processesHere.length + moreProcesses),
@@ -2551,6 +2600,14 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                 frame={frameLook}
                 frameRight={width - columns.sidebar}
                 updateVersion={updateReady}
+                deck={
+                  <DeckPlate
+                    tabs={sessions.agentsOf(deckRef)}
+                    pixel={pixelFor(deckId, "main")}
+                    shown={deckHere && !tiled && page === null && !checking}
+                    onOpen={showDeck}
+                  />
+                }
                 inbox={
                   projects === undefined ? null : (
                     <InboxList
@@ -2767,8 +2824,12 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                   pixelFor(changesHere.projectId, changesHere.workspace) === "needs-you"
                 }
                 holder={holderInRail}
+                title={deckHere ? "Deck" : "Workspace"}
                 place={hereText}
-                settled={panels.settled && answerHere !== null && branchChanges.list !== undefined}
+                settled={
+                  panels.settled &&
+                  (deckHere || (answerHere !== null && branchChanges.list !== undefined))
+                }
                 views={panelViews}
                 panels={panels}
               />

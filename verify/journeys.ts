@@ -34,6 +34,7 @@ import { terminalJourney } from "./journeys/terminal.ts";
 import { profilesJourney } from "./journeys/profiles.ts";
 import { extensionsJourney } from "./journeys/extensions.ts";
 import { extensionHelperJourney } from "./journeys/extension-helper.ts";
+import { deckJourney } from "./journeys/deck.ts";
 
 export interface Journey {
   name: string;
@@ -76,6 +77,7 @@ const journeys: Journey[] = [
   profilesJourney,
   extensionsJourney,
   extensionHelperJourney,
+  deckJourney,
 ];
 const journeyTimeoutMs = 180_000;
 const stepTimeoutMs = 15_000;

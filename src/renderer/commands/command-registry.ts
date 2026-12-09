@@ -25,6 +25,7 @@ export type CommandId =
   | "project.remove"
   | "project.up"
   | "project.down"
+  | "deck.show"
   | "workspace.new"
   | "workspace.archive"
   | "workspace.archive-merged"
