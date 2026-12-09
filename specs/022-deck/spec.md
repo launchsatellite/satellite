@@ -1,6 +1,6 @@
 # 022 Deck
 
-Status **In progress** · Depends on **004, 005, 007, 009, 014, 015, 016, 017, 021**
+Status **Done** · Depends on **004, 005, 007, 009, 014, 015, 016, 017, 021**
 
 ## Why
 
@@ -65,21 +65,21 @@ Handing work from the Deck to a project. Tools that let an agent drive Satellite
 
 A Satellite feature is accepted on macOS, Windows and Linux.
 
-- [ ] The sidebar's top row holds New workspace as an icon button beside Hide the sidebar, with no lockup and no filled button, and the plate sits first under it, above Search or run a command. Proof, screenshots in light and dark on macOS and a verify scenario on Linux.
-- [ ] The plate shows above Search with the Twin tile, Deck and the line Ask anything, try an idea on a fresh home, and `~/.satellite/deck` is made, with mode `0700` off Windows, only once the Deck opens. Proof, a verify scenario on a fresh home and the `deck` journey.
-- [ ] Pressing the plate, Enter on it and Cmd+0 or Ctrl+Shift+0 open the Deck in the centre with its header, the empty sentence and the large start button, and the plate takes the selected fill. Proof, the `deck` journey.
-- [ ] A stand-in Claude Code session starts in `~/.satellite/deck`, its tab shows in the Deck, the plate's line shows its name and its pixel shows working, and the count reads 1. Proof, the `deck` journey with the stand-in agent.
-- [ ] A Deck session that needs you gives the plate a `signal` edge and the line `<session> needs you`, adds an Inbox row named Deck with no project, a notification naming Deck, and Go to what needs you opens it. Proof, a verify scenario with the stand-in's needs-you hook.
-- [ ] Agents lists the Deck session under Deck with a Deck chip first in the filter, and the Board shows its tile. Proof, a verify scenario.
-- [ ] The Terminal tab opens a shell in the Deck's folder, and Codex and a custom agent start there. Proof, a verify scenario with stand-ins.
-- [ ] The rail shows Deck as its first tab, Files lists the Deck's folder with no Git letters, and Ready, Changes, Commits and Worktrees are absent. A file written by the session shows in Files by itself. Proof, a verify scenario.
-- [ ] Satellite runs no `git` or `gh` in the Deck's folder. Changes, pull request and workspace requests for the Deck answer not found without starting a tool, and Files lists and finds names in it without `git`. Proof, handler tests and folder listing and name index tests.
-- [ ] An extension rail view shown in the Deck gets the Deck as its context, and its store keeps its files apart from every project's. Proof, the extension fixture in a verify scenario and a store test.
-- [ ] A Deck session and an extension helper shown in the Deck start on your setup even when the profile files can't be read. Proof, tests with a profile store that refuses.
-- [ ] A link put in the Deck's place after it was made is refused by sessions and Files, and removing a project that holds `~/.satellite` stops nothing in the Deck. Proof, tests.
-- [ ] The Deck shown before quitting is shown again after a restart, and its Claude Code conversation is offered to resume. Proof, a verify scenario across a restart.
-- [ ] New workspace while the Deck is shown opens in the first project in the sidebar. Proof, a verify scenario.
-- [ ] The plate, the Deck's header and its empty sentence match DESIGN.md in light and dark. Proof, screenshots of both.
+- [x] The sidebar's top row holds New workspace as an icon button beside Hide the sidebar, with no lockup and no filled button, and the plate sits first under it, above Search or run a command. Proof, screenshots in light and dark on macOS and a verify scenario on Linux.
+- [x] The plate shows above Search with the Twin tile, Deck and the line Ask anything, try an idea on a fresh home, and `~/.satellite/deck` is made, with mode `0700` off Windows, only once the Deck opens. Proof, a verify scenario on a fresh home and the `deck` journey.
+- [x] Pressing the plate, Enter on it and Cmd+0 or Ctrl+Shift+0 open the Deck in the centre with its header, the empty sentence and the large start button, and the plate takes the selected fill. Proof, the `deck` journey.
+- [x] A stand-in Claude Code session starts in `~/.satellite/deck`, its tab shows in the Deck, the plate's line shows its name and its pixel shows working, and the count reads 1. Proof, the `deck` journey with the stand-in agent.
+- [x] A Deck session that needs you gives the plate a `signal` edge and the line `<session> needs you`, adds an Inbox row named Deck with no project, a notification naming Deck, and Go to what needs you opens it. Proof, a verify scenario with the stand-in's needs-you hook.
+- [x] Agents lists the Deck session under Deck with a Deck chip first in the filter, and the Board shows its tile. Proof, a verify scenario.
+- [x] The Terminal tab opens a shell in the Deck's folder, and Codex and a custom agent start there. Proof, a verify scenario with stand-ins.
+- [x] The rail shows Deck as its first tab, Files lists the Deck's folder with no Git letters, and Ready, Changes, Commits and Worktrees are absent. A file written by the session shows in Files by itself. Proof, a verify scenario.
+- [x] Satellite runs no `git` or `gh` in the Deck's folder. Changes, pull request and workspace requests for the Deck answer not found without starting a tool, and Files lists and finds names in it without `git`. Proof, handler tests and folder listing and name index tests.
+- [x] An extension rail view shown in the Deck gets the Deck as its context, and its store keeps its files apart from every project's. Proof, the extension fixture in a verify scenario and a store test.
+- [x] A Deck session and an extension helper shown in the Deck start on your setup even when the profile files can't be read. Proof, tests with a profile store that refuses.
+- [x] A link put in the Deck's place after it was made is refused by sessions and Files, and removing a project that holds `~/.satellite` stops nothing in the Deck. Proof, tests.
+- [x] The Deck shown before quitting is shown again after a restart, and its Claude Code conversation is offered to resume. Proof, a verify scenario across a restart.
+- [x] New workspace while the Deck is shown opens in the first project in the sidebar. Proof, a verify scenario.
+- [x] The plate, the Deck's header and its empty sentence match DESIGN.md in light and dark. Proof, screenshots of both.
 
 ## Next
 
