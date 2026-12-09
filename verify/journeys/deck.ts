@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { stat } from "node:fs/promises";
+import { stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Journey } from "../journeys.ts";
 import { promptTimeoutMs, startClaude, visible, waitUntil } from "./conditions.ts";
@@ -47,6 +47,10 @@ export const deckJourney: Journey = {
       "the plate never showed that the session needs you",
     );
     assert.equal(await line.innerText(), "Plan the week needs you");
+
+    await writeFile(join(folder, "note.md"), "# A note\n");
+    await page.getByTestId("files-row-0").click({ timeout: promptTimeoutMs });
+    assert.equal(await page.getByTestId("file-tab-0").innerText(), "note.md");
 
     await page.getByTestId("workspace-repo-main").click();
     await visible(session, "workspace-header", "after leaving the Deck");

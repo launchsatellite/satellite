@@ -472,7 +472,14 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   useEffect(() => {
     if (!deckWaits) return;
     void openDeck().then((opened) => {
-      if (!opened) update((current) => ({ ...current, selected: null }), true);
+      if (opened) return;
+      update(
+        (current) =>
+          current.selected !== null && isDeck(current.selected.projectId)
+            ? { ...current, selected: null }
+            : current,
+        true,
+      );
     });
   }, [deckWaits, openDeck, update]);
   useEffect(() => {
@@ -883,7 +890,10 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     }
     return new Map([...done].map(([place, keys]) => [place, keys.join(" ")]));
   }, [allSessions]);
-  const isListed = useCallback((place: string) => listedBranches.has(place), [listedBranches]);
+  const isListed = useCallback(
+    (place: string) => place === workspacePlace(deckRef) || listedBranches.has(place),
+    [listedBranches],
+  );
   useEffect(() => {
     if (projects !== undefined) forgetTrees(isListed);
   }, [projects, isListed]);
@@ -1003,11 +1013,11 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   }
   const listedWorkspace = useCallback(
     ({ projectId, workspace }: WorkspaceRef) =>
-      (projects ?? []).some(
+      (places ?? []).some(
         (project) =>
           project.id === projectId && project.workspaces.some((listed) => listed.key === workspace),
       ),
-    [projects],
+    [places],
   );
   const fileSearch = useFileSearch(changesHere, palette === "files");
   const fileTabs = useFileTabs(state, update, changesHere, listedWorkspace);
@@ -1874,7 +1884,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
           {
             id: "project.agents",
             title: "Show its agents",
-            available: selectedProject !== undefined,
+            available: selectedProject !== undefined && !deckHere,
             run: () => {
               if (selectedProject !== undefined) showProjectAgents(selectedProject.id);
             },
@@ -2174,6 +2184,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   }, [
     viewCommands,
     showDeck,
+    deckHere,
     closePage,
     modal,
     bring,
