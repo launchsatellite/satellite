@@ -20,7 +20,7 @@ function trimEdges(segment: string): string {
   return segment.replace(/^[.-]+/, "").replace(/[.-]+$/, "");
 }
 
-async function isPlainFolder(path: string): Promise<boolean> {
+export async function isPlainFolder(path: string): Promise<boolean> {
   try {
     const entry = await lstat(path);
     return entry.isDirectory() && !entry.isSymbolicLink();
@@ -29,7 +29,7 @@ async function isPlainFolder(path: string): Promise<boolean> {
   }
 }
 
-async function makePlainFolder(path: string): Promise<boolean> {
+export async function makePlainFolder(path: string): Promise<boolean> {
   try {
     await mkdir(path, { mode: 0o700 });
   } catch (error) {
