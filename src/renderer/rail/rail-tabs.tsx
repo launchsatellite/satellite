@@ -18,6 +18,7 @@ interface RailTabsProps {
   onShow: (key: string) => void;
   holder: { label: string; onGo: () => void } | null;
   holderId: string;
+  title: string;
 }
 
 export const workspaceTab = "workspace";
@@ -107,13 +108,13 @@ function OverflowMenu({
   );
 }
 
-export function RailTabs({ views, shown, onShow, holder, holderId }: RailTabsProps) {
+export function RailTabs({ views, shown, onShow, holder, holderId, title }: RailTabsProps) {
   const row = useRef<HTMLDivElement>(null);
   const measure = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState(0);
   const [widths, setWidths] = useState<{ first: number; views: number[] }>({ first: 0, views: [] });
   const titles = views.map((view) => view.title).join("\n");
-  const label = holder === null ? "Workspace" : `Inside ${holder.label}`;
+  const label = holder === null ? title : `Inside ${holder.label}`;
 
   useLayoutEffect(() => {
     const element = measure.current;

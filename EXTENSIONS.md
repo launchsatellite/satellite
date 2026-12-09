@@ -72,7 +72,7 @@ Load the runtime and the stylesheet first in every page.
 | Member | What it does |
 | --- | --- |
 | `apiVersion`, `extensionId`, `viewId` | The contract version, `1`, and which view this page is |
-| `context()`, `onContext(listener)` | The selected project's id, name and folder and the workspace's name, folder and branch, either `null` when nothing is selected |
+| `context()`, `onContext(listener)` | The selected project's id, name and folder and the workspace's name, folder and branch, either `null` when nothing is selected. In the Deck both are named Deck, with the Deck's folder and a `null` branch |
 | `theme()`, `onTheme(listener)` | `{ type, tokens }`, the theme Satellite shows, with `tokens.ground` the colour of the place the view sits in |
 | `store` | Read, write, list and remove the extension's own files, below |
 | `copy(text)` | Puts text on the clipboard |
@@ -117,7 +117,7 @@ const shared = await satellite.store.list({ shared: true });
 - **Calls.** `read` answers the text or `null` for a missing file, `write` replaces the whole file, `list` answers the names in order and `remove` succeeds when the file is already gone.
 - **Safe writes.** Satellite writes to a temporary file and renames it, so a crash leaves the old text or the new one, never half of either. An extension's calls run one at a time in the order they are made, so a read after a write sees it, and a write Satellite received finishes even when the view closes.
 - **Changes on disk.** `onChange` reports `{ name, shared, project }` when a file changes outside the view while the view is shown, such as an edit in another app. A write the view made itself is never reported back.
-- **On disk.** Files live in `~/.satellite/extensions/<id>/data/`, one folder per project by its id and `shared/` for the rest, so any editor can open them. A view reaches its own extension's data alone. Removing the extension moves its data to the system Trash, so a later extension with the same id starts empty, and removing a project moves each extension's folder for it there too.
+- **On disk.** Files live in `~/.satellite/extensions/<id>/data/`, one folder per project by its id, the Deck's included, and `shared/` for the rest, so any editor can open them. A view reaches its own extension's data alone. Removing the extension moves its data to the system Trash, so a later extension with the same id starts empty, and removing a project moves each extension's folder for it there too.
 
 ## Helpers
 

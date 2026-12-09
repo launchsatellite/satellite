@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Twin } from "../ui/lockup.tsx";
+import { Twin } from "../ui/twin.tsx";
 
 interface CentredProps {
   title: string;

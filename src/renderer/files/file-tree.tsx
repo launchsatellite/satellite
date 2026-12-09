@@ -14,7 +14,7 @@ import { rowLook, rowReach } from "../ui/row-look.ts";
 import { useListTooltip } from "../ui/tooltip.tsx";
 import { VisibleName } from "../ui/visible-name.tsx";
 import { FileIcon, useIcons, type LoadedIcons } from "./file-icon.tsx";
-import { emptyWorkspaceSentence, rowLabel } from "./file-words.ts";
+import { emptyRootSentence, rowLabel } from "./file-words.ts";
 import {
   isFolderKind,
   matchTyped,
@@ -147,7 +147,7 @@ export function FileTree({
   if (root?.state === "listed" && root.entries.length === 0 && root.more === 0) {
     return (
       <p data-testid="files-empty" className="p-3 text-[13px] text-fg2">
-        {emptyWorkspaceSentence}
+        {emptyRootSentence}
       </p>
     );
   }

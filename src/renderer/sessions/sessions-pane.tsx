@@ -60,6 +60,7 @@ import { CommandButton } from "../commands/commands-context.tsx";
 import { diffTabId, diffTabPanelId } from "../changes/diff-tab.tsx";
 import { viewTabId, viewTabPanelId } from "../extensions/view-tabs.tsx";
 import { fileTabId, fileTabPanelId } from "../files/file-tabs.tsx";
+import { isDeck } from "../../shared/deck.ts";
 import { AgentMenu } from "./agent-menu.tsx";
 import { stopSentence } from "./stop-reasons.ts";
 import { SessionTabs, sessionPanelId, sessionTabId, type CentreFiles } from "./session-tabs.tsx";
@@ -165,6 +166,17 @@ function InstallStep({ agent }: { agent: AgentId }) {
     </div>
   );
 }
+
+const deckWelcome = (
+  <>
+    <span className="block font-display text-[24px] leading-tight font-bold tracking-[-0.02em] text-fg">
+      Your room in Satellite
+    </span>
+    <span className="mt-2 block">
+      Ask anything, try an idea, shape Satellite. One folder that's yours.
+    </span>
+  </>
+);
 
 function EmptyWorkspace({
   agent,
@@ -299,9 +311,11 @@ function EmptyWorkspace({
               ? "Your last session here can pick up where it left off."
               : unconfirmed !== null
                 ? heldSentence[unconfirmed]
-                : holder === null
-                  ? `No ${name} session here yet.`
-                  : `This worktree is inside ${visibleText(holder.label)}, so a session there may already be working on it.`)}
+                : isDeck(projectId)
+                  ? deckWelcome
+                  : holder === null
+                    ? `No ${name} session here yet.`
+                    : `This worktree is inside ${visibleText(holder.label)}, so a session there may already be working on it.`)}
           {unchanged && <span className="mt-2 block">Still not confirmed.</span>}
         </p>
         {missing !== undefined && !isCustomAgent(missing.agent) && (

@@ -18,6 +18,7 @@ interface RailProps {
   open: boolean;
   needsYou: boolean;
   holder: { label: string; onGo: () => void } | null;
+  title: string;
   place: string | null;
   settled: boolean;
   views: readonly (PanelView | false)[];
@@ -84,6 +85,7 @@ export function Rail({
   open,
   needsYou,
   holder,
+  title,
   place,
   settled,
   views: every,
@@ -201,11 +203,18 @@ export function Rail({
       ) : (
         <TopRow frame={frame} left={frameLeft} right={0} className="h-11 gap-2">
           {tabs.length > 0 ? (
-            <RailTabs views={tabs} shown={tab} onShow={onTab} holder={holder} holderId={holderId} />
+            <RailTabs
+              views={tabs}
+              shown={tab}
+              onShow={onTab}
+              holder={holder}
+              holderId={holderId}
+              title={title}
+            />
           ) : (
             <span data-guide="views" className="flex min-w-0">
               {holder === null ? (
-                <span className="px-1 text-[13px] font-semibold text-fg">Workspace</span>
+                <span className="px-1 text-[13px] font-semibold text-fg">{title}</span>
               ) : (
                 <button
                   type="button"

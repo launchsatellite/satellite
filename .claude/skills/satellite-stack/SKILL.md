@@ -124,7 +124,7 @@ A new tool joins the `Tool` union. Its override variable, a JSON array of string
 - `KeyHint`, a key hint such as `⌘K` in plain Geist Mono, never boxed.
 - `chipLook(state)` in `chip.ts`, the classes of a chip whose edge carries a pixel state, which the header's pull request chip and the Agents page's rows wear.
 - `DropTarget` and `useFileDrop` in `file-drop.tsx`, the highlight over an area that takes dropped files and the hook that says when it is under the pointer. A new drop area uses both, its parent is `relative`, and it never overlaps another one.
-- `Lockup`, Satellite's mark beside its wordmark, at the top of the sidebar, and `Twin`, the mark alone at a given height.
+- `Twin` in `twin.tsx`, Satellite's mark alone at a given height, and `DeckTile` in `deck-tile.tsx`, the Deck's face wherever a project's tile would be.
 - `VisibleName` and `visibleLabel` in `visible-name.tsx`, a name drawn with its hidden characters written out, or as plain text that says when it holds look-alike letters.
 - `ProjectTile`, a project's face by its id at 18, 14 or 56px, its glyph on its hue or its chosen image, read from `LooksProvider` in `src/renderer/looks/project-looks.tsx`, with `TileFace` and `Glyph` for a face the page draws itself. A hue is `data-hue` on any element, which sets `--tile-hue` and `--tile-ink` for it and its children.
 - `ProfileMark` in `profile-mark.tsx`, a profile's mark, its first letter on its hue in a 14px tile inside an 18px chip with its name, built on `data-hue` as `ProjectTile` is, from a `name` and a `hue`, and `ProfileLetter` beside it, the tile alone with the name in its tooltip, for the sidebar.
