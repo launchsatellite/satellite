@@ -12,7 +12,7 @@ Everything in Satellite belongs to a project, so a question about your week, res
 
 - The Deck is one folder, `~/.satellite/deck`, made the first time the Deck opens, with mode `0700` off Windows. The folder and what is in it are yours and your agents', since Satellite only makes it and reads it. It is no Git repository, so Satellite reads it with no `git`, and a link in its place is refused.
 - There is one Deck. It is no project, so the project list, Remove this project, Project settings and Archive never touch it, and it has no workspaces.
-- Its agents and its terminal run on your setup, as a project with no profile does ([019](../019-profiles/spec.md)).
+- Its agents and its terminal always run on your setup, the default every project starts on ([019](../019-profiles/spec.md)), and the Deck offers no profile choice.
 
 ### The sidebar's top
 
@@ -31,7 +31,7 @@ Everything in Satellite belongs to a project, so a question about your week, res
 - The Deck opens in the centre the way a workspace does. Its header is the Twin mark at 14px, Deck in semibold and the folder in Geist Mono `dim`, then the running process count when above 0 and the `more` menu, with Show in the file manager. It has no branch, no lines, no pull request, no next step and no Project settings.
 - Its sessions are tabs, as in any workspace, with every agent of [017](../017-agent-choice/spec.md) in the plus menu, resume of Claude Code and Codex conversations started there, the Terminal tab of [016](../016-terminal/spec.md) and open files.
 - The rail's first tab reads Deck and holds Files ([007](../007-files/spec.md)) for the Deck's folder, read only, with no Git letters, and Running ([009](../009-running-processes/spec.md)) for what its sessions started. Ready, Changes, Commits and Worktrees are left out. Extension rail views follow as tabs, and an extension view sees the Deck as its context, as Decisions says.
-- An empty Deck shows one sentence, Your room in Satellite, its line Ask anything, try an idea, shape Satellite. One folder that's yours., and the large button that starts the last used agent with its chevron.
+- An empty Deck shows one sentence, Your room in Satellite, its line Ask anything, try an idea, shape Satellite. One folder that's yours., and the large button that starts the last used agent, with its chevron to pick any other, as in a workspace.
 - New workspace while the Deck is shown works in the first project in the sidebar, as it does with nothing selected.
 - Whether the Deck was shown comes back after a restart, like the selected workspace.
 
