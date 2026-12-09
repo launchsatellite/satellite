@@ -79,7 +79,7 @@
 - Delete: `src/renderer/ui/lockup.tsx`, once nothing imports it
 
 **Interfaces:**
-- Produces: `deckView(folder: string): ProjectView`, one `main` workspace named `Deck` with `branch: null`, `missing: null`. `placesOf(projects: readonly ProjectView[] | undefined, deck: ProjectView | undefined): ProjectView[] | undefined`, the Deck first. `plateLine(tabs: readonly SessionTab[]): { text: string; needs: boolean }`. `useDeck(): { deck: ProjectView | undefined; open: () => Promise<boolean> }`, which calls `deck.prepare` once when the Deck is first shown or was selected at start. `DeckPlate({ tabs, shown, onOpen })` with `data-testid="deck-plate"`.
+- Produces: `deckView(folder: string): ProjectView`, one `main` workspace named `Deck` with `branch: null`, `missing: null`. `placesOf(projects: readonly ProjectView[] | undefined, deck: ProjectView | undefined): ProjectView[] | undefined`, the Deck first. `plateLine(tabs: readonly SessionTab[]): { text: string; needs: boolean }`. `useDeck(): { deck: ProjectView | undefined; open: () => Promise<boolean> }`, which calls `deck.prepare` every time the Deck opens, by the plate, Go to the Deck or a selection restored at start, so a folder removed during the run is made again on the next open. `DeckPlate({ tabs, shown, onOpen })` with `data-testid="deck-plate"`.
 
 - [ ] **Step 1: Write the failing tests** in `deck-line.test.ts`: no tabs gives `Ask anything, try an idea`. A tab needing you gives `<name> needs you` with `needs: true` and wins over a working one. Otherwise working beats done beats running beats idle, ties by tab order. A tab with no name yet uses the agent's name, as its tab does.
 - [ ] **Step 2: Run** `npx vitest run src/renderer/deck` and see them fail.
@@ -101,13 +101,14 @@
 - [ ] **Step 1: Write the scenario.** One project `alpha`, the Claude Code stand-in printing `Claude Code stand-in`, naming its session `Plan the week`, posting `UserPromptSubmit` then `PermissionRequest` on Enter, the Codex stand-in, and the extension fixture with a rail view.
 - [ ] **Step 2: Write the journey** `deck`, kept small as journeys are. The plate shows `Ask anything, try an idea` and `deck/` is absent from the home. Enter on the focused plate shows `deck-header` and the empty sentence, and `deck/` exists. Start Claude Code, wait for `Claude Code stand-in`, the plate's line reads `Plan the week` with the working pixel and count 1.
 - [ ] **Step 3: Write the scenario steps** the PR proves with `npm run --silent verify -- deck ...`. Cmd+0 from Agents opens the Deck. The rail's first tab reads Deck, Files lists the folder and shows a file the stand-in writes by itself, no `changes-panel`, `ready-panel`, `commits-panel` or `worktrees-panel`. The Terminal tab, Codex and a custom agent each start in the folder. New workspace opens in `alpha`. A restart shows the Deck again with its resume offer. Ctrl+Shift+0 is checked on Windows and Linux from `main`'s journey run and by hand on Windows, where an input language hotkey may hold it.
-- [ ] **Step 4: Run** `npm run --silent verify -- deck` and `npm run journeys -- deck` and see them fail.
+- [ ] **Step 4: Run** `npm run --silent verify -- deck` followed by the Step 3 steps, and `npm run journeys -- deck`, and see them fail.
 - [ ] **Step 5: Implement** in `app-window.tsx`: `places = placesOf(projects, deck)` replaces `projects` in the selection check, `forgetGone`, `selectedProject`, the inbox filter at l.1313, the switcher at l.1394 and `everyTile`. The sidebar's Projects, project menus, `aboutRepo` and project commands keep `projects`. `centre()` draws `DeckHeader` for the Deck. `deck.show` selects `deckRef`, calls `open()` and closes any page, as a workspace row does.
-- [ ] **Step 6: Run** the journey and the scenario again, both pass, and `./scripts/check` green.
-- [ ] **Step 7: Shoot** `shot=window` in light and dark with the Deck empty and with a session, for the pull request.
-- [ ] **Step 8: Commit** `feat(deck): open the Deck with its sessions, Files and Running`
+- [ ] **Step 6: Run** the journey and the scenario with its Step 3 steps again, both pass, and `./scripts/check` green.
+- [ ] **Step 7: Fix the docs** the room made wrong, in this pull request. `SATELLITE.md` gets the Concepts row Deck, a Deck section after Sessions, the Left column row with the Deck first and no mark or New workspace button, the rail's title row, principle 6's sentence on what lives in `~/.satellite` and the Decisions rows from the spec. `DESIGN.md` gets the plate under Components, the sidebar's top row with New workspace as an icon and no lockup, the Deck's header and its empty sentence. `specs/015-layout/spec.md` gets the sidebar's top and the rail's first tab, and `EXTENSIONS.md` and `specs/021-extensions/spec.md` the view context in the Deck.
+- [ ] **Step 8: Shoot** `shot=window` in light and dark with the Deck empty and with a session, for the pull request.
+- [ ] **Step 9: Commit** `feat(deck): open the Deck with its sessions, Files and Running`
 
-## Stage 3 · pull request 3, everywhere else and the docs
+## Stage 3 · pull request 3, everywhere else
 
 ### Task 5: Inbox, Agents, the Board and the answer card
 
@@ -122,16 +123,16 @@
 - [ ] **Step 2: Run** them and see them fail.
 - [ ] **Step 3: Implement.** Each list takes `places`. A Deck row names Deck alone with its tile, an Inbox row has no project after the name, the filter's Deck chip comes after All and before the projects, a Board tile header leaves out the project, the answer card and the close question name Deck.
 - [ ] **Step 4: Prove in the scenario** with `verify` steps, the journey left as it is. After the needs-you press, Inbox has a row `Deck` with `Claude Code needs you.`, the verify notices file names Deck, Cmd+J opens the Deck, Agents lists it with the Deck chip first, Board shows its tile, and the extension fixture's view reads its context name `Deck` and stores a file under `extensions/<id>/data/<deckId>`.
-- [ ] **Step 5: Run** the tests, the journey, `./scripts/check`, all green.
-- [ ] **Step 6: Commit** `feat(deck): show the Deck's sessions in Inbox, Agents and the Board`
+- [ ] **Step 5: Fix the docs** these lists made wrong, `SATELLITE.md`'s Session, Inbox and Agents sentences, `specs/005-inbox-and-notifications/spec.md` (rows name a project) and `specs/014-agents/spec.md` (chips per project).
+- [ ] **Step 6: Run** the tests, the journey, `./scripts/check`, all green.
+- [ ] **Step 7: Commit** `feat(deck): show the Deck's sessions in Inbox, Agents and the Board`
 
-### Task 6: Docs true, spec done
+### Task 6: Spec done
 
 **Files:**
-- Modify: `SATELLITE.md` (Concepts row Deck, and the Session, Workspace and Inbox rows that say every session runs in a workspace of a project, the Left column list and the rail's title row in Layout, principle 6's sentence on what lives in `~/.satellite`, a Deck section after Sessions, Decisions rows from the spec), the living specs whose Scope the Deck changes, `specs/005-inbox-and-notifications/spec.md` (rows name a project), `specs/014-agents/spec.md` (chips per project), `specs/015-layout/spec.md` (the rail's first tab), `specs/021-extensions/spec.md` (the view context), `DESIGN.md` (the plate under Components, the sidebar's top row with New workspace as an icon and no lockup, the Deck's header and empty sentence under App), `specs/015-layout/spec.md` and `SATELLITE.md`'s Left column row, which name the mark, its name and New workspace at the sidebar's top, `EXTENSIONS.md` (a view in the Deck gets a place named Deck with its folder as its context, data kept under the Deck's id), `specs/022-deck/spec.md` (status Done, every acceptance box ticked with its proof), `specs/README.md` (Done), skill `satellite-extensions` if its context paragraph names projects only
+- Modify: `specs/022-deck/spec.md` (status Done, every acceptance box ticked with its proof), `specs/README.md` (Done)
 - Delete: `specs/022-deck/plan.md`
 
-- [ ] **Step 1: Read** every doc and spec above for sentences the Deck made wrong, such as "every view shows the selected workspace", "running in a workspace" and "Workspace" as the rail's only first tab.
-- [ ] **Step 2: Fix them** in place, current state only, no dates, no colons in prose.
-- [ ] **Step 3: Run** `./scripts/check`, green, including the docs check.
-- [ ] **Step 4: Commit** `docs(deck): describe the Deck and finish spec 022`, then the reviews and the pull request.
+- [ ] **Step 1: Read** `SATELLITE.md`, `DESIGN.md`, `ARCHITECTURE.md`, `EXTENSIONS.md` and the skills once more against the final code, and fix what an earlier stage missed.
+- [ ] **Step 2: Run** `./scripts/check`, green.
+- [ ] **Step 3: Commit** `docs(deck): finish spec 022` with Task 5, in pull request 3.
