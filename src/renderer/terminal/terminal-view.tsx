@@ -1,3 +1,4 @@
+import type { Terminal } from "@xterm/xterm";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -22,6 +23,7 @@ import { newTerminal } from "./new-terminal.ts";
 import { checkedPasteChars, pastedText, shellPaste } from "./pasted-text.ts";
 import { imagePasteSequence, isShiftEnter, newlineSequence, opensLink } from "./terminal-keys.ts";
 import { terminalTheme } from "./terminal-theme.ts";
+import { TerminalWaiting } from "./terminal-waiting.tsx";
 
 interface PromptTarget {
   paste: (text: string) => void;
@@ -78,6 +80,15 @@ function endingsOf(name: string): Record<SessionEnding, string> {
   };
 }
 
+function shows(terminal: Terminal): boolean {
+  const buffer = terminal.buffer.active;
+  for (let row = 0; row < terminal.rows; row += 1) {
+    const text = buffer.getLine(buffer.viewportY + row)?.translateToString(true) ?? "";
+    if (text.trim() !== "") return true;
+  }
+  return false;
+}
+
 function holdsOnlyFiles(data: DataTransfer | null): boolean {
   if (data === null || data.types.includes("text/plain")) return false;
   return [...data.items].some((item) => item.kind === "file");
@@ -128,6 +139,7 @@ export function TerminalView({
     onTitle,
   });
   const [notice, setNotice] = useState<string>();
+  const [waiting, setWaiting] = useState(true);
   const noticed = notice !== undefined;
   const shell = program === "shell";
   const plain = shell || program === "custom";
@@ -166,13 +178,18 @@ export function TerminalView({
         outward.current.onTitle(title);
       }, titleSettleMs);
     });
+    let drawn = false;
     const stopData = subscribe("terminal.data", ({ id, data }) => {
       if (id !== terminalId) return;
       terminal.write(data, () => {
         void invoke("terminal.ack", { id, chars: data.length });
+        if (drawn || !shows(terminal)) return;
+        drawn = true;
+        setWaiting(false);
       });
     });
     const end = (sentence: string) => {
+      setWaiting(false);
       terminal.options.cursorInactiveStyle = "none";
       terminal.options.disableStdin = true;
       setNotice(sentence);
@@ -196,6 +213,7 @@ export function TerminalView({
         return;
       }
       if (result.error.code === "tool-missing") {
+        setWaiting(false);
         outward.current.onMissing(result.error.message);
         return;
       }
@@ -220,6 +238,11 @@ export function TerminalView({
     });
 
     const input = terminal.onData(send);
+    const typed = () => {
+      setWaiting(false);
+    };
+    element.addEventListener("keydown", typed, { capture: true, once: true });
+    element.addEventListener("compositionend", typed, { capture: true, once: true });
     const paste = (text: string) => {
       terminal.paste(pastedText(text));
     };
@@ -328,6 +351,8 @@ export function TerminalView({
       window.clearTimeout(titleTimer);
       titles.dispose();
       input.dispose();
+      element.removeEventListener("keydown", typed, true);
+      element.removeEventListener("compositionend", typed, true);
       stopData();
       stopExit();
       gpu.end();
@@ -417,6 +442,15 @@ export function TerminalView({
       className="relative flex min-h-0 flex-1 flex-col bg-bg p-2 focus:outline-none"
     >
       <div ref={host} className="relative min-h-0 flex-1" />
+      {waiting &&
+        createPortal(
+          <TerminalWaiting
+            sentence={
+              shell ? "Opening the terminal…" : `${resume ? "Resuming" : "Starting"} ${agentName}…`
+            }
+          />,
+          holder,
+        )}
       {filesOver &&
         !noticed &&
         (slot === null ? (
