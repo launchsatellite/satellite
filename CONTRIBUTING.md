@@ -1,6 +1,6 @@
 # Contributing
 
-Satellite is built by people and by coding agents working for them, under the same rules. Agents start from [AGENTS.md](AGENTS.md). This file is the same contract for people, plus what only a maintainer does.
+Good to have you here. Satellite is built by people and the coding agents working for them, under one set of rules. Agents start from [AGENTS.md](AGENTS.md). This file is the same contract for people, plus what only a maintainer does.
 
 ## Setup
 

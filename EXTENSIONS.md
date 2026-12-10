@@ -1,6 +1,6 @@
 # Extensions
 
-An extension gives you a place on Satellite's screen. It is a folder with a manifest and one or more views, each a small web page Satellite shows in a sandboxed frame, in the rail or as a tab beside your sessions. This is the contract between an extension and the Satellite that runs it, `apiVersion` `1`.
+An extension puts your own tools on Satellite's screen, right beside your agents. It is a folder with a manifest and one or more views, each a small web page Satellite shows in a sandboxed frame, in the rail or as a tab beside your sessions. This is the contract between an extension and the Satellite that runs it, `apiVersion` `1`.
 
 ## The folder
 
