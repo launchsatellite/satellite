@@ -242,6 +242,7 @@ export function TerminalView({
       setWaiting(false);
     };
     element.addEventListener("keydown", typed, { capture: true, once: true });
+    element.addEventListener("compositionend", typed, { capture: true, once: true });
     const paste = (text: string) => {
       terminal.paste(pastedText(text));
     };
@@ -351,6 +352,7 @@ export function TerminalView({
       titles.dispose();
       input.dispose();
       element.removeEventListener("keydown", typed, true);
+      element.removeEventListener("compositionend", typed, true);
       stopData();
       stopExit();
       gpu.end();
