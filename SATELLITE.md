@@ -2,13 +2,13 @@
 
 Satellite is the development environment for coding agents, a desktop app for developers who build through them. One window holds every project and every parallel piece of work inside each project. Each piece of work gets its own git worktree, its own branch and its own agent sessions.
 
-Agents stay in orbit and do the work. You stay at the centre, see what each one is doing and step in when one needs you.
+Agents do the work, side by side. You make the calls, see what each one is doing and step in the moment one needs you.
 
 This file is the source of truth for what the product is and why. [specs/](specs/README.md) holds one spec per feature and its index shows what is built. [DESIGN.md](DESIGN.md) owns how it looks and speaks.
 
 ## Who it is for
 
-Developers who already work with Claude Code, Codex, Grok Build or an agent of their own and run several sessions at once, across several repositories. Without Satellite that means one editor window per project, agents told by hand to stay in separate worktrees, and a browser tab per pull request to see what an agent shipped.
+Developers who already build with Claude Code, Codex, Grok Build or an agent of their own and run several sessions at once, across several repositories. Without Satellite that means one editor window per project, agents told by hand to stay in separate worktrees, and a browser tab per pull request to see what an agent shipped. With Satellite, every project, agent and pull request lives in one window.
 
 ## Principles
 

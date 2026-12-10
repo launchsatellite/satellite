@@ -255,7 +255,7 @@ Broadcast moves in steps on the pixel grid, never with easing. In the app motion
 
 ## Voice
 
-Smart, friendly, futuristic. Short sentences, plain words, no colons in prose. Buttons start with a verb and name the thing, like Review changes. Errors say what happened and what is safe. A notification holds only Satellite's own words and names, never what a session said or ran. Nothing shouts.
+Optimistic, friendly, futuristic and technical. Short sentences, plain words, no colons in prose. Precise beats poetic, so no space or orbit metaphors, no hype words like seamless or powerful, and no filler. Buttons start with a verb and name the thing, like Review changes. Errors say what happened and what is safe. A notification holds only Satellite's own words and names, never what a session said or ran. Nothing shouts.
 
 | Say | Not |
 | --- | --- |

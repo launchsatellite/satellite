@@ -1,18 +1,29 @@
 # Satellite
 
-The development environment for coding agents. One desktop app holds all your projects and every parallel piece of work inside them, and each piece of work gets its own git worktree, its own agent sessions and its own view of changes, files and what blocks its pull request.
+The development environment for coding agents
 
-Agents stay in orbit and do the work. You stay at the centre.
+Run your agents on every project at once, from one desktop app. Each task gets its own worktree, branch and sessions, so agents build side by side without stepping on each other, and you see what each one changed and what its pull request still needs.
 
-## Status
+Agents do the work. You make the calls.
 
-Early. Satellite holds your projects in one window and gives each piece of work a workspace, a worktree and branch made in one step with your agent started in it, and archived once you have seen what would be lost. The real Claude Code, Codex, Grok Build or an agent you add runs in a terminal in the centre, the rail beside it reads the workspace's changes, files and what still blocks its pull request, and Inbox says when an agent waits on you. One click on a project shows every live agent in it at once. Extensions add views of your own to the rail or beside your sessions, and [EXTENSIONS.md](EXTENSIONS.md) says how to build one. A short guide walks a first project through it. [SATELLITE.md](SATELLITE.md) says what the product is, and the [specs index](specs/README.md) shows what is built.
+## What you get
+
+- **Every project in one window.** Add your repositories and jump between them in a keystroke. A new task is a workspace, a worktree and a branch made in one step, with your agent already started in it.
+- **Real agents in real terminals.** Claude Code, Codex, Grok Build or an agent you add runs in the centre exactly as it runs anywhere else, so every feature it ships works the day it ships.
+- **The full picture beside it.** The rail reads the workspace's changes, files, commits and what still blocks its pull request, and stays current while the agent works.
+- **A signal when you're needed.** Inbox lists every agent waiting on you, across all projects. The Agents page shows every live session at once, as a list or a board of live terminals.
+- **The Deck.** Your own room outside every project, to ask anything, try ideas and shape Satellite itself.
+- **Extensions.** Views of your own in the rail or beside your sessions. [EXTENSIONS.md](EXTENSIONS.md) shows how to build one.
+- **Clean exits.** Archiving a workspace first shows what would be lost, then removes its worktree and keeps its branch.
+- **Local first.** No account, no server, no telemetry. Sign-in stays with `gh` and your agents.
+
+A short guide walks your first project through it. [SATELLITE.md](SATELLITE.md) explains what Satellite is and why, and the [specs index](specs/README.md) shows what's built. Satellite is young and ships often.
 
 ## Install
 
-A Satellite build is a dmg or zip for macOS (arm64 and x64), an installer for Windows (x64), or an AppImage or deb for Linux (x64), with a `SHA256SUMS.txt` and `third-party-licenses.md` beside it. macOS builds are signed with a Developer ID and notarized by Apple. Windows and Linux builds carry no signature, so Windows warns before the first open.
+Download the latest build from [Releases](https://github.com/launchsatellite/satellite/releases). A Satellite build is a dmg or zip for macOS (arm64 and x64), an installer for Windows (x64), or an AppImage or deb for Linux (x64), with a `SHA256SUMS.txt` and `third-party-licenses.md` beside it. macOS builds are signed with a Developer ID and notarized by Apple. Windows and Linux builds carry no signature, so Windows warns before the first open.
 
-**Check the download.** Run the check in the folder that holds the package and `SHA256SUMS.txt`. Each line it prints must end in `OK`.
+**Check the download.** Run the check in the folder that holds the package and `SHA256SUMS.txt`. Every line it prints ends in `OK` when the download is intact.
 
 ```sh
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing     # macOS
@@ -38,7 +49,7 @@ chmod +x <package>.AppImage
 
 Ubuntu 24.04 and newer limit unprivileged user namespaces, which Chromium's sandbox relies on, so the AppImage stops at start there and the deb is the way in. Never run Satellite with `--no-sandbox`. Linux builds are made and tested on Ubuntu 24.04 and need glibc 2.28 or newer.
 
-**Update.** Satellite checks GitHub for a new version a minute after it starts and every 4 hours, downloads it quietly and shows Restart to update at the top of the sidebar. It installs when you click that or when you quit, and your projects and workspaces stay. Settings, Updates turns the checks off and checks now. A version without an updater, 0.7.0 and older, updates once by installing the new package over the old one, the way you installed it.
+**Update.** Satellite keeps itself current. It checks GitHub for a new version a minute after it starts and every 4 hours, downloads it quietly and shows Restart to update at the top of the sidebar. It installs when you click that or when you quit, and your projects and workspaces stay. Settings, Updates turns the checks off and checks now. A version without an updater, 0.7.0 and older, updates once by installing the new package over the old one, the way you installed it.
 
 **Move a repository.** A project whose folder moved shows as missing, and its workspaces stay in `~/.satellite/worktrees/<project>`. Put the folder back and everything returns. To move it for good, remove the project in Satellite, run `git worktree repair` in the repository's new place, which reconnects its worktrees, and add it again. Satellite finds its workspaces once more when the folder kept its name.
 
@@ -55,7 +66,7 @@ npm run dev
 
 ## Working on Satellite
 
-Satellite is built mostly by coding agents, under the same rules as people. [AGENTS.md](AGENTS.md) holds the rules, [CONTRIBUTING.md](CONTRIBUTING.md) explains them for people, and [specs/](specs/README.md) describes each feature before it is built.
+Satellite is built mostly by coding agents, working under the same rules as people, and contributions are welcome. [AGENTS.md](AGENTS.md) holds the rules, [CONTRIBUTING.md](CONTRIBUTING.md) explains them for people, and [specs/](specs/README.md) describes each feature before it is built.
 
 After cloning, switch on the Git hooks.
 
