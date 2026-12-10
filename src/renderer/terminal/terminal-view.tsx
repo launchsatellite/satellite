@@ -238,6 +238,10 @@ export function TerminalView({
     });
 
     const input = terminal.onData(send);
+    const typed = terminal.onKey(() => {
+      typed.dispose();
+      setWaiting(false);
+    });
     const paste = (text: string) => {
       terminal.paste(pastedText(text));
     };
@@ -346,6 +350,7 @@ export function TerminalView({
       window.clearTimeout(titleTimer);
       titles.dispose();
       input.dispose();
+      typed.dispose();
       stopData();
       stopExit();
       gpu.end();
