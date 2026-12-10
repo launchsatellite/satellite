@@ -11,7 +11,7 @@ Agents do the work. You make the calls.
 - **Every project in one window.** Add your repositories and jump between them in a keystroke. A new task is a workspace, a worktree and a branch made in one step, with your agent already started in it.
 - **Real agents in real terminals.** Claude Code, Codex, Grok Build or an agent you add runs in the centre exactly as it runs anywhere else, so every feature it ships works the day it ships.
 - **The full picture beside it.** The rail reads the workspace's changes, files, commits and what still blocks its pull request, and stays current while the agent works.
-- **A signal when you're needed.** Inbox lists every agent waiting on you, across all projects. The Agents page shows every live session at once, as a list or a board of live terminals.
+- **A signal when you're needed.** Inbox shows when an agent waits on you, across all projects. The Agents page shows every live session at once, as a list or a board of live terminals.
 - **The Deck.** Your own room outside every project, to ask anything, try ideas and shape Satellite itself.
 - **Extensions.** Views of your own in the rail or beside your sessions. [EXTENSIONS.md](EXTENSIONS.md) shows how to build one.
 - **Clean exits.** Archiving a workspace first shows what would be lost, then removes its worktree and keeps its branch.
