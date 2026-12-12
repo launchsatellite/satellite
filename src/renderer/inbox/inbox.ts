@@ -136,13 +136,38 @@ export function noticeTarget(
   return rows.find((row) => placeOf(row.workspace) === placeOf(workspace))?.reasons[0];
 }
 
+export function doneTargets(
+  tabs: readonly SessionTab[],
+  listed: (ref: WorkspaceRef) => boolean,
+): InboxTarget[] {
+  const targets = new Map<string, InboxTarget>();
+  const done = tabs.filter((tab) => tab.status === "done" && listed(tab.workspace));
+  for (const tab of done.toSorted((one, other) => one.since - other.since)) {
+    const place = placeOf(tab.workspace);
+    if (targets.has(place)) continue;
+    targets.set(place, {
+      kind: "session",
+      workspace: tab.workspace,
+      tab: tab.key,
+      terminalId: tab.terminalId,
+    });
+  }
+  return [...targets.values()];
+}
+
 export function nextInboxTarget(
   rows: readonly InboxRow[],
+  done: readonly InboxTarget[],
   current: WorkspaceRef | null,
 ): InboxTarget | undefined {
+  const needing = rows.flatMap((row) => row.reasons.slice(0, 1));
+  const places = new Set(needing.map((target) => placeOf(target.workspace)));
+  const targets = [...needing, ...done.filter((target) => !places.has(placeOf(target.workspace)))];
   const at =
-    current === null ? -1 : rows.findIndex((row) => placeOf(row.workspace) === placeOf(current));
-  return rows[(at + 1) % rows.length]?.reasons[0];
+    current === null
+      ? -1
+      : targets.findIndex((target) => placeOf(target.workspace) === placeOf(current));
+  return targets[(at + 1) % targets.length];
 }
 
 export function placeName(label: string, project: string): string {

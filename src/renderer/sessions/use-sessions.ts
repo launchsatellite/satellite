@@ -67,6 +67,7 @@ export interface Sessions {
   forgetProject: (projectId: string) => void;
   see: (ref: WorkspaceRef) => void;
   pixelFor: (projectId: string, workspace: WorkspaceKey) => PixelState;
+  workingSince: (ref: WorkspaceRef) => number | undefined;
 }
 interface State {
   tabs: OpenTab[];
@@ -458,6 +459,10 @@ export function useSessions(notify: Notify, choices: readonly AgentChoice[]): Se
       see,
       pixelFor: (projectId, workspace) =>
         mostUrgent(agentsOf({ projectId, workspace }).map((tab) => shownStatus(tab, state.seen))),
+      workingSince: (ref) => {
+        const working = agentsOf(ref).filter((tab) => tab.status === "working");
+        return working.length === 0 ? undefined : Math.min(...working.map((tab) => tab.since));
+      },
     };
   }, [
     state,

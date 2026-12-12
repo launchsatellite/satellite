@@ -18,6 +18,7 @@ const edges: Partial<Record<PixelState, string>> = {
   done: "stroke-lilac-edge",
   "needs-you": "stroke-sigfg",
 };
+const frames: Partial<Record<PixelState, string>> = { ...edges, working: "stroke-working" };
 
 export function WorkspaceIcon({ state, testId, label }: WorkspaceIconProps) {
   const edge = edges[state];
@@ -41,7 +42,7 @@ export function WorkspaceIcon({ state, testId, label }: WorkspaceIconProps) {
         height="11"
         rx="2.5"
         strokeWidth={1.5}
-        className={state === "needs-you" ? "stroke-sigfg" : "stroke-dim"}
+        className={frames[state] ?? "stroke-dim"}
       />
       {state === "running" ? (
         <rect
@@ -54,7 +55,14 @@ export function WorkspaceIcon({ state, testId, label }: WorkspaceIconProps) {
           className="stroke-idle"
         />
       ) : (
-        <rect x="5.5" y="5.5" width="5" height="5" rx="1" className={fills[state]} />
+        <rect
+          x="5.5"
+          y="5.5"
+          width="5"
+          height="5"
+          rx="1"
+          className={state === "working" ? `${fills.working} working-steps` : fills[state]}
+        />
       )}
       {edge !== undefined && (
         <rect x="6" y="6" width="4" height="4" rx="0.5" strokeWidth={1} className={edge} />

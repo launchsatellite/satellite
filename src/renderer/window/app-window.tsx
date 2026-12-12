@@ -39,6 +39,7 @@ import { useGuide } from "../guide/use-guide.ts";
 import { InboxList } from "../inbox/inbox-list.tsx";
 import {
   dismissKey,
+  doneTargets,
   inboxReasons,
   inboxRows,
   nextInboxTarget,
@@ -1346,18 +1347,25 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     [openAgents, pullRequests.needing],
   );
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
+  const inPlaces = useCallback(
+    ({ projectId, workspace }: WorkspaceRef) =>
+      (places ?? []).some(
+        (project) =>
+          project.id === projectId && project.workspaces.some((listed) => listed.key === workspace),
+      ),
+    [places],
+  );
   const inbox = useMemo(
     () =>
       inboxRows(
         allReasons.filter((reason) => !dismissed.has(dismissKey(reason))),
-        ({ projectId, workspace }) =>
-          (places ?? []).some(
-            (project) =>
-              project.id === projectId &&
-              project.workspaces.some((listed) => listed.key === workspace),
-          ),
+        inPlaces,
       ),
-    [allReasons, dismissed, places],
+    [allReasons, dismissed, inPlaces],
+  );
+  const unopened = useMemo(
+    () => doneTargets(sessions.listed, inPlaces),
+    [sessions.listed, inPlaces],
   );
   const [onScreenTabs, setOnScreenTabs] = useState("");
   const [cardSlot, setCardSlot] = useState<CardSlot | null>(null);
@@ -1406,7 +1414,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       notify(needsYouBehind, "info");
     seenNeeding.current = new Set(now);
   }, [needing, settingsShown, notify]);
-  const nextNeed = nextInboxTarget(inbox, selection);
+  const nextNeed = nextInboxTarget(inbox, unopened, selection);
   const pixelFor = useCallback(
     (projectId: string, workspace: WorkspaceKey) =>
       pullRequests.needing.some(
@@ -2609,6 +2617,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                 pixelFor={pixelFor}
                 pullRequestFor={pullRequestFor}
                 processesFor={processesFor}
+                workingSince={sessions.workingSince}
                 hasSession={hasSession}
                 frame={frameLook}
                 frameRight={width - columns.sidebar}
