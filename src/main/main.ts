@@ -36,7 +36,7 @@ import { createProjects, shownFolder, type Projects } from "./projects/project-l
 import { createPullRequests, type PullRequests } from "./pull-request/pull-request-reads.ts";
 import { startHookListener, type HookListener } from "./sessions/hook-listener.ts";
 import { createLastSessions, type LastSessions } from "./sessions/last-sessions.ts";
-import { sessionFolder } from "./sessions/session-folder.ts";
+import { sessionFolder, sessionPlace } from "./sessions/session-folder.ts";
 import {
   createInterfaceFile,
   interfaceHandlers,
@@ -75,6 +75,8 @@ import { deckFolder, deckHandlers, deckProject, onYourSetup, withDeck } from "./
 import type { StoredProject } from "./projects/projects-file.ts";
 import type { BridgeHandlers } from "./bridge/registry.ts";
 import { forkWatcher } from "./watch/watcher-child.ts";
+import { createPortBlocks } from "./workspaces/port-blocks.ts";
+import { workspaceOverlay } from "./workspaces/workspace-environment.ts";
 import { workspaceHandlers, type Workspaces } from "./workspaces/workspace-handlers.ts";
 import { createQuitGate } from "./window/quit-gate.ts";
 import type { Leaving, QuitFacts } from "./window/quit-question.ts";
@@ -277,6 +279,7 @@ function prepareHome(): string | undefined {
 
 function assemble(home: string): Parts {
   const last = createLastSessions(home);
+  const ports = createPortBlocks(home);
   const terminalProcess = createTerminals(forkTerminals);
   const listening = startHookListener((launchId, event, sessionId) => {
     terminals.hookEvent(launchId, event, sessionId);
@@ -309,12 +312,12 @@ function assemble(home: string): Parts {
     recorded: (list) => {
       stored = list;
       watchAll();
-      void last.keepOnly(
-        [...list, deckProject(home)].flatMap((project) => [
-          { projectId: project.id, workspace: "main" },
-          ...project.workspaces.map(({ id }) => ({ projectId: project.id, workspace: id })),
-        ]),
-      );
+      const refs = [...list, deckProject(home)].flatMap((project) => [
+        { projectId: project.id, workspace: "main" },
+        ...project.workspaces.map(({ id }) => ({ projectId: project.id, workspace: id })),
+      ]);
+      void last.keepOnly(refs);
+      void ports.keepOnly(refs);
     },
     forgetLook: (projectId) => looks.forget(projectId),
     forgetProfile: (projectId) => profiles.forgetProject(projectId),
@@ -353,6 +356,11 @@ function assemble(home: string): Parts {
     home,
     agents,
     folder: (ref) => sessionFolder(home, deckStore(projects.store), ref),
+    environment: async (ref) =>
+      workspaceOverlay(
+        await sessionPlace(deckStore(projects.store), ref),
+        await ports.blockOf(ref),
+      ),
     listener: listening,
     last,
     terminals: terminalProcess,

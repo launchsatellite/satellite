@@ -3,6 +3,7 @@ import { stat } from "node:fs/promises";
 import { posix, win32 } from "node:path";
 import { z } from "zod";
 import { applyOverlay, type Overlay } from "../profiles/profile-environment.ts";
+import { workspaceVariables } from "../workspaces/workspace-environment.ts";
 import { findExecutable } from "./executable-search.ts";
 import { isFullyQualified, samePath } from "./paths.ts";
 import { endUnixTree, endWindowsChild, forceKillGraceMs, treeKillBoundMs } from "./process-tree.ts";
@@ -156,6 +157,7 @@ const claudeHostKeys = new Set([
   "TMUX",
   "TMUX_PANE",
   "STY",
+  ...Object.values(workspaceVariables),
 ]);
 const editorPrefix = "VSCODE_";
 const loopback = "127.0.0.1";

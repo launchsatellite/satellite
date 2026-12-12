@@ -93,6 +93,13 @@ async function argsOf(session: AppSession, pid: number): Promise<string[]> {
   return start?.type === "start" ? start.args : [];
 }
 
+async function placeOf(session: AppSession, pid: number): Promise<Record<string, string>> {
+  const start = (await session.standInEvents()).findLast(
+    (event) => event.type === "start" && event.tool === "claude" && event.pid === pid,
+  );
+  return start?.type === "start" ? (start.env?.place ?? {}) : {};
+}
+
 async function exists(path: string): Promise<boolean> {
   return stat(path).then(
     () => true,
@@ -231,6 +238,14 @@ async function secondWorkspace(session: AppSession, alphaPid: number): Promise<n
   await stateIs(session, pixel("alpha"), "idle", "while beta worked, its turn seen");
   assert.ok(!processGone(alphaPid), "alpha's stand-in ended when beta started");
   assert.ok(!processGone(pid), "beta's stand-in is gone");
+  assert.deepEqual(
+    [await placeOf(session, alphaPid), await placeOf(session, pid)],
+    [
+      { SATELLITE_PROJECT: "repo", SATELLITE_WORKSPACE: "alpha", SATELLITE_PORT: "20000" },
+      { SATELLITE_PROJECT: "repo", SATELLITE_WORKSPACE: "beta", SATELLITE_PORT: "20010" },
+    ],
+    "alpha and beta did not each start with their own name and port block",
+  );
   return pid;
 }
 
@@ -404,6 +419,11 @@ async function restart(
   const pid = await nextPid(session, count + 1);
   const args = await argsOf(session, pid);
   assert.equal(args[args.indexOf("--resume") + 1], sessionId, "resume named another session");
+  assert.deepEqual(
+    await placeOf(session, pid),
+    await placeOf(session, alphaPid),
+    "alpha lost its name or its port block over the restart",
+  );
   await terminalShows(session, "Resumed session", "after resuming by itself");
   await stateIs(session, pixel("alpha"), "idle", "after resuming by itself");
   return { pid, shown };
