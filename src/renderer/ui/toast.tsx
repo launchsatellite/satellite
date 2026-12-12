@@ -3,17 +3,22 @@ import { visibleText } from "../../shared/visible-text.ts";
 import { Button } from "./button.tsx";
 
 export type ToastTone = "info" | "notice" | "error";
-export type Notify = (message: string, tone: ToastTone) => void;
+export interface ToastAction {
+  label: string;
+  run: () => void;
+}
+export type Notify = (message: string, tone: ToastTone, action?: ToastAction) => void;
 
 interface ToastProps {
   message: string;
   tone: ToastTone;
+  action?: ToastAction | undefined;
   onDismiss: () => void;
 }
 
 const showMs = 6000;
 
-export function Toast({ message, tone, onDismiss }: ToastProps) {
+export function Toast({ message, tone, action, onDismiss }: ToastProps) {
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const paused = hovered || focused;
@@ -46,6 +51,19 @@ export function Toast({ message, tone, onDismiss }: ToastProps) {
     >
       {tone === "error" && <span className="size-2 flex-none rounded-[2px] bg-danger" />}
       <span className="min-w-0">{visibleText(message)}</span>
+      {action !== undefined && (
+        <Button
+          variant="link"
+          className="flex-none"
+          onClick={() => {
+            action.run();
+            onDismiss();
+          }}
+          testId="toast-action"
+        >
+          {action.label}
+        </Button>
+      )}
       <Button
         onClick={onDismiss}
         variant="ghost"
