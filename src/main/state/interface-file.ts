@@ -26,13 +26,16 @@ interface LoadedInterface {
   writable: boolean;
 }
 
-export const fileVersion = 12;
+export const fileVersion = 13;
+export const unrecordedVersion = "0.0.0";
 const storedState = interfaceState.extend({
   theme: z.string().max(100).pipe(themeChoice).catch("system"),
   railTab: railTab.nullable().catch(null),
 });
-const version12 = storedState.extend({ version: z.literal(fileVersion) });
-const elevenState = storedState.extend({
+const version13 = storedState.extend({ version: z.literal(fileVersion) });
+const twelveState = storedState.omit({ seenVersion: true });
+const version12 = twelveState.extend({ version: z.literal(12) });
+const elevenState = twelveState.extend({
   agent: z.union([z.enum(["claude", "codex"]), customAgentId]),
 });
 const version11 = elevenState.extend({ version: z.literal(11) });
@@ -128,8 +131,15 @@ const olderThanEleven = z
   }));
 const olderThanTwelve = z
   .union([version11, olderThanEleven])
-  .transform((file): z.output<typeof version12> => ({ ...file, version: fileVersion }));
-const fileSchema = z.union([version12, olderThanTwelve]);
+  .transform((file): z.output<typeof version12> => ({ ...file, version: 12 }));
+const olderThanThirteen = z
+  .union([version12, olderThanTwelve])
+  .transform((file): z.output<typeof version13> => ({
+    ...file,
+    version: fileVersion,
+    seenVersion: unrecordedVersion,
+  }));
+const fileSchema = z.union([version13, olderThanThirteen]);
 const notices: Record<JsonReadOutcome["kind"], string | null> = {
   read: null,
   missing: null,
@@ -170,6 +180,7 @@ async function readInterfaceFile(file: string): Promise<LoadedInterface> {
       railTab: value.railTab,
       files: value.files,
       guideSeen: outcome.kind === "read" || outcome.kind === "missing" ? value.guideSeen : true,
+      seenVersion: value.seenVersion,
     },
     notice: notices[outcome.kind],
     writable:
