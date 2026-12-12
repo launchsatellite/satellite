@@ -48,6 +48,7 @@ interface SidebarProps {
   pullRequestFor: (ref: WorkspaceRef) => PullRequestFound | null;
   processesFor: (ref: WorkspaceRef) => number;
   workingSince: (ref: WorkspaceRef) => number | undefined;
+  unopened: (ref: WorkspaceRef) => boolean;
   hasSession: (ref: WorkspaceRef) => boolean;
   deck: ReactNode;
   inbox: ReactNode;
@@ -65,6 +66,7 @@ interface RowProps {
   pullRequest: PullRequestFound | null;
   processes: number;
   workingSince: number | undefined;
+  unopened: boolean;
   onSelect: () => void;
   onArchive: () => void;
 }
@@ -242,6 +244,7 @@ function WorkspaceRow({
   pullRequest,
   processes,
   workingSince,
+  unopened,
   onSelect,
   onArchive,
   holder,
@@ -283,7 +286,7 @@ function WorkspaceRow({
           />
           <span
             dir="ltr"
-            className={`min-w-0 truncate [unicode-bidi:isolate] ${pixel === "done" ? "font-semibold text-fg" : current ? "font-medium" : ""}`}
+            className={`min-w-0 truncate [unicode-bidi:isolate] ${unopened ? "font-semibold text-fg" : current ? "font-medium" : ""}`}
           >
             <VisibleName text={workspaceLabel(project, workspace)} />
           </span>
@@ -431,6 +434,7 @@ function ProjectRows({
   pullRequestFor,
   processesFor,
   workingSince,
+  unopened,
   hasSession,
 }: {
   row: ProjectRow;
@@ -450,6 +454,7 @@ function ProjectRows({
   pullRequestFor: SidebarProps["pullRequestFor"];
   processesFor: SidebarProps["processesFor"];
   workingSince: SidebarProps["workingSince"];
+  unopened: SidebarProps["unopened"];
   hasSession: SidebarProps["hasSession"];
 }) {
   const name = visibleText(project.name);
@@ -573,6 +578,7 @@ function ProjectRows({
                 pullRequest: pullRequestFor(ref),
                 processes: processesFor(ref),
                 workingSince: workingSince(ref),
+                unopened: unopened(ref),
                 onSelect: () => {
                   onSelect(ref);
                 },
@@ -617,6 +623,7 @@ export function Sidebar({
   pullRequestFor,
   processesFor,
   workingSince,
+  unopened,
   hasSession,
   deck,
   inbox,
@@ -768,6 +775,7 @@ export function Sidebar({
                   pullRequestFor={pullRequestFor}
                   processesFor={processesFor}
                   workingSince={workingSince}
+                  unopened={unopened}
                   hasSession={hasSession}
                 />
               </div>

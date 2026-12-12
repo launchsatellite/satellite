@@ -1414,7 +1414,13 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       notify(needsYouBehind, "info");
     seenNeeding.current = new Set(now);
   }, [needing, settingsShown, notify]);
-  const nextNeed = nextInboxTarget(inbox, unopened, selection);
+  const [wentToDone, setWentToDone] = useState<string | null>(null);
+  const nextNeed = nextInboxTarget(
+    inbox,
+    unopened,
+    selection,
+    selection !== null && workspacePlace(selection) === wentToDone,
+  );
   const pixelFor = useCallback(
     (projectId: string, workspace: WorkspaceKey) =>
       pullRequests.needing.some(
@@ -1874,7 +1880,11 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
             shortcut: { key: "j" },
             available: nextNeed !== undefined,
             run: () => {
-              if (nextNeed !== undefined) openFromInbox(nextNeed);
+              if (nextNeed === undefined) return;
+              setWentToDone(
+                unopened.includes(nextNeed) ? workspacePlace(nextNeed.workspace) : null,
+              );
+              openFromInbox(nextNeed);
             },
           },
           {
@@ -2192,6 +2202,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       ),
     );
   }, [
+    unopened,
     viewCommands,
     showDeck,
     deckHere,
@@ -2618,6 +2629,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                 pullRequestFor={pullRequestFor}
                 processesFor={processesFor}
                 workingSince={sessions.workingSince}
+                unopened={sessions.unopened}
                 hasSession={hasSession}
                 frame={frameLook}
                 frameRight={width - columns.sidebar}

@@ -33,6 +33,11 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
+function read(): number {
+  if (timer === undefined && Date.now() - now >= tickMs) now = Date.now();
+  return now;
+}
+
 export function useSharedNow(): number {
-  return useSyncExternalStore(subscribe, () => now);
+  return useSyncExternalStore(subscribe, read);
 }

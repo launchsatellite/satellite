@@ -295,6 +295,14 @@ describe("nextInboxTarget", () => {
     expect(after(epsilon)).toEqual(alpha);
     expect(nextInboxTarget([], done, null)?.workspace).toEqual(alpha);
   });
+
+  it("goes on to the next finished turn once the one it opened was seen, then wraps", () => {
+    const left = doneTargets([finished(epsilon, 1, 9)], everywhere);
+    expect(nextInboxTarget(rows, left, delta, true)?.workspace).toEqual(epsilon);
+    expect(nextInboxTarget(rows, left, delta)?.workspace).toEqual(alpha);
+    expect(nextInboxTarget(rows, [], epsilon, true)?.workspace).toEqual(alpha);
+    expect(nextInboxTarget([], [], epsilon, true)).toBeUndefined();
+  });
 });
 
 describe("rowName", () => {

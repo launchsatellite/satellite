@@ -159,6 +159,7 @@ export function nextInboxTarget(
   rows: readonly InboxRow[],
   done: readonly InboxTarget[],
   current: WorkspaceRef | null,
+  pastNeeding = false,
 ): InboxTarget | undefined {
   const needing = rows.flatMap((row) => row.reasons.slice(0, 1));
   const places = new Set(needing.map((target) => placeOf(target.workspace)));
@@ -167,7 +168,8 @@ export function nextInboxTarget(
     current === null
       ? -1
       : targets.findIndex((target) => placeOf(target.workspace) === placeOf(current));
-  return targets[(at + 1) % targets.length];
+  const from = at === -1 && pastNeeding ? needing.length - 1 : at;
+  return targets[(from + 1) % targets.length];
 }
 
 export function placeName(label: string, project: string): string {
