@@ -1,5 +1,5 @@
 {
-  "description": "A repo with one commit on main, a stand-in gh signed in, a stand-in Claude Code at its prompt, the guide seen, and a stand-in updater that finds Satellite 0.8.0 and downloads it on the first check.",
+  "description": "A repo with one commit on main, a stand-in gh signed in, a stand-in Claude Code at its prompt, the guide seen in a layout an older Satellite saved, so the toast after an update shows, and a stand-in updater that finds Satellite 0.8.0 and downloads it on the first check.",
   "repo": [
     {
       "write": {

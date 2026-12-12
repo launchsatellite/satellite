@@ -8,6 +8,7 @@ export const standInAccountFile = ".stand-in-account.json";
 export const standInAccountSchema = z.record(z.string(), z.string());
 
 const folderVariables = ["CLAUDE_CONFIG_DIR", "CODEX_HOME"];
+const placeVariables = ["SATELLITE_PROJECT", "SATELLITE_WORKSPACE", "SATELLITE_PORT"];
 
 function standInFolder(variable: string, fallback: string[]): string {
   const set = process.env[variable];
@@ -39,7 +40,11 @@ export function signInStandIn(
   process.stdout.write("Signed in.\n");
 }
 
-export function profileEnvironment(): { folders: Record<string, string>; signIn: string[] } {
+export function profileEnvironment(): {
+  folders: Record<string, string>;
+  signIn: string[];
+  place: Record<string, string>;
+} {
   const present = (name: string) => {
     const value = process.env[name];
     return value !== undefined && value !== "";
@@ -52,5 +57,11 @@ export function profileEnvironment(): { folders: Record<string, string>; signIn:
       }),
     ),
     signIn: profileTools.flatMap((tool) => signInVariables[tool].filter(present)),
+    place: Object.fromEntries(
+      placeVariables.flatMap((name) => {
+        const value = process.env[name];
+        return value === undefined ? [] : [[name, value]];
+      }),
+    ),
   };
 }

@@ -110,6 +110,12 @@ import {
 import { SettingsPage } from "../settings/settings-page.tsx";
 import { UpdateMark } from "../updates/update-mark.tsx";
 import { readyVersion, useUpdates } from "../updates/use-updates.ts";
+import {
+  afterUpdate,
+  releasePage,
+  seeWhatChanged,
+  updatedSentence,
+} from "../updates/what-changed.ts";
 import { ToolCheckCard } from "../setup/tool-check.tsx";
 import { DropTarget } from "../ui/file-drop.tsx";
 import { showTheme } from "../ui/shown-theme.ts";
@@ -174,6 +180,7 @@ const terminalLinkSentence =
   "The text in the terminal points to this address. Check it before you open it.";
 const notificationsOff = "Notifications are off. The sidebar still shows what needs you.";
 const notificationsOn = "Notifications are on for every workspace that needs you.";
+const release = releasePage(satelliteVersion);
 const answerCardsOff = "Answer cards are off. Inbox still shows what needs you.";
 const answerCardsOn =
   "Answer cards are on. An agent you can't see shows at the bottom right when it needs you.";
@@ -195,6 +202,7 @@ const keepPage = new Set<string>([
   "answer-cards.on",
   "answer-cards.off",
   "updates.restart",
+  "updates.changes",
   "theme.system",
   "theme.light",
   "theme.dark",
@@ -307,8 +315,8 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       [],
     ),
   );
-  const notify = useCallback<Notify>((message, tone) => {
-    setToasts((queue) => withToast(queue, message, tone, Date.now()));
+  const notify = useCallback<Notify>((message, tone, action) => {
+    setToasts((queue) => withToast(queue, message, tone, Date.now(), action));
   }, []);
   const dismissToast = useCallback(() => {
     setToasts((queue) => afterDismiss(queue, Date.now()));
@@ -390,6 +398,21 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const askAboutLink = useCallback((address: string, description: string) => {
     setAsking({ address, description });
   }, []);
+  const updateRecorded = useRef(false);
+  const seeChanges = useRef<() => boolean>(() => false);
+  useEffect(() => {
+    void invoke("updates.state", {}).then((answer) => {
+      if (updateRecorded.current || !answer.ok || answer.value.phase === "unavailable") return;
+      updateRecorded.current = true;
+      const { record, announce } = afterUpdate(initial.seenVersion, satelliteVersion);
+      if (record) update((current) => ({ ...current, seenVersion: satelliteVersion }), true);
+      if (!announce || release === null) return;
+      notify(updatedSentence(satelliteVersion), "notice", {
+        label: seeWhatChanged,
+        run: () => seeChanges.current(),
+      });
+    });
+  }, [initial.seenVersion, update, notify]);
   const windowRef = useRef<HTMLDivElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
   const centreRef = useRef<HTMLElement>(null);
@@ -2046,6 +2069,15 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
             },
           },
           {
+            id: "updates.changes",
+            title: `See what changed in Satellite ${satelliteVersion}`,
+            available: release !== null,
+            run: () => {
+              setPalette(null);
+              if (release !== null) askAboutLink(release.address, release.description);
+            },
+          },
+          {
             id: "guide.show",
             title: "Show the guide",
             available: guideListed,
@@ -2216,6 +2248,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     modal,
     bring,
     updateReady,
+    askAboutLink,
     focusedKey,
     state.notifications,
     state.answerCards,
@@ -2290,6 +2323,14 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     board.evenOut,
   ]);
   const latestRegistry = useRef(registry);
+  useEffect(() => {
+    seeChanges.current = () => {
+      const command = registry.get("updates.changes");
+      if (command?.available !== true) return false;
+      command.run();
+      return true;
+    };
+  }, [registry]);
   useEffect(() => {
     latestRegistry.current = registry;
   }, [registry]);
@@ -3026,6 +3067,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                 key={toast.id}
                 message={toast.message}
                 tone={toast.tone}
+                action={toast.action}
                 onDismiss={dismissToast}
               />
             )}

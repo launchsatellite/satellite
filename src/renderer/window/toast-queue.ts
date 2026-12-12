@@ -1,10 +1,11 @@
-import type { ToastTone } from "../ui/toast.tsx";
+import type { ToastAction, ToastTone } from "../ui/toast.tsx";
 
 export interface QueuedToast {
   id: number;
   message: string;
   tone: ToastTone;
   queuedAt: number;
+  action: ToastAction | undefined;
 }
 
 const queueLimit = 32;
@@ -15,12 +16,14 @@ export function withToast(
   message: string,
   tone: ToastTone,
   now: number,
+  action?: ToastAction,
 ): QueuedToast[] {
   const shown = {
     id: Math.max(0, ...queue.map((queued) => queued.id)) + 1,
     message,
     tone,
     queuedAt: now,
+    action,
   };
   if (tone === "error") {
     const replaced = queue[0]?.tone === "error" ? queue[0] : undefined;

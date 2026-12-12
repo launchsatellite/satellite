@@ -14,6 +14,7 @@ import { rowLook, rowRing } from "../ui/row-look.ts";
 import { Select } from "../ui/select.tsx";
 import type { Notify } from "../ui/toast.tsx";
 import { UpdatesSection } from "../updates/updates-section.tsx";
+import { releasePage, seeWhatChanged } from "../updates/what-changed.ts";
 import { usePageEscape, useReturnFocus } from "../window/page.tsx";
 import { TopRow, type Frame } from "../window/top-row.tsx";
 
@@ -44,6 +45,7 @@ interface SettingsPageProps {
   fallback: string;
 }
 
+const release = releasePage(satelliteVersion);
 const repositoryAddress = "https://github.com/launchsatellite/satellite";
 const securityAddress = `${repositoryAddress}/security/policy`;
 const repositorySentence = "Satellite's source on GitHub, where its issues and releases live too.";
@@ -402,6 +404,18 @@ export function SettingsPage({
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
+                {release !== null && (
+                  <Button
+                    variant="secondary"
+                    size="small"
+                    onClick={() => {
+                      onLink(release.address, release.description);
+                    }}
+                    testId="settings-changes"
+                  >
+                    {seeWhatChanged}
+                  </Button>
+                )}
                 <Button
                   variant="secondary"
                   size="small"

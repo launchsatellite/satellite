@@ -45,6 +45,7 @@ export type CommandId =
   | "tools.check"
   | "guide.show"
   | "updates.restart"
+  | "updates.changes"
   | "theme.system"
   | "theme.light"
   | "theme.dark"

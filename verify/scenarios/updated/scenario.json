@@ -1,0 +1,52 @@
+{
+  "description": "A repo with one commit on main, a stand-in gh signed in, a stand-in Claude Code at its prompt, a home that last ran Satellite 0.8.0 with the light theme and the guide seen, and a stand-in updater that finds nothing newer.",
+  "repo": [
+    {
+      "write": {
+        "path": "README.md",
+        "content": "# Verify repo\n"
+      }
+    },
+    {
+      "git": ["init", "-b", "main"]
+    },
+    {
+      "git": ["add", "."]
+    },
+    {
+      "git": ["commit", "-m", "first commit"]
+    }
+  ],
+  "home": [
+    {
+      "path": "interface.json",
+      "content": "{\"version\":13,\"selected\":null,\"columns\":{\"sidebar\":248,\"rail\":348},\"sidebar\":\"shown\",\"rail\":\"shown\",\"theme\":\"light\",\"notifications\":true,\"answerCards\":true,\"updates\":true,\"guideSeen\":true,\"seenVersion\":\"0.8.0\",\"agent\":\"claude\",\"railTab\":null,\"files\":[]}"
+    }
+  ],
+  "workspaces": [],
+  "gh": [
+    {
+      "args": ["--version"],
+      "stdout": "gh version 2.99.0 (stand-in)\n"
+    },
+    {
+      "args": ["auth", "status", "--active"],
+      "stdout": "github.com\n  ✓ Logged in to github.com account octo-verify (keyring)\n  - Active account: true\n"
+    }
+  ],
+  "claude": {
+    "version": "2.1.78 (Claude Code stand-in)",
+    "script": [
+      {
+        "print": "Claude Code stand-in\r\n"
+      },
+      {
+        "print": "> "
+      }
+    ]
+  },
+  "updates": {
+    "answer": "none",
+    "version": "0.8.0"
+  }
+}
