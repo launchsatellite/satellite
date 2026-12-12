@@ -5,7 +5,7 @@ import { Button } from "./button.tsx";
 export type ToastTone = "info" | "notice" | "error";
 export interface ToastAction {
   label: string;
-  run: () => void;
+  run: () => boolean;
 }
 export type Notify = (message: string, tone: ToastTone, action?: ToastAction) => void;
 
@@ -56,8 +56,7 @@ export function Toast({ message, tone, action, onDismiss }: ToastProps) {
           variant="link"
           className="flex-none"
           onClick={() => {
-            action.run();
-            onDismiss();
+            if (action.run()) onDismiss();
           }}
           testId="toast-action"
         >

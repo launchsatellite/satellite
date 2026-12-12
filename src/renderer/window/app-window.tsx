@@ -398,6 +398,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     setAsking({ address, description });
   }, []);
   const updateRecorded = useRef(false);
+  const seeChanges = useRef<() => boolean>(() => false);
   useEffect(() => {
     void invoke("updates.state", {}).then((answer) => {
       if (updateRecorded.current || !answer.ok || answer.value.phase === "unavailable") return;
@@ -407,12 +408,10 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       if (!announce || release === null) return;
       notify(updatedSentence(satelliteVersion), "notice", {
         label: seeWhatChanged,
-        run: () => {
-          askAboutLink(release.address, release.description);
-        },
+        run: () => seeChanges.current(),
       });
     });
-  }, [initial.seenVersion, update, notify, askAboutLink]);
+  }, [initial.seenVersion, update, notify]);
   const windowRef = useRef<HTMLDivElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
   const centreRef = useRef<HTMLElement>(null);
@@ -2299,6 +2298,14 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     board.evenOut,
   ]);
   const latestRegistry = useRef(registry);
+  useEffect(() => {
+    seeChanges.current = () => {
+      const command = registry.get("updates.changes");
+      if (command?.available !== true) return false;
+      command.run();
+      return true;
+    };
+  }, [registry]);
   useEffect(() => {
     latestRegistry.current = registry;
   }, [registry]);
