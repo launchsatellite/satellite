@@ -66,6 +66,7 @@ const appLaunchKeys = new Set([
   "CHROME_DESKTOP",
   "ORIGINAL_XDG_CURRENT_DESKTOP",
 ]);
+const workspaceKeys = new Set<string>(Object.values(workspaceVariables));
 const gitDroppedKeys = new Set([
   "LANGUAGE",
   "GIT_ALTERNATE_OBJECT_DIRECTORIES",
@@ -157,7 +158,6 @@ const claudeHostKeys = new Set([
   "TMUX",
   "TMUX_PANE",
   "STY",
-  ...Object.values(workspaceVariables),
 ]);
 const editorPrefix = "VSCODE_";
 const loopback = "127.0.0.1";
@@ -280,7 +280,10 @@ export async function childEnvironment(): Promise<Record<string, string>> {
   const environment = await userEnvironment();
   const kept = Object.fromEntries(
     Object.entries(environment).filter(
-      ([key]) => !key.startsWith("ELECTRON_") && !appLaunchKeys.has(key),
+      ([key]) =>
+        !key.startsWith("ELECTRON_") &&
+        !appLaunchKeys.has(key) &&
+        !workspaceKeys.has(process.platform === "win32" ? key.toUpperCase() : key),
     ),
   );
   const desktop = environment["ORIGINAL_XDG_CURRENT_DESKTOP"];
