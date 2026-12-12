@@ -1415,11 +1415,17 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     seenNeeding.current = new Set(now);
   }, [needing, settingsShown, notify]);
   const [wentToDone, setWentToDone] = useState<string | null>(null);
+  const selectedPlace = selection === null ? null : workspacePlace(selection);
+  const [placeBefore, setPlaceBefore] = useState(selectedPlace);
+  if (placeBefore !== selectedPlace) {
+    setPlaceBefore(selectedPlace);
+    if (wentToDone !== selectedPlace) setWentToDone(null);
+  }
   const nextNeed = nextInboxTarget(
     inbox,
     unopened,
     selection,
-    selection !== null && workspacePlace(selection) === wentToDone,
+    selectedPlace !== null && selectedPlace === wentToDone,
   );
   const pixelFor = useCallback(
     (projectId: string, workspace: WorkspaceKey) =>
