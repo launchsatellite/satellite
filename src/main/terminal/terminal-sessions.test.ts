@@ -15,6 +15,7 @@ import type { HookListener } from "../sessions/hook-listener.ts";
 import type { LastSessions } from "../sessions/last-sessions.ts";
 import { ptyConnectBoundMs, treeKillBoundMs } from "../platform/process-tree.ts";
 import type { Needing } from "../inbox/notices.ts";
+import { emptyOverlay, type Overlay } from "../profiles/profile-environment.ts";
 import type { StoredProfile } from "../profiles/profile-store.ts";
 import { resolveTool } from "../platform/tools.ts";
 import type { SessionEvent } from "../sessions/session-status.ts";
@@ -143,6 +144,7 @@ describe("createTerminalSessions", () => {
       onNeeding?: (needing: readonly Needing[]) => void;
       profileOf?: (projectId: string) => Promise<StoredProfile | undefined>;
       profile?: StoredProfile;
+      environment?: Overlay;
     } = {},
   ) =>
     createTerminalSessions({
@@ -153,6 +155,7 @@ describe("createTerminalSessions", () => {
           ? Promise.reject(new Error("no such folder"))
           : Promise.resolve(folder);
       },
+      environment: () => Promise.resolve(options.environment ?? emptyOverlay),
       listener: Promise.resolve(options.listener),
       last: options.last ?? fakeLast(),
       agents: {
@@ -256,6 +259,30 @@ describe("createTerminalSessions", () => {
       expect(options.env).toEqual({ PATH: "/usr/bin", CLAUDE_CONFIG_DIR: "/profiles/work/claude" });
     }
     expect(spawnPty).toHaveBeenCalledTimes(3);
+  });
+
+  it("a workspace's variables land over the profile's and never reach a sign-in", async () => {
+    const environment = {
+      set: { SATELLITE_PORT: "20010", CLAUDE_CONFIG_DIR: "/workspace" },
+      remove: ["PATH"],
+    };
+    const profileOf = () => Promise.resolve(work);
+    const { handlers } = create({ listener: fakeListener(), profileOf, environment });
+    const { mine } = owners();
+    await handlers["terminal.start"]({ id: terminalId(1), ...shell }, mine);
+    await handlers["terminal.start"]({ id: terminalId(2), ...signIn, tool: "claude" }, mine);
+    expect(spawnPty.mock.calls.map(([options]) => options.env)).toEqual([
+      {
+        SATELLITE_PORT: "20010",
+        CLAUDE_CONFIG_DIR: "/workspace",
+        CODEX_HOME: "/profiles/work/codex",
+      },
+      {
+        PATH: "/usr/bin",
+        CLAUDE_CONFIG_DIR: "/profiles/work/claude",
+        CODEX_HOME: "/profiles/work/codex",
+      },
+    ]);
   });
 
   it("a session in a project whose profile can't be read is refused and starts nothing", async () => {

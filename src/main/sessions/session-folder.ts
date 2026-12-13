@@ -1,9 +1,11 @@
 import { stat } from "node:fs/promises";
 import type { WorkspaceRef } from "../../shared/bridge-contract.ts";
+import { deckName, isDeck } from "../../shared/deck.ts";
 import { BridgeFailure } from "../bridge/registry.ts";
-import type { ProjectStore } from "../projects/project-list.ts";
+import { projectName, type ProjectStore } from "../projects/project-list.ts";
 import { answerWithin, folderReadMs } from "../projects/repository-check.ts";
 import { isConfined } from "../workspaces/workspace-archive.ts";
+import type { WorkspacePlace } from "../workspaces/workspace-environment.ts";
 import { isOutsideFolder, isOutsidePath } from "../workspaces/worktree-folders.ts";
 import { sharesRepository } from "../workspaces/worktree-list.ts";
 
@@ -63,4 +65,15 @@ export async function sessionFolder(
   const latest = await recordedFolder(store, ref, sentences.archiving);
   if (latest.path !== found.path) throw new BridgeFailure("not-found", sentences.gone);
   return found.path;
+}
+
+export async function sessionPlace(
+  store: ProjectStore,
+  ref: WorkspaceRef,
+): Promise<WorkspacePlace> {
+  const { project, record } = await recordedFolder(store, ref, sessionSentences.archiving);
+  return {
+    project: isDeck(project.id) ? deckName : projectName(project.path),
+    workspace: record?.name ?? "main",
+  };
 }

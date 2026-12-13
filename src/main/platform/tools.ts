@@ -3,6 +3,7 @@ import { stat } from "node:fs/promises";
 import { posix, win32 } from "node:path";
 import { z } from "zod";
 import { applyOverlay, type Overlay } from "../profiles/profile-environment.ts";
+import { workspaceVariables } from "../workspaces/workspace-environment.ts";
 import { findExecutable } from "./executable-search.ts";
 import { isFullyQualified, samePath } from "./paths.ts";
 import { endUnixTree, endWindowsChild, forceKillGraceMs, treeKillBoundMs } from "./process-tree.ts";
@@ -65,6 +66,7 @@ const appLaunchKeys = new Set([
   "CHROME_DESKTOP",
   "ORIGINAL_XDG_CURRENT_DESKTOP",
 ]);
+const workspaceKeys = new Set<string>(Object.values(workspaceVariables));
 const gitDroppedKeys = new Set([
   "LANGUAGE",
   "GIT_ALTERNATE_OBJECT_DIRECTORIES",
@@ -278,7 +280,10 @@ export async function childEnvironment(): Promise<Record<string, string>> {
   const environment = await userEnvironment();
   const kept = Object.fromEntries(
     Object.entries(environment).filter(
-      ([key]) => !key.startsWith("ELECTRON_") && !appLaunchKeys.has(key),
+      ([key]) =>
+        !key.startsWith("ELECTRON_") &&
+        !appLaunchKeys.has(key) &&
+        !workspaceKeys.has(process.platform === "win32" ? key.toUpperCase() : key),
     ),
   );
   const desktop = environment["ORIGINAL_XDG_CURRENT_DESKTOP"];

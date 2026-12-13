@@ -29,7 +29,12 @@ import {
 import type { Terminal, Terminals } from "../platform/terminal-client.ts";
 import { findProgram, wordThatRunsRequest } from "../platform/saved-program.ts";
 import { windowsPty } from "../platform/windows-pty.ts";
-import { applyOverlay, profileOverlay } from "../profiles/profile-environment.ts";
+import {
+  applyOverlay,
+  emptyOverlay,
+  profileOverlay,
+  type Overlay,
+} from "../profiles/profile-environment.ts";
 import type { ProfileStore } from "../profiles/profile-store.ts";
 import type { ProfileTool } from "../../shared/profiles.ts";
 import {
@@ -97,6 +102,7 @@ export interface TerminalSessions {
 interface TerminalOptions {
   home: string;
   folder: (ref: WorkspaceRef) => Promise<string>;
+  environment: (ref: WorkspaceRef) => Promise<Overlay>;
   listener: Promise<HookListener | undefined>;
   last: LastSessions;
   agents: Pick<SavedAgents, "get">;
@@ -265,6 +271,7 @@ function hookUrl(port: number, launchId: string): string {
 export function createTerminalSessions({
   home,
   folder,
+  environment,
   listener,
   last,
   agents,
@@ -820,7 +827,9 @@ export function createTerminalSessions({
       shell: shellLaunch,
     };
     const planned = await plans[session.program](session, cwd);
-    return planned === undefined ? undefined : { ...planned, cwd, overlay };
+    if (planned === undefined) return undefined;
+    const place = await environment(session.workspace);
+    return isEnded(session) ? undefined : { ...planned, cwd, overlay, place };
   };
 
   const signInLaunch = async (session: SignInSession) => {
@@ -847,6 +856,7 @@ export function createTerminalSessions({
       prompted: false,
       cwd,
       overlay: profileOverlay(profile),
+      place: emptyOverlay,
     };
   };
 
@@ -854,9 +864,12 @@ export function createTerminalSessions({
     const planned =
       session.program === "sign-in" ? await signInLaunch(session) : await workspaceLaunch(session);
     if (planned === undefined) return;
-    const { command, args, prompted, cwd, overlay } = planned;
+    const { command, args, prompted, cwd, overlay, place } = planned;
     const failure = startFailures[session.program];
-    const env = applyOverlay(claudeEnvironment(await childEnvironment()), overlay);
+    const env = applyOverlay(
+      applyOverlay(claudeEnvironment(await childEnvironment()), overlay),
+      place,
+    );
     if (isEnded(session)) return;
     if (
       session.program !== "sign-in" &&

@@ -12,7 +12,11 @@ const standInEventSchema = z.discriminatedUnion("type", [
     cwd: z.string().optional(),
     call: z.enum(["pull-request", "threads", "failed-log"]).nullable().optional(),
     env: z
-      .strictObject({ folders: z.record(z.string(), z.string()), signIn: z.array(z.string()) })
+      .strictObject({
+        folders: z.record(z.string(), z.string()),
+        signIn: z.array(z.string()),
+        place: z.record(z.string(), z.string()),
+      })
       .optional(),
   }),
   z.strictObject({ type: z.literal("input"), data: z.string() }),

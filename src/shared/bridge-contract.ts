@@ -226,6 +226,7 @@ export const interfaceState = z.strictObject({
   answerCards: z.boolean(),
   updates: z.boolean(),
   guideSeen: z.boolean(),
+  seenVersion: updateVersion.nullable(),
   agent: agentKey,
   railTab: railTab.nullable(),
   files: z
@@ -425,6 +426,7 @@ export const defaultInterfaceState: InterfaceState = {
   answerCards: true,
   updates: true,
   guideSeen: false,
+  seenVersion: null,
   agent: "claude",
   railTab: null,
   files: [],

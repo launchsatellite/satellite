@@ -6,7 +6,8 @@ import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 import type { ProjectStore } from "../projects/project-list.ts";
 import type { StoredProject } from "../projects/projects-file.ts";
-import { sessionFolder } from "./session-folder.ts";
+import { deckId } from "../../shared/deck.ts";
+import { sessionFolder, sessionPlace } from "./session-folder.ts";
 
 const run = promisify(execFile);
 const projectId = "0b9d6c1e-2f3a-4b5c-8d7e-9f0a1b2c3d4e";
@@ -122,5 +123,25 @@ describe("sessionFolder", () => {
     await expect(sessionFolder(home, storeOf(project(repo, other)), ref)).rejects.toMatchObject(
       gone,
     );
+  });
+});
+
+describe("sessionPlace", () => {
+  it("names the project by its folder, a workspace by its record, main and the Deck", async () => {
+    const { home, repo, worktree } = await setUp();
+    const store = storeOf(project(repo, worktree));
+    expect(await sessionPlace(store, { projectId, workspace: workspaceId })).toEqual({
+      project: "repo",
+      workspace: "fix",
+    });
+    expect(await sessionPlace(store, { projectId, workspace: "main" })).toEqual({
+      project: "repo",
+      workspace: "main",
+    });
+    const deck = storeOf({ id: deckId, path: join(home, "deck"), workspaces: [] });
+    expect(await sessionPlace(deck, { projectId: deckId, workspace: "main" })).toEqual({
+      project: "Deck",
+      workspace: "main",
+    });
   });
 });
