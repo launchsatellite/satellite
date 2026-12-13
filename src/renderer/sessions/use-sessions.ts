@@ -33,6 +33,7 @@ interface OpenTab {
   failure: TurnFailure | null;
   ending: SessionEnding | null;
   hooksOff: boolean;
+  reported: boolean;
   needsSince: number | null;
   since: number;
   firstMessage: string | undefined;
@@ -117,6 +118,7 @@ function newTab(
     failure: null,
     ending: null,
     hooksOff: false,
+    reported: false,
     needsSince: null,
     since: Date.now(),
     firstMessage: undefined,
@@ -139,8 +141,8 @@ function inPlace(tab: Pick<OpenTab, "workspace">, place: string): boolean {
   return placeOf(tab.workspace) === place;
 }
 
-function statusOf({ program, status, ending }: OpenTab): ShownStatus {
-  if (program !== "custom") return status;
+function statusOf({ program, status, ending, reported }: OpenTab): ShownStatus {
+  if (program !== "custom" || reported) return status;
   return status === "stopped" || ending !== null ? "stopped" : "running";
 }
 
@@ -159,6 +161,7 @@ function restarted(tab: OpenTab): OpenTab {
     failure: null,
     ending: null,
     hooksOff: false,
+    reported: false,
     needsSince: null,
     since: Date.now(),
     firstMessage: undefined,
@@ -217,12 +220,15 @@ export function useSessions(notify: Notify, choices: readonly AgentChoice[]): Se
   }, [state.tabs]);
   useEffect(
     () =>
-      subscribe("sessions.status", ({ id, status, failure, hooksOff }) => {
+      subscribe("sessions.status", ({ id, status, failure, hooksOff, reported }) => {
         setState((current) =>
           current.tabs.some(
             (tab) =>
               tab.terminalId === id &&
-              (tab.status !== status || tab.failure !== failure || tab.hooksOff !== hooksOff),
+              (tab.status !== status ||
+                tab.failure !== failure ||
+                tab.hooksOff !== hooksOff ||
+                tab.reported !== reported),
           )
             ? {
                 ...current,
@@ -233,8 +239,13 @@ export function useSessions(notify: Notify, choices: readonly AgentChoice[]): Se
                         status,
                         failure,
                         hooksOff,
+                        reported,
                         needsSince: needsSince(tab, status, nextNeed),
-                        since: tab.status === status ? tab.since : Date.now(),
+                        since:
+                          tab.status === status &&
+                          (tab.program !== "custom" || tab.reported === reported)
+                            ? tab.since
+                            : Date.now(),
                       }
                     : tab,
                 ),

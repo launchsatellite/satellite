@@ -5,7 +5,7 @@ import { noticeText, type NoticeSubject, type NoticeText } from "./notice-text.t
 export interface Needing {
   workspace: WorkspaceRef;
   owner: BridgeOwner;
-  reason: AgentId | "pull-request";
+  reason: AgentId | "custom" | "pull-request";
 }
 export interface ShownNotice {
   close(): void;

@@ -3,12 +3,21 @@ import { join } from "node:path";
 import type { AppSession } from "../driver.ts";
 import type { Journey } from "../journeys.ts";
 import { terminalText } from "../terminal-screen.ts";
-import { bridgeCode, gone, promptTimeoutMs, stateIs, visible, waitUntil } from "./conditions.ts";
+import {
+  bridgeCode,
+  gone,
+  promptTimeoutMs,
+  stateIs,
+  terminalFocused,
+  visible,
+  waitUntil,
+} from "./conditions.ts";
 
 const script = join(import.meta.dirname, "..", "stand-ins", "agent.ts");
 const command = `"${process.execPath}" "${script}"`;
 const newWorkspaceKeys = process.platform === "darwin" ? "Meta+N" : "Control+Shift+N";
 const request = 'fix "the login" $(id) & more';
+const answered = process.platform !== "win32";
 
 async function starts(session: AppSession): Promise<string[][]> {
   return (await session.standInEvents()).flatMap((event) =>
@@ -30,6 +39,44 @@ async function started(session: AppSession, count: number, args: string[]): Prom
     promptTimeoutMs,
     "the agent's own interface never showed",
   );
+}
+
+async function says(session: AppSession, word: string, shown: string): Promise<void> {
+  await session.page.keyboard.type(word);
+  await session.page.keyboard.press("Enter");
+  await waitUntil(
+    async () => (await terminalText(session.page)).includes(shown),
+    promptTimeoutMs,
+    `the agent never showed ${shown}`,
+  );
+}
+
+async function reports(session: AppSession): Promise<void> {
+  const { page } = session;
+  await terminalFocused(session);
+  await says(session, "forge", "Forged");
+  await says(session, "query", answered ? "Reports on" : "Reports off");
+  await stateIs(session, "session-tab-1", "running", "after reports that must do nothing");
+  await says(session, "work", "work");
+  await stateIs(session, "session-tab-1", "working", "from the agent's first report");
+  await stateIs(session, "workspace-repo-main-status", "working", "on the row");
+  await says(session, "ask", "ask");
+  await stateIs(session, "session-tab-1", "needs-you", "once the agent asked");
+  assert.match(await page.getByTestId("inbox-repo-main").innerText(), /Mine needs you\./u);
+  const body = "A custom agent is waiting for you in the main workspace.";
+  await waitUntil(
+    async () =>
+      (await session.notices()).some((line) => line.kind === "notice" && line.body === body),
+    promptTimeoutMs,
+    "no notification said a custom agent waits",
+  );
+  const drawn = `${await page.locator("body").innerText()} ${JSON.stringify(await session.notices())}`;
+  assert.ok(!/approve it|rm -rf/u.test(drawn), "a report's own words were shown");
+  await says(session, "finish", "finish");
+  await stateIs(session, "session-tab-1", "done", "once the agent finished");
+  assert.equal(await page.getByTestId("inbox-repo-main").count(), 0, "Inbox kept a finished turn");
+  await says(session, "clear", "clear");
+  await stateIs(session, "session-tab-1", "running", "once the agent cleared its report");
 }
 
 async function closeRunning({ page }: AppSession): Promise<void> {
@@ -76,7 +123,9 @@ export const customAgentJourney: Journey = {
     await page.getByTestId("start-menu").click();
     await page.getByTestId("new-custom-1").click();
     await started(session, 1, ["chat", "two words"]);
-    await stateIs(session, "session-tab-1", "running", "whatever the agent reports");
+    await stateIs(session, "session-tab-1", "running", "before the agent reports");
+    assert.equal((await page.getByTestId("session-tab-1").innerText()).trim(), "Mine");
+    await reports(session);
     assert.equal((await page.getByTestId("session-tab-1").innerText()).trim(), "Mine");
     await closeRunning(session);
     await visible(session, "start-session", "after the agent closed");
