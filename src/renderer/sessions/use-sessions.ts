@@ -240,7 +240,8 @@ export function useSessions(notify: Notify, choices: readonly AgentChoice[]): Se
                         reported,
                         needsSince: needsSince(tab, status, nextNeed),
                         since:
-                          tab.status === status && tab.reported === reported
+                          tab.status === status &&
+                          (tab.program !== "custom" || tab.reported === reported)
                             ? tab.since
                             : Date.now(),
                       }
