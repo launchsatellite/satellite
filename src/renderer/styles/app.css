@@ -31,6 +31,7 @@
   --volt-edge: #6b7800;
   --lilac: #c7b9ff;
   --lilac-edge: #8066d6;
+  --lilacfg: #6e56ca;
   --working: #6a4bff;
   --idle: #68686f;
   --danger: #be400c;
@@ -83,6 +84,7 @@
     --volt-edge: #dcff3d;
     --lilac: #c7b9ff;
     --lilac-edge: #c7b9ff;
+    --lilacfg: #c7b9ff;
     --working: #6a4bff;
     --idle: #82828a;
     --danger: #ff5a1f;
@@ -124,6 +126,7 @@
   --color-volt-edge: var(--volt-edge);
   --color-lilac: var(--lilac);
   --color-lilac-edge: var(--lilac-edge);
+  --color-lilacfg: var(--lilacfg);
   --color-working: var(--working);
   --color-idle: var(--idle);
   --color-danger: var(--danger);
@@ -157,6 +160,7 @@
   --fg2: var(--raised-fg2);
   --dim: var(--raised-dim);
   --sigfg: var(--raised-sigfg);
+  --lilacfg: var(--raised-lilacfg);
   --addfg: var(--raised-addfg);
   --delfg: var(--raised-delfg);
   --danger: var(--raised-danger);
@@ -172,6 +176,7 @@
   --fg2: var(--sel-fg2);
   --dim: var(--sel-dim);
   --sigfg: var(--sel-sigfg);
+  --lilacfg: var(--sel-lilacfg);
   --addfg: var(--sel-addfg);
   --delfg: var(--sel-delfg);
   --danger: var(--sel-danger);
@@ -188,6 +193,7 @@
   --fg2: var(--hover-fg2);
   --dim: var(--hover-dim);
   --sigfg: var(--hover-sigfg);
+  --lilacfg: var(--hover-lilacfg);
   --addfg: var(--hover-addfg);
   --delfg: var(--hover-delfg);
   --danger: var(--hover-danger);
@@ -324,7 +330,15 @@ body {
   animation-delay: -200ms;
 }
 
+.working-steps {
+  animation: working-steps 1200ms step-end infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .working-steps {
+    animation: none;
+  }
+
   .terminal-waiting > div > div > span {
     animation: none;
   }
@@ -341,6 +355,12 @@ body {
 
   to {
     visibility: visible;
+  }
+}
+
+@keyframes working-steps {
+  50% {
+    opacity: 0.25;
   }
 }
 

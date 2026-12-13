@@ -3,6 +3,7 @@ import type { PullRequestNeed, SessionStatus, WorkspaceRef } from "../../shared/
 import type { SessionTab } from "../sessions/use-sessions.ts";
 import {
   dismissKey,
+  doneTargets,
   inboxReasons,
   inboxRows,
   needsSince,
@@ -255,7 +256,13 @@ describe("nextInboxTarget", () => {
     ),
     everywhere,
   );
-  const next = (current: WorkspaceRef | null) => nextInboxTarget(rows, current)?.workspace;
+  const delta: WorkspaceRef = { projectId, workspace: "delta" };
+  const epsilon: WorkspaceRef = { projectId, workspace: "epsilon" };
+  const finished = (workspace: WorkspaceRef, number: number, since: number): SessionTab => ({
+    ...tab(workspace, number, "done", null),
+    since,
+  });
+  const next = (current: WorkspaceRef | null) => nextInboxTarget(rows, [], current)?.workspace;
 
   it("goes to the next workspace in the inbox order and wraps", () => {
     expect(rows.map(({ workspace }) => workspace.workspace)).toEqual(["alpha", "beta", "gamma"]);
@@ -265,9 +272,37 @@ describe("nextInboxTarget", () => {
   });
 
   it("starts at the top from a workspace that is not in the inbox, and has nothing when it is empty", () => {
-    expect(next({ projectId, workspace: "delta" })).toEqual(alpha);
+    expect(next(delta)).toEqual(alpha);
     expect(next(null)).toEqual(alpha);
-    expect(nextInboxTarget([], alpha)).toBeUndefined();
+    expect(nextInboxTarget([], [], alpha)).toBeUndefined();
+  });
+
+  it("continues after the last inbox row to finished turns not opened yet, oldest first", () => {
+    const done = doneTargets(
+      [
+        finished(epsilon, 1, 9),
+        finished(delta, 1, 7),
+        finished(delta, 2, 5),
+        finished(alpha, 2, 1),
+        tab(beta, 2, "working", null),
+      ],
+      (ref) => ref.workspace !== "beta",
+    );
+    const after = (current: WorkspaceRef | null) => nextInboxTarget(rows, done, current)?.workspace;
+    expect(done.map(({ workspace }) => workspace.workspace)).toEqual(["alpha", "delta", "epsilon"]);
+    expect(after(gamma)).toEqual(delta);
+    expect(nextInboxTarget(rows, done, gamma)).toMatchObject({ kind: "session", tab: "delta-2" });
+    expect(after(delta)).toEqual(epsilon);
+    expect(after(epsilon)).toEqual(alpha);
+    expect(nextInboxTarget([], done, null)?.workspace).toEqual(alpha);
+  });
+
+  it("goes on to the next finished turn once the one it opened was seen, then wraps", () => {
+    const left = doneTargets([finished(epsilon, 1, 9)], everywhere);
+    expect(nextInboxTarget(rows, left, delta, true)?.workspace).toEqual(epsilon);
+    expect(nextInboxTarget(rows, left, delta)?.workspace).toEqual(alpha);
+    expect(nextInboxTarget(rows, [], epsilon, true)?.workspace).toEqual(alpha);
+    expect(nextInboxTarget([], [], epsilon, true)).toBeUndefined();
   });
 });
 
