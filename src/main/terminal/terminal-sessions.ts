@@ -132,6 +132,7 @@ interface SessionCore {
   shown: SessionStatus;
   shownFailure: TurnFailure | null;
   shownHooksOff: boolean;
+  shownReported: boolean;
   statusTimer?: NodeJS.Timeout;
   quietTimer?: NodeJS.Timeout;
   hooked: boolean;
@@ -228,7 +229,11 @@ function holdOf({ pty, sessionId, cwd }: Session): Hold | undefined {
 }
 
 function readsReports(program: Session["program"]): boolean {
-  return program === "codex" || program === "grok";
+  return program === "codex" || program === "grok" || program === "custom";
+}
+
+function answersSupport(program: Session["program"]): boolean {
+  return (program === "grok" || program === "custom") && process.platform !== "win32";
 }
 
 function reportedStatus({ reported, report, state }: Session) {
@@ -246,7 +251,7 @@ function isUnseen(session: Session): boolean {
   const { program, hooks, hooksOff, pty } = session;
   const unhooked = program === "claude" && (hooks === undefined || hooksOff);
   const unreported = readsReports(program) && reportedStatus(session) === "unseen";
-  return program === "custom" || unhooked || unreported || pty?.before === null;
+  return unhooked || unreported || pty?.before === null;
 }
 
 function isEnded(session: Session): boolean {
@@ -292,18 +297,21 @@ export function createTerminalSessions({
     if (
       session.shown === session.state.status &&
       session.shownFailure === failure &&
-      session.shownHooksOff === session.hooksOff
+      session.shownHooksOff === session.hooksOff &&
+      session.shownReported === session.reported
     ) {
       return;
     }
     session.shown = session.state.status;
     session.shownFailure = failure;
     session.shownHooksOff = session.hooksOff;
+    session.shownReported = session.reported;
     session.owner.emit("sessions.status", {
       id: session.id,
       status: session.shown,
       failure,
       hooksOff: session.shownHooksOff,
+      reported: session.shownReported,
     });
     session.statusTimer = setTimeout(() => {
       session.statusTimer = undefined;
@@ -316,9 +324,8 @@ export function createTerminalSessions({
       [...sessions.values()].flatMap((session) =>
         !session.ended &&
         session.dismissed !== true &&
-        (session.program === "claude" ||
-          session.program === "codex" ||
-          session.program === "grok") &&
+        session.program !== "shell" &&
+        session.program !== "sign-in" &&
         needsYou(session.state.status)
           ? [{ workspace: session.workspace, owner: session.owner, reason: session.program }]
           : [],
@@ -340,6 +347,7 @@ export function createTerminalSessions({
     session.reported = report !== "unseen";
     const status = report === "unseen" ? "idle" : report;
     if (session.state.status !== status) move(session, { name: "Reported", status });
+    else showStatus(session);
     session.reportTimer = setTimeout(() => {
       session.reportTimer = undefined;
       showReport(session);
@@ -878,7 +886,7 @@ export function createTerminalSessions({
     session.pty = pty;
     running.add(session);
     const readReports = readsReports(session.program) ? createReportReader() : undefined;
-    let answers = session.program === "grok" && process.platform !== "win32";
+    let answers = answersSupport(session.program);
     pty.onData((data) => {
       if (session.ended) return;
       const read = readReports?.(data);
@@ -963,6 +971,7 @@ export function createTerminalSessions({
       shown: "idle",
       shownFailure: null,
       shownHooksOff: false,
+      shownReported: false,
       hooked: false,
       hooksOff: false,
       reported: false,

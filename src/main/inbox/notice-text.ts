@@ -15,6 +15,7 @@ export interface NoticeText {
 }
 
 const noticeParentLimit = 16;
+const waitingNames = { ...agentNames, custom: "A custom agent" };
 
 export function noticeText(
   subjects: readonly [NoticeSubject, ...NoticeSubject[]],
@@ -31,7 +32,7 @@ export function noticeText(
   if (deck === true) {
     return {
       title: `${deckName} needs you`,
-      body: `${agentNames[reason === "pull-request" ? "claude" : reason]} is waiting for you in the ${deckName}.`,
+      body: `${waitingNames[reason === "pull-request" ? "claude" : reason]} is waiting for you in the ${deckName}.`,
     };
   }
   const name = noticeName(subjects[0].project, workspace === null ? "A project" : "a project");
@@ -43,7 +44,7 @@ export function noticeText(
       body:
         reason === "pull-request"
           ? "The pull request in the main workspace needs you."
-          : `${agentNames[reason]} is waiting for you in the main workspace.`,
+          : `${waitingNames[reason]} is waiting for you in the main workspace.`,
     };
   }
   return {
@@ -51,6 +52,6 @@ export function noticeText(
     body:
       reason === "pull-request"
         ? `The pull request needs you in ${project}.`
-        : `${agentNames[reason]} is waiting for you in ${project}.`,
+        : `${waitingNames[reason]} is waiting for you in ${project}.`,
   };
 }

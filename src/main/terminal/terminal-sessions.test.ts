@@ -468,6 +468,8 @@ describe("createTerminalSessions", () => {
       resume: [program, "resume"],
     };
     const bare = { ...saved, id: otherId, name: "Bare", message: null, resume: null };
+    const report = (state: string) => `\u001b]7501;state=${state}:app=mine\u001b\\`;
+    const question = "\u001b]7501;?\u001b\\";
 
     it("starts the saved command with its own arguments and nothing of Claude Code's", async () => {
       const listener = fakeListener();
@@ -487,14 +489,96 @@ describe("createTerminalSessions", () => {
       expect(listener.open).not.toHaveBeenCalled();
       expect(last.get).not.toHaveBeenCalled();
       expect(last.set).not.toHaveBeenCalled();
-      ptys[0]?.print("\u001b]7501;state=blocked:app=codex\u001b\\");
+      ptys[0]?.print("\u001b]0;A title of its own\u0007plain output\r\n");
       expect(sessions.closeState(terminalId(1), mine)).toEqual({ midTask: false, unseen: true });
+      expect(sessions.quitStates()).toMatchObject({ midTask: 0, unseen: 2 });
       expect(sent).not.toHaveBeenCalledWith(
         expect.anything(),
         "sessions.status",
         expect.anything(),
       );
     });
+
+    it("can't see its status until it reports or after a clear, and follows reports between", async () => {
+      const onNeeding = vi.fn<(needing: readonly Needing[]) => void>();
+      const sessions = create({ onNeeding, agents: [saved] });
+      const { mine, sent } = owners();
+      await sessions.handlers["terminal.start"]({ id: terminalId(1), ...custom }, mine);
+      const facts = () => sessions.closeState(terminalId(1), mine);
+      const told = (payload: object) =>
+        vi.waitFor(() => {
+          const statuses = sent.mock.calls.filter(([, event]) => event === "sessions.status");
+          expect(statuses.at(-1)?.[2]).toEqual(payload);
+        });
+      const base = { id: terminalId(1), failure: null, hooksOff: false };
+      ptys[0]?.print(report("idle"));
+      expect(facts()).toEqual({ midTask: false, unseen: false });
+      await told({ ...base, status: "idle", reported: true });
+      ptys[0]?.print(report("working"));
+      expect(facts()).toEqual({ midTask: true, unseen: false });
+      await told({ ...base, status: "working", reported: true });
+      ptys[0]?.print(report("blocked:kind=permission:title=cm0gLXJmIH4=:msg=cnVuIHRoaXM="));
+      await told({ ...base, status: "needs-you", reported: true });
+      expect(onNeeding).toHaveBeenLastCalledWith([
+        { workspace: main, owner: mine, reason: "custom" },
+      ]);
+      ptys[0]?.print(report("done"));
+      await told({ ...base, status: "done", reported: true });
+      expect(onNeeding).toHaveBeenLastCalledWith([]);
+      ptys[0]?.print(report("clear"));
+      await told({ ...base, status: "idle", reported: false });
+      expect(facts()).toEqual({ midTask: false, unseen: true });
+    });
+
+    it.each([
+      ["names another record", report("blocked:id=other")],
+      ["holds an unknown state", report("approve")],
+      ["holds a control character", report("blocked\nworking")],
+      ["is too long", report(`blocked:msg=${"a".repeat(4096)}`)],
+      ["never ends", "\u001b]7501;state=blocked"],
+      ["sits in another sequence", "\u001b]0;7501;state=blocked\u0007"],
+    ])("sets nothing from a report that %s", async (_, data) => {
+      const onNeeding = vi.fn<(needing: readonly Needing[]) => void>();
+      const sessions = create({ onNeeding, agents: [saved] });
+      const { mine, sent } = owners();
+      await sessions.handlers["terminal.start"]({ id: terminalId(1), ...custom }, mine);
+      onNeeding.mockClear();
+      ptys[0]?.print(data);
+      await delay(150);
+      expect(sessions.closeState(terminalId(1), mine)).toEqual({ midTask: false, unseen: true });
+      expect(onNeeding).not.toHaveBeenCalled();
+      expect(sent).not.toHaveBeenCalledWith(
+        expect.anything(),
+        "sessions.status",
+        expect.anything(),
+      );
+      expect(ptys[0]?.write).not.toHaveBeenCalled();
+    });
+
+    it.skipIf(process.platform === "win32")(
+      "answers the support question once, with the protocol's reply",
+      async () => {
+        const sessions = create({ agents: [saved] });
+        const { mine } = owners();
+        await sessions.handlers["terminal.start"]({ id: terminalId(1), ...custom }, mine);
+        ptys[0]?.print(question.slice(0, 5));
+        ptys[0]?.print(question.slice(5) + question);
+        ptys[0]?.print(question);
+        expect(ptys[0]?.write).toHaveBeenCalledExactlyOnceWith(question);
+        expect(sessions.closeState(terminalId(1), mine)).toEqual({ midTask: false, unseen: true });
+      },
+    );
+
+    it.runIf(process.platform === "win32")(
+      "answers no support question on Windows, where the system's terminal answers first",
+      async () => {
+        const sessions = create({ agents: [saved] });
+        const { mine } = owners();
+        await sessions.handlers["terminal.start"]({ id: terminalId(1), ...custom }, mine);
+        ptys[0]?.print(question);
+        expect(ptys[0]?.write).not.toHaveBeenCalled();
+      },
+    );
 
     it.each([
       ["an agent that is gone", { agent: `custom:${terminalId(702)}` as const }, "not-found"],
@@ -1055,7 +1139,9 @@ describe("createTerminalSessions", () => {
       expect(last.set).toHaveBeenCalledWith(main, started);
     });
     await vi.waitFor(() => {
-      expect(statuses()).toEqual([{ id, status: "working", failure: null, hooksOff: false }]);
+      expect(statuses()).toEqual([
+        { id, status: "working", failure: null, hooksOff: false, reported: false },
+      ]);
     });
     sessions.hookEvent(launchId, { name: "PermissionRequest", agent: "" }, null);
     await vi.waitFor(() => {
@@ -1064,6 +1150,7 @@ describe("createTerminalSessions", () => {
         status: "needs-you",
         failure: null,
         hooksOff: false,
+        reported: false,
       });
     });
     expect(statuses()).toHaveLength(2);
@@ -1074,6 +1161,7 @@ describe("createTerminalSessions", () => {
         status: "idle",
         failure: "limit",
         hooksOff: false,
+        reported: false,
       });
     });
     ptys[0]?.exit(0);
@@ -1082,6 +1170,7 @@ describe("createTerminalSessions", () => {
       status: "stopped",
       failure: null,
       hooksOff: false,
+      reported: false,
     });
     sessions.hookEvent(launchId, { name: "UserPromptSubmit" }, null);
     expect(statuses().at(-1)).toEqual({
@@ -1089,6 +1178,7 @@ describe("createTerminalSessions", () => {
       status: "stopped",
       failure: null,
       hooksOff: false,
+      reported: false,
     });
     expect(last.set).toHaveBeenCalledTimes(1);
   });
@@ -1246,6 +1336,7 @@ describe("createTerminalSessions", () => {
         status: "done",
         failure: null,
         hooksOff: false,
+        reported: false,
       });
     });
     expect(statuses()).toHaveLength(2);
@@ -1287,11 +1378,18 @@ describe("createTerminalSessions", () => {
         status: "working",
         failure: null,
         hooksOff: false,
+        reported: false,
       });
       hook({ name: "PermissionRequest", agent: "" });
       await write("\u001b");
       await vi.advanceTimersByTimeAsync(200);
-      expect(latest()).toEqual({ id, status: "idle", failure: null, hooksOff: false });
+      expect(latest()).toEqual({
+        id,
+        status: "idle",
+        failure: null,
+        hooksOff: false,
+        reported: false,
+      });
       expect(ptys[0]?.write.mock.calls).toEqual([["1"], ["\u001b"]]);
     });
 
@@ -1321,7 +1419,7 @@ describe("createTerminalSessions", () => {
 
     it("answers on a click whose release lands where it was pressed, never on a drag", async () => {
       const { id, latest, write, hook } = await started();
-      const asking = { id, status: "needs-you", failure: null, hooksOff: false };
+      const asking = { id, status: "needs-you", failure: null, hooksOff: false, reported: false };
       hook({ name: "PermissionRequest", agent: "" });
       for (const data of ["\u001b[<0;4;9M", "\u001b[<32;5;9M", "\u001b[<0;5;9m"]) await write(data);
       await write("\u001b[<0;6;9m");
@@ -1345,9 +1443,16 @@ describe("createTerminalSessions", () => {
         status: "working",
         failure: null,
         hooksOff: false,
+        reported: false,
       });
       await vi.advanceTimersByTimeAsync(1000);
-      expect(latest()).toEqual({ id, status: "idle", failure: null, hooksOff: false });
+      expect(latest()).toEqual({
+        id,
+        status: "idle",
+        failure: null,
+        hooksOff: false,
+        reported: false,
+      });
     });
 
     it("keeps working through an Escape while Claude Code keeps drawing, and rests once it stops", async () => {
@@ -1363,9 +1468,16 @@ describe("createTerminalSessions", () => {
         status: "working",
         failure: null,
         hooksOff: false,
+        reported: false,
       });
       await vi.advanceTimersByTimeAsync(interruptQuietMs * 2);
-      expect(latest()).toEqual({ id, status: "idle", failure: null, hooksOff: false });
+      expect(latest()).toEqual({
+        id,
+        status: "idle",
+        failure: null,
+        hooksOff: false,
+        reported: false,
+      });
     });
 
     it("keeps working when a hook follows the interrupt", async () => {
@@ -1379,6 +1491,7 @@ describe("createTerminalSessions", () => {
         status: "working",
         failure: null,
         hooksOff: false,
+        reported: false,
       });
     });
 
@@ -1453,7 +1566,13 @@ describe("createTerminalSessions", () => {
         ptys[0]?.print("spinning");
         await vi.advanceTimersByTimeAsync(500);
       }
-      expect(latest()).toEqual({ id, status: "idle", failure: null, hooksOff: true });
+      expect(latest()).toEqual({
+        id,
+        status: "idle",
+        failure: null,
+        hooksOff: true,
+        reported: false,
+      });
     });
 
     it("never says hooks are off once a hook other than a prompt has arrived", async () => {
@@ -1491,7 +1610,13 @@ describe("createTerminalSessions", () => {
         ptys[0]?.print("spinning");
         await vi.advanceTimersByTimeAsync(500);
       }
-      expect(latest()).toEqual({ id, status: "idle", failure: null, hooksOff: true });
+      expect(latest()).toEqual({
+        id,
+        status: "idle",
+        failure: null,
+        hooksOff: true,
+        reported: false,
+      });
       hook({ name: "UserPromptSubmit" });
       await vi.advanceTimersByTimeAsync(200);
       expect(latest()).toEqual({
@@ -1499,6 +1624,7 @@ describe("createTerminalSessions", () => {
         status: "working",
         failure: null,
         hooksOff: false,
+        reported: false,
       });
     });
 

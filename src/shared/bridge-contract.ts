@@ -1150,6 +1150,7 @@ export const bridgeEvents = {
     status: sessionStatus,
     failure: turnFailure.nullable(),
     hooksOff: z.boolean(),
+    reported: z.boolean(),
   }),
   "notices.open": z.strictObject({ workspace: workspaceRef }),
   "window.frame": windowFrame,
