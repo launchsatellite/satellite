@@ -39,6 +39,7 @@ import { useGuide } from "../guide/use-guide.ts";
 import { InboxList } from "../inbox/inbox-list.tsx";
 import {
   dismissKey,
+  doneTargets,
   inboxReasons,
   inboxRows,
   nextInboxTarget,
@@ -1369,18 +1370,25 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     [openAgents, pullRequests.needing],
   );
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
+  const inPlaces = useCallback(
+    ({ projectId, workspace }: WorkspaceRef) =>
+      (places ?? []).some(
+        (project) =>
+          project.id === projectId && project.workspaces.some((listed) => listed.key === workspace),
+      ),
+    [places],
+  );
   const inbox = useMemo(
     () =>
       inboxRows(
         allReasons.filter((reason) => !dismissed.has(dismissKey(reason))),
-        ({ projectId, workspace }) =>
-          (places ?? []).some(
-            (project) =>
-              project.id === projectId &&
-              project.workspaces.some((listed) => listed.key === workspace),
-          ),
+        inPlaces,
       ),
-    [allReasons, dismissed, places],
+    [allReasons, dismissed, inPlaces],
+  );
+  const unopened = useMemo(
+    () => doneTargets(sessions.listed, inPlaces),
+    [sessions.listed, inPlaces],
   );
   const [onScreenTabs, setOnScreenTabs] = useState("");
   const [cardSlot, setCardSlot] = useState<CardSlot | null>(null);
@@ -1429,7 +1437,19 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       notify(needsYouBehind, "info");
     seenNeeding.current = new Set(now);
   }, [needing, settingsShown, notify]);
-  const nextNeed = nextInboxTarget(inbox, selection);
+  const [wentToDone, setWentToDone] = useState<string | null>(null);
+  const selectedPlace = selection === null ? null : workspacePlace(selection);
+  const [placeBefore, setPlaceBefore] = useState(selectedPlace);
+  if (placeBefore !== selectedPlace) {
+    setPlaceBefore(selectedPlace);
+    if (wentToDone !== selectedPlace) setWentToDone(null);
+  }
+  const nextNeed = nextInboxTarget(
+    inbox,
+    unopened,
+    selection,
+    selectedPlace !== null && selectedPlace === wentToDone,
+  );
   const pixelFor = useCallback(
     (projectId: string, workspace: WorkspaceKey) =>
       pullRequests.needing.some(
@@ -1889,7 +1909,11 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
             shortcut: { key: "j" },
             available: nextNeed !== undefined,
             run: () => {
-              if (nextNeed !== undefined) openFromInbox(nextNeed);
+              if (nextNeed === undefined) return;
+              setWentToDone(
+                unopened.includes(nextNeed) ? workspacePlace(nextNeed.workspace) : null,
+              );
+              openFromInbox(nextNeed);
             },
           },
           {
@@ -2216,6 +2240,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       ),
     );
   }, [
+    unopened,
     viewCommands,
     showDeck,
     deckHere,
@@ -2650,6 +2675,8 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                 pixelFor={pixelFor}
                 pullRequestFor={pullRequestFor}
                 processesFor={processesFor}
+                workingSince={sessions.workingSince}
+                unopened={sessions.unopened}
                 hasSession={hasSession}
                 frame={frameLook}
                 frameRight={width - columns.sidebar}

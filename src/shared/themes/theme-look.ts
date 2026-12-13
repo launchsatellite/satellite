@@ -25,6 +25,7 @@ export const appTokens = [
   "volt-edge",
   "lilac",
   "lilac-edge",
+  "lilacfg",
   "working",
   "idle",
   "danger",
@@ -49,7 +50,16 @@ export const terminalColourNames = [
 ] as const;
 
 export const pairedGrounds = ["raised", "sel", "hover"] as const;
-export const textTokens = ["fg", "fg2", "dim", "sigfg", "addfg", "delfg", "danger"] as const;
+export const textTokens = [
+  "fg",
+  "fg2",
+  "dim",
+  "sigfg",
+  "lilacfg",
+  "addfg",
+  "delfg",
+  "danger",
+] as const;
 export const pixelTokens = ["working", "idle", "signal", "volt", "lilac"] as const;
 export const contrastFloors = { text: 4.5, edge: 3, control: 1.3 };
 
@@ -318,6 +328,7 @@ export function themeLook(published: unknown, states: StateKeys): ThemeLook | un
     "volt-edge": shownEdge(over(ready, bg)),
     lilac: flat(done, bg, done),
     "lilac-edge": shownEdge(over(done, bg)),
+    lilacfg: hexOf(reach(over(done, bg), fg, [bg, side], contrastFloors.text)),
     working: flat(working, bg, working),
     idle: flat(idle, bg, idle),
     danger: flat(danger, bg, danger),
@@ -355,6 +366,7 @@ export function themeLook(published: unknown, states: StateKeys): ThemeLook | un
       fg2: shownFg2,
       dim: text("dim", shownFg2),
       sigfg: text("sigfg"),
+      lilacfg: text("lilacfg"),
       addfg: text("addfg"),
       delfg: text("delfg"),
       danger: text("danger"),

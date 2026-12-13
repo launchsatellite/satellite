@@ -13,6 +13,7 @@ import { TopRow, type Frame } from "../window/top-row.tsx";
 import { Button } from "../ui/button.tsx";
 import { Icon } from "../ui/icon.tsx";
 import { rowLook, rowRing } from "../ui/row-look.ts";
+import { useSharedNow } from "../ui/shared-now.ts";
 import { Tooltip } from "../ui/tooltip.tsx";
 import { withUniqueTestIds } from "../ui/unique-test-ids.ts";
 import { StatusPixel, type PixelState } from "../ui/status-pixel.tsx";
@@ -27,7 +28,7 @@ import { checksState, readoutLabel } from "../pull-request/pull-request-words.ts
 import { useProfiles } from "../profiles/use-profiles.tsx";
 import { ProjectMenu } from "./project-menu.tsx";
 import { readsReady, rowPixel, rowReadout } from "./row-readout.ts";
-import { countLabel } from "../processes/process-words.ts";
+import { ageReadout, countLabel } from "../processes/process-words.ts";
 import { counted, uncommittedLabel } from "./worktree-words.ts";
 import { workspaceLabel } from "./use-projects.ts";
 import { workspaceGroups } from "./workspace-groups.ts";
@@ -46,6 +47,8 @@ interface SidebarProps {
   pixelFor: (projectId: string, workspace: WorkspaceKey) => PixelState;
   pullRequestFor: (ref: WorkspaceRef) => PullRequestFound | null;
   processesFor: (ref: WorkspaceRef) => number;
+  workingSince: (ref: WorkspaceRef) => number | undefined;
+  unopened: (ref: WorkspaceRef) => boolean;
   hasSession: (ref: WorkspaceRef) => boolean;
   deck: ReactNode;
   inbox: ReactNode;
@@ -62,6 +65,8 @@ interface RowProps {
   pixel: PixelState;
   pullRequest: PullRequestFound | null;
   processes: number;
+  workingSince: number | undefined;
+  unopened: boolean;
   onSelect: () => void;
   onArchive: () => void;
 }
@@ -97,11 +102,17 @@ function readoutParts(
   ].filter((part) => part !== undefined);
 }
 
+function TurnTime({ since, testId }: { since: number; testId: string | undefined }) {
+  const now = useSharedNow();
+  return <span data-testid={testId}>{ageReadout(Math.max(0, now - since))}</span>;
+}
+
 function Readout({
   workspace,
   pullRequest,
   pixel,
   processes,
+  workingSince,
   testId,
   givesWay,
 }: {
@@ -109,13 +120,24 @@ function Readout({
   pullRequest: PullRequestFound | null;
   pixel: PixelState;
   processes: number;
+  workingSince: number | undefined;
   testId: string | undefined;
   givesWay: boolean;
 }) {
   const ahead = counted(workspace.ahead);
+  const state = rowPixel(pullRequest, pixel);
   const kind = rowReadout(pullRequest, pixel, processes, ahead !== undefined);
   const shown =
-    kind === "merged" ? (
+    state === "done" ? (
+      <span
+        data-testid={testId === undefined ? undefined : `${testId}-done`}
+        className="text-lilacfg"
+      >
+        Done
+      </span>
+    ) : state === "working" && workingSince !== undefined ? (
+      <TurnTime since={workingSince} testId={testId === undefined ? undefined : `${testId}-turn`} />
+    ) : kind === "merged" ? (
       <span data-testid={testId === undefined ? undefined : `${testId}-pull-request`}>Merged</span>
     ) : kind === "ready" && pullRequest !== null ? (
       <span
@@ -221,6 +243,8 @@ function WorkspaceRow({
   pixel,
   pullRequest,
   processes,
+  workingSince,
+  unopened,
   onSelect,
   onArchive,
   holder,
@@ -262,7 +286,7 @@ function WorkspaceRow({
           />
           <span
             dir="ltr"
-            className={`min-w-0 truncate [unicode-bidi:isolate] ${current ? "font-medium" : ""}`}
+            className={`min-w-0 truncate [unicode-bidi:isolate] ${unopened ? "font-semibold text-fg" : current ? "font-medium" : ""}`}
           >
             <VisibleName text={workspaceLabel(project, workspace)} />
           </span>
@@ -283,6 +307,7 @@ function WorkspaceRow({
         pullRequest={pullRequest}
         pixel={pixel}
         processes={processes}
+        workingSince={workingSince}
         testId={testId}
         givesWay={archivable}
       />
@@ -408,6 +433,8 @@ function ProjectRows({
   pixelFor,
   pullRequestFor,
   processesFor,
+  workingSince,
+  unopened,
   hasSession,
 }: {
   row: ProjectRow;
@@ -426,6 +453,8 @@ function ProjectRows({
   pixelFor: SidebarProps["pixelFor"];
   pullRequestFor: SidebarProps["pullRequestFor"];
   processesFor: SidebarProps["processesFor"];
+  workingSince: SidebarProps["workingSince"];
+  unopened: SidebarProps["unopened"];
   hasSession: SidebarProps["hasSession"];
 }) {
   const name = visibleText(project.name);
@@ -548,6 +577,8 @@ function ProjectRows({
                 pixel: pixelFor(project.id, each.key),
                 pullRequest: pullRequestFor(ref),
                 processes: processesFor(ref),
+                workingSince: workingSince(ref),
+                unopened: unopened(ref),
                 onSelect: () => {
                   onSelect(ref);
                 },
@@ -591,6 +622,8 @@ export function Sidebar({
   pixelFor,
   pullRequestFor,
   processesFor,
+  workingSince,
+  unopened,
   hasSession,
   deck,
   inbox,
@@ -741,6 +774,8 @@ export function Sidebar({
                   pixelFor={pixelFor}
                   pullRequestFor={pullRequestFor}
                   processesFor={processesFor}
+                  workingSince={workingSince}
+                  unopened={unopened}
                   hasSession={hasSession}
                 />
               </div>

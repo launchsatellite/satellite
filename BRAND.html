@@ -481,6 +481,11 @@ footer .wrap{display:flex;align-items:center;gap:16px}
 .s-repo{gap:12px;font-weight:600}
 .s-ws{gap:9px;padding-left:27px;color:var(--fg2)}.s-ws.on{background:var(--sel);color:var(--fg);font-weight:600}
 .s-ws .k-ro{margin-left:auto;display:flex;align-items:center;gap:5px;font-size:11px;font-weight:400}
+.k-wi{width:16px;height:16px;margin:0 -2px 0 -5px;flex:none;display:grid;place-items:center;border:1.5px solid var(--dim);border-radius:4px}.k-wi i{width:5px;height:5px;border-radius:1px;background:var(--dim)}
+.k-wi.uv{border-color:#6A4BFF}.k-wi.uv i{background:#6A4BFF;animation:k-wi 1.2s step-end infinite}.k-wi.sig{border-color:var(--sigfg)}.k-wi.sig i{background:#FF5A1F}.k-wi.lil{border-color:var(--lil,#C7B9FF)}.k-wi.lil i{background:#C7B9FF}.k-wi.volt{border-color:var(--volt-edge)}.k-wi.volt i{background:#DCFF3D}
+.kx-lt .k-wi.sig i{box-shadow:inset 0 0 0 1px #BE400C}.kx-lt .k-wi.lil i{box-shadow:inset 0 0 0 1px #8066D6}.kx-lt .k-wi.volt i{box-shadow:inset 0 0 0 1px #6B7800}
+.s-ws.new{color:var(--fg);font-weight:600}.s-ws .k-ro.lil{color:#C7B9FF}.kx-lt .s-ws .k-ro.lil{color:#6E56CA}
+@keyframes k-wi{50%{opacity:.25}}@media (prefers-reduced-motion:reduce){.k-wi.uv i{animation:none}}
 .s-foot{margin-top:auto;display:flex;align-items:center;gap:8px;padding:8px 8px 0;border-top:1px solid var(--line);font-size:12.5px;color:var(--fg2)}.s-foot .k-kbd{margin-left:auto}
 .s-main{display:flex;flex-direction:column;min-width:0;min-height:0;margin:8px 0;border:1px solid var(--line);border-radius:10px;background:var(--bg);overflow:hidden}
 .s-hd{display:flex;align-items:center;gap:10px;height:48px;padding:0 10px 0 16px;border-bottom:1px solid var(--line);flex:none;font-size:14px;color:var(--dim)}
@@ -945,10 +950,11 @@ footer .wrap{display:flex;align-items:center;gap:16px}
     <div class="kx-pair"><div class="kx-p"><span class="kx-t">Dark</span>
       <div class="kx-r"><span class="kx-n">Sidebar rows</span><div class="kx-s"><div class="k-side">
         <div class="s-repo"><svg class="icon" viewBox="0 0 16 16"><path d="M3.5 6 8 10.5 12.5 6"/></svg>satellite</div>
-        <div class="s-ws"><i class="k-pix s-px"></i>main</div>
-        <div class="s-ws on"><i class="k-pix s-px lil"></i>worktree-safety<span class="k-ro"><i class="k-pix s-px volt"></i>Ready</span></div>
-        <div class="s-ws"><i class="k-pix s-px sig"></i>pr-tab<span class="k-ro">↑3</span></div>
-        <div class="s-ws"><i class="k-pix s-px uv"></i>pty-resize<span class="k-ro"><i class="k-pix s-px uv"></i>#17</span></div>
+        <div class="s-ws"><span class="k-wi"><i></i></span>main</div>
+        <div class="s-ws on"><span class="k-wi uv"><i></i></span>worktree-safety<span class="k-ro">4M</span></div>
+        <div class="s-ws"><span class="k-wi sig"><i></i></span>pr-tab<span class="k-ro">↑3</span></div>
+        <div class="s-ws new"><span class="k-wi lil"><i></i></span>csv-export<span class="k-ro lil">Done</span></div>
+        <div class="s-ws"><span class="k-wi volt"><i></i></span>pty-resize<span class="k-ro">Ready</span></div>
       </div></div></div>
       <div class="kx-r"><span class="kx-n">Tabs</span><div class="kx-s" style="gap:14px"><div class="k-tabs"><span class="k-tab on"><i class="k-pix uv"></i>Login button bug</span><span class="k-tab"><svg class="icon"><use href="#i-diff"/></svg>session.ts</span></div><div class="k-seg"><span class="on">Side by side</span><span>Inline</span></div></div></div>
       <div class="kx-r"><span class="kx-n">Menu</span><div class="kx-s"><div class="k-menu">
