@@ -330,12 +330,13 @@ body {
   animation-delay: -200ms;
 }
 
-.working-steps {
-  animation: working-steps 1200ms step-end infinite;
+.working-turn {
+  transform-origin: 8px 8px;
+  animation: working-turn 1200ms steps(8) infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .working-steps {
+  .working-turn {
     animation: none;
   }
 
@@ -358,9 +359,9 @@ body {
   }
 }
 
-@keyframes working-steps {
-  50% {
-    opacity: 0.25;
+@keyframes working-turn {
+  to {
+    transform: rotate(1turn);
   }
 }
 
