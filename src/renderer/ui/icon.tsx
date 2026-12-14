@@ -149,6 +149,10 @@ const shapes: Record<IconName, ReactNode> = {
   ),
 };
 
+export function iconShape(name: IconName): ReactNode {
+  return shapes[name];
+}
+
 export function Icon({ name, size = 14 }: { name: IconName; size?: number }) {
   return (
     <svg
