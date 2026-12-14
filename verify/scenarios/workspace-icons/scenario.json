@@ -1,0 +1,104 @@
+{
+  "description": "A repo with four workspaces alpha, beta, gamma and delta, a stand-in gh, and a stand-in Claude Code that works after a prompt, asks to run Bash at the next Enter and finishes its turn four seconds after the third, so each workspace can show its own state. Satellite is set to the light theme.",
+  "repo": [
+    {
+      "write": {
+        "path": "README.md",
+        "content": "# Verify repo\n"
+      }
+    },
+    {
+      "git": ["init", "-b", "main"]
+    },
+    {
+      "git": ["add", "."]
+    },
+    {
+      "git": ["commit", "-m", "first commit"]
+    }
+  ],
+  "home": [
+    {
+      "path": "interface.json",
+      "content": "{\"version\":1,\"selected\":null,\"columns\":{\"left\":248,\"right\":440},\"theme\":\"light\"}"
+    }
+  ],
+  "workspaces": [
+    {
+      "name": "alpha",
+      "steps": []
+    },
+    {
+      "name": "beta",
+      "steps": []
+    },
+    {
+      "name": "gamma",
+      "steps": []
+    },
+    {
+      "name": "delta",
+      "steps": []
+    }
+  ],
+  "gh": [
+    {
+      "args": ["--version"],
+      "stdout": "gh version 2.99.0 (stand-in)\n"
+    },
+    {
+      "args": ["auth", "status", "--active"],
+      "stdout": "github.com\n  \u2713 Logged in to github.com account octo-verify (keyring)\n  - Active account: true\n"
+    }
+  ],
+  "claude": {
+    "version": "2.1.78 (Claude Code stand-in)",
+    "script": [
+      {
+        "print": "Claude Code stand-in\r\n> "
+      },
+      {
+        "await": "\r"
+      },
+      {
+        "hook": "UserPromptSubmit"
+      },
+      {
+        "print": "\r\nWorking.\r\n"
+      },
+      {
+        "await": "\r"
+      },
+      {
+        "hook": "PermissionRequest",
+        "fields": {
+          "tool_name": "Bash"
+        }
+      },
+      {
+        "print": "\r\nAllow Bash to run?\r\n"
+      },
+      {
+        "await": "\r"
+      },
+      {
+        "hook": "PostToolUse",
+        "fields": {
+          "tool_name": "Bash"
+        }
+      },
+      {
+        "print": "\r\nFinishing.\r\n"
+      },
+      {
+        "wait": 4000
+      },
+      {
+        "hook": "Stop"
+      },
+      {
+        "print": "\r\nDone.\r\n> "
+      }
+    ]
+  }
+}
