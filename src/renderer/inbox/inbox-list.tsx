@@ -148,7 +148,7 @@ export function InboxList({ rows, projects, selected, onOpen, onDismiss }: Inbox
                     <span className="mt-[3px] flex flex-none">
                       <ProjectTile projectId={projectId} size={14} />
                     </span>
-                    <span className="mt-[2px] flex flex-none">
+                    <span className="mt-[3px] flex flex-none">
                       <WorkspaceIcon state="needs-you" />
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col gap-px">

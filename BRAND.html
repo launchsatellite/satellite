@@ -482,9 +482,9 @@ footer .wrap{display:flex;align-items:center;gap:16px}
 .s-ws{gap:9px;padding-left:27px;color:var(--fg2)}.s-ws.on{background:var(--sel);color:var(--fg);font-weight:600}
 .s-ws .k-ro{margin-left:auto;display:flex;align-items:center;gap:5px;font-size:11px;font-weight:400}
 .k-wi{width:16px;height:16px;margin:0 -2px 0 -5px;flex:none;display:grid;place-items:center;border:1.5px solid var(--dim);border-radius:4px}.k-wi i{width:5px;height:5px;border-radius:1px;background:var(--dim)}
-.k-wsi{width:16px;height:16px;margin:0 -2px 0 -5px;flex:none}.k-wsi.uv{color:#6A4BFF;animation:k-wsi 1.2s steps(8) infinite}.k-wsi.sig{color:var(--sigfg)}.k-wsi.lil{color:var(--lil,#C7B9FF)}.k-wsi.volt{color:var(--volt-edge)}
+.k-wsi{width:14px;height:14px;margin:0 -1px 0 -4px;flex:none}.k-wsi.uv{color:#6A4BFF}.k-wsi.sig{color:var(--sigfg)}.k-wsi.lil{color:var(--lil,#C7B9FF)}.k-wsi.volt{color:var(--volt-edge)}
 .s-ws.new{color:var(--fg);font-weight:600}.s-ws .k-ro.lil{color:#C7B9FF}.kx-lt .s-ws .k-ro.lil{color:#6E56CA}
-@keyframes k-wsi{to{transform:rotate(1turn)}}@media (prefers-reduced-motion:reduce){.k-wsi.uv{animation:none}}
+
 .s-foot{margin-top:auto;display:flex;align-items:center;gap:8px;padding:8px 8px 0;border-top:1px solid var(--line);font-size:12.5px;color:var(--fg2)}.s-foot .k-kbd{margin-left:auto}
 .s-main{display:flex;flex-direction:column;min-width:0;min-height:0;margin:8px 0;border:1px solid var(--line);border-radius:10px;background:var(--bg);overflow:hidden}
 .s-hd{display:flex;align-items:center;gap:10px;height:48px;padding:0 10px 0 16px;border-bottom:1px solid var(--line);flex:none;font-size:14px;color:var(--dim)}
@@ -608,10 +608,10 @@ footer .wrap{display:flex;align-items:center;gap:16px}
   <symbol id="i-branch" viewBox="0 0 16 16"><circle cx="5" cy="3.75" r="1.5"/><circle cx="5" cy="12.25" r="1.5"/><circle cx="11" cy="5.5" r="1.5"/><path d="M5 5.25v5.5M11 7c0 2.5-2 3-6 3.75"/></symbol>
   <symbol id="i-pr" viewBox="0 0 16 16"><circle cx="4.5" cy="3.75" r="1.5"/><circle cx="4.5" cy="12.25" r="1.5"/><circle cx="11.5" cy="12.25" r="1.5"/><path d="M4.5 5.25v5.5M11.5 10.75V7a2 2 0 0 0-2-2H7M8.5 3.5 7 5l1.5 1.5"/></symbol>
   <symbol id="i-term" viewBox="0 0 16 16"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2"/><path d="m4.75 6 2 2-2 2M8.5 10.25h3"/></symbol>
-  <symbol id="i-diff" viewBox="0 0 16 16"><rect x="2.75" y="1.75" width="10.5" height="12.5" rx="2"/><path d="M8 4.5v4M6 6.5h4M6 11h4"/></symbol>
-  <symbol id="i-files" viewBox="0 0 16 16"><path d="M1.75 4.5c0-.7.55-1.25 1.25-1.25h3l1.5 1.5H13c.7 0 1.25.55 1.25 1.25v6c0 .7-.55 1.25-1.25 1.25H3c-.7 0-1.25-.55-1.25-1.25z"/></symbol>
+  <symbol id="i-diff" viewBox="0 0 16 16"><rect x="2.75" y="2" width="10.5" height="12" rx="2"/><path d="M8 4.5v4M6 6.5h4M6 11h4"/></symbol>
+  <symbol id="i-files" viewBox="0 0 16 16"><path d="M2 4.75a1.5 1.5 0 0 1 1.5-1.5H6l1.5 1.5h5a1.5 1.5 0 0 1 1.5 1.5v5.5a1.5 1.5 0 0 1-1.5 1.5h-9a1.5 1.5 0 0 1-1.5-1.5z"/></symbol>
   <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.25"/><path d="m10.25 10.25 3.5 3.5"/></symbol>
-  <symbol id="i-bell" viewBox="0 0 16 16"><path d="M4 11V7a4 4 0 0 1 8 0v4l1.25 1.5H2.75zM6.5 14.25h3"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 16 16"><path d="M4 10.5v-4a4 4 0 0 1 8 0v4l1.25 1.5H2.75zM6.5 13.75h3"/></symbol>
   <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
   <symbol id="i-check" viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-7"/></symbol>
   <symbol id="i-run" viewBox="0 0 16 16"><path d="M5.5 3.5v9l7-4.5z"/></symbol>
@@ -619,12 +619,16 @@ footer .wrap{display:flex;align-items:center;gap:16px}
   <symbol id="i-archive" viewBox="0 0 16 16"><rect x="2" y="2.75" width="12" height="3.25" rx="1"/><path d="M3 6v6.25c0 .55.45 1 1 1h8c.55 0 1-.45 1-1V6M6.5 8.75h3"/></symbol>
   <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
   <symbol id="i-refresh" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.46-3.54M13 2.75v2.5h-2.5"/></symbol>
-  <symbol id="i-sidebar" viewBox="0 0 16 16"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5"/><path d="M6.25 2.75v10.5"/></symbol>
+  <symbol id="ws-working" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><g fill="currentColor" stroke="none"><rect x="5.5" y="5.5" width="2.25" height="2.25" rx=".5"/><g opacity=".3"><rect x="8.25" y="5.5" width="2.25" height="2.25" rx=".5"/><rect x="8.25" y="8.25" width="2.25" height="2.25" rx=".5"/><rect x="5.5" y="8.25" width="2.25" height="2.25" rx=".5"/></g></g></symbol>
+  <symbol id="ws-needs" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><path d="M8 5.25v3.25M8 10.75h.01"/></symbol>
+  <symbol id="ws-ready" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><path d="M8 10.75V5.5M5.75 7.75 8 5.5l2.25 2.25"/></symbol>
+  <symbol id="ws-done" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><path d="m5.5 8.25 1.75 1.75 3.25-4"/></symbol>
+  <symbol id="i-sidebar" viewBox="0 0 16 16"><rect x="2" y="2.75" width="12" height="10.5" rx="2"/><path d="M6.25 2.75v10.5"/></symbol>
   <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.75"/><path d="M8 7.5v3.25M8 5.25h.01"/></symbol>
   <symbol id="i-more" viewBox="0 0 16 16"><g fill="currentColor" stroke="none"><circle cx="3.5" cy="8" r="1.25"/><circle cx="8" cy="8" r="1.25"/><circle cx="12.5" cy="8" r="1.25"/></g></symbol>
   <symbol id="i-agents" viewBox="0 0 16 16"><rect x="2.25" y="2.25" width="4.5" height="4.5" rx="1"/><rect x="9.25" y="2.25" width="4.5" height="4.5" rx="1"/><rect x="2.25" y="9.25" width="4.5" height="4.5" rx="1"/><rect x="9.25" y="9.25" width="4.5" height="4.5" rx="1"/></symbol>
-  <symbol id="i-rail" viewBox="0 0 16 16"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5"/><path d="M9.75 2.75v10.5"/></symbol>
-  <symbol id="i-keys" viewBox="0 0 16 16"><rect x="1.75" y="4" width="12.5" height="8" rx="1.5"/><path d="M4.5 6.75h.01M7 6.75h.01M9.5 6.75h.01M12 6.75h.01M5 9.5h6"/></symbol>
+  <symbol id="i-rail" viewBox="0 0 16 16"><rect x="2" y="2.75" width="12" height="10.5" rx="2"/><path d="M9.75 2.75v10.5"/></symbol>
+  <symbol id="i-keys" viewBox="0 0 16 16"><rect x="2" y="4" width="12" height="8" rx="2"/><path d="M4.25 6.75h.01M6.75 6.75h.01M9.25 6.75h.01M11.75 6.75h.01M5 9.5h6"/></symbol>
   <symbol id="mk-twin" viewBox="-1 0 11 9"><path fill="currentColor" d="M3 0h3v1h-3zM1 1h7v1h-7zM3 2h7v1h-7zM0 3h9v1h-9zM0 4h9v1h-9zM0 5h9v1h-9zM-1 6h7v1h-7zM1 7h7v1h-7zM3 8h3v1h-3z"/></symbol>
 </defs></svg>
 
@@ -950,10 +954,10 @@ footer .wrap{display:flex;align-items:center;gap:16px}
       <div class="kx-r"><span class="kx-n">Sidebar rows</span><div class="kx-s"><div class="k-side">
         <div class="s-repo"><svg class="icon" viewBox="0 0 16 16"><path d="M3.5 6 8 10.5 12.5 6"/></svg>satellite</div>
         <div class="s-ws"><span class="k-wi"><i></i></span>main</div>
-        <div class="s-ws on"><svg class="icon k-wsi uv"><use href="#i-refresh"/></svg>worktree-safety<span class="k-ro">4M</span></div>
-        <div class="s-ws"><svg class="icon k-wsi sig"><use href="#i-bell"/></svg>pr-tab<span class="k-ro">↑3</span></div>
-        <div class="s-ws new"><svg class="icon k-wsi lil"><use href="#i-check"/></svg>csv-export<span class="k-ro lil">Done</span></div>
-        <div class="s-ws"><svg class="icon k-wsi volt"><use href="#i-pr"/></svg>pty-resize<span class="k-ro">Ready</span></div>
+        <div class="s-ws on"><svg class="icon k-wsi uv"><use href="#ws-working"/></svg>worktree-safety<span class="k-ro">4M</span></div>
+        <div class="s-ws"><svg class="icon k-wsi sig"><use href="#ws-needs"/></svg>pr-tab<span class="k-ro">↑3</span></div>
+        <div class="s-ws new"><svg class="icon k-wsi lil"><use href="#ws-done"/></svg>csv-export<span class="k-ro lil">Done</span></div>
+        <div class="s-ws"><svg class="icon k-wsi volt"><use href="#ws-ready"/></svg>pty-resize<span class="k-ro">Ready</span></div>
       </div></div></div>
       <div class="kx-r"><span class="kx-n">Tabs</span><div class="kx-s" style="gap:14px"><div class="k-tabs"><span class="k-tab on"><i class="k-pix uv"></i>Login button bug</span><span class="k-tab"><svg class="icon"><use href="#i-diff"/></svg>session.ts</span></div><div class="k-seg"><span class="on">Side by side</span><span>Inline</span></div></div></div>
       <div class="kx-r"><span class="kx-n">Menu</span><div class="kx-s"><div class="k-menu">

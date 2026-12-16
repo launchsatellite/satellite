@@ -268,7 +268,7 @@ function WorkspaceRow({
   const tone = workspace.key === "main" ? "text-dim" : "text-fg2";
   return (
     <div
-      className={`group relative flex h-7 items-center gap-[6px] pr-2 whitespace-nowrap ${nested ? "pl-[55px] text-[12.5px]" : "pl-[33px] text-[13px]"} ${archivable ? "hover:pr-8 has-[:focus-visible]:pr-8" : ""} ${current ? "text-fg" : tone} ${rowLook(current)}`}
+      className={`group relative flex h-7 items-center gap-[6px] pr-2 whitespace-nowrap ${nested ? "pl-[53px] text-[12.5px]" : "pl-[33px] text-[13px]"} ${archivable ? "hover:pr-8 has-[:focus-visible]:pr-8" : ""} ${current ? "text-fg" : tone} ${rowLook(current)}`}
     >
       <Tooltip text={summary === "" ? undefined : summary}>
         <button

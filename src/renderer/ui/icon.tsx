@@ -35,7 +35,7 @@ const shapes: Record<IconName, ReactNode> = {
   plus: <path d="M8 3v10M3 8h10" />,
   compose: (
     <>
-      <path d="M8.5 2.75H4A1.25 1.25 0 0 0 2.75 4v8A1.25 1.25 0 0 0 4 13.25h8A1.25 1.25 0 0 0 13.25 12V7.5" />
+      <path d="M8.5 2.75H4.75a2 2 0 0 0-2 2v6.5a2 2 0 0 0 2 2h6.5a2 2 0 0 0 2-2V7.5" />
       <path d="m7 9 .5-2 5-5 1.5 1.5-5 5z" />
     </>
   ),
@@ -67,7 +67,7 @@ const shapes: Record<IconName, ReactNode> = {
   ),
   image: (
     <>
-      <rect x="2" y="2.5" width="12" height="11" rx="2.5" />
+      <rect x="2" y="2.5" width="12" height="11" rx="2" />
       <circle cx="6" cy="6.5" r="1.25" />
       <path d="m2.5 12 3.5-3.5 2.5 2.5 2-2 3 3" />
     </>
@@ -84,12 +84,12 @@ const shapes: Record<IconName, ReactNode> = {
     </>
   ),
   folder: (
-    <path d="M1.75 4.5c0-.7.55-1.25 1.25-1.25h3l1.5 1.5H13c.7 0 1.25.55 1.25 1.25v6c0 .7-.55 1.25-1.25 1.25H3c-.7 0-1.25-.55-1.25-1.25z" />
+    <path d="M2 4.75a1.5 1.5 0 0 1 1.5-1.5H6l1.5 1.5h5a1.5 1.5 0 0 1 1.5 1.5v5.5a1.5 1.5 0 0 1-1.5 1.5h-9a1.5 1.5 0 0 1-1.5-1.5z" />
   ),
   keys: (
     <>
-      <rect x="1.75" y="4" width="12.5" height="8" rx="1.5" />
-      <path d="M4.5 6.75h.01M7 6.75h.01M9.5 6.75h.01M12 6.75h.01M5 9.5h6" />
+      <rect x="2" y="4" width="12" height="8" rx="2" />
+      <path d="M4.25 6.75h.01M6.75 6.75h.01M9.25 6.75h.01M11.75 6.75h.01M5 9.5h6" />
     </>
   ),
   check: <path d="m3.5 8.5 3 3 6-7" />,
@@ -99,7 +99,7 @@ const shapes: Record<IconName, ReactNode> = {
       <path d="M3 6v6.25c0 .55.45 1 1 1h8c.55 0 1-.45 1-1V6M6.5 8.75h3" />
     </>
   ),
-  bell: <path d="M4 11V7a4 4 0 0 1 8 0v4l1.25 1.5H2.75zM6.5 14.25h3" />,
+  bell: <path d="M4 10.5v-4a4 4 0 0 1 8 0v4l1.25 1.5H2.75zM6.5 13.75h3" />,
   running: <path d="M5.5 3.5v9l7-4.5z" />,
   terminal: <path d="m3.5 4.5 3.5 3.5-3.5 3.5M8.5 11.5h4" />,
   agents: (
@@ -116,19 +116,19 @@ const shapes: Record<IconName, ReactNode> = {
   "chevron-down": <path d="M3.5 6 8 10.5 12.5 6" />,
   sidebar: (
     <>
-      <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5" />
+      <rect x="2" y="2.75" width="12" height="10.5" rx="2" />
       <path d="M6.25 2.75v10.5" />
     </>
   ),
   rail: (
     <>
-      <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5" />
+      <rect x="2" y="2.75" width="12" height="10.5" rx="2" />
       <path d="M9.75 2.75v10.5" />
     </>
   ),
   diff: (
     <>
-      <rect x="2.75" y="1.75" width="10.5" height="12.5" rx="2" />
+      <rect x="2.75" y="2" width="10.5" height="12" rx="2" />
       <path d="M8 4.5v4M6 6.5h4M6 11h4" />
     </>
   ),
@@ -148,10 +148,6 @@ const shapes: Record<IconName, ReactNode> = {
     </>
   ),
 };
-
-export function iconShape(name: IconName): ReactNode {
-  return shapes[name];
-}
 
 export function Icon({ name, size = 14 }: { name: IconName; size?: number }) {
   return (
