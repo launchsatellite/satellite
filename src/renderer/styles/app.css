@@ -330,16 +330,7 @@ body {
   animation-delay: -200ms;
 }
 
-.working-turn {
-  transform-origin: 8px 8px;
-  animation: working-turn 1200ms steps(8) infinite;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .working-turn {
-    animation: none;
-  }
-
   .terminal-waiting > div > div > span {
     animation: none;
   }
@@ -356,12 +347,6 @@ body {
 
   to {
     visibility: visible;
-  }
-}
-
-@keyframes working-turn {
-  to {
-    transform: rotate(1turn);
   }
 }
 

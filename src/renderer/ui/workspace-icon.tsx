@@ -8,11 +8,11 @@ interface WorkspaceIconProps {
 }
 
 const marks: Record<Exclude<PixelState, "idle">, { icon: IconName; look: string }> = {
-  running: { icon: "running", look: "stroke-idle" },
-  working: { icon: "refresh", look: "stroke-working working-turn" },
-  "needs-you": { icon: "bell", look: "stroke-sigfg" },
-  ready: { icon: "pull-request", look: "stroke-volt-edge" },
-  done: { icon: "check", look: "stroke-lilac-edge" },
+  running: { icon: "running", look: "text-idle" },
+  working: { icon: "progress", look: "text-working" },
+  "needs-you": { icon: "bell", look: "text-sigfg" },
+  ready: { icon: "pull-request", look: "text-volt-edge" },
+  done: { icon: "check", look: "text-lilac-edge" },
 };
 
 export function WorkspaceIcon({ state, testId, label }: WorkspaceIconProps) {
@@ -25,9 +25,10 @@ export function WorkspaceIcon({ state, testId, label }: WorkspaceIconProps) {
       aria-label={label}
       aria-hidden={label === undefined ? true : undefined}
       viewBox="0 0 16 16"
-      width={16}
-      height={16}
+      width={14}
+      height={14}
       fill="none"
+      stroke="currentColor"
       strokeWidth={1.5}
       strokeLinecap="round"
       strokeLinejoin="round"
