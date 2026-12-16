@@ -254,7 +254,7 @@ row 15  upuuyulluugpuuyl
 
 ## Motion
 
-Broadcast moves in steps on the pixel grid, never with easing. In the app motion is functional at 120ms, and status changes step. The launch moment and the start page's slowly shifting mosaic are the brand's own animations. A terminal still starting steps one ultraviolet pixel along three, and a working workspace icon lights its four pixels in turn. The mosaic field resolves into Twin, then the wordmark arrives, over 4.2 seconds. With reduced motion every animation shows its final frame.
+Broadcast moves in steps on the pixel grid, never with easing. In the app motion is functional at 120ms, and status changes step. The launch moment and the start page's slowly shifting mosaic are the brand's own animations. A terminal still starting steps one ultraviolet pixel along three, and a working workspace icon lights its four pixels in turn. The mosaic field resolves into Twin, then the wordmark arrives, over 4.2 seconds. With reduced motion every animation shows its final frame, and the working workspace icon holds its first pixel lit.
 
 ## Voice
 
