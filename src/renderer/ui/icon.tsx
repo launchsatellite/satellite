@@ -6,7 +6,6 @@ export type IconName =
   | "search"
   | "close"
   | "refresh"
-  | "progress"
   | "branch"
   | "folder"
   | "keys"
@@ -76,12 +75,6 @@ const shapes: Record<IconName, ReactNode> = {
   close: <path d="M4 4l8 8M12 4l-8 8" />,
   extension: <rect x="2.75" y="2.75" width="10.5" height="10.5" rx="2.5" />,
   refresh: <path d="M13 8a5 5 0 1 1-1.46-3.54M13 2.75v2.5h-2.5" />,
-  progress: (
-    <>
-      <circle cx="8" cy="8" r="5.25" />
-      <path d="M8 5.25a2.75 2.75 0 0 1 0 5.5z" fill="currentColor" stroke="none" />
-    </>
-  ),
   branch: (
     <>
       <circle cx="5" cy="3.75" r="1.5" />
@@ -155,10 +148,6 @@ const shapes: Record<IconName, ReactNode> = {
     </>
   ),
 };
-
-export function iconShape(name: IconName): ReactNode {
-  return shapes[name];
-}
 
 export function Icon({ name, size = 14 }: { name: IconName; size?: number }) {
   return (

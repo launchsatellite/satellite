@@ -619,7 +619,10 @@ footer .wrap{display:flex;align-items:center;gap:16px}
   <symbol id="i-archive" viewBox="0 0 16 16"><rect x="2" y="2.75" width="12" height="3.25" rx="1"/><path d="M3 6v6.25c0 .55.45 1 1 1h8c.55 0 1-.45 1-1V6M6.5 8.75h3"/></symbol>
   <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
   <symbol id="i-refresh" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.46-3.54M13 2.75v2.5h-2.5"/></symbol>
-  <symbol id="i-progress" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.25"/><path d="M8 5.25a2.75 2.75 0 0 1 0 5.5z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="ws-working" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><g fill="currentColor" stroke="none"><rect x="5.5" y="5.5" width="2.25" height="2.25" rx=".5"/><g opacity=".3"><rect x="8.25" y="5.5" width="2.25" height="2.25" rx=".5"/><rect x="8.25" y="8.25" width="2.25" height="2.25" rx=".5"/><rect x="5.5" y="8.25" width="2.25" height="2.25" rx=".5"/></g></g></symbol>
+  <symbol id="ws-needs" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><path d="M8 5.25v3.25M8 10.75h.01"/></symbol>
+  <symbol id="ws-ready" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><path d="M8 10.75V5.5M5.75 7.75 8 5.5l2.25 2.25"/></symbol>
+  <symbol id="ws-done" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><path d="m5.5 8.25 1.75 1.75 3.25-4"/></symbol>
   <symbol id="i-sidebar" viewBox="0 0 16 16"><rect x="2" y="2.75" width="12" height="10.5" rx="2"/><path d="M6.25 2.75v10.5"/></symbol>
   <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.75"/><path d="M8 7.5v3.25M8 5.25h.01"/></symbol>
   <symbol id="i-more" viewBox="0 0 16 16"><g fill="currentColor" stroke="none"><circle cx="3.5" cy="8" r="1.25"/><circle cx="8" cy="8" r="1.25"/><circle cx="12.5" cy="8" r="1.25"/></g></symbol>
@@ -951,10 +954,10 @@ footer .wrap{display:flex;align-items:center;gap:16px}
       <div class="kx-r"><span class="kx-n">Sidebar rows</span><div class="kx-s"><div class="k-side">
         <div class="s-repo"><svg class="icon" viewBox="0 0 16 16"><path d="M3.5 6 8 10.5 12.5 6"/></svg>satellite</div>
         <div class="s-ws"><span class="k-wi"><i></i></span>main</div>
-        <div class="s-ws on"><svg class="icon k-wsi uv"><use href="#i-progress"/></svg>worktree-safety<span class="k-ro">4M</span></div>
-        <div class="s-ws"><svg class="icon k-wsi sig"><use href="#i-bell"/></svg>pr-tab<span class="k-ro">↑3</span></div>
-        <div class="s-ws new"><svg class="icon k-wsi lil"><use href="#i-check"/></svg>csv-export<span class="k-ro lil">Done</span></div>
-        <div class="s-ws"><svg class="icon k-wsi volt"><use href="#i-pr"/></svg>pty-resize<span class="k-ro">Ready</span></div>
+        <div class="s-ws on"><svg class="icon k-wsi uv"><use href="#ws-working"/></svg>worktree-safety<span class="k-ro">4M</span></div>
+        <div class="s-ws"><svg class="icon k-wsi sig"><use href="#ws-needs"/></svg>pr-tab<span class="k-ro">↑3</span></div>
+        <div class="s-ws new"><svg class="icon k-wsi lil"><use href="#ws-done"/></svg>csv-export<span class="k-ro lil">Done</span></div>
+        <div class="s-ws"><svg class="icon k-wsi volt"><use href="#ws-ready"/></svg>pty-resize<span class="k-ro">Ready</span></div>
       </div></div></div>
       <div class="kx-r"><span class="kx-n">Tabs</span><div class="kx-s" style="gap:14px"><div class="k-tabs"><span class="k-tab on"><i class="k-pix uv"></i>Login button bug</span><span class="k-tab"><svg class="icon"><use href="#i-diff"/></svg>session.ts</span></div><div class="k-seg"><span class="on">Side by side</span><span>Inline</span></div></div></div>
       <div class="kx-r"><span class="kx-n">Menu</span><div class="kx-s"><div class="k-menu">
