@@ -9,10 +9,10 @@ The sidebar shape the feature needs, specified in [002](../002-shell-and-project
 - `src/renderer/ui/plate.tsx`, the plate the Deck had alone, a 28px tile, name, most urgent pixel and count, one live line and an optional readout at the line's right.
 - `src/renderer/ui/project-tile.tsx`, the 28px size with a 7px corner.
 - `src/renderer/deck/deck-plate.tsx` draws through the plate. `deck-line.ts` gains the line for a project with no session.
-- `src/renderer/projects/sidebar.tsx`, a project is its plate, pressing it opens the main workspace, its caret folds, every other workspace one level under it with pull requests read as merged folded into one line.
+- `src/renderer/projects/plate-rows.ts` and `src/renderer/projects/sidebar.tsx`, a project is its plate, pressing it opens the main workspace, its caret folds, every other workspace one level under it with pull requests read as merged folded into one line.
 - `src/renderer/projects/workspace-groups.ts`, `board-tiles.tsx` and `app-window.tsx` keep their nesting for the Board, the rail and the page, unchanged.
 - Docs, `DESIGN.md` project row and plate, `SATELLITE.md` sidebar, specs 002 and 022.
-- Proof, `deck-line.test.ts` and a new `sidebar-rows.test.ts` for the row order and the merged fold, scenarios `nested-worktrees`, `two-projects` and `deck` in light and dark, `./scripts/check`, the journeys that press project rows.
+- Proof, `deck-line.test.ts` and a new `plate-rows.test.ts` for the row order, the merged fold and the count, scenarios `nested-worktrees`, `two-projects` and `deck` in light and dark, `./scripts/check`, the journeys that press project rows.
 
 ## 2. Where agents work, `spec/023-agent-places`
 
