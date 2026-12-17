@@ -61,11 +61,22 @@ import {
   answersQuestion,
   declinesQuestion,
   interruptsTurn,
+  mainThread,
   nextState,
   primaryClick,
   type SessionEvent,
   type SessionState,
+  type ToolPlace,
 } from "../sessions/session-status.ts";
+import {
+  allRested,
+  placed,
+  rested,
+  workPlaces,
+  workspaceAt,
+  type AgentWork,
+} from "../sessions/agent-work.ts";
+import type { WorkspaceFolder } from "../workspaces/worktree-nesting.ts";
 import {
   removeSettingsFile,
   sweepSettingsFiles,
@@ -109,6 +120,13 @@ interface TerminalOptions {
   terminals: Terminals;
   onNeeding: (needing: readonly Needing[]) => void;
   profiles: Pick<ProfileStore, "profile" | "profileOf">;
+  foldersOf?: (projectId: string) => Promise<readonly WorkspaceFolder[]>;
+}
+interface WorkTrack {
+  work: AgentWork;
+  queue: Promise<void>;
+  timer?: NodeJS.Timeout | undefined;
+  waiting: boolean;
 }
 interface Launch {
   readonly command: ResolvedCommand;
@@ -192,6 +210,7 @@ const logins: Readonly<Record<ProfileTool, readonly string[]>> = {
   codex: ["login"],
 };
 const statusGapMs = 100;
+const workGapMs = 500;
 const pasteStart = "\u001b[200~";
 export const interruptQuietMs = 3000;
 export const hooksOffAfterMs = 8000;
@@ -278,6 +297,7 @@ export function createTerminalSessions({
   terminals,
   onNeeding,
   profiles,
+  foldersOf,
 }: TerminalOptions): TerminalSessions {
   const sessions = new Map<string, Session>();
   const unsettled = new Set<Session>();
@@ -340,7 +360,85 @@ export function createTerminalSessions({
     );
   };
 
+  const tracks = new WeakMap<WorkspaceSession, WorkTrack>();
+
+  const showWork = (session: WorkspaceSession, track: WorkTrack) => {
+    if (track.timer !== undefined) {
+      track.waiting = true;
+      return;
+    }
+    track.waiting = false;
+    session.owner.emit("sessions.work", { id: session.id, places: workPlaces(track.work) });
+    track.timer = setTimeout(() => {
+      track.timer = undefined;
+      if (track.waiting) showWork(session, track);
+    }, workGapMs);
+  };
+
+  const changeWork = (
+    session: WorkspaceSession,
+    track: WorkTrack,
+    change: (work: AgentWork) => AgentWork,
+  ) => {
+    const next = change(track.work);
+    if (next === track.work) return;
+    track.work = next;
+    showWork(session, track);
+  };
+
+  const placeAgent = async (
+    session: WorkspaceSession,
+    track: WorkTrack,
+    agent: string,
+    place: ToolPlace,
+  ) => {
+    const folders = await (foldersOf?.(session.workspace.projectId) ?? []);
+    const found = workspaceAt(folders, session.workspace.workspace, place.path);
+    if (found === undefined || session.ended) return;
+    const file = place.named ? found.file : null;
+    changeWork(session, track, (work) => placed(work, agent, found.workspace, file, Date.now()));
+  };
+
+  const followWork = (session: Session, event: SessionEvent) => {
+    if (session.program !== "claude") return;
+    let track = tracks.get(session);
+    if (track === undefined) {
+      if (event.name !== "PostToolUse" && event.name !== "PostToolUseFailure") return;
+      track = { work: new Map(), queue: Promise.resolve(), waiting: false };
+      tracks.set(session, track);
+    }
+    const known = track;
+    const step = async () => {
+      switch (event.name) {
+        case "PostToolUse":
+        case "PostToolUseFailure":
+          if (event.place !== undefined && event.agent !== null) {
+            await placeAgent(session, known, event.agent, event.place);
+          }
+          return;
+        case "SubagentStop":
+          if (event.agent !== null)
+            changeWork(session, known, (work) => rested(work, event.agent ?? ""));
+          return;
+        case "Stop":
+        case "StopFailure":
+        case "Interrupted":
+          changeWork(session, known, (work) => rested(work, mainThread));
+          return;
+        case "Exit":
+          changeWork(session, known, allRested);
+          return;
+        default:
+          return;
+      }
+    };
+    known.queue = known.queue.then(step).catch((error: unknown) => {
+      console.error("An agent's place could not be followed", error);
+    });
+  };
+
   const move = (session: Session, event: SessionEvent) => {
+    followWork(session, event);
     session.state = nextState(session.state, event);
     if (!needsYou(session.state.status)) session.dismissed = false;
     tellNeeding();
@@ -608,6 +706,7 @@ export function createTerminalSessions({
     session.ended = true;
     clearTimeout(session.quietTimer);
     clearTimeout(session.reportTimer);
+    followWork(session, { name: "Exit" });
     session.state = nextState(session.state, { name: "Exit" });
     tellNeeding();
     clearTimeout(session.statusTimer);

@@ -20,7 +20,7 @@ export type AgentWork = ReadonlyMap<string, AgentPlace>;
 export const pathLimit = 4096;
 const agentLimit = 16;
 
-export function placeOf(
+export function workspaceAt(
   folders: readonly WorkspaceFolder[],
   own: WorkspaceKey,
   path: string,

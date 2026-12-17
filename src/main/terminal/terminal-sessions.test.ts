@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { setTimeout as delay } from "node:timers/promises";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { WorkspaceRef } from "../../shared/bridge-contract.ts";
+import { bridgeEvents, type WorkspaceRef } from "../../shared/bridge-contract.ts";
 import type { SavedAgent } from "../agents/saved-agents.ts";
 import { createPageOwners } from "../bridge/page-owners.ts";
 import { BridgeFailure } from "../bridge/registry.ts";
@@ -123,6 +123,8 @@ async function exists(path: string): Promise<boolean> {
   );
 }
 
+const waitLong = { timeout: 5000 };
+
 describe("createTerminalSessions", () => {
   let ptys: {
     pid: number;
@@ -145,6 +147,7 @@ describe("createTerminalSessions", () => {
       profileOf?: (projectId: string) => Promise<StoredProfile | undefined>;
       profile?: StoredProfile;
       environment?: Overlay;
+      foldersOf?: (projectId: string) => Promise<readonly { key: string; path: string }[]>;
     } = {},
   ) =>
     createTerminalSessions({
@@ -156,6 +159,7 @@ describe("createTerminalSessions", () => {
           : Promise.resolve(folder);
       },
       environment: () => Promise.resolve(options.environment ?? emptyOverlay),
+      ...(options.foldersOf === undefined ? {} : { foldersOf: options.foldersOf }),
       listener: Promise.resolve(options.listener),
       last: options.last ?? fakeLast(),
       agents: {
@@ -1236,6 +1240,51 @@ describe("createTerminalSessions", () => {
     sessions.hookEvent(first ?? "", { name: "PermissionRequest", agent: "" }, null);
     ptys[0]?.exit(0);
     expect(onNeeding).toHaveBeenLastCalledWith([]);
+  });
+
+  it("tells the page where the agents of a session work, in order", async () => {
+    const listener = fakeListener();
+    const worktree = join(folders.get("main") ?? "", ".claude", "worktrees", "auth");
+    const sessions = create({
+      listener,
+      foldersOf: () =>
+        Promise.resolve([
+          { key: "main", path: folders.get("main") ?? "" },
+          { key: otherWorkspace, path: worktree },
+        ]),
+    });
+    const { mine, sent } = owners();
+    await sessions.handlers["terminal.start"]({ id: terminalId(1), ...size }, mine);
+    const launchId = listener.open.mock.calls[0]?.[0] ?? "";
+    const tool = (agent: string, path: string, named = true) => {
+      sessions.hookEvent(launchId, { name: "PostToolUse", agent, place: { path, named } }, null);
+    };
+    const work = () =>
+      sent.mock.calls.flatMap(([, event, payload]) =>
+        event === "sessions.work"
+          ? [
+              bridgeEvents["sessions.work"]
+                .parse(payload)
+                .places.map(({ workspace, active, file }) => ({ workspace, active, file })),
+            ]
+          : [],
+      );
+    tool("", join(folders.get("main") ?? "", "app.ts"));
+    tool("agent-1", join(worktree, "src", "login.ts"));
+    sessions.hookEvent(launchId, { name: "SubagentStop", agent: "agent-1" }, null);
+    await vi.waitFor(() => {
+      expect(work().at(-1)).toEqual([
+        { workspace: otherWorkspace, active: false, file: join("src", "login.ts") },
+      ]);
+    }, waitLong);
+    expect(work()[0]).toEqual([
+      { workspace: otherWorkspace, active: true, file: join("src", "login.ts") },
+    ]);
+    tool("", worktree, false);
+    sessions.hookEvent(launchId, { name: "Stop" }, null);
+    await vi.waitFor(() => {
+      expect(work().at(-1)).toEqual([{ workspace: otherWorkspace, active: false, file: null }]);
+    }, waitLong);
   });
 
   it("records the session id the latest hook carried, so a cleared session resumes as shown", async () => {

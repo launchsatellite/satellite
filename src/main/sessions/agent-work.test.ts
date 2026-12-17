@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { allRested, placed, placeOf, rested, workPlaces, type AgentWork } from "./agent-work.ts";
+import {
+  allRested,
+  placed,
+  workspaceAt,
+  rested,
+  workPlaces,
+  type AgentWork,
+} from "./agent-work.ts";
 
 const folders = [
   { key: "main", path: "/repo" },
@@ -8,26 +15,32 @@ const folders = [
 ];
 const none: AgentWork = new Map();
 
-describe("placeOf", () => {
+describe("workspaceAt", () => {
   it("finds the deepest workspace that holds the path, with the file inside it", () => {
-    expect(placeOf(folders, "main", "/repo/.claude/worktrees/auth/src/login.ts", "linux")).toEqual({
+    expect(
+      workspaceAt(folders, "main", "/repo/.claude/worktrees/auth/src/login.ts", "linux"),
+    ).toEqual({
       workspace: "auth",
       file: "src/login.ts",
     });
-    expect(placeOf(folders, "main", "/data/satellite/worktrees/repo/billing", "linux")).toEqual({
-      workspace: "billing",
-      file: "",
-    });
+    expect(workspaceAt(folders, "main", "/data/satellite/worktrees/repo/billing", "linux")).toEqual(
+      {
+        workspace: "billing",
+        file: "",
+      },
+    );
   });
 
   it("places nothing in the session's own workspace, outside the project or for a bad path", () => {
-    expect(placeOf(folders, "main", "/repo/src/app.ts", "linux")).toBeUndefined();
-    expect(placeOf(folders, "auth", "/repo/.claude/worktrees/auth/a.ts", "linux")).toBeUndefined();
-    expect(placeOf(folders, "main", "/elsewhere/a.ts", "linux")).toBeUndefined();
-    expect(placeOf(folders, "main", "src/app.ts", "linux")).toBeUndefined();
-    expect(placeOf(folders, "main", "", "linux")).toBeUndefined();
+    expect(workspaceAt(folders, "main", "/repo/src/app.ts", "linux")).toBeUndefined();
     expect(
-      placeOf(folders, "main", `/repo/.claude/worktrees/auth/${"a".repeat(4096)}`, "linux"),
+      workspaceAt(folders, "auth", "/repo/.claude/worktrees/auth/a.ts", "linux"),
+    ).toBeUndefined();
+    expect(workspaceAt(folders, "main", "/elsewhere/a.ts", "linux")).toBeUndefined();
+    expect(workspaceAt(folders, "main", "src/app.ts", "linux")).toBeUndefined();
+    expect(workspaceAt(folders, "main", "", "linux")).toBeUndefined();
+    expect(
+      workspaceAt(folders, "main", `/repo/.claude/worktrees/auth/${"a".repeat(4096)}`, "linux"),
     ).toBeUndefined();
   });
 
@@ -36,7 +49,9 @@ describe("placeOf", () => {
       { key: "main", path: "C:\\repo" },
       { key: "auth", path: "C:\\repo\\.claude\\worktrees\\auth" },
     ];
-    expect(placeOf(windows, "main", "c:\\Repo\\.claude\\worktrees\\auth\\a.ts", "win32")).toEqual({
+    expect(
+      workspaceAt(windows, "main", "c:\\Repo\\.claude\\worktrees\\auth\\a.ts", "win32"),
+    ).toEqual({
       workspace: "auth",
       file: "a.ts",
     });
