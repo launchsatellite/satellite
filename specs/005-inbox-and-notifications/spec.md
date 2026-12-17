@@ -1,6 +1,6 @@
 # 005 Inbox and notifications
 
-Status **Done** · Depends on **004**
+Status **In progress** · Depends on **004**
 
 ## Why
 
@@ -27,7 +27,7 @@ With agents in many workspaces, the cost is not knowing which one is blocked. In
 | Inbox names the list in the sidebar, while needs you stays the state of a session or pull request | Needs you for both | One word for the list and another for the state, so a sentence about either reads once. |
 | Notifications only for needs you | Notifications when work finishes | Signal stays rare, so it always means the user is the blocker. |
 | A finished turn stays out of Inbox, its row keeping the done pixel until seen ([002](../002-shell-and-projects/spec.md)) | Listing finished turns in Inbox | A finished turn waits on nothing, so it is news to glance at, never a blocker. |
-| Inbox in the sidebar | A view in the centre | The centre belongs to the agent, and Inbox stays in sight whatever is selected. |
+| Inbox as a page in the centre, opened by a button with a count badge in the sidebar's foot | The list at the top of the sidebar | A list at the top pushed every project down and up as sessions asked and were answered. The plates' needs you edge already says where, and Cmd+J, the answer card and notifications still reach a waiting item without the page. |
 | Inbox derived from session statuses in both processes | A stored list | Every reason ends with its session and every session ends with its page load, so nothing is worth keeping. |
 | One notification per workspace entering Inbox, at most one every 5 seconds, a burst gathered into one | One per session or per request | A burst across many workspaces never floods the system. A need may be announced up to 5 seconds late. |
 | Satellite's own words and cleaned names in a notification | What the session asked | Notifications show on lock screens and stay in the system's history, and some systems read markup in the body. |
