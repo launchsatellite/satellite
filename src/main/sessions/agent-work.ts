@@ -55,22 +55,32 @@ export function placed(
   next.delete(agent);
   next.set(agent, { workspace, active: true, at, file: file === "" ? null : file });
   while (next.size > agentLimit) {
-    const oldest = next.keys().next().value;
-    if (oldest === undefined) break;
-    next.delete(oldest);
+    const resting = [...next].filter(([, place]) => !place.active);
+    const longest = resting.reduce<[string, AgentPlace] | undefined>(
+      (best, entry) => (best === undefined || entry[1].at < best[1].at ? entry : best),
+      undefined,
+    );
+    const dropped = longest?.[0] ?? next.keys().next().value;
+    if (dropped === undefined) break;
+    next.delete(dropped);
   }
   return next;
 }
 
-export function rested(work: AgentWork, agent: string): AgentWork {
+export function rested(work: AgentWork, agent: string, at: number): AgentWork {
   const place = work.get(agent);
   if (place?.active !== true) return work;
-  return new Map(work).set(agent, { ...place, active: false });
+  return new Map(work).set(agent, { ...place, active: false, at });
 }
 
-export function allRested(work: AgentWork): AgentWork {
+export function allRested(work: AgentWork, at: number): AgentWork {
   if (![...work.values()].some(({ active }) => active)) return work;
-  return new Map([...work].map(([agent, place]) => [agent, { ...place, active: false }]));
+  return new Map(
+    [...work].map(([agent, place]) => [
+      agent,
+      place.active ? { ...place, active: false, at } : place,
+    ]),
+  );
 }
 
 export function workPlaces(work: AgentWork): WorkPlace[] {

@@ -394,7 +394,11 @@ export function createTerminalSessions({
   ) => {
     const folders = await (foldersOf?.(session.workspace.projectId) ?? []);
     const found = workspaceAt(folders, session.workspace.workspace, place.path);
-    if (found === undefined || session.ended) return;
+    if (session.ended) return;
+    if (found === undefined) {
+      changeWork(session, track, (work) => rested(work, agent, Date.now()));
+      return;
+    }
     const file = place.named ? found.file : null;
     changeWork(session, track, (work) => placed(work, agent, found.workspace, file, Date.now()));
   };
@@ -417,16 +421,18 @@ export function createTerminalSessions({
           }
           return;
         case "SubagentStop":
-          if (event.agent !== null)
-            changeWork(session, known, (work) => rested(work, event.agent ?? ""));
+          if (event.agent !== null) {
+            const { agent } = event;
+            changeWork(session, known, (work) => rested(work, agent, Date.now()));
+          }
           return;
         case "Stop":
+          changeWork(session, known, (work) => rested(work, mainThread, Date.now()));
+          return;
         case "StopFailure":
         case "Interrupted":
-          changeWork(session, known, (work) => rested(work, mainThread));
-          return;
         case "Exit":
-          changeWork(session, known, allRested);
+          changeWork(session, known, (work) => allRested(work, Date.now()));
           return;
         default:
           return;
@@ -1213,7 +1219,7 @@ export function createTerminalSessions({
       if (session.quietTimer !== undefined) {
         if (event.name === "PostToolUse" || event.name === "PostToolUseFailure") {
           awaitQuiet(session);
-        } else {
+        } else if (event.name !== "SubagentStart" && event.name !== "SubagentStop") {
           clearTimeout(session.quietTimer);
           session.quietTimer = undefined;
         }

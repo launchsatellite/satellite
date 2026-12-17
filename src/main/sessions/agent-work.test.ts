@@ -49,9 +49,9 @@ describe("workspaceAt", () => {
       { key: "main", path: "/Volumes/Work/Repo" },
       { key: "auth", path: "/Volumes/Work/Repo/.claude/worktrees/auth" },
     ];
-    expect(workspaceAt(mac, "main", "/volumes/work/repo/.claude/worktrees/auth/a.ts", "darwin")).toEqual(
-      { workspace: "auth", file: "" },
-    );
+    expect(
+      workspaceAt(mac, "main", "/volumes/work/repo/.claude/worktrees/auth/a.ts", "darwin"),
+    ).toEqual({ workspace: "auth", file: "" });
     const decomposed = "/data/cafe\u0301/wt/a.ts";
     expect(
       workspaceAt([{ key: "wt", path: "/data/caf\u00e9/wt" }], "main", decomposed, "darwin"),
@@ -73,38 +73,42 @@ describe("workspaceAt", () => {
 });
 
 describe("agent places", () => {
-  it("moves an agent to its latest workspace and rests it on its stop", () => {
+  it("moves an agent to its latest workspace and rests it at its stop", () => {
     let work = placed(none, "a1", "auth", "src/login.ts", 1);
     work = placed(work, "a1", "billing", null, 2);
     expect(workPlaces(work)).toEqual([{ workspace: "billing", active: true, at: 2, file: null }]);
-    work = rested(work, "a1");
-    expect(workPlaces(work)).toEqual([{ workspace: "billing", active: false, at: 2, file: null }]);
+    work = rested(work, "a1", 5);
+    expect(workPlaces(work)).toEqual([{ workspace: "billing", active: false, at: 5, file: null }]);
   });
 
   it("keeps a workspace working while any of its agents works, with the latest file", () => {
     let work = placed(none, "a1", "auth", "a.ts", 1);
     work = placed(work, "a2", "auth", "b.ts", 2);
-    work = rested(work, "a2");
-    expect(workPlaces(work)).toEqual([{ workspace: "auth", active: true, at: 2, file: "b.ts" }]);
-    expect(workPlaces(allRested(work))).toEqual([
-      { workspace: "auth", active: false, at: 2, file: "b.ts" },
+    work = rested(work, "a2", 3);
+    expect(workPlaces(work)).toEqual([{ workspace: "auth", active: true, at: 3, file: "b.ts" }]);
+    expect(workPlaces(allRested(work, 4))).toEqual([
+      { workspace: "auth", active: false, at: 4, file: "a.ts" },
     ]);
   });
 
-  it("keeps the 16 most recent agents", () => {
-    let work = none;
-    for (let index = 0; index < 17; index += 1) {
-      work = placed(work, `a${String(index)}`, index === 0 ? "auth" : "billing", null, index);
+  it("drops the agent at rest longest first, and a working one only when all work", () => {
+    let work = placed(none, "worker", "auth", null, 0);
+    work = rested(placed(work, "early", "billing", null, 1), "early", 2);
+    for (let index = 0; index < 14; index += 1) {
+      work = placed(work, `a${String(index)}`, "billing", null, 10 + index);
     }
+    work = placed(work, "late", "billing", null, 30);
     expect(work.size).toBe(16);
-    expect(work.has("a0")).toBe(false);
-    expect(workPlaces(work).map(({ workspace }) => workspace)).toEqual(["billing"]);
+    expect(work.has("early")).toBe(false);
+    expect(work.get("worker")?.active).toBe(true);
+    work = placed(work, "later", "billing", null, 31);
+    expect(work.has("worker")).toBe(false);
   });
 
   it("leaves an unknown or resting agent as it was", () => {
-    const work = rested(placed(none, "a1", "auth", null, 1), "a1");
-    expect(rested(work, "a1")).toBe(work);
-    expect(rested(work, "a9")).toBe(work);
-    expect(allRested(work)).toBe(work);
+    const work = rested(placed(none, "a1", "auth", null, 1), "a1", 2);
+    expect(rested(work, "a1", 3)).toBe(work);
+    expect(rested(work, "a9", 3)).toBe(work);
+    expect(allRested(work, 3)).toBe(work);
   });
 });
