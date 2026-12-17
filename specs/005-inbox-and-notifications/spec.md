@@ -24,7 +24,7 @@ With agents in many workspaces, the cost is not knowing which one is blocked. In
 
 | Chosen | Rejected | Why |
 | --- | --- | --- |
-| Inbox names the list in the sidebar, while needs you stays the state of a session or pull request | Needs you for both | One word for the list and another for the state, so a sentence about either reads once. |
+| Inbox names the page, while needs you stays the state of a session or pull request | Needs you for both | One word for the list and another for the state, so a sentence about either reads once. |
 | Notifications only for needs you | Notifications when work finishes | Signal stays rare, so it always means the user is the blocker. |
 | A finished turn stays out of Inbox, its row keeping the done pixel until seen ([002](../002-shell-and-projects/spec.md)) | Listing finished turns in Inbox | A finished turn waits on nothing, so it is news to glance at, never a blocker. |
 | Inbox as a page in the centre, opened by a button with a count badge in the sidebar's foot | The list at the top of the sidebar | A list at the top pushed every project down and up as sessions asked and were answered. The plates' needs you edge already says where, and Cmd+J, the answer card and notifications still reach a waiting item without the page. |
