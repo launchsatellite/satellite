@@ -1,6 +1,6 @@
 # 005 Inbox and notifications
 
-Status **In progress** · Depends on **004**
+Status **Done** · Depends on **004**
 
 ## Why
 
@@ -28,6 +28,7 @@ With agents in many workspaces, the cost is not knowing which one is blocked. In
 | Notifications only for needs you | Notifications when work finishes | Signal stays rare, so it always means the user is the blocker. |
 | A finished turn stays out of Inbox, its row keeping the done pixel until seen ([002](../002-shell-and-projects/spec.md)) | Listing finished turns in Inbox | A finished turn waits on nothing, so it is news to glance at, never a blocker. |
 | Inbox as a page in the centre, opened by a button with a count badge in the sidebar's foot | The list at the top of the sidebar | A list at the top pushed every project down and up as sessions asked and were answered. The plates' needs you edge already says where, and Cmd+J, the answer card and notifications still reach a waiting item without the page. |
+| Items in Inbox show no wait time | An age on each item | An age is a timer by another name, and the order already says which waited longest. |
 | Inbox derived from session statuses in both processes | A stored list | Every reason ends with its session and every session ends with its page load, so nothing is worth keeping. |
 | One notification per workspace entering Inbox, at most one every 5 seconds, a burst gathered into one | One per session or per request | A burst across many workspaces never floods the system. A need may be announced up to 5 seconds late. |
 | Satellite's own words and cleaned names in a notification | What the session asked | Notifications show on lock screens and stay in the system's history, and some systems read markup in the body. |
@@ -47,7 +48,7 @@ Which pull requests need the user belongs to spec 008, which lists them here.
 
 ## Acceptance
 
-- [ ] The Inbox button in the sidebar's foot shows the count on a badge while something waits and none at 0, opens the Inbox page with sessions before pull requests, and an item there opens its workspace. Proof, the `inbox`, `frame` and `pull-request` journeys and `src/renderer/inbox/inbox.test.ts` on the order, and scenario `inbox` by looking in light and dark.
+- [x] The Inbox button in the sidebar's foot shows the count on a badge while something waits and none at 0, opens the Inbox page with sessions before pull requests, and an item there opens its workspace. Proof, the `inbox`, `frame` and `pull-request` journeys and `src/renderer/inbox/inbox.test.ts` on the order, and scenario `inbox` by looking in light and dark.
 
 - [x] A session asking for permission in a workspace that is not selected appears in Inbox with its reason. Proof, the `inbox` journey, which lists alpha asking while beta is selected, and `src/renderer/inbox/inbox.test.ts` on the reason's sentence.
 - [x] Answering the session removes the row. Proof, the same journey.
