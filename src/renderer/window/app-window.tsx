@@ -2546,6 +2546,28 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
             select({ projectId: selectedProject.id, workspace: holderHere.key });
           },
         };
+  const workHere =
+    selectedProject === undefined || selectedWorkspace === undefined
+      ? undefined
+      : sessions.workIn({ projectId: selectedProject.id, workspace: selectedWorkspace.key });
+  const leadWorkspace =
+    workHere === undefined
+      ? undefined
+      : selectedProject?.workspaces.find(({ key }) => key === workHere.tab.workspace.workspace);
+  const leadHere =
+    workHere === undefined || selectedProject === undefined || leadWorkspace === undefined
+      ? null
+      : {
+          session: workHere.tab.name,
+          label: workspaceLabel(selectedProject, leadWorkspace),
+          active: workHere.active,
+          at: workHere.at,
+          file: workHere.file,
+          onGo: () => {
+            select(workHere.tab.workspace);
+            sessions.activate(workHere.tab.key);
+          },
+        };
   const reads = (id: PanelId) => railReads && panels.isOpen(id);
   const panelViews: readonly (PanelView | false)[] =
     changesHere === null || selectedProject === undefined || selectedWorkspace === undefined
@@ -2827,6 +2849,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                   sessions={sessions}
                   selected={sessionsShown ? (sessionHere ?? null) : null}
                   holder={holderInRail}
+                  lead={leadHere}
                   tiled={sessionsShown ? boardTiles : null}
                   files={centreFiles}
                   fileHost={setFileHost}

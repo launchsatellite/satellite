@@ -1154,6 +1154,19 @@ export const bridgeEvents = {
     hooksOff: z.boolean(),
     reported: z.boolean(),
   }),
+  "sessions.work": z.strictObject({
+    id: terminalId,
+    places: z
+      .array(
+        z.strictObject({
+          workspace: workspaceKey,
+          active: z.boolean(),
+          at: z.number().int().nonnegative(),
+          file: z.string().max(4096).nullable(),
+        }),
+      )
+      .max(64),
+  }),
   "notices.open": z.strictObject({ workspace: workspaceRef }),
   "window.frame": windowFrame,
   "window.settings": empty,

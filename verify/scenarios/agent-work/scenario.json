@@ -1,0 +1,103 @@
+{
+  "description": "A repo whose lead Claude Code session in main hands work to a subagent. The workspace billing is Satellite's own, and the worktree auth sits in the repository's .claude/worktrees as an agent makes it. After a prompt the stand-in posts a subagent's edit of src/login.ts in auth, then once the journey marks subagent-done it posts that subagent's stop and ends its turn. Satellite is set to the light theme.",
+  "repo": [
+    {
+      "write": {
+        "path": "README.md",
+        "content": "# Verify repo\n"
+      }
+    },
+    {
+      "write": {
+        "path": ".gitignore",
+        "content": ".claude/worktrees/\n"
+      }
+    },
+    {
+      "git": ["init", "-b", "main"]
+    },
+    {
+      "git": ["add", "."]
+    },
+    {
+      "git": ["commit", "-m", "first commit"]
+    },
+    {
+      "git": ["worktree", "add", "-q", "-b", "auth", ".claude/worktrees/auth"]
+    }
+  ],
+  "home": [
+    {
+      "path": "interface.json",
+      "content": "{\"version\":1,\"selected\":null,\"columns\":{\"left\":248,\"right\":440},\"theme\":\"light\"}"
+    }
+  ],
+  "workspaces": [
+    {
+      "name": "billing",
+      "steps": []
+    }
+  ],
+  "gh": [
+    {
+      "args": ["--version"],
+      "stdout": "gh version 2.99.0 (stand-in)\n"
+    },
+    {
+      "args": ["auth", "status", "--active"],
+      "stdout": "github.com\n  ✓ Logged in to github.com account octo-verify (keyring)\n  - Active account: true\n"
+    }
+  ],
+  "claude": {
+    "version": "2.1.78 (Claude Code stand-in)",
+    "script": [
+      {
+        "print": "Claude Code stand-in\r\n> "
+      },
+      {
+        "await": "\r"
+      },
+      {
+        "hook": "UserPromptSubmit"
+      },
+      {
+        "print": "\u001b]0;◐ Auth cleanup\u0007"
+      },
+      {
+        "hook": "SubagentStart",
+        "fields": {
+          "agent_id": "agent-1"
+        }
+      },
+      {
+        "hook": "PostToolUse",
+        "file": ".claude/worktrees/auth/src/login.ts",
+        "fields": {
+          "agent_id": "agent-1",
+          "tool_name": "Edit"
+        }
+      },
+      {
+        "print": "\r\nHanded the login work to a subagent.\r\n"
+      },
+      {
+        "until": "subagent-done"
+      },
+      {
+        "hook": "SubagentStop",
+        "fields": {
+          "agent_id": "agent-1"
+        }
+      },
+      {
+        "hook": "Stop"
+      },
+      {
+        "print": "Done.\r\n> "
+      },
+      {
+        "await": "\r"
+      }
+    ]
+  }
+}

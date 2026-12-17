@@ -279,6 +279,47 @@ describe("startHookListener", () => {
     ]);
   });
 
+  it("tells where a tool worked, a named file before the folder it ran in", async () => {
+    const post = (name: string, body: unknown) =>
+      send({ path: `/hook/${launchId}/${name}`, body: JSON.stringify(body) });
+    await post("PostToolUse", {
+      agent_id: "agent-1",
+      cwd: "/repo",
+      tool_input: { file_path: "/repo/.claude/worktrees/auth/a.ts" },
+    });
+    await post("PostToolUseFailure", {
+      cwd: "/repo",
+      tool_input: { notebook_path: "/repo/n.ipynb" },
+    });
+    await post("PostToolUse", {
+      cwd: "/repo/.claude/worktrees/auth",
+      tool_input: { command: "ls" },
+    });
+    await post("PostToolUse", { cwd: 7, tool_input: { file_path: "x".repeat(4097) } });
+    await post("SubagentStart", { agent_id: "agent-1", cwd: "/repo" });
+    await post("SubagentStop", { agent_id: "agent-1" });
+    expect(events.map((entry) => entry.event)).toEqual([
+      {
+        name: "PostToolUse",
+        agent: "agent-1",
+        place: { path: "/repo/.claude/worktrees/auth/a.ts", named: true },
+      },
+      {
+        name: "PostToolUseFailure",
+        agent: mainThread,
+        place: { path: "/repo/n.ipynb", named: true },
+      },
+      {
+        name: "PostToolUse",
+        agent: mainThread,
+        place: { path: "/repo/.claude/worktrees/auth", named: false },
+      },
+      { name: "PostToolUse", agent: mainThread },
+      { name: "SubagentStart", agent: "agent-1" },
+      { name: "SubagentStop", agent: "agent-1" },
+    ]);
+  });
+
   it("knows which agent finished a tool that wrote a large file", async () => {
     const answer = await send({
       path: `/hook/${launchId}/PostToolUse`,

@@ -20,6 +20,8 @@ export const hookEvents = [
   "Notification",
   "Stop",
   "StopFailure",
+  "SubagentStart",
+  "SubagentStop",
 ] as const;
 
 const sessionIdSchema = z.uuid();
@@ -69,6 +71,8 @@ export function hookSettings(
       Notification: entry("Notification"),
       Stop: entry("Stop"),
       StopFailure: entry("StopFailure"),
+      SubagentStart: entry("SubagentStart"),
+      SubagentStop: entry("SubagentStop"),
     },
   };
 }
