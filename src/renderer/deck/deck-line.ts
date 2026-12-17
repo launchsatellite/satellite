@@ -4,7 +4,10 @@ export const deckInvite = "Ask anything, try an idea";
 
 const busiest: readonly ShownStatus[] = ["working", "done", "running", "idle", "stopped"];
 
-export function plateLine(tabs: readonly { name: string; status: ShownStatus }[]): {
+export function plateLine(
+  tabs: readonly { name: string; status: ShownStatus }[],
+  empty: string = deckInvite,
+): {
   text: string;
   needs: boolean;
 } {
@@ -14,5 +17,5 @@ export function plateLine(tabs: readonly { name: string; status: ShownStatus }[]
     const tab = tabs.find((each) => each.status === status);
     if (tab !== undefined) return { text: tab.name, needs: false };
   }
-  return { text: deckInvite, needs: false };
+  return { text: empty, needs: false };
 }

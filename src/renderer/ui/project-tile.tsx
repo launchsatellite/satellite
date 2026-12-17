@@ -3,7 +3,7 @@ import { isDeck } from "../../shared/deck.ts";
 import { DeckTile } from "./deck-tile.tsx";
 import { useLooks, type ProjectFace } from "../looks/project-looks.tsx";
 
-type TileSize = 14 | 18 | 56;
+type TileSize = 14 | 18 | 28 | 56;
 
 interface ProjectTileProps {
   projectId: string;
@@ -14,6 +14,7 @@ interface ProjectTileProps {
 const shapes: Record<TileSize, { box: string; cell: number }> = {
   14: { box: "size-[14px] rounded-[4px]", cell: 2 },
   18: { box: "size-[18px] rounded-[5px]", cell: 2 },
+  28: { box: "size-7 rounded-[7px]", cell: 3 },
   56: { box: "size-14 rounded-[14px]", cell: 5 },
 };
 

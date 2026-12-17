@@ -341,6 +341,7 @@ async function archiveMerged(session: AppSession): Promise<void> {
       `${name} never read as merged in the sidebar`,
     );
   }
+  await page.getByTestId("project-repo-merged").click();
   await page.getByTestId("workspace-repo-login-fix").click();
   await page.locator('[data-testid="next-step"][data-step="archive"]').click();
   await visible(session, "archive-dialog", "after the next step of a merged workspace");

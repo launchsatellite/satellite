@@ -2677,7 +2677,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                 processesFor={processesFor}
                 workingSince={sessions.workingSince}
                 unopened={sessions.unopened}
-                hasSession={hasSession}
+                tabsFor={sessions.agentsOf}
                 frame={frameLook}
                 frameRight={width - columns.sidebar}
                 updateVersion={updateReady}
