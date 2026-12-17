@@ -1165,7 +1165,7 @@ export const bridgeEvents = {
           file: z.string().max(4096).nullable(),
         }),
       )
-      .max(16),
+      .max(64),
   }),
   "notices.open": z.strictObject({ workspace: workspaceRef }),
   "window.frame": windowFrame,
