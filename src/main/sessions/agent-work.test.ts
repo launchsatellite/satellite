@@ -85,10 +85,17 @@ describe("agent places", () => {
     let work = placed(none, "a1", "auth", "a.ts", 1);
     work = placed(work, "a2", "auth", "b.ts", 2);
     work = rested(work, "a2", 3);
-    expect(workPlaces(work)).toEqual([{ workspace: "auth", active: true, at: 3, file: "b.ts" }]);
+    expect(workPlaces(work)).toEqual([{ workspace: "auth", active: true, at: 2, file: "b.ts" }]);
     expect(workPlaces(allRested(work, 4))).toEqual([
-      { workspace: "auth", active: false, at: 4, file: "a.ts" },
+      { workspace: "auth", active: false, at: 4, file: "b.ts" },
     ]);
+  });
+
+  it("never takes a stop for a newer step", () => {
+    let work = placed(none, "a1", "auth", "a.ts", 1);
+    work = placed(work, "a2", "auth", "b.ts", 2);
+    work = rested(work, "a1", 3);
+    expect(workPlaces(work)).toEqual([{ workspace: "auth", active: true, at: 2, file: "b.ts" }]);
   });
 
   it("keeps every working agent and the 16 most recently at rest, up to 64", () => {
