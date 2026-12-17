@@ -365,6 +365,14 @@ function assemble(home: string): Parts {
     last,
     terminals: terminalProcess,
     profiles: onYourSetup(profiles),
+    foldersOf: async (projectId) => {
+      const project = await projects.store.project(projectId).catch(() => undefined);
+      if (project === undefined) return [];
+      return [
+        { key: "main", path: project.path },
+        ...project.workspaces.map((workspace) => ({ key: workspace.id, path: workspace.path })),
+      ];
+    },
     onNeeding: (needing) => {
       needingSessions = needing;
       notices.update([...needingSessions, ...needingPullRequests]);

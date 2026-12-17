@@ -79,6 +79,8 @@ describe("hookSettings", () => {
       "Notification",
       "Stop",
       "StopFailure",
+      "SubagentStart",
+      "SubagentStop",
     ]);
     for (const event of hookEvents) {
       expect(settings.hooks[event]).toEqual([
