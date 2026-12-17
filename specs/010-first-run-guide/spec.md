@@ -10,7 +10,7 @@ A new user sees three columns and no agent, and has to guess that a workspace is
 
 - The guide starts once the first project is added. The start page never holds it.
 - One small card sits beside the control it explains, with a grey ring around that control. Nothing is dimmed, nothing is blocked and the card takes no focus by itself. Show the guide moves focus into the card, the card draws the standard focus ring while it holds keyboard focus, and the card and ring step aside while a dialog or the command menu is open.
-- Four steps, each a readout, a title, one sentence and one action. Step 01 sits beside New workspace in the sidebar, 02 beside the start button in the centre, 03 beside the top of the rail and 04 beside the Inbox group.
+- Four steps, each a readout, a title, one sentence and one action. Step 01 sits beside New workspace in the sidebar, 02 beside the start button in the centre, 03 beside the top of the rail and 04 beside the Inbox button in the sidebar's foot.
   - 01 Make a workspace. "A workspace is a git worktree and a branch made in one step with your agent started in it, so agents work side by side and never in each other's files."
   - 02 Start your agent. "This is your own agent in a real terminal, with your settings and skills, and its prompt is the only place you type."
   - 03 Read what it did. "The panels here show the work in this workspace, read only, because your agent does the writing."
