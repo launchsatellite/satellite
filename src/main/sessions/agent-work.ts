@@ -39,7 +39,9 @@ export function workspaceAt(
   if (deepest === undefined || deepest.key === own) return undefined;
   if (samePath(deepest.path, path, platform)) return { workspace: deepest.key, file: "" };
   const paths = platform === "win32" ? win32 : posix;
-  return { workspace: deepest.key, file: paths.relative(deepest.path, path) };
+  const file = paths.relative(deepest.path, path);
+  const climbs = file === ".." || file.startsWith(`..${paths.sep}`) || paths.isAbsolute(file);
+  return { workspace: deepest.key, file: climbs ? "" : file };
 }
 
 export function placed(
