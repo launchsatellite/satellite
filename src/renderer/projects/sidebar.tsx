@@ -90,6 +90,10 @@ const caretReveal = "opacity-0 group-hover:opacity-100 group-has-[:focus-visible
 const hoverHide =
   "group-hover:invisible group-has-[:focus-visible]:invisible group-has-[[data-popup-open]]:invisible";
 const noSessionLine = "No session yet";
+const actionRoom =
+  "group-hover:min-w-[52px] group-has-[:focus-visible]:min-w-[52px] group-has-[[data-popup-open]]:min-w-[52px]";
+const actionRoomFolding =
+  "group-hover:min-w-[74px] group-has-[:focus-visible]:min-w-[74px] group-has-[[data-popup-open]]:min-w-[74px]";
 
 function readoutParts(
   workspace: WorkspaceView,
@@ -309,13 +313,17 @@ function MergedRows({
   rows,
   testId,
   name,
+  opened,
+  onToggle,
 }: {
   rows: readonly RowProps[];
   testId: string;
   name: string;
+  opened: boolean;
+  onToggle: (open: boolean) => void;
 }) {
   const listId = useId();
-  const [open, setOpen] = useState(false);
+  const open = opened || rows.some(({ current }) => current);
   const count = rows.length === 1 ? "1 merged worktree" : `${String(rows.length)} merged worktrees`;
   return (
     <li>
@@ -326,7 +334,7 @@ function MergedRows({
         aria-controls={listId}
         aria-label={open ? `Fold the ${count} in ${name}` : `Show the ${count} in ${name}`}
         onClick={() => {
-          setOpen(!open);
+          onToggle(!open);
         }}
         className={`flex h-[26px] w-full items-center gap-[6px] pl-[21px] text-left text-[12px] text-dim hover:text-fg2 ${rowLook(false)} ${rowRing}`}
       >
@@ -387,6 +395,7 @@ function ProjectRows({
 }) {
   const name = visibleText(project.name);
   const listId = useId();
+  const [mergedOpen, setMergedOpen] = useState(false);
   const missing = project.missing !== null;
   const profile = useProfiles().profileOf(project.id);
   const here = selected?.projectId === project.id ? selected.workspace : undefined;
@@ -418,9 +427,8 @@ function ProjectRows({
   const { rows, merged } = plateRows(
     all,
     ({ pullRequest, pixel }) => pullRequest?.state === "merged" && pixel === "idle",
-    here,
   );
-  const shown = folded ? rows.filter(({ current }) => current) : rows;
+  const shown = folded ? [...rows, ...merged].filter(({ current }) => current) : rows;
   const hidden = rows.length + merged.length - shown.length;
   const foldable = rows.length + merged.length > 0;
   const mainRef = { projectId: project.id, workspace: "main" as const };
@@ -436,6 +444,7 @@ function ProjectRows({
   const label = [
     project.name,
     showParent ? project.parent : undefined,
+    profile === undefined ? undefined : `${profile.name} profile`,
     missing ? "missing" : state,
     line.text,
     branch === null ? undefined : `on ${branch}`,
@@ -487,7 +496,7 @@ function ProjectRows({
           }
           end={
             <span
-              className={`flex items-center gap-[6px] font-pixel text-[11px] text-dim uppercase ${hoverHide} ${folded && foldable ? "pr-[22px]" : ""}`}
+              className={`flex items-center justify-end gap-[6px] font-pixel text-[11px] text-dim uppercase ${hoverHide} ${foldable ? actionRoomFolding : actionRoom} ${folded && foldable ? "pr-[22px]" : ""}`}
             >
               {missing ? (
                 <span>Missing</span>
@@ -501,7 +510,7 @@ function ProjectRows({
               )}
             </span>
           }
-          line={line.text}
+          line={<VisibleName text={line.text} />}
           lineEnd={
             <>
               {main !== undefined && (
@@ -525,7 +534,12 @@ function ProjectRows({
                 </span>
               )}
               {profile !== undefined && (
-                <span className="pointer-events-auto relative z-[1] flex">
+                <span
+                  className="pointer-events-auto relative z-[1] flex"
+                  onClick={() => {
+                    onSelect(mainRef);
+                  }}
+                >
                   <ProfileLetter name={profile.name} hue={profile.hue} testId={`mark-${testId}`} />
                 </span>
               )}
@@ -602,7 +616,15 @@ function ProjectRows({
               <WorkspaceRow {...each} />
             </li>
           ))}
-          {!folded && merged.length > 0 && <MergedRows rows={merged} testId={testId} name={name} />}
+          {!folded && merged.length > 0 && (
+            <MergedRows
+              rows={merged}
+              testId={testId}
+              name={name}
+              opened={mergedOpen}
+              onToggle={setMergedOpen}
+            />
+          )}
         </ul>
       )}
     </>

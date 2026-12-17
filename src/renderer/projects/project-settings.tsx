@@ -208,8 +208,8 @@ function IconChoice({ project }: { project: ProjectView }) {
         <div className="flex flex-wrap items-start gap-5">
           <div data-testid="look-preview" className="flex flex-col items-start gap-3">
             <TileFace face={face} size={56} />
-            <span className="flex h-7 w-[200px] items-center gap-2 rounded-[8px] bg-win px-[6px] text-[13px] font-semibold">
-              <TileFace face={face} />
+            <span className="flex h-[50px] w-[200px] items-center gap-[10px] rounded-[10px] border border-line bg-bg px-[10px] text-[13px] font-semibold">
+              <TileFace face={face} size={28} />
               <span className="min-w-0 truncate">
                 <VisibleName text={project.name} />
               </span>

@@ -30,4 +30,4 @@ The sidebar shape the feature needs, specified in [002](../002-shell-and-project
 - `src/renderer/sessions/sessions-pane.tsx`, the sentences and actions.
 - `src/renderer/window/app-window.tsx`, Go to opens the workspace with that tab.
 - `verify/stand-ins/claude.ts`, a hook step's path fields relative to the session's folder. Scenario `agent-work`, journey `agent-work`.
-- Docs, `SATELLITE.md`, `ARCHITECTURE.md` if it names hook events, specs 004 and 023 Done, this plan deleted.
+- Docs, `SATELLITE.md`, `ARCHITECTURE.md` if it names hook events, spec 023 Done, this plan deleted. Spec 004 keeps its own status.
