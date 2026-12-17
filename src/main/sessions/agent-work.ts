@@ -18,7 +18,8 @@ export interface WorkPlace {
 export type AgentWork = ReadonlyMap<string, AgentPlace>;
 
 export const pathLimit = 4096;
-const agentLimit = 16;
+const restingLimit = 16;
+export const placeLimit = 64;
 
 export function workspaceAt(
   folders: readonly WorkspaceFolder[],
@@ -44,6 +45,21 @@ export function workspaceAt(
   return { workspace: deepest.key, file: climbs ? "" : file };
 }
 
+function pruned(next: Map<string, AgentPlace>): AgentWork {
+  const resting = [...next]
+    .filter(([, place]) => !place.active)
+    .toSorted(([, a], [, b]) => a.at - b.at);
+  for (const [agent] of resting.slice(0, Math.max(0, resting.length - restingLimit))) {
+    next.delete(agent);
+  }
+  while (next.size > placeLimit) {
+    const oldest = next.keys().next().value;
+    if (oldest === undefined) break;
+    next.delete(oldest);
+  }
+  return next;
+}
+
 export function placed(
   work: AgentWork,
   agent: string,
@@ -54,33 +70,21 @@ export function placed(
   const next = new Map(work);
   next.delete(agent);
   next.set(agent, { workspace, active: true, at, file: file === "" ? null : file });
-  while (next.size > agentLimit) {
-    const resting = [...next].filter(([, place]) => !place.active);
-    const longest = resting.reduce<[string, AgentPlace] | undefined>(
-      (best, entry) => (best === undefined || entry[1].at < best[1].at ? entry : best),
-      undefined,
-    );
-    const dropped = longest?.[0] ?? next.keys().next().value;
-    if (dropped === undefined) break;
-    next.delete(dropped);
-  }
-  return next;
+  return pruned(next);
 }
 
 export function rested(work: AgentWork, agent: string, at: number): AgentWork {
   const place = work.get(agent);
   if (place?.active !== true) return work;
-  return new Map(work).set(agent, { ...place, active: false, at });
+  return pruned(new Map(work).set(agent, { ...place, active: false, at }));
 }
 
 export function allRested(work: AgentWork, at: number): AgentWork {
   if (![...work.values()].some(({ active }) => active)) return work;
-  return new Map(
-    [...work].map(([agent, place]) => [
-      agent,
-      place.active ? { ...place, active: false, at } : place,
-    ]),
-  );
+  const next = new Map<string, AgentPlace>();
+  for (const [agent, place] of work)
+    next.set(agent, place.active ? { ...place, active: false, at } : place);
+  return pruned(next);
 }
 
 export function workPlaces(work: AgentWork): WorkPlace[] {

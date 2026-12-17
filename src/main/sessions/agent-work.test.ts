@@ -91,18 +91,25 @@ describe("agent places", () => {
     ]);
   });
 
-  it("drops the agent at rest longest first, and a working one only when all work", () => {
-    let work = placed(none, "worker", "auth", null, 0);
-    work = rested(placed(work, "early", "billing", null, 1), "early", 2);
-    for (let index = 0; index < 14; index += 1) {
-      work = placed(work, `a${String(index)}`, "billing", null, 10 + index);
+  it("keeps every working agent and the 16 most recently at rest, up to 64", () => {
+    let work = none;
+    for (let index = 0; index < 20; index += 1) {
+      work = rested(
+        placed(work, `r${String(index)}`, "billing", null, index),
+        `r${String(index)}`,
+        index,
+      );
     }
-    work = placed(work, "late", "billing", null, 30);
-    expect(work.size).toBe(16);
-    expect(work.has("early")).toBe(false);
-    expect(work.get("worker")?.active).toBe(true);
-    work = placed(work, "later", "billing", null, 31);
-    expect(work.has("worker")).toBe(false);
+    expect([...work.keys()]).toEqual(
+      Array.from({ length: 16 }, (_, index) => `r${String(index + 4)}`),
+    );
+    for (let index = 0; index < 50; index += 1) {
+      work = placed(work, `w${String(index)}`, "auth", null, 100 + index);
+    }
+    expect(work.size).toBe(64);
+    expect(work.has("w0")).toBe(true);
+    expect(work.has("r4")).toBe(false);
+    expect(workPlaces(work).find(({ workspace }) => workspace === "auth")?.active).toBe(true);
   });
 
   it("leaves an unknown or resting agent as it was", () => {
