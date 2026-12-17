@@ -31,7 +31,11 @@ import { readsReady, rowPixel, rowReadout } from "./row-readout.ts";
 import { ageReadout, countLabel } from "../processes/process-words.ts";
 import { counted, uncommittedLabel } from "./worktree-words.ts";
 import { workspaceLabel } from "./use-projects.ts";
-import { workspaceGroups } from "./workspace-groups.ts";
+import { holderOf } from "./workspace-groups.ts";
+import { placesOfWork, plateRows } from "./plate-rows.ts";
+import { plateLine } from "../deck/deck-line.ts";
+import { Plate } from "../ui/plate.tsx";
+import type { SessionTab } from "../sessions/use-sessions.ts";
 
 interface SidebarProps {
   projects: readonly ProjectView[] | undefined;
@@ -49,7 +53,7 @@ interface SidebarProps {
   processesFor: (ref: WorkspaceRef) => number;
   workingSince: (ref: WorkspaceRef) => number | undefined;
   unopened: (ref: WorkspaceRef) => boolean;
-  hasSession: (ref: WorkspaceRef) => boolean;
+  tabsFor: (ref: WorkspaceRef) => readonly SessionTab[];
   deck: ReactNode;
   inbox: ReactNode;
   frameRight: number;
@@ -69,6 +73,7 @@ interface RowProps {
   unopened: boolean;
   onSelect: () => void;
   onArchive: () => void;
+  holder?: string | undefined;
 }
 interface ProjectRow {
   project: ProjectView;
@@ -82,6 +87,13 @@ const projectDrag = "application/x-satellite-project";
 const hoverAction =
   "opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 group-has-[[data-popup-open]]:opacity-100";
 const caretReveal = "opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100";
+const hoverHide =
+  "group-hover:invisible group-has-[:focus-visible]:invisible group-has-[[data-popup-open]]:invisible";
+const noSessionLine = "No session yet";
+const actionRoom =
+  "group-hover:min-w-[52px] group-has-[:focus-visible]:min-w-[52px] group-has-[[data-popup-open]]:min-w-[52px]";
+const actionRoomFolding =
+  "group-hover:min-w-[74px] group-has-[:focus-visible]:min-w-[74px] group-has-[[data-popup-open]]:min-w-[74px]";
 
 function readoutParts(
   workspace: WorkspaceView,
@@ -215,25 +227,6 @@ function projectRows(projects: readonly ProjectView[]): ProjectRow[] {
   }));
 }
 
-function FoldedReadout({ pixel, sessions }: { pixel: PixelState; sessions: number }) {
-  if (sessions === 0 && pixel === "idle") return null;
-  const label =
-    sessions === 1 ? "1 workspace has a session" : `${String(sessions)} workspaces have a session`;
-  return (
-    <Tooltip text={sessions === 0 ? undefined : label}>
-      <span className="flex items-center gap-[6px] font-pixel text-[11px] font-normal text-dim">
-        <StatusPixel state={pixel} size={6} label={pixelLabel(pixel)} />
-        {sessions > 0 && (
-          <>
-            <span aria-hidden="true">{sessions}</span>
-            <span className="sr-only">{label}</span>
-          </>
-        )}
-      </span>
-    </Tooltip>
-  );
-}
-
 function WorkspaceRow({
   project,
   workspace,
@@ -248,27 +241,17 @@ function WorkspaceRow({
   onSelect,
   onArchive,
   holder,
-  caret,
-  hiddenRows,
-  foldedNote,
-}: RowProps & {
-  holder?: string;
-  caret?: ReactNode;
-  hiddenRows?: ReactNode;
-  foldedNote?: string | undefined;
-}) {
-  const nested = holder !== undefined;
+}: RowProps) {
   const archivable = workspace.key !== "main" && !workspace.outside && project.missing === null;
   const shown = rowPixel(pullRequest, pixel);
   const summary = [
-    ...(nested ? [`Inside ${visibleText(holder)}`] : []),
+    ...(holder === undefined ? [] : [`Inside ${visibleText(holder)}`]),
     ...readoutParts(workspace, pullRequest, pixel, processes),
-    ...(foldedNote === undefined ? [] : [foldedNote]),
   ].join(", ");
   const tone = workspace.key === "main" ? "text-dim" : "text-fg2";
   return (
     <div
-      className={`group relative flex h-7 items-center gap-[6px] pr-2 whitespace-nowrap ${nested ? "pl-[53px] text-[12.5px]" : "pl-[33px] text-[13px]"} ${archivable ? "hover:pr-8 has-[:focus-visible]:pr-8" : ""} ${current ? "text-fg" : tone} ${rowLook(current)}`}
+      className={`group relative flex h-7 items-center gap-[6px] pr-2 whitespace-nowrap pl-[18px] text-[13px] ${archivable ? "hover:pr-8 has-[:focus-visible]:pr-8" : ""} ${current ? "text-fg" : tone} ${rowLook(current)}`}
     >
       <Tooltip text={summary === "" ? undefined : summary}>
         <button
@@ -300,8 +283,6 @@ function WorkspaceRow({
           )}
         </button>
       </Tooltip>
-      {caret}
-      {hiddenRows}
       <Readout
         workspace={workspace}
         pullRequest={pullRequest}
@@ -328,87 +309,42 @@ function WorkspaceRow({
   );
 }
 
-function GroupRows({
-  workspace,
-  nested,
-  selected,
-  rowFor,
+function MergedRows({
+  rows,
+  testId,
+  name,
+  opened,
+  onToggle,
 }: {
-  workspace: WorkspaceView;
-  nested: readonly WorkspaceView[];
-  selected: WorkspaceKey | undefined;
-  rowFor: (workspace: WorkspaceView) => RowProps;
+  rows: readonly RowProps[];
+  testId: string;
+  name: string;
+  opened: boolean;
+  onToggle: (open: boolean) => void;
 }) {
   const listId = useId();
-  const [folded, setFolded] = useState(false);
-  const row = rowFor(workspace);
-  const label = workspaceLabel(row.project, workspace);
-  const name = visibleText(label);
-  const rows = nested.map(rowFor);
-  const shown = folded ? rows.filter((each) => each.workspace.key === selected) : rows;
-  const hidden = folded ? rows.filter((each) => each.workspace.key !== selected) : [];
-  if (rows.length === 0) {
-    return (
-      <li>
-        <WorkspaceRow {...row} />
-      </li>
-    );
-  }
-  const pixel = mostUrgentPixel(hidden.map((each) => rowPixel(each.pullRequest, each.pixel)));
-  const worktrees = (count: number) => (count === 1 ? "1 worktree" : `${String(count)} worktrees`);
-  const urgent = pixelLabel(pixel);
+  const open = opened || rows.some(({ current }) => current);
+  const count = rows.length === 1 ? "1 merged worktree" : `${String(rows.length)} merged worktrees`;
   return (
     <li>
-      <WorkspaceRow
-        {...row}
-        caret={
-          <button
-            type="button"
-            data-testid={row.testId === undefined ? undefined : `fold-${row.testId}`}
-            aria-label={
-              folded
-                ? `Show the ${worktrees(hidden.length)} folded inside ${name}`
-                : `Fold the ${worktrees(rows.length)} inside ${name}`
-            }
-            aria-expanded={!folded}
-            aria-controls={listId}
-            onClick={() => {
-              setFolded(!folded);
-            }}
-            className={`relative -mx-[3px] flex size-[18px] flex-none items-center justify-center rounded-[4px] text-dim hover:text-fg ${rowRing} ${folded ? "" : caretReveal}`}
-          >
-            <Caret folded={folded} />
-          </button>
-        }
-        foldedNote={
-          hidden.length === 0
-            ? undefined
-            : [urgent, `${worktrees(hidden.length)} folded`]
-                .filter((part) => part !== undefined)
-                .join(", ")
-        }
-        hiddenRows={
-          hidden.length > 0 && (
-            <span
-              data-testid={row.testId === undefined ? undefined : `${row.testId}-folded`}
-              data-state={pixel}
-              aria-hidden="true"
-              className="flex flex-none items-center gap-[5px] font-pixel text-[11px] text-dim"
-            >
-              {pixel !== "idle" && <StatusPixel state={pixel} size={6} />}+{hidden.length}
-            </span>
-          )
-        }
-      />
-      <ul
-        id={listId}
-        hidden={shown.length === 0}
-        aria-label={`Inside ${name}`}
-        className="mt-px flex flex-col gap-px"
+      <button
+        type="button"
+        data-testid={`${testId}-merged`}
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-label={open ? `Fold the ${count} in ${name}` : `Show the ${count} in ${name}`}
+        onClick={() => {
+          onToggle(!open);
+        }}
+        className={`flex h-[26px] w-full items-center gap-[6px] pl-[21px] text-left text-[12px] text-dim hover:text-fg2 ${rowLook(false)} ${rowRing}`}
       >
-        {shown.map((each) => (
-          <li key={each.workspace.key}>
-            <WorkspaceRow {...each} holder={label} />
+        <Caret folded={!open} />
+        {rows.length} merged
+      </button>
+      <ul id={listId} hidden={!open} className="mt-px flex flex-col gap-px">
+        {rows.map((row) => (
+          <li key={row.workspace.key}>
+            <WorkspaceRow {...row} />
           </li>
         ))}
       </ul>
@@ -435,7 +371,7 @@ function ProjectRows({
   processesFor,
   workingSince,
   unopened,
-  hasSession,
+  tabsFor,
 }: {
   row: ProjectRow;
   folded: boolean;
@@ -455,16 +391,74 @@ function ProjectRows({
   processesFor: SidebarProps["processesFor"];
   workingSince: SidebarProps["workingSince"];
   unopened: SidebarProps["unopened"];
-  hasSession: SidebarProps["hasSession"];
+  tabsFor: SidebarProps["tabsFor"];
 }) {
   const name = visibleText(project.name);
   const listId = useId();
-  const refs = project.workspaces.map((workspace) => ({
-    projectId: project.id,
-    workspace: workspace.key,
-  }));
+  const [mergedOpen, setMergedOpen] = useState(false);
   const missing = project.missing !== null;
   const profile = useProfiles().profileOf(project.id);
+  const here = selected?.projectId === project.id ? selected.workspace : undefined;
+  const rowFor = (each: WorkspaceView): RowProps => {
+    const ref = { projectId: project.id, workspace: each.key };
+    const holder = holderOf(project.workspaces, each);
+    return {
+      holder: holder === undefined ? undefined : workspaceLabel(project, holder),
+      project,
+      workspace: each,
+      testId: workspaceTestIds[project.workspaces.indexOf(each)],
+      current: here === each.key,
+      focus: false,
+      pixel: pixelFor(project.id, each.key),
+      pullRequest: pullRequestFor(ref),
+      processes: processesFor(ref),
+      workingSince: workingSince(ref),
+      unopened: unopened(ref),
+      onSelect: () => {
+        onSelect(ref);
+      },
+      onArchive: () => {
+        onArchive(project, each);
+      },
+    };
+  };
+  const all = project.workspaces.map(rowFor);
+  const main = all.find(({ workspace }) => workspace.key === "main");
+  const { rows, merged } = plateRows(
+    all,
+    ({ pullRequest, pixel }) => pullRequest?.state === "merged" && pixel === "idle",
+  );
+  const shown = folded ? [...rows, ...merged].filter(({ current }) => current) : rows;
+  const hidden = rows.length + merged.length - shown.length;
+  const foldable = rows.length + merged.length > 0;
+  const mainRef = { projectId: project.id, workspace: "main" as const };
+  const tabs = tabsFor(mainRef);
+  const line = plateLine(tabs, noSessionLine);
+  const mainPixel = main === undefined ? "idle" : rowPixel(main.pullRequest, main.pixel);
+  const pixel = mostUrgentPixel(all.map((each) => rowPixel(each.pullRequest, each.pixel)));
+  const count = placesOfWork(tabs.length, project.workspaces.length);
+  const branch = main === undefined ? null : workspaceLabel(project, main.workspace);
+  const state = pixel === "idle" ? undefined : pixelLabel(pixel);
+  const worktrees = (count: number) =>
+    count === 1 ? "1 workspace" : `${String(count)} workspaces`;
+  const label = [
+    project.name,
+    showParent ? project.parent : undefined,
+    profile === undefined ? undefined : `${profile.name} profile`,
+    missing ? "missing" : state,
+    line.text,
+    branch === null ? undefined : `on ${branch}`,
+    ...(main === undefined
+      ? []
+      : readoutParts(main.workspace, main.pullRequest, main.pixel, main.processes)),
+    folded && hidden > 0 ? `${worktrees(hidden)} folded` : undefined,
+  ]
+    .filter((part) => part !== undefined)
+    .map(visibleText)
+    .join(", ");
+  const fold = (shut: boolean) => {
+    if (foldable && shut !== folded) onFold(shut);
+  };
   return (
     <>
       <div
@@ -474,122 +468,165 @@ function ProjectRows({
           event.dataTransfer.setData(projectDrag, project.id);
           event.dataTransfer.effectAllowed = "move";
         }}
-        className="group relative flex-none cursor-grab text-[13px] font-semibold whitespace-nowrap text-fg active:cursor-grabbing"
+        className="mb-[3px] flex-none cursor-grab active:cursor-grabbing"
       >
-        <button
-          type="button"
-          data-testid={`fold-${testId}`}
-          aria-expanded={!folded}
-          aria-controls={listId}
-          onClick={() => {
-            onFold(!folded);
+        <Plate
+          testId={main?.testId}
+          label={label}
+          current={here === "main" && "true"}
+          needs={line.needs}
+          focus={focus}
+          onOpen={() => {
+            onSelect(mainRef);
           }}
-          className={`flex h-7 w-full items-center gap-2 pr-2 pl-2 text-left ${missing ? "group-hover:pr-8 group-has-[:focus-visible]:pr-8 group-has-[[data-popup-open]]:pr-8" : "group-hover:pr-14 group-has-[:focus-visible]:pr-14 group-has-[[data-popup-open]]:pr-14"} ${rowLook(false)} ${rowRing}`}
-        >
-          <ProjectTile projectId={project.id} testId={`look-${testId}`} />
-          <span className="min-w-0 truncate">
-            <VisibleName text={project.name} />
-          </span>
-          {showParent && (
-            <span className="min-w-0 flex-[1_1_0%] truncate font-medium text-dim">
-              <VisibleName text={project.parent} />
-            </span>
-          )}
-          <span className={`-ml-[2px] flex flex-none text-dim ${folded ? "" : caretReveal}`}>
-            <Caret folded={folded} />
-          </span>
-          {(missing || folded || profile !== undefined) && (
-            <span className="ml-auto flex flex-none items-center gap-2 font-normal">
+          onKeyDown={(event) => {
+            if (event.key === "ArrowLeft") fold(true);
+            else if (event.key === "ArrowRight") fold(false);
+          }}
+          tile={<ProjectTile projectId={project.id} size={28} testId={`look-${testId}`} />}
+          name={
+            <>
+              <VisibleName text={project.name} />
+              {showParent && (
+                <span className="ml-2 font-medium text-dim">
+                  <VisibleName text={project.parent} />
+                </span>
+              )}
+            </>
+          }
+          end={
+            <span
+              className={`flex items-center justify-end gap-[6px] font-pixel text-[11px] text-dim uppercase ${hoverHide} ${foldable ? actionRoomFolding : actionRoom} ${folded && foldable ? "pr-[22px]" : ""}`}
+            >
               {missing ? (
-                <span className="font-pixel text-[11px] text-dim uppercase">Missing</span>
+                <span>Missing</span>
               ) : (
-                folded && (
-                  <span className="flex group-hover:hidden group-has-[:focus-visible]:hidden group-has-[[data-popup-open]]:hidden">
-                    <FoldedReadout
-                      pixel={mostUrgentPixel(
-                        refs.map((ref) =>
-                          rowPixel(pullRequestFor(ref), pixelFor(ref.projectId, ref.workspace)),
-                        ),
-                      )}
-                      sessions={refs.filter(hasSession).length}
-                    />
-                  </span>
-                )
+                <>
+                  {(count > 0 || pixel !== "idle") && (
+                    <StatusPixel state={pixel} size={6} testId={`${testId}-pixel`} />
+                  )}
+                  {count > 0 && <span data-testid={`${testId}-count`}>{count}</span>}
+                </>
+              )}
+            </span>
+          }
+          line={<VisibleName text={line.text} />}
+          lineEnd={
+            <>
+              {main !== undefined && (
+                <Readout
+                  workspace={main.workspace}
+                  pullRequest={main.pullRequest}
+                  pixel={main.pixel}
+                  processes={main.processes}
+                  workingSince={main.workingSince}
+                  testId={main.testId}
+                  givesWay={false}
+                />
+              )}
+              {main !== undefined && (
+                <span
+                  data-testid={main.testId === undefined ? undefined : `${main.testId}-branch`}
+                  dir="ltr"
+                  className="min-w-0 truncate font-mono text-[11px] [unicode-bidi:isolate]"
+                >
+                  <VisibleName text={workspaceLabel(project, main.workspace)} />
+                </span>
               )}
               {profile !== undefined && (
-                <ProfileLetter name={profile.name} hue={profile.hue} testId={`mark-${testId}`} />
+                <span
+                  className="pointer-events-auto relative z-[1] flex"
+                  onClick={() => {
+                    onSelect(mainRef);
+                  }}
+                >
+                  <ProfileLetter name={profile.name} hue={profile.hue} testId={`mark-${testId}`} />
+                </span>
+              )}
+            </>
+          }
+          lineTestId={main?.testId === undefined ? undefined : `${main.testId}-status`}
+          lineState={mainPixel}
+          actions={
+            <span className="absolute top-[5px] right-[5px] z-[1] flex items-center gap-[2px]">
+              <span className={`flex items-center gap-[2px] ${hoverAction}`}>
+                {!missing && (
+                  <Button
+                    variant="ghost"
+                    size="small"
+                    icon="plus"
+                    label={`New workspace in ${name}`}
+                    tooltip={`New workspace in ${name}`}
+                    testId={newWorkspaceTestId}
+                    onClick={() => {
+                      onNewWorkspace(project.id);
+                    }}
+                  />
+                )}
+                <ProjectMenu
+                  name={name}
+                  testId={testId}
+                  missing={missing}
+                  onNewWorkspace={() => {
+                    onNewWorkspace(project.id);
+                  }}
+                  onShowAgents={() => {
+                    onShowAgents(project.id);
+                  }}
+                  onSettings={() => {
+                    onAboutRepo(project);
+                  }}
+                  onMoveUp={onMoveUp}
+                  onMoveDown={onMoveDown}
+                  onRemove={() => {
+                    onRemove(project);
+                  }}
+                />
+              </span>
+              {foldable && (
+                <button
+                  type="button"
+                  data-testid={`fold-${testId}`}
+                  aria-expanded={!folded}
+                  aria-controls={listId}
+                  aria-label={
+                    folded ? `Show the workspaces of ${name}` : `Fold the workspaces of ${name}`
+                  }
+                  onClick={() => {
+                    onFold(!folded);
+                  }}
+                  className={`flex size-5 flex-none items-center justify-center rounded-[4px] text-dim hover:text-fg ${rowRing} ${folded ? "" : caretReveal}`}
+                >
+                  <Caret folded={folded} />
+                </button>
               )}
             </span>
-          )}
-        </button>
-        <span
-          className={`absolute inset-y-0 right-[2px] flex items-center gap-[2px] ${hoverAction}`}
+          }
+        />
+      </div>
+      {foldable && (
+        <ul
+          id={listId}
+          hidden={shown.length === 0 && (folded || merged.length === 0)}
+          aria-label={name}
+          className="flex flex-col gap-px"
         >
-          {!missing && (
-            <Button
-              variant="ghost"
-              size="small"
-              icon="plus"
-              label={`New workspace in ${name}`}
-              tooltip={`New workspace in ${name}`}
-              testId={newWorkspaceTestId}
-              onClick={() => {
-                onNewWorkspace(project.id);
-              }}
+          {shown.map((each) => (
+            <li key={each.workspace.key}>
+              <WorkspaceRow {...each} />
+            </li>
+          ))}
+          {!folded && merged.length > 0 && (
+            <MergedRows
+              rows={merged}
+              testId={testId}
+              name={name}
+              opened={mergedOpen}
+              onToggle={setMergedOpen}
             />
           )}
-          <ProjectMenu
-            name={name}
-            testId={testId}
-            missing={missing}
-            onNewWorkspace={() => {
-              onNewWorkspace(project.id);
-            }}
-            onShowAgents={() => {
-              onShowAgents(project.id);
-            }}
-            onSettings={() => {
-              onAboutRepo(project);
-            }}
-            onMoveUp={onMoveUp}
-            onMoveDown={onMoveDown}
-            onRemove={() => {
-              onRemove(project);
-            }}
-          />
-        </span>
-      </div>
-      <ul id={listId} hidden={folded} aria-label={name} className="flex flex-col gap-px">
-        {workspaceGroups(project.workspaces).map(({ workspace, nested }) => (
-          <GroupRows
-            key={workspace.key}
-            workspace={workspace}
-            nested={nested}
-            selected={selected?.projectId === project.id ? selected.workspace : undefined}
-            rowFor={(each) => {
-              const ref = { projectId: project.id, workspace: each.key };
-              return {
-                project,
-                workspace: each,
-                testId: workspaceTestIds[project.workspaces.indexOf(each)],
-                current: selected?.projectId === project.id && selected.workspace === each.key,
-                focus: focus && each.key === "main",
-                pixel: pixelFor(project.id, each.key),
-                pullRequest: pullRequestFor(ref),
-                processes: processesFor(ref),
-                workingSince: workingSince(ref),
-                unopened: unopened(ref),
-                onSelect: () => {
-                  onSelect(ref);
-                },
-                onArchive: () => {
-                  onArchive(project, each);
-                },
-              };
-            }}
-          />
-        ))}
-      </ul>
+        </ul>
+      )}
     </>
   );
 }
@@ -624,7 +661,7 @@ export function Sidebar({
   processesFor,
   workingSince,
   unopened,
-  hasSession,
+  tabsFor,
   deck,
   inbox,
   frame,
@@ -776,7 +813,7 @@ export function Sidebar({
                   processesFor={processesFor}
                   workingSince={workingSince}
                   unopened={unopened}
-                  hasSession={hasSession}
+                  tabsFor={tabsFor}
                 />
               </div>
             ))}

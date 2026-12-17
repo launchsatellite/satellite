@@ -9,7 +9,7 @@ With several projects open, every row in the sidebar reads the same, a bold name
 ## Scope
 
 - Every project has a look, a glyph on one of seven hues, or an image of the user's own. The glyph is a 5 by 5 pattern mirrored around its middle column, drawn from the project's name and a seed, and never fewer than four cells. With nothing chosen the hue comes from the name and the seed is 0, so a new project has its own face with no setup and the same face after a restart.
-- The look shows as the project tile, an 18px square with a 5px corner, the glyph in the hue on the hue at 18% in dark and 16% in light, or the image filling the tile. The tile leads the project's row in the sidebar, and a 14px tile leads each Inbox row, each Agents row and tile header, and the main bar before the project's name.
+- The look shows as the project tile, an 18px square with a 5px corner, the glyph in the hue on the hue at 18% in dark and 16% in light, or the image filling the tile. A 28px tile with a 7px corner leads the project's plate in the sidebar, and a 14px tile leads each Inbox row, each Agents row and tile header, and the main bar before the project's name.
 - Project settings is a page in the centre opened from the info button in the main bar, the project's menu in the sidebar, and the command menu. Its header says the project and Project settings.
   - **Icon** shows the tile at 56px and at sidebar size, with a segmented control, Glyph and Image.
   - Glyph offers the seven hues and six glyphs drawn from the name and the seeds after the one shown, Show others for the next six, and Reset for the hue from the name and seed 0. A choice applies at once.

@@ -21,7 +21,7 @@ Everything in Satellite belongs to a project, so a question about your week, res
 
 ### The plate
 
-- The Deck's plate is the only shape of its kind in the sidebar. It holds the Twin mark on a neutral tile, the word Deck, at its right the most urgent pixel of its sessions and how many sessions it holds, and under the name one live line.
+- The Deck's plate leads the sidebar, and every project wears the same plate ([002](../002-shell-and-projects/spec.md)). It holds the Twin mark on a neutral tile, the word Deck, at its right the most urgent pixel of its sessions and how many sessions it holds, and under the name one live line.
 - The line says Ask anything, try an idea while no session is open, the name of the session that needs you as `<session> needs you` in `sigfg` while one does, and otherwise the name of its busiest session, working before done before running before idle. A session's name is what its agent gave it, as on its tab.
 - While a session there needs you, the plate takes a `signal` edge. While the Deck is shown, it takes the selected fill. Pressing it, or Enter on it, opens the Deck. Its accessible name reads Deck, the state and the line.
 - The command Go to the Deck, on Cmd+0, or Ctrl+Shift+0 on Windows and Linux, opens it from anywhere.

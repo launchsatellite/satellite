@@ -66,7 +66,7 @@ async function addWithShortcut(session: AppSession, name: string): Promise<void>
 }
 
 async function workspaceReads(session: AppSession, name: string, branch: string): Promise<void> {
-  const row = session.page.getByTestId(`workspace-${name}-main`);
+  const row = session.page.getByTestId(`workspace-${name}-main-branch`);
   let shown = "";
   await waitUntil(
     async () => {
@@ -74,7 +74,7 @@ async function workspaceReads(session: AppSession, name: string, branch: string)
       return shown === branch;
     },
     waitMs,
-    () => `workspace-${name}-main read "${shown}" instead of "${branch}"`,
+    () => `workspace-${name}-main-branch read "${shown}" instead of "${branch}"`,
   );
 }
 
@@ -274,9 +274,9 @@ async function run(session: AppSession): Promise<void> {
   await session.relaunch();
   await showsMissing(session, "beta", "after its folder moved");
   assert.equal(
-    (await session.page.getByTestId("workspace-beta-main").innerText()).trim(),
+    (await session.page.getByTestId("workspace-beta-main-branch").innerText()).trim(),
     "main",
-    "the moved beta's row lost its branch",
+    "the moved beta's plate lost its branch",
   );
   await session.page.getByTestId("workspace-beta-main").click();
   await centreReads(session, "beta isn't where it was", "after selecting the moved beta");
