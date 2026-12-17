@@ -2,7 +2,14 @@ import assert from "node:assert/strict";
 import { stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Journey } from "../journeys.ts";
-import { openRail, promptTimeoutMs, startClaude, visible, waitUntil } from "./conditions.ts";
+import {
+  inboxCountIs,
+  openRail,
+  promptTimeoutMs,
+  startClaude,
+  visible,
+  waitUntil,
+} from "./conditions.ts";
 
 const deckKeys = process.platform === "darwin" ? "Meta+0" : "Control+Shift+0";
 
@@ -47,7 +54,7 @@ export const deckJourney: Journey = {
       "the plate never showed that the session needs you",
     );
     assert.equal(await line.innerText(), "Plan the week needs you");
-    assert.equal(await page.getByTestId("inbox-Deck-Deck-name").innerText(), "Deck");
+    await inboxCountIs(session, "1", "with the Deck's session asking");
 
     await writeFile(join(folder, "note.md"), "# A note\n");
     await openRail(session);

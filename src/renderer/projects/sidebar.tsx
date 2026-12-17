@@ -55,7 +55,8 @@ interface SidebarProps {
   unopened: (ref: WorkspaceRef) => boolean;
   tabsFor: (ref: WorkspaceRef) => readonly SessionTab[];
   deck: ReactNode;
-  inbox: ReactNode;
+  inboxCount: number;
+  inboxShown: boolean;
   frameRight: number;
   updateVersion: string | null;
   frame: Frame;
@@ -349,6 +350,33 @@ function MergedRows({
         ))}
       </ul>
     </li>
+  );
+}
+
+function InboxButton({ count, shown }: { count: number; shown: boolean }) {
+  const waiting = count === 0 ? "nothing waiting" : `${String(count)} waiting`;
+  const look = shown ? "bg-sel text-fg" : count > 0 ? "text-fg2" : "text-dim";
+  return (
+    <span data-guide="inbox" className="relative flex flex-none">
+      <CommandButton
+        command="inbox.show"
+        variant="ghost"
+        icon="inbox"
+        label={`Inbox, ${waiting}`}
+        tooltip="Show Inbox"
+        testId="inbox-open"
+        className={look}
+      />
+      {count > 0 && (
+        <span
+          data-testid="inbox-count"
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-px -right-[3px] h-[15px] min-w-[15px] rounded-full bg-signal px-1 text-center font-pixel text-[10px] leading-[15px] text-pri-fg ring-2 ring-side"
+        >
+          {count > 99 ? "99+" : count}
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -663,7 +691,8 @@ export function Sidebar({
   unopened,
   tabsFor,
   deck,
-  inbox,
+  inboxCount,
+  inboxShown,
   frame,
   frameRight,
   updateVersion,
@@ -725,7 +754,6 @@ export function Sidebar({
         />
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto px-2 pb-2">
-        {inbox}
         <div className="mt-[6px] flex h-[26px] flex-none items-center justify-between pl-2 text-[11.5px] font-semibold text-dim">
           Projects
           <CommandButton
@@ -830,8 +858,10 @@ export function Sidebar({
           icon="agents"
           text="Agents"
           testId="open-agents"
+          hint={false}
           className={`flex-1 ${rowLook(false)}`}
         />
+        <InboxButton count={inboxCount} shown={inboxShown} />
         <CommandButton
           command="settings.show"
           variant="ghost"

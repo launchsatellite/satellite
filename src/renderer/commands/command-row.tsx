@@ -11,11 +11,19 @@ interface CommandRowProps {
   text: string;
   testId: string;
   className: string;
+  hint?: boolean;
 }
 
-export function CommandRow({ command, icon, text, testId, className }: CommandRowProps) {
+export function CommandRow({
+  command,
+  icon,
+  text,
+  testId,
+  className,
+  hint = true,
+}: CommandRowProps) {
   const found = useCommands().get(command);
-  const shortcut = found === undefined ? undefined : commandShortcut(found);
+  const shortcut = found === undefined || !hint ? undefined : commandShortcut(found);
   return (
     <button
       type="button"

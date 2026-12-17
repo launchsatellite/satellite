@@ -10,7 +10,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { GuideCard } from "./guide-card.tsx";
-import { bandOf, placeGuide, type Placement } from "./guide-placement.ts";
+import { placeGuide, type Placement } from "./guide-placement.ts";
 import { guideSteps, stepSpoken, type GuideSide, type GuideStep } from "./guide-steps.ts";
 
 interface GuideLayerProps {
@@ -123,7 +123,7 @@ export function GuideLayer({
       step === null || element === null || control === null
         ? null
         : placeGuide(
-            bandOf(control.getBoundingClientRect(), guideSteps[step].band),
+            control.getBoundingClientRect(),
             { width: element.offsetWidth, height: element.offsetHeight },
             { width: window.innerWidth, height: window.innerHeight },
             guideSteps[step].side,

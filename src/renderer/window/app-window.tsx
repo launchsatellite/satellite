@@ -36,7 +36,7 @@ import {
   guideWaitsSentence,
 } from "../guide/guide-steps.ts";
 import { useGuide } from "../guide/use-guide.ts";
-import { InboxList } from "../inbox/inbox-list.tsx";
+import { InboxPage, inboxCount } from "../inbox/inbox-page.tsx";
 import {
   dismissKey,
   doneTargets,
@@ -165,6 +165,7 @@ type Shown =
   | { kind: "settings"; section?: string }
   | { kind: "profile"; id: string | null; key: string }
   | { kind: "agents" }
+  | { kind: "inbox" }
   | { kind: "repo"; projectId: string }
   | { kind: "new-workspace"; projectId: string };
 
@@ -189,6 +190,7 @@ const keepPage = new Set<string>([
   "palette.commands",
   "palette.switcher",
   "agents.show",
+  "inbox.show",
   "project.agents",
   "settings.show",
   "workspace.new",
@@ -1931,6 +1933,17 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
             },
           },
           {
+            id: "inbox.show",
+            title: "Show Inbox",
+            available: true,
+            run: () => {
+              setPalette(null);
+              setChecking(false);
+              setBoardView(null);
+              setPage((shown) => (shown?.kind === "inbox" ? null : { kind: "inbox" }));
+            },
+          },
+          {
             id: "project.agents",
             title: "Show its agents",
             available: selectedProject !== undefined && !deckHere,
@@ -2689,17 +2702,8 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                     onOpen={showDeck}
                   />
                 }
-                inbox={
-                  places === undefined ? null : (
-                    <InboxList
-                      rows={inbox}
-                      projects={places}
-                      selected={state.selected}
-                      onOpen={openFromInbox}
-                      onDismiss={dismiss}
-                    />
-                  )
-                }
+                inboxCount={places === undefined ? 0 : inboxCount(inbox, places)}
+                inboxShown={page?.kind === "inbox"}
               />
               <ColumnDivider
                 side="left"
@@ -2720,7 +2724,21 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
               aria-label="Workspace"
               className={`relative my-2 flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[10px] border border-line bg-bg ${sidebarShown ? "" : "ml-2"} ${railShape === "hidden" ? "mr-2" : ""}`}
             >
-              {page?.kind === "agents" ? (
+              {page?.kind === "inbox" ? (
+                <InboxPage
+                  rows={inbox}
+                  projects={places ?? []}
+                  onOpen={(target) => {
+                    setPage(null);
+                    openFromInbox(target);
+                  }}
+                  onDismiss={dismiss}
+                  onBack={closePage}
+                  start={sidebarLead}
+                  frame={frameLook}
+                  edges={centreEdges}
+                />
+              ) : page?.kind === "agents" ? (
                 <AgentsPage
                   agents={
                     chosen.length === 0

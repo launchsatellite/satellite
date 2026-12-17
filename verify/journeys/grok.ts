@@ -2,7 +2,14 @@ import assert from "node:assert/strict";
 import type { AppSession } from "../driver.ts";
 import type { Journey } from "../journeys.ts";
 import { terminalText } from "../terminal-screen.ts";
-import { promptTimeoutMs, stateIs, terminalFocused, visible, waitUntil } from "./conditions.ts";
+import {
+  inboxCountIs,
+  promptTimeoutMs,
+  stateIs,
+  terminalFocused,
+  visible,
+  waitUntil,
+} from "./conditions.ts";
 
 const own = ["--no-leader"];
 const request = "login fix";
@@ -85,7 +92,7 @@ export const grokJourney: Journey = {
     await terminalFocused(session);
     await says(session, "ask");
     await stateIs(session, "session-tab-1", "needs-you", "once Grok Build asked");
-    assert.match(await page.getByTestId("inbox-repo-login").innerText(), /Grok Build needs you\./u);
+    await inboxCountIs(session, "1", "once Grok Build asked");
     await says(session, "finish");
     await stateIs(session, "session-tab-1", "done", "once Grok Build finished");
     await says(session, "work");

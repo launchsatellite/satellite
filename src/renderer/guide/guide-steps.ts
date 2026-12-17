@@ -11,7 +11,6 @@ interface GuideStepDetail {
   side: GuideSide;
   title: string;
   text: string;
-  band?: { height: number; below: number };
 }
 
 export const guideSteps: Record<GuideStep, GuideStepDetail> = {
@@ -38,7 +37,6 @@ export const guideSteps: Record<GuideStep, GuideStepDetail> = {
     side: "right",
     title: "Orange means you",
     text: "A square pixel shows the state of each session, and signal orange means one cannot go on without you, so it waits in Inbox.",
-    band: { height: 28, below: 2 },
   },
 };
 export const guideLegend: readonly { state: PixelState; word: string }[] = [

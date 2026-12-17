@@ -219,7 +219,7 @@ describe("inbox", () => {
     expect(sentence(["checks", "conflicts"])).toBe("The pull request needs you.");
   });
 
-  it("a workspace with a session and a pull request reason is one row led by the older", () => {
+  it("a workspace with a session and a pull request reason is one row led by its session", () => {
     const rows = inboxRows(
       inboxReasons(
         [tab(alpha, 1, "needs-you", 5)],
@@ -228,10 +228,19 @@ describe("inbox", () => {
       everywhere,
     );
     expect(rows).toHaveLength(1);
-    expect(rows[0]?.reasons.map(({ kind }) => kind)).toEqual(["pull-request", "session"]);
-    expect(rows[0] === undefined ? "" : reasonSentence(rows[0])).toBe(
-      "Checks failed on the pull request.",
+    expect(rows[0]?.reasons.map(({ kind }) => kind)).toEqual(["session", "pull-request"]);
+    expect(rows[0] === undefined ? "" : reasonSentence(rows[0])).toBe("Claude Code needs you.");
+  });
+
+  it("lists every workspace with a session asking before the pull requests, each newest first", () => {
+    const rows = inboxRows(
+      inboxReasons(
+        [tab(alpha, 1, "needs-you", 1), tab(beta, 1, "needs-you", 3)],
+        [{ workspace: { projectId, workspace: "main" }, needs: ["review"], since: 5, at: 0 }],
+      ),
+      everywhere,
     );
+    expect(rows.map(({ workspace }) => workspace.workspace)).toEqual(["beta", "alpha", "main"]);
   });
 
   it("the target of a pull request row is its tab", () => {
