@@ -70,9 +70,11 @@ export function Plate({
         data-state={lineState}
         className={`pointer-events-none col-span-2 flex min-w-0 items-center gap-2 text-[12px] leading-4 ${needs ? "text-sigfg" : "text-dim"}`}
       >
-        <span className="min-w-0 truncate">{line}</span>
+        <span className="min-w-0 shrink-[100] truncate">{line}</span>
         {lineEnd !== undefined && (
-          <span className="ml-auto flex-none font-mono text-[11px] text-dim">{lineEnd}</span>
+          <span className="ml-auto flex max-w-[70%] min-w-0 items-center gap-[6px] text-dim">
+            {lineEnd}
+          </span>
         )}
       </span>
       {actions}

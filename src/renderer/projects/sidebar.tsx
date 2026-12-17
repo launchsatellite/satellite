@@ -417,8 +417,7 @@ function ProjectRows({
   const main = all.find(({ workspace }) => workspace.key === "main");
   const { rows, merged } = plateRows(
     all,
-    ({ pullRequest, pixel }) =>
-      pullRequest?.state === "merged" && pixel !== "working" && pixel !== "needs-you",
+    ({ pullRequest, pixel }) => pullRequest?.state === "merged" && pixel === "idle",
     here,
   );
   const shown = folded ? rows.filter(({ current }) => current) : rows;
@@ -430,7 +429,7 @@ function ProjectRows({
   const mainPixel = main === undefined ? "idle" : rowPixel(main.pullRequest, main.pixel);
   const pixel = mostUrgentPixel(all.map((each) => rowPixel(each.pullRequest, each.pixel)));
   const count = placesOfWork(tabs.length, project.workspaces.length);
-  const branch = main?.workspace.branch ?? null;
+  const branch = main === undefined ? null : workspaceLabel(project, main.workspace);
   const state = pixel === "idle" ? undefined : pixelLabel(pixel);
   const worktrees = (count: number) =>
     count === 1 ? "1 workspace" : `${String(count)} workspaces`;
@@ -440,6 +439,9 @@ function ProjectRows({
     missing ? "missing" : state,
     line.text,
     branch === null ? undefined : `on ${branch}`,
+    ...(main === undefined
+      ? []
+      : readoutParts(main.workspace, main.pullRequest, main.pixel, main.processes)),
     folded && hidden > 0 ? `${worktrees(hidden)} folded` : undefined,
   ]
     .filter((part) => part !== undefined)
@@ -487,9 +489,6 @@ function ProjectRows({
             <span
               className={`flex items-center gap-[6px] font-pixel text-[11px] text-dim uppercase ${hoverHide} ${folded && foldable ? "pr-[22px]" : ""}`}
             >
-              {profile !== undefined && (
-                <ProfileLetter name={profile.name} hue={profile.hue} testId={`mark-${testId}`} />
-              )}
               {missing ? (
                 <span>Missing</span>
               ) : (
@@ -504,11 +503,33 @@ function ProjectRows({
           }
           line={line.text}
           lineEnd={
-            branch === null || main === undefined ? undefined : (
-              <span data-testid={`${main.testId}-branch`}>
-                <VisibleName text={branch} />
-              </span>
-            )
+            <>
+              {main !== undefined && (
+                <Readout
+                  workspace={main.workspace}
+                  pullRequest={main.pullRequest}
+                  pixel={main.pixel}
+                  processes={main.processes}
+                  workingSince={main.workingSince}
+                  testId={main.testId}
+                  givesWay={false}
+                />
+              )}
+              {main !== undefined && (
+                <span
+                  data-testid={main.testId === undefined ? undefined : `${main.testId}-branch`}
+                  dir="ltr"
+                  className="min-w-0 truncate font-mono text-[11px] [unicode-bidi:isolate]"
+                >
+                  <VisibleName text={workspaceLabel(project, main.workspace)} />
+                </span>
+              )}
+              {profile !== undefined && (
+                <span className="pointer-events-auto relative z-[1] flex">
+                  <ProfileLetter name={profile.name} hue={profile.hue} testId={`mark-${testId}`} />
+                </span>
+              )}
+            </>
           }
           lineTestId={main?.testId === undefined ? undefined : `${main.testId}-status`}
           lineState={mainPixel}
