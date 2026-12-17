@@ -48,7 +48,7 @@ Many people build through one lead session per project. They talk to it in the p
 ## Acceptance
 
 - [ ] The hook settings of every Claude Code session hold `SubagentStart` and `SubagentStop` beside the others. Proof, `claude-launch.test.ts`.
-- [ ] A subagent's file event in a worktree places it there, a later event moves it, `SubagentStop`, the session's end and a full set of 16 drop it, and a path in the session's own workspace, outside the project or too long places nothing. Proof, `agent-work.test.ts`.
+- [ ] A subagent's file event in a worktree places it there, a later event moves it, `SubagentStop` and the session's end rest it, a 17th agent at rest drops the one at rest longest while every working agent stays, and a path in the session's own workspace, outside the project or too long places nothing. Proof, `agent-work.test.ts`.
 - [ ] A worktree reads working on its row, its project's plate and the Worktrees panel while a subagent of the lead session works there, and its page says so with the file and Go to. Proof, scenario `agent-work`, where a stand-in Claude Code places a subagent in a worktree, in light and dark, and the `agent-work` journey.
 - [ ] Go to opens the lead's workspace with the lead's tab shown, and `SubagentStop` turns the worktree back and its sentence to finished. Proof, the `agent-work` journey.
 - [ ] A worktree inside a workspace that no agent touched shows the inside sentence with Start Claude Code here first. Proof, scenario `nested-worktrees`.
