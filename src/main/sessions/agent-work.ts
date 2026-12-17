@@ -7,6 +7,7 @@ export interface AgentPlace {
   readonly workspace: WorkspaceKey;
   readonly active: boolean;
   readonly at: number;
+  readonly placedAt: number;
   readonly file: string | null;
 }
 export interface WorkPlace {
@@ -69,7 +70,7 @@ export function placed(
 ): AgentWork {
   const next = new Map(work);
   next.delete(agent);
-  next.set(agent, { workspace, active: true, at, file: file === "" ? null : file });
+  next.set(agent, { workspace, active: true, at, placedAt: at, file: file === "" ? null : file });
   return pruned(next);
 }
 
@@ -88,16 +89,14 @@ export function allRested(work: AgentWork, at: number): AgentWork {
 }
 
 export function workPlaces(work: AgentWork): WorkPlace[] {
-  const byWorkspace = new Map<WorkspaceKey, WorkPlace>();
+  const byWorkspace = new Map<WorkspaceKey, AgentPlace[]>();
   for (const place of work.values()) {
-    const known = byWorkspace.get(place.workspace);
-    const latest = known === undefined || place.at >= known.at ? place : known;
-    byWorkspace.set(place.workspace, {
-      workspace: place.workspace,
-      active: place.active || known?.active === true,
-      at: latest.at,
-      file: latest.file,
-    });
+    byWorkspace.set(place.workspace, [...(byWorkspace.get(place.workspace) ?? []), place]);
   }
-  return [...byWorkspace.values()];
+  return [...byWorkspace].map(([workspace, places]) => {
+    const latest = places.reduce((best, place) => (place.placedAt >= best.placedAt ? place : best));
+    const active = places.some((place) => place.active);
+    const at = active ? latest.placedAt : Math.max(...places.map((place) => place.at));
+    return { workspace, active, at, file: latest.file };
+  });
 }

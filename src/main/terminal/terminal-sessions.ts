@@ -1222,6 +1222,7 @@ export function createTerminalSessions({
         } else if (event.name !== "SubagentStart" && event.name !== "SubagentStop") {
           clearTimeout(session.quietTimer);
           session.quietTimer = undefined;
+          if (event.name === "Stop") followWork(session, { name: "Interrupted" });
         }
       }
       if (sessionId !== null) session.sessionId = sessionId;

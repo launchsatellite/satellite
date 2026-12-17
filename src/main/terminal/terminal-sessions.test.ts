@@ -1287,6 +1287,51 @@ describe("createTerminalSessions", () => {
     }, waitLong);
   });
 
+  it("rests a subagent when Stop follows an interrupt, and keeps it on a plain Stop", async () => {
+    const listener = fakeListener();
+    const worktree = join(folders.get("main") ?? "", ".claude", "worktrees", "auth");
+    const sessions = create({
+      listener,
+      foldersOf: () =>
+        Promise.resolve([
+          { key: "main", path: folders.get("main") ?? "" },
+          { key: otherWorkspace, path: worktree },
+        ]),
+    });
+    const { mine, sent } = owners();
+    const id = terminalId(1);
+    await sessions.handlers["terminal.start"]({ id, ...size }, mine);
+    const launchId = listener.open.mock.calls[0]?.[0] ?? "";
+    const hook = (event: SessionEvent) => {
+      sessions.hookEvent(launchId, event, null);
+    };
+    const active = () =>
+      sent.mock.calls
+        .flatMap(([, event, payload]) =>
+          event === "sessions.work" ? [bridgeEvents["sessions.work"].parse(payload).places] : [],
+        )
+        .at(-1)
+        ?.map((place) => place.active);
+    hook({ name: "UserPromptSubmit" });
+    hook({
+      name: "PostToolUse",
+      agent: "agent-1",
+      place: { path: join(worktree, "a.ts"), named: true },
+    });
+    await vi.waitFor(() => {
+      expect(active()).toEqual([true]);
+    }, waitLong);
+    hook({ name: "Stop" });
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    expect(active()).toEqual([true]);
+    hook({ name: "UserPromptSubmit" });
+    await sessions.handlers["terminal.write"]({ id, data: "\u0003" }, mine);
+    hook({ name: "Stop" });
+    await vi.waitFor(() => {
+      expect(active()).toEqual([false]);
+    }, waitLong);
+  });
+
   it("records the session id the latest hook carried, so a cleared session resumes as shown", async () => {
     const listener = fakeListener();
     const last = fakeLast();
