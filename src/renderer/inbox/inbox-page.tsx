@@ -96,7 +96,7 @@ function Item({
       onKeyDown={(event) => {
         if (event.key !== "Delete" && event.key !== "Backspace") return;
         event.preventDefault();
-        onDismiss(row.reasons);
+        if (!event.repeat) onDismiss(row.reasons);
       }}
     >
       <button
@@ -130,7 +130,7 @@ function Item({
           {sentence}
         </span>
       </button>
-      <span className="invisible absolute top-1/2 right-3 flex -translate-y-1/2 items-center gap-1 group-hover:visible group-has-[:focus-visible]:visible">
+      <span className="absolute top-1/2 right-3 flex -translate-y-1/2 items-center gap-1 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
         <Button
           variant="primary"
           size="small"
@@ -188,7 +188,8 @@ export function InboxPage({
   const move = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
     const buttons = [...(list.current?.querySelectorAll<HTMLButtonElement>(itemButton) ?? [])];
-    const at = buttons.findIndex((button) => button === document.activeElement);
+    const item = document.activeElement?.closest("li") ?? null;
+    const at = buttons.findIndex((button) => button.closest("li") === item);
     if (at === -1) return;
     event.preventDefault();
     const step = event.key === "ArrowDown" ? 1 : -1;
@@ -230,52 +231,54 @@ export function InboxPage({
       <span role="status" className="sr-only">
         {countSentence(shown.length)}
       </span>
-      {shown.length === 0 ? (
-        <div
-          data-testid="inbox-empty"
-          className="flex flex-col items-center justify-center gap-1 py-16 text-center text-[13px] text-fg2"
-        >
-          <span className="text-[14px] font-semibold text-fg">Nothing needs you</span>
-          <span>Sessions that ask and pull requests that need you show here.</span>
-        </div>
-      ) : (
-        <div
-          ref={list}
-          tabIndex={-1}
-          data-testid="inbox"
-          onKeyDown={move}
-          className="flex flex-col gap-[6px] outline-none"
-        >
-          {groups.map(({ title, testId, listed }) =>
-            listed.length === 0 ? null : (
-              <section
-                key={title}
-                aria-label={title}
-                data-testid={testId}
-                className="flex flex-col gap-[6px]"
-              >
-                <h3 className="flex items-center justify-between px-1 pt-3 text-[12px] font-semibold text-dim">
-                  {title}
-                  <span className="font-pixel font-normal">{listed.length}</span>
-                </h3>
-                <ul className="flex flex-col gap-[6px]">
-                  {listed.map((each) => (
-                    <Item
-                      key={each.key}
-                      shown={each}
-                      onOpen={onOpen}
-                      onDismiss={onDismiss}
-                      onFocus={() => {
-                        focused.current = each.key;
-                      }}
-                    />
-                  ))}
-                </ul>
-              </section>
-            ),
-          )}
-        </div>
-      )}
+      <div
+        ref={list}
+        tabIndex={-1}
+        data-testid="inbox"
+        onKeyDown={move}
+        className="flex flex-col gap-[6px] outline-none"
+      >
+        {shown.length === 0 ? (
+          <div
+            data-testid="inbox-empty"
+            className="flex flex-col items-center justify-center gap-1 py-16 text-center text-[13px] text-fg2"
+          >
+            <span className="text-[14px] font-semibold text-fg">Nothing needs you</span>
+            <span>Sessions that ask and pull requests that need you show here.</span>
+          </div>
+        ) : (
+          <>
+            {groups.map(({ title, testId, listed }) =>
+              listed.length === 0 ? null : (
+                <section
+                  key={title}
+                  aria-label={title}
+                  data-testid={testId}
+                  className="flex flex-col gap-[6px]"
+                >
+                  <h3 className="flex items-center justify-between px-1 pt-3 text-[12px] font-semibold text-dim">
+                    {title}
+                    <span className="font-pixel font-normal">{listed.length}</span>
+                  </h3>
+                  <ul className="flex flex-col gap-[6px]">
+                    {listed.map((each) => (
+                      <Item
+                        key={each.key}
+                        shown={each}
+                        onOpen={onOpen}
+                        onDismiss={onDismiss}
+                        onFocus={() => {
+                          focused.current = each.key;
+                        }}
+                      />
+                    ))}
+                  </ul>
+                </section>
+              ),
+            )}
+          </>
+        )}
+      </div>
     </Page>
   );
 }

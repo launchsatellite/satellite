@@ -107,7 +107,7 @@ async function checkInbox(session: AppSession): Promise<void> {
   await session.screenshot("sidebar-needs-you");
   await openInbox(session);
   await session.page.getByTestId("inbox-repo-main").click();
-  await textIs(session, "workspace-title", "repo / main", "after the Inbox row");
+  await textIs(session, "workspace-title", "repo / main", "after the Inbox item");
   await terminalFocused(session);
   await session.page.keyboard.type("y");
   await inboxCountIs(session, "0", "once answered");

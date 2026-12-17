@@ -210,7 +210,7 @@ const keepPage = new Set<string>([
   "theme.dark",
   ...curatedThemes.map(({ id }) => `theme.${id}`),
 ]);
-const needsYouBehind = "A workspace needs you. Back to work shows it in Inbox.";
+const needsYouBehind = "A workspace needs you. Inbox lists it once you are back.";
 
 function firstVisible(selectors: readonly string[]): HTMLElement | undefined {
   for (const selector of selectors) {
