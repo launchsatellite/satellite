@@ -1,0 +1,81 @@
+import { describe, expect, it } from "vitest";
+import { allRested, placed, placeOf, rested, workPlaces, type AgentWork } from "./agent-work.ts";
+
+const folders = [
+  { key: "main", path: "/repo" },
+  { key: "auth", path: "/repo/.claude/worktrees/auth" },
+  { key: "billing", path: "/data/satellite/worktrees/repo/billing" },
+];
+const none: AgentWork = new Map();
+
+describe("placeOf", () => {
+  it("finds the deepest workspace that holds the path, with the file inside it", () => {
+    expect(placeOf(folders, "main", "/repo/.claude/worktrees/auth/src/login.ts", "linux")).toEqual({
+      workspace: "auth",
+      file: "src/login.ts",
+    });
+    expect(placeOf(folders, "main", "/data/satellite/worktrees/repo/billing", "linux")).toEqual({
+      workspace: "billing",
+      file: "",
+    });
+  });
+
+  it("places nothing in the session's own workspace, outside the project or for a bad path", () => {
+    expect(placeOf(folders, "main", "/repo/src/app.ts", "linux")).toBeUndefined();
+    expect(placeOf(folders, "auth", "/repo/.claude/worktrees/auth/a.ts", "linux")).toBeUndefined();
+    expect(placeOf(folders, "main", "/elsewhere/a.ts", "linux")).toBeUndefined();
+    expect(placeOf(folders, "main", "src/app.ts", "linux")).toBeUndefined();
+    expect(placeOf(folders, "main", "", "linux")).toBeUndefined();
+    expect(
+      placeOf(folders, "main", `/repo/.claude/worktrees/auth/${"a".repeat(4096)}`, "linux"),
+    ).toBeUndefined();
+  });
+
+  it("reads Windows paths on Windows", () => {
+    const windows = [
+      { key: "main", path: "C:\\repo" },
+      { key: "auth", path: "C:\\repo\\.claude\\worktrees\\auth" },
+    ];
+    expect(placeOf(windows, "main", "c:\\Repo\\.claude\\worktrees\\auth\\a.ts", "win32")).toEqual({
+      workspace: "auth",
+      file: "a.ts",
+    });
+  });
+});
+
+describe("agent places", () => {
+  it("moves an agent to its latest workspace and rests it on its stop", () => {
+    let work = placed(none, "a1", "auth", "src/login.ts", 1);
+    work = placed(work, "a1", "billing", null, 2);
+    expect(workPlaces(work)).toEqual([{ workspace: "billing", active: true, at: 2, file: null }]);
+    work = rested(work, "a1");
+    expect(workPlaces(work)).toEqual([{ workspace: "billing", active: false, at: 2, file: null }]);
+  });
+
+  it("keeps a workspace working while any of its agents works, with the latest file", () => {
+    let work = placed(none, "a1", "auth", "a.ts", 1);
+    work = placed(work, "a2", "auth", "b.ts", 2);
+    work = rested(work, "a2");
+    expect(workPlaces(work)).toEqual([{ workspace: "auth", active: true, at: 2, file: "b.ts" }]);
+    expect(workPlaces(allRested(work))).toEqual([
+      { workspace: "auth", active: false, at: 2, file: "b.ts" },
+    ]);
+  });
+
+  it("keeps the 16 most recent agents", () => {
+    let work = none;
+    for (let index = 0; index < 17; index += 1) {
+      work = placed(work, `a${String(index)}`, index === 0 ? "auth" : "billing", null, index);
+    }
+    expect(work.size).toBe(16);
+    expect(work.has("a0")).toBe(false);
+    expect(workPlaces(work).map(({ workspace }) => workspace)).toEqual(["billing"]);
+  });
+
+  it("leaves an unknown or resting agent as it was", () => {
+    const work = rested(placed(none, "a1", "auth", null, 1), "a1");
+    expect(rested(work, "a1")).toBe(work);
+    expect(rested(work, "a9")).toBe(work);
+    expect(allRested(work)).toBe(work);
+  });
+});

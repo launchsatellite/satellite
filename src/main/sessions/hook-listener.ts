@@ -3,7 +3,14 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import type { AddressInfo } from "node:net";
 import { z } from "zod";
 import { hookEvents, type HookEventName } from "./claude-launch.ts";
-import { failureOf, mainThread, type Agent, type SessionEvent } from "./session-status.ts";
+import { pathLimit } from "./agent-work.ts";
+import {
+  failureOf,
+  mainThread,
+  type Agent,
+  type SessionEvent,
+  type ToolPlace,
+} from "./session-status.ts";
 
 export interface HookListener {
   readonly port: number;
@@ -33,7 +40,11 @@ const hookBody = z.object({
   agent_id: z.unknown().optional(),
   notification_type: z.string().max(64).optional(),
   error: z.unknown().optional(),
+  cwd: z.unknown().optional(),
+  tool_input: z.unknown().optional(),
 });
+const pathSchema = z.string().min(1).max(pathLimit);
+const toolPaths = z.object({ file_path: z.unknown(), notebook_path: z.unknown() }).partial();
 const sessionIdSchema = z.uuid();
 const agentIdSchema = z.string().min(1).max(128).optional();
 const unknownLaunchSecret = randomBytes(secretBytes);
@@ -112,11 +123,28 @@ function sessionIdOf(body: HookBody | undefined): string | null {
   return sessionId.success ? sessionId.data : null;
 }
 
+function placeOf(body: HookBody | undefined): ToolPlace | undefined {
+  const input = toolPaths.safeParse(body?.tool_input);
+  const named = input.success ? [input.data.file_path, input.data.notebook_path] : [];
+  for (const candidate of named) {
+    const path = pathSchema.safeParse(candidate);
+    if (path.success) return { path: path.data, named: true };
+  }
+  const cwd = pathSchema.safeParse(body?.cwd);
+  return cwd.success ? { path: cwd.data, named: false } : undefined;
+}
+
 function eventOf(name: HookEventName, body: HookBody | undefined): SessionEvent {
   if (name === "Notification") {
     return { name, type: body?.notification_type ?? null, agent: agentOf(body) };
   }
-  if (name === "PermissionRequest" || name === "PostToolUse" || name === "PostToolUseFailure") {
+  if (name === "PostToolUse" || name === "PostToolUseFailure") {
+    const place = placeOf(body);
+    return place === undefined
+      ? { name, agent: agentOf(body) }
+      : { name, agent: agentOf(body), place };
+  }
+  if (name === "PermissionRequest" || name === "SubagentStart" || name === "SubagentStop") {
     return { name, agent: agentOf(body) };
   }
   if (name === "StopFailure") return { name, failure: failureOf(body?.error) };

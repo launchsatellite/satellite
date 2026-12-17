@@ -3,6 +3,10 @@ import type { SessionStatus, TurnFailure } from "../../shared/bridge-contract.ts
 import type { HookEventName } from "./claude-launch.ts";
 
 export type Agent = string | null;
+export interface ToolPlace {
+  readonly path: string;
+  readonly named: boolean;
+}
 export interface SessionState {
   readonly status: SessionStatus;
   readonly askers: readonly Agent[];
@@ -10,15 +14,22 @@ export interface SessionState {
 }
 export type SessionEvent =
   | { name: "Notification"; type: string | null; agent: Agent }
-  | { name: AgentEventName; agent: Agent }
+  | { name: "PermissionRequest" | SubagentEventName; agent: Agent }
+  | { name: ToolEventName; agent: Agent; place?: ToolPlace }
   | { name: "StopFailure"; failure: TurnFailure }
-  | { name: Exclude<HookEventName, "Notification" | AgentEventName | "StopFailure"> }
+  | {
+      name: Exclude<
+        HookEventName,
+        "Notification" | "PermissionRequest" | ToolEventName | SubagentEventName | "StopFailure"
+      >;
+    }
   | { name: "Exit" }
   | { name: "AnswerKey" }
   | { name: "DeclineKey" }
   | { name: "Interrupted" }
   | { name: "Reported"; status: Exclude<SessionStatus, "stopped"> };
-type AgentEventName = "PermissionRequest" | "PostToolUse" | "PostToolUseFailure";
+type ToolEventName = "PostToolUse" | "PostToolUseFailure";
+type SubagentEventName = "SubagentStart" | "SubagentStop";
 
 export const mainThread = "";
 
@@ -135,6 +146,9 @@ export function nextState(current: SessionState, event: SessionEvent): SessionSt
       return afterTool(current, event.agent);
     case "PermissionRequest":
       return asking(current, event.agent);
+    case "SubagentStart":
+    case "SubagentStop":
+      return current;
     case "UserPromptSubmit":
       return { status: "working", askers: [] };
     case "Stop":

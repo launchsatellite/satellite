@@ -1,0 +1,87 @@
+import { posix, win32 } from "node:path";
+import type { WorkspaceKey } from "../../shared/bridge-contract.ts";
+import { isFullyQualified, isInsidePath, samePath } from "../platform/paths.ts";
+import type { WorkspaceFolder } from "../workspaces/worktree-nesting.ts";
+
+export interface AgentPlace {
+  readonly workspace: WorkspaceKey;
+  readonly active: boolean;
+  readonly at: number;
+  readonly file: string | null;
+}
+export interface WorkPlace {
+  readonly workspace: WorkspaceKey;
+  readonly active: boolean;
+  readonly at: number;
+  readonly file: string | null;
+}
+export type AgentWork = ReadonlyMap<string, AgentPlace>;
+
+export const pathLimit = 4096;
+const agentLimit = 16;
+
+export function placeOf(
+  folders: readonly WorkspaceFolder[],
+  own: WorkspaceKey,
+  path: string,
+  platform: NodeJS.Platform = process.platform,
+): { workspace: WorkspaceKey; file: string } | undefined {
+  if (path.length === 0 || path.length > pathLimit || !isFullyQualified(path, platform)) {
+    return undefined;
+  }
+  const deepest = folders
+    .filter((folder) => isInsidePath(folder.path, path, platform))
+    .reduce<WorkspaceFolder | undefined>(
+      (best, folder) =>
+        best === undefined || folder.path.length > best.path.length ? folder : best,
+      undefined,
+    );
+  if (deepest === undefined || deepest.key === own) return undefined;
+  if (samePath(deepest.path, path, platform)) return { workspace: deepest.key, file: "" };
+  const paths = platform === "win32" ? win32 : posix;
+  return { workspace: deepest.key, file: paths.relative(deepest.path, path) };
+}
+
+export function placed(
+  work: AgentWork,
+  agent: string,
+  workspace: WorkspaceKey,
+  file: string | null,
+  at: number,
+): AgentWork {
+  const next = new Map(work);
+  next.delete(agent);
+  next.set(agent, { workspace, active: true, at, file: file === "" ? null : file });
+  while (next.size > agentLimit) {
+    const oldest = next.keys().next().value;
+    if (oldest === undefined) break;
+    next.delete(oldest);
+  }
+  return next;
+}
+
+export function rested(work: AgentWork, agent: string): AgentWork {
+  const place = work.get(agent);
+  if (place?.active !== true) return work;
+  return new Map(work).set(agent, { ...place, active: false });
+}
+
+export function allRested(work: AgentWork): AgentWork {
+  if (![...work.values()].some(({ active }) => active)) return work;
+  return new Map([...work].map(([agent, place]) => [agent, { ...place, active: false }]));
+}
+
+export function workPlaces(work: AgentWork): WorkPlace[] {
+  const byWorkspace = new Map<WorkspaceKey, WorkPlace>();
+  for (const place of work.values()) {
+    const known = byWorkspace.get(place.workspace);
+    const latest = known === undefined || place.at >= known.at ? place : known;
+    byWorkspace.set(place.workspace, {
+      workspace: place.workspace,
+      active: place.active || known?.active === true,
+      at: latest.at,
+      file: latest.file,
+    });
+  }
+  return [...byWorkspace.values()];
+}
