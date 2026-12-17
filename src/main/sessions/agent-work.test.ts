@@ -44,6 +44,20 @@ describe("workspaceAt", () => {
     ).toBeUndefined();
   });
 
+  it("never names a file by climbing out, as a folded macOS path would", () => {
+    const mac = [
+      { key: "main", path: "/Volumes/Work/Repo" },
+      { key: "auth", path: "/Volumes/Work/Repo/.claude/worktrees/auth" },
+    ];
+    expect(workspaceAt(mac, "main", "/volumes/work/repo/.claude/worktrees/auth/a.ts", "darwin")).toEqual(
+      { workspace: "auth", file: "" },
+    );
+    const decomposed = "/data/cafe\u0301/wt/a.ts";
+    expect(
+      workspaceAt([{ key: "wt", path: "/data/caf\u00e9/wt" }], "main", decomposed, "darwin"),
+    ).toEqual({ workspace: "wt", file: "" });
+  });
+
   it("reads Windows paths on Windows", () => {
     const windows = [
       { key: "main", path: "C:\\repo" },
