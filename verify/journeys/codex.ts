@@ -2,7 +2,14 @@ import assert from "node:assert/strict";
 import type { AppSession } from "../driver.ts";
 import type { Journey } from "../journeys.ts";
 import { terminalText } from "../terminal-screen.ts";
-import { promptTimeoutMs, stateIs, terminalFocused, visible, waitUntil } from "./conditions.ts";
+import {
+  inboxCountIs,
+  promptTimeoutMs,
+  stateIs,
+  terminalFocused,
+  visible,
+  waitUntil,
+} from "./conditions.ts";
 
 const own = ["--no-daemon", "-c", 'tui.terminal_title=["thread-name"]'];
 const request = "resume the login";
@@ -116,7 +123,7 @@ export const codexJourney: Journey = {
     await terminalFocused(session);
     await says(session, "ask");
     await stateIs(session, "session-tab-1", "needs-you", "once Codex asked");
-    assert.match(await page.getByTestId("inbox-repo-login").innerText(), /Codex needs you\./u);
+    await inboxCountIs(session, "1", "once Codex asked");
     await says(session, "finish");
     await stateIs(session, "session-tab-1", "done", "once Codex finished");
     await says(session, "work");

@@ -40,16 +40,6 @@ function alongControl(
   return tail < tailInset || tail > cardSize - tailInset ? null : { start, tail };
 }
 
-export function bandOf(row: Box, band: { height: number; below: number } | undefined): Box {
-  if (band === undefined) return row;
-  return {
-    left: row.left,
-    width: row.width,
-    height: band.height,
-    top: row.top + row.height + band.below - band.height,
-  };
-}
-
 export function placeGuide(
   anchor: Box,
   card: Size,

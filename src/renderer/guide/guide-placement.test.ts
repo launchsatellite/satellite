@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bandOf, placeGuide, type Box } from "./guide-placement.ts";
+import { placeGuide, type Box } from "./guide-placement.ts";
 import type { GuideSide } from "./guide-steps.ts";
 
 const card = { width: 300, height: 198 };
@@ -28,15 +28,6 @@ describe("placeGuide", () => {
   it("puts the card to the left of Start Claude Code as the mock draws it", () => {
     const session = { left: 1023, top: 323.4, width: 132.9, height: 28 };
     expect(placeGuide(session, card, wide, "left")?.card).toEqual({ left: 691, top: 309 });
-  });
-
-  it("takes a 28 pixel band that ends 2 under the inbox header", () => {
-    const band = bandOf({ left: 9, top: 67, width: 231, height: 34 }, { height: 28, below: 2 });
-    expect(band).toEqual({ left: 9, top: 75, width: 231, height: 28 });
-    expect(placeGuide(band, { width: 300, height: 268 }, wide, "right")?.card).toEqual({
-      left: 272,
-      top: 61,
-    });
   });
 
   it("keeps the card 8 inside the window and the tail on the control when the control sits low", () => {

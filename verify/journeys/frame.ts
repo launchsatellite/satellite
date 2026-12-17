@@ -6,7 +6,16 @@ import { promisify } from "node:util";
 import type { AppSession } from "../driver.ts";
 import type { Journey } from "../journeys.ts";
 import { withoutGitVariables } from "../repo-recipe.ts";
-import { gone, openRail, startClaude, terminalFocused, visible, waitUntil } from "./conditions.ts";
+import {
+  gone,
+  inboxCountIs,
+  openInbox,
+  openRail,
+  startClaude,
+  terminalFocused,
+  visible,
+  waitUntil,
+} from "./conditions.ts";
 
 const waitMs = 15_000;
 const commandModifier = process.platform === "darwin" ? "Meta" : "Control+Shift";
@@ -94,13 +103,14 @@ async function checkInbox(session: AppSession): Promise<void> {
   await startClaude(session, 1);
   await session.page.keyboard.press("Enter");
   await session.page.getByTestId("workspace-repo-hostile").click();
-  await textIs(session, "inbox-count", "1", "once main needed you");
+  await inboxCountIs(session, "1", "once main needed you");
   await session.screenshot("sidebar-needs-you");
+  await openInbox(session);
   await session.page.getByTestId("inbox-repo-main").click();
-  await textIs(session, "workspace-title", "repo / main", "after the Inbox row");
+  await textIs(session, "workspace-title", "repo / main", "after the Inbox item");
   await terminalFocused(session);
   await session.page.keyboard.type("y");
-  await textIs(session, "inbox-count", "0", "once answered");
+  await inboxCountIs(session, "0", "once answered");
 }
 
 async function checkHostileProject(session: AppSession): Promise<void> {

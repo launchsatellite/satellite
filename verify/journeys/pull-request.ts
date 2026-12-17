@@ -5,6 +5,8 @@ import type { Journey } from "../journeys.ts";
 import {
   gone,
   hooksAnswered,
+  inboxCountIs,
+  openInbox,
   openPanel,
   promptTimeoutMs,
   startClaude,
@@ -88,12 +90,14 @@ async function endTurn(session: AppSession): Promise<void> {
 }
 
 async function inboxReads(session: AppSession, sentence: string, when: string): Promise<void> {
+  await openInbox(session);
   await visible(session, "inbox-repo-alpha", when);
   await attributeIs(session, "inbox-repo-alpha", "data-reason", "pull-request", when);
   await textHolds(session, "inbox-repo-alpha-reason", sentence, when);
 }
 
 async function rowGone(session: AppSession, when: string): Promise<void> {
+  await inboxCountIs(session, "0", when);
   await gone(session, "inbox-repo-alpha", when);
 }
 
@@ -112,6 +116,7 @@ async function startedClaude(session: AppSession): Promise<void> {
 }
 
 async function openedFromInbox(session: AppSession): Promise<void> {
+  await openInbox(session);
   await session.page.getByTestId("inbox-repo-alpha").click();
   await attributeIs(session, "ready", "data-state", "found", "after the row opened it");
 }

@@ -90,6 +90,30 @@ export async function gone(session: AppSession, testId: string, when: string): P
   );
 }
 
+export async function inboxCountIs(
+  session: AppSession,
+  expected: string,
+  when: string,
+): Promise<void> {
+  const badge = session.page.getByTestId("inbox-count");
+  let read = "";
+  await waitUntil(
+    async () => {
+      read = (await badge.count()) === 0 ? "0" : (await badge.innerText()).trim();
+      return read === expected;
+    },
+    shownTimeoutMs,
+    () => `the Inbox count read ${read}, not ${expected}, ${when}`,
+  );
+}
+
+export async function openInbox(session: AppSession): Promise<void> {
+  if (!(await session.page.getByTestId("inbox-page").isVisible())) {
+    await session.page.getByTestId("inbox-open").click();
+  }
+  await visible(session, "inbox-page", "after pressing the Inbox button");
+}
+
 export async function visible(
   session: AppSession,
   testId: string,

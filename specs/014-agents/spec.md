@@ -8,11 +8,11 @@ With agents running in several projects at once, the sidebar shows each workspac
 
 ## Scope
 
-- An Agents row at the foot of the sidebar, with the `agents` icon and its shortcut, and the command Show every agent on Cmd+G, or Ctrl+Shift+G on Windows and Linux, which opens Agents as a page in the centre and closes it again.
+- An Agents row at the foot of the sidebar, with the `agents` icon, and the command Show every agent on Cmd+G, or Ctrl+Shift+G on Windows and Linux, which opens Agents as a page in the centre and closes it again.
 - It lists every open session tab across all projects, grouped by project in sidebar order when it shows more than one, and otherwise grouped Needs you, Nothing blocks, Working, Running, Done, and Idle or stopped, so a stopped tab still has its row. A session waiting on its pull request, failed checks, changes asked for or conflicts, sits under Needs you, and one whose pull request is open with nothing blocking its merge under Nothing blocks, unless it works or is a custom agent that runs without reporting. Running holds the custom agents that report no status ([017](../017-agent-choice/spec.md)), so theirs can't be seen. A finished turn stays under Done until its workspace is seen, as its sidebar row does ([002](../002-shell-and-projects/spec.md)), and then reads Idle.
 - A row is the status pixel, the workspace's name with its project and the session's name under it, with the parent folder when two project names read the same, the state in words, with why a session stopped when it knows, such as Hit a usage limit or Stopped unexpectedly, the pull request's number or No PR, and how long it has been in that state. A row says only what Claude Code's hooks, the status reports of Codex, Grok Build and a custom agent that prints them ([017](../017-agent-choice/spec.md)) and gh say, and for a custom agent that reports nothing only whether it runs, and Satellite never reads a session's screen.
 - Needs you goes longest waiting first, every other group in sidebar order, and the list follows the sessions live.
-- Enter or a click on a row opens its workspace on that session and puts focus in its terminal, as an Inbox row does. Escape goes back.
+- Enter or a click on a row opens its workspace on that session and puts focus in its terminal, as an Inbox item does. Escape goes back.
 - With no session open anywhere it says No agent session is open in any project, and with a filter on and none in its projects, No agent session is open in what the filter shows.
 
 ### Filter by project
@@ -43,7 +43,7 @@ With agents running in several projects at once, the sidebar shows each workspac
 | Board inside Agents, as a second view | A separate page or a project view of every project in the sidebar | Both answer what every agent is doing, one to read and one to drive, and one place keeps one key. |
 | One Agents page with a filter by project | A separate view for each project, opened from its name | One surface in one place answers both questions, every agent or one project's, and the sidebar's biggest target no longer navigates away to a second layout of the same terminals. |
 | An arrangement for each filter | One arrangement for all, with filtered tiles left out of it | Switching to a project and back should find each board as your hands left it, never squeezed or reshuffled by the other. |
-| An Inbox row outside the filter leaves the Board for its workspace | Widening the filter by itself | The filter is the person's choice, and the workspace view shows the session just as well. |
+| An Inbox item outside the filter leaves the Board for its workspace | Widening the filter by itself | The filter is the person's choice, and the workspace view shows the session just as well. |
 | Columns of stacked tiles, sized by dividers | Fixed grids of one, two or four, or a free tree of splits | Fixed grids stop at four and a free tree is harder to read and to drag in. Columns hold any number, resize in one direction at a time and match how the terminals reflow. |
 | A tile too small shows its state | Squeezing the terminal, or refusing to shrink | A squeezed agent redraws broken and a hard floor stops people fitting many agents. The state card says the same as a strip cell until the tile grows. |
 | Tiles placed absolutely in the one stage the terminals already live in | A layout library of nested panels | Moving a terminal to another parent element would restart its renderer. A small pure layout keeps every terminal where it is and is all the board needs. |

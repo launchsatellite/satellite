@@ -119,7 +119,15 @@ export function inboxRows(
       row.reasons.push(reason);
     }
   }
-  return [...rows.values()].sort((one, other) => other.since - one.since);
+  const sessionFirst = (reason: InboxReason) => (reason.kind === "session" ? 0 : 1);
+  const asking = (row: InboxRow) =>
+    row.reasons.some((reason) => reason.kind === "session") ? 0 : 1;
+  for (const row of rows.values()) {
+    row.reasons.sort((one, other) => sessionFirst(one) - sessionFirst(other));
+  }
+  return [...rows.values()].sort(
+    (one, other) => asking(one) - asking(other) || other.since - one.since,
+  );
 }
 
 export function reasonSentence(row: InboxRow): string {

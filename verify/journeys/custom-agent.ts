@@ -6,6 +6,7 @@ import { terminalText } from "../terminal-screen.ts";
 import {
   bridgeCode,
   gone,
+  inboxCountIs,
   promptTimeoutMs,
   stateIs,
   terminalFocused,
@@ -62,7 +63,7 @@ async function reports(session: AppSession): Promise<void> {
   await stateIs(session, "workspace-repo-main-status", "working", "on the row");
   await says(session, "ask", "ask");
   await stateIs(session, "session-tab-1", "needs-you", "once the agent asked");
-  assert.match(await page.getByTestId("inbox-repo-main").innerText(), /Mine needs you\./u);
+  await inboxCountIs(session, "1", "once the agent asked");
   const body = "A custom agent is waiting for you in the main workspace.";
   await waitUntil(
     async () =>
@@ -74,7 +75,7 @@ async function reports(session: AppSession): Promise<void> {
   assert.ok(!/approve it|rm -rf/u.test(drawn), "a report's own words were shown");
   await says(session, "finish", "finish");
   await stateIs(session, "session-tab-1", "done", "once the agent finished");
-  assert.equal(await page.getByTestId("inbox-repo-main").count(), 0, "Inbox kept a finished turn");
+  await inboxCountIs(session, "0", "with the agent's turn finished");
   await says(session, "clear", "clear");
   await stateIs(session, "session-tab-1", "running", "once the agent cleared its report");
 }
