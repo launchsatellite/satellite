@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 import { loadScenario, type Scenario } from "../scenario.ts";
@@ -148,6 +148,7 @@ async function post(settings: Settings | undefined, step: HookStep): Promise<num
     transcript_path: "",
     cwd: process.cwd(),
     hook_event_name: step.hook,
+    ...(step.file === undefined ? {} : { tool_input: { file_path: resolve(step.file) } }),
     ...step.fields,
   };
   try {

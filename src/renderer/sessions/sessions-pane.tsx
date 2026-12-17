@@ -61,13 +61,23 @@ import { diffTabId, diffTabPanelId } from "../changes/diff-tab.tsx";
 import { viewTabId, viewTabPanelId } from "../extensions/view-tabs.tsx";
 import { fileTabId, fileTabPanelId } from "../files/file-tabs.tsx";
 import { isDeck } from "../../shared/deck.ts";
+import { useSharedNow } from "../ui/shared-now.ts";
 import { AgentMenu } from "./agent-menu.tsx";
+import { ageWords } from "./agent-here.ts";
 import { stopSentence } from "./stop-reasons.ts";
 import { SessionTabs, sessionPanelId, sessionTabId, type CentreFiles } from "./session-tabs.tsx";
 import { tabLimit, tabLimitSentence, type Sessions } from "./use-sessions.ts";
 
 export interface Holder {
   label: string;
+  onGo: () => void;
+}
+export interface Lead {
+  session: string;
+  label: string;
+  active: boolean;
+  at: number;
+  file: string | null;
   onGo: () => void;
 }
 interface Missing {
@@ -81,6 +91,7 @@ interface SessionsPaneProps {
   sessions: Sessions;
   selected: WorkspaceRef | null;
   holder: Holder | null;
+  lead: Lead | null;
   tiled: BoardTiles | null;
   files: CentreFiles;
   fileHost: (host: HTMLDivElement | null) => void;
@@ -178,10 +189,18 @@ const deckWelcome = (
   </>
 );
 
+function leadSentence(lead: Lead, now: number): string {
+  const session = visibleText(lead.session);
+  return lead.active
+    ? `An agent from ${session} is working here.`
+    : `The agent from ${session} finished here ${ageWords(now - lead.at)} ago.`;
+}
+
 function EmptyWorkspace({
   agent,
   workspace,
   holder,
+  lead,
   missing,
   atLimit,
   onOpen,
@@ -191,6 +210,7 @@ function EmptyWorkspace({
   agent: AgentKey;
   workspace: WorkspaceRef;
   holder: Holder | null;
+  lead: Lead | null;
   missing: Missing | undefined;
   atLimit: boolean;
   onOpen: (agent: AgentKey, resume: boolean) => boolean;
@@ -208,6 +228,7 @@ function EmptyWorkspace({
   };
   const choices = useAgentChoices();
   const { name } = choiceOf(choices, agent);
+  const now = useSharedNow();
   const startButton = (text: string, variant: "primary" | "secondary") => (
     <span className="inline-flex items-center gap-0.5">
       <Button
@@ -313,9 +334,23 @@ function EmptyWorkspace({
                 ? heldSentence[unconfirmed]
                 : isDeck(projectId)
                   ? deckWelcome
-                  : holder === null
-                    ? `No ${name} session here yet.`
-                    : `This worktree is inside ${visibleText(holder.label)}, so a session there may already be working on it.`)}
+                  : lead !== null
+                    ? leadSentence(lead, now)
+                    : holder === null
+                      ? `No ${name} session here yet.`
+                      : `This worktree is inside ${visibleText(holder.label)}. No agent has worked here since Satellite opened.`)}
+          {lead !== null &&
+            lead.active &&
+            missing === undefined &&
+            !limited &&
+            !resumable &&
+            unconfirmed === null && (
+              <span data-testid="lead-step" className="mt-2 block text-[14px] text-dim">
+                {lead.file === null
+                  ? `Last step ${ageWords(now - lead.at)} ago.`
+                  : `Last edit ${ageWords(now - lead.at)} ago, in ${visibleText(lead.file)}.`}
+              </span>
+            )}
           {unchanged && <span className="mt-2 block">Still not confirmed.</span>}
         </p>
         {missing !== undefined && !isCustomAgent(missing.agent) && (
@@ -358,14 +393,24 @@ function EmptyWorkspace({
             </>
           ) : (
             <>
-              {holder !== null && (
-                <Button size="large" testId="go-to-holder" onClick={holder.onGo}>
-                  <span className="max-w-[32ch] truncate">Go to {visibleText(holder.label)}</span>
+              {lead !== null && (
+                <Button size="large" testId="go-to-lead" onClick={lead.onGo}>
+                  <span className="max-w-[32ch] truncate">Go to {visibleText(lead.label)}</span>
                 </Button>
               )}
               {startButton(
-                holder === null ? `Start ${name}` : `Start ${name} here`,
-                holder === null ? "primary" : "secondary",
+                lead === null && holder === null ? `Start ${name}` : `Start ${name} here`,
+                lead === null ? "primary" : "secondary",
+              )}
+              {lead === null && holder !== null && (
+                <Button
+                  variant="secondary"
+                  size="large"
+                  testId="go-to-holder"
+                  onClick={holder.onGo}
+                >
+                  <span className="max-w-[32ch] truncate">Go to {visibleText(holder.label)}</span>
+                </Button>
               )}
             </>
           )}
@@ -389,6 +434,7 @@ export function SessionsPane({
   sessions,
   selected,
   holder,
+  lead,
   tiled,
   files,
   fileHost,
@@ -588,6 +634,7 @@ export function SessionsPane({
             agent={agent}
             workspace={selected}
             holder={holder}
+            lead={lead}
             missing={missingHere}
             atLimit={sessions.all.length >= tabLimit}
             onOpen={(chosen, resume) => sessions.open(selected, chosen, resume)}

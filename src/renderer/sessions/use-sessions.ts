@@ -14,6 +14,7 @@ import { needsSince } from "../inbox/inbox.ts";
 import { nextNeed } from "../inbox/need-order.ts";
 import type { PixelState } from "../ui/status-pixel.tsx";
 import type { Notify } from "../ui/toast.tsx";
+import { agentHere, type AgentHere, type WorkPlace } from "./agent-here.ts";
 import { sessionNames, terminalName, type Program } from "./session-names.ts";
 import { mostUrgent, shownStatus, type SeenTurns, type ShownStatus } from "./session-pixel.ts";
 
@@ -70,6 +71,7 @@ export interface Sessions {
   pixelFor: (projectId: string, workspace: WorkspaceKey) => PixelState;
   workingSince: (ref: WorkspaceRef) => number | undefined;
   unopened: (ref: WorkspaceRef) => boolean;
+  workIn: (ref: WorkspaceRef) => AgentHere<SessionTab> | undefined;
 }
 interface State {
   tabs: OpenTab[];
@@ -209,6 +211,7 @@ export function useSessions(notify: Notify, choices: readonly AgentChoice[]): Se
     quiet: new Set(),
     seen: new Map(),
   });
+  const [work, setWork] = useState<ReadonlyMap<string, readonly WorkPlace[]>>(new Map());
   const numbers = useRef(new Map<string, number>());
   const quietTried = useRef(new Set<string>());
   const count = useRef(0);
@@ -252,6 +255,21 @@ export function useSessions(notify: Notify, choices: readonly AgentChoice[]): Se
               }
             : current,
         );
+      }),
+    [],
+  );
+  useEffect(
+    () =>
+      subscribe("sessions.work", ({ id, places }) => {
+        setWork((current) => {
+          const next = new Map(
+            [...current].filter(([terminalId]) =>
+              tabs.current.some((tab) => tab.terminalId === terminalId),
+            ),
+          );
+          if (tabs.current.some((tab) => tab.terminalId === id)) next.set(id, places);
+          return next;
+        });
       }),
     [],
   );
@@ -440,6 +458,7 @@ export function useSessions(notify: Notify, choices: readonly AgentChoice[]): Se
     const agents = named.filter(isAgent);
     const tabsOf = (ref: WorkspaceRef) => named.filter((tab) => inPlace(tab, placeOf(ref)));
     const agentsOf = (ref: WorkspaceRef) => agents.filter((tab) => inPlace(tab, placeOf(ref)));
+    const workIn = (ref: WorkspaceRef) => agentHere(agents, work, ref);
     return {
       tabsOf,
       agentsOf,
@@ -470,15 +489,20 @@ export function useSessions(notify: Notify, choices: readonly AgentChoice[]): Se
       forgetProject,
       see,
       pixelFor: (projectId, workspace) =>
-        mostUrgent(agentsOf({ projectId, workspace }).map((tab) => shownStatus(tab, state.seen))),
+        mostUrgent([
+          ...agentsOf({ projectId, workspace }).map((tab) => shownStatus(tab, state.seen)),
+          ...(workIn({ projectId, workspace })?.active === true ? (["working"] as const) : []),
+        ]),
       workingSince: (ref) => {
         const working = agentsOf(ref).filter((tab) => tab.status === "working");
         return working.length === 0 ? undefined : Math.min(...working.map((tab) => tab.since));
       },
       unopened: (ref) => agentsOf(ref).some((tab) => shownStatus(tab, state.seen) === "done"),
+      workIn,
     };
   }, [
     state,
+    work,
     named,
     open,
     openTerminal,
