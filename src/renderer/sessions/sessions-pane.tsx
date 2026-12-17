@@ -338,7 +338,7 @@ function EmptyWorkspace({
                     ? leadSentence(lead, now)
                     : holder === null
                       ? `No ${name} session here yet.`
-                      : `This worktree is inside ${visibleText(holder.label)}. No agent has worked here since Satellite opened.`)}
+                      : `This worktree is inside ${visibleText(holder.label)}, and Satellite hasn't seen an agent work here since it opened.`)}
           {lead !== null &&
             lead.active &&
             missing === undefined &&
@@ -348,7 +348,7 @@ function EmptyWorkspace({
               <span data-testid="lead-step" className="mt-2 block text-[14px] text-dim">
                 {lead.file === null
                   ? `Last step ${ageWords(now - lead.at)} ago.`
-                  : `Last edit ${ageWords(now - lead.at)} ago, in ${visibleText(lead.file)}.`}
+                  : `Last step ${ageWords(now - lead.at)} ago, in ${visibleText(lead.file)}.`}
               </span>
             )}
           {unchanged && <span className="mt-2 block">Still not confirmed.</span>}

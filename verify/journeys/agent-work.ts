@@ -35,7 +35,7 @@ export const agentWorkJourney: Journey = {
     await page.getByTestId("workspace-repo-auth").click();
     await readsAs(session, "An agent from Auth cleanup is working here.", "while it works");
     const step = await page.getByTestId("lead-step").innerText();
-    assert.ok(step.includes("src/login.ts"), `the last step read "${step}" without its file`);
+    assert.match(step, /src[\\/]login\.ts/u, `the last step read "${step}" without its file`);
     await session.screenshot("agent-work-working");
 
     await page.getByTestId("go-to-lead").click();
