@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CloudRefusal, createCloudClient, type CloudRequest } from "./cloud-client.ts";
-import { minuteMs, unpushedTag } from "./cloud-copy.ts";
+import { minuteMs, unpushedSoFar, unpushedTag } from "./cloud-copy.ts";
 import { renewCopy, renewalOf } from "./copy-renewal.ts";
 
 const id = "0b6f2d0e-6a3c-4c1e-9a52-0c8f5d3b7a11";
@@ -28,7 +28,7 @@ const quietFor = (minutes: number, status: "working" | "idle" = "idle") => ({
   setup: "none" as const,
 });
 
-async function renewed(minutes: number, { refuses = false, breaks = false } = {}) {
+async function renewed(minutes: number, { refuses = false, breaks = false, sleeps = false } = {}) {
   const requests: CloudRequest[] = [];
   const tags = { satellite: "project", settings: "claude 30m expire listed", unpushed: "-" };
   const sandbox = {
@@ -45,6 +45,9 @@ async function renewed(minutes: number, { refuses = false, breaks = false } = {}
     const { path } = request;
     if (path.endsWith("/extend-timeout") && refuses) {
       return Promise.reject(new CloudRefusal(400, "extension would exceed maximum"));
+    }
+    if (path.endsWith("/stop") && sleeps) {
+      return Promise.reject(new CloudRefusal(410, "stopped"));
     }
     const answer = path.endsWith("/cmd")
       ? [
@@ -90,6 +93,11 @@ describe("keeping a copy on", () => {
       tags: { satellite: "project", settings: "claude 30m expire listed", unpushed },
     });
     expect(steps).toEqual([noted("? fix/login"), { stop: true }, noted("fix/login")]);
+    const slept = await renewed(45, { sleeps: true });
+    expect(slept.outcome).toBe("stopped");
+    expect(slept.requests.findLast(({ method }) => method === "PATCH")?.body).toMatchObject({
+      tags: { unpushed: "? fix/login" },
+    });
     const on = await renewed(5, { refuses: true });
     expect(on.outcome).toBe("kept");
     expect(on.requests.find(({ method }) => method === "PATCH")?.body).toMatchObject({
@@ -106,5 +114,8 @@ describe("keeping a copy on", () => {
     const long = unpushedTag({ names: ["x".repeat(150), "y".repeat(150)], more: 0 });
     expect(long).toBe(`${"x".repeat(150)} ~1`);
     expect(unpushedTag(null)).toBe("?");
+    expect(unpushedTag({ names: ["-", "?", "~4"], more: 0 })).toBe("folder- folder? folder~4");
+    expect(unpushedSoFar("")).toBe("?");
+    expect(unpushedSoFar("x".repeat(200))).toHaveLength(200);
   });
 });

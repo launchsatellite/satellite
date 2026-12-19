@@ -108,13 +108,18 @@ function refOf(name: string): CopyRef | undefined {
   return z.uuid().safeParse(id).success ? { kind: "project", id } : undefined;
 }
 
+function isMark(name: string): boolean {
+  return name === nothingLeft || name === unknownWork || name.startsWith("~");
+}
+
 export function unpushedTag(
   work: { readonly names: readonly string[]; readonly more: number } | null,
 ): string {
   if (work === null) return unknownWork;
   const kept: string[] = [];
   let left = unpushedChars - restChars - `${unknownWork} `.length;
-  for (const name of work.names) {
+  for (const each of work.names) {
+    const name = isMark(each) ? `folder${each}` : each;
     if (name.length + 1 > left) break;
     kept.push(name);
     left -= name.length + 1;
@@ -124,9 +129,8 @@ export function unpushedTag(
 }
 
 export function unpushedSoFar(noted: string): string {
-  return noted === "" || noted.split(" ").includes(unknownWork)
-    ? noted || unknownWork
-    : `${unknownWork} ${noted}`;
+  if (noted.split(" ").includes(unknownWork)) return noted;
+  return `${unknownWork} ${noted}`.trim().slice(0, unpushedChars);
 }
 
 export function copyName({ kind, id }: CopyRef): string {

@@ -205,11 +205,13 @@ export function createCloudClient(send: CloudSend, projectId: string = cloudProj
     return `${sandboxes}/sessions/${session}`;
   };
 
-  const stop = async (session: string): Promise<void> => {
+  const stop = async (session: string): Promise<boolean> => {
     try {
       await send({ method: "POST", path: `${runPath(session)}/stop`, body: {} });
+      return true;
     } catch (error) {
       if (!(error instanceof CloudRefusal && error.status === stoppedStatus)) throw error;
+      return false;
     }
   };
 
@@ -235,7 +237,7 @@ export function createCloudClient(send: CloudSend, projectId: string = cloudProj
   const giveUp = async (
     reason: string,
     undone: "stopped" | "removed",
-    undo: () => Promise<void>,
+    undo: () => Promise<unknown>,
   ): Promise<never> => {
     try {
       await undo();
