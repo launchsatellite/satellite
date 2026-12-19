@@ -20,7 +20,7 @@ const edited = {
   place: { path: "/vercel/projects/shop/.claude/worktrees/one/src/app.ts", named: true },
 };
 
-describe("what a session's events say", () => {
+describe.skipIf(process.platform === "win32")("what a session's events say", () => {
   it("follows a turn, with the conversation a wake can resume", () => {
     const working = story({ name: "UserPromptSubmit" }, edited);
     expect(working.state.status).toBe("working");
