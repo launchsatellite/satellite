@@ -111,9 +111,13 @@ export async function answerSandboxes(
     await delay(since ? 1500 : 100);
     const report = {
       ...{ version: "0", stamp: stamps[step], at: 1, activeAt: 1, step, setup: "none" },
-      ...{ github: null, problem: null, unpushed: null, workspaces: [], sessions: [] },
+      ...{ github: null, problem: null, workspaces: [], sessions: [] },
     };
-    return [{ stream: "stdout", data: JSON.stringify(report) }, { command: { exitCode: 0 } }];
+    const unpushed = step === "ready" ? { names: ["fix/login"], more: 0 } : null;
+    return [
+      { stream: "stdout", data: JSON.stringify({ ...report, unpushed }) },
+      { command: { exitCode: 0 } },
+    ];
   }
   const script = args.at(-1) ?? "";
   await delay(700);

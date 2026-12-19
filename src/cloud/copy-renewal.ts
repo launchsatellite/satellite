@@ -1,5 +1,12 @@
 import { CloudRefusal, type CloudClient, CloudTrouble } from "./cloud-client.ts";
-import { minuteMs, quietMs, unknownWork, unpushedTag, type CloudCopy } from "./cloud-copy.ts";
+import {
+  minuteMs,
+  quietMs,
+  unknownWork,
+  unpushedSoFar,
+  unpushedTag,
+  type CloudCopy,
+} from "./cloud-copy.ts";
 import { copyReport, reportWaitMs, type CopyReport } from "./kit-calls.ts";
 import { callKit } from "./kit-upload.ts";
 
@@ -85,7 +92,10 @@ async function renewOn(
       console.log("Vercel gave a copy no more time", error.message);
     }
   }
-  if (report.step === "ready") await note(client, copy, unpushedTag(report.unpushed));
+  const left = unpushedTag(report.unpushed);
+  if (report.step === "ready") {
+    await note(client, copy, renewal.kind === "stop" ? left : unpushedSoFar(left));
+  }
   if (renewal.kind === "extend") return "kept";
   await client.stop(copy.session);
   return "stopped";

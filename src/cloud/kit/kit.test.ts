@@ -99,7 +99,7 @@ describe.skipIf(process.platform === "win32")("the script in a copy", () => {
     writeFileSync(join(folder, "README.md"), "Changed\n");
     git(folder, "stash");
     const seen = report();
-    expect(seen.unpushed?.names.toSorted()).toEqual(["feat/left", "git stash", "loose"]);
+    expect(seen.unpushed?.names.toSorted()).toEqual(["feat/left", "git-stash", "loose"]);
     expect(seen.workspaces).toMatchObject([{ key: "main" }, { name: "loose", branch: null }]);
     renameSync(join(folder, ".git"), join(folder, "git"));
     expect(report().unpushed).toBeNull();

@@ -113,7 +113,7 @@ export function unpushedTag(
 ): string {
   if (work === null) return unknownWork;
   const kept: string[] = [];
-  let left = unpushedChars - restChars;
+  let left = unpushedChars - restChars - `${unknownWork} `.length;
   for (const name of work.names) {
     if (name.length + 1 > left) break;
     kept.push(name);
@@ -121,6 +121,12 @@ export function unpushedTag(
   }
   const rest = work.names.length - kept.length + work.more;
   return [...kept, ...(rest === 0 ? [] : [`~${String(rest)}`])].join(" ");
+}
+
+export function unpushedSoFar(noted: string): string {
+  return noted === "" || noted.split(" ").includes(unknownWork)
+    ? noted || unknownWork
+    : `${unknownWork} ${noted}`;
 }
 
 export function copyName({ kind, id }: CopyRef): string {
@@ -150,7 +156,7 @@ export function copyTags(
 
 function unpushedOf({ kind }: CopyRef, tag: string | undefined): string {
   if (kind === "base" || tag === nothingLeft) return "";
-  return visibleText((tag ?? "").slice(0, unpushedChars)) || unknownWork;
+  return visibleText(tag ?? "").slice(0, unpushedChars) || unknownWork;
 }
 
 export function copyOf(record: z.output<typeof sandboxRecord>): CloudCopy | undefined {

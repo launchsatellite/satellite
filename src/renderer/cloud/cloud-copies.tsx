@@ -8,7 +8,7 @@ import type { PixelState } from "../ui/status-pixel.tsx";
 import { Row, type Ask } from "./cloud-card.tsx";
 
 interface Asked {
-  copy: CloudCopyView;
+  id: string;
   act: CloudAct;
 }
 
@@ -30,23 +30,26 @@ function pixelOf({ state, working }: CloudCopyView): PixelState {
 export function unpushedSentence(unpushed: string): string {
   if (unpushed === "") return "Everything it committed is pushed.";
   const parts = unpushed.split(" ");
-  if (parts.includes("?")) {
-    return "Satellite can't tell whether it holds work that isn't pushed.";
-  }
   const rest = parts.find((part) => part.startsWith("~"))?.slice(1);
-  const names = parts.filter((part) => !part.startsWith("~")).map(visibleText);
+  const names = parts.filter((part) => part !== "?" && !part.startsWith("~")).map(visibleText);
   const more = rest === undefined ? "" : ` and ${rest} more`;
-  return names.length === 0
-    ? "It holds work that isn't pushed."
-    : `It holds work that isn't pushed, in ${names.join(", ")}${more}.`;
+  const named = `It holds work that isn't pushed, in ${names.join(", ")}${more}.`;
+  if (parts.includes("?")) {
+    return names.length === 0
+      ? "Satellite can't tell whether it holds work that isn't pushed."
+      : `${named} That's from its last check, so it can hold more.`;
+  }
+  return names.length === 0 ? "It holds work that isn't pushed." : named;
 }
 
 function AskDialog({
-  asked: { copy, act },
+  copy,
+  act,
   onClose,
   onConfirm,
 }: {
-  asked: Asked;
+  copy: CloudCopyView;
+  act: CloudAct;
   onClose: () => void;
   onConfirm: () => void;
 }) {
@@ -95,9 +98,10 @@ function AskDialog({
 export function CloudCopies({ view, busy, ask }: { view: CloudView; busy: boolean; ask: Ask }) {
   const [asked, setAsked] = useState<Asked | null>(null);
   const { read, problem, list } = view.copies;
-  const run = ({ copy, act }: Asked) => {
+  const askedCopy = list.find(({ id }) => id === asked?.id);
+  const run = ({ id, unpushed }: CloudCopyView, act: CloudAct) => {
     setAsked(null);
-    ask(() => invoke("cloud.act", { copy: copy.id, act }));
+    ask(() => invoke("cloud.act", { copy: id, act, unpushed }));
   };
   const action = (copy: CloudCopyView, act: CloudAct, name: string, asks: boolean) => (
     <Button
@@ -107,8 +111,8 @@ export function CloudCopies({ view, busy, ask }: { view: CloudView; busy: boolea
       disabled={busy}
       testId={`cloud-${act}`}
       onClick={() => {
-        if (asks) setAsked({ copy, act });
-        else run({ copy, act });
+        if (asks) setAsked({ id: copy.id, act });
+        else run(copy, act);
       }}
     >
       {name}
@@ -154,19 +158,20 @@ export function CloudCopies({ view, busy, ask }: { view: CloudView; busy: boolea
             action(copy, "wake", "Wake", false)}
           {settled(copy) &&
             copy.state !== "asleep" &&
-            copy.step !== null &&
+            !(copy.state === "failed" && copy.step === null) &&
             action(copy, "stop", "Stop", copy.working)}
           {settled(copy) && action(copy, "remove", "Remove…", true)}
         </Row>
       ))}
-      {asked !== null && (
+      {asked !== null && askedCopy !== undefined && (
         <AskDialog
-          asked={asked}
+          copy={askedCopy}
+          act={asked.act}
           onClose={() => {
             setAsked(null);
           }}
           onConfirm={() => {
-            run(asked);
+            run(askedCopy, asked.act);
           }}
         />
       )}

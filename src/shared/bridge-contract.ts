@@ -1097,7 +1097,10 @@ export const bridgeRequests = {
     }),
     response: z.strictObject({ id: z.uuid() }),
   },
-  "cloud.act": { request: z.strictObject({ copy: z.uuid(), act: cloudAct }), response: empty },
+  "cloud.act": {
+    request: z.strictObject({ copy: z.uuid(), act: cloudAct, unpushed: z.string().max(200) }),
+    response: empty,
+  },
   "cloud.deploy": { request: empty, response: empty },
   "cloud.agent": { request: z.strictObject({ agent: agentId }), response: empty },
   "cloud.team": {

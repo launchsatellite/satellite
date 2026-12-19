@@ -92,7 +92,11 @@ describe("keeping a copy on", () => {
       },
     });
     expect(noted).toBeLessThan(stopped);
-    expect((await renewed(5, { refuses: true })).outcome).toBe("kept");
+    const on = await renewed(5, { refuses: true });
+    expect(on.outcome).toBe("kept");
+    expect(on.requests.find(({ method }) => method === "PATCH")?.body).toMatchObject({
+      tags: { unpushed: "? fix/login" },
+    });
     const broken = await renewed(5, { breaks: true });
     expect(broken.outcome).toBe("failed");
     expect(broken.requests.at(-1)?.body).toMatchObject({ tags: { unpushed: "?" } });
