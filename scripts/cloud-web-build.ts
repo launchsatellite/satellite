@@ -16,36 +16,43 @@ const config = {
   routes: [{ src: "/(.*)", headers, continue: true }, { handle: "filesystem" }],
   schedules: { renew: { schedule: "*/15 * * * *", function: "renew" } },
 };
-const renewFunction = {
-  runtime: "nodejs24.x",
-  handler: "renew.mjs",
-  launcherType: "Nodejs",
-  shouldAddHelpers: false,
-  maxDuration: 120,
-  experimentalTriggers: [{ type: "schedule/v1beta" }],
+const functions = {
+  api: { maxDuration: 300, supportsResponseStreaming: true },
+  renew: { maxDuration: 120, experimentalTriggers: [{ type: "schedule/v1beta" }] },
 };
 
-export async function buildCloudWeb(outDir: string = cloudWebFolder): Promise<void> {
-  const renew = join(outDir, "functions", "renew.func");
-  await rm(outDir, { recursive: true, force: true });
+async function buildFunction(name: string, outDir: string, settings: object): Promise<void> {
+  const folder = join(outDir, "functions", `${name}.func`);
+  const handler = `${name}.mjs`;
   await build({
     configFile: false,
     logLevel: "warn",
     publicDir: false,
     ssr: { noExternal: true },
     build: {
-      ssr: "src/web-api/renew.ts",
-      outDir: renew,
+      ssr: `src/web-api/${name}.ts`,
+      outDir: folder,
       minify: true,
       target: "node24",
       rollupOptions: {
-        output: { format: "es", entryFileNames: "renew.mjs", codeSplitting: false },
+        output: { format: "es", entryFileNames: handler, codeSplitting: false },
       },
     },
   });
+  const node = { runtime: "nodejs24.x", launcherType: "Nodejs", shouldAddHelpers: false };
+  await writeFile(
+    join(folder, ".vc-config.json"),
+    JSON.stringify({ ...node, handler, ...settings }),
+  );
+}
+
+export async function buildCloudWeb(outDir: string = cloudWebFolder): Promise<void> {
+  await rm(outDir, { recursive: true, force: true });
+  for (const [name, settings] of Object.entries(functions)) {
+    await buildFunction(name, outDir, settings);
+  }
   await mkdir(join(outDir, "static"), { recursive: true });
   await cp(join("src", "web"), join(outDir, "static"), { recursive: true });
-  await writeFile(join(renew, ".vc-config.json"), JSON.stringify(renewFunction));
   await writeFile(join(outDir, "config.json"), JSON.stringify(config));
 }
 
