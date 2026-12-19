@@ -6,6 +6,7 @@ import type {
   InstallFix,
 } from "../../shared/bridge-contract.ts";
 import { CloudAgents } from "./cloud-agents.tsx";
+import { CloudCopies } from "./cloud-copies.tsx";
 import { CloudWebApp } from "./cloud-web.tsx";
 import { CloudCard, Row, type Ask } from "./cloud-card.tsx";
 import { invoke } from "../bridge/bridge-client.ts";
@@ -353,6 +354,9 @@ export function CloudSection({
       </CloudCard>
       <CloudCard name="Web app" testId="cloud-web">
         <CloudWebApp view={view} busy={busy} ask={ask} onLink={onLink} />
+      </CloudCard>
+      <CloudCard name="Cloud copies" testId="cloud-copies">
+        <CloudCopies view={view} busy={busy} ask={ask} />
       </CloudCard>
     </div>
   );

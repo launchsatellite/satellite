@@ -47,7 +47,7 @@ export const kitCalls = {
   prepare: z.strictObject({
     copy: copyId,
     repository: githubRepository.nullable(),
-    setup: z.string().max(setupChars),
+    setup: z.string().max(setupChars).nullable(),
   }),
   setup: z.strictObject({ setup: z.string().max(setupChars) }),
   report: z.strictObject({ since: stamp.nullable(), waitMs: z.int().min(0).max(reportWaitMs) }),

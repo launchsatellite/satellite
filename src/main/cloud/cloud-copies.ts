@@ -6,16 +6,24 @@ import {
   type CloudClient,
   type CloudSend,
 } from "../../cloud/cloud-client.ts";
-import { copyName, minuteMs, unknownWork, type CloudCopy } from "../../cloud/cloud-copy.ts";
+import {
+  copyName,
+  minuteMs,
+  unknownWork,
+  unpushedTag,
+  type CloudCopy,
+} from "../../cloud/cloud-copy.ts";
 import { leaseMs, readReport } from "../../cloud/copy-renewal.ts";
 import { kitArguments, type CopyReport } from "../../cloud/kit-calls.ts";
 import { callKit, kitPath, uploadKit, type Kit } from "../../cloud/kit-upload.ts";
 import type {
   BridgeRequest,
+  CloudAct,
   CloudCopyView,
   CloudTeam,
   CloudView,
 } from "../../shared/bridge-contract.ts";
+import { visibleText } from "../../shared/visible-text.ts";
 import { BridgeFailure } from "../bridge/registry.ts";
 import { cloudProblem } from "./cloud-problem.ts";
 import { findProject } from "./cloud-project.ts";
@@ -32,6 +40,7 @@ interface Known {
   copy: CloudCopy;
   report: CopyReport | null;
   problem: string | null;
+  act?: CloudAct | undefined;
 }
 
 const listEveryMs = 60_000;
@@ -41,6 +50,8 @@ const prepareMs = 30_000;
 const undoMs = 40_000;
 const lateMs = 4000;
 const hobbyLimitMs = 45 * minuteMs;
+const goneEveryMs = 2000;
+const goneTries = 15;
 const goneStatus = 404;
 const asleepStatus = 410;
 const base = { kind: "base", id: "base" } as const;
@@ -56,7 +67,8 @@ function isFree(plan: CloudTeam["plan"]): boolean {
 function shownMaking(id: string, { asked, problem }: Making): CloudCopyView {
   const { repository, agent, size, quiet } = asked;
   const state = problem === null ? "making" : "failed";
-  return { id, repository, agent, size, quiet, state, step: "start", problem };
+  const nothing = { working: false, unpushed: "" };
+  return { id, repository, agent, size, quiet, state, step: "start", problem, ...nothing };
 }
 
 function problemOf(report: CopyReport | null): string | null {
@@ -69,7 +81,21 @@ function problemOf(report: CopyReport | null): string | null {
   return said;
 }
 
-function shownCopy({ copy, report, problem, isNew }: Known): CloudCopyView[] {
+function unpushedIn({ copy, report }: Known): string {
+  if (report === null) return copy.unpushed;
+  if (report.step === "github" || report.step === "clone" || report.step === "failed") return "";
+  return visibleText(unpushedTag(report.unpushed)).slice(0, 200);
+}
+
+const actStates = {
+  stop: "stopping",
+  wake: "waking",
+  remove: "removing",
+  retry: "making",
+} as const;
+
+function shownCopy(one: Known): CloudCopyView[] {
+  const { copy, report, problem, isNew, act } = one;
   const { id, repository, agent, size, quiet, state } = copy;
   if (copy.kind !== "project" || repository === null) return [];
   const step = report?.step ?? (isNew ? "start" : null);
@@ -77,7 +103,16 @@ function shownCopy({ copy, report, problem, isNew }: Known): CloudCopyView[] {
   return [
     {
       ...{ id, repository, agent, size, quiet },
-      state: making ? (step === "failed" ? "failed" : "making") : state,
+      state:
+        act !== undefined
+          ? actStates[act]
+          : making
+            ? step === "failed"
+              ? "failed"
+              : "making"
+            : state,
+      working: report?.sessions.some(({ status }) => status === "working") ?? false,
+      unpushed: unpushedIn(one),
       step,
       problem: problem ?? problemOf(report),
     },
@@ -268,7 +303,95 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     }
   };
 
+  const gone = async (client: CloudClient, { id, saved }: CloudCopy): Promise<boolean> => {
+    for (let tries = 0; tries < goneTries; tries += 1) {
+      const listed = (await client.list()).some((copy) => copy.id === id);
+      const kept =
+        saved !== null &&
+        (await client.savedUntil(saved).then(
+          () => true,
+          (error: unknown) => {
+            if (error instanceof CloudRefusal && error.status !== goneStatus) throw error;
+            return false;
+          },
+        ));
+      if (!listed && !kept) return true;
+      await delay(goneEveryMs);
+    }
+    return false;
+  };
+
+  const acts: Record<CloudAct, (client: CloudClient, one: Known) => Promise<void>> = {
+    async stop(client, { copy }) {
+      const last = await readReport(client, copy.session).catch(() => undefined);
+      const left = last === undefined ? unknownWork : unpushedTag(last.unpushed);
+      await client.noteUnpushed(copy, left).catch(() => undefined);
+      await client.stop(copy.session);
+    },
+    async wake(client, { copy }) {
+      await client.wake(copy);
+    },
+    async remove(client, { copy }) {
+      await client.remove(copy);
+      if (await gone(client, copy)) return;
+      throw new BridgeFailure(
+        "failed",
+        "Vercel hasn't confirmed that every file is gone. Check satellite-cloud on vercel.com.",
+      );
+    },
+    async retry(client, { copy }) {
+      const call = { copy: copy.id, repository: copy.repository, setup: null };
+      const { exitCode } = await callKit(client, copy.session, "prepare", call, prepareMs);
+      if (exitCode !== 0) throw new BridgeFailure("failed", "The copy didn't try again.");
+    },
+  };
+
+  const runAct = async (of: Team, one: Known, act: CloudAct, signal: AbortSignal) => {
+    const client = await clientOf(of.id, signal);
+    if (client === undefined) throw new BridgeFailure("not-found", "That copy is gone.");
+    await acts[act](client, one);
+    if (act !== "retry") known.delete(one.copy.id);
+    await look(client, signal);
+  };
+
   return {
+    async act(id: string, act: CloudAct): Promise<void> {
+      const of = team;
+      const one = known.get(id);
+      if (of === null || one === undefined) {
+        throw new BridgeFailure("not-found", "That cloud copy isn't on this team.");
+      }
+      if (one.act !== undefined) {
+        throw new BridgeFailure("limit", "Satellite is still working on that copy.");
+      }
+      const { state } = one.copy;
+      const fits = {
+        stop: state === "on",
+        wake: state === "asleep" || state === "failed",
+        remove: true,
+        retry: state === "on" && one.report?.step === "failed",
+      };
+      if (!fits[act]) throw new BridgeFailure("refused", "That copy changed meanwhile. Try again.");
+      one.act = act;
+      changed();
+      const job = runAct(of, one, act, following.signal);
+      const settled = job.then(
+        () => undefined,
+        () => undefined,
+      );
+      jobs.add(settled);
+      try {
+        await job;
+      } catch (error) {
+        throw error instanceof BridgeFailure
+          ? error
+          : new BridgeFailure("failed", cloudProblem(error));
+      } finally {
+        jobs.delete(settled);
+        one.act = undefined;
+        changed();
+      }
+    },
     view: (): CloudView["copies"] => ({
       read,
       problem,

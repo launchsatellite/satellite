@@ -21,7 +21,8 @@ type CloudChannel =
   | "cloud.agent"
   | "cloud.deploy"
   | "cloud.repository"
-  | "cloud.add";
+  | "cloud.add"
+  | "cloud.act";
 export interface CloudAccountOptions {
   readonly shown: boolean;
   readonly vercel: Vercel;
@@ -303,6 +304,12 @@ export function createCloudAccount({
           throw new BridgeFailure("refused", "Deploy the web app in Settings, Cloud, first.");
         }
         return { id: copies.add(asked, base.region) };
+      },
+      "cloud.act": async ({ copy, act }) => {
+        allow();
+        if (act === "wake" || act === "retry") await recheckTeam();
+        await copies.act(copy, act);
+        return {};
       },
       "cloud.agent": async ({ agent }) => {
         allow();

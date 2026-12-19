@@ -96,6 +96,7 @@ export async function answerSandboxes(
   const run = { id: one["currentSessionId"], status: "running", createdAt: 1, timeout: 900_000 };
   if (action === "/stop") {
     one["status"] = "stopped";
+    await delay(1500);
     return keep({ session: run });
   }
   if (action === "/network-policy") {
