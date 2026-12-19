@@ -52,6 +52,7 @@ const namePrefix = "satellite-";
 const unpushedChars = 200;
 const restChars = 12;
 export const unknownWork = "?";
+const nothingLeft = "-";
 const agentVersion = z.string().regex(/^[0-9][0-9A-Za-z.+-]{0,39}$/);
 const regionName = z.string().regex(/^[a-z]{3}[0-9]{1,2}$/);
 const states: ReadonlyMap<string, CopyState> = new Map([
@@ -107,19 +108,29 @@ function refOf(name: string): CopyRef | undefined {
   return z.uuid().safeParse(id).success ? { kind: "project", id } : undefined;
 }
 
+function isMark(name: string): boolean {
+  return name === nothingLeft || name === unknownWork || name.startsWith("~");
+}
+
 export function unpushedTag(
   work: { readonly names: readonly string[]; readonly more: number } | null,
 ): string {
   if (work === null) return unknownWork;
   const kept: string[] = [];
-  let left = unpushedChars - restChars;
-  for (const name of work.names) {
+  let left = unpushedChars - restChars - `${unknownWork} `.length;
+  for (const each of work.names) {
+    const name = isMark(each) ? `folder${each}` : each;
     if (name.length + 1 > left) break;
     kept.push(name);
     left -= name.length + 1;
   }
   const rest = work.names.length - kept.length + work.more;
   return [...kept, ...(rest === 0 ? [] : [`~${String(rest)}`])].join(" ");
+}
+
+export function unpushedSoFar(noted: string): string {
+  if (noted.split(" ").includes(unknownWork)) return noted;
+  return `${unknownWork} ${noted}`.trim().slice(0, unpushedChars);
 }
 
 export function copyName({ kind, id }: CopyRef): string {
@@ -140,9 +151,16 @@ export function copyTags(
       " ",
     ),
     ...(choices.repository === null ? {} : { repository: choices.repository }),
-    ...(choices.unpushed === "" ? {} : { unpushed: choices.unpushed.slice(0, unpushedChars) }),
+    ...(kind === "base"
+      ? {}
+      : { unpushed: choices.unpushed.slice(0, unpushedChars) || nothingLeft }),
     ...(agents === "" ? {} : { agents }),
   };
+}
+
+function unpushedOf({ kind }: CopyRef, tag: string | undefined): string {
+  if (kind === "base" || tag === nothingLeft) return "";
+  return visibleText(tag ?? "").slice(0, unpushedChars) || unknownWork;
 }
 
 export function copyOf(record: z.output<typeof sandboxRecord>): CloudCopy | undefined {
@@ -160,7 +178,7 @@ export function copyOf(record: z.output<typeof sandboxRecord>): CloudCopy | unde
     agent: agentKey.catch("claude").parse(agent),
     quiet: quietTime.catch("30m").parse(quiet),
     keep: keep === "keep",
-    unpushed: visibleText((tags["unpushed"] ?? "").slice(0, unpushedChars)),
+    unpushed: unpushedOf(ref, tags["unpushed"]),
     installed: installedOf(tags["agents"] ?? ""),
     state,
     session: record.currentSessionId,

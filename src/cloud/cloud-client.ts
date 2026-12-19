@@ -76,6 +76,7 @@ const memoryPerCpu = 2048;
 const stoppedStatus = 410;
 const pageLimit = 50;
 const pagesLimit = 20;
+const goneStatus = 404;
 const outputChars = 8 * 1024 * 1024;
 const sandboxes = "/v2/sandboxes";
 const terminalUrl = /^wss:\/\/[a-z0-9-]+\.vercel\.run\//;
@@ -204,11 +205,13 @@ export function createCloudClient(send: CloudSend, projectId: string = cloudProj
     return `${sandboxes}/sessions/${session}`;
   };
 
-  const stop = async (session: string): Promise<void> => {
+  const stop = async (session: string): Promise<boolean> => {
     try {
       await send({ method: "POST", path: `${runPath(session)}/stop`, body: {} });
+      return true;
     } catch (error) {
       if (!(error instanceof CloudRefusal && error.status === stoppedStatus)) throw error;
+      return false;
     }
   };
 
@@ -234,7 +237,7 @@ export function createCloudClient(send: CloudSend, projectId: string = cloudProj
   const giveUp = async (
     reason: string,
     undone: "stopped" | "removed",
-    undo: () => Promise<void>,
+    undo: () => Promise<unknown>,
   ): Promise<never> => {
     try {
       await undo();
@@ -399,6 +402,9 @@ export function createCloudClient(send: CloudSend, projectId: string = cloudProj
         savedAnswer,
         await send({ method: "GET", path: `${sandboxes}/snapshots/${saved}` }),
       );
+      if (snapshot.status === "deleted") {
+        throw new CloudRefusal(goneStatus, "That copy's saved files are gone.");
+      }
       if (snapshot.status !== "created") throw new Error("That copy's saved files are gone.");
       return snapshot.expiresAt ?? null;
     },

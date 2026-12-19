@@ -66,6 +66,7 @@ const stateSentences: Partial<Record<CloudCopyView["state"], string>> = {
   stopping: "This project has a cloud copy, and it is going to sleep.",
   waking: "This project has a cloud copy, and it is waking up.",
   on: "This project has a cloud copy, and it is on.",
+  removing: "This project's cloud copy is being removed.",
   failed: "This project's cloud copy stopped with an error on Vercel.",
 };
 

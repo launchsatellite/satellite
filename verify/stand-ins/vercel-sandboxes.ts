@@ -96,6 +96,7 @@ export async function answerSandboxes(
   const run = { id: one["currentSessionId"], status: "running", createdAt: 1, timeout: 900_000 };
   if (action === "/stop") {
     one["status"] = "stopped";
+    await delay(1500);
     return keep({ session: run });
   }
   if (action === "/network-policy") {
@@ -103,15 +104,20 @@ export async function answerSandboxes(
   }
   if (action !== "/cmd") return undefined;
   const { args } = command.parse(body());
+  if (one["status"] === "stopped") return undefined;
   if (args.includes("report")) {
     const step = existsSync(join(folder, "..", "copy-signed-in")) ? "ready" : "github";
     const since = args.at(-1)?.includes(stamps[step]) ?? false;
     await delay(since ? 1500 : 100);
     const report = {
       ...{ version: "0", stamp: stamps[step], at: 1, activeAt: 1, step, setup: "none" },
-      ...{ github: null, problem: null, unpushed: null, workspaces: [], sessions: [] },
+      ...{ github: null, problem: null, workspaces: [], sessions: [] },
     };
-    return [{ stream: "stdout", data: JSON.stringify(report) }, { command: { exitCode: 0 } }];
+    const unpushed = step === "ready" ? { names: ["fix/login"], more: 0 } : null;
+    return [
+      { stream: "stdout", data: JSON.stringify({ ...report, unpushed }) },
+      { command: { exitCode: 0 } },
+    ];
   }
   const script = args.at(-1) ?? "";
   await delay(700);

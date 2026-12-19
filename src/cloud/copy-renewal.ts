@@ -1,5 +1,5 @@
 import { CloudRefusal, type CloudClient, CloudTrouble } from "./cloud-client.ts";
-import { minuteMs, quietMs, unknownWork, unpushedTag, type CloudCopy } from "./cloud-copy.ts";
+import { minuteMs, quietMs, unpushedSoFar, unpushedTag, type CloudCopy } from "./cloud-copy.ts";
 import { copyReport, reportWaitMs, type CopyReport } from "./kit-calls.ts";
 import { callKit } from "./kit-upload.ts";
 
@@ -15,10 +15,7 @@ export function renewalOf(
   report: Pick<CopyReport, "at" | "activeAt" | "sessions" | "setup" | "step">,
   now: number,
 ): Renewal {
-  const works =
-    report.step === "clone" ||
-    report.setup === "running" ||
-    report.sessions.some((one) => one.state === "running" && one.status === "working");
+  const works = report.step === "clone" || report.setup === "running" || hasWorkingAgent(report);
   const idleMs = Math.max(0, report.at - report.activeAt);
   const lastWork = Math.max(run.startedAt, now - idleMs);
   if (!works && now - lastWork >= quietMs[quiet]) return { kind: "stop" };
@@ -61,11 +58,32 @@ async function note(client: CloudClient, copy: CloudCopy, unpushed: string): Pro
   if (latest !== undefined) await client.noteUnpushed(latest, unpushed);
 }
 
+export function hasWorkingAgent({ sessions }: Pick<CopyReport, "sessions">): boolean {
+  return sessions.some((one) => one.state === "running" && one.status === "working");
+}
+
+export async function stopNoted(
+  client: CloudClient,
+  copy: CloudCopy,
+  left: string,
+  isWorking: boolean,
+): Promise<void> {
+  const soFar = unpushedSoFar(left);
+  await note(client, copy, soFar);
+  const isStopped = await client.stop(copy.session);
+  if (!isStopped || isWorking) return;
+  try {
+    await note(client, { ...copy, unpushed: soFar }, left);
+  } catch (error) {
+    console.error("Satellite couldn't finish the note of a stopped copy", error);
+  }
+}
+
 async function reportOrNote(client: CloudClient, copy: CloudCopy): Promise<CopyReport> {
   try {
     return await readReport(client, copy.session);
   } catch (error) {
-    if (!isAsleep(error)) await note(client, copy, unknownWork);
+    if (!isAsleep(error)) await note(client, copy, unpushedSoFar(copy.unpushed));
     throw error;
   }
 }
@@ -85,10 +103,13 @@ async function renewOn(
       console.log("Vercel gave a copy no more time", error.message);
     }
   }
-  if (report.step === "ready") await note(client, copy, unpushedTag(report.unpushed));
-  if (renewal.kind === "extend") return "kept";
-  await client.stop(copy.session);
-  return "stopped";
+  const left = report.step === "ready" ? unpushedTag(report.unpushed) : copy.unpushed;
+  if (renewal.kind === "stop") {
+    await stopNoted(client, copy, left, false);
+    return "stopped";
+  }
+  if (report.step === "ready") await note(client, copy, unpushedSoFar(left));
+  return "kept";
 }
 
 export async function renewCopy(

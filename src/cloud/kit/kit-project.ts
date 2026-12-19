@@ -142,10 +142,10 @@ async function findUnpushed(
   const changed = views.flatMap(({ key, branch, changed: count }) =>
     count === 0 ? [] : [branch ?? basename(folders.get(key) ?? project.path)],
   );
-  const stashed = (await lines(project.path, "stash", "list")).length > 0 ? ["git stash"] : [];
+  const stashed = (await lines(project.path, "stash", "list")).length > 0 ? ["git-stash"] : [];
   const names = [...new Set([...branches, ...detached.flat(), ...changed, ...stashed])]
-    .map((name) => visibleText(name).slice(0, nameChars))
-    .filter((name) => name !== "");
+    .map((name) => visibleText(name).trim().replace(/\s+/g, "-").slice(0, nameChars))
+    .map((name) => name || "folder");
   return {
     names: names.slice(0, unpushedNames),
     more: Math.max(0, names.length - unpushedNames),

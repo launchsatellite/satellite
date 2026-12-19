@@ -137,7 +137,7 @@ export async function prepare({ copy, repository, setup }: KitCall<"prepare">): 
   const record: CopyRecord = {
     copy,
     repository,
-    setup,
+    setup: setup ?? known?.setup ?? "",
     step: "github",
     setupState: "none",
     problem: null,

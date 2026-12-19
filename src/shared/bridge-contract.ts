@@ -499,7 +499,9 @@ const cloudCopy = z.strictObject({
   agent: agentKey,
   size: z.int().min(1).max(64),
   quiet: cloudQuiet,
-  state: z.enum(["making", "on", "waking", "stopping", "asleep", "failed"]),
+  state: z.enum(["making", "on", "waking", "stopping", "asleep", "failed", "removing"]),
+  working: z.boolean(),
+  unpushed: z.string().max(200),
   step: cloudStep.nullable(),
   problem: cloudProblem.nullable(),
 });
@@ -516,6 +518,8 @@ const cloudView = z.strictObject({
   working: cloudJob.nullable(),
   problem: z.strictObject({ job: cloudJob, text: cloudProblem }).nullable(),
 });
+export const cloudAct = z.enum(["stop", "wake", "remove", "retry"]);
+export type CloudAct = z.output<typeof cloudAct>;
 export type CloudCopyView = z.output<typeof cloudCopy>;
 export type CloudJob = z.output<typeof cloudJob>;
 export type CloudWeb = z.output<typeof cloudWeb>;
@@ -1092,6 +1096,10 @@ export const bridgeRequests = {
       setup: z.string().max(2000),
     }),
     response: z.strictObject({ id: z.uuid() }),
+  },
+  "cloud.act": {
+    request: z.strictObject({ copy: z.uuid(), act: cloudAct, unpushed: z.string().max(200) }),
+    response: empty,
   },
   "cloud.deploy": { request: empty, response: empty },
   "cloud.agent": { request: z.strictObject({ agent: agentId }), response: empty },
