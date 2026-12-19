@@ -26,7 +26,15 @@ function cloudWith({
   const make = (name: string, body: object) => {
     const times = { createdAt: 1, statusUpdatedAt: 1, currentSessionId: "ses_1" };
     const networkPolicy = { mode: "deny-all" };
-    sandbox = { vcpus: 4, region: "fra1", ...body, name, status: state, ...times, networkPolicy };
+    sandbox = {
+      vcpus: 4,
+      region: "fra1",
+      ...body,
+      name,
+      ...{ status: state, ...body },
+      ...times,
+      networkPolicy,
+    };
   };
   const report = () => ({
     ...{ version: kitVersion, stamp: "b".repeat(64), at: 1, activeAt: 1, step: "github" },
@@ -92,7 +100,7 @@ function cloudWith({
 
 describe("cloud copies", () => {
   it("makes one from the base, behind the listed network, and follows its steps", async () => {
-    const { copies, follow, requests, called, shown } = cloudWith();
+    const { copies, follow, requests, called, shown, make, left } = cloudWith();
     await follow();
     const id = copies.add(asked, "fra1");
     expect(shown()).toMatchObject({ id, state: "making", step: "start" });
@@ -122,7 +130,9 @@ describe("cloud copies", () => {
       ...["--global-config", "/vercel", "sandbox", "exec", "--interactive", "--no-extend-timeout"],
       ...["--project", "prj_1", "--scope", "team_mine", `satellite-${id}`, "--", "node"],
     ]);
-    expect(JSON.parse(signIn.at(-1) ?? "")).toMatchObject({ program: "github", command: null });
+    expect(JSON.parse(signIn.at(-1) ?? "")).toMatchObject({ id, program: "github" });
+    make(`satellite-${id}`, { tags: left()?.["tags"], status: "stopped" });
+    await expect(copies.githubSignIn(id)).rejects.toThrow("went to sleep");
     await copies.stop();
   });
 
