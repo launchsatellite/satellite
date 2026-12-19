@@ -775,8 +775,13 @@ function ProjectRows({
           />
         )}
       </div>
-      {shown.length + merged.length > 0 && (
-        <ul id={listId} aria-label={name} className="flex flex-col gap-px">
+      {(foldable || shown.length + merged.length > 0) && (
+        <ul
+          id={listId}
+          hidden={shown.length + merged.length === 0}
+          aria-label={name}
+          className="flex flex-col gap-px"
+        >
           {shown.map((each) => (
             <li key={each.workspace.key}>
               <WorkspaceRow {...each} />

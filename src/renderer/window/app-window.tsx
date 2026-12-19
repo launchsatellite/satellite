@@ -196,6 +196,7 @@ const keepPage = new Set<string>([
   "workspace.new",
   "project.add",
   "project.remove",
+  "project.pin",
   "focus.sidebar",
   "sidebar.toggle",
   "rail.toggle",
