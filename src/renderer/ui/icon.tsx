@@ -30,9 +30,13 @@ export type IconName =
   | "image"
   | "minus"
   | "profile"
-  | "extension";
+  | "extension"
+  | "cloud";
 
 const shapes: Record<IconName, ReactNode> = {
+  cloud: (
+    <path d="M4.75 12.25h6.75a2.75 2.75 0 0 0 .35-5.48A3.75 3.75 0 0 0 4.6 6.1a3.1 3.1 0 0 0 .15 6.15z" />
+  ),
   plus: <path d="M8 3v10M3 8h10" />,
   compose: (
     <>

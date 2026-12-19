@@ -72,6 +72,8 @@ export const strippedVariables: ReadonlySet<string> = new Set([
   "SATELLITE_CLAUDE",
   "SATELLITE_CODEX",
   "SATELLITE_GROK",
+  "SATELLITE_VERCEL",
+  "SATELLITE_CLOUD",
   "SATELLITE_GIT",
   "CLAUDECODE",
 ]);
@@ -113,6 +115,22 @@ const profileSchema = z.strictObject({
   codex: profilePartSchema,
 });
 
+const vercelTeamSchema = z.strictObject({
+  name: z.string(),
+  slug: z.string().regex(kebabCase),
+  plan: z.enum(["hobby", "pro", "enterprise"]),
+  others: z.array(z.string()),
+});
+const vercelSchema = z.union([
+  z.strictObject({
+    version: z.string(),
+    signedIn: z.boolean(),
+    username: z.string().regex(kebabCase),
+    teams: z.array(vercelTeamSchema).min(1),
+  }),
+  z.strictObject({ missing: z.literal(true) }),
+]);
+
 export const scenarioSchema = z.strictObject({
   description: z.string(),
   repo: z.array(repoStepSchema),
@@ -140,6 +158,7 @@ export const scenarioSchema = z.strictObject({
   gh: z.array(ghAnswerSchema),
   codex: z.strictObject({ version: z.string() }).optional(),
   grok: z.strictObject({ version: z.string() }).optional(),
+  vercel: vercelSchema.optional(),
   claude: z.union([
     z.strictObject({
       version: z.string(),

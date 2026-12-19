@@ -40,11 +40,25 @@ export function executableCandidates(
   );
 }
 
+export function packagedVercel(
+  env: Record<string, string | undefined>,
+  arch: string = process.arch,
+): string[] {
+  const nested = ["node_modules", "vercel", "node_modules", "@vercel"];
+  const arches = new Set([arch, "x64", "arm64"]);
+  return searchFolders(windowsPathValue(env) ?? "", true).flatMap((folder) =>
+    [...arches].map((one) =>
+      win32.join(folder, ...nested, `vc-native-win32-${one}`, "bin", "vercel.exe"),
+    ),
+  );
+}
+
 export async function findExecutable(
   name: string,
   env: Record<string, string | undefined>,
 ): Promise<string | undefined> {
-  for (const candidate of executableCandidates(name, process.platform, env)) {
+  const packaged = process.platform === "win32" && name === "vercel" ? packagedVercel(env) : [];
+  for (const candidate of [...executableCandidates(name, process.platform, env), ...packaged]) {
     if (await isRunnableFile(candidate)) return candidate;
   }
   return undefined;

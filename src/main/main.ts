@@ -49,7 +49,7 @@ import {
   quitBoundMs,
   type TerminalSessions,
 } from "./terminal/terminal-sessions.ts";
-import { checkCodexAlone, checkGrokAlone, checkTools } from "./tools/tool-check.ts";
+import { checkCodexAlone, checkGrokAlone, checkTools, checkVercel } from "./tools/tool-check.ts";
 import {
   appOrigin,
   handleAppProtocol,
@@ -81,6 +81,10 @@ import { workspaceHandlers, type Workspaces } from "./workspaces/workspace-handl
 import { createQuitGate } from "./window/quit-gate.ts";
 import type { Leaving, QuitFacts } from "./window/quit-question.ts";
 import { createAppUpdater } from "./platform/app-updater.ts";
+import { createCloudAccount } from "./cloud/cloud-account.ts";
+import { createCloudSettings } from "./cloud/cloud-settings.ts";
+import { createVercel } from "./cloud/vercel-command.ts";
+import { openInBrowser } from "./platform/browser.ts";
 import { createUpdates, type Updates } from "./updates/updates.ts";
 import { settleForQuit } from "./window/quit-settle.ts";
 import { prepareVerification, startedByDriver, underVerification } from "./window/verification.ts";
@@ -92,6 +96,7 @@ function allowedOrigin(entryUrl: string): string {
 interface Parts {
   agents: SavedAgents;
   changes: Changes;
+  cloud: ReturnType<typeof createCloudAccount>;
   deck: Pick<BridgeHandlers, "deck.prepare" | "deck.reveal">;
   extensions: Extensions;
   files: Files;
@@ -147,6 +152,7 @@ async function quitFacts({ terminals, processes }: Parts): Promise<QuitFacts> {
 async function start({
   agents,
   changes,
+  cloud,
   deck,
   extensions,
   files,
@@ -226,6 +232,7 @@ async function start({
         countOf: (id) => processes.countOf(id),
       }),
       ...changes.handlers,
+      ...cloud.handlers,
       ...files.handlers,
       ...pullRequests.handlers,
       ...processes.handlers,
@@ -421,6 +428,13 @@ function assemble(home: string): Parts {
   return {
     agents,
     changes,
+    cloud: createCloudAccount({
+      shown: process.env["SATELLITE_CLOUD"] === "1",
+      vercel: createVercel(home),
+      settings: createCloudSettings(home),
+      check: checkVercel,
+      openAddress: openInBrowser,
+    }),
     deck: deckHandlers(home, () => {
       if (deckOpened) return;
       deckOpened = true;

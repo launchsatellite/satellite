@@ -255,6 +255,11 @@ function spies() {
     ),
     "updates.check": vi.fn<BridgeHandler<"updates.check">>(() => Promise.resolve({})),
     "updates.restart": vi.fn<BridgeHandler<"updates.restart">>(() => Promise.resolve({})),
+    "cloud.state": vi.fn<BridgeHandler<"cloud.state">>(() => Promise.resolve(null)),
+    "cloud.connect": vi.fn<BridgeHandler<"cloud.connect">>(() => Promise.resolve({})),
+    "cloud.cancel": vi.fn<BridgeHandler<"cloud.cancel">>(() => Promise.resolve({})),
+    "cloud.sign-out": vi.fn<BridgeHandler<"cloud.sign-out">>(() => Promise.resolve({})),
+    "cloud.team": vi.fn<BridgeHandler<"cloud.team">>(() => Promise.resolve({})),
     "terminal.start": vi.fn<BridgeHandler<"terminal.start">>(() =>
       Promise.resolve({ windowsPty: null, driven: false }),
     ),

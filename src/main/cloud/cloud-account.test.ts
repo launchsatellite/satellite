@@ -1,0 +1,259 @@
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it, vi } from "vitest";
+import { bridgeEvents, type CloudView } from "../../shared/bridge-contract.ts";
+import { ToolStopped, type RunOptions, type ToolRun } from "../platform/tools.ts";
+import { createCloudAccount } from "./cloud-account.ts";
+import { createCloudSettings } from "./cloud-settings.ts";
+import { createVercel } from "./vercel-command.ts";
+
+interface Member {
+  uid: string;
+  username: string;
+}
+
+const me = { uid: "u1", username: "octocat" };
+const mine = { id: "team_mine", slug: "octocat", name: "octocat", billing: { plan: "hobby" } };
+const acme = { id: "team_acme", slug: "acme", name: "Acme", billing: { plan: "pro" } };
+const visit = "\n  Visit https://vercel.com/oauth/device?user_code=WXQK-7MPD\n";
+
+function untilAborted(options: RunOptions | undefined): Promise<ToolRun> {
+  return new Promise((_resolve, reject) => {
+    const stop = () => {
+      reject(new ToolStopped("vercel was stopped", "stopped"));
+    };
+    if (options?.signal?.aborted === true) stop();
+    options?.signal?.addEventListener("abort", stop);
+  });
+}
+
+async function account({ signedIn = true, shown = true } = {}) {
+  const home = await mkdtemp(join(tmpdir(), "satellite-cloud-"));
+  const team: Member[] = [me, { uid: "u2", username: "ada" }];
+  const vercel = {
+    signedIn,
+    acme: team,
+    missing: 0,
+    refused: false,
+    leaving: Promise.resolve(),
+  };
+  const confirmed = Promise.withResolvers<undefined>();
+  const ran: (readonly string[])[] = [];
+  const opened: string[] = [];
+  const views: CloudView[] = [];
+  const ok = (value: unknown): ToolRun => ({
+    exitCode: 0,
+    stdout: JSON.stringify(value),
+    stderr: "",
+  });
+  const runner = async (
+    _tool: string,
+    all: readonly string[],
+    options?: RunOptions,
+  ): Promise<ToolRun> => {
+    const args = all.slice(2);
+    ran.push(args);
+    const [command, path] = args;
+    if (command === "whoami") {
+      return vercel.signedIn
+        ? ok({ username: "octocat" })
+        : { ...ok({ loggedIn: false }), exitCode: 1 };
+    }
+    if (command === "logout") {
+      await vercel.leaving;
+      vercel.signedIn = false;
+    }
+    if (command === "login") {
+      options?.onOutput?.(visit.slice(0, 30), "stderr");
+      options?.onOutput?.(visit.slice(30), "stderr");
+      await Promise.race([confirmed.promise, untilAborted(options)]);
+      vercel.signedIn = true;
+    }
+    if (command === "api" && !vercel.signedIn) {
+      options?.onOutput?.(visit, "stderr");
+      return untilAborted(options);
+    }
+    if (path === "/v2/user") {
+      return ok({ user: { id: me.uid, username: me.username, defaultTeamId: mine.id } });
+    }
+    if (path === "/v2/teams") return ok({ teams: [mine, acme] });
+    const scope = args[args.indexOf("--scope") + 1];
+    if (path !== `/v3/teams/${scope ?? ""}/members`)
+      return { ...ok({}), exitCode: command === "api" ? 1 : 0 };
+    if (path === "/v3/teams/team_mine/members") return ok({ members: [me] });
+    if (path === "/v3/teams/team_acme/members") {
+      if (vercel.refused) return { exitCode: 1, stdout: "", stderr: "Error: Forbidden (403)" };
+      const from = Number(args.find((arg) => arg.startsWith("until="))?.slice(6) ?? 0);
+      const next = from + 100 < vercel.acme.length ? from + 100 : null;
+      return ok({
+        members: vercel.acme.slice(from, from + 100),
+        pagination: next === null ? {} : { hasNext: true, next },
+        totalCount: vercel.acme.length + vercel.missing,
+      });
+    }
+    return ok({});
+  };
+  const command = createVercel(home, runner);
+  const clock = { now: 0 };
+  const { handlers, stopAll } = createCloudAccount({
+    now: () => (clock.now += 2000),
+    shown,
+    vercel: command,
+    settings: createCloudSettings(home),
+    check: () => Promise.resolve({ state: "ready", version: "69.4.0" }),
+    openAddress: (address) => {
+      opened.push(address);
+      return Promise.resolve();
+    },
+  });
+  const owner = {
+    id: 1,
+    onGone: () => undefined,
+    emit: (_event: string, view: unknown) => views.push(bridgeEvents["cloud.changed"].parse(view)),
+  };
+  const open = () => handlers["cloud.state"]({}, owner);
+  const reach = (state: CloudView["account"]["state"]) =>
+    vi.waitFor(() => {
+      const last = views.at(-1)?.account;
+      if (last?.state !== state) throw new Error(`still ${last?.state ?? "nothing"}`);
+      return last;
+    });
+  const shownTeam = async () => {
+    const found = await reach("connected");
+    return found.state === "connected" ? found.team : null;
+  };
+  return {
+    clock,
+    command,
+    confirmed,
+    handlers,
+    open,
+    opened,
+    owner,
+    ran,
+    reach,
+    stopAll,
+    team: shownTeam,
+    vercel,
+    views,
+  };
+}
+
+describe("the Vercel account", () => {
+  it("shows the code, opens its page again when asked and connects once it is confirmed", async () => {
+    const { confirmed, handlers, open, opened, owner, reach, team } = await account({
+      signedIn: false,
+    });
+    await open();
+    await reach("signed-out");
+    await handlers["cloud.connect"]({}, owner);
+    await vi.waitFor(async () => {
+      expect(await reach("signing-in")).toEqual({ state: "signing-in", code: "WXQK-7MPD" });
+    });
+    expect(opened).toEqual([]);
+    await handlers["cloud.connect"]({}, owner);
+    expect(opened).toEqual(["https://vercel.com/oauth/device?user_code=WXQK-7MPD"]);
+    confirmed.resolve(undefined);
+    expect(await team()).toMatchObject({ name: "octocat", plan: "hobby", others: [], more: 0 });
+  });
+
+  it("goes back to signed out when a sign-in is cancelled", async () => {
+    const { handlers, open, owner, reach } = await account({ signedIn: false });
+    await open();
+    await reach("signed-out");
+    await handlers["cloud.connect"]({}, owner);
+    await reach("signing-in");
+    await handlers["cloud.cancel"]({}, owner);
+    expect(await reach("signed-out")).toEqual({ state: "signed-out", problem: null });
+  });
+
+  it("asks again about a shared team once the people on it change", async () => {
+    const { handlers, open, owner, team, vercel, views } = await account();
+    await open();
+    await team();
+    await handlers["cloud.team"]({ team: "team_acme", people: null }, owner);
+    const shared = await team();
+    expect(shared).toMatchObject({ name: "Acme", others: ["ada"], trusted: false });
+    await handlers["cloud.team"]({ team: "team_acme", people: shared?.people ?? null }, owner);
+    expect(await team()).toMatchObject({ trusted: true });
+    vercel.acme = [me, { uid: "u3", username: "grace" }];
+    views.length = 0;
+    await open();
+    expect(await team()).toMatchObject({ others: ["grace"], trusted: false });
+  });
+
+  it("reads every page of a team, and trusts nobody it couldn't read", async () => {
+    const { handlers, open, owner, team, vercel } = await account();
+    await open();
+    await team();
+    vercel.acme = Array.from({ length: 150 }, (_one, index) =>
+      index === 149 ? me : { uid: `p${String(index)}`, username: `person-${String(index)}` },
+    );
+    await handlers["cloud.team"]({ team: "team_acme", people: null }, owner);
+    const large = await team();
+    expect(large).toMatchObject({ more: 143, trusted: false });
+    expect(large?.people).not.toBeNull();
+    vercel.missing = 1;
+    await handlers["cloud.team"]({ team: "team_acme", people: large?.people ?? null }, owner);
+    expect(await team()).toMatchObject({ more: 144, people: null, trusted: false });
+  });
+
+  it("stays signed out when Settings opens while it signs out", async () => {
+    const { handlers, open, owner, reach, team, vercel } = await account();
+    await open();
+    await team();
+    const left = Promise.withResolvers<undefined>();
+    vercel.leaving = left.promise;
+    const leaving = handlers["cloud.sign-out"]({}, owner);
+    await open();
+    await expect(handlers["cloud.connect"]({}, owner)).rejects.toThrow("signing out");
+    left.resolve(undefined);
+    await leaving;
+    expect(await reach("signed-out")).toEqual({ state: "signed-out", problem: null });
+  });
+
+  it("ends a waiting sign-in when Satellite quits", async () => {
+    const { handlers, open, owner, reach, stopAll, vercel } = await account({ signedIn: false });
+    await open();
+    await reach("signed-out");
+    await handlers["cloud.connect"]({}, owner);
+    await stopAll();
+    expect(vercel.signedIn).toBe(false);
+    await expect(handlers["cloud.connect"]({}, owner)).rejects.toThrow();
+  });
+
+  it("starts one sign-in a second at most", async () => {
+    const { clock, handlers, open, owner, reach } = await account({ signedIn: false });
+    await open();
+    await reach("signed-out");
+    await handlers["cloud.connect"]({}, owner);
+    await handlers["cloud.cancel"]({}, owner);
+    clock.now -= 4000;
+    await expect(handlers["cloud.connect"]({}, owner)).rejects.toMatchObject({ code: "limit" });
+  });
+
+  it("offers the other teams when one can't be read", async () => {
+    const { handlers, open, owner, reach, team, vercel } = await account();
+    await open();
+    await team();
+    vercel.refused = true;
+    await handlers["cloud.team"]({ team: "team_acme", people: null }, owner);
+    const found = await reach("connected");
+    expect(found).toMatchObject({ team: null, teams: [{ name: "octocat" }, { name: "Acme" }] });
+    expect(found.state === "connected" && found.problem).toContain("who is on Acme");
+  });
+
+  it("stops a call that would start a sign-in of its own", async () => {
+    const { command } = await account({ signedIn: false });
+    const asked = command.sender("team_mine")({ method: "GET", path: "/v2/user" });
+    await expect(asked).rejects.toMatchObject({ status: 401 });
+  });
+
+  it("runs nothing while the cloud is off", async () => {
+    const { handlers, open, owner, ran } = await account({ shown: false });
+    expect(await open()).toBeNull();
+    await expect(handlers["cloud.connect"]({}, owner)).rejects.toThrow("isn't part of this build");
+    expect(ran).toEqual([]);
+  });
+});

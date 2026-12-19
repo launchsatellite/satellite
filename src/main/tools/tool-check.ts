@@ -10,6 +10,7 @@ const versionLimit = 200;
 const firstWithActive = [2, 40, 0];
 const claudeMinimum = [2, 1, 78];
 const codexMinimum = [0, 172, 0];
+const vercelMinimum = [68, 10, 0];
 const grokMinimum = [2, 0, 13];
 export const claudeAnswerMs = 60_000;
 
@@ -70,6 +71,10 @@ export function checkCodex(): Promise<AgentState> {
 
 export function checkGrok(): Promise<AgentState> {
   return checkAgent("grok", grokMinimum);
+}
+
+export function checkVercel(): Promise<AgentState> {
+  return checkAgent("vercel", vercelMinimum);
 }
 
 async function fileKey(file: string): Promise<string | undefined> {

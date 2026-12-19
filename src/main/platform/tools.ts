@@ -9,7 +9,7 @@ import { isFullyQualified, samePath } from "./paths.ts";
 import { endUnixTree, endWindowsChild, forceKillGraceMs, treeKillBoundMs } from "./process-tree.ts";
 import { userEnvironment } from "./user-environment.ts";
 
-export type Tool = "git" | "gh" | "claude" | "codex" | "grok";
+export type Tool = "git" | "gh" | "claude" | "codex" | "grok" | "vercel";
 export type GitVariable = (typeof gitVariables)[number];
 export type StopReason = "time" | "stopped" | "output";
 export interface ResolvedCommand {
@@ -27,6 +27,7 @@ export interface RunOptions {
   readonly overlay?: Overlay;
   readonly asSession?: boolean;
   readonly outputLimit?: number;
+  readonly onOutput?: (text: string, stream: "stdout" | "stderr") => void;
 }
 export interface ToolRun {
   readonly exitCode: number;
@@ -56,6 +57,7 @@ const toolOverrideVariables: Readonly<Partial<Record<Tool, string>>> = {
   claude: "SATELLITE_CLAUDE",
   codex: "SATELLITE_CODEX",
   grok: "SATELLITE_GROK",
+  vercel: "SATELLITE_VERCEL",
 };
 
 const appLaunchKeys = new Set([
@@ -116,6 +118,12 @@ const ghQuiet = {
   GIT_CONFIG_COUNT: "1",
   GIT_CONFIG_KEY_0: "core.fsmonitor",
   GIT_CONFIG_VALUE_0: "",
+};
+const vercelPrefixes = ["VERCEL_", "__VERCEL_", "NOW_"];
+const vercelQuiet = {
+  NO_COLOR: "1",
+  VERCEL_TELEMETRY_DISABLED: "1",
+  VERCEL_TOKEN_STORAGE: "keyring",
 };
 const gitQuiet = { LC_ALL: "C", GIT_NO_LAZY_FETCH: "1", ...gitPromptless };
 const gitVariables = [
@@ -226,6 +234,12 @@ async function launchEnvironment(tool: Tool, options: RunOptions): Promise<Recor
 export function toolEnvironment(tool: Tool, env: Record<string, string>): Record<string, string> {
   if (tool === "git") return { ...without(env, gitReplacedKeys), ...gitQuiet };
   if (tool === "gh") return { ...without(env, ghReplacedKeys), ...ghQuiet };
+  if (tool === "vercel") {
+    const kept = Object.entries(env).filter(
+      ([key]) => !vercelPrefixes.some((prefix) => key.toUpperCase().startsWith(prefix)),
+    );
+    return { ...Object.fromEntries(kept), ...vercelQuiet };
+  }
   return env;
 }
 
@@ -356,7 +370,10 @@ export async function runTool(
       );
       if (output.size > (options.outputLimit ?? outputLimit)) {
         stop(new ToolStopped(`${tool} printed more than Satellite reads`, "output"));
-      } else output[stream] += chunk;
+      } else {
+        output[stream] += chunk;
+        options.onOutput?.(chunk, stream);
+      }
     };
     child.stdout
       .setEncoding(options.bytes === true ? "latin1" : "utf8")
