@@ -52,6 +52,7 @@ const namePrefix = "satellite-";
 const unpushedChars = 200;
 const restChars = 12;
 export const unknownWork = "?";
+const nothingLeft = "-";
 const agentVersion = z.string().regex(/^[0-9][0-9A-Za-z.+-]{0,39}$/);
 const regionName = z.string().regex(/^[a-z]{3}[0-9]{1,2}$/);
 const states: ReadonlyMap<string, CopyState> = new Map([
@@ -140,9 +141,16 @@ export function copyTags(
       " ",
     ),
     ...(choices.repository === null ? {} : { repository: choices.repository }),
-    ...(choices.unpushed === "" ? {} : { unpushed: choices.unpushed.slice(0, unpushedChars) }),
+    ...(kind === "base"
+      ? {}
+      : { unpushed: choices.unpushed.slice(0, unpushedChars) || nothingLeft }),
     ...(agents === "" ? {} : { agents }),
   };
+}
+
+function unpushedOf({ kind }: CopyRef, tag: string | undefined): string {
+  if (kind === "base" || tag === nothingLeft) return "";
+  return visibleText((tag ?? "").slice(0, unpushedChars)) || unknownWork;
 }
 
 export function copyOf(record: z.output<typeof sandboxRecord>): CloudCopy | undefined {
@@ -160,7 +168,7 @@ export function copyOf(record: z.output<typeof sandboxRecord>): CloudCopy | unde
     agent: agentKey.catch("claude").parse(agent),
     quiet: quietTime.catch("30m").parse(quiet),
     keep: keep === "keep",
-    unpushed: visibleText((tags["unpushed"] ?? "").slice(0, unpushedChars)),
+    unpushed: unpushedOf(ref, tags["unpushed"]),
     installed: installedOf(tags["agents"] ?? ""),
     state,
     session: record.currentSessionId,

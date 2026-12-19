@@ -19,6 +19,8 @@ function cloudWith({
   state = "running",
   problem = "",
   forkFails = false,
+  noteFails = false,
+  savedStatus = "deleted",
 } = {}) {
   const requests: CloudRequest[] = [];
   const called: string[][] = [];
@@ -63,6 +65,20 @@ function cloudWith({
     }
     if (path.endsWith("/cmd") && body !== undefined && "args" in body && Array.isArray(body.args)) {
       return command(body.args.map(String));
+    }
+    if (method === "PATCH") {
+      if (noteFails) throw new CloudRefusal(500, "Try later.");
+      sandbox = { ...sandbox, ...body };
+      return [{ sandbox }];
+    }
+    if (path.endsWith("/stop")) {
+      sandbox = { ...sandbox, status: "stopped" };
+      return [{}];
+    }
+    if (path.includes("/snapshots/")) return [{ snapshot: { status: savedStatus } }];
+    if (path.startsWith("/v2/sandboxes/satellite-")) {
+      sandbox = { ...sandbox, status: "running", currentSessionId: "ses_2" };
+      return [{ sandbox }];
     }
     throw new CloudRefusal(404, "Not found.");
   };
@@ -231,4 +247,37 @@ describe("cloud copies", () => {
     });
     await copies.stop();
   }, 15_000);
+
+  it("stops a copy once its unpushed work is noted, wakes it and removes it", async () => {
+    const id = "0b6f2d0e-6a3c-4c1e-9a52-0c8f5d3b7a11";
+    const tags = { satellite: "project", settings: "claude 30m expire listed", unpushed: "-" };
+    const start = async (options: Parameters<typeof cloudWith>[0]) => {
+      const cloud = cloudWith(options);
+      cloud.make(`satellite-${id}`, {
+        tags: { ...tags, repository: "acme/shop" },
+        currentSnapshotId: "snap_1",
+      });
+      await cloud.follow();
+      return cloud;
+    };
+    const { copies, shown, left } = await start({});
+    await copies.act(id, "stop");
+    expect(shown()).toMatchObject({ state: "asleep", unpushed: "?" });
+    await expect(copies.act(id, "stop")).rejects.toThrow("changed meanwhile");
+    await copies.act(id, "wake");
+    expect(shown()).toMatchObject({ state: "on" });
+    await copies.act(id, "remove");
+    expect(left()).toBeNull();
+    expect(shown()).toBeUndefined();
+    await copies.stop();
+
+    const unnoted = await start({ noteFails: true });
+    await expect(unnoted.copies.act(id, "stop")).rejects.toThrow("Try later");
+    expect(unnoted.left()).toMatchObject({ status: "running" });
+    await unnoted.copies.stop();
+
+    const unsure = await start({ savedStatus: "failed" });
+    await expect(unsure.copies.act(id, "remove")).rejects.toThrow("Try again");
+    await unsure.copies.stop();
+  });
 });

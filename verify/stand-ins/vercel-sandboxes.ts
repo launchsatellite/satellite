@@ -104,6 +104,7 @@ export async function answerSandboxes(
   }
   if (action !== "/cmd") return undefined;
   const { args } = command.parse(body());
+  if (one["status"] === "stopped") return undefined;
   if (args.includes("report")) {
     const step = existsSync(join(folder, "..", "copy-signed-in")) ? "ready" : "github";
     const since = args.at(-1)?.includes(stamps[step]) ?? false;

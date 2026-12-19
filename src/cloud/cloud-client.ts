@@ -76,6 +76,7 @@ const memoryPerCpu = 2048;
 const stoppedStatus = 410;
 const pageLimit = 50;
 const pagesLimit = 20;
+const goneStatus = 404;
 const outputChars = 8 * 1024 * 1024;
 const sandboxes = "/v2/sandboxes";
 const terminalUrl = /^wss:\/\/[a-z0-9-]+\.vercel\.run\//;
@@ -399,6 +400,9 @@ export function createCloudClient(send: CloudSend, projectId: string = cloudProj
         savedAnswer,
         await send({ method: "GET", path: `${sandboxes}/snapshots/${saved}` }),
       );
+      if (snapshot.status === "deleted") {
+        throw new CloudRefusal(goneStatus, "That copy's saved files are gone.");
+      }
       if (snapshot.status !== "created") throw new Error("That copy's saved files are gone.");
       return snapshot.expiresAt ?? null;
     },

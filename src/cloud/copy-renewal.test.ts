@@ -30,7 +30,7 @@ const quietFor = (minutes: number, status: "working" | "idle" = "idle") => ({
 
 async function renewed(minutes: number, { refuses = false, breaks = false } = {}) {
   const requests: CloudRequest[] = [];
-  const tags = { satellite: "project", settings: "claude 30m expire listed" };
+  const tags = { satellite: "project", settings: "claude 30m expire listed", unpushed: "-" };
   const sandbox = {
     ...{ name: `satellite-${id}`, status: "running", currentSessionId: "ses_1", createdAt: 1 },
     ...{ vcpus: 2, region: "fra1", timeout: 1, networkPolicy: { mode: "allow-all" }, tags },

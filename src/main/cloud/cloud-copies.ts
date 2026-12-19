@@ -311,8 +311,8 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
         (await client.savedUntil(saved).then(
           () => true,
           (error: unknown) => {
-            if (error instanceof CloudRefusal && error.status !== goneStatus) throw error;
-            return false;
+            if (refused(error, goneStatus)) return false;
+            throw error;
           },
         ));
       if (!listed && !kept) return true;
@@ -325,7 +325,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     async stop(client, { copy }) {
       const last = await readReport(client, copy.session).catch(() => undefined);
       const left = last === undefined ? unknownWork : unpushedTag(last.unpushed);
-      await client.noteUnpushed(copy, left).catch(() => undefined);
+      await client.noteUnpushed(copy, left);
       await client.stop(copy.session);
     },
     async wake(client, { copy }) {
@@ -349,7 +349,16 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
   const runAct = async (of: Team, one: Known, act: CloudAct, signal: AbortSignal) => {
     const client = await clientOf(of.id, signal);
     if (client === undefined) throw new BridgeFailure("not-found", "That copy is gone.");
-    await acts[act](client, one);
+    const fresh = (await client.list(signal)).find(({ id }) => id === one.copy.id);
+    if (fresh === undefined) throw new BridgeFailure("not-found", "That copy is gone.");
+    if (
+      fresh.state !== one.copy.state ||
+      (act !== "remove" && fresh.session !== one.copy.session)
+    ) {
+      await look(client, signal);
+      throw new BridgeFailure("refused", "That copy changed meanwhile. Try again.");
+    }
+    await acts[act](client, { ...one, copy: fresh });
     if (act !== "retry") known.delete(one.copy.id);
     await look(client, signal);
   };
