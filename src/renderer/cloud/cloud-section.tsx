@@ -6,6 +6,7 @@ import type {
   InstallFix,
 } from "../../shared/bridge-contract.ts";
 import { CloudAgents } from "./cloud-agents.tsx";
+import { CloudWebApp } from "./cloud-web.tsx";
 import { CloudCard, Row, type Ask } from "./cloud-card.tsx";
 import { invoke } from "../bridge/bridge-client.ts";
 import { Button } from "../ui/button.tsx";
@@ -325,7 +326,15 @@ function VercelCard({ account, busy, ask }: { account: CloudAccount; busy: boole
   }
 }
 
-export function CloudSection({ view, notify }: { view: CloudView; notify: Notify }) {
+export function CloudSection({
+  view,
+  notify,
+  onLink,
+}: {
+  view: CloudView;
+  notify: Notify;
+  onLink: (address: string, description: string) => void;
+}) {
   const [busy, setBusy] = useState(false);
   const ask: Ask = (call) => {
     setBusy(true);
@@ -341,6 +350,9 @@ export function CloudSection({ view, notify }: { view: CloudView; notify: Notify
       </CloudCard>
       <CloudCard name="Agents" testId="cloud-agents">
         <CloudAgents view={view} busy={busy} ask={ask} />
+      </CloudCard>
+      <CloudCard name="Web app" testId="cloud-web">
+        <CloudWebApp view={view} busy={busy} ask={ask} onLink={onLink} />
       </CloudCard>
     </div>
   );

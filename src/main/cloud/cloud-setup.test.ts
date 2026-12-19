@@ -1,6 +1,9 @@
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { CloudRefusal, type CloudRequest } from "../../cloud/cloud-client.ts";
-import { createCloudBase } from "./cloud-base.ts";
+import { createCloudSetup } from "./cloud-setup.ts";
 
 interface Sandbox {
   status: string;
@@ -8,7 +11,25 @@ interface Sandbox {
   [key: string]: unknown;
 }
 
-function vercelWith({ protects = true, installs = true, loses = false } = {}) {
+async function webFolder(): Promise<string> {
+  const folder = await mkdtemp(join(tmpdir(), "satellite-web-"));
+  await mkdir(join(folder, "static"));
+  await writeFile(join(folder, "static", "page.html"), "hello");
+  const schedules = { renew: { schedule: "*/15 * * * *", function: "renew" } };
+  await writeFile(join(folder, "config.json"), JSON.stringify({ version: 3, schedules }));
+  return folder;
+}
+
+async function vercelWith({
+  protects = true,
+  installs = true,
+  loses = false,
+  guarded = true,
+  bypass = false,
+  shared = false,
+} = {}) {
+  const folder = await webFolder();
+  const deployed: { version: string; config: string }[] = [];
   const requests: CloudRequest[] = [];
   const held = { scripts: Promise.resolve() };
   let project: { id: string; name: string; ssoProtection: { deploymentType: string } } | null =
@@ -26,9 +47,27 @@ function vercelWith({ protects = true, installs = true, loses = false } = {}) {
         ssoProtection: { deploymentType: "preview" },
       };
       if (method !== "GET" && protects) project.ssoProtection = { deploymentType: "all" };
-      return project;
+      const production = deployed.length === 0 ? null : { alias: ["cloud-mine.vercel.app"] };
+      return {
+        ...project,
+        targets: { production },
+        ...(bypass ? { protectionBypass: { key: {} } } : {}),
+      };
     }
     if (project === null) throw new CloudRefusal(404, "Project not found.");
+    if (path === "/v4/aliases") {
+      const protectionBypass = shared ? { key: { scope: "shareable-link" } } : null;
+      return { aliases: [{ protectionBypass }] };
+    }
+    if (path === "/v6/deployments") {
+      const last = deployed.at(-1);
+      const meta = { satellite: last?.version ?? "" };
+      return { deployments: last === undefined ? [] : [{ uid: "dpl_1", meta }] };
+    }
+    if (path === "/v13/deployments/dpl_1") {
+      deployed.pop();
+      return {};
+    }
     if (path === "/v2/sandboxes") {
       return { sandboxes: sandbox === null ? [] : [sandbox], pagination: { next: null } };
     }
@@ -62,9 +101,14 @@ function vercelWith({ protects = true, installs = true, loses = false } = {}) {
     }
     return { session: { id: "ses_1", status: "running", createdAt: 1, timeout: 1 } };
   };
-  const base = createCloudBase(
+  const base = createCloudSetup(
     {
-      run: () => Promise.resolve(undefined),
+      run: async (args) => {
+        const output = join(args[args.indexOf("--cwd") + 1] ?? "", ".vercel", "output");
+        const version = args.at(-1)?.replace("satellite=", "") ?? "";
+        deployed.push({ version, config: await readFile(join(output, "config.json"), "utf8") });
+        return { exitCode: 0, stdout: "", stderr: "" };
+      },
       sender: () => async (request) => {
         requests.push(request);
         const found = await answer(request);
@@ -73,6 +117,7 @@ function vercelWith({ protects = true, installs = true, loses = false } = {}) {
           .join("\n");
       },
     },
+    { folder, isGuarded: () => Promise.resolve(guarded) },
     () => undefined,
   );
   const settled = () =>
@@ -81,13 +126,15 @@ function vercelWith({ protects = true, installs = true, loses = false } = {}) {
       if (view.working !== null || view.base.state === "reading") throw new Error("still working");
       return view;
     });
-  return { base, held, requests, settled, status: () => sandbox?.status };
+  return { base, deployed, held, requests, settled, status: () => sandbox?.status };
 }
 
-describe("the base sandbox", () => {
+const mine = { id: "team_mine", plan: "hobby" } as const;
+
+describe("setting up the cloud", () => {
   it("is made behind the Vercel login, reads what it holds and sleeps again", async () => {
-    const { base, requests, settled, status } = vercelWith();
-    base.follow("team_mine");
+    const { base, requests, settled, status } = await vercelWith();
+    base.follow(mine);
     expect((await settled()).base).toEqual({ state: "none" });
     base.setUp("fra1");
     expect(await settled()).toEqual({
@@ -96,6 +143,7 @@ describe("the base sandbox", () => {
         region: "fra1",
         agents: { claude: "2.1.353", codex: "0.179.0", grok: null },
       },
+      web: { state: "none" },
       working: null,
       problem: null,
     });
@@ -105,43 +153,43 @@ describe("the base sandbox", () => {
   });
 
   it("makes nothing in a project Vercel doesn't protect", async () => {
-    const { base, requests, settled } = vercelWith({ protects: false });
-    base.follow("team_mine");
+    const { base, requests, settled } = await vercelWith({ protects: false });
+    base.follow(mine);
     await settled();
     base.setUp("fra1");
-    expect((await settled()).problem).toContain("behind your Vercel login");
+    expect((await settled()).problem?.text).toContain("behind your Vercel login");
     expect(requests.some(({ path }) => path === "/v3/sandboxes")).toBe(false);
   });
 
   it("installs an agent, one job at a time, and says when it failed", async () => {
-    const { base, settled, status } = vercelWith();
-    base.follow("team_mine");
+    const { base, settled, status } = await vercelWith();
+    base.follow(mine);
     await settled();
     base.setUp("fra1");
     expect(() => {
       base.install("grok");
-    }).toThrow("busy");
+    }).toThrow("still setting something up");
     await settled();
     base.install("grok");
     expect((await settled()).base).toMatchObject({ agents: { grok: "2.0.25" } });
     expect(status()).toBe("stopped");
 
-    const broken = vercelWith({ installs: false });
-    broken.base.follow("team_mine");
+    const broken = await vercelWith({ installs: false });
+    broken.base.follow(mine);
     await broken.settled();
     broken.base.setUp("fra1");
     await broken.settled();
     broken.base.install("grok");
-    expect((await broken.settled()).problem).toBe("Grok Build didn't install. Try again.");
+    expect((await broken.settled()).problem?.text).toBe("Grok Build didn't install. Try again.");
     expect(broken.status()).toBe("stopped");
   });
 
   it("stops a base whose answer was lost, and reads it when set up again", async () => {
-    const { base, requests, settled, status } = vercelWith({ loses: true });
-    base.follow("team_mine");
+    const { base, requests, settled, status } = await vercelWith({ loses: true });
+    base.follow(mine);
     await settled();
     base.setUp("fra1");
-    expect((await settled()).problem).toContain("Try again");
+    expect((await settled()).problem?.text).toContain("Try again");
     expect(status()).toBe("stopped");
     base.setUp("fra1");
     const again = await settled();
@@ -151,8 +199,8 @@ describe("the base sandbox", () => {
   });
 
   it("keeps a job but starts none while the team can't be read", async () => {
-    const { base, settled } = vercelWith();
-    base.follow("team_mine");
+    const { base, settled } = await vercelWith();
+    base.follow(mine);
     await settled();
     base.setUp("fra1");
     base.follow(undefined);
@@ -163,8 +211,8 @@ describe("the base sandbox", () => {
   });
 
   it("drops its work and shows nothing of the old team once the account is gone", async () => {
-    const { base, held, settled, status } = vercelWith();
-    base.follow("team_mine");
+    const { base, held, settled, status } = await vercelWith();
+    base.follow(mine);
     await settled();
     const script = Promise.withResolvers<undefined>();
     held.scripts = script.promise;
@@ -175,10 +223,54 @@ describe("the base sandbox", () => {
     base.follow(null);
     script.resolve(undefined);
     await base.settled();
-    expect(await settled()).toEqual({ base: { state: "closed" }, working: null, problem: null });
+    expect(await settled()).toEqual({
+      base: { state: "closed" },
+      web: { state: "closed" },
+      working: null,
+      problem: null,
+    });
     expect(status()).toBe("stopped");
     expect(() => {
       base.setUp("fra1");
     }).toThrow("Connect Vercel");
+  });
+
+  it("deploys the web app on the plan's schedule and knows when it is current", async () => {
+    const { base, deployed, settled } = await vercelWith();
+    base.follow(mine);
+    await settled();
+    base.deploy();
+    expect((await settled()).web).toEqual({
+      state: "ready",
+      address: "https://cloud-mine.vercel.app/",
+      current: true,
+      guarded: true,
+    });
+    expect(deployed[0]?.config).toContain("*/15 * * * *");
+    base.follow({ ...mine, plan: "pro" });
+    await vi.waitFor(() => {
+      expect(base.view().web).toMatchObject({ current: false });
+    });
+    base.deploy();
+    expect((await settled()).web).toMatchObject({ current: true });
+    expect(deployed[1]?.config).toContain("*/5 * * * *");
+  });
+
+  it("removes a web app a stranger can open, and deploys none beside another way in", async () => {
+    const open = await vercelWith({ guarded: false });
+    open.base.follow(mine);
+    await open.settled();
+    open.base.deploy();
+    expect((await open.settled()).problem).toMatchObject({ job: "web" });
+    expect(open.deployed).toEqual([]);
+
+    for (const way of [{ bypass: true }, { shared: true }]) {
+      const { base, deployed, settled } = await vercelWith(way);
+      base.follow(mine);
+      await settled();
+      base.deploy();
+      expect((await settled()).problem?.text).toContain("without your Vercel login");
+      expect(deployed).toEqual([]);
+    }
   });
 });

@@ -479,12 +479,26 @@ const cloudBase = z.discriminatedUnion("state", [
     }),
   }),
 ]);
+const cloudWeb = z.discriminatedUnion("state", [
+  z.strictObject({ state: z.enum(["closed", "reading", "none"]) }),
+  z.strictObject({ state: z.literal("unread"), problem: cloudProblem }),
+  z.strictObject({
+    state: z.literal("ready"),
+    address: z.url({ protocol: /^https$/ }).max(300),
+    current: z.boolean(),
+    guarded: z.boolean(),
+  }),
+]);
+const cloudJob = z.union([agentId, z.enum(["base", "web"])]);
 const cloudView = z.strictObject({
   account: cloudAccount,
   base: cloudBase,
-  working: z.union([agentId, z.literal("base")]).nullable(),
-  problem: cloudProblem.nullable(),
+  web: cloudWeb,
+  working: cloudJob.nullable(),
+  problem: z.strictObject({ job: cloudJob, text: cloudProblem }).nullable(),
 });
+export type CloudJob = z.output<typeof cloudJob>;
+export type CloudWeb = z.output<typeof cloudWeb>;
 export type CloudBase = z.output<typeof cloudBase>;
 export type CloudRegion = z.output<typeof cloudRegion>;
 export type CloudTeam = z.output<typeof cloudTeam>;
@@ -1045,6 +1059,7 @@ export const bridgeRequests = {
   "cloud.cancel": { request: empty, response: empty },
   "cloud.sign-out": { request: empty, response: empty },
   "cloud.base": { request: z.strictObject({ region: cloudRegion }), response: empty },
+  "cloud.deploy": { request: empty, response: empty },
   "cloud.agent": { request: z.strictObject({ agent: agentId }), response: empty },
   "cloud.team": {
     request: z.strictObject({ team: cloudTeamId, people: cloudPeople.nullable() }),

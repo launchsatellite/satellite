@@ -125,8 +125,13 @@ function AgentRow({
 export function CloudAgents({ view, busy, ask }: { view: CloudView; busy: boolean; ask: Ask }) {
   const { base, problem, working } = view;
   const [region, setRegion] = useState(nearestRegion);
-  const failed = problem !== null && (
-    <Row testId="cloud-base-problem" pixel="needs-you" name="That didn't finish" detail={problem} />
+  const failed = problem !== null && problem.job !== "web" && (
+    <Row
+      testId="cloud-base-problem"
+      pixel="needs-you"
+      name="That didn't finish"
+      detail={problem.text}
+    />
   );
   if (working === "base") {
     return (
@@ -168,7 +173,7 @@ export function CloudAgents({ view, busy, ask }: { view: CloudView; busy: boolea
     case "none":
       return (
         <>
-          <SetUp region={region} onRegion={setRegion} busy={busy} ask={ask} />
+          <SetUp region={region} onRegion={setRegion} busy={busy || working !== null} ask={ask} />
           {failed}
         </>
       );
