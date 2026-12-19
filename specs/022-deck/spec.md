@@ -17,11 +17,11 @@ Everything in Satellite belongs to a project, so a question about your week, res
 ### The sidebar's top
 
 - The sidebar's top row holds the traffic lights on macOS, then New workspace as a small ghost icon button with the `compose` icon and Cmd+N in its tooltip, then Hide the sidebar. The lockup's row and the filled New workspace button leave the sidebar, and the Twin mark leads it from the Deck's tile.
-- Under the top row come the Deck's plate, then Search or run a command, then Projects.
+- Under the top row come the Deck's plate, then Search or run a command, then the projects.
 
 ### The plate
 
-- The Deck's plate leads the sidebar, and every project wears the same plate ([002](../002-shell-and-projects/spec.md)). It holds the Twin mark on a neutral tile, the word Deck, at its right the most urgent pixel of its sessions and how many sessions it holds, and under the name one live line.
+- The Deck's plate leads the sidebar, and every pinned project wears the same plate ([002](../002-shell-and-projects/spec.md)). It holds the Twin mark on a neutral tile, the word Deck, at its right the most urgent pixel of its sessions and how many sessions it holds, and under the name one live line.
 - The line says Ask anything, try an idea while no session is open, the name of the session that needs you as `<session> needs you` in `sigfg` while one does, and otherwise the name of its busiest session, working before done before running before idle. A session's name is what its agent gave it, as on its tab.
 - While a session there needs you, the plate takes a `signal` edge. While the Deck is shown, it takes the selected fill. Pressing it, or Enter on it, opens the Deck. Its accessible name reads Deck, the state and the line.
 - The command Go to the Deck, on Cmd+0, or Ctrl+Shift+0 on Windows and Linux, opens it from anywhere.
@@ -46,7 +46,7 @@ Everything in Satellite belongs to a project, so a question about your week, res
 | Chosen | Rejected | Why |
 | --- | --- | --- |
 | One room outside every project | Asking in a project, or a scratch project you add yourself | A personal question or an idea before its task belongs to no repository, and a project must be a Git repository whose files Satellite leaves alone. |
-| A plate at the top of the sidebar with a live line | A sidebar row like a workspace's, or an icon-only button | A row reads as one more item in a list, and an icon alone says nothing about what it opens. A place you go deserves a name and a plate, the shape every project now shares, and its line says what happens inside. |
+| A plate at the top of the sidebar with a live line | A sidebar row like a workspace's, or an icon-only button | A row reads as one more item in a list, and an icon alone says nothing about what it opens. A place you go deserves a name and a plate, the shape every pinned project shares, and its line says what happens inside. |
 | The Deck first, New workspace as an icon in the top row, no lockup | The lockup on its own row over a filled New workspace button, the mark beside the traffic lights, or only a quieter button | The filled button was the loudest thing in the sidebar for an action already on Cmd+N, the command menu and every project's row, and the lockup repeated what the dock says while the top row stood empty. The Deck's tile carries the mark where the lockup was, the top row does work beside the traffic lights, and what's live moves up about 70px. |
 | The name Deck | Home, Base, Bridge, Lab, Hangar, Uplink | On a ship the deck is where you talk, plan and steer. Home reads as a page and is already the home folder's name in Inbox, Base and Bridge already mean the base branch and the bridge between the processes, Lab fits experiments but not a chat about your week, Hangar reads slowly, and an icon named Uplink was hard to understand. |
 | One shared folder | A folder per session or per topic | One folder lets every agent there read what the others wrote, so the room learns you. Separate pieces of work are separate sessions, as tabs. |

@@ -24,6 +24,7 @@ export type CommandId =
   | "project.add"
   | "project.about"
   | "project.remove"
+  | "project.pin"
   | "project.up"
   | "project.down"
   | "deck.show"

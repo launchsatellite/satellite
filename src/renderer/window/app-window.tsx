@@ -196,6 +196,7 @@ const keepPage = new Set<string>([
   "workspace.new",
   "project.add",
   "project.remove",
+  "project.pin",
   "focus.sidebar",
   "sidebar.toggle",
   "rail.toggle",
@@ -327,8 +328,55 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const { state, update } = useInterfaceState(initial, notify);
   const updates = useUpdates();
   const updateReady = readyVersion(updates);
-  const { projects, add, drop, remove, move, upsertWorkspace, dropWorkspace, refresh } =
-    useProjects(notify);
+  const {
+    projects: listed,
+    add,
+    drop,
+    remove,
+    move,
+    upsertWorkspace,
+    dropWorkspace,
+    refresh,
+  } = useProjects(notify);
+  const pinned = useMemo(() => new Set(state.pinned), [state.pinned]);
+  const projects = useMemo(
+    () =>
+      listed && [
+        ...listed.filter(({ id }) => pinned.has(id)),
+        ...listed.filter(({ id }) => !pinned.has(id)),
+      ],
+    [listed, pinned],
+  );
+  const [focusProjectId, setFocusProjectId] = useState<string>();
+  const pin = useCallback(
+    (projectId: string, on: boolean) => {
+      const known = new Set(listed?.map(({ id }) => id));
+      const active = document.activeElement;
+      const followsFocus =
+        active === null ||
+        active === document.body ||
+        active.closest("[aria-label='Sidebar'] nav, [role='menu']") !== null;
+      setFocusProjectId(followsFocus ? projectId : undefined);
+      update((current) => {
+        const others = current.pinned.filter((id) => id !== projectId && known.has(id));
+        return { ...current, pinned: on ? [...others, projectId] : others };
+      }, true);
+    },
+    [listed, update],
+  );
+  const moveProject = useCallback(
+    (projectId: string, before: string | null, on: boolean) => {
+      if (pinned.has(projectId) !== on) pin(projectId, on);
+      if (before !== null) {
+        move(projectId, before);
+        return;
+      }
+      const others = listed?.filter(({ id }) => id !== projectId) ?? [];
+      const last = others.findLastIndex(({ id }) => pinned.has(id) === on);
+      if (last !== -1) move(projectId, others[last + 1]?.id ?? null);
+    },
+    [listed, pinned, pin, move],
+  );
   const { deck, open: openDeck, reveal: revealDeck } = useDeck(notify);
   const places = useMemo(() => placesOf(projects, deck), [projects, deck]);
   const profileList = useProfileList(projects, notify);
@@ -365,7 +413,6 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     sessions: number;
     processes: number;
   } | null>(null);
-  const [added, setAdded] = useState<string>();
   const [asking, setAsking] = useState<{
     address: string;
     description: string;
@@ -715,7 +762,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const open = useCallback(
     (ref: WorkspaceRef | undefined) => {
       if (ref === undefined) return;
-      setAdded(ref.projectId);
+      setFocusProjectId(ref.projectId);
       select(ref);
     },
     [select],
@@ -797,12 +844,15 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const removable = selectedWorkspace === undefined || deckHere ? undefined : selectedProject;
   const agentsOf = page?.kind === "agents" || boardShown ? onlyProject : undefined;
   const aboutRepo = pageRepo ?? agentsOf ?? removable;
-  const removableAt = removable === undefined ? -1 : (projects?.indexOf(removable) ?? -1);
-  const above = removableAt < 1 ? undefined : projects?.[removableAt - 1]?.id;
+  const aboutPinned = aboutRepo !== undefined && pinned.has(aboutRepo.id);
+  const isPinned = removable !== undefined && pinned.has(removable.id);
+  const removableGroup = projects?.filter(({ id }) => pinned.has(id) === isPinned) ?? [];
+  const removableAt = removableGroup.findIndex(({ id }) => id === removable?.id);
+  const above = removableGroup[removableAt - 1]?.id;
   const twoBelow =
-    removableAt === -1 || projects?.[removableAt + 1] === undefined
+    removableAt === -1 || removableGroup[removableAt + 1] === undefined
       ? undefined
-      : (projects[removableAt + 2]?.id ?? null);
+      : (removableGroup[removableAt + 2]?.id ?? null);
   const workspaceHome = agentsOf ?? selectedProject;
   const newWorkspaceIn = (
     workspaceHome?.missing === null && !isDeck(workspaceHome.id)
@@ -1588,7 +1638,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       if (active !== null && active !== document.body && active.isConnected) return;
       firstVisible([
         "[data-testid='start-page'] button",
-        "[aria-label='Sidebar'] nav button",
+        "[aria-label='Sidebar'] nav [draggable='true'] button",
         "[aria-label='Sidebar'] button[aria-label='Add a project']",
         "[data-testid='sidebar-show']",
       ])?.focus();
@@ -1615,6 +1665,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       update(
         (current) => ({
           ...current,
+          pinned: current.pinned.filter((id) => id !== projectId),
           selected:
             (shown && current.selected === before) || current.selected?.projectId === projectId
               ? null
@@ -1774,11 +1825,21 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
             },
           },
           {
+            id: "project.pin",
+            title: aboutPinned ? "Unpin this project" : "Pin this project",
+            available: aboutRepo !== undefined,
+            run: () => {
+              if (aboutRepo !== undefined) pin(aboutRepo.id, !aboutPinned);
+            },
+          },
+          {
             id: "project.up",
             title: "Move this project up",
             available: above !== undefined,
             run: () => {
-              if (removable !== undefined && above !== undefined) move(removable.id, above);
+              if (removable !== undefined && above !== undefined) {
+                moveProject(removable.id, above, isPinned);
+              }
             },
           },
           {
@@ -1786,7 +1847,9 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
             title: "Move this project down",
             available: twoBelow !== undefined,
             run: () => {
-              if (removable !== undefined && twoBelow !== undefined) move(removable.id, twoBelow);
+              if (removable !== undefined && twoBelow !== undefined) {
+                moveProject(removable.id, twoBelow, isPinned);
+              }
             },
           },
           {
@@ -2280,7 +2343,10 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     removable,
     above,
     twoBelow,
-    move,
+    moveProject,
+    pin,
+    isPinned,
+    aboutPinned,
     notify,
     dismissToast,
     sessionHere,
@@ -2698,6 +2764,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
             >
               <Sidebar
                 projects={projects}
+                pinned={pinned}
                 selected={tiled ? null : state.selected}
                 onSelect={select}
                 onShowAgents={showProjectAgents}
@@ -2705,8 +2772,9 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                 onAboutRepo={openAbout}
                 onRemove={removeFromWindow}
                 onArchive={askArchive}
-                onMove={move}
-                focusProjectId={added}
+                onMove={moveProject}
+                onPin={pin}
+                focusProjectId={focusProjectId}
                 pixelFor={pixelFor}
                 pullRequestFor={pullRequestFor}
                 processesFor={processesFor}
