@@ -2,6 +2,7 @@ import type { CloudAccount, CloudTeam, CloudView } from "../../shared/bridge-con
 import { BridgeFailure, type BridgeHandlers, type BridgeOwner } from "../bridge/registry.ts";
 import { installCommand } from "../platform/install-commands.ts";
 import type { checkVercel } from "../tools/tool-check.ts";
+import type { CloudSessions } from "../terminal/terminal-sessions.ts";
 import type { Kit } from "../../cloud/kit-upload.ts";
 import { createCloudCopies } from "./cloud-copies.ts";
 import { cloudProblem, ranOut } from "./cloud-problem.ts";
@@ -36,7 +37,7 @@ export interface CloudAccountOptions {
 }
 export interface Cloud {
   readonly handlers: Pick<BridgeHandlers, CloudChannel>;
-  readonly githubSignIn: (copy: string) => Promise<string[]>;
+  readonly sessions: CloudSessions;
   readonly stopAll: () => Promise<void>;
 }
 
@@ -318,10 +319,16 @@ export function createCloudAccount({
         return {};
       },
     },
-    async githubSignIn(copy) {
-      allow();
-      await recheckTeam();
-      return copies.githubSignIn(copy);
+    sessions: {
+      isCopy: copies.isCopy,
+      status: copies.status,
+      close: copies.close,
+      heard: copies.heard,
+      async open(copy, call) {
+        allow();
+        await recheckTeam();
+        return copies.open(copy, call);
+      },
     },
     async stopAll() {
       stopped = true;

@@ -28,6 +28,7 @@ import {
   quitBoundMs,
   startWaitMs,
   writeCharsPerSecond,
+  type CloudSessions,
 } from "./terminal-sessions.ts";
 
 const spawnPty = vi.fn<Terminals["start"]>();
@@ -147,6 +148,7 @@ describe("createTerminalSessions", () => {
       profileOf?: (projectId: string) => Promise<StoredProfile | undefined>;
       profile?: StoredProfile;
       environment?: Overlay;
+      cloud?: CloudSessions;
       foldersOf?: (projectId: string) => Promise<readonly { key: string; path: string }[]>;
     } = {},
   ) =>
@@ -160,7 +162,13 @@ describe("createTerminalSessions", () => {
       },
       environment: () => Promise.resolve(options.environment ?? emptyOverlay),
       ...(options.foldersOf === undefined ? {} : { foldersOf: options.foldersOf }),
-      githubSignIn: (copy) => Promise.resolve(["sandbox", "exec", copy]),
+      cloud: options.cloud ?? {
+        isCopy: () => false,
+        status: () => undefined,
+        open: (copy) => Promise.resolve(["sandbox", "exec", copy]),
+        close: () => Promise.resolve(),
+        heard: () => Promise.resolve(),
+      },
       listener: Promise.resolve(options.listener),
       last: options.last ?? fakeLast(),
       agents: {
@@ -350,6 +358,40 @@ describe("createTerminalSessions", () => {
     await expect(
       terminals.handlers["terminal.start"]({ id: terminalId(2), ...asks }, mine),
     ).rejects.toMatchObject({ code: "refused" });
+  });
+
+  it("an agent of a cloud copy opens there, and only a closed tab ends it", async () => {
+    const cloud = {
+      isCopy: (id: string) => id === recorded,
+      status: () => "needs-you" as const,
+      open: vi.fn<CloudSessions["open"]>(() => Promise.resolve(["sandbox", "exec"])),
+      close: vi.fn<CloudSessions["close"]>(() => Promise.resolve()),
+      heard: vi.fn<CloudSessions["heard"]>(() => Promise.resolve()),
+    };
+    const last = fakeLast();
+    const terminals = create({ cloud, last });
+    const { mine } = owners();
+    const workspace = { projectId: recorded, workspace: "main" };
+    const asks = { program: "claude", workspace, resume: false, cols: 80, rows: 12 } as const;
+    const { "terminal.start": start, "terminal.write": write } = terminals.handlers;
+    await start({ id: terminalId(1), ...asks, firstMessage: "Fix the login" }, mine);
+    expect(cloud.open).toHaveBeenCalledWith(recorded, {
+      ...{ id: terminalId(1), program: "claude", agent: "claude", workspace: "main" },
+      ...{ command: null, firstMessage: "Fix the login" },
+    });
+    expect(last.get).not.toHaveBeenCalled();
+    expect(terminals.roots()).toEqual([]);
+    expect(terminals.quitStates()).toMatchObject({ sessions: 0 });
+    await write({ id: terminalId(1), data: "\r" }, mine);
+    expect(cloud.heard).toHaveBeenCalledWith(recorded, terminalId(1), "AnswerKey");
+    await terminals.handlers["terminal.close"]({ id: terminalId(1) }, mine);
+    expect(cloud.close).toHaveBeenCalledWith(recorded, terminalId(1));
+
+    await start({ id: terminalId(2), ...asks }, mine);
+    const quit = terminals.closeAll();
+    for (const pty of ptys) pty.exit(0);
+    await quit;
+    expect(cloud.close).toHaveBeenCalledTimes(1);
   });
 
   it("a sign-in for a same part is refused", async () => {

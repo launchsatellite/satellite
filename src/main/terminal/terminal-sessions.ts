@@ -35,6 +35,7 @@ import {
   profileOverlay,
   type Overlay,
 } from "../profiles/profile-environment.ts";
+import type { HeardKey, SessionOpen } from "../../cloud/kit-calls.ts";
 import type { ProfileStore } from "../profiles/profile-store.ts";
 import type { ProfileTool } from "../../shared/profiles.ts";
 import {
@@ -94,11 +95,19 @@ type TerminalHandlers = Pick<
   | "terminal.ack"
 >;
 type StartRequest = Parameters<BridgeHandlers["terminal.start"]>[0];
+type CloudRequest = Exclude<StartRequest, { program: "sign-in" }>;
 
 export interface WorkspaceSessions {
   countInside(folder: string): number;
   lostInside(folder: string): Promise<boolean>;
   stopInside(folder: string): Promise<boolean>;
+}
+export interface CloudSessions {
+  isCopy(projectId: string): boolean;
+  open(copy: string, call: SessionOpen): Promise<string[]>;
+  close(copy: string, id: string): Promise<void>;
+  status(copy: string, id: string): SessionStatus | undefined;
+  heard(copy: string, id: string, name: HeardKey): Promise<void>;
 }
 export interface TerminalSessions {
   handlers: TerminalHandlers;
@@ -121,7 +130,7 @@ interface TerminalOptions {
   terminals: Terminals;
   onNeeding: (needing: readonly Needing[]) => void;
   profiles: Pick<ProfileStore, "profile" | "profileOf">;
-  githubSignIn: (copy: string) => Promise<string[]>;
+  cloud: CloudSessions;
   foldersOf?: (projectId: string) => Promise<readonly WorkspaceFolder[]>;
 }
 interface WorkTrack {
@@ -189,8 +198,9 @@ interface SignInSession extends SessionCore {
   readonly tool: ProfileTool;
 }
 interface CloudSession extends SessionCore {
-  readonly program: "cloud-github";
+  readonly program: "cloud-github" | "cloud-session";
   readonly copy: string;
+  readonly request: CloudRequest;
 }
 type Session = WorkspaceSession | SignInSession | CloudSession;
 
@@ -200,6 +210,7 @@ const programNames = {
   shell: "A terminal's shell",
   "sign-in": "A sign-in",
   "cloud-github": "A cloud copy's sign-in",
+  "cloud-session": "A cloud copy's session",
 };
 const startFailures = {
   claude:
@@ -212,6 +223,7 @@ const startFailures = {
   shell: "The terminal couldn't start. Nothing in your project changed. Try opening it again.",
   "sign-in": "The sign-in couldn't start. Nothing in the profile changed. Try it again.",
   "cloud-github": "The sign-in couldn't start. Nothing in the copy changed. Try it again.",
+  "cloud-session": "That session couldn't open. Nothing in the copy changed. Try it again.",
 };
 const logins: Readonly<Record<ProfileTool, readonly string[]>> = {
   claude: ["auth", "login"],
@@ -287,8 +299,32 @@ function isUnseen(session: Session): boolean {
   return unhooked || unreported || pty?.before === null;
 }
 
+function isInCloud(session: Session): session is CloudSession {
+  return session.program === "cloud-github" || session.program === "cloud-session";
+}
+
+function keyHeard(status: SessionStatus | undefined, data: string): HeardKey | undefined {
+  if (status === "working" && interruptsTurn(data)) return "Interrupted";
+  if (status !== "needs-you") return undefined;
+  if (declinesQuestion(data)) return "DeclineKey";
+  return answersQuestion(data) ? "AnswerKey" : undefined;
+}
+
 function isInWorkspace(session: Session): session is WorkspaceSession {
-  return session.program !== "sign-in" && session.program !== "cloud-github";
+  return session.program !== "sign-in" && !isInCloud(session);
+}
+
+function cloudCall(request: CloudRequest, command: SessionOpen["command"]): SessionOpen {
+  if (request.program === "cloud-github") {
+    const call = { id: request.copy, program: "github", agent: null, workspace: "main" } as const;
+    return { ...call, command: null, firstMessage: null };
+  }
+  const { id, program, workspace } = request;
+  return {
+    ...{ id, program, command, workspace: workspace.workspace },
+    agent: program === "custom" ? request.agent : program === "shell" ? null : program,
+    firstMessage: "firstMessage" in request ? (request.firstMessage ?? null) : null,
+  };
 }
 
 function isEnded(session: Session): boolean {
@@ -309,7 +345,7 @@ export function createTerminalSessions({
   terminals,
   onNeeding,
   profiles,
-  githubSignIn,
+  cloud,
   foldersOf,
 }: TerminalOptions): TerminalSessions {
   const sessions = new Map<string, Session>();
@@ -974,8 +1010,28 @@ export function createTerminalSessions({
     };
   };
 
+  const commandInCopy = async (request: CloudRequest): Promise<SessionOpen["command"]> => {
+    if (request.program !== "custom") return null;
+    const saved = await agents.get(request.agent);
+    if (saved === undefined) {
+      throw new BridgeFailure("tool-missing", "That agent isn't in Settings any more.");
+    }
+    const start = customStart(saved, false, request.firstMessage);
+    if ("problem" in start) throw new BridgeFailure("refused", start.problem);
+    const running =
+      request.firstMessage === undefined
+        ? undefined
+        : await wordThatRunsRequest(saved.message ?? [], messageWord);
+    if (running !== undefined) throw new BridgeFailure("refused", runsRequest(running));
+    return [start.program, ...start.args];
+  };
+
   const cloudLaunch = async (session: CloudSession) => {
-    const [command, args] = await Promise.all([resolveTool("vercel"), githubSignIn(session.copy)]);
+    const call = cloudCall(session.request, await commandInCopy(session.request));
+    const [command, args] = await Promise.all([
+      resolveTool("vercel"),
+      cloud.open(session.copy, call),
+    ]);
     if (command === undefined) {
       throw new BridgeFailure("tool-missing", "Satellite can't find Vercel's command.");
     }
@@ -993,7 +1049,7 @@ export function createTerminalSessions({
 
   const plan = (session: Session) => {
     if (session.program === "sign-in") return signInLaunch(session);
-    return session.program === "cloud-github" ? cloudLaunch(session) : workspaceLaunch(session);
+    return isInCloud(session) ? cloudLaunch(session) : workspaceLaunch(session);
   };
 
   const launch = async (session: Session, size: { cols: number; rows: number }) => {
@@ -1003,7 +1059,7 @@ export function createTerminalSessions({
     const failure = startFailures[session.program];
     const env = applyOverlay(
       applyOverlay(
-        session.program === "cloud-github"
+        isInCloud(session)
           ? toolEnvironment("vercel", await childEnvironment())
           : claudeEnvironment(await childEnvironment()),
         overlay,
@@ -1139,8 +1195,10 @@ export function createTerminalSessions({
       request.program === "sign-in"
         ? { ...core, program: "sign-in", profile: request.profile, tool: request.tool }
         : request.program === "cloud-github"
-          ? { ...core, program: "cloud-github", copy: request.copy }
-          : { ...core, program: request.program, workspace: request.workspace };
+          ? { ...core, program: "cloud-github", copy: request.copy, request }
+          : cloud.isCopy(request.workspace.projectId)
+            ? { ...core, program: "cloud-session", copy: request.workspace.projectId, request }
+            : { ...core, program: request.program, workspace: request.workspace };
     sessions.set(id, session);
     watch(owner);
     try {
@@ -1197,6 +1255,10 @@ export function createTerminalSessions({
         await paced(session, data.length);
         if (session.pty === undefined || session.ended) return {};
         if (session.program === "claude") heardKeys(session, data);
+        if (session.program === "cloud-session" && session.request.program === "claude") {
+          const name = keyHeard(cloud.status(session.copy, id), data);
+          if (name !== undefined) void cloud.heard(session.copy, id, name);
+        }
         session.pty.write(data);
         return {};
       },
@@ -1208,6 +1270,7 @@ export function createTerminalSessions({
         answered(() => {
           const session = held(id, owner);
           session.closedByPage = true;
+          if (session.program === "cloud-session") void cloud.close(session.copy, id);
           end(id, session);
         }),
       "terminal.ack": ({ id, chars }, owner) =>

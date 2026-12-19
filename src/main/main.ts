@@ -382,7 +382,7 @@ function assemble(home: string): Parts {
     openAddress: openInBrowser,
   });
   const terminals = createTerminalSessions({
-    githubSignIn: (copy) => cloud.githubSignIn(copy),
+    cloud: cloud.sessions,
     home,
     agents,
     folder: (ref) => sessionFolder(home, deckStore(projects.store), ref),

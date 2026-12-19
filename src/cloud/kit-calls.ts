@@ -14,6 +14,8 @@ export type KitVerb = keyof typeof kitCalls;
 export type KitCall<V extends KitVerb> = z.output<(typeof kitCalls)[V]>;
 export type CopyReport = z.output<typeof copyReport>;
 export type CopyStep = z.output<typeof copyStep>;
+export type SessionOpen = z.input<typeof kitCalls.open>;
+export type HeardKey = z.output<typeof kitCalls.key>["name"];
 export type CopySession = CopyReport["sessions"][number];
 export type AskedChannel = z.output<typeof askedChannel>;
 

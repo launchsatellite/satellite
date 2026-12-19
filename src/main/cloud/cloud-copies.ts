@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
+import type { z } from "zod";
 import {
   CloudRefusal,
   createCloudClient,
@@ -15,7 +16,13 @@ import {
   type CloudCopy,
 } from "../../cloud/cloud-copy.ts";
 import { hasWorkingAgent, leaseMs, readReport, stopNoted } from "../../cloud/copy-renewal.ts";
-import { kitArguments, type CopyReport } from "../../cloud/kit-calls.ts";
+import {
+  kitArguments,
+  type CopyReport,
+  type HeardKey,
+  type kitCalls,
+  type SessionOpen,
+} from "../../cloud/kit-calls.ts";
 import { callKit, kitPath, uploadKit, type Kit } from "../../cloud/kit-upload.ts";
 import type {
   BridgeRequest,
@@ -23,6 +30,7 @@ import type {
   CloudCopyView,
   CloudTeam,
   CloudView,
+  SessionStatus,
 } from "../../shared/bridge-contract.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { BridgeFailure } from "../bridge/registry.ts";
@@ -419,6 +427,29 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     }
   };
 
+  const tell = async <V extends "close" | "key">(
+    id: string,
+    verb: V,
+    call: z.input<(typeof kitCalls)[V]>,
+  ): Promise<void> => {
+    const of = team;
+    const one = known.get(id);
+    if (of === null || one?.copy.state !== "on") return;
+    const { signal } = following;
+    const job = (async () => {
+      const client = await clientOf(of.id, signal);
+      const fresh = (await client?.list(signal))?.find((copy) => copy.id === id);
+      if (client === undefined || fresh?.state !== "on") return;
+      if (fresh.session !== one.copy.session) return;
+      await callKit(client, fresh.session, verb, call, prepareMs);
+    })().catch((error: unknown) => {
+      if (!signal.aborted) console.error("Satellite couldn't reach a session in a copy", error);
+    });
+    jobs.add(job);
+    await job;
+    jobs.delete(job);
+  };
+
   return {
     async act(id: string, act: CloudAct, unpushed: string): Promise<void> {
       const of = team;
@@ -477,11 +508,24 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
       problem = null;
       if (next !== null) void keepLooking(next, following.signal);
     },
-    async githubSignIn(id: string): Promise<string[]> {
+    isCopy: (id: string): boolean => known.has(id),
+    status: (id: string, session: string): SessionStatus | undefined =>
+      known.get(id)?.report?.sessions.find((one) => one.id === session)?.status,
+    async open(id: string, call: SessionOpen): Promise<string[]> {
       const of = team;
       const one = known.get(id);
-      if (of === null || one?.copy.state !== "on" || one.report?.step !== "github") {
-        throw new BridgeFailure("refused", "That copy isn't waiting for a GitHub sign-in.");
+      if (of === null || one?.copy.state !== "on") {
+        throw new BridgeFailure("refused", "That copy is asleep. Wake it first.");
+      }
+      const step = one.report?.step;
+      const isReady = call.program === "github" ? step === "github" : step === "ready";
+      if (!isReady) {
+        throw new BridgeFailure(
+          "refused",
+          call.program === "github"
+            ? "That copy isn't waiting for a GitHub sign-in."
+            : "That copy isn't ready yet.",
+        );
       }
       const { signal } = following;
       const send: CloudSend = (request) => vercel.sender(of.id)({ ...request, signal });
@@ -491,20 +535,14 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
       if (project === undefined || copy?.state !== "on" || copy.session !== one.copy.session) {
         throw new BridgeFailure("refused", "That copy went to sleep meanwhile. Wake it first.");
       }
-      const call = {
-        id,
-        program: "github",
-        agent: null,
-        workspace: "main",
-        command: null,
-        firstMessage: null,
-      } as const;
       return vercel.withAccount([
         ...["sandbox", "exec", "--interactive", "--no-extend-timeout"],
         ...["--project", project.id, "--scope", of.id, copyName(one.copy)],
         ...["--", "node", kitPath, ...kitArguments("open", call)],
       ]);
     },
+    close: (id: string, session: string) => tell(id, "close", { id: session }),
+    heard: (id: string, session: string, name: HeardKey) => tell(id, "key", { id: session, name }),
     add(asked: Asked, region: string): string {
       const of = team;
       if (of === null) throw new BridgeFailure("refused", "Connect Vercel and pick a team first.");

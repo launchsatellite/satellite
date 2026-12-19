@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { CloudRefusal, type CloudRequest } from "../../cloud/cloud-client.ts";
+import type { SessionOpen } from "../../cloud/kit-calls.ts";
 import { createCloudCopies } from "./cloud-copies.ts";
 
 const clock = vi.hoisted((): { minute: () => void } => ({ minute: () => undefined }));
@@ -23,6 +24,14 @@ const asked = {
   quiet: "30m",
   setup: "npm ci",
 } as const;
+const signInCall = (id: string): SessionOpen => ({
+  id,
+  program: "github",
+  agent: null,
+  workspace: "main",
+  command: null,
+  firstMessage: null,
+});
 const kit = { version: "a".repeat(64), packed: "cGFja2Vk" };
 
 interface Options {
@@ -218,14 +227,14 @@ describe("cloud copies", () => {
       repository: "acme/shop",
       setup: "npm ci",
     });
-    const signIn = await copies.githubSignIn(id);
+    const signIn = await copies.open(id, signInCall(id));
     expect(signIn.slice(0, 13)).toEqual([
       ...["--global-config", "/vercel", "sandbox", "exec", "--interactive", "--no-extend-timeout"],
       ...["--project", "prj_1", "--scope", "team_mine", `satellite-${id}`, "--", "node"],
     ]);
     expect(JSON.parse(signIn.at(-1) ?? "")).toMatchObject({ id, program: "github" });
     make(`satellite-${id}`, { tags: left()?.["tags"], status: "stopped" });
-    await expect(copies.githubSignIn(id)).rejects.toThrow("went to sleep");
+    await expect(copies.open(id, signInCall(id))).rejects.toThrow("went to sleep");
     await copies.stop();
   });
 
@@ -367,6 +376,22 @@ describe("cloud copies", () => {
     await expect(unnoted.copies.act(id, "stop", "")).rejects.toThrow("Try later");
     expect(unnoted.left()).toMatchObject({ status: "running" });
     await unnoted.copies.stop();
+  });
+
+  it("opens and closes an agent in a copy that is on, and leaves a sleeping one alone", async () => {
+    const { copies, called, reads, left, make } = await kept({});
+    await reads({ step: "ready" });
+    const call = { ...signInCall(id), program: "claude", agent: "claude" } as const;
+    await expect(copies.open(id, signInCall(id))).rejects.toThrow("isn't waiting");
+    const opened = await copies.open(id, call);
+    expect(JSON.parse(opened.at(-1) ?? "")).toEqual(call);
+    await copies.close(id, id);
+    expect(called.filter((args) => args.includes("close"))).toHaveLength(1);
+    make(`satellite-${id}`, { tags: left()?.["tags"], status: "stopped" });
+    await expect(copies.open(id, call)).rejects.toThrow("went to sleep");
+    await copies.close(id, id);
+    expect(called.filter((args) => args.includes("close"))).toHaveLength(1);
+    await copies.stop();
   });
 
   it("removes only what the question named, and says gone only once the files are", async () => {
