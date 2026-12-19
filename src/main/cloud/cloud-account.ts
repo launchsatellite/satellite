@@ -194,6 +194,13 @@ export function createCloudAccount({
     const signal = begin();
     await refresh(signal);
     if (signal.aborted) throw new BridgeFailure("limit", "Vercel changed meanwhile. Try again.");
+    const team = usableTeam(account);
+    if (team === undefined) {
+      throw new BridgeFailure("failed", "Satellite couldn't check who is on that team. Try again.");
+    }
+    if (team === null) {
+      throw new BridgeFailure("refused", "Pick a team only you are on, or trust its people first.");
+    }
   };
 
   const paceBrowser = () => {

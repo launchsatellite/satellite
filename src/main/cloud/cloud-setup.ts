@@ -111,6 +111,7 @@ export function createCloudSetup(vercel: Vercel, parts: WebParts, changed: () =>
       }
       working = null;
       if (!signal.aborted && failures.length > 0) {
+        if (what === "web") web = { state: "reading" };
         problem = { job: what, text: failures.join(" ").slice(0, problemChars) };
       }
       changed();
@@ -153,7 +154,7 @@ export function createCloudSetup(vercel: Vercel, parts: WebParts, changed: () =>
     },
     deploy(): void {
       start("web", async (of, signal) => {
-        const next = await deployWeb(vercel, sender(of.id, signal), of, parts, signal);
+        const next = await deployWeb(vercel, (limit) => sender(of.id, limit), of, parts, signal);
         return () => {
           web = next;
         };

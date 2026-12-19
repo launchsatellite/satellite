@@ -60,7 +60,12 @@ export function CloudWebApp({
   }
   switch (web.state) {
     case "reading":
-      return <Row pixel="idle" name="Checking the web app" />;
+      return (
+        <>
+          <Row pixel="idle" name="Checking the web app" />
+          {failed}
+        </>
+      );
     case "unread":
       return (
         <>
@@ -81,6 +86,7 @@ export function CloudWebApp({
             >
               Check again
             </Button>
+            {base.state === "ready" && <Deploy name="Deploy again" busy={held} ask={ask} />}
           </Row>
           {failed}
         </>
