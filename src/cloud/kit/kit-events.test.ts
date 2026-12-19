@@ -1,0 +1,45 @@
+import { describe, expect, it } from "vitest";
+import { storyOf } from "./kit-events.ts";
+
+const conversation = "7d1f3a52-58f4-4a39-8f3e-3f0a0a6a9c11";
+const folders = [
+  { key: "main" as const, path: "/vercel/projects/shop" },
+  { key: conversation, path: "/vercel/projects/shop/.claude/worktrees/one" },
+];
+
+function story(...events: object[]) {
+  const lines = events.map((event, index) =>
+    JSON.stringify({ at: index + 1, conversation, event }),
+  );
+  return storyOf(lines.join("\n"), "main", folders);
+}
+
+const edited = {
+  name: "PostToolUse",
+  agent: "a1",
+  place: { path: "/vercel/projects/shop/.claude/worktrees/one/src/app.ts", named: true },
+};
+
+describe("what a session's events say", () => {
+  it("follows a turn, with the conversation a wake can resume", () => {
+    const working = story({ name: "UserPromptSubmit" }, edited);
+    expect(working.state.status).toBe("working");
+    expect(working.conversation).toBe(conversation);
+    expect(working.places).toEqual([
+      { workspace: conversation, active: true, at: 2, file: "src/app.ts" },
+    ]);
+    expect(story({ name: "UserPromptSubmit" }, { name: "Stop" }).state.status).toBe("done");
+  });
+
+  it("starts quiet after a restart, whatever was running before it", () => {
+    const restarted = story({ name: "UserPromptSubmit" }, edited, { name: "Unreported" });
+    expect(restarted.state.status).toBe("idle");
+    expect(restarted.places.map(({ active }) => active)).toEqual([false]);
+    expect(restarted.conversation).toBe(conversation);
+  });
+
+  it("skips lines it can't read, such as one cut off by a stop", () => {
+    const text = `nonsense\n${JSON.stringify({ at: 1, conversation, event: { name: "UserPromptSubmit" } })}\n{"at":2,"ev`;
+    expect(storyOf(text, "main", folders).state.status).toBe("working");
+  });
+});

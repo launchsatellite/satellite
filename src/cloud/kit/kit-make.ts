@@ -5,8 +5,17 @@ import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 import { parseGhAuthStatus } from "../../main/tools/gh-auth.ts";
 import type { KitCall } from "../kit-calls.ts";
-import { deckFolder, home, kitHome, projectFolder, projectsFolder } from "./kit-folders.ts";
-import { readRecord, writeRecord, type CopyRecord } from "./kit-project.ts";
+import {
+  deckFolder,
+  dropFolder,
+  home,
+  kitHome,
+  makeFolders,
+  projectFolder,
+  projectsFolder,
+  sessionsFolder,
+} from "./kit-folders.ts";
+import { readRecord, recordFile, writeRecord, type CopyRecord } from "./kit-project.ts";
 import { run } from "./kit-run.ts";
 
 const signInFiles = [
@@ -20,22 +29,13 @@ const signInFiles = [
 const cloneMs = 60 * 60_000;
 const setupMs = 60 * 60_000;
 const signInPollMs = 2000;
+const makerLock = join(kitHome, "make.lock");
 const setupLog = join(kitHome, "setup.log");
 const account = z.object({
   id: z.int().positive(),
   login: z.string().regex(/^[A-Za-z0-9-]{1,39}$/),
   name: z.string().max(200).nullable(),
 });
-
-function isRunning(pid: number | null): boolean {
-  if (pid === null) return false;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 export async function githubAccount(): Promise<{ account: string | null } | null> {
   const status = await run("gh", ["auth", "status", "--hostname", "github.com"]);
@@ -71,66 +71,52 @@ async function runSetup(record: CopyRecord): Promise<boolean> {
   return result.exitCode === 0;
 }
 
-function startMaker(): number | null {
-  const child = spawn(process.execPath, [process.argv[1] ?? "", "make", "{}"], {
-    cwd: home,
-    detached: true,
-    stdio: "ignore",
-  });
-  child.unref();
-  return child.pid ?? null;
-}
-
-export async function ensureMaker(record: CopyRecord): Promise<CopyRecord> {
-  const settled =
-    (record.step === "ready" || record.step === "failed") && record.setupState !== "running";
-  if (settled || isRunning(record.maker)) return record;
-  const next = { ...record, maker: startMaker() };
-  await writeRecord(next);
-  return next;
-}
-
-export async function prepare({ project, repository, setup }: KitCall<"prepare">): Promise<void> {
-  const known = await readRecord();
-  if (known !== undefined) {
-    const failed = known.step === "failed";
-    await ensureMaker(failed ? { ...known, setup, step: "github", setupState: "none" } : known);
+export function startMaker(record: CopyRecord): void {
+  if ((record.step === "ready" || record.step === "failed") && record.setupState !== "running") {
     return;
   }
-  for (const file of signInFiles) await rm(join(home, file), { force: true });
+  const child = spawn(
+    "flock",
+    ["-n", makerLock, process.execPath, process.argv[1] ?? "", "make", "{}"],
+    { cwd: home, detached: true, stdio: "ignore" },
+  );
+  child.once("error", () => undefined);
+  child.unref();
+}
+
+async function startFresh(): Promise<void> {
+  await dropFolder(recordFile);
+  for (const file of signInFiles) await dropFolder(join(home, file));
+  await dropFolder(sessionsFolder);
+  await makeFolders();
+}
+
+export async function prepare({ copy, repository, setup }: KitCall<"prepare">): Promise<void> {
+  const known = await readRecord();
+  const same = known?.copy === copy && known.repository === repository;
+  if (same && known.step !== "failed") {
+    startMaker(known);
+    return;
+  }
+  if (!same) await startFresh();
   if (repository === null) {
     await mkdir(deckFolder, { recursive: true, mode: 0o700 });
-    await writeRecord({
-      project,
-      repository,
-      setup: "",
-      step: "ready",
-      setupState: "none",
-      maker: null,
-    });
+    await writeRecord({ copy, repository, setup: "", step: "ready", setupState: "none" });
     return;
   }
-  await ensureMaker({
-    project,
-    repository,
-    setup,
-    step: "github",
-    setupState: "none",
-    maker: null,
-  });
+  const record: CopyRecord = { copy, repository, setup, step: "github", setupState: "none" };
+  await writeRecord(record);
+  startMaker(record);
 }
 
 export async function repeatSetup(setup: string): Promise<void> {
   const record = await readRecord();
-  if (record?.step !== "ready" || record.repository === null || isRunning(record.maker)) {
+  if (record?.step !== "ready" || record.repository === null || record.setupState === "running") {
     throw new Error("This copy isn't ready to run its setup.");
   }
-  await ensureMaker({
-    ...record,
-    setup,
-    setupState: setup === "" ? "none" : "running",
-    maker: null,
-  });
+  const next: CopyRecord = { ...record, setup, setupState: setup === "" ? "none" : "running" };
+  await writeRecord(next);
+  startMaker(next);
 }
 
 export async function make(): Promise<void> {
@@ -138,7 +124,7 @@ export async function make(): Promise<void> {
   if (record?.repository === undefined || record.repository === null) return;
   const move = async (change: Partial<CopyRecord>) => {
     if (record === undefined) return;
-    record = { ...record, ...change, maker: process.pid };
+    record = { ...record, ...change };
     await writeRecord(record);
   };
   const { repository } = record;

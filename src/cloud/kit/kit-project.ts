@@ -13,19 +13,19 @@ import { bridgeLimits, type WorkspaceView } from "../../shared/bridge-contract.t
 import { deckId, isDeck } from "../../shared/deck.ts";
 import { githubRepository } from "../../shared/extensions/official.ts";
 import { isBranchName, shownWorktreeName } from "../../shared/workspace-name.ts";
+import { copyId } from "../kit-calls.ts";
 import { kitHome, projectFolder, readJson, writeJson } from "./kit-folders.ts";
 
 export type CopyRecord = z.output<typeof copyRecord>;
 
 const copyRecord = z.object({
-  project: z.uuid().nullable(),
+  copy: copyId,
   repository: githubRepository.nullable(),
   setup: z.string().max(2000),
   step: z.enum(["github", "clone", "setup", "ready", "failed"]),
   setupState: z.enum(["none", "running", "done", "failed"]),
-  maker: z.int().nullable(),
 });
-const recordFile = join(kitHome, "copy.json");
+export const recordFile = join(kitHome, "copy.json");
 const inSlot = createSlots(4);
 
 export function readRecord(): Promise<CopyRecord | undefined> {
@@ -49,7 +49,7 @@ export function folderKey(path: string): string {
 
 export async function storedProject(record: CopyRecord): Promise<StoredProject> {
   const path = projectFolder(record.repository);
-  const id = record.project ?? deckId;
+  const id = record.repository === null ? deckId : record.copy;
   if (record.repository === null) return { id, path, workspaces: [] };
   const listed = await listWorktrees(path);
   const limit = bridgeLimits.outsideWorktreesPerProject;

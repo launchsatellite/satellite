@@ -106,6 +106,7 @@ export function storyOf(
     if (event.name === "UserPromptSubmit") conversation = entry.conversation ?? conversation;
     if (event.name === "Unreported") {
       reported = false;
+      work = allRested(work, entry.at);
       state = { status: "idle", askers: [] };
       continue;
     }

@@ -178,6 +178,12 @@ export async function openSession(
       boot,
     });
     const launch = await launchOf(call, known !== undefined);
+    const [program = ""] = launch;
+    const found = await run("bash", ["-lc", 'command -v -- "$1"', "satellite", program]);
+    if (found.exitCode !== 0) {
+      if (known === undefined) await dropFolder(join(sessionsFolder, call.id));
+      throw new Error(`${visibleText(program)} isn't installed in this copy.`);
+    }
     await logEvent(call.id, { name: "Unreported" }, null);
     const started = await run(
       "tmux",
@@ -193,10 +199,16 @@ export async function openSession(
         "-y",
         "40",
         "--",
+        "bash",
+        "-lc",
+        'exec "$@"',
+        "satellite",
         ...launch,
       ),
     );
-    if (started.exitCode !== 0) throw new Error("That session couldn't start in this copy.");
+    if (started.exitCode !== 0 && !(await panes()).has(call.id)) {
+      throw new Error("That session couldn't start in this copy.");
+    }
     if (call.program === "codex" || call.program === "grok" || call.program === "custom") {
       await run(
         "tmux",

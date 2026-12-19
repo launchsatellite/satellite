@@ -1,7 +1,6 @@
 import { z } from "zod";
 import {
   agentKey,
-  bridgeRequests,
   firstMessage,
   sessionStatus,
   turnFailure,
@@ -39,11 +38,12 @@ const time = z.int().nonnegative();
 const stamp = z.string().regex(/^[0-9a-f]{64}$/);
 const commandWords = z.array(z.string().max(4096)).min(1).max(101);
 export const sessionProgram = z.enum(["claude", "codex", "grok", "custom", "shell", "github"]);
+export const copyId = z.union([z.uuid(), z.literal("deck"), z.literal("base")]);
 const copyStep = z.enum(["github", "clone", "setup", "ready", "failed"]);
 
 export const kitCalls = {
   prepare: z.strictObject({
-    project: z.uuid().nullable(),
+    copy: copyId,
     repository: githubRepository.nullable(),
     setup: z.string().max(setupChars),
   }),
@@ -112,8 +112,4 @@ export function kitArguments<V extends KitVerb>(
   call: z.input<(typeof kitCalls)[V]>,
 ): string[] {
   return [verb, JSON.stringify(kitCalls[verb].parse(call))];
-}
-
-export function askedRequest(channel: AskedChannel, request: unknown) {
-  return bridgeRequests[channel].request.safeParse(request);
 }

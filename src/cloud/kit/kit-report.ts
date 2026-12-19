@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import type { WorkspaceView } from "../../shared/bridge-contract.ts";
 import { copyReport, type CopyReport, type KitCall } from "../kit-calls.ts";
-import { ensureMaker, githubAccount } from "./kit-make.ts";
+import { githubAccount, startMaker } from "./kit-make.ts";
 import {
   foldersOf,
   readRecord,
@@ -31,9 +31,9 @@ export async function report({ since, waitMs }: KitCall<"report">): Promise<Copy
   let unpushed: string[] = [];
   let github: CopyReport["github"] = null;
   for (;;) {
-    const found = await readRecord();
-    if (found === undefined) throw new Error("This copy isn't prepared yet.");
-    const record = await ensureMaker(found);
+    const record = await readRecord();
+    if (record === undefined) throw new Error("This copy isn't prepared yet.");
+    if (readAt === 0) startMaker(record);
     if (
       Date.now() - readAt >= gitEveryMs ||
       (record.step === "ready") !== (project !== undefined)
