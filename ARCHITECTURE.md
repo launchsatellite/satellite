@@ -169,7 +169,7 @@ The page in the web app has no `window.satellite`. It sends every request as JSO
 | `ask` | Answers one of the copy's read channels or ends one process it listed | A copy, a channel of `askedChannel` and that channel's own bridge request | As `report`, and both the request and the answer pass the bridge's schemas. A copy's own refusal always carries the code `copy-refused`, so it can't pass for Satellite's. |
 | `key`, `close` | Tells the copy that a key was heard in a session, or closes the session | A copy and a session's UUID, and one of three key names | As `report`. |
 | `pass` | Answers the address and token that open a terminal in a copy that is on | A copy | Vercel lets the holder of a pass start any command in that run, so it equals full access to that copy and to the sign-ins in it, and to nothing else. Vercel doesn't document how long a pass lasts, so it counts as open until that run ends. It goes only to the signed-in page, which a shell session already gives the same reach, and the address must be `wss` on `vercel.run`. |
-| `stop`, `wake`, `remove` | Stops, wakes or removes a copy | A copy with the state and run the page showed, and for `remove` the unpushed work its question named | The same rules as `cloud.act`, from `copy-acts.ts`. A second `remove` of a copy that left the list says its files weren't confirmed gone. |
+| `stop`, `wake`, `remove` | Stops, wakes or removes a copy | A copy with the state and run the page showed, and for `remove` the unpushed work its question named | The same checks and notes as `cloud.act`, without the team read and the one at a time. A second `remove` of a copy that left the list says its files weren't confirmed gone. |
 
 ## State
 
