@@ -2994,7 +2994,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                   start={sidebarLead}
                   agent={lastAgent.agent}
                   onCreated={created}
-                  full={allSessions.length >= tabLimit ? tabLimitSentence : null}
+                  full={sessions.connected >= tabLimit ? tabLimitSentence : null}
                   frame={frameLook}
                   edges={centreEdges}
                 />

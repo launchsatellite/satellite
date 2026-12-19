@@ -15,10 +15,11 @@ interface CloseSession {
   confirm: () => void;
 }
 
-function copyFacts({ program, status, reported }: SessionTab): CloseFacts {
+function copyFacts({ program, status, reported, listed }: SessionTab): CloseFacts {
+  const isKnown = listed && (program === "claude" || reported);
   return {
     midTask: status === "working" || status === "needs-you",
-    unseen: program === "custom" && !reported,
+    unseen: program !== "shell" && !isKnown,
     processes: program === "shell" ? null : 0,
   };
 }

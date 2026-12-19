@@ -21,10 +21,11 @@ const copy = (more: Partial<CloudCopyView> = {}): CloudCopyView => ({
   sessions: [session("one")],
   ...more,
 });
-const tab = (terminalId: string, projectId = "copy", detached = false) => ({
+const tab = (terminalId: string, projectId = "copy", detached = false, listed = false) => ({
   terminalId,
   workspace: { projectId },
   detached,
+  listed,
 });
 const none = new Set<string>();
 const ids = (copies: CloudCopyView[], closed = none) =>
@@ -49,6 +50,17 @@ describe("the tabs of a cloud copy", () => {
     expect([...asleep.dropped]).toEqual(["one"]);
     expect([...copyTabChanges(tabs, new Set(["copy"]), [], none).dropped]).toEqual(["one"]);
     expect(copyTabChanges(tabs, none, [copy({ state: "stopping" })], none).dropped.size).toBe(0);
+  });
+
+  it("calls a connected session over only when the copy says so", () => {
+    const tabs = [tab("one", "copy", false, true), tab("gone", "copy", false, true), tab("new")];
+    const ended = (sessions: CloudCopyView["sessions"]) => [
+      ...copyTabChanges(tabs, none, [copy({ sessions })], none).ended,
+    ];
+    expect(ended([session("one"), session("gone")])).toEqual([]);
+    expect(ended([session("one", { state: "ended" })])).toEqual(["one", "gone"]);
+    const asleep = copyTabChanges(tabs, none, [copy({ state: "stopping" })], none);
+    expect(asleep.ended.size).toBe(0);
   });
 
   it("never lets a copy speak for a tab that isn't its own", () => {

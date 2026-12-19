@@ -43,6 +43,7 @@ interface TerminalViewProps {
   focused: boolean;
   slot: HTMLElement | null;
   onRestart: () => void;
+  onReconnect: (() => void) | undefined;
   onStarted: () => void;
   onRefused: () => void;
   onTitle: (title: string | null) => void;
@@ -71,6 +72,8 @@ function launchOf(agent: AgentKey | null, resume: boolean, firstMessage: string 
     ? ({ program: "custom", agent, resume, firstMessage } as const)
     : ({ program: agent, resume, firstMessage } as const);
 }
+
+const disconnected = "This session's connection closed. Reconnect to pick it up.";
 
 function endingsOf(name: string): Record<SessionEnding, string> {
   return {
@@ -107,6 +110,7 @@ export function TerminalView({
   focused,
   slot,
   onRestart,
+  onReconnect,
   onStarted,
   onRefused,
   onTitle,
@@ -139,6 +143,7 @@ export function TerminalView({
     onTitle,
   });
   const [notice, setNotice] = useState<string>();
+  const [isCut, setIsCut] = useState(false);
   const [waiting, setWaiting] = useState(true);
   const noticed = notice !== undefined;
   const shell = program === "shell";
@@ -195,7 +200,9 @@ export function TerminalView({
       setNotice(sentence);
     };
     const stopExit = subscribe("terminal.exit", ({ id, ending }) => {
-      if (id === terminalId) end(endingsOf(name)[ending]);
+      if (id !== terminalId) return;
+      setIsCut(true);
+      end(endingsOf(name)[ending]);
     });
     let current = true;
     let queue: Promise<unknown> = invoke("terminal.start", {
@@ -469,15 +476,19 @@ export function TerminalView({
               data-testid={focused ? "terminal-notice" : undefined}
               className="text-[13px] text-fg2"
             >
-              {notice ?? note}
+              {isCut && onReconnect !== undefined ? disconnected : (notice ?? note)}
             </p>
             {noticed && focused && (
               <Button
                 testId={shell ? "restart-terminal" : "start-session"}
-                onClick={onRestart}
+                onClick={onReconnect ?? onRestart}
                 autoFocus={notice === endingOf.ended}
               >
-                {shell ? "Open a new terminal" : `Start ${agentName}`}
+                {onReconnect !== undefined
+                  ? "Reconnect"
+                  : shell
+                    ? "Open a new terminal"
+                    : `Start ${agentName}`}
               </Button>
             )}
           </div>

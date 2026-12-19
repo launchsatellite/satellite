@@ -191,7 +191,7 @@ export function createCloudAccount({
     if (stopped || signingOut) throw new BridgeFailure("refused", "Satellite is signing out.");
   };
 
-  const recheckTeam = async (): Promise<void> => {
+  const checkTeam = async (): Promise<void> => {
     if (account.state !== "connected") {
       throw new BridgeFailure("refused", "Connect Vercel and pick a team first.");
     }
@@ -206,6 +206,12 @@ export function createCloudAccount({
       throw new BridgeFailure("refused", "Pick a team only you are on, or trust its people first.");
     }
   };
+
+  let checking: Promise<void> | undefined;
+  const recheckTeam = (): Promise<void> =>
+    (checking ??= checkTeam().finally(() => {
+      checking = undefined;
+    }));
 
   const paceBrowser = () => {
     if (now() - lastBrowser < browserGapMs) {

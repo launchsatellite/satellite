@@ -28,15 +28,16 @@ export function useCloudPlaces(
     void Promise.all(
       ids.map(async (projectId) => {
         const answer = await invoke("cloud.repository", { projectId });
+        if (!answer.ok) asked.current = "";
         return [projectId, answer.ok ? answer.value.repository : null] as const;
       }),
     ).then((found) => {
-      if (asked.current !== wanted) return;
+      if (asked.current !== wanted && asked.current !== "") return;
       setRepositories(
         new Map(found.flatMap(([id, remote]) => (remote === null ? [] : [[id, remote]]))),
       );
     });
-  }, [wanted]);
+  }, [wanted, list]);
   return useMemo(() => {
     const copies = list ?? [];
     const { paired } = copiesOfProjects(copies, repositories);

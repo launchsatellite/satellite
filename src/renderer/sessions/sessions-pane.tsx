@@ -203,6 +203,7 @@ function EmptyWorkspace({
   lead,
   missing,
   atLimit,
+  inCopy,
   onOpen,
   onResumeQuietly,
   onCheckAgain,
@@ -213,6 +214,7 @@ function EmptyWorkspace({
   lead: Lead | null;
   missing: Missing | undefined;
   atLimit: boolean;
+  inCopy: boolean;
   onOpen: (agent: AgentKey, resume: boolean) => boolean;
   onResumeQuietly: (() => void) | undefined;
   onCheckAgain: () => void;
@@ -252,7 +254,7 @@ function EmptyWorkspace({
           open(chosen, false);
         }}
         last={choices
-          .filter((choice) => choice.listsSessions)
+          .filter((choice) => choice.listsSessions && !inCopy)
           .map((choice) => ({
             label: isCustomAgent(choice.agent)
               ? `Resume ${choice.name}`
@@ -578,14 +580,16 @@ export function SessionsPane({
   useEffect(() => {
     onScreen(shownKeys);
   }, [onScreen, shownKeys]);
-  const { attach } = sessions;
+  const { attach, connected } = sessions;
   const waiting = byOpening
-    .filter(({ key, detached }) => detached && shownKeys.split(" ").includes(key))
+    .filter(
+      ({ key, detached }) => detached && (key === card?.tab || shownKeys.split(" ").includes(key)),
+    )
     .map(({ key }) => key)
     .join(" ");
   useEffect(() => {
     for (const key of waiting.split(" ")) if (key !== "") attach(key);
-  }, [attach, waiting]);
+  }, [attach, waiting, connected]);
   const stripPlace =
     inner === undefined || board?.laidOut !== true || filledKey !== undefined
       ? undefined
@@ -644,7 +648,8 @@ export function SessionsPane({
             holder={holder}
             lead={lead}
             missing={missingHere}
-            atLimit={sessions.all.length >= tabLimit}
+            atLimit={sessions.connected >= tabLimit}
+            inCopy={sessions.isCopy(selected.projectId)}
             onOpen={(chosen, resume) => sessions.open(selected, chosen, resume)}
             onResumeQuietly={
               resumeAllowed && !claudeMissing && sessions.resumesQuietly(selected)
@@ -771,6 +776,13 @@ export function SessionsPane({
                     onRestart={() => {
                       sessions.restart(tab.key);
                     }}
+                    onReconnect={
+                      tab.inCopy && !tab.over
+                        ? () => {
+                            sessions.reconnect(tab.key);
+                          }
+                        : undefined
+                    }
                     onStarted={() => {
                       if (tab.agent === null) return;
                       setMissing([]);

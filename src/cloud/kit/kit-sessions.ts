@@ -141,6 +141,16 @@ async function records(): Promise<SessionRecord[]> {
     .slice(0, copySessionsLimit);
 }
 
+async function dropEnded(): Promise<void> {
+  const [all, open, boot] = await Promise.all([records(), panes(), bootId()]);
+  if (all.length < copySessionsLimit) return;
+  for (const { id, program, boot: started } of all) {
+    if (open.has(id)) continue;
+    const isOver = program === "shell" || started === boot || (await exists(endedFile(id)));
+    if (isOver) await dropFolder(join(sessionsFolder, id));
+  }
+}
+
 async function claudeSettings(id: string): Promise<string> {
   const file = join(sessionsFolder, id, "settings.json");
   const hooks = Object.fromEntries(
@@ -196,6 +206,7 @@ export async function openSession(
   const open = (await panes()).has(call.id);
   const known = await readJson(recordFile(call.id), sessionRecord);
   if (!open) {
+    if (known === undefined) await dropEnded();
     if (known === undefined && (await records()).length >= copySessionsLimit) {
       throw new Error("This copy already holds 40 sessions. Close one first.");
     }

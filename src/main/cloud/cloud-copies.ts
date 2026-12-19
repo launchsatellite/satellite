@@ -102,6 +102,8 @@ function unpushedIn({ copy, report, problem }: Known): string {
   return problem === null ? leftIn(report) : unpushedSoFar(leftIn(report));
 }
 
+const unreached = "Satellite couldn't reach that session. It may still run in the copy.";
+
 const actStates = {
   stop: "stopping",
   wake: "waking",
@@ -439,20 +441,26 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
   ): Promise<void> => {
     const of = team;
     const one = known.get(id);
-    if (of === null || one?.copy.state !== "on") return;
+    if (of === null || one?.copy.state !== "on") throw new BridgeFailure("refused", unreached);
     const { signal } = following;
     const job = (async () => {
       const client = await clientOf(of.id, signal);
       const fresh = (await client?.list(signal))?.find((copy) => copy.id === id);
-      if (client === undefined || fresh?.state !== "on") return;
-      if (fresh.session !== one.copy.session) return;
-      await callKit(client, fresh.session, verb, call, prepareMs);
-    })().catch((error: unknown) => {
-      if (!signal.aborted) console.error("Satellite couldn't reach a session in a copy", error);
-    });
+      if (client === undefined || fresh?.state !== "on" || fresh.session !== one.copy.session) {
+        throw new BridgeFailure("refused", unreached);
+      }
+      const { exitCode } = await callKit(client, fresh.session, verb, call, prepareMs);
+      if (exitCode !== 0) throw new BridgeFailure("failed", unreached);
+    })();
     jobs.add(job);
-    await job;
-    jobs.delete(job);
+    try {
+      await job;
+    } catch (error) {
+      if (!signal.aborted) console.error("Satellite couldn't reach a session in a copy", error);
+      throw new BridgeFailure("failed", unreached);
+    } finally {
+      jobs.delete(job);
+    }
   };
 
   return {
@@ -547,7 +555,8 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
       ]);
     },
     close: (id: string, session: string) => tell(id, "close", { id: session }),
-    heard: (id: string, session: string, name: HeardKey) => tell(id, "key", { id: session, name }),
+    heard: (id: string, session: string, name: HeardKey) =>
+      tell(id, "key", { id: session, name }).catch(() => undefined),
     add(asked: Asked, region: string): string {
       const of = team;
       if (of === null) throw new BridgeFailure("refused", "Connect Vercel and pick a team first.");

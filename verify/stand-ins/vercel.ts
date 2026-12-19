@@ -77,7 +77,10 @@ else if (command === "deploy" && signedIn) {
   openSession(folder, args.at(-1) ?? "");
   process.stdout.write("Agent in the cloud copy\r\n> ");
   process.stdin.resume();
-  await new Promise(() => undefined);
+  const cut = join(process.env["SATELLITE_HOME"] ?? "", "copy-cut");
+  while (!existsSync(cut)) await delay(100);
+  rmSync(cut);
+  process.exit(1);
 } else if (command === "sandbox" && target === "exec" && signedIn) {
   process.stdout.write("! First copy your one-time code: 4F2A-9C1B\r\n");
   process.stdout.write("Open this URL to continue: https://github.com/login/device\r\n");

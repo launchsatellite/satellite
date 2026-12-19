@@ -389,7 +389,7 @@ describe("cloud copies", () => {
     expect(called.filter((args) => args.includes("close"))).toHaveLength(1);
     make(`satellite-${id}`, { tags: left()?.["tags"], status: "stopped" });
     await expect(copies.open(id, call)).rejects.toThrow("went to sleep");
-    await copies.close(id, id);
+    await expect(copies.close(id, id)).rejects.toThrow("may still run");
     expect(called.filter((args) => args.includes("close"))).toHaveLength(1);
     await copies.stop();
   });

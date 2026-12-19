@@ -48,6 +48,8 @@ function tab(
     firstMessage: undefined,
     inCopy: false,
     detached: false,
+    listed: false,
+    over: false,
   };
 }
 

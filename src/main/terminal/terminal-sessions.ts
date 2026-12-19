@@ -1009,11 +1009,12 @@ export function createTerminalSessions({
     };
   };
 
+  const telling = new Set<string>();
   const commandInCopy = async (request: CloudRequest): Promise<SessionOpen["command"]> => {
     if (request.program !== "custom") return null;
     const saved = await agents.get(request.agent);
     if (saved === undefined) {
-      throw new BridgeFailure("tool-missing", "That agent isn't in Settings any more.");
+      throw new BridgeFailure("refused", "That agent isn't in Settings any more.");
     }
     const start = customStart(saved, false, request.firstMessage);
     if ("problem" in start) throw new BridgeFailure("refused", start.problem);
@@ -1032,7 +1033,7 @@ export function createTerminalSessions({
       cloud.open(session.copy, call),
     ]);
     if (command === undefined) {
-      throw new BridgeFailure("tool-missing", "Satellite can't find Vercel's command.");
+      throw new BridgeFailure("refused", "Satellite can't find Vercel's command.");
     }
     if (isEnded(session)) return undefined;
     session.cwd = home;
@@ -1256,7 +1257,10 @@ export function createTerminalSessions({
         if (session.program === "claude") heardKeys(session, data);
         if (session.program === "cloud-session" && session.request.program === "claude") {
           const name = keyHeard(cloud.status(session.copy, id), data);
-          if (name !== undefined) void cloud.heard(session.copy, id, name);
+          if (name !== undefined && !telling.has(id)) {
+            telling.add(id);
+            void cloud.heard(session.copy, id, name).finally(() => telling.delete(id));
+          }
         }
         session.pty.write(data);
         return {};
