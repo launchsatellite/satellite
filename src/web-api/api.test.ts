@@ -14,11 +14,15 @@ const report = {
   ...{ github: null, problem: null, workspaces: [], sessions: [] },
   unpushed: { names: ["fix/login"], more: 0 },
 };
+const session = {
+  ...{ id, program: "claude", agent: "claude", workspace: "main", title: "", failure: null },
+  ...{ reported: true, activeAt: 1, createdAt: 1, places: [] },
+};
 const on = { copy: id, state: "on", session: "ses_1" };
 const asleep = { ...on, state: "asleep" };
 const sandbox = (kind: string, name: string, status: string) => ({
   ...{ name: `satellite-${name}`, status, currentSessionId: "ses_1", createdAt: 1 },
-  ...{ networkPolicy: { mode: "deny-all" }, currentSnapshotId: "snap_1" },
+  ...{ networkPolicy: { mode: "deny-all" }, currentSnapshotId: `snap_${name}` },
   tags: { satellite: kind, settings: "claude 30m expire listed", unpushed: "fix/old" },
 });
 const page = {
@@ -42,10 +46,11 @@ function vercel({
   failsAfter = "",
   code = 500,
   url = pass.url,
+  listed = true,
 } = {}) {
   const sent: string[] = [];
   const notes: unknown[] = [];
-  let left = true;
+  let left = listed;
   const answer = (path: string) => {
     if (path === "/") {
       const copies = [
@@ -104,6 +109,7 @@ async function call(body: unknown, changed: Record<string, string | null> = {}, 
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   vi.restoreAllMocks();
 });
 
@@ -136,6 +142,7 @@ describe("the web app's function", () => {
       { call: "wake", ...asleep, copy: "../base" },
       { call: "stop", copy: id },
       { call: "remove", ...on },
+      { call: "remove", ...on, unpushed: "x".repeat(201) },
       { call: "ask", copy: id, channel: "projects.list", request: {} },
       { call: "ask", copy: id, channel: "files.read", request: { path: "a" } },
     ]) {
@@ -177,12 +184,23 @@ describe("the web app's function", () => {
     const stop = { call: "stop", ...on };
     const { sent, notes } = vercel();
     expect((await call(stop)).status).toBe(200);
-    expect(sent.slice(-2)).toEqual([`PATCH /satellite-${id}`, "POST /sessions/ses_1/stop"]);
-    expect(notes).toMatchObject([{ tags: { unpushed: "fix/login" } }]);
+    const patch = `PATCH /satellite-${id}`;
+    expect(sent.filter((one) => one === patch || one.endsWith("/stop"))).toEqual([
+      patch,
+      "POST /sessions/ses_1/stop",
+      patch,
+    ]);
+    const noted = (unpushed: string) => ({ tags: { unpushed } });
+    expect(notes).toMatchObject([noted("? fix/login"), noted("fix/login")]);
+
+    const busy = { ...session, state: "running", status: "working" };
+    const working = vercel({ prints: JSON.stringify({ ...report, sessions: [busy] }) });
+    expect((await call(stop)).status).toBe(200);
+    expect(working.notes).toMatchObject([noted("? fix/login")]);
 
     const unread = vercel({ prints: "nonsense" });
     expect((await call(stop)).status).toBe(200);
-    expect(unread.notes).toMatchObject([{ tags: { unpushed: "?" } }]);
+    expect(unread.notes).toMatchObject([noted("? fix/old")]);
 
     const slept = vercel({ fails: "POST /sessions/ses_1/cmd", code: 410 });
     expect((await call(stop)).error?.code).toBe("changed");
@@ -199,13 +217,21 @@ describe("the web app's function", () => {
     expect((await call({ ...remove, unpushed: "fix/old" })).error?.code).toBe("changed");
     expect(sent).not.toContain(`DELETE /satellite-${id}`);
     expect((await call({ ...remove, unpushed: "fix/login" })).status).toBe(200);
-    expect(sent.slice(-3)).toEqual([`DELETE /satellite-${id}`, "GET /", "GET /snapshots/snap_1"]);
+    expect(sent.slice(-3)).toEqual([
+      `DELETE /satellite-${id}`,
+      "GET /",
+      `GET /snapshots/snap_${id}`,
+    ]);
 
     const sleeping = vercel({ status: "stopped" });
     const asked = { call: "remove", ...asleep };
     expect((await call({ ...asked, unpushed: "" })).error?.code).toBe("changed");
     expect((await call({ ...asked, unpushed: "fix/old" })).status).toBe(200);
     expect(sleeping.sent.some((one) => one.endsWith("/cmd"))).toBe(false);
+
+    vercel({ prints: "nonsense" });
+    expect((await call({ ...remove, unpushed: "fix/old" })).error?.code).toBe("changed");
+    expect((await call({ ...remove, unpushed: "? fix/old" })).status).toBe(200);
   });
 
   it("never says a copy is gone while a read that would confirm it fails", async () => {
@@ -216,6 +242,21 @@ describe("the web app's function", () => {
       expect(removed.error?.code).toBe("unconfirmed");
       expect(sent.length).toBeGreaterThan(10);
     }
+    const again = { call: "remove", ...on, unpushed: "fix/login" };
+    for (const state of [{ listed: false }, { fails: "DELETE", code: 404 }]) {
+      vercel(state);
+      const { error } = await call(again);
+      expect(error?.code).toBe("unconfirmed");
+      expect(error?.message).toContain("no longer in the list");
+    }
+  });
+
+  it("calls a copy missing only when Vercel misses that copy, not the project", async () => {
+    vi.spyOn(console, "error").mockReturnValue();
+    vercel({ fails: "GET /", code: 404 });
+    expect((await call({ call: "pass", copy: id })).error?.code).toBe("failed");
+    vercel({ fails: "POST /sessions", code: 404 });
+    expect((await call({ call: "pass", copy: id })).error?.code).toBe("not-found");
   });
 
   it("keeps the token and Vercel's own words out of answers and logs", async () => {
@@ -226,7 +267,11 @@ describe("the web app's function", () => {
     }
     const { sent } = vercel();
     expect((await call({ call: "list" }, { "x-vercel-oidc-token": null })).status).toBe(502);
+    vi.stubEnv("VERCEL_PROJECT_ID", "prj_2");
+    expect((await call({ call: "list" })).status).toBe(502);
     expect(sent).toEqual([]);
+    vi.stubEnv("VERCEL_PROJECT_ID", "prj_1");
+    expect((await call({ call: "list" })).status).toBe(200);
     expect(JSON.stringify(logged.mock.calls)).not.toMatch(/acme-team|c2lnbmF0dXJl/);
   });
 
@@ -237,9 +282,9 @@ describe("the web app's function", () => {
       vercel({ prints });
       expect(await call(ask)).toMatchObject({ status: 502, error: { code: "failed" } });
     }
-    const error = { code: "limit", message: "Wait\u202e" };
+    const error = { code: "asleep", message: "Wait\u202e" };
     vercel({ prints: JSON.stringify({ ok: false, error }) });
-    expect((await call(ask)).error).toEqual({ code: "limit", message: "Wait[U+202E]" });
+    expect((await call(ask)).error).toEqual({ code: "copy-refused", message: "Wait[U+202E]" });
   });
 
   it("hands out a pass only for the run that is on and only to Vercel's own host", async () => {

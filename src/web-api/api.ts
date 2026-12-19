@@ -6,16 +6,18 @@ import {
   type CloudClient,
   type CommandResult,
 } from "../cloud/cloud-client.ts";
-import type { CloudCopy } from "../cloud/cloud-copy.ts";
+import type { CloudCopy, CopyState } from "../cloud/cloud-copy.ts";
 import {
   ActRefusal,
+  fitsAct,
+  freshCopy,
+  movedOn,
   removeCopy,
   stopCopy,
   wakeCopy,
   type ActTrouble,
-  type SeenCopy,
 } from "../cloud/copy-acts.ts";
-import { askCopy } from "../cloud/copy-ask.ts";
+import { askCopy, CopyRefusal } from "../cloud/copy-ask.ts";
 import { readReport } from "../cloud/copy-renewal.ts";
 import { callKit } from "../cloud/kit-upload.ts";
 import {
@@ -26,9 +28,11 @@ import {
   type WebCopy,
 } from "../cloud/web-calls.ts";
 import { guardedBody, WebRefusal } from "./guard.ts";
-import { fetchSender, projectPass } from "./vercel-fetch.ts";
+import { fetchSender, projectPass, type ProjectPass } from "./vercel-fetch.ts";
 
 const tellMs = 30_000;
+const actMs = 180_000;
+const gone = "That copy is gone.";
 const done = { ok: true, value: null } as const;
 const troubles: Readonly<Record<ActTrouble, readonly [number, WebCode]>> = {
   gone: [404, "not-found"],
@@ -42,6 +46,18 @@ function wrongShape(): WebRefusal {
     "invalid-request",
     "Satellite refused a request with the wrong shape.",
   );
+}
+
+function clientOf(pass: ProjectPass): CloudClient {
+  const client = createCloudClient(fetchSender(pass), pass.project);
+  return {
+    ...client,
+    list: (signal) =>
+      client.list(signal).catch((error: unknown) => {
+        if (!(error instanceof CloudRefusal && error.status === 404)) throw error;
+        throw new CloudTrouble("Vercel couldn't find the project satellite-cloud.");
+      }),
+  };
 }
 
 function shown(copy: CloudCopy): WebCopy {
@@ -59,13 +75,28 @@ async function copiesOf(client: CloudClient): Promise<CloudCopy[]> {
 
 async function sessionOn(client: CloudClient, id: string): Promise<string> {
   const copy = (await copiesOf(client)).find((one) => one.id === id);
-  if (copy === undefined) throw new ActRefusal("gone");
+  if (copy === undefined) throw new ActRefusal("gone", gone);
   if (copy.state !== "on") throw new WebRefusal(409, "asleep", "That copy isn't on.");
   return copy.session;
 }
 
-function seenIn({ copy, state, session }: { copy: string } & Omit<SeenCopy, "id">): SeenCopy {
-  return { id: copy, state, session };
+function unread(): string {
+  return "That copy's report couldn't be read.";
+}
+
+async function act(
+  client: CloudClient,
+  asked: Extract<WebCall, { state: CopyState }>,
+): Promise<WebAnswer<null>> {
+  const { call, copy: id, state, session } = asked;
+  if (!fitsAct(call, state)) throw new ActRefusal("changed", movedOn);
+  const signal = AbortSignal.timeout(actMs);
+  const copy = await freshCopy(client, { id, state, session }, call === "remove", signal);
+  const one = { copy, report: null, problem: null };
+  if (call === "stop") await stopCopy(client, one, unread);
+  else if (call === "wake") await wakeCopy(client, copy, signal);
+  else await removeCopy(client, one, asked.unpushed, unread, signal);
+  return done;
 }
 
 async function tell(
@@ -87,7 +118,15 @@ async function resultOf(client: CloudClient, asked: WebCall): Promise<WebAnswer<
       return { ok: true, value: await readReport(client, session, asked.since) };
     }
     case "ask":
-      return askCopy(client, await sessionOn(client, asked.copy), asked.channel, asked.request);
+      return {
+        ok: true,
+        value: await askCopy(
+          client,
+          await sessionOn(client, asked.copy),
+          asked.channel,
+          asked.request,
+        ),
+      };
     case "key": {
       const { id, name } = asked;
       return tell(client, asked.copy, (session) =>
@@ -105,14 +144,9 @@ async function resultOf(client: CloudClient, asked: WebCall): Promise<WebAnswer<
       return { ok: true, value: await client.terminalPass(session) };
     }
     case "stop":
-      await stopCopy(client, seenIn(asked));
-      return done;
     case "wake":
-      await wakeCopy(client, seenIn(asked));
-      return done;
     case "remove":
-      await removeCopy(client, seenIn(asked), asked.unpushed);
-      return done;
+      return act(client, asked);
   }
 }
 
@@ -122,9 +156,10 @@ function refusalOf(error: unknown): WebRefusal {
     const [status, code] = troubles[error.trouble];
     return new WebRefusal(status, code, error.message);
   }
+  if (error instanceof CopyRefusal) return new WebRefusal(422, "copy-refused", error.message);
   if (error instanceof CloudTrouble) return new WebRefusal(502, "failed", error.message);
   if (error instanceof CloudRefusal) {
-    if (error.status === 404) return new WebRefusal(404, "not-found", "That copy is gone.");
+    if (error.status === 404) return new WebRefusal(404, "not-found", gone);
     if (error.status === 410) return new WebRefusal(409, "asleep", "That copy went to sleep.");
     if (error.status === 429) {
       return new WebRefusal(429, "limit", "Vercel asks for a pause. Try again in a minute.");
@@ -160,7 +195,7 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const asked = await callOf(request);
     const pass = projectPass(request.headers.get("x-vercel-oidc-token"));
-    const client = createCloudClient(fetchSender(pass), pass.project);
+    const client = clientOf(pass);
     return answerOf(await resultOf(client, asked));
   } catch (error) {
     const { status, code, message } = refusalOf(error);

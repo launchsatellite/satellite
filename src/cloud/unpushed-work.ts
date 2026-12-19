@@ -1,19 +1,23 @@
 import { visibleText } from "../shared/visible-text.ts";
-import { unknownWork, unpushedTag, type CloudCopy } from "./cloud-copy.ts";
+import { unpushedSoFar, unpushedTag, type CloudCopy } from "./cloud-copy.ts";
 import type { CopyReport } from "./kit-calls.ts";
 
-export const unpushedChars = 200;
-
-export function unpushedSoFar(noted: string): string {
-  if (noted === unknownWork || noted.startsWith(`${unknownWork} `)) return noted;
-  return `${unknownWork} ${noted}`.trim();
+export interface ReadCopy {
+  copy: CloudCopy;
+  report: CopyReport | null;
+  problem: string | null;
 }
 
-export function unpushedIn(
-  copy: Pick<CloudCopy, "unpushed">,
-  report: Pick<CopyReport, "step" | "unpushed"> | null,
-): string {
-  if (report === null) return copy.unpushed.slice(0, unpushedChars);
-  if (report.step === "github" || report.step === "clone" || report.step === "failed") return "";
-  return visibleText(unpushedTag(report.unpushed)).slice(0, unpushedChars);
+const namedChars = 190;
+
+function leftIn({ step, unpushed }: CopyReport): string {
+  const isUncloned = step === "github" || step === "clone" || step === "failed";
+  return isUncloned ? "" : visibleText(unpushedTag(unpushed)).slice(0, namedChars);
+}
+
+export function unpushedIn({ copy, report, problem }: ReadCopy): string {
+  if (report === null) {
+    return copy.state === "on" ? unpushedSoFar(copy.unpushed) : copy.unpushed;
+  }
+  return problem === null ? leftIn(report) : unpushedSoFar(leftIn(report));
 }

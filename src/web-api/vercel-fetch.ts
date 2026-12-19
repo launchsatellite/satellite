@@ -23,6 +23,10 @@ export function projectPass(header: unknown): ProjectPass {
   const token = tokenShape.parse(header);
   const payload = Buffer.from(token.split(".")[1] ?? "", "base64url").toString("utf8");
   const { project_id: project, owner_id: team } = claims.parse(JSON.parse(payload));
+  const own = process.env["VERCEL_PROJECT_ID"];
+  if (own !== undefined && own !== "" && own !== project) {
+    throw new Error("That token belongs to another project.");
+  }
   return { token, project, team };
 }
 

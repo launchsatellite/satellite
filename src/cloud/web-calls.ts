@@ -1,17 +1,15 @@
 import { z } from "zod";
-import type { BridgeErrorCode } from "../shared/bridge-contract.ts";
+import { bridgeRequests, type BridgeErrorCode } from "../shared/bridge-contract.ts";
 import { deckId, vercelId, type CloudCopy } from "./cloud-copy.ts";
 import { askedChannel, kitCalls } from "./kit-calls.ts";
-import { unpushedChars } from "./unpushed-work.ts";
 
 export type WebCall = z.output<typeof webCall>;
 export type WebCopy = Omit<CloudCopy, "installed" | "confined" | "saved">;
-export type WebCode = BridgeErrorCode | "asleep" | "changed" | "unconfirmed";
+export type WebCode = BridgeErrorCode | "asleep" | "changed" | "unconfirmed" | "copy-refused";
 export type WebAnswer<T> =
   | { readonly ok: true; readonly value: T }
   | { readonly ok: false; readonly error: { readonly code: WebCode; readonly message: string } };
 
-export const webPath = "/api";
 export const webHeader = "x-satellite";
 const copy = z.union([z.uuid(), z.literal(deckId)]);
 const seen = {
@@ -37,6 +35,6 @@ export const webCall = z.discriminatedUnion("call", [
   z.strictObject({
     call: z.literal("remove"),
     ...seen,
-    unpushed: z.string().max(unpushedChars),
+    unpushed: bridgeRequests["cloud.act"].request.shape.unpushed,
   }),
 ]);

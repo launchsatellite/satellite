@@ -1,29 +1,25 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { CloudRefusal, type CloudClient } from "./cloud-client.ts";
-import { unknownWork, unpushedTag, type CloudCopy, type CopyState } from "./cloud-copy.ts";
-import { readReport } from "./copy-renewal.ts";
-import type { CopyReport } from "./kit-calls.ts";
-import { unpushedIn, unpushedSoFar } from "./unpushed-work.ts";
+import { unpushedSoFar, type CloudCopy, type CopyState } from "./cloud-copy.ts";
+import { hasWorkingAgent, readReport, stopNoted } from "./copy-renewal.ts";
+import { unpushedIn, type ReadCopy } from "./unpushed-work.ts";
 
+export type CopyAct = "stop" | "wake" | "remove";
 export type SeenCopy = Pick<CloudCopy, "id" | "state" | "session">;
 export type ActTrouble = "gone" | "changed" | "unconfirmed";
 
 const goneEveryMs = 2000;
 const goneTries = 15;
-const goneMs = 60_000;
 const goneStatus = 404;
 const asleepStatus = 410;
-const sentences: Readonly<Record<ActTrouble, string>> = {
-  gone: "That copy is gone.",
-  changed: "That copy changed meanwhile. Try again.",
-  unconfirmed:
-    "Vercel hasn't confirmed that every file is gone. Check satellite-cloud on vercel.com.",
-};
+export const movedOn = "That copy changed meanwhile. Try again.";
+const unlisted =
+  "That copy is no longer in the list, but Satellite couldn't confirm that its files are gone. Check satellite-cloud on vercel.com.";
 
 export class ActRefusal extends Error {
   readonly trouble: ActTrouble;
-  constructor(trouble: ActTrouble) {
-    super(sentences[trouble]);
+  constructor(trouble: ActTrouble, message: string) {
+    super(message);
     this.trouble = trouble;
   }
 }
@@ -32,79 +28,99 @@ function refused(error: unknown, status: number): boolean {
   return error instanceof CloudRefusal && error.status === status;
 }
 
-async function freshCopy(client: CloudClient, seen: SeenCopy): Promise<CloudCopy> {
-  const fresh = (await client.list()).find(({ id, kind }) => kind !== "base" && id === seen.id);
-  if (fresh === undefined) throw new ActRefusal("gone");
-  if (fresh.state !== seen.state || fresh.session !== seen.session) throw new ActRefusal("changed");
-  return fresh;
-}
-
-function inState(copy: CloudCopy, ...states: readonly CopyState[]): CloudCopy {
-  if (!states.includes(copy.state)) throw new ActRefusal("changed");
-  return copy;
-}
-
-async function freshReport(
+async function readNow(
   client: CloudClient,
-  { session }: CloudCopy,
-): Promise<CopyReport | null> {
+  one: ReadCopy,
+  said: (error: unknown) => string,
+): Promise<void> {
   try {
-    return await readReport(client, session);
+    one.report = await readReport(client, one.copy.session);
+    one.problem = null;
   } catch (error) {
-    if (refused(error, asleepStatus)) throw new ActRefusal("changed");
-    return null;
-  }
-}
-
-async function holdsFiles(client: CloudClient, saved: string): Promise<boolean> {
-  try {
-    await client.savedUntil(saved);
-    return true;
-  } catch (error) {
-    if (refused(error, goneStatus)) return false;
-    throw error;
+    if (refused(error, asleepStatus)) throw new ActRefusal("changed", movedOn);
+    one.problem = said(error);
   }
 }
 
 async function isGone(
   client: CloudClient,
   { id, saved }: CloudCopy,
-  limit: AbortSignal,
+  signal: AbortSignal,
 ): Promise<boolean> {
-  try {
-    if ((await client.list(limit)).some((copy) => copy.id === id)) return false;
-    return saved === null || !(await holdsFiles(client, saved));
-  } catch {
-    return false;
+  const others = await client.list(signal);
+  if (others.some((copy) => copy.id === id)) return false;
+  if (saved === null || others.some((copy) => copy.saved === saved)) return true;
+  return client.savedUntil(saved).then(
+    () => false,
+    (error: unknown) => refused(error, goneStatus),
+  );
+}
+
+export function fitsAct(act: CopyAct, state: CopyState): boolean {
+  if (act === "stop") return state === "on";
+  return act === "remove" || state === "asleep" || state === "failed";
+}
+
+export async function freshCopy(
+  client: CloudClient,
+  seen: SeenCopy,
+  isRemoval: boolean,
+  signal: AbortSignal,
+): Promise<CloudCopy> {
+  const fresh = (await client.list(signal)).find(
+    ({ id, kind }) => kind !== "base" && id === seen.id,
+  );
+  if (fresh === undefined) {
+    throw isRemoval
+      ? new ActRefusal("unconfirmed", unlisted)
+      : new ActRefusal("gone", "That copy is gone.");
   }
+  if (fresh.state !== seen.state || (!isRemoval && fresh.session !== seen.session)) {
+    throw new ActRefusal("changed", movedOn);
+  }
+  return fresh;
 }
 
-export async function stopCopy(client: CloudClient, seen: SeenCopy): Promise<void> {
-  const copy = inState(await freshCopy(client, seen), "on");
-  const report = await freshReport(client, copy);
-  await client.noteUnpushed(copy, report === null ? unknownWork : unpushedTag(report.unpushed));
-  await client.stop(copy.session);
+export async function stopCopy(
+  client: CloudClient,
+  one: ReadCopy,
+  said: (error: unknown) => string,
+): Promise<void> {
+  await readNow(client, one, said);
+  const isWorking = one.report !== null && hasWorkingAgent(one.report);
+  await stopNoted(client, one.copy, unpushedIn(one), isWorking);
 }
 
-export async function wakeCopy(client: CloudClient, seen: SeenCopy): Promise<void> {
-  const copy = inState(await freshCopy(client, seen), "asleep", "failed");
+export async function wakeCopy(
+  client: CloudClient,
+  copy: CloudCopy,
+  signal: AbortSignal,
+): Promise<void> {
   await client.noteUnpushed(copy, unpushedSoFar(copy.unpushed));
+  signal.throwIfAborted();
   await client.wake(copy);
 }
 
 export async function removeCopy(
   client: CloudClient,
-  seen: SeenCopy,
-  shownUnpushed: string,
+  one: ReadCopy,
+  unpushed: string,
+  said: (error: unknown) => string,
+  signal: AbortSignal,
 ): Promise<void> {
-  const copy = await freshCopy(client, seen);
-  const report = copy.state === "on" ? await freshReport(client, copy) : null;
-  if (unpushedIn(copy, report) !== shownUnpushed) throw new ActRefusal("changed");
-  await client.remove(copy);
-  const limit = AbortSignal.timeout(goneMs);
-  for (let tries = 0; tries < goneTries && !limit.aborted; tries += 1) {
-    if (await isGone(client, copy, limit)) return;
-    await delay(goneEveryMs);
+  if (one.copy.state === "on") await readNow(client, one, said);
+  if (unpushedIn(one) !== unpushed) {
+    throw new ActRefusal("changed", "Its unpushed work changed meanwhile. Look again.");
   }
-  throw new ActRefusal("unconfirmed");
+  await client.remove(one.copy).catch((error: unknown) => {
+    throw refused(error, goneStatus) ? new ActRefusal("unconfirmed", unlisted) : error;
+  });
+  for (let tries = 0; tries < goneTries && !signal.aborted; tries += 1) {
+    if (await isGone(client, one.copy, signal).catch(() => false)) return;
+    await delay(goneEveryMs, undefined, { signal }).catch(() => undefined);
+  }
+  throw new ActRefusal(
+    "unconfirmed",
+    "Vercel hasn't confirmed that every file is gone. Check satellite-cloud on vercel.com.",
+  );
 }
