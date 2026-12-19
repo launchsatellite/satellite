@@ -113,6 +113,7 @@ describe.skipIf(process.platform === "win32")("the script in a copy", () => {
     call("make", {});
     expect(Date.now() - begun).toBeLessThan(15_000);
     expect(report()).toMatchObject({ step: "ready", setup: "done" });
+    expect(Date.now() - report().activeAt).toBeLessThan(60_000);
     expect(call("setup", { setup: "exit 3" }).status).toBe(0);
     expect(report().setup).toBe("running");
     call("make", {});

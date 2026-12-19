@@ -9,6 +9,7 @@
     "src/preload",
     "src/shared",
     "src/cloud",
+    "src/web-api",
     "lint",
     "scripts",
     "*.config.ts"

@@ -26,7 +26,7 @@ One folder per feature on each side, named for the domain thing, tests beside th
 - Anything an extension's view reaches, its frame, its runtime in `src/extension-view/`, the store or a helper, follows skill `satellite-extensions`.
 - A part two features share moves to `src/renderer/ui/`. Code both processes need goes in `src/shared/` and imports nothing from Electron, Node or the DOM.
 
-Code the app and the cloud web app share goes in `src/cloud/`, which imports only `src/shared/` and takes its transport as an argument.
+Code the app and the cloud web app share goes in `src/cloud/`, which imports only `src/shared/` and takes its transport as an argument. What runs in the user's Vercel project goes in `src/web-api/`, with no Electron, and is bundled whole, since nothing is installed there.
 
 The renderer imports only from `src/renderer/` and `src/shared/`. Main never imports from the renderer.
 

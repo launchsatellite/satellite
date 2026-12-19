@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import type { WorkspaceView } from "../../shared/bridge-contract.ts";
 import { copyReport, type CopyReport, type KitCall } from "../kit-calls.ts";
@@ -7,6 +7,7 @@ import { githubAccount, startMaker } from "./kit-make.ts";
 import {
   foldersOf,
   readRecord,
+  recordFile,
   storedProject,
   unpushedWork,
   workspaceViews,
@@ -32,6 +33,7 @@ export async function report({ since, waitMs }: KitCall<"report">): Promise<Copy
   let github: CopyReport["github"] = null;
   for (;;) {
     const record = await readRecord();
+    const { mtimeMs: movedAt } = await stat(recordFile).catch(() => ({ mtimeMs: 0 }));
     if (record === undefined) throw new Error("This copy isn't prepared yet.");
     if (readAt === 0) startMaker(record);
     if (
@@ -67,7 +69,7 @@ export async function report({ since, waitMs }: KitCall<"report">): Promise<Copy
         stamp,
         at: Date.now(),
         activeAt: Math.max(
-          0,
+          Math.floor(movedAt),
           ...sessions.filter((s) => s.state === "running").map((s) => s.activeAt),
         ),
       });

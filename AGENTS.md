@@ -25,6 +25,7 @@ Every doc sits at the root. Docs never go in a `docs/` folder.
 | `src/renderer/` | the sandboxed interface, React and Tailwind, one folder per feature plus `ui/` |
 | `src/shared/` | the bridge contract and other code both processes import |
 | `src/cloud/` | what the app and the web app share to reach cloud copies, no Electron and no DOM |
+| `src/web/`, `src/web-api/` | the web app's page and the functions it runs in the user's own Vercel project |
 | `src/extension-view/` | the runtime and stylesheet every extension's view loads from `/_satellite/` |
 | `verify/` | the driver, scenarios, stand-ins and journeys that prove changes in the real app |
 | `lint/` | the `no-comments` lint rule |

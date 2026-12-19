@@ -50,6 +50,8 @@ export const quietMs: Readonly<Record<QuietTime, number>> = {
 
 const namePrefix = "satellite-";
 const unpushedChars = 200;
+const restChars = 12;
+export const unknownWork = "?";
 const agentVersion = z.string().regex(/^[0-9][0-9A-Za-z.+-]{0,39}$/);
 const regionName = z.string().regex(/^[a-z]{3}[0-9]{1,2}$/);
 const states: ReadonlyMap<string, CopyState> = new Map([
@@ -103,6 +105,21 @@ function refOf(name: string): CopyRef | undefined {
   if (id === baseId) return { kind: "base", id };
   if (id === deckId) return { kind: "deck", id };
   return z.uuid().safeParse(id).success ? { kind: "project", id } : undefined;
+}
+
+export function unpushedTag(
+  work: { readonly names: readonly string[]; readonly more: number } | null,
+): string {
+  if (work === null) return unknownWork;
+  const kept: string[] = [];
+  let left = unpushedChars - restChars;
+  for (const name of work.names) {
+    if (name.length + 1 > left) break;
+    kept.push(name);
+    left -= name.length + 1;
+  }
+  const rest = work.names.length - kept.length + work.more;
+  return [...kept, ...(rest === 0 ? [] : [`~${String(rest)}`])].join(" ");
 }
 
 export function copyName({ kind, id }: CopyRef): string {
