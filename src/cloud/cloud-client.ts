@@ -11,7 +11,7 @@ import {
   type CopySize,
   type CopyRef,
 } from "./cloud-copy.ts";
-import { networkPolicy, type CloudNetwork } from "./network.ts";
+import { isWithin, networkOf, networkPolicy, type CloudNetwork } from "./network.ts";
 
 export interface CloudRequest {
   readonly method: "GET" | "POST" | "PATCH" | "DELETE";
@@ -62,10 +62,13 @@ export class CloudRefusal extends Error {
 }
 
 const memoryPerCpu = 2048;
+const stoppedStatus = 410;
 const pageLimit = 50;
 const pagesLimit = 20;
 const outputChars = 8 * 1024 * 1024;
 const sandboxes = "/v2/sandboxes";
+const terminalUrl = /^wss:\/\/[a-z0-9-]+\.vercel\.run\//;
+const wider = "Vercel gave this copy a wider network than you chose";
 const listed = z.object({
   sandboxes: z.array(z.unknown()).max(pageLimit),
   pagination: z.object({ next: z.string().max(4096).nullable() }),
@@ -76,6 +79,7 @@ const runRecord = z.object({
   createdAt: z.number(),
   startedAt: z.number().optional(),
   timeout: z.number(),
+  networkPolicy: z.unknown().optional(),
 });
 const sandboxAnswer = z.object({ sandbox: sandboxRecord });
 const runAnswer = z.object({ session: runRecord });
@@ -83,7 +87,7 @@ const savedAnswer = z.object({
   snapshot: z.object({ status: z.string(), expiresAt: z.number().optional() }),
 });
 const passAnswer = z.object({
-  url: z.string().max(2048),
+  url: z.string().max(2048).regex(terminalUrl),
   token: z.string().regex(/^[A-Za-z0-9._~-]{16,512}$/),
 });
 const commandLine = z.union([
@@ -102,12 +106,6 @@ function parsed<T>(schema: z.ZodType<T>, text: string): T {
   const answer = schema.safeParse(value);
   if (!answer.success) throw new Error("Vercel answered with something Satellite can't read.");
   return answer.data;
-}
-
-function copyFrom(text: string): CloudCopy {
-  const copy = copyOf(parsed(sandboxAnswer, text).sandbox);
-  if (copy === undefined) throw new Error("That isn't a sandbox Satellite made.");
-  return copy;
 }
 
 function runFrom(text: string): CopyRun {
@@ -138,11 +136,6 @@ function commandResult(text: string): CommandResult {
   return { exitCode, ...output };
 }
 
-function isWider(asked: CloudNetwork, given: CloudNetwork): boolean {
-  if (asked.kind === "anywhere") return false;
-  return given.kind === "anywhere" || given.hosts.some((host) => !asked.hosts.includes(host));
-}
-
 function resources(vcpus: CopySize): object {
   return { vcpus, memory: vcpus * memoryPerCpu };
 }
@@ -171,16 +164,82 @@ function shape(ref: CopyRef, choices: CopyChoices, machine: CopyMachine): object
 }
 
 export function createCloudClient(send: CloudSend, projectId: string = cloudProject) {
+  const runs = new Set<string>();
+  const saves = new Set<string>();
   const sandboxPath = (ref: CopyRef) => `${sandboxes}/${copyName(ref)}`;
-  const runPath = (session: string) => `${sandboxes}/sessions/${encodeURIComponent(session)}`;
 
-  const confined = async (answer: string, asked: CloudNetwork): Promise<CloudCopy> => {
-    const copy = copyFrom(answer);
-    if (!isWider(asked, copy.network)) return copy;
-    await send({ method: "POST", path: `${runPath(copy.session)}/stop`, body: {} });
-    throw new Error(
-      "Vercel gave this copy a wider network than you chose, so Satellite stopped it.",
-    );
+  const remember = (copy: CloudCopy): CloudCopy => {
+    runs.add(copy.session);
+    if (copy.saved !== null) saves.add(copy.saved);
+    return copy;
+  };
+
+  const runPath = (session: string) => {
+    if (!runs.has(session)) throw new Error("That isn't a run of a copy Satellite read.");
+    return `${sandboxes}/sessions/${session}`;
+  };
+
+  const stop = async (session: string): Promise<void> => {
+    await send({ method: "POST", path: `${runPath(session)}/stop`, body: {} });
+  };
+
+  const remove = async (ref: CopyRef): Promise<void> => {
+    await send({
+      method: "DELETE",
+      path: sandboxPath(ref),
+      query: { projectId, deleteOrphanSnapshots: "true" },
+    });
+  };
+
+  const copyFrom = (ref: CopyRef, text: string): CloudCopy => {
+    const copy = copyOf(parsed(sandboxAnswer, text).sandbox);
+    if (copy?.kind !== ref.kind || copy.id !== ref.id) {
+      throw new Error("Vercel answered with another sandbox.");
+    }
+    return remember(copy);
+  };
+
+  const giveUp = async (
+    reason: string,
+    undone: "stopped" | "removed",
+    undo: () => Promise<void>,
+  ): Promise<never> => {
+    try {
+      await undo();
+    } catch {
+      throw new Error(`${reason}, and it may still be running. Stop it on vercel.com.`);
+    }
+    throw new Error(`${reason}, so Satellite ${undone} it.`);
+  };
+
+  const made = async (ref: CopyRef, text: string, asked: CloudNetwork): Promise<CloudCopy> => {
+    let copy: CloudCopy;
+    try {
+      copy = copyFrom(ref, text);
+    } catch {
+      return giveUp("Satellite couldn't confirm the copy Vercel made", "removed", () =>
+        remove(ref),
+      );
+    }
+    return isWithin(copy.network, asked) ? copy : giveUp(wider, "removed", () => remove(ref));
+  };
+
+  const confineRun = async (session: string, asked: CloudNetwork): Promise<void> => {
+    let given: CloudNetwork;
+    try {
+      const answer = await send({
+        method: "POST",
+        path: `${runPath(session)}/network-policy`,
+        body: networkPolicy(asked),
+      });
+      given = networkOf(parsed(runAnswer, answer).session.networkPolicy);
+    } catch (error) {
+      if (error instanceof CloudRefusal && error.status === stoppedStatus) return;
+      throw new Error("The copy that is on kept its old network. Stop it and start it again.", {
+        cause: error,
+      });
+    }
+    if (!isWithin(given, asked)) await giveUp(wider, "stopped", () => stop(session));
   };
 
   return {
@@ -206,14 +265,15 @@ export function createCloudClient(send: CloudSend, projectId: string = cloudProj
         for (const record of answer.sandboxes) {
           const known = sandboxRecord.safeParse(record);
           const copy = known.success ? copyOf(known.data) : undefined;
-          if (copy !== undefined) copies.push(copy);
+          if (copy !== undefined) copies.push(remember(copy));
         }
         cursor = answer.pagination.next;
       }
       return copies;
     },
     async create(ref: CopyRef, choices: CopyChoices, machine: CopyMachine): Promise<CloudCopy> {
-      return confined(
+      return made(
+        ref,
         await send({
           method: "POST",
           path: "/v3/sandboxes",
@@ -228,7 +288,8 @@ export function createCloudClient(send: CloudSend, projectId: string = cloudProj
       choices: CopyChoices,
       machine: CopyMachine,
     ): Promise<CloudCopy> {
-      return confined(
+      return made(
+        ref,
         await send({
           method: "POST",
           path: `${sandboxPath(source)}/fork`,
@@ -238,21 +299,20 @@ export function createCloudClient(send: CloudSend, projectId: string = cloudProj
         machine.network,
       );
     },
-    async wake(ref: CopyRef): Promise<CloudCopy> {
-      return copyFrom(
-        await send({
-          method: "GET",
-          path: sandboxPath(ref),
-          query: { projectId, resume: "true" },
-        }),
-      );
+    async wake(copy: CopyRef & Pick<CloudCopy, "network">): Promise<CloudCopy> {
+      const query = { projectId, resume: "true" };
+      const answer = await send({ method: "GET", path: sandboxPath(copy), query });
+      const woken = copyFrom(copy, answer);
+      if (isWithin(woken.network, copy.network)) return woken;
+      return giveUp(wider, "stopped", () => stop(woken.session));
     },
     async change(
       ref: CopyRef,
       choices: CopyChoices,
       machine: Pick<CopyMachine, "size" | "region" | "limitMs" | "network">,
     ): Promise<CloudCopy> {
-      return confined(
+      const copy = copyFrom(
+        ref,
         await send({
           method: "PATCH",
           path: sandboxPath(ref),
@@ -266,20 +326,21 @@ export function createCloudClient(send: CloudSend, projectId: string = cloudProj
             ...retention(choices.keep),
           },
         }),
-        machine.network,
       );
+      if (!isWithin(copy.network, machine.network)) {
+        return giveUp(wider, "stopped", () => stop(copy.session));
+      }
+      if (copy.state === "on" || copy.state === "waking") {
+        await confineRun(copy.session, machine.network);
+      }
+      return copy;
     },
-    async remove(ref: CopyRef): Promise<void> {
-      await send({
-        method: "DELETE",
-        path: sandboxPath(ref),
-        query: { projectId, deleteOrphanSnapshots: "true" },
-      });
-    },
+    remove,
     async savedUntil(saved: string): Promise<number | null> {
+      if (!saves.has(saved)) throw new Error("Those aren't files of a copy Satellite read.");
       const { snapshot } = parsed(
         savedAnswer,
-        await send({ method: "GET", path: `${sandboxes}/snapshots/${encodeURIComponent(saved)}` }),
+        await send({ method: "GET", path: `${sandboxes}/snapshots/${saved}` }),
       );
       if (snapshot.status !== "created") throw new Error("That copy's saved files are gone.");
       return snapshot.expiresAt ?? null;
@@ -287,9 +348,7 @@ export function createCloudClient(send: CloudSend, projectId: string = cloudProj
     async run(session: string): Promise<CopyRun> {
       return runFrom(await send({ method: "GET", path: runPath(session) }));
     },
-    async stop(session: string): Promise<void> {
-      await send({ method: "POST", path: `${runPath(session)}/stop`, body: {} });
-    },
+    stop,
     async extend(session: string, ms: number): Promise<CopyRun> {
       return runFrom(
         await send({

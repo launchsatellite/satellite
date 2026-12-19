@@ -46,9 +46,8 @@ export const quietMs: Readonly<Record<QuietTime, number>> = {
 
 const namePrefix = "satellite-";
 const unpushedChars = 200;
-const vercelId = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
 const regionName = z.string().regex(/^[a-z]{3}[0-9]{1,2}$/);
-const states = {
+const states: Readonly<Record<string, CopyState>> = {
   pending: "waking",
   running: "on",
   stopping: "stopping",
@@ -56,28 +55,21 @@ const states = {
   stopped: "asleep",
   aborted: "asleep",
   failed: "failed",
-} as const;
+};
+export const vercelId = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/);
 export const sandboxRecord = z.object({
   name: z.string().max(256),
-  status: z.enum([
-    "pending",
-    "running",
-    "stopping",
-    "snapshotting",
-    "stopped",
-    "aborted",
-    "failed",
-  ]),
+  status: z.string().max(64),
   currentSessionId: vercelId,
   createdAt: z.number(),
-  statusUpdatedAt: z.number().optional(),
-  snapshotExpiration: z.number().optional(),
-  currentSnapshotId: vercelId.optional(),
-  timeout: z.number().optional(),
-  vcpus: z.number().optional(),
-  region: regionName.optional(),
+  statusUpdatedAt: z.number().optional().catch(undefined),
+  snapshotExpiration: z.number().optional().catch(undefined),
+  currentSnapshotId: vercelId.optional().catch(undefined),
+  timeout: z.number().optional().catch(undefined),
+  vcpus: z.number().optional().catch(undefined),
+  region: regionName.optional().catch(undefined),
   networkPolicy: z.unknown().optional(),
-  tags: z.record(z.string(), z.string()).optional(),
+  tags: z.record(z.string(), z.string()).optional().catch(undefined),
 });
 
 function refOf(name: string): CopyRef | undefined {
@@ -109,9 +101,9 @@ export function copyOf(record: z.output<typeof sandboxRecord>): CloudCopy | unde
   if (ref === undefined || tags["satellite"] !== ref.kind) return undefined;
   const [agent, quiet, keep] = (tags["settings"] ?? "").split(" ");
   const repository = githubRepository.safeParse(tags["repository"]);
+  const state = states[record.status] ?? "on";
   const changedAt = record.statusUpdatedAt ?? record.createdAt;
   const unused = record.snapshotExpiration ?? 0;
-  if (ref.kind === "project" && !repository.success) return undefined;
   return {
     ...ref,
     repository: repository.success ? repository.data : null,
@@ -119,14 +111,14 @@ export function copyOf(record: z.output<typeof sandboxRecord>): CloudCopy | unde
     quiet: quietTime.catch("30m").parse(quiet),
     keep: keep === "keep",
     unpushed: visibleText((tags["unpushed"] ?? "").slice(0, unpushedChars)),
-    state: states[record.status],
+    state,
     session: record.currentSessionId,
     size: record.vcpus ?? 2,
     region: record.region ?? "iad1",
     network: networkOf(record.networkPolicy),
     changedAt,
     limitMs: record.timeout ?? 5 * minuteMs,
-    deletedAt: states[record.status] === "asleep" && unused > 0 ? changedAt + unused : null,
+    deletedAt: state === "asleep" && unused > 0 ? changedAt + unused : null,
     saved: record.currentSnapshotId ?? null,
   };
 }

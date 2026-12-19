@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createCloudClient, type CloudRequest } from "./cloud-client.ts";
+import { CloudRefusal, createCloudClient, type CloudRequest } from "./cloud-client.ts";
 import { copyName, type CopyChoices } from "./cloud-copy.ts";
 import { listedHosts, networkOf, networkPolicy } from "./network.ts";
 
@@ -41,10 +41,19 @@ function client(...answers: unknown[]) {
   );
   const cloud = createCloudClient((request) => {
     requests.push(request);
+    const answer = answers[requests.length - 1];
+    if (answer instanceof Error) return Promise.reject(answer);
     return Promise.resolve(texts[requests.length - 1] ?? "{}");
   });
   return { cloud, requests };
 }
+
+const on = { sandbox: record() };
+const copies = {
+  sandboxes: [record({ currentSnapshotId: "snap_1" })],
+  pagination: { next: null },
+};
+const asleep = { sandbox: record({ status: "stopped" }) };
 
 describe("the copies in an account", () => {
   it("lists only sandboxes Satellite made, across pages", async () => {
@@ -88,16 +97,46 @@ describe("the copies in an account", () => {
     expect(copyName({ kind: "base", id: "base" })).toBe("satellite-base");
   });
 
-  it("stops a copy that came back with a wider network than asked", async () => {
-    const { cloud, requests } = client({ sandbox: record({ networkPolicy: undefined }) }, {});
-    await expect(cloud.fork({ kind: "base", id: "base" }, copy, choices, machine)).rejects.toThrow(
-      "wider network",
-    );
-    expect(requests.at(-1)?.path).toBe("/v2/sandboxes/sessions/ses_1/stop");
+  it("acts only on runs and saved files it read itself", async () => {
+    const { cloud, requests } = client(asleep);
+    for (const other of ["ses_1", "..", "ses_1/../../x"]) {
+      await expect(cloud.stop(other)).rejects.toThrow("isn't a run");
+      await expect(cloud.terminalPass(other)).rejects.toThrow("isn't a run");
+      await expect(cloud.savedUntil(other)).rejects.toThrow("aren't files");
+    }
+    expect(requests).toEqual([]);
+  });
+
+  it("keeps showing a copy whose answer has a part it can't read", async () => {
+    const { cloud } = client({
+      sandboxes: [record({ status: "resuming", region: "us-east-1", vcpus: "many" })],
+      pagination: { next: null },
+    });
+    expect(await cloud.list()).toMatchObject([{ id, state: "on" }]);
+  });
+
+  it("names the project on every request that changes a copy", async () => {
+    const { cloud, requests } = client(on, on, asleep, on, "");
+    await cloud.create(copy, choices, machine);
+    await cloud.fork({ kind: "base", id: "base" }, copy, choices, machine);
+    await cloud.change(copy, choices, machine);
+    await cloud.wake({ ...copy, network: machine.network });
+    await cloud.remove(copy);
+    expect(requests[0]?.body).toMatchObject({ projectId: "satellite-cloud" });
+    for (const { query } of requests.slice(1)) {
+      expect(query).toMatchObject({ projectId: "satellite-cloud" });
+    }
+    expect(requests.map(({ query }) => query?.["resume"])).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      "true",
+      undefined,
+    ]);
   });
 
   it("keeps one saved state for 30 days, or with no end when kept", async () => {
-    const { cloud, requests } = client({ sandbox: record() }, { sandbox: record() });
+    const { cloud, requests } = client(asleep, asleep);
     await cloud.change(copy, choices, machine);
     expect(requests[0]?.body).toMatchObject({ resources: { vcpus: 4, memory: 8192 } });
     await cloud.change(copy, { ...choices, keep: true }, machine);
@@ -112,12 +151,12 @@ describe("the copies in an account", () => {
 describe("when a copy is deleted", () => {
   it("counts from when it fell asleep and never from the end of its run", async () => {
     const days = 30 * 24 * 3_600_000;
-    const asleep = { status: "stopped", statusUpdatedAt: 5, snapshotExpiration: days };
+    const stopped = { status: "stopped", statusUpdatedAt: 5, snapshotExpiration: days };
     const { cloud } = client({
       sandboxes: [
         record({ expiresAt: 9, snapshotExpiration: days }),
-        record(asleep),
-        record({ ...asleep, snapshotExpiration: 0 }),
+        record(stopped),
+        record({ ...stopped, snapshotExpiration: 0 }),
       ],
       pagination: { next: null },
     });
@@ -127,10 +166,12 @@ describe("when a copy is deleted", () => {
 
   it("reads the saved files' own end, and fails when they are gone", async () => {
     const { cloud } = client(
+      copies,
       { snapshot: { status: "created", expiresAt: 7 } },
       { snapshot: { status: "created" } },
       { snapshot: { status: "deleted" } },
     );
+    await cloud.list();
     expect(await cloud.savedUntil("snap_1")).toBe(7);
     expect(await cloud.savedUntil("snap_1")).toBeNull();
     await expect(cloud.savedUntil("snap_1")).rejects.toThrow("gone");
@@ -146,10 +187,12 @@ describe("a command in a copy", () => {
       { stream: "stdout", data: "\ntwo" },
       { command: { id: "c", exitCode: 3 } },
     ];
-    const { cloud, requests } = client(lines.map((line) => JSON.stringify(line)).join("\n"));
+    const output = lines.map((line) => JSON.stringify(line)).join("\n");
+    const { cloud, requests } = client(copies, output);
+    await cloud.list();
     const result = await cloud.execute("ses_1", { command: "ls", args: ["-a"], timeoutMs: 1000 });
     expect(result).toEqual({ exitCode: 3, stdout: "one\ntwo", stderr: "careful" });
-    expect(requests[0]?.path).toBe("/v2/sandboxes/sessions/ses_1/cmd");
+    expect(requests[1]?.path).toBe("/v2/sandboxes/sessions/ses_1/cmd");
   });
 
   it.each([
@@ -158,7 +201,8 @@ describe("a command in a copy", () => {
     ["a cut stream", JSON.stringify({ stream: "error", data: { code: "x", message: "y" } })],
     ["a page", "<html>"],
   ])("fails on %s instead of guessing", async (_, text) => {
-    const { cloud } = client(text);
+    const { cloud } = client(copies, text);
+    await cloud.list();
     await expect(
       cloud.execute("ses_1", { command: "ls", args: [], timeoutMs: 1000 }),
     ).rejects.toThrow();
@@ -166,6 +210,16 @@ describe("a command in a copy", () => {
 });
 
 describe("the network of a copy", () => {
+  const wide = [
+    ["no policy", undefined],
+    ["nothing", null],
+    ["open", { mode: "allow-all" }],
+    ["a mode it doesn't know", { mode: "default-allow" }],
+    ["any host", { mode: "custom", allowedDomains: ["*"] }],
+    ["another host", { mode: "custom", allowedDomains: [...listedHosts, "evil.example"] }],
+    ["addresses beside the hosts", { mode: "custom", allowedDomains: [], allowedCIDRs: ["::/0"] }],
+  ] as const;
+
   it("sends the listed hosts and reads the same choice back", () => {
     const listed = { kind: "listed", hosts: ["docs.acme.dev"] } as const;
     expect(networkPolicy(listed)).toEqual({ allow: [...listedHosts, "docs.acme.dev"] });
@@ -173,5 +227,64 @@ describe("the network of a copy", () => {
       networkOf({ mode: "custom", allowedDomains: [...listedHosts, "docs.acme.dev"] }),
     ).toEqual(listed);
     expect(networkOf({ mode: "allow-all" })).toEqual({ kind: "anywhere" });
+  });
+
+  it.each(wide)("never keeps a new copy that answers with %s", async (_, networkPolicy) => {
+    const answer = { sandbox: record({ networkPolicy }) };
+    for (const make of ["create", "fork"] as const) {
+      const { cloud, requests } = client(answer, "");
+      const made =
+        make === "create"
+          ? cloud.create(copy, choices, machine)
+          : cloud.fork({ kind: "base", id: "base" }, copy, choices, machine);
+      await expect(made).rejects.toThrow("wider network than you chose, so Satellite removed it");
+      expect(requests.at(-1)).toMatchObject({
+        method: "DELETE",
+        path: `/v2/sandboxes/satellite-${id}`,
+      });
+    }
+  });
+
+  it.each(wide)("stops a copy that wakes or changes with %s", async (_, networkPolicy) => {
+    const answer = { sandbox: record({ networkPolicy }) };
+    const woken = client(answer, "");
+    await expect(woken.cloud.wake({ ...copy, network: machine.network })).rejects.toThrow(
+      "stopped",
+    );
+    const changed = client(answer, "");
+    await expect(changed.cloud.change(copy, choices, machine)).rejects.toThrow("stopped");
+    for (const { requests } of [woken, changed]) {
+      expect(requests.at(-1)?.path).toBe("/v2/sandboxes/sessions/ses_1/stop");
+    }
+  });
+
+  it("removes a new copy it can't confirm, and says when it couldn't", async () => {
+    const unreadable = client({ sandbox: record({ tags: undefined }) }, "");
+    await expect(unreadable.cloud.create(copy, choices, machine)).rejects.toThrow("removed it");
+    const stuck = client("<html>", new Error("offline"));
+    await expect(stuck.cloud.create(copy, choices, machine)).rejects.toThrow(
+      "may still be running",
+    );
+  });
+
+  it("changes a copy that is on right away, or says it kept the old network", async () => {
+    const run = (networkPolicy: unknown) => ({
+      session: { id: "ses_1", status: "running", createdAt: 1, timeout: 1, networkPolicy },
+    });
+    const kept = { mode: "custom", allowedDomains: [...listedHosts, "docs.acme.dev"] };
+    const applied = client(on, run(kept));
+    await applied.cloud.change(copy, choices, machine);
+    expect(applied.requests[1]).toMatchObject({
+      path: "/v2/sandboxes/sessions/ses_1/network-policy",
+      body: networkPolicy(machine.network),
+    });
+    await expect(
+      client(on, run({ mode: "allow-all" }), "").cloud.change(copy, choices, machine),
+    ).rejects.toThrow("stopped");
+    await expect(
+      client(on, new CloudRefusal(500, "busy")).cloud.change(copy, choices, machine),
+    ).rejects.toThrow("kept its old network");
+    const slept = client(on, new CloudRefusal(410, "stopped"));
+    expect(await slept.cloud.change(copy, choices, machine)).toMatchObject({ id });
   });
 });

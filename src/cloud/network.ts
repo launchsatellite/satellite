@@ -30,29 +30,35 @@ export const listedHosts: readonly string[] = [
   "*.grok.com",
   "registry.npmjs.org",
   "registry.yarnpkg.com",
-  "nodejs.org",
   "pypi.org",
   "files.pythonhosted.org",
 ];
 
-const policyAnswer = z.union([
-  z.object({ mode: z.literal("allow-all") }),
-  z.object({ mode: z.literal("deny-all") }),
-  z.object({ mode: z.literal("custom"), allowedDomains: z.array(z.string()).optional() }),
-]);
+const closedAnswer = z.strictObject({ mode: z.literal("deny-all") });
+const listedAnswer = z.strictObject({
+  mode: z.literal("custom"),
+  allowedDomains: z.array(z.string()),
+});
+
+function allowed(network: CloudNetwork & { readonly kind: "listed" }): string[] {
+  return [...new Set([...listedHosts, ...network.hosts])];
+}
 
 export function networkPolicy(network: CloudNetwork): object {
-  if (network.kind === "anywhere") return { mode: "allow-all" };
-  return { allow: [...new Set([...listedHosts, ...network.hosts])] };
+  return network.kind === "anywhere" ? { mode: "allow-all" } : { allow: allowed(network) };
 }
 
 export function networkOf(answer: unknown): CloudNetwork {
-  if (answer === undefined) return { kind: "anywhere" };
-  const policy = policyAnswer.safeParse(answer);
-  if (!policy.success || policy.data.mode === "deny-all") return { kind: "listed", hosts: [] };
-  if (policy.data.mode === "allow-all") return { kind: "anywhere" };
-  const added = (policy.data.allowedDomains ?? []).filter(
-    (host) => !listedHosts.includes(host) && cloudHost.safeParse(host).success,
+  if (closedAnswer.safeParse(answer).success) return { kind: "listed", hosts: [] };
+  const policy = listedAnswer.safeParse(answer);
+  if (!policy.success) return { kind: "anywhere" };
+  const added = addedHosts.safeParse(
+    policy.data.allowedDomains.filter((host) => !listedHosts.includes(host)),
   );
-  return { kind: "listed", hosts: added.slice(0, addedHostsLimit) };
+  return added.success ? { kind: "listed", hosts: added.data } : { kind: "anywhere" };
+}
+
+export function isWithin(given: CloudNetwork, asked: CloudNetwork): boolean {
+  if (asked.kind === "anywhere") return true;
+  return given.kind === "listed" && given.hosts.every((host) => asked.hosts.includes(host));
 }
