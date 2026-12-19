@@ -46,6 +46,8 @@ function tab(
     needsSince,
     since: 0,
     firstMessage: undefined,
+    inCopy: false,
+    detached: false,
   };
 }
 

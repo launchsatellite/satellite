@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
+  type CloudCopyView,
   interfaceLimits,
   type AgentKey,
   type CustomAgent,
@@ -184,6 +185,7 @@ const terminalLinkSentence =
   "The text in the terminal points to this address. Check it before you open it.";
 const notificationsOff = "Notifications are off. The sidebar still shows what needs you.";
 const notificationsOn = "Notifications are on for every workspace that needs you.";
+const noCopies: readonly CloudCopyView[] = [];
 const release = releasePage(satelliteVersion);
 const answerCardsOff = "Answer cards are off. Inbox still shows what needs you.";
 const answerCardsOn =
@@ -386,7 +388,8 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const [customAgents, setCustomAgents] = useState(saved);
   const choices = useMemo(() => agentChoices(customAgents), [customAgents]);
   const lastAgent = choiceOf(choices, state.agent);
-  const sessions = useSessions(notify, choices);
+  const cloud = useCloud();
+  const sessions = useSessions(notify, choices, cloud?.copies.list ?? noCopies);
   const {
     open: openSession,
     openTerminal,
@@ -401,7 +404,6 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const [openPage, setPage] = useState<Shown | null>(null);
   const pageRepo =
     openPage?.kind === "repo" ? projects?.find(({ id }) => id === openPage.projectId) : undefined;
-  const cloud = useCloud();
   const cloudProject =
     openPage?.kind === "cloud-copy"
       ? projects?.find(({ id }) => id === openPage.projectId)

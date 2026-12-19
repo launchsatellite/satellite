@@ -578,6 +578,14 @@ export function SessionsPane({
   useEffect(() => {
     onScreen(shownKeys);
   }, [onScreen, shownKeys]);
+  const { attach } = sessions;
+  const waiting = byOpening
+    .filter(({ key, detached }) => detached && shownKeys.split(" ").includes(key))
+    .map(({ key }) => key)
+    .join(" ");
+  useEffect(() => {
+    for (const key of waiting.split(" ")) if (key !== "") attach(key);
+  }, [attach, waiting]);
   const stripPlace =
     inner === undefined || board?.laidOut !== true || filledKey !== undefined
       ? undefined
@@ -746,51 +754,53 @@ export function SessionsPane({
                 <CompactState tile={tile} repo={tile.repo} focused={focused} />
               )}
               <div hidden={compact} className="flex min-h-0 flex-1 flex-col">
-                <TerminalView
-                  key={tab.terminalId}
-                  terminalId={tab.terminalId}
-                  program={tab.program}
-                  agent={tab.agent}
-                  agentName={tab.agentName}
-                  workspace={tab.workspace}
-                  resume={tab.resume}
-                  firstMessage={tab.firstMessage}
-                  note={stopSentence(tab)}
-                  shown={shown && !compact}
-                  focused={focused}
-                  slot={card?.tab === tab.key ? card.slot : null}
-                  onRestart={() => {
-                    sessions.restart(tab.key);
-                  }}
-                  onStarted={() => {
-                    if (tab.agent === null) return;
-                    setMissing([]);
-                    if (tab.program === "claude") setClaudeMissing(false);
-                    if (tab.chosen) onAgentUsed(tab.agent);
-                  }}
-                  onRefused={() => {
-                    sessions.refused(tab.terminalId);
-                  }}
-                  onTitle={(title) => {
-                    sessions.retitle(tab.terminalId, title);
-                  }}
-                  onMissing={(sentence) => {
-                    if (tab.agent !== null) {
-                      const found = { agent: tab.agent, sentence, workspace: tab.workspace };
-                      setMissing((current) => [
-                        found,
-                        ...current.filter((one) => one.agent !== found.agent),
-                      ]);
-                    }
-                    if (tab.program === "claude") setClaudeMissing(true);
-                    if (sessions.tabsOf(tab.workspace).length > 1) notify(sentence, "error");
-                    sessions.close(tab.key);
-                  }}
-                  onAskLink={onAskLink}
-                  onAskPaste={onAskPaste}
-                  onFocusTarget={offerTarget}
-                  notify={notify}
-                />
+                {!tab.detached && (
+                  <TerminalView
+                    key={tab.terminalId}
+                    terminalId={tab.terminalId}
+                    program={tab.program}
+                    agent={tab.agent}
+                    agentName={tab.agentName}
+                    workspace={tab.workspace}
+                    resume={tab.resume}
+                    firstMessage={tab.firstMessage}
+                    note={stopSentence(tab)}
+                    shown={shown && !compact}
+                    focused={focused}
+                    slot={card?.tab === tab.key ? card.slot : null}
+                    onRestart={() => {
+                      sessions.restart(tab.key);
+                    }}
+                    onStarted={() => {
+                      if (tab.agent === null) return;
+                      setMissing([]);
+                      if (tab.program === "claude") setClaudeMissing(false);
+                      if (tab.chosen) onAgentUsed(tab.agent);
+                    }}
+                    onRefused={() => {
+                      sessions.refused(tab.terminalId);
+                    }}
+                    onTitle={(title) => {
+                      sessions.retitle(tab.terminalId, title);
+                    }}
+                    onMissing={(sentence) => {
+                      if (tab.agent !== null) {
+                        const found = { agent: tab.agent, sentence, workspace: tab.workspace };
+                        setMissing((current) => [
+                          found,
+                          ...current.filter((one) => one.agent !== found.agent),
+                        ]);
+                      }
+                      if (tab.program === "claude") setClaudeMissing(true);
+                      if (sessions.tabsOf(tab.workspace).length > 1) notify(sentence, "error");
+                      sessions.close(tab.key);
+                    }}
+                    onAskLink={onAskLink}
+                    onAskPaste={onAskPaste}
+                    onFocusTarget={offerTarget}
+                    notify={notify}
+                  />
+                )}
               </div>
             </div>
           );

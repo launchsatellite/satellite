@@ -166,7 +166,6 @@ describe("createTerminalSessions", () => {
         isCopy: () => false,
         status: () => undefined,
         open: (copy) => Promise.resolve(["sandbox", "exec", copy]),
-        close: () => Promise.resolve(),
         heard: () => Promise.resolve(),
       },
       listener: Promise.resolve(options.listener),
@@ -360,12 +359,11 @@ describe("createTerminalSessions", () => {
     ).rejects.toMatchObject({ code: "refused" });
   });
 
-  it("an agent of a cloud copy opens there, and only a closed tab ends it", async () => {
+  it("an agent of a cloud copy opens there and hears the keys that answer it", async () => {
     const cloud = {
       isCopy: (id: string) => id === recorded,
       status: () => "needs-you" as const,
       open: vi.fn<CloudSessions["open"]>(() => Promise.resolve(["sandbox", "exec"])),
-      close: vi.fn<CloudSessions["close"]>(() => Promise.resolve()),
       heard: vi.fn<CloudSessions["heard"]>(() => Promise.resolve()),
     };
     const last = fakeLast();
@@ -384,14 +382,6 @@ describe("createTerminalSessions", () => {
     expect(terminals.quitStates()).toMatchObject({ sessions: 0 });
     await write({ id: terminalId(1), data: "\r" }, mine);
     expect(cloud.heard).toHaveBeenCalledWith(recorded, terminalId(1), "AnswerKey");
-    await terminals.handlers["terminal.close"]({ id: terminalId(1) }, mine);
-    expect(cloud.close).toHaveBeenCalledWith(recorded, terminalId(1));
-
-    await start({ id: terminalId(2), ...asks }, mine);
-    const quit = terminals.closeAll();
-    for (const pty of ptys) pty.exit(0);
-    await quit;
-    expect(cloud.close).toHaveBeenCalledTimes(1);
   });
 
   it("a sign-in for a same part is refused", async () => {

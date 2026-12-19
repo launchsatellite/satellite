@@ -105,7 +105,6 @@ export interface WorkspaceSessions {
 export interface CloudSessions {
   isCopy(projectId: string): boolean;
   open(copy: string, call: SessionOpen): Promise<string[]>;
-  close(copy: string, id: string): Promise<void>;
   status(copy: string, id: string): SessionStatus | undefined;
   heard(copy: string, id: string, name: HeardKey): Promise<void>;
 }
@@ -1270,7 +1269,6 @@ export function createTerminalSessions({
         answered(() => {
           const session = held(id, owner);
           session.closedByPage = true;
-          if (session.program === "cloud-session") void cloud.close(session.copy, id);
           end(id, session);
         }),
       "terminal.ack": ({ id, chars }, owner) =>

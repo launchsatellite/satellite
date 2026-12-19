@@ -23,7 +23,8 @@ type CloudChannel =
   | "cloud.deploy"
   | "cloud.repository"
   | "cloud.add"
-  | "cloud.act";
+  | "cloud.act"
+  | "cloud.end";
 export interface CloudAccountOptions {
   readonly shown: boolean;
   readonly vercel: Vercel;
@@ -312,6 +313,11 @@ export function createCloudAccount({
         await copies.act(copy, act, unpushed);
         return {};
       },
+      "cloud.end": async ({ copy, session }) => {
+        allow();
+        await copies.close(copy, session);
+        return {};
+      },
       "cloud.agent": async ({ agent }) => {
         allow();
         await recheckTeam();
@@ -322,7 +328,6 @@ export function createCloudAccount({
     sessions: {
       isCopy: copies.isCopy,
       status: copies.status,
-      close: copies.close,
       heard: copies.heard,
       async open(copy, call) {
         allow();

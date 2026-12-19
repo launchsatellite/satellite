@@ -1131,6 +1131,10 @@ export const bridgeRequests = {
     request: z.strictObject({ copy: z.uuid(), act: cloudAct, unpushed: z.string().max(200) }),
     response: empty,
   },
+  "cloud.end": {
+    request: z.strictObject({ copy: z.uuid(), session: terminalId }),
+    response: empty,
+  },
   "cloud.deploy": { request: empty, response: empty },
   "cloud.agent": { request: z.strictObject({ agent: agentId }), response: empty },
   "cloud.team": {

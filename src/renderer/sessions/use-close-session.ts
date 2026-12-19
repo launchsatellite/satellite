@@ -15,6 +15,14 @@ interface CloseSession {
   confirm: () => void;
 }
 
+function copyFacts({ program, status, reported }: SessionTab): CloseFacts {
+  return {
+    midTask: status === "working" || status === "needs-you",
+    unseen: program === "custom" && !reported,
+    processes: program === "shell" ? null : 0,
+  };
+}
+
 export function useCloseSession({ all, close }: Pick<Sessions, "all" | "close">): CloseSession {
   const [checking, setChecking] = useState<ReadonlySet<string>>(new Set());
   const [questions, setQuestions] = useState<readonly CloseQuestion[]>([]);
@@ -35,12 +43,15 @@ export function useCloseSession({ all, close }: Pick<Sessions, "all" | "close">)
       if (asked.current.has(terminalId)) return;
       asked.current.add(terminalId);
       setChecking(new Set(asked.current));
-      void invoke("sessions.closing", { id: terminalId }).then((result) => {
+      const facts = tab.inCopy
+        ? Promise.resolve({ ok: true, value: copyFacts(tab) } as const)
+        : invoke("sessions.closing", { id: terminalId });
+      void facts.then((result) => {
         asked.current.delete(terminalId);
         setChecking(new Set(asked.current));
         if (!tabs.current.some((open) => open.terminalId === terminalId)) return;
-        const facts = result.ok ? result.value : unknownFacts;
-        if (!asksToClose(facts)) {
+        const found = result.ok ? result.value : unknownFacts;
+        if (!asksToClose(found)) {
           close(key);
           return;
         }
@@ -50,7 +61,7 @@ export function useCloseSession({ all, close }: Pick<Sessions, "all" | "close">)
               other.tab.terminalId !== terminalId &&
               tabs.current.some((open) => open.terminalId === other.tab.terminalId),
           ),
-          { tab, facts },
+          { tab, facts: found },
         ]);
       });
     },
