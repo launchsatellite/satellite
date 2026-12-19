@@ -1,11 +1,11 @@
 import { CloudRefusal, type CloudClient } from "./cloud-client.ts";
 import { minuteMs, quietMs, unknownWork, unpushedTag, type CloudCopy } from "./cloud-copy.ts";
-import { copyReport, type CopyReport } from "./kit-calls.ts";
+import { copyReport, reportWaitMs, type CopyReport } from "./kit-calls.ts";
 import { callKit } from "./kit-upload.ts";
 
 export type Renewal = { readonly kind: "stop" } | { readonly kind: "extend"; readonly ms: number };
 
-const leaseMs = 20 * minuteMs;
+export const leaseMs = 20 * minuteMs;
 const reportMs = 30_000;
 
 export function renewalOf(
@@ -24,13 +24,18 @@ export function renewalOf(
   return { kind: "extend", ms: Math.max(0, leaseMs - (run.endsAt - now)) };
 }
 
-export async function readReport(client: CloudClient, session: string): Promise<CopyReport> {
+export async function readReport(
+  client: CloudClient,
+  session: string,
+  since: string | null = null,
+): Promise<CopyReport> {
+  const waitMs = since === null ? 0 : reportWaitMs;
   const { exitCode, stdout } = await callKit(
     client,
     session,
     "report",
-    { since: null, waitMs: 0 },
-    reportMs,
+    { since, waitMs },
+    waitMs + reportMs,
   );
   if (exitCode !== 0) throw new Error("That copy's report couldn't be read.");
   return copyReport.parse(JSON.parse(stdout));

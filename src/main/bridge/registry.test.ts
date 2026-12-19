@@ -261,6 +261,12 @@ function spies() {
     "cloud.sign-out": vi.fn<BridgeHandler<"cloud.sign-out">>(() => Promise.resolve({})),
     "cloud.team": vi.fn<BridgeHandler<"cloud.team">>(() => Promise.resolve({})),
     "cloud.base": vi.fn<BridgeHandler<"cloud.base">>(() => Promise.resolve({})),
+    "cloud.repository": vi.fn<BridgeHandler<"cloud.repository">>(() =>
+      Promise.resolve({ repository: null }),
+    ),
+    "cloud.add": vi.fn<BridgeHandler<"cloud.add">>(() =>
+      Promise.resolve({ id: "0b6f2d0e-6a3c-4c1e-9a52-0c8f5d3b7a11" }),
+    ),
     "cloud.deploy": vi.fn<BridgeHandler<"cloud.deploy">>(() => Promise.resolve({})),
     "cloud.agent": vi.fn<BridgeHandler<"cloud.agent">>(() => Promise.resolve({})),
     "terminal.start": vi.fn<BridgeHandler<"terminal.start">>(() =>
