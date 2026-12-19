@@ -208,7 +208,7 @@ export const updateState = z.discriminatedUnion("phase", [
 ]);
 const agentId = z.enum(["claude", "codex", "grok"]);
 export const customAgentId = z.templateLiteral(["custom:", z.uuid()]);
-const agentKey = z.union([agentId, customAgentId]);
+export const agentKey = z.union([agentId, customAgentId]);
 export const railTab = z.strictObject({
   extensionId,
   viewId: z.string().regex(viewIdPattern),

@@ -4,5 +4,13 @@
     "lib": ["ES2024"],
     "types": ["node"]
   },
-  "include": ["src/main", "src/preload", "src/shared", "lint", "scripts", "*.config.ts"]
+  "include": [
+    "src/main",
+    "src/preload",
+    "src/shared",
+    "src/cloud",
+    "lint",
+    "scripts",
+    "*.config.ts"
+  ]
 }
