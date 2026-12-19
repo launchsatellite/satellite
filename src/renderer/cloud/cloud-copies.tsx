@@ -79,6 +79,10 @@ function AskDialog({
               Its files and the sign-ins stored in it are deleted from Vercel for good. The project
               on this computer stays as it is.
             </p>
+            <p>
+              To end those sign-ins everywhere, open your account&apos;s settings on github.com and
+              with each agent you signed in.
+            </p>
           </>
         ) : (
           <p>It keeps its files and goes to sleep.</p>
