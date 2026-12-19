@@ -202,6 +202,10 @@ describe("the web app's function", () => {
     expect((await call(stop)).status).toBe(200);
     expect(unread.notes).toMatchObject([noted("? fix/old")]);
 
+    const ended = vercel({ fails: "POST /sessions/ses_1/stop", code: 410 });
+    expect((await call(stop)).status).toBe(200);
+    expect(ended.notes).toMatchObject([noted("? fix/login")]);
+
     const slept = vercel({ fails: "POST /sessions/ses_1/cmd", code: 410 });
     expect((await call(stop)).error?.code).toBe("changed");
     expect(slept.sent.at(-1)).toBe("POST /sessions/ses_1/cmd");
