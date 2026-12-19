@@ -197,10 +197,12 @@ async function fileSides(
 export function createChanges({
   home,
   store,
+  scratch = home,
   waitsForTrial = false,
 }: {
   home: string;
   store: ProjectStore;
+  scratch?: string;
   waitsForTrial?: boolean;
 }): Changes {
   const inSlot = createReadQueue(changesReadSlots, changesQueued);
@@ -267,7 +269,7 @@ export function createChanges({
     trials.add(id);
     const controller = new AbortController();
     await tracked(controller, trial.folder, () =>
-      conflictCheck(home, trial.folder, trial.head, trial.base, controller.signal),
+      conflictCheck(scratch, trial.folder, trial.head, trial.base, controller.signal),
     )
       .catch(() => undefined)
       .finally(() => {

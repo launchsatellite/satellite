@@ -1,4 +1,4 @@
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFile, execFileSync, spawnSync } from "node:child_process";
 import {
   chmodSync,
   existsSync,
@@ -12,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 import { copyReport, kitArguments, type KitVerb } from "../kit-calls.ts";
 
@@ -56,7 +57,7 @@ function machine() {
     });
   const report = () =>
     copyReport.parse(JSON.parse(call("report", { since: null, waitMs: 0 }).stdout));
-  return { home, git, call, report };
+  return { home, env, git, call, report };
 }
 
 describe.skipIf(process.platform === "win32")("the script in a copy", () => {
@@ -134,8 +135,8 @@ describe.skipIf(process.platform === "win32")("the script in a copy", () => {
     expect(git(join(home, "projects", "shop"), "branch", "--show-current")).toBe("main\n");
   }, 60_000);
 
-  it("shows a conflict with the base in one answer", () => {
-    const { home, git, call } = machine();
+  it("shows a conflict with the base to several readers at once", async () => {
+    const { home, env, git, call } = machine();
     call("prepare", { ...prepared, setup: "" });
     call("make", {});
     const folder = join(home, "projects", "shop");
@@ -147,8 +148,11 @@ describe.skipIf(process.platform === "win32")("the script in a copy", () => {
     git(folder, "commit", "-qam", "docs: ours");
     git(folder, "fetch", "-q");
     const workspace = { projectId: copy, workspace: "main" };
-    const list = call("ask", { channel: "changes.list", request: { workspace, view: "branch" } });
-    expect(list.stdout).toMatch(/"conflict":\{"kind"/);
+    const request = { channel: "changes.list", request: { workspace, view: "branch" } };
+    const args = [kit, "ask", JSON.stringify(request)];
+    const ask = () => promisify(execFile)(process.execPath, args, { env, encoding: "utf8" });
+    const answers = await Promise.all(Array.from({ length: 6 }, ask));
+    for (const { stdout } of answers) expect(stdout).toContain('"names":["README.md"]');
   }, 60_000);
 
   it("drops what the base signed in with, and only for a new copy", () => {
@@ -193,14 +197,16 @@ describe.skipIf(process.platform === "win32")("the script in a copy", () => {
     const session = join(home, ".satellite", "sessions", copy);
     mkdirSync(session, { recursive: true });
     const events = join(session, "events");
+    const asked = { at: 1, conversation: copy, event: { name: "UserPromptSubmit" } };
     const line = { at: 1, conversation: null, event: { name: "PostToolUse", agent: "" } };
-    writeFileSync(events, `${JSON.stringify(line)}\n`.repeat(9000));
-    const body = JSON.stringify({ session_id: copy });
-    expect(call("hook", { id: copy, name: "PostToolUse" }, body).status).toBe(0);
+    const long = `${JSON.stringify(asked)}\n${`${JSON.stringify(line)}\n`.repeat(9000)}`;
+    writeFileSync(events, long);
+    expect(call("key", { id: copy, name: "AnswerKey" }).status).toBe(0);
     const kept = readFileSync(events, "utf8").split("\n");
     expect(kept.length).toBeLessThan(600);
     expect(kept[0]).toContain("UserPromptSubmit");
-    expect(kept.at(-2)).toContain(copy);
+    expect(kept[0]).toContain(copy);
+    expect(kept.at(-2)).toContain("AnswerKey");
   }, 60_000);
 
   it("answers only the requests it lists", () => {

@@ -189,9 +189,9 @@ export async function openSession(
     call.program === "github" ? home : folders.find(({ key }) => key === call.workspace)?.path;
   if (folder === undefined) throw new Error("That worktree is gone from this copy.");
   await writeFile(configFile, tmuxConfig, { mode: 0o600 });
-  const open = await panes();
-  if (!open.has(call.id)) {
-    const known = await readJson(recordFile(call.id), sessionRecord);
+  const open = (await panes()).has(call.id);
+  const known = await readJson(recordFile(call.id), sessionRecord);
+  if (!open) {
     if (known === undefined && (await records()).length >= sessionsLimit) {
       throw new Error("This copy already holds 40 sessions. Close one first.");
     }
@@ -235,6 +235,8 @@ export async function openSession(
     if (started.exitCode !== 0 && !(await panes()).has(call.id)) {
       throw new Error("That session couldn't start in this copy.");
     }
+  }
+  if (!open || known === undefined) {
     await writeJson(recordFile(call.id), {
       id: call.id,
       program: call.program,

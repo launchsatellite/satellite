@@ -90,8 +90,10 @@ export async function logEvent(
     await appendFile(file, line, { mode: 0o600 });
     return;
   }
-  const kept = (await readFile(file, "utf8")).split("\n").slice(-keptLines).join("\n");
-  const begun = { at: Date.now(), conversation, event: { name: "UserPromptSubmit" } };
+  const text = await readFile(file, "utf8");
+  const kept = text.split("\n").slice(-keptLines).join("\n");
+  const known = conversation ?? storyOf(text, "main", []).conversation;
+  const begun = { at: Date.now(), conversation: known, event: { name: "UserPromptSubmit" } };
   const next = `${file}.${String(process.pid)}`;
   await writeFile(next, `${JSON.stringify(begun)}\n${kept}${line}`, { mode: 0o600 });
   await rename(next, file);
