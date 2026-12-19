@@ -24,9 +24,11 @@ const quietFor = (minutes: number, status: "working" | "idle" = "idle") => ({
   at: 1_000 * minuteMs,
   activeAt: (1_000 - minutes) * minuteMs,
   sessions: [session(status)],
+  step: "ready" as const,
+  setup: "none" as const,
 });
 
-async function renewed(minutes: number, { refuses = false, unpushed = ["fix/login"] } = {}) {
+async function renewed(minutes: number, { refuses = false, breaks = false } = {}) {
   const requests: CloudRequest[] = [];
   const tags = { satellite: "project", settings: "claude 30m expire listed" };
   const sandbox = {
@@ -35,7 +37,7 @@ async function renewed(minutes: number, { refuses = false, unpushed = ["fix/logi
   };
   const report = {
     ...{ version: "1", stamp: "a".repeat(64), step: "ready", setup: "none", problem: null },
-    ...{ github: null, unpushed: { names: unpushed, more: 0 }, workspaces: [] },
+    ...{ github: null, unpushed: { names: ["fix/login"], more: 0 }, workspaces: [] },
     ...quietFor(minutes),
   };
   const client = createCloudClient((request) => {
@@ -45,7 +47,10 @@ async function renewed(minutes: number, { refuses = false, unpushed = ["fix/logi
       return Promise.reject(new CloudRefusal(400, "extension would exceed maximum"));
     }
     const answer = path.endsWith("/cmd")
-      ? [{ stream: "stdout", data: JSON.stringify(report) }, { command: { exitCode: 0 } }]
+      ? [
+          { stream: "stdout", data: JSON.stringify(report) },
+          { command: { exitCode: breaks ? 1 : 0 } },
+        ]
       : path === "/v2/sandboxes"
         ? [{ sandboxes: [sandbox], pagination: { next: null } }]
         : path.includes("/sessions/")
@@ -55,7 +60,7 @@ async function renewed(minutes: number, { refuses = false, unpushed = ["fix/logi
   });
   const [copy] = await client.list();
   if (copy === undefined) throw new Error("no copy");
-  const outcome = await renewCopy(client, copy, () => now);
+  const outcome = await renewCopy(client, copy, () => now).catch(() => "failed");
   return { outcome, requests };
 }
 
@@ -65,6 +70,8 @@ describe("keeping a copy on", () => {
     expect(renewalOf("30m", run, quietFor(30), now)).toEqual({ kind: "stop" });
     expect(renewalOf("2h", run, quietFor(30), now).kind).toBe("extend");
     expect(renewalOf("30m", run, quietFor(90, "working"), now).kind).toBe("extend");
+    const settingUp = { ...quietFor(90), step: "setup" as const, setup: "running" as const };
+    expect(renewalOf("30m", run, settingUp, now).kind).toBe("extend");
   });
 
   it("gives a copy that just woke its whole quiet time", () => {
@@ -86,6 +93,9 @@ describe("keeping a copy on", () => {
     });
     expect(noted).toBeLessThan(stopped);
     expect((await renewed(5, { refuses: true })).outcome).toBe("kept");
+    const broken = await renewed(5, { breaks: true });
+    expect(broken.outcome).toBe("failed");
+    expect(broken.requests.at(-1)?.body).toMatchObject({ tags: { unpushed: "?" } });
   });
 
   it("writes the note whole, counts what doesn't fit and marks what it can't know", () => {

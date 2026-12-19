@@ -120,7 +120,6 @@ export function createCloudSetup(vercel: Vercel, parts: WebParts, changed: () =>
 
   const settleBase = (next: CloudBase) => () => {
     base = next;
-    if (web.state === "reading" || web.state === "closed") web = { state: "none" };
   };
 
   return {

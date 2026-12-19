@@ -16,12 +16,14 @@ const project = z.object({
   protectionBypass: z.record(z.string(), z.unknown()).nullish(),
   trustedSources: z.record(z.string(), z.unknown()).nullish(),
   optionsAllowlist: z.unknown().optional(),
+  trustedIps: z.object({ protectionMode: z.string().optional() }).nullish(),
   targets: z
     .object({
       production: z
         .object({
           alias: z.array(hostName).max(50).nullish(),
           url: hostName.nullish(),
+          id: vercelId.nullish(),
         })
         .nullish(),
     })
@@ -60,7 +62,8 @@ function trustsOthers({ id, trustedSources }: CloudProject): boolean {
 }
 
 export async function isOpened(send: CloudSend, project: CloudProject): Promise<boolean> {
-  const { protectionBypass, optionsAllowlist } = project;
+  const { protectionBypass, optionsAllowlist, trustedIps } = project;
+  if (trustedIps?.protectionMode === "exclusive") return true;
   if (holds(protectionBypass) || holds(optionsAllowlist) || trustsOthers(project)) return true;
   const query = { projectId: project.id, limit: "100" };
   const answer = addresses.parse(

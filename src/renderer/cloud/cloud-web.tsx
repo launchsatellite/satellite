@@ -52,7 +52,10 @@ export function CloudWebApp({
   }
   if (web.state === "closed" || (web.state === "none" && base.state !== "ready")) {
     return (
-      <Row name="Opens once the base sandbox is set up. It keeps working copies on and lets quiet ones sleep while this computer is off" />
+      <>
+        <Row name="Opens once the base sandbox is set up. It keeps working copies on and lets quiet ones sleep while this computer is off" />
+        {failed}
+      </>
     );
   }
   switch (web.state) {
@@ -60,24 +63,27 @@ export function CloudWebApp({
       return <Row pixel="idle" name="Checking the web app" />;
     case "unread":
       return (
-        <Row
-          testId="cloud-web-unread"
-          pixel="needs-you"
-          name="Satellite couldn't read the web app"
-          detail={web.problem}
-        >
-          <Button
-            variant="secondary"
-            size="small"
-            disabled={busy}
-            testId="cloud-web-again"
-            onClick={() => {
-              ask(() => invoke("cloud.state", {}));
-            }}
+        <>
+          <Row
+            testId="cloud-web-unread"
+            pixel="needs-you"
+            name="Satellite couldn't read the web app"
+            detail={web.problem}
           >
-            Check again
-          </Button>
-        </Row>
+            <Button
+              variant="secondary"
+              size="small"
+              disabled={busy}
+              testId="cloud-web-again"
+              onClick={() => {
+                ask(() => invoke("cloud.state", {}));
+              }}
+            >
+              Check again
+            </Button>
+          </Row>
+          {failed}
+        </>
       );
     case "none":
       return (
@@ -103,7 +109,7 @@ export function CloudWebApp({
             }
             detail={
               web.guarded
-                ? `${new URL(web.address).host}, open only to people on your team who are signed in to Vercel.${web.current ? "" : " A newer version is ready."}`
+                ? `${new URL(web.address).host}, open only to people on your team who are signed in to Vercel.${web.current ? "" : " Update puts this Satellite's version in its place."}`
                 : "Turn on Vercel Authentication for every address and remove any share link, bypass key or exception on vercel.com, under Deployment Protection. Deploying again turns the first one on for you."
             }
           >

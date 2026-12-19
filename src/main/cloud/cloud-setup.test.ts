@@ -24,12 +24,22 @@ async function vercelWith({
   protects = true,
   installs = true,
   loses = false,
-  guarded = true,
+  isGuarded = () => Promise.resolve(true),
+  stuck = false,
   bypass = false,
   shared = false,
+}: {
+  protects?: boolean;
+  installs?: boolean;
+  loses?: boolean;
+  isGuarded?: (host: string) => Promise<boolean>;
+  stuck?: boolean;
+  bypass?: boolean;
+  shared?: boolean;
 } = {}) {
   const folder = await webFolder();
-  const deployed: { version: string; config: string }[] = [];
+  let deploys = 0;
+  const deployed: { uid: string; version: string; config: string }[] = [];
   const requests: CloudRequest[] = [];
   const held = { scripts: Promise.resolve() };
   let project: { id: string; name: string; ssoProtection: { deploymentType: string } } | null =
@@ -47,7 +57,10 @@ async function vercelWith({
         ssoProtection: { deploymentType: "preview" },
       };
       if (method !== "GET" && protects) project.ssoProtection = { deploymentType: "all" };
-      const production = deployed.length === 0 ? null : { alias: ["cloud-mine.vercel.app"] };
+      const production =
+        deployed.length === 0
+          ? null
+          : { id: deployed.at(-1)?.uid, alias: ["cloud-mine.vercel.app", "other-mine.vercel.app"] };
       return {
         ...project,
         targets: { production },
@@ -60,12 +73,15 @@ async function vercelWith({
       return { aliases: [{ protectionBypass }] };
     }
     if (path === "/v6/deployments") {
-      const last = deployed.at(-1);
-      const meta = { satellite: last?.version ?? "" };
-      return { deployments: last === undefined ? [] : [{ uid: "dpl_1", meta }] };
+      const found = deployed.map(({ uid, version }) => ({ uid, meta: { satellite: version } }));
+      return { deployments: found.reverse() };
     }
-    if (path === "/v13/deployments/dpl_1") {
-      deployed.pop();
+    if (path.startsWith("/v13/deployments/")) {
+      if (stuck) throw new CloudRefusal(500, "Internal error");
+      deployed.splice(
+        deployed.findIndex(({ uid }) => path.endsWith(uid)),
+        1,
+      );
       return {};
     }
     if (path === "/v2/sandboxes") {
@@ -106,7 +122,11 @@ async function vercelWith({
       run: async (args) => {
         const output = join(args[args.indexOf("--cwd") + 1] ?? "", ".vercel", "output");
         const version = args.at(-1)?.replace("satellite=", "") ?? "";
-        deployed.push({ version, config: await readFile(join(output, "config.json"), "utf8") });
+        deployed.push({
+          uid: `dpl_${String(deploys++)}`,
+          version,
+          config: await readFile(join(output, "config.json"), "utf8"),
+        });
         return { exitCode: 0, stdout: "", stderr: "" };
       },
       sender: () => async (request) => {
@@ -117,13 +137,14 @@ async function vercelWith({
           .join("\n");
       },
     },
-    { folder, isGuarded: () => Promise.resolve(guarded) },
+    { folder, isGuarded },
     () => undefined,
   );
   const settled = () =>
     vi.waitFor(() => {
       const view = base.view();
-      if (view.working !== null || view.base.state === "reading") throw new Error("still working");
+      if (view.working !== null || view.base.state === "reading" || view.web.state === "reading")
+        throw new Error("still working");
       return view;
     });
   return { base, deployed, held, requests, settled, status: () => sandbox?.status };
@@ -253,17 +274,37 @@ describe("setting up the cloud", () => {
     });
     base.deploy();
     expect((await settled()).web).toMatchObject({ current: true });
-    expect(deployed[1]?.config).toContain("*/5 * * * *");
+    expect(deployed.map(({ config }) => config)).toEqual([expect.stringContaining("*/5 * * * *")]);
   });
 
-  it("removes a web app a stranger can open, and deploys none beside another way in", async () => {
-    const open = await vercelWith({ guarded: false });
-    open.base.follow(mine);
-    await open.settled();
-    open.base.deploy();
-    expect((await open.settled()).problem).toMatchObject({ job: "web" });
-    expect(open.deployed).toEqual([]);
+  it("removes a web app unless every address proves guarded", async () => {
+    const other = (host: string) => host.startsWith("other");
+    const reached = (host: string) =>
+      other(host) ? Promise.reject(new Error("offline")) : Promise.resolve(true);
+    const opened = (host: string) =>
+      other(host) ? Promise.reject(new Error("offline")) : Promise.resolve(false);
+    for (const [isGuarded, said] of [
+      [opened, "could be opened"],
+      [reached, "couldn't check"],
+    ] as const) {
+      const { base, deployed, settled } = await vercelWith({ isGuarded });
+      base.follow(mine);
+      await settled();
+      base.deploy();
+      expect((await settled()).problem?.text).toContain(said);
+      expect(deployed).toEqual([]);
+    }
+    const left = await vercelWith({ isGuarded: () => Promise.resolve(false), stuck: true });
+    left.base.follow(mine);
+    await left.settled();
+    left.base.deploy();
+    expect((await left.settled()).problem?.text).toContain("couldn't remove it");
+    await vi.waitFor(() => {
+      expect(left.base.view().web).toMatchObject({ guarded: false });
+    });
+  });
 
+  it("deploys none beside another way in", async () => {
     for (const way of [{ bypass: true }, { shared: true }]) {
       const { base, deployed, settled } = await vercelWith(way);
       base.follow(mine);

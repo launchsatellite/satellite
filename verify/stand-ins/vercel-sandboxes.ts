@@ -47,7 +47,8 @@ export async function answerSandboxes(
   }
   if (!state.project) return undefined;
   if (path === "/v9/projects/satellite-cloud" || path === "/v9/projects/prj_verify") {
-    const production = state.web === null ? null : { alias: ["satellite-verify.vercel.app"] };
+    const production =
+      state.web === null ? null : { id: "dpl_verify", alias: ["satellite-verify.vercel.app"] };
     return { ...project, targets: { production } };
   }
   if (path === "/v4/aliases") return { aliases: [] };
