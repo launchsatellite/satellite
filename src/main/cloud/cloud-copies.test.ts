@@ -35,6 +35,7 @@ interface Options {
   noteFails?: boolean;
   savedStatus?: string;
   wakesOpen?: boolean;
+  unreadable?: boolean;
   work?: { names: string[]; more: number };
 }
 
@@ -48,6 +49,7 @@ function cloudWith({
   noteFails = false,
   savedStatus = "deleted",
   wakesOpen = false,
+  unreadable = false,
   work,
 }: Options = {}) {
   const requests: CloudRequest[] = [];
@@ -77,7 +79,7 @@ function cloudWith({
   const command = (args: readonly string[]) => {
     called.push([...args]);
     if (args.includes("prepare")) return [{ command: { exitCode: prepares ? 0 : 1 } }];
-    if (!args.includes("report")) return [{ command: { exitCode: 0 } }];
+    if (unreadable || !args.includes("report")) return [{ command: { exitCode: 0 } }];
     return [{ stream: "stdout", data: JSON.stringify(report()) }, { command: { exitCode: 0 } }];
   };
   const answer = ({ method, path, body }: CloudRequest): unknown[] => {
@@ -347,6 +349,11 @@ describe("cloud copies", () => {
     expect(left()).toMatchObject({ status: "running", tags: { unpushed: "? fix/login" } });
     await reads({ state: "on", unpushed: "fix/login" });
     await copies.stop();
+
+    const unread = await kept({ unreadable: true });
+    await unread.copies.act(id, "stop", "?");
+    expect(unread.left()).toMatchObject({ status: "stopped", tags: { unpushed: "?" } });
+    await unread.copies.stop();
 
     const unnoted = await kept({ noteFails: true });
     await expect(unnoted.copies.act(id, "stop", "")).rejects.toThrow("Try later");

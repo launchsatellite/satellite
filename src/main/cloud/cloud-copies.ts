@@ -83,11 +83,14 @@ function problemOf(report: CopyReport | null): string | null {
 }
 
 function leftIn({ step, unpushed }: CopyReport): string {
-  return step === "ready" ? visibleText(unpushedTag(unpushed)).slice(0, 190) : "";
+  const isUncloned = step === "github" || step === "clone" || step === "failed";
+  return isUncloned ? "" : visibleText(unpushedTag(unpushed)).slice(0, 190);
 }
 
 function unpushedIn({ copy, report, problem }: Known): string {
-  if (report === null) return copy.unpushed;
+  if (report === null) {
+    return copy.state === "on" ? unpushedSoFar(copy.unpushed) : copy.unpushed;
+  }
   return problem === null ? leftIn(report) : unpushedSoFar(leftIn(report));
 }
 
