@@ -25,6 +25,7 @@ const listeners: { [E in BridgeEventName]: Set<(payload: BridgeEventPayload<E>) 
   "window.frame": new Set(),
   "window.settings": new Set(),
   "updates.changed": new Set(),
+  "cloud.changed": new Set(),
   "watch.changed": new Set(),
   "extensions.changed": new Set(),
   "extensions.store-changed": new Set(),

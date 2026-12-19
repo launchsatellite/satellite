@@ -422,6 +422,7 @@ const toolCheck = z.strictObject({
 });
 const cloudName = z.string().min(1).max(100);
 export const cloudTeamId = z.string().regex(/^team_[A-Za-z0-9]{1,64}$/);
+export const cloudPeople = z.string().regex(/^[0-9a-f]{64}$/);
 export const cloudLimits = { teams: 100, named: 6 };
 const cloudTeam = z.strictObject({
   id: cloudTeamId,
@@ -429,6 +430,7 @@ const cloudTeam = z.strictObject({
   plan: z.enum(["hobby", "pro", "enterprise"]),
   others: z.array(cloudName).max(cloudLimits.named),
   more: z.int().nonnegative(),
+  people: cloudPeople,
   trusted: z.boolean(),
 });
 const cloudProblem = z.string().min(1).max(300);
@@ -1010,7 +1012,7 @@ export const bridgeRequests = {
   "cloud.cancel": { request: empty, response: empty },
   "cloud.sign-out": { request: empty, response: empty },
   "cloud.team": {
-    request: z.strictObject({ team: cloudTeamId, trusted: z.boolean() }),
+    request: z.strictObject({ team: cloudTeamId, people: cloudPeople.nullable() }),
     response: empty,
   },
   "watch.start": { request: empty, response: z.strictObject({ live: watchedProjects }) },

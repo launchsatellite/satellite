@@ -5,7 +5,7 @@ import { z } from "zod";
 const standInEventSchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("start"),
-    tool: z.enum(["agent", "claude", "codex", "grok", "gh"]),
+    tool: z.enum(["agent", "claude", "codex", "grok", "gh", "vercel"]),
     pid: z.int(),
     parent: z.int().optional(),
     args: z.array(z.string()),

@@ -1,5 +1,5 @@
+import { createHash } from "node:crypto";
 import { z } from "zod";
-import type { CloudSend } from "../../cloud/cloud-client.ts";
 import {
   cloudLimits,
   cloudTeamId,
@@ -8,6 +8,7 @@ import {
 } from "../../shared/bridge-contract.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import type { CloudSettings } from "./cloud-settings.ts";
+import type { Vercel } from "./vercel-command.ts";
 
 type Connected = Extract<CloudAccount, { state: "connected" }>;
 type Member = z.output<typeof member>;
@@ -38,7 +39,9 @@ const members = z.object({
   pagination: z.object({ count: z.number(), next: z.unknown() }).optional(),
   totalCount: z.int().optional().catch(undefined),
 });
-export const deviceCode = /https:\/\/vercel\.com\/oauth\/device\?user_code=([A-Z0-9]{4}-[A-Z0-9]{4})/;
+const signedIn = z.object({ loggedIn: z.boolean().optional(), username: z.string().optional() });
+export const deviceCode =
+  /https:\/\/vercel\.com\/oauth\/device\?user_code=([A-Z0-9]{4}-[A-Z0-9]{4})/;
 
 function shown(text: string): string {
   return visibleText(text).slice(0, nameChars);
@@ -64,6 +67,13 @@ function teamName({ name, slug }: z.output<typeof team>): string {
   return shown(name ?? slug) || shown(slug);
 }
 
+function peopleOf(teamId: string, count: number, others: readonly Member[]): string {
+  const ids = others.map(({ uid }) => uid).toSorted();
+  return createHash("sha256")
+    .update(JSON.stringify([teamId, count, ids]))
+    .digest("hex");
+}
+
 function memberName({ name, username }: Member): string {
   return shown(name ?? username) || shown(username) || "Someone";
 }
@@ -72,7 +82,16 @@ export function deviceAddress(code: string): string {
   return `https://vercel.com/oauth/device?user_code=${code}`;
 }
 
-export async function readAccount(send: CloudSend, settings: CloudSettings): Promise<Connected> {
+export function isSignedIn(text: string): boolean {
+  const { loggedIn, username } = read(signedIn, text);
+  return loggedIn ?? username !== undefined;
+}
+
+export async function readAccount(
+  sender: Vercel["sender"],
+  settings: CloudSettings,
+): Promise<Connected> {
+  const send = sender(null);
   const limit = { limit: String(cloudLimits.teams) };
   const [me, all] = await Promise.all([
     send({ method: "GET", path: "/v2/user" }).then((text) => read(user, text).user),
@@ -87,17 +106,18 @@ export async function readAccount(send: CloudSend, settings: CloudSettings): Pro
     teams: listed.map((one) => ({ id: one.id, name: teamName(one) })),
   };
   if (chosen === undefined) return { ...connected, team: null };
-  const answer = await send({
+  const answer = await sender(chosen.id)({
     method: "GET",
     path: `/v3/teams/${chosen.id}/members`,
     query: { limit: String(membersLimit) },
   });
-  const { members: people, totalCount } = read(members, answer);
-  if (!people.some(({ uid }) => uid === me.id)) {
+  const { members: everyone, totalCount } = read(members, answer);
+  if (!everyone.some(({ uid }) => uid === me.id)) {
     throw new Error("Vercel didn't say who is on that team.");
   }
-  const others = people.filter(({ uid }) => uid !== me.id);
+  const others = everyone.filter(({ uid }) => uid !== me.id);
   const count = Math.max(others.length, (totalCount ?? 0) - 1);
+  const people = peopleOf(chosen.id, count, others);
   const named = others.slice(0, cloudLimits.named).map(memberName);
   return {
     ...connected,
@@ -107,7 +127,8 @@ export async function readAccount(send: CloudSend, settings: CloudSettings): Pro
       plan: planOf(chosen.billing?.plan),
       others: named,
       more: count - named.length,
-      trusted: chosen.id === settings.team && count <= settings.trustedOthers,
+      people,
+      trusted: people === settings.people,
     },
   };
 }

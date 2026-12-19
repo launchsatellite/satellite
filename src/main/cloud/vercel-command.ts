@@ -11,6 +11,8 @@ export interface Vercel {
 const answerMs = 30_000;
 const refusedStatus = /\((\d{3})\)\s*$/;
 const reasonChars = 300;
+const loginChars = 2000;
+const startsLogin = /Starting login flow|vercel\.com\/oauth\/device/;
 
 function refusal(output: string): CloudRefusal {
   const line = output.trim().split(/\r?\n/).at(-1) ?? "";
@@ -30,7 +32,9 @@ export function createVercel(home: string, runner: typeof runTool = runTool): Ve
     sender:
       (team) =>
       async ({ method, path, query = {}, body, timeoutMs = answerMs, signal }) => {
-        const answer = await run(
+        const login = new AbortController();
+        let printed = "";
+        const running = run(
           [
             "api",
             path,
@@ -45,9 +49,17 @@ export function createVercel(home: string, runner: typeof runTool = runTool): Ve
           {
             timeoutMs,
             ...(body === undefined ? {} : { input: JSON.stringify(body) }),
-            ...(signal === undefined ? {} : { signal }),
+            signal: AbortSignal.any([login.signal, ...(signal === undefined ? [] : [signal])]),
+            onOutput: (text) => {
+              if (printed.length > loginChars) return;
+              printed += text;
+              if (startsLogin.test(printed)) login.abort();
+            },
           },
         );
+        const answer = await running.catch((error: unknown) => {
+          throw login.signal.aborted ? new CloudRefusal(401, "Vercel is signed out.") : error;
+        });
         if (answer === undefined) throw new CloudRefusal(0, "Vercel's command isn't installed.");
         if (answer.exitCode !== 0) throw refusal(answer.stderr);
         return answer.stdout;

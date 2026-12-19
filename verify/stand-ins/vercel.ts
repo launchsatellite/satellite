@@ -1,0 +1,70 @@
+import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { loadScenario } from "../scenario.ts";
+import { appendStandInEvent } from "./stand-in-log.ts";
+
+const { scenario } = await loadScenario(process.env["SATELLITE_VERIFY_SCENARIO"] ?? "");
+const account = scenario.vercel;
+if (account === undefined || "missing" in account) throw new Error("no vercel in this scenario");
+const { username, teams, signedIn: startsSignedIn } = account;
+const args = process.argv.slice(2);
+appendStandInEvent({ type: "start", tool: "vercel", pid: process.pid, args });
+
+const at = args.indexOf("--global-config");
+const folder = at === -1 ? undefined : args[at + 1];
+const [command = "", target = ""] = at === -1 ? args : args.toSpliced(at, 2);
+const changed = folder === undefined ? "" : join(folder, "stand-in-changed");
+const signedIn = folder !== undefined && existsSync(changed) !== startsSignedIn;
+const scope = args[args.indexOf("--scope") + 1];
+const me = "user-me";
+const teamId = (index: number) => `team_verify${String(index)}`;
+
+function answer(value: unknown): void {
+  process.stdout.write(`${JSON.stringify(value)}\n`);
+}
+
+function setSignedIn(next: boolean): void {
+  if (next === startsSignedIn) rmSync(changed, { force: true });
+  else writeFileSync(changed, "");
+}
+
+function read(path: string): unknown {
+  if (path === "/v2/user") return { user: { id: me, username, defaultTeamId: teamId(0) } };
+  if (path === "/v2/teams") {
+    return {
+      teams: teams.map(({ name, slug, plan }, index) => ({
+        id: teamId(index),
+        name,
+        slug,
+        billing: { plan },
+      })),
+    };
+  }
+  const team = teams.find(
+    (_team, index) => path === `/v3/teams/${teamId(index)}/members` && scope === teamId(index),
+  );
+  if (team === undefined) return undefined;
+  const others = team.others.map((name, index) => ({
+    uid: `user-${String(index)}`,
+    username: name.toLowerCase(),
+    name,
+  }));
+  return { members: [{ uid: me, username, name: null }, ...others] };
+}
+
+if (command === "--version") process.stdout.write(`${account.version}\n`);
+else if (command === "whoami") {
+  answer(signedIn ? { username } : { loggedIn: false });
+  process.exitCode = signedIn ? 0 : 1;
+} else if (command === "logout") setSignedIn(false);
+else if (command === "login") {
+  process.stderr.write("\n  Visit https://vercel.com/oauth/device?user_code=WXQK-7MPD\n\n");
+  const confirmed = join(process.env["SATELLITE_HOME"] ?? "", "vercel-confirmed");
+  while (!existsSync(confirmed)) await delay(50);
+  setSignedIn(true);
+} else if (command === "api" && signedIn && read(target) !== undefined) answer(read(target));
+else {
+  process.stderr.write("Error: Not Found (404)\n");
+  process.exitCode = 1;
+}

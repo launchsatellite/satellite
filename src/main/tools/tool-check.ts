@@ -10,6 +10,7 @@ const versionLimit = 200;
 const firstWithActive = [2, 40, 0];
 const claudeMinimum = [2, 1, 78];
 const codexMinimum = [0, 172, 0];
+const vercelMinimum = [68, 10, 0];
 const grokMinimum = [2, 0, 13];
 export const claudeAnswerMs = 60_000;
 
@@ -72,6 +73,10 @@ export function checkGrok(): Promise<AgentState> {
   return checkAgent("grok", grokMinimum);
 }
 
+export function checkVercel(): Promise<AgentState> {
+  return checkAgent("vercel", vercelMinimum);
+}
+
 async function fileKey(file: string): Promise<string | undefined> {
   try {
     const { size, mtimeMs } = await stat(file);
@@ -104,7 +109,7 @@ async function readTools(): Promise<ToolCheck> {
   return { git, gh, claude };
 }
 
-export function atLeast(version: string, minimum: readonly number[]): boolean {
+function atLeast(version: string, minimum: readonly number[]): boolean {
   const parts = version.split(".").map(Number);
   const index = minimum.findIndex((part, at) => (parts[at] ?? 0) !== part);
   return index === -1 || (parts[index] ?? 0) > (minimum[index] ?? 0);

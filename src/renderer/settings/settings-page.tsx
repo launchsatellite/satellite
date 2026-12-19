@@ -2,6 +2,8 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { CustomAgent, ThemeChoice, UpdateState } from "../../shared/bridge-contract.ts";
 import { curatedTheme, curatedThemes } from "../../shared/themes/curated-themes.ts";
 import { CustomAgents } from "../agents/custom-agents.tsx";
+import { CloudSection } from "../cloud/cloud-section.tsx";
+import { useCloud } from "../cloud/use-cloud.ts";
 import { ExtensionsSection } from "./extensions-section.tsx";
 import { commandShortcut, useCommands } from "../commands/commands-context.tsx";
 import { NewProfileButton, ProfilesSection } from "../profiles/profiles-section.tsx";
@@ -72,6 +74,7 @@ const sections: readonly [
   { testId: "settings-appearance", name: "Appearance", icon: "settings" },
   { testId: "settings-notifications", name: "Notifications", icon: "bell" },
   { testId: "settings-agents", name: "Agents", icon: "agents" },
+  { testId: "settings-cloud", name: "Cloud", icon: "cloud" },
   { testId: "settings-extensions", name: "Extensions", icon: "extension" },
   { testId: "settings-profiles", name: "Profiles", icon: "profile" },
   { testId: "settings-tools", name: "Tools", icon: "check" },
@@ -210,6 +213,10 @@ export function SettingsPage({
   fallback,
 }: SettingsPageProps) {
   const credited = curatedTheme(theme);
+  const cloud = useCloud();
+  const shownSections = sections.filter(
+    ({ testId }) => testId !== "settings-cloud" || cloud !== null,
+  );
   const [current, setCurrent] = useState<string>(section ?? sections[0].testId);
   const [opening] = useState(section);
   const back = useRef<HTMLDivElement>(null);
@@ -240,7 +247,7 @@ export function SettingsPage({
           </Button>
         </div>
         <p className="px-2 pt-4 pb-1 text-[11px] font-semibold text-dim">Settings</p>
-        {sections.map((section) => [
+        {shownSections.map((section) => [
           section.icon === undefined && <span key="fill" className="flex-1" />,
           <button
             key={section.testId}
@@ -338,6 +345,11 @@ export function SettingsPage({
             <Section title="Agents" testId="settings-agents">
               <CustomAgents agents={agents} onAgents={onAgents} />
             </Section>
+            {cloud !== null && (
+              <Section title="Cloud" testId="settings-cloud" bare>
+                <CloudSection account={cloud.account} notify={notify} />
+              </Section>
+            )}
             <Section title="Extensions" testId="settings-extensions">
               <ExtensionsSection />
             </Section>
