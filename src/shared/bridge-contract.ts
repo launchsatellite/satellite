@@ -206,7 +206,7 @@ export const updateState = z.discriminatedUnion("phase", [
   z.strictObject({ phase: z.literal("ready"), version: updateVersion }),
   z.strictObject({ phase: z.literal("failed"), failure: updateFailure }),
 ]);
-const agentId = z.enum(["claude", "codex", "grok"]);
+export const agentId = z.enum(["claude", "codex", "grok"]);
 export const customAgentId = z.templateLiteral(["custom:", z.uuid()]);
 export const agentKey = z.union([agentId, customAgentId]);
 export const railTab = z.strictObject({
@@ -454,7 +454,39 @@ const cloudAccount = z.discriminatedUnion("state", [
     problem: cloudProblem.nullable(),
   }),
 ]);
-const cloudView = z.strictObject({ account: cloudAccount });
+export const cloudRegion = z.enum([
+  "iad1",
+  "sfo1",
+  "gru1",
+  "lhr1",
+  "fra1",
+  "bom1",
+  "sin1",
+  "hnd1",
+  "syd1",
+]);
+const cloudAgentVersion = z.string().min(1).max(40).nullable();
+const cloudBase = z.discriminatedUnion("state", [
+  z.strictObject({ state: z.enum(["closed", "reading", "none"]) }),
+  z.strictObject({ state: z.literal("unread"), problem: cloudProblem }),
+  z.strictObject({
+    state: z.literal("ready"),
+    region: z.string().min(1).max(8),
+    agents: z.strictObject({
+      claude: cloudAgentVersion,
+      codex: cloudAgentVersion,
+      grok: cloudAgentVersion,
+    }),
+  }),
+]);
+const cloudView = z.strictObject({
+  account: cloudAccount,
+  base: cloudBase,
+  working: z.union([agentId, z.literal("base")]).nullable(),
+  problem: cloudProblem.nullable(),
+});
+export type CloudBase = z.output<typeof cloudBase>;
+export type CloudRegion = z.output<typeof cloudRegion>;
 export type CloudTeam = z.output<typeof cloudTeam>;
 export type CloudAccount = z.output<typeof cloudAccount>;
 export type CloudView = z.output<typeof cloudView>;
@@ -1012,6 +1044,8 @@ export const bridgeRequests = {
   "cloud.connect": { request: empty, response: empty },
   "cloud.cancel": { request: empty, response: empty },
   "cloud.sign-out": { request: empty, response: empty },
+  "cloud.base": { request: z.strictObject({ region: cloudRegion }), response: empty },
+  "cloud.agent": { request: z.strictObject({ agent: agentId }), response: empty },
   "cloud.team": {
     request: z.strictObject({ team: cloudTeamId, people: cloudPeople.nullable() }),
     response: empty,

@@ -347,7 +347,7 @@ export function SettingsPage({
             </Section>
             {cloud !== null && (
               <Section title="Cloud" testId="settings-cloud" bare>
-                <CloudSection account={cloud.account} notify={notify} />
+                <CloudSection view={cloud} notify={notify} />
               </Section>
             )}
             <Section title="Extensions" testId="settings-extensions">

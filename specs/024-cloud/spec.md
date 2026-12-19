@@ -21,6 +21,8 @@ Nothing of this exists for a person who never opens Settings, Cloud. Local proje
 ### The base sandbox
 
 - One sandbox holds the tools every copy starts from, the agents you install from the Agents card and whatever you add in its own terminal through Open the base sandbox. Satellite puts no sign-in there, and the card asks you not to sign in there either. A new copy drops any sign-in of `gh` or a built-in agent it finds from the base.
+- You set it up once and pick its region then, the nearest one at first. Every copy runs in that region, since Vercel starts a copy only where the base's files are.
+- Claude Code and Codex come with it and get Update, and Grok Build gets Install. Each shows its version, read without waking the base.
 - Claude Code, Codex, Grok Build and your custom agents are listed as in Settings, Agents. A custom agent is installed by you in that terminal.
 
 ### A cloud copy
@@ -32,7 +34,7 @@ Nothing of this exists for a person who never opens Settings, Cloud. Local proje
 - A copy sleeps after about 30 quiet minutes, or 15 minutes, or 2 hours on Pro, when you choose so. Quiet means no terminal output and no agent working. On Pro the sandbox runs on a short limit that the web app renews only while there was work, so any failure ends in sleep. On Hobby a run starts with its full 45 minutes, and the web app checks about every 15 to 30 minutes, as often as that plan allows.
 - Stop, Restart, Change size and Remove are in the plate's More menu, the Cloud panel and Settings. Stop asks only while an agent works. Remove always asks and names the branches whose commits aren't pushed.
 - A copy unused for 30 days is deleted with its files and sign-ins, by the expiry Vercel puts on its saved files. In the last week its plate, its Cloud panel and Settings say so and name the unpushed branches noted before it slept. Opening it starts the 30 days again. Keep turns the expiry off, and a sleeping copy wakes for a moment to be saved that way. The Deck's copy starts with Keep on.
-- Project settings gain a Cloud section with the size, the quiet time, Keep, the region, the setup command with Run again, plain variables, the GitHub sign-in and the network. The network is Only listed at first, your agents, GitHub and the npm and Python registries, with hosts you add, or Anywhere.
+- Project settings gain a Cloud section with the size, the quiet time, Keep, the setup command with Run again, plain variables, the GitHub sign-in and the network. The network is Only listed at first, your agents, GitHub and the npm and Python registries, with hosts you add, or Anywhere.
 
 ### In the window
 
@@ -56,6 +58,7 @@ Nothing of this exists for a person who never opens Settings, Cloud. Local proje
 | Chosen | Rejected | Why |
 | --- | --- | --- |
 | A sandbox in your own Vercel account | Machines Satellite runs, your own server over ssh | Satellite holds no one's code or accounts and runs no server. Your own machine has to be set up, secured and left on. |
+| One region for the base and every copy | A region per project | Vercel starts a copy only in a region that holds the base's saved files, so each further region would need a base of its own to install and update. |
 | One sandbox per project | One per worktree | The lead and its subagents share one repository, as on your computer, and each tool signs in once. |
 | Each copy signs in once with each tool's own login | Copying sign-ins from your computer or the base | Two machines that share one login renew it apart and sign each other out, and every copy would hold every account. |
 | Vercel's own command for the desktop | A token pasted into Satellite | Satellite holds no credentials. A token narrowed to one project can't read who is on the team. |

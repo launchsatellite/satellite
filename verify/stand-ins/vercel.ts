@@ -2,6 +2,7 @@ import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { loadScenario } from "../scenario.ts";
+import { answerSandboxes } from "./vercel-sandboxes.ts";
 import { appendStandInEvent } from "./stand-in-log.ts";
 
 const { scenario } = await loadScenario(process.env["SATELLITE_VERIFY_SCENARIO"] ?? "");
@@ -67,8 +68,16 @@ else if (command === "login") {
   const confirmed = join(process.env["SATELLITE_HOME"] ?? "", "vercel-confirmed");
   while (!existsSync(confirmed)) await delay(50);
   setSignedIn(true);
-} else if (command === "api" && signedIn && read(target) !== undefined) answer(read(target));
-else {
-  process.stderr.write("Error: Not Found (404)\n");
-  process.exitCode = 1;
+} else {
+  const method = args[args.indexOf("--method") + 1] ?? "GET";
+  const found =
+    command === "api" && signedIn
+      ? (read(target) ?? (await answerSandboxes(folder, method, target)))
+      : undefined;
+  if (Array.isArray(found)) for (const line of found) answer(line);
+  else if (found !== undefined) answer(found);
+  else {
+    process.stderr.write("Error: Not Found (404)\n");
+    process.exitCode = 1;
+  }
 }

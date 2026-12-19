@@ -62,6 +62,8 @@ export class CloudRefusal extends Error {
   }
 }
 
+export class CloudTrouble extends Error {}
+
 class Unconfirmed extends Error {
   readonly session: string | undefined;
   constructor(session: string | undefined) {
@@ -237,9 +239,9 @@ export function createCloudClient(send: CloudSend, projectId: string = cloudProj
     try {
       await undo();
     } catch {
-      throw new Error(`${reason}, and it may still be running. Stop it on vercel.com.`);
+      throw new CloudTrouble(`${reason}, and it may still be running. Stop it on vercel.com.`);
     }
-    throw new Error(`${reason}, so Satellite ${undone} it.`);
+    throw new CloudTrouble(`${reason}, so Satellite ${undone} it.`);
   };
 
   const made = async (ref: CopyRef, text: string, asked: CloudNetwork): Promise<CloudCopy> => {
@@ -273,9 +275,12 @@ export function createCloudClient(send: CloudSend, projectId: string = cloudProj
       });
     } catch (error) {
       if (error instanceof CloudRefusal && error.status === stoppedStatus) return;
-      throw new Error("The copy that is on kept its old network. Stop it and start it again.", {
-        cause: error,
-      });
+      throw new CloudTrouble(
+        "The copy that is on kept its old network. Stop it and start it again.",
+        {
+          cause: error,
+        },
+      );
     }
     if (!isWithin(runNetwork(answer), asked)) {
       await giveUp(wider, "stopped", () => stop(session));

@@ -260,6 +260,8 @@ function spies() {
     "cloud.cancel": vi.fn<BridgeHandler<"cloud.cancel">>(() => Promise.resolve({})),
     "cloud.sign-out": vi.fn<BridgeHandler<"cloud.sign-out">>(() => Promise.resolve({})),
     "cloud.team": vi.fn<BridgeHandler<"cloud.team">>(() => Promise.resolve({})),
+    "cloud.base": vi.fn<BridgeHandler<"cloud.base">>(() => Promise.resolve({})),
+    "cloud.agent": vi.fn<BridgeHandler<"cloud.agent">>(() => Promise.resolve({})),
     "terminal.start": vi.fn<BridgeHandler<"terminal.start">>(() =>
       Promise.resolve({ windowsPty: null, driven: false }),
     ),

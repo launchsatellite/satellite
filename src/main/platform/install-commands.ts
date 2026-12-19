@@ -1,4 +1,4 @@
-import type { InstallFix } from "../../shared/bridge-contract.ts";
+import type { AgentId, InstallFix } from "../../shared/bridge-contract.ts";
 import type { Tool } from "./tools.ts";
 
 const claudeScript: InstallFix = {
@@ -47,6 +47,10 @@ const linux: Record<Tool, InstallFix> = {
   grok: grokScript,
   vercel: vercelScript,
 };
+
+export function cloudInstallCommand(agent: AgentId): string {
+  return linux[agent].text;
+}
 
 export function installCommand(tool: Tool): InstallFix {
   if (process.platform === "darwin") return macos[tool];
