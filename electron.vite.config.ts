@@ -4,6 +4,7 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "electron-vite";
 import { z } from "zod";
 import { cloudKit } from "./scripts/cloud-kit-build.ts";
+import { cloudWeb } from "./scripts/cloud-web-build.ts";
 import { extensionView } from "./scripts/extension-view-build.ts";
 import { thirdPartyLicenses, thirdPartyLicensesFile } from "./scripts/third-party-licenses.ts";
 import { assetInlineLimit } from "./src/shared/asset-inline-limit.ts";
@@ -17,7 +18,7 @@ const licences = thirdPartyLicenses();
 
 export default defineConfig({
   main: {
-    plugins: [extensionView(), cloudKit()],
+    plugins: [extensionView(), cloudKit(), cloudWeb()],
     build: {
       rollupOptions: {
         input: {
