@@ -420,6 +420,41 @@ const toolCheck = z.strictObject({
   gh: ghState,
   claude: agentState,
 });
+const cloudName = z.string().min(1).max(100);
+export const cloudTeamId = z.string().regex(/^team_[A-Za-z0-9]{1,64}$/);
+export const cloudLimits = { teams: 100, named: 6 };
+const cloudTeam = z.strictObject({
+  id: cloudTeamId,
+  name: cloudName,
+  plan: z.enum(["hobby", "pro", "enterprise"]),
+  others: z.array(cloudName).max(cloudLimits.named),
+  more: z.int().nonnegative(),
+  trusted: z.boolean(),
+});
+const cloudProblem = z.string().min(1).max(300);
+const cloudAccount = z.discriminatedUnion("state", [
+  z.strictObject({ state: z.literal("reading") }),
+  toolMissing,
+  toolBroken,
+  toolReady.extend({
+    state: z.literal("too-old"),
+    minimum: z.string().min(1).max(20),
+    fix: installFix,
+  }),
+  z.strictObject({ state: z.literal("signed-out"), problem: cloudProblem.nullable() }),
+  z.strictObject({ state: z.literal("signing-in"), code: z.string().max(20).nullable() }),
+  z.strictObject({ state: z.literal("unread"), problem: cloudProblem }),
+  z.strictObject({
+    state: z.literal("connected"),
+    account: cloudName,
+    teams: z.array(z.strictObject({ id: cloudTeamId, name: cloudName })).max(cloudLimits.teams),
+    team: cloudTeam.nullable(),
+  }),
+]);
+const cloudView = z.strictObject({ account: cloudAccount });
+export type CloudTeam = z.output<typeof cloudTeam>;
+export type CloudAccount = z.output<typeof cloudAccount>;
+export type CloudView = z.output<typeof cloudView>;
 export const defaultInterfaceState: InterfaceState = {
   selected: null,
   columns: { sidebar: interfaceLimits.sidebar.initial, rail: interfaceLimits.rail.initial },
@@ -970,6 +1005,14 @@ export const bridgeRequests = {
   "updates.state": { request: empty, response: updateState },
   "updates.check": { request: empty, response: empty },
   "updates.restart": { request: empty, response: empty },
+  "cloud.state": { request: empty, response: cloudView.nullable() },
+  "cloud.connect": { request: empty, response: empty },
+  "cloud.cancel": { request: empty, response: empty },
+  "cloud.sign-out": { request: empty, response: empty },
+  "cloud.team": {
+    request: z.strictObject({ team: cloudTeamId, trusted: z.boolean() }),
+    response: empty,
+  },
   "watch.start": { request: empty, response: z.strictObject({ live: watchedProjects }) },
   "deck.prepare": {
     request: empty,
@@ -1176,6 +1219,7 @@ export const bridgeEvents = {
   "window.frame": windowFrame,
   "window.settings": empty,
   "updates.changed": updateState,
+  "cloud.changed": cloudView,
   "watch.changed": z.strictObject({ changed: watchedProjects, live: watchedProjects }),
   "extensions.changed": extensionList,
   "extensions.store-changed": z.strictObject({ ...storePlace, name: storeName }),

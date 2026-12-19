@@ -104,7 +104,7 @@ async function readTools(): Promise<ToolCheck> {
   return { git, gh, claude };
 }
 
-function atLeast(version: string, minimum: readonly number[]): boolean {
+export function atLeast(version: string, minimum: readonly number[]): boolean {
   const parts = version.split(".").map(Number);
   const index = minimum.findIndex((part, at) => (parts[at] ?? 0) !== part);
   return index === -1 || (parts[index] ?? 0) > (minimum[index] ?? 0);
