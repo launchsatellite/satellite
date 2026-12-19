@@ -70,8 +70,8 @@ export async function stopNoted(
 ): Promise<void> {
   const soFar = unpushedSoFar(left);
   await note(client, copy, soFar);
-  await client.stop(copy.session);
-  if (isWorking) return;
+  const isStopped = await client.stop(copy.session);
+  if (!isStopped || isWorking) return;
   try {
     await note(client, { ...copy, unpushed: soFar }, left);
   } catch (error) {
