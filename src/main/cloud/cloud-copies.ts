@@ -59,6 +59,16 @@ function shownMaking(id: string, { asked, problem }: Making): CloudCopyView {
   return { id, repository, agent, size, quiet, state, step: "start", problem };
 }
 
+function problemOf(report: CopyReport | null): string | null {
+  if (report === null) return null;
+  const said = report.problem === "" ? null : report.problem;
+  if (report.step === "failed") return said ?? "This copy couldn't clone its repository.";
+  if (report.setup === "failed") {
+    return "The setup command failed. The copy is ready without what it should have set up.";
+  }
+  return said;
+}
+
 function shownCopy({ copy, report, problem, isNew }: Known): CloudCopyView[] {
   const { id, repository, agent, size, quiet, state } = copy;
   if (copy.kind !== "project" || repository === null) return [];
@@ -69,7 +79,7 @@ function shownCopy({ copy, report, problem, isNew }: Known): CloudCopyView[] {
       ...{ id, repository, agent, size, quiet },
       state: making ? (step === "failed" ? "failed" : "making") : state,
       step,
-      problem: problem ?? report?.problem ?? null,
+      problem: problem ?? problemOf(report),
     },
   ];
 }
@@ -81,7 +91,8 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
   let problem: string | null = null;
   const making = new Map<string, Making>();
   const known = new Map<string, Known>();
-  const watched = new Set<string>();
+  const watched = new Set<Known>();
+  const unwanted = new Set<string>();
   const jobs = new Set<Promise<void>>();
 
   const clientOf = async (id: string, signal: AbortSignal): Promise<CloudClient | undefined> => {
@@ -96,9 +107,9 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
 
   const watch = async (client: CloudClient, one: Known, signal: AbortSignal): Promise<void> => {
     const { session } = one.copy;
-    if (watched.has(session)) return;
-    watched.add(session);
-    const isCurrent = () => !signal.aborted && known.get(one.copy.id)?.copy.session === session;
+    if (watched.has(one)) return;
+    watched.add(one);
+    const isCurrent = () => !signal.aborted && known.get(one.copy.id) === one;
     let uploaded = false;
     try {
       while (isCurrent()) {
@@ -132,19 +143,24 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     } catch (error) {
       if (!signal.aborted) console.error("Satellite stopped following a cloud copy", error);
     } finally {
-      watched.delete(session);
+      watched.delete(one);
     }
   };
 
-  const look = async (client: CloudClient, signal: AbortSignal, made?: string): Promise<void> => {
+  const look = async (client: CloudClient, signal: AbortSignal): Promise<void> => {
+    const earlier = [...known.keys()];
     const found = (await client.list(signal)).filter(({ kind }) => kind === "project");
     if (signal.aborted) return;
-    for (const id of known.keys()) if (!found.some((copy) => copy.id === id)) known.delete(id);
+    for (const id of earlier) if (!found.some((copy) => copy.id === id)) known.delete(id);
     for (const copy of found) {
+      if (unwanted.has(copy.id)) {
+        await client.remove(copy).catch(() => undefined);
+        continue;
+      }
       if (making.has(copy.id)) continue;
       const before = known.get(copy.id);
       const same = before?.copy.session === copy.session && copy.state === "on";
-      const one = same ? before : { copy, report: null, problem: null, isNew: copy.id === made };
+      const one = same ? before : { copy, report: null, problem: null, isNew: false };
       one.copy = copy;
       known.set(copy.id, one);
       if (copy.state === "on") void watch(client, one, signal);
@@ -231,10 +247,15 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
       signal.throwIfAborted();
       made = true;
       making.delete(id);
-      await look(client, signal, id);
+      const on = { ...copy, state: "on" } as const;
+      const one: Known = { copy: on, report: null, problem: null, isNew: true };
+      known.set(id, one);
+      changed();
+      void watch(client, one, signal);
     } catch (error) {
       if (made) return;
       const said = signal.aborted ? "" : cloudProblem(error);
+      if (started) unwanted.add(id);
       const left = !started
         ? ""
         : await undo(of, id).then(
@@ -271,6 +292,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     add(asked: Asked, region: string): string {
       const of = team;
       if (of === null) throw new BridgeFailure("refused", "Connect Vercel and pick a team first.");
+      if (!read) throw new BridgeFailure("limit", "Satellite is still reading your cloud copies.");
       if (isFree(of.plan) && (asked.size === 8 || asked.quiet === "2h")) {
         throw new BridgeFailure("refused", "That size or quiet time needs Vercel's Pro plan.");
       }

@@ -17,6 +17,8 @@ function cloudWith({
   hangs = false,
   kitVersion = kit.version,
   state = "running",
+  problem = "",
+  forkFails = false,
 } = {}) {
   const requests: CloudRequest[] = [];
   const called: string[][] = [];
@@ -28,7 +30,7 @@ function cloudWith({
   };
   const report = () => ({
     ...{ version: kitVersion, stamp: "b".repeat(64), at: 1, activeAt: 1, step: "github" },
-    ...{ setup: "none", github: null, problem: null, unpushed: null, workspaces: [] },
+    ...{ setup: "none", github: null, problem, unpushed: null, workspaces: [] },
     sessions: [],
   });
   const command = (args: readonly string[]) => {
@@ -43,6 +45,7 @@ function cloudWith({
       return [{ sandboxes: sandbox === null ? [] : [sandbox], pagination: { next: null } }];
     }
     if (path.endsWith("/fork") && body !== undefined && "name" in body) {
+      if (forkFails) throw new CloudRefusal(500, "Too slow.");
       make(String(body.name), body);
       return [{ sandbox }];
     }
@@ -77,13 +80,19 @@ function cloudWith({
     () => undefined,
   );
   const shown = () => copies.view().list[0];
-  return { copies, requests, called, make, shown, left: () => sandbox };
+  const follow = async () => {
+    copies.follow(mine);
+    await vi.waitFor(() => {
+      expect(copies.view().read).toBe(true);
+    });
+  };
+  return { follow, copies, requests, called, make, shown, left: () => sandbox };
 }
 
 describe("cloud copies", () => {
   it("makes one from the base, behind the listed network, and follows its steps", async () => {
-    const { copies, requests, called, shown } = cloudWith();
-    copies.follow(mine);
+    const { copies, follow, requests, called, shown } = cloudWith();
+    await follow();
     const id = copies.add(asked, "fra1");
     expect(shown()).toMatchObject({ id, state: "making", step: "start" });
     await vi.waitFor(() => {
@@ -112,7 +121,7 @@ describe("cloud copies", () => {
 
   it("leaves nothing behind when a copy can't start or Satellite quits meanwhile", async () => {
     const broken = cloudWith({ prepares: false });
-    broken.copies.follow(mine);
+    await broken.follow();
     broken.copies.add(asked, "fra1");
     await vi.waitFor(() => {
       expect(broken.shown()).toMatchObject({ state: "failed", step: "start" });
@@ -120,7 +129,7 @@ describe("cloud copies", () => {
     expect(broken.left()).toBeNull();
 
     const quit = cloudWith({ hangs: true });
-    quit.copies.follow(mine);
+    await quit.follow();
     quit.copies.add(asked, "fra1");
     await vi.waitFor(() => {
       expect(quit.left()).not.toBeNull();
@@ -162,13 +171,47 @@ describe("cloud copies", () => {
   });
 
   it("refuses what the plan can't run, and a second copy while one is made", async () => {
-    const { copies } = cloudWith();
+    const { copies, follow } = cloudWith();
     expect(() => copies.add(asked, "fra1")).toThrow("Connect Vercel");
     copies.follow(mine);
+    expect(() => copies.add(asked, "fra1")).toThrow("still reading");
+    await follow();
     expect(() => copies.add({ ...asked, size: 8 }, "fra1")).toThrow("Pro plan");
     expect(() => copies.add({ ...asked, quiet: "2h" }, "fra1")).toThrow("Pro plan");
     copies.add(asked, "fra1");
     expect(() => copies.add(asked, "fra1")).toThrow("another copy");
     await copies.stop();
   });
+
+  it("shows only what the window accepts, and never makes a second copy of a repository", async () => {
+    const { copies, follow, shown } = cloudWith({ problem: "" });
+    await follow();
+    copies.add(asked, "fra1");
+    await vi.waitFor(() => {
+      expect(shown()).toMatchObject({ step: "github", problem: null });
+    });
+    expect(() => copies.add(asked, "fra1")).toThrow("already has a cloud copy");
+    await copies.stop();
+  });
+
+  it("removes a sandbox that turns up after its copy was given up", async () => {
+    const { copies, follow, make, left, shown } = cloudWith({ forkFails: true });
+    await follow();
+    const id = copies.add(asked, "fra1");
+    await vi.waitFor(
+      () => {
+        expect(shown()).toMatchObject({ state: "failed" });
+      },
+      { timeout: 8000 },
+    );
+    make(`satellite-${id}`, {
+      tags: { satellite: "project", settings: "claude 30m expire listed", repository: "acme/shop" },
+    });
+    copies.follow(null);
+    copies.follow(mine);
+    await vi.waitFor(() => {
+      expect(left()).toBeNull();
+    });
+    await copies.stop();
+  }, 15_000);
 });

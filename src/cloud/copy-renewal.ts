@@ -1,4 +1,4 @@
-import { CloudRefusal, type CloudClient } from "./cloud-client.ts";
+import { CloudRefusal, type CloudClient, CloudTrouble } from "./cloud-client.ts";
 import { minuteMs, quietMs, unknownWork, unpushedTag, type CloudCopy } from "./cloud-copy.ts";
 import { copyReport, reportWaitMs, type CopyReport } from "./kit-calls.ts";
 import { callKit } from "./kit-upload.ts";
@@ -6,6 +6,7 @@ import { callKit } from "./kit-upload.ts";
 export type Renewal = { readonly kind: "stop" } | { readonly kind: "extend"; readonly ms: number };
 
 export const leaseMs = 20 * minuteMs;
+const reportChars = 2 * 1024 * 1024;
 const reportMs = 30_000;
 
 export function renewalOf(
@@ -24,6 +25,14 @@ export function renewalOf(
   return { kind: "extend", ms: Math.max(0, leaseMs - (run.endsAt - now)) };
 }
 
+function reportOf(text: string): CopyReport | undefined {
+  try {
+    return copyReport.safeParse(JSON.parse(text)).data;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function readReport(
   client: CloudClient,
   session: string,
@@ -37,8 +46,9 @@ export async function readReport(
     { since, waitMs },
     waitMs + reportMs,
   );
-  if (exitCode !== 0) throw new Error("That copy's report couldn't be read.");
-  return copyReport.parse(JSON.parse(stdout));
+  const read = exitCode === 0 && stdout.length <= reportChars ? reportOf(stdout) : undefined;
+  if (read === undefined) throw new CloudTrouble("That copy's report couldn't be read.");
+  return read;
 }
 
 function isAsleep(error: unknown): boolean {
