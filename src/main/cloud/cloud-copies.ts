@@ -14,7 +14,7 @@ import {
   unpushedTag,
   type CloudCopy,
 } from "../../cloud/cloud-copy.ts";
-import { leaseMs, readReport } from "../../cloud/copy-renewal.ts";
+import { hasWorkingAgent, leaseMs, readReport, stopNoted } from "../../cloud/copy-renewal.ts";
 import { kitArguments, type CopyReport } from "../../cloud/kit-calls.ts";
 import { callKit, kitPath, uploadKit, type Kit } from "../../cloud/kit-upload.ts";
 import type {
@@ -350,13 +350,13 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     (client: CloudClient, one: Known, signal: AbortSignal) => Promise<void>
   > = {
     async stop(client, one) {
-      const { copy } = one;
       await readNow(client, one);
-      await client.noteUnpushed(copy, unpushedIn(one));
-      await client.stop(copy.session);
+      const isWorking = one.report !== null && hasWorkingAgent(one.report);
+      await stopNoted(client, one.copy, unpushedIn(one), isWorking);
     },
-    async wake(client, { copy }) {
+    async wake(client, { copy }, signal) {
       await client.noteUnpushed(copy, unpushedSoFar(copy.unpushed));
+      signal.throwIfAborted();
       await client.wake(copy);
     },
     async remove(client, { copy }, signal) {
@@ -381,7 +381,8 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     unpushed: string,
     signal: AbortSignal,
   ) => {
-    const client = await clientOf(of.id, signal);
+    const limit = act === "wake" ? AbortSignal.timeout(undoMs) : signal;
+    const client = await clientOf(of.id, limit);
     if (client === undefined) throw new BridgeFailure("not-found", "That copy is gone.");
     const fresh = (await client.list(signal)).find(({ id }) => id === one.copy.id);
     if (fresh === undefined) throw new BridgeFailure("not-found", "That copy is gone.");
@@ -411,9 +412,8 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     unpushed: string,
     signal: AbortSignal,
   ) => {
-    const ends = act === "wake" ? AbortSignal.timeout(undoMs) : signal;
     try {
-      await perform(of, one, act, unpushed, ends);
+      await perform(of, one, act, unpushed, signal);
     } finally {
       if (!signal.aborted) await lookAgain(of, signal);
     }

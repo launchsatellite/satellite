@@ -79,19 +79,17 @@ describe("keeping a copy on", () => {
     expect(renewalOf("30m", woken, quietFor(600), now)).toEqual({ kind: "extend", ms: 0 });
   });
 
-  it("notes unpushed branches before it stops, and never stops over a plan's limit", async () => {
+  it("is sure of its note only after it stopped, and never stops over a plan's limit", async () => {
     const quiet = await renewed(45);
     expect(quiet.outcome).toBe("stopped");
-    const noted = quiet.requests.findIndex(({ method }) => method === "PATCH");
-    const stopped = quiet.requests.findIndex(({ path }) => path.endsWith("/stop"));
-    expect(quiet.requests[noted]?.body).toEqual({
-      tags: {
-        satellite: "project",
-        settings: "claude 30m expire listed",
-        unpushed: "fix/login",
-      },
+    const steps = quiet.requests.flatMap(({ method, path, body }) => {
+      if (path.endsWith("/stop")) return ["stop"];
+      return method === "PATCH" ? [body] : [];
     });
-    expect(noted).toBeLessThan(stopped);
+    const noted = (unpushed: string) => ({
+      tags: { satellite: "project", settings: "claude 30m expire listed", unpushed },
+    });
+    expect(steps).toEqual([noted("? fix/login"), "stop", noted("fix/login")]);
     const on = await renewed(5, { refuses: true });
     expect(on.outcome).toBe("kept");
     expect(on.requests.find(({ method }) => method === "PATCH")?.body).toMatchObject({

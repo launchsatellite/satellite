@@ -35,6 +35,7 @@ interface Options {
   noteFails?: boolean;
   savedStatus?: string;
   wakesOpen?: boolean;
+  stopFails?: boolean;
   unreadable?: boolean;
   work?: { names: string[]; more: number };
 }
@@ -49,6 +50,7 @@ function cloudWith({
   noteFails = false,
   savedStatus = "deleted",
   wakesOpen = false,
+  stopFails = false,
   unreadable = false,
   work,
 }: Options = {}) {
@@ -110,6 +112,7 @@ function cloudWith({
       return [{ sandbox }];
     }
     if (path.endsWith("/stop")) {
+      if (stopFails) throw new CloudRefusal(500, "Not now.");
       sandbox = { ...sandbox, status: "stopped" };
       return [{}];
     }
@@ -354,6 +357,11 @@ describe("cloud copies", () => {
     await unread.copies.act(id, "stop", "?");
     expect(unread.left()).toMatchObject({ status: "stopped", tags: { unpushed: "?" } });
     await unread.copies.stop();
+
+    const unstopped = await kept({ stopFails: true });
+    await expect(unstopped.copies.act(id, "stop", "")).rejects.toThrow("Not now");
+    expect(unstopped.left()).toMatchObject({ status: "running", tags: { unpushed: "?" } });
+    await unstopped.copies.stop();
 
     const unnoted = await kept({ noteFails: true });
     await expect(unnoted.copies.act(id, "stop", "")).rejects.toThrow("Try later");
