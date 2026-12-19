@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { CloudRefusal, type CloudSend } from "../cloud/cloud-client.ts";
 import { vercelId } from "../cloud/cloud-copy.ts";
+import { boundedText } from "./bounded-text.ts";
 
 export interface ProjectPass {
   readonly token: string;
@@ -33,23 +34,6 @@ function reasonOf(text: string): string {
   }
 }
 
-async function boundedText(answer: Response): Promise<string> {
-  const reader: ReadableStreamDefaultReader<Uint8Array> | undefined = answer.body?.getReader();
-  const decoder = new TextDecoder();
-  let text = "";
-  let size = 0;
-  for (;;) {
-    const part = await reader?.read();
-    if (part === undefined || part.done) return text + decoder.decode();
-    size += part.value.byteLength;
-    if (size > answerBytes) {
-      await reader?.cancel();
-      throw new Error("Vercel answered with more than Satellite reads.");
-    }
-    text += decoder.decode(part.value, { stream: true });
-  }
-}
-
 export function fetchSender({ token, team }: ProjectPass, fetcher = fetch): CloudSend {
   return async ({ method, path, query = {}, body, timeoutMs = answerMs, signal }) => {
     const limit = AbortSignal.timeout(timeoutMs);
@@ -65,7 +49,8 @@ export function fetchSender({ token, team }: ProjectPass, fetcher = fetch): Clou
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       signal: signal === undefined ? limit : AbortSignal.any([signal, limit]),
     });
-    const text = await boundedText(answer);
+    const text = await boundedText(answer.body, answerBytes);
+    if (text === undefined) throw new Error("Vercel answered with more than Satellite reads.");
     if (!answer.ok) throw new CloudRefusal(answer.status, reasonOf(text));
     return text;
   };
