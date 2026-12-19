@@ -132,6 +132,7 @@ async function vercelWith({
         if (fails && deployed.length > 1) throw new Error("no answer");
         return { exitCode: 0, stdout: "", stderr: "" };
       },
+      withAccount: (args) => [...args],
       sender: () => async (request) => {
         requests.push(request);
         if (request.signal?.aborted === true) throw new Error("aborted");

@@ -13,6 +13,7 @@ import { choiceOf } from "../agents/agent-choices.ts";
 import { useAgentChoices } from "../agents/agents-context.tsx";
 import { invoke } from "../bridge/bridge-client.ts";
 import { keyboardPlatform, matchesShortcut, shortcutLabel } from "../commands/shortcuts.ts";
+import { SignInTerminal } from "../profiles/sign-in-terminal.tsx";
 import { Button } from "../ui/button.tsx";
 import { Input } from "../ui/input.tsx";
 import { Segmented } from "../ui/segmented.tsx";
@@ -20,6 +21,7 @@ import { Select } from "../ui/select.tsx";
 import { StatusPixel, type PixelState } from "../ui/status-pixel.tsx";
 import { VisibleName } from "../ui/visible-name.tsx";
 import { Page } from "../window/page.tsx";
+import type { Notify } from "../ui/toast.tsx";
 import type { Frame } from "../window/top-row.tsx";
 
 interface AddCloudCopyProps {
@@ -28,6 +30,8 @@ interface AddCloudCopyProps {
   onBack: () => void;
   onSettings: () => void;
   onShowAgents: (projectId: string) => void;
+  onAskLink: (address: string) => void;
+  notify: Notify;
   start: ReactNode;
   frame: Frame;
   edges: { left: number; right: number };
@@ -108,6 +112,47 @@ function CopySteps({ copy }: { copy: CloudCopyView }) {
         </li>
       ))}
     </ol>
+  );
+}
+
+function GithubSignIn({
+  copy,
+  onAskLink,
+  notify,
+}: {
+  copy: string;
+  onAskLink: (address: string) => void;
+  notify: Notify;
+}) {
+  const [open, setOpen] = useState(false);
+  if (!open) {
+    return (
+      <div className="flex flex-col items-start gap-3">
+        <p className={note}>
+          Opens GitHub&apos;s own sign-in in the copy, and the sign-in is kept in that sandbox.
+        </p>
+        <Button
+          testId="cloud-copy-github"
+          onClick={() => {
+            setOpen(true);
+          }}
+        >
+          Sign in to GitHub
+        </Button>
+      </div>
+    );
+  }
+  return (
+    <SignInTerminal
+      key={copy}
+      signIn={{ program: "cloud-github", copy }}
+      onDone={() => undefined}
+      onClose={() => {
+        setOpen(false);
+      }}
+      onAskLink={onAskLink}
+      notify={notify}
+    />
   );
 }
 
@@ -266,6 +311,8 @@ export function AddCloudCopyPage({
   onBack,
   onSettings,
   onShowAgents,
+  onAskLink,
+  notify,
   start,
   frame,
   edges,
@@ -298,6 +345,9 @@ export function AddCloudCopyPage({
       return (
         <div className="flex flex-col gap-4">
           <CopySteps copy={copy} />
+          {copy.state === "making" && copy.step === "github" && (
+            <GithubSignIn copy={copy.id} onAskLink={onAskLink} notify={notify} />
+          )}
           {copy.problem !== null && (
             <p
               role="alert"

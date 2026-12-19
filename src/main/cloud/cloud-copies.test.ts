@@ -58,6 +58,7 @@ function cloudWith({
   const copies = createCloudCopies(
     {
       run: () => Promise.resolve(undefined),
+      withAccount: (args) => ["--global-config", "/vercel", ...args],
       sender: () => (request) => {
         requests.push(request);
         if (request.signal?.aborted === true) return Promise.reject(new Error("aborted"));
@@ -107,6 +108,12 @@ describe("cloud copies", () => {
       repository: "acme/shop",
       setup: "npm ci",
     });
+    const signIn = await copies.githubSignIn(id);
+    expect(signIn.slice(0, 13)).toEqual([
+      ...["--global-config", "/vercel", "sandbox", "exec", "--interactive", "--no-extend-timeout"],
+      ...["--project", "prj_1", "--scope", "team_mine", `satellite-${id}`, "--", "node"],
+    ]);
+    expect(JSON.parse(signIn.at(-1) ?? "")).toMatchObject({ program: "github", command: null });
     await copies.stop();
   });
 

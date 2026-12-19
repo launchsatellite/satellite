@@ -41,6 +41,7 @@ import {
   childEnvironment,
   claudeEnvironment,
   resolveTool,
+  toolEnvironment,
   type ResolvedCommand,
 } from "../platform/tools.ts";
 import { userShell } from "../platform/user-shell.ts";
@@ -120,6 +121,7 @@ interface TerminalOptions {
   terminals: Terminals;
   onNeeding: (needing: readonly Needing[]) => void;
   profiles: Pick<ProfileStore, "profile" | "profileOf">;
+  githubSignIn: (copy: string) => Promise<string[]>;
   foldersOf?: (projectId: string) => Promise<readonly WorkspaceFolder[]>;
 }
 interface WorkTrack {
@@ -177,7 +179,7 @@ interface SessionCore {
   closedByPage: boolean;
 }
 interface WorkspaceSession extends SessionCore {
-  readonly program: Exclude<StartRequest["program"], "sign-in">;
+  readonly program: Exclude<StartRequest["program"], "sign-in" | "cloud-github">;
   readonly workspace: WorkspaceRef;
   claudeFolder?: string | null;
 }
@@ -186,13 +188,18 @@ interface SignInSession extends SessionCore {
   readonly profile: string;
   readonly tool: ProfileTool;
 }
-type Session = WorkspaceSession | SignInSession;
+interface CloudSession extends SessionCore {
+  readonly program: "cloud-github";
+  readonly copy: string;
+}
+type Session = WorkspaceSession | SignInSession | CloudSession;
 
 const programNames = {
   ...agentNames,
   custom: "A custom agent",
   shell: "A terminal's shell",
   "sign-in": "A sign-in",
+  "cloud-github": "A cloud copy's sign-in",
 };
 const startFailures = {
   claude:
@@ -204,6 +211,7 @@ const startFailures = {
     "That agent couldn't start. Nothing in your project changed. Check its command in Settings, then start it again.",
   shell: "The terminal couldn't start. Nothing in your project changed. Try opening it again.",
   "sign-in": "The sign-in couldn't start. Nothing in the profile changed. Try it again.",
+  "cloud-github": "The sign-in couldn't start. Nothing in the copy changed. Try it again.",
 };
 const logins: Readonly<Record<ProfileTool, readonly string[]>> = {
   claude: ["auth", "login"],
@@ -279,6 +287,10 @@ function isUnseen(session: Session): boolean {
   return unhooked || unreported || pty?.before === null;
 }
 
+function isInWorkspace(session: Session): session is WorkspaceSession {
+  return session.program !== "sign-in" && session.program !== "cloud-github";
+}
+
 function isEnded(session: Session): boolean {
   return session.ended;
 }
@@ -297,6 +309,7 @@ export function createTerminalSessions({
   terminals,
   onNeeding,
   profiles,
+  githubSignIn,
   foldersOf,
 }: TerminalOptions): TerminalSessions {
   const sessions = new Map<string, Session>();
@@ -318,7 +331,7 @@ export function createTerminalSessions({
   };
 
   const showStatus = (session: Session) => {
-    if (session.program === "sign-in") return;
+    if (!isInWorkspace(session)) return;
     if (session.closedByPage || session.statusTimer !== undefined) return;
     const failure = session.state.failure ?? null;
     if (
@@ -352,7 +365,7 @@ export function createTerminalSessions({
         !session.ended &&
         session.dismissed !== true &&
         session.program !== "shell" &&
-        session.program !== "sign-in" &&
+        isInWorkspace(session) &&
         needsYou(session.state.status)
           ? [{ workspace: session.workspace, owner: session.owner, reason: session.program }]
           : [],
@@ -560,10 +573,10 @@ export function createTerminalSessions({
   const placeOf = ({ projectId, workspace }: WorkspaceRef) => `${projectId}/${workspace}`;
 
   const forgetPrompts = (session: Session) => {
-    if (session.program === "sign-in") return;
+    if (!isInWorkspace(session)) return;
     const place = placeOf(session.workspace);
     const open = [...running].some(
-      (other) => other.program !== "sign-in" && placeOf(other.workspace) === place,
+      (other) => isInWorkspace(other) && placeOf(other.workspace) === place,
     );
     if (!open) recordedPrompt.delete(place);
   };
@@ -609,7 +622,7 @@ export function createTerminalSessions({
   const inside = (folder: string) =>
     [...alive()].filter(
       (session) =>
-        session.program !== "sign-in" &&
+        isInWorkspace(session) &&
         !isDeck(session.workspace.projectId) &&
         session.cwd !== undefined &&
         isInsidePath(folder, session.cwd),
@@ -756,11 +769,7 @@ export function createTerminalSessions({
       console.error(`${programNames[session.program]} could not start`, exitCode);
     }
     const ending = endingOf(session, exitCode, signal);
-    if (
-      ending === "resume-failed" &&
-      session.program !== "sign-in" &&
-      session.sessionId !== undefined
-    ) {
+    if (ending === "resume-failed" && isInWorkspace(session) && session.sessionId !== undefined) {
       await last.forget(session.workspace, session.sessionId);
     }
     clearTimeout(session.statusTimer);
@@ -772,7 +781,7 @@ export function createTerminalSessions({
   const openBeside = (session: WorkspaceSession) =>
     [...alive()].filter(
       (other) =>
-        other.program !== "sign-in" &&
+        isInWorkspace(other) &&
         other.program === session.program &&
         other.agent === session.agent &&
         other.id !== session.id &&
@@ -965,19 +974,45 @@ export function createTerminalSessions({
     };
   };
 
+  const cloudLaunch = async (session: CloudSession) => {
+    const [command, args] = await Promise.all([resolveTool("vercel"), githubSignIn(session.copy)]);
+    if (command === undefined) {
+      throw new BridgeFailure("tool-missing", "Satellite can't find Vercel's command.");
+    }
+    if (isEnded(session)) return undefined;
+    session.cwd = home;
+    return {
+      command,
+      args,
+      prompted: false,
+      cwd: home,
+      overlay: emptyOverlay,
+      place: emptyOverlay,
+    };
+  };
+
+  const plan = (session: Session) => {
+    if (session.program === "sign-in") return signInLaunch(session);
+    return session.program === "cloud-github" ? cloudLaunch(session) : workspaceLaunch(session);
+  };
+
   const launch = async (session: Session, size: { cols: number; rows: number }) => {
-    const planned =
-      session.program === "sign-in" ? await signInLaunch(session) : await workspaceLaunch(session);
+    const planned = await plan(session);
     if (planned === undefined) return;
     const { command, args, prompted, cwd, overlay, place } = planned;
     const failure = startFailures[session.program];
     const env = applyOverlay(
-      applyOverlay(claudeEnvironment(await childEnvironment()), overlay),
+      applyOverlay(
+        session.program === "cloud-github"
+          ? toolEnvironment("vercel", await childEnvironment())
+          : claudeEnvironment(await childEnvironment()),
+        overlay,
+      ),
       place,
     );
     if (isEnded(session)) return;
     if (
-      session.program !== "sign-in" &&
+      isInWorkspace(session) &&
       session.resumed &&
       session.program !== "claude" &&
       openBeside(session).length > 0
@@ -1051,20 +1086,19 @@ export function createTerminalSessions({
   };
 
   const signingIn = (request: StartRequest) =>
-    request.program === "sign-in" &&
-    [...sessions.values()].some(
-      (other) =>
-        other.program === "sign-in" &&
-        other.profile === request.profile &&
-        other.tool === request.tool,
+    [...sessions.values()].some((other) =>
+      request.program === "cloud-github"
+        ? other.program === "cloud-github" && other.copy === request.copy
+        : request.program === "sign-in" &&
+          other.program === "sign-in" &&
+          other.profile === request.profile &&
+          other.tool === request.tool,
     );
 
   const start = async (request: StartRequest, owner: BridgeOwner) => {
     const { id, cols, rows } = request;
     const { resume, firstMessage } =
-      request.program !== "shell" && request.program !== "sign-in"
-        ? request
-        : { resume: false, firstMessage: undefined };
+      "resume" in request ? request : { resume: false, firstMessage: undefined };
     if (resume && firstMessage !== undefined) {
       throw new BridgeFailure("invalid-request", "A resumed session takes no first message.");
     }
@@ -1104,7 +1138,9 @@ export function createTerminalSessions({
     const session: Session =
       request.program === "sign-in"
         ? { ...core, program: "sign-in", profile: request.profile, tool: request.tool }
-        : { ...core, program: request.program, workspace: request.workspace };
+        : request.program === "cloud-github"
+          ? { ...core, program: "cloud-github", copy: request.copy }
+          : { ...core, program: request.program, workspace: request.workspace };
     sessions.set(id, session);
     watch(owner);
     try {
@@ -1196,7 +1232,7 @@ export function createTerminalSessions({
     },
     async stopProject(projectId) {
       const stopping = [...alive()].filter(
-        (session) => session.program !== "sign-in" && session.workspace.projectId === projectId,
+        (session) => isInWorkspace(session) && session.workspace.projectId === projectId,
       );
       await stop(stopping);
       for (const place of recordedPrompt.keys()) {
@@ -1244,7 +1280,7 @@ export function createTerminalSessions({
     },
     roots() {
       return [...running].flatMap((session) => {
-        if (session.program === "sign-in") return [];
+        if (!isInWorkspace(session)) return [];
         const { ended, owner, id, program, workspace, pty } = session;
         if (ended || pty === undefined || pty.before === null) return [];
         const shell = program === "shell";
@@ -1262,7 +1298,7 @@ export function createTerminalSessions({
     },
     quitStates() {
       freeGone();
-      const counted = [...running].filter(({ program }) => program !== "sign-in");
+      const counted = [...running].filter(isInWorkspace);
       const live = counted.filter(({ ended }) => !ended);
       const lost = counted.filter((session) => session.lost).length;
       return {

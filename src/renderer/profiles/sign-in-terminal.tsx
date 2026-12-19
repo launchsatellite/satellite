@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { bridgeLimits, type SessionEnding } from "../../shared/bridge-contract.ts";
-import type { ProfileTool } from "../../shared/profiles.ts";
+import {
+  bridgeLimits,
+  type BridgeRequest,
+  type SessionEnding,
+} from "../../shared/bridge-contract.ts";
 import { textChunks } from "../../shared/text-chunks.ts";
 import { invoke, subscribe } from "../bridge/bridge-client.ts";
 import { linkFollow } from "../terminal/link-follow.ts";
@@ -12,9 +15,12 @@ import { Button } from "../ui/button.tsx";
 import { onThemeChange } from "../ui/shown-theme.ts";
 import type { Notify } from "../ui/toast.tsx";
 
+type StartRequest = BridgeRequest<"terminal.start">;
+type SignIn =
+  | Pick<Extract<StartRequest, { program: "sign-in" }>, "program" | "profile" | "tool">
+  | Pick<Extract<StartRequest, { program: "cloud-github" }>, "program" | "copy">;
 interface SignInTerminalProps {
-  profileId: string;
-  tool: ProfileTool;
+  signIn: SignIn;
   onDone: () => void;
   onClose: () => void;
   onAskLink: (address: string) => void;
@@ -30,8 +36,7 @@ const endings: Record<SessionEnding, string> = {
 };
 
 export function SignInTerminal({
-  profileId,
-  tool,
+  signIn,
   onDone,
   onClose,
   onAskLink,
@@ -40,6 +45,7 @@ export function SignInTerminal({
   const host = useRef<HTMLDivElement>(null);
   const outward = useRef({ onDone, onAskLink, notify });
   const [notice, setNotice] = useState<string>();
+  const [asked] = useState(signIn);
 
   useEffect(() => {
     outward.current = { onDone, onAskLink, notify };
@@ -79,9 +85,7 @@ export function SignInTerminal({
     });
     let queue: Promise<unknown> = invoke("terminal.start", {
       id,
-      program: "sign-in",
-      profile: profileId,
-      tool,
+      ...asked,
       cols,
       rows: signInRows,
     }).then((result) => {
@@ -123,7 +127,7 @@ export function SignInTerminal({
       void invoke("terminal.close", { id });
       terminal.dispose();
     };
-  }, [profileId, tool]);
+  }, [asked]);
 
   return (
     <div data-testid="sign-in-terminal" className="flex flex-col gap-2">

@@ -2929,6 +2929,8 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                     setPage({ kind: "settings", section: "settings-cloud" });
                   }}
                   onShowAgents={showProjectAgents}
+                  onAskLink={askTerminalLink}
+                  notify={notify}
                   start={sidebarLead}
                   frame={frameLook}
                   edges={centreEdges}

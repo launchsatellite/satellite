@@ -1230,6 +1230,13 @@ export const bridgeRequests = {
       }),
       z.strictObject({
         id: terminalId,
+        program: z.literal("cloud-github"),
+        copy: z.uuid(),
+        cols,
+        rows,
+      }),
+      z.strictObject({
+        id: terminalId,
         program: z.literal("shell"),
         workspace: workspaceRef,
         cols,

@@ -6,10 +6,10 @@ import {
   type CloudClient,
   type CloudSend,
 } from "../../cloud/cloud-client.ts";
-import { minuteMs, unknownWork, type CloudCopy } from "../../cloud/cloud-copy.ts";
+import { copyName, minuteMs, unknownWork, type CloudCopy } from "../../cloud/cloud-copy.ts";
 import { leaseMs, readReport } from "../../cloud/copy-renewal.ts";
-import type { CopyReport } from "../../cloud/kit-calls.ts";
-import { callKit, uploadKit, type Kit } from "../../cloud/kit-upload.ts";
+import { kitArguments, type CopyReport } from "../../cloud/kit-calls.ts";
+import { callKit, kitPath, uploadKit, type Kit } from "../../cloud/kit-upload.ts";
 import type {
   BridgeRequest,
   CloudCopyView,
@@ -267,6 +267,30 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
       read = false;
       problem = null;
       if (next !== null) void keepLooking(next, following.signal);
+    },
+    async githubSignIn(id: string): Promise<string[]> {
+      const of = team;
+      const one = known.get(id);
+      if (of === null || one?.copy.state !== "on" || one.report?.step !== "github") {
+        throw new BridgeFailure("refused", "That copy isn't waiting for a GitHub sign-in.");
+      }
+      const { signal } = following;
+      const project = await findProject((request) => vercel.sender(of.id)({ ...request, signal }));
+      if (project === undefined) throw new BridgeFailure("not-found", "That copy is gone.");
+      const open = one.report.sessions.find(({ program }) => program === "github");
+      const call = {
+        id: open?.id ?? randomUUID(),
+        program: "github",
+        agent: null,
+        workspace: "main",
+        command: null,
+        firstMessage: null,
+      } as const;
+      return vercel.withAccount([
+        ...["sandbox", "exec", "--interactive", "--no-extend-timeout"],
+        ...["--project", project.id, "--scope", of.id, copyName(one.copy)],
+        ...["--", "node", kitPath, ...kitArguments("open", call)],
+      ]);
     },
     add(asked: Asked, region: string): string {
       const of = team;

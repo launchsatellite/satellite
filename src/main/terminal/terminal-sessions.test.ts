@@ -160,6 +160,7 @@ describe("createTerminalSessions", () => {
       },
       environment: () => Promise.resolve(options.environment ?? emptyOverlay),
       ...(options.foldersOf === undefined ? {} : { foldersOf: options.foldersOf }),
+      githubSignIn: (copy) => Promise.resolve(["sandbox", "exec", copy]),
       listener: Promise.resolve(options.listener),
       last: options.last ?? fakeLast(),
       agents: {
@@ -333,6 +334,22 @@ describe("createTerminalSessions", () => {
     }
     expect(listener.open).not.toHaveBeenCalled();
     expect(last.get).not.toHaveBeenCalled();
+  });
+
+  it("a cloud copy's GitHub sign-in runs Vercel's command, outside every workspace", async () => {
+    const terminals = create();
+    const { mine } = owners();
+    const asks = { program: "cloud-github", copy: recorded, cols: 80, rows: 12 } as const;
+    await terminals.handlers["terminal.start"]({ id: terminalId(1), ...asks }, mine);
+    const { args, cwd, env } = spawnPty.mock.calls[0]?.[0] ?? {};
+    expect(args).toEqual(["sandbox", "exec", recorded]);
+    expect(cwd).toBe(home);
+    expect(env).toMatchObject({ VERCEL_TOKEN_STORAGE: "keyring" });
+    expect(terminals.quitStates()).toMatchObject({ sessions: 0 });
+    expect(terminals.roots()).toEqual([]);
+    await expect(
+      terminals.handlers["terminal.start"]({ id: terminalId(2), ...asks }, mine),
+    ).rejects.toMatchObject({ code: "refused" });
   });
 
   it("a sign-in for a same part is refused", async () => {
