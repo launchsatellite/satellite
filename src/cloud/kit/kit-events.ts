@@ -1,4 +1,4 @@
-import { appendFile, readFile, stat, writeFile } from "node:fs/promises";
+import { appendFile, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import {
@@ -31,6 +31,7 @@ export interface SessionStory {
 }
 
 const logLimit = 512 * 1024;
+const keptLines = 500;
 const agent = z.string().max(128).nullable();
 const place = z.object({ path: z.string().max(4096), named: z.boolean() });
 const eventLine = z.object({
@@ -45,7 +46,9 @@ const eventLine = z.object({
       place: place.optional(),
     }),
     z.object({ name: z.literal("StopFailure"), failure: turnFailure }),
-    z.object({ name: z.enum(["UserPromptSubmit", "Stop"]) }),
+    z.object({
+      name: z.enum(["UserPromptSubmit", "Stop", "AnswerKey", "DeclineKey", "Interrupted"]),
+    }),
     z.object({
       name: z.literal("Reported"),
       status: z.enum(["idle", "working", "needs-you", "done"]),
@@ -83,9 +86,15 @@ export async function logEvent(
     (entry) => entry.size,
     () => 0,
   );
-  const fresh = event.name === "UserPromptSubmit" || event.name === "Reported";
-  if (fresh && size > logLimit) await writeFile(file, line, { mode: 0o600 });
-  else await appendFile(file, line, { mode: 0o600 });
+  if (size <= logLimit) {
+    await appendFile(file, line, { mode: 0o600 });
+    return;
+  }
+  const kept = (await readFile(file, "utf8")).split("\n").slice(-keptLines).join("\n");
+  const begun = { at: Date.now(), conversation, event: { name: "UserPromptSubmit" } };
+  const next = `${file}.${String(process.pid)}`;
+  await writeFile(next, `${JSON.stringify(begun)}\n${kept}${line}`, { mode: 0o600 });
+  await rename(next, file);
 }
 
 export function storyOf(
@@ -136,7 +145,8 @@ export function storyOf(
       work = rested(work, event.agent, entry.at);
     }
     if (event.name === "Stop") work = rested(work, mainThread, entry.at);
-    if (event.name === "StopFailure") work = allRested(work, entry.at);
+    if (event.name === "StopFailure" || event.name === "Interrupted")
+      work = allRested(work, entry.at);
   }
   return { state, places: workPlaces(work), reported, conversation, at };
 }

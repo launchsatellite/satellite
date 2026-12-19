@@ -5,16 +5,17 @@ import type { StoredProject } from "../../main/projects/projects-file.ts";
 import type { ProjectStore } from "../../main/projects/project-list.ts";
 import { createSlots } from "../../main/projects/slots.ts";
 import { BridgeFailure } from "../../main/bridge/registry.ts";
-import { hasRemote, countUnpushed } from "../../main/workspaces/branch-tracking.ts";
 import { readWorkspaces } from "../../main/workspaces/workspace-reads.ts";
 import type { WorkspaceFolder } from "../../main/workspaces/worktree-nesting.ts";
 import { listWorktrees } from "../../main/workspaces/worktree-list.ts";
 import { bridgeLimits, type WorkspaceView } from "../../shared/bridge-contract.ts";
 import { deckId, isDeck } from "../../shared/deck.ts";
 import { githubRepository } from "../../shared/extensions/official.ts";
-import { isBranchName, shownWorktreeName } from "../../shared/workspace-name.ts";
-import { copyId } from "../kit-calls.ts";
-import { kitHome, projectFolder, readJson, writeJson } from "./kit-folders.ts";
+import { visibleText } from "../../shared/visible-text.ts";
+import { shownWorktreeName } from "../../shared/workspace-name.ts";
+import { copyId, problemChars, unpushedNames, type CopyReport } from "../kit-calls.ts";
+import { kitHome, projectFolder, readExisting, writeJson } from "./kit-folders.ts";
+import { run } from "./kit-run.ts";
 
 export type CopyRecord = z.output<typeof copyRecord>;
 
@@ -24,12 +25,15 @@ const copyRecord = z.object({
   setup: z.string().max(2000),
   step: z.enum(["github", "clone", "setup", "ready", "failed"]),
   setupState: z.enum(["none", "running", "done", "failed"]),
+  problem: z.string().max(problemChars).nullable(),
 });
 export const recordFile = join(kitHome, "copy.json");
+const nameChars = 255;
+const detachedName = "detached";
 const inSlot = createSlots(4);
 
 export function readRecord(): Promise<CopyRecord | undefined> {
-  return readJson(recordFile, copyRecord);
+  return readExisting(recordFile, copyRecord);
 }
 
 export function writeRecord(record: CopyRecord): Promise<void> {
@@ -55,14 +59,14 @@ export async function storedProject(record: CopyRecord): Promise<StoredProject> 
   const limit = bridgeLimits.outsideWorktreesPerProject;
   const workspaces = (listed?.worktrees.slice(1) ?? [])
     .flatMap(({ path: folder, branch, prunable, initializing }) =>
-      prunable || initializing || branch === null || !isBranchName(branch)
+      prunable || initializing
         ? []
         : [
             {
               id: folderKey(folder),
               name: shownWorktreeName(basename(folder)),
               path: folder,
-              branch,
+              branch: branch ?? detachedName,
             },
           ],
     )
@@ -105,21 +109,45 @@ export async function workspaceViews(project: StoredProject): Promise<WorkspaceV
   return workspaces.map((view) => ({ ...view, folder: folders.get(view.key) ?? "" }));
 }
 
-export async function unpushedBranches(
+async function lines(folder: string, ...args: string[]): Promise<string[]> {
+  const result = await run("git", ["-C", folder, ...args]);
+  return result.exitCode === 0 ? result.stdout.split("\n").filter((line) => line !== "") : [];
+}
+
+export async function unpushedWork(
   project: StoredProject,
   views: readonly WorkspaceView[],
-): Promise<string[]> {
-  if (isDeck(project.id)) return [];
-  const remote = await hasRemote(project.path);
-  const branches = [...new Set(views.flatMap(({ branch }) => branch ?? []))];
-  const counted = await Promise.all(
-    branches.map(async (branch) => {
-      const changed = views.some((view) => view.branch === branch && (view.changed ?? 0) > 0);
-      const count = remote === true ? await countUnpushed(project.path, branch) : 1;
-      return changed || count === null || count > 0 ? [branch] : [];
+): Promise<CopyReport["unpushed"]> {
+  if (isDeck(project.id)) return { names: [], more: 0 };
+  const only = ["--not", "--remotes"];
+  const tips = await lines(
+    project.path,
+    ...["log", "--branches", ...only, "--simplify-by-decoration", "--decorate=full"],
+    ...["--decorate-refs=refs/heads/", "--format=%D"],
+  );
+  const branches = tips.flatMap((line) =>
+    line.split(", ").flatMap((ref) => /refs\/heads\/(.+)$/.exec(ref)?.[1] ?? []),
+  );
+  const listed = (await listWorktrees(project.path))?.worktrees ?? [];
+  const detached = await Promise.all(
+    listed.map(async ({ path, head, branch }) => {
+      if (branch !== null || head === null) return [];
+      const ahead = await lines(project.path, "rev-list", "-n1", head, ...only, "--branches");
+      return ahead.length === 0 ? [] : [basename(path)];
     }),
   );
-  return counted.flat().slice(0, bridgeLimits.workspacesPerProject);
+  const folders = new Map(foldersOf(project).map(({ key, path }) => [key, path]));
+  const changed = views.flatMap(({ key, branch, changed: count }) =>
+    count === 0 ? [] : [branch ?? basename(folders.get(key) ?? project.path)],
+  );
+  const stashed = (await lines(project.path, "stash", "list")).length > 0 ? ["git stash"] : [];
+  const names = [...new Set([...branches, ...detached.flat(), ...changed, ...stashed])]
+    .map((name) => visibleText(name).slice(0, nameChars))
+    .filter((name) => name !== "");
+  return {
+    names: names.slice(0, unpushedNames),
+    more: Math.max(0, names.length - unpushedNames),
+  };
 }
 
 export function kitStore(project: StoredProject): ProjectStore {

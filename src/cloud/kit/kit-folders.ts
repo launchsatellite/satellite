@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import type { z } from "zod";
@@ -20,6 +20,12 @@ export async function readJson<T>(path: string, schema: z.ZodType<T>): Promise<T
   } catch {
     return undefined;
   }
+}
+
+export async function readExisting<T>(path: string, schema: z.ZodType<T>): Promise<T | undefined> {
+  const value = await readJson(path, schema);
+  if (value !== undefined || (await stat(path).catch(() => undefined)) === undefined) return value;
+  throw new Error("Satellite can't read what this copy holds.");
 }
 
 export async function writeJson(path: string, value: unknown): Promise<void> {

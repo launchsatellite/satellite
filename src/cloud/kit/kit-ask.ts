@@ -18,7 +18,7 @@ export async function ask({ channel, request }: KitCall<"ask">): Promise<unknown
   const roots = channel.startsWith("processes.") ? await sessionRoots() : [];
   const place = { home: kitHome, store: kitStore(project) };
   const route = createRouter({
-    ...createChanges(place).handlers,
+    ...createChanges({ ...place, waitsForTrial: true }).handlers,
     ...createFiles(place).handlers,
     ...createPullRequests({ ...place, onNeeding: () => undefined }).handlers,
     ...createProcesses({
@@ -40,6 +40,12 @@ export async function ask({ channel, request }: KitCall<"ask">): Promise<unknown
     if (file.success) {
       const { workspace, view } = file.data;
       await route("changes.list", { workspace, view }, owner);
+    }
+  }
+  if (channel === "pullRequest.log") {
+    const log = bridgeRequests["pullRequest.log"].request.safeParse(request);
+    if (log.success) {
+      await route("pullRequest.read", { workspace: log.data.workspace, detail: true }, owner);
     }
   }
   return route(channel, request, owner);

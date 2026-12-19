@@ -6,7 +6,7 @@ import { makeFolders } from "./kit-folders.ts";
 import { make, prepare, repeatSetup } from "./kit-make.ts";
 import { foldersOf, readRecord, storedProject } from "./kit-project.ts";
 import { report } from "./kit-report.ts";
-import { closeSession, hearHook, listen, openSession } from "./kit-sessions.ts";
+import { closeSession, hearHook, hearKey, listen, openSession } from "./kit-sessions.ts";
 
 const schemas: { [V in KitVerb]: z.ZodType<KitCall<V>> } = kitCalls;
 const verbs: { [V in KitVerb]: (call: KitCall<V>) => Promise<unknown> } = {
@@ -23,6 +23,7 @@ const verbs: { [V in KitVerb]: (call: KitCall<V>) => Promise<unknown> } = {
     return undefined;
   },
   close: ({ id }) => closeSession(id),
+  key: hearKey,
   hook: async ({ id, name }) => hearHook(id, name, await text(process.stdin)),
   listen: ({ id }) => listen(id),
 };

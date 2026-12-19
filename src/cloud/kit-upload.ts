@@ -12,7 +12,7 @@ export interface Kit {
 const home = "/vercel";
 const uploadMs = 30_000;
 const chunkChars = 60_000;
-const unpack = `const{mkdirSync,renameSync,writeFileSync}=require("node:fs"),{dirname}=require("node:path");const[to,...parts]=process.argv.slice(1);mkdirSync(dirname(to),{recursive:true,mode:448});writeFileSync(to+".next",require("node:zlib").brotliDecompressSync(Buffer.from(parts.join(""),"base64")),{mode:384});renameSync(to+".next",to)`;
+const unpack = `const{mkdirSync,renameSync,writeFileSync}=require("node:fs"),{dirname}=require("node:path");const[to,...parts]=process.argv.slice(1);mkdirSync(dirname(to),{recursive:true,mode:448});const next=to+"."+process.pid;writeFileSync(next,require("node:zlib").brotliDecompressSync(Buffer.from(parts.join(""),"base64")),{mode:384});renameSync(next,to)`;
 export const kitPath = `${home}/${kitFile}`;
 
 export function packKit(source: Buffer): Kit {

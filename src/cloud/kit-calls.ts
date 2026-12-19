@@ -31,6 +31,8 @@ export const askedChannel = z.enum([
   "processes.stop",
 ]);
 
+export const problemChars = 300;
+export const unpushedNames = 50;
 const sessionsLimit = 40;
 const placesLimit = 64;
 const setupChars = 2000;
@@ -61,6 +63,7 @@ export const kitCalls = {
     .refine(({ program, command }) => (program === "custom") === (command !== null)),
   close: z.strictObject({ id: z.uuid() }),
   ask: z.strictObject({ channel: askedChannel, request: z.unknown() }),
+  key: z.strictObject({ id: z.uuid(), name: z.enum(["AnswerKey", "DeclineKey", "Interrupted"]) }),
   hook: z.strictObject({ id: z.uuid(), name: z.string().max(40) }),
   listen: z.strictObject({ id: z.uuid() }),
   make: z.strictObject({}),
@@ -74,7 +77,11 @@ export const copyReport = z.strictObject({
   step: copyStep,
   setup: z.enum(["none", "running", "done", "failed"]),
   github: z.strictObject({ account: z.string().max(39).nullable() }).nullable(),
-  unpushed: z.array(z.string().min(1).max(255)).max(bridgeLimits.workspacesPerProject),
+  problem: z.string().max(problemChars).nullable(),
+  unpushed: z.strictObject({
+    names: z.array(z.string().min(1).max(255)).max(unpushedNames),
+    more: z.int().nonnegative(),
+  }),
   workspaces: z
     .array(workspaceView)
     .max(bridgeLimits.workspacesPerProject + bridgeLimits.outsideWorktreesPerProject + 1),

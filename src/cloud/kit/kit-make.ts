@@ -1,10 +1,11 @@
 import { spawn } from "node:child_process";
-import { appendFile, mkdir, rename, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 import { parseGhAuthStatus } from "../../main/tools/gh-auth.ts";
-import type { KitCall } from "../kit-calls.ts";
+import { visibleText } from "../../shared/visible-text.ts";
+import { problemChars, type KitCall } from "../kit-calls.ts";
 import {
   deckFolder,
   dropFolder,
@@ -16,16 +17,18 @@ import {
   sessionsFolder,
 } from "./kit-folders.ts";
 import { readRecord, recordFile, writeRecord, type CopyRecord } from "./kit-project.ts";
-import { run } from "./kit-run.ts";
+import { run, runIntoLog } from "./kit-run.ts";
 
 const signInFiles = [
   ".claude/.credentials.json",
   ".codex/auth.json",
+  ".codex/.credentials.json",
   ".grok/auth.json",
   ".config/gh/hosts.yml",
   ".git-credentials",
-  ".npmrc",
 ];
+const claudeSignInKeys = ["primaryApiKey", "oauthAccount", "customApiKeyResponses"];
+const npmSignIn = /_auth|_password|username/i;
 const cloneMs = 60 * 60_000;
 const setupMs = 60 * 60_000;
 const signInPollMs = 2000;
@@ -61,16 +64,6 @@ async function nameCommits(): Promise<void> {
   await run("git", ["config", "--global", "user.email", address]);
 }
 
-async function runSetup(record: CopyRecord): Promise<boolean> {
-  await writeFile(setupLog, "", { mode: 0o600 });
-  const result = await run("bash", ["-lc", record.setup], {
-    folder: projectFolder(record.repository),
-    timeoutMs: setupMs,
-  });
-  await appendFile(setupLog, `${result.stdout}${result.stderr}`);
-  return result.exitCode === 0;
-}
-
 export function startMaker(record: CopyRecord): void {
   if ((record.step === "ready" || record.step === "failed") && record.setupState !== "running") {
     return;
@@ -84,27 +77,71 @@ export function startMaker(record: CopyRecord): void {
   child.unref();
 }
 
+async function rewrite(path: string, change: (text: string) => string): Promise<void> {
+  const text = await readFile(path, "utf8").catch(() => undefined);
+  if (text === undefined) return;
+  try {
+    await writeFile(path, change(text), { mode: 0o600 });
+  } catch {
+    await dropFolder(path);
+  }
+}
+
+function withoutClaudeSignIn(text: string): string {
+  const settings = z.record(z.string(), z.unknown()).parse(JSON.parse(text));
+  const kept = Object.entries(settings).filter(([key]) => !claudeSignInKeys.includes(key));
+  return JSON.stringify(Object.fromEntries(kept));
+}
+
 async function startFresh(): Promise<void> {
   await dropFolder(recordFile);
   for (const file of signInFiles) await dropFolder(join(home, file));
+  await rewrite(join(home, ".claude.json"), withoutClaudeSignIn);
+  await rewrite(join(home, ".npmrc"), (text) =>
+    text
+      .split("\n")
+      .filter((line) => !npmSignIn.test(line))
+      .join("\n"),
+  );
+  for (const key of ["user.name", "user.email"]) {
+    await run("git", ["config", "--global", "--unset-all", key]);
+  }
   await dropFolder(sessionsFolder);
   await makeFolders();
 }
 
+function lastLine(text: string): string | null {
+  const line = text.trim().split("\n").at(-1) ?? "";
+  return line === "" ? null : visibleText(line).slice(0, problemChars);
+}
+
 export async function prepare({ copy, repository, setup }: KitCall<"prepare">): Promise<void> {
   const known = await readRecord();
-  const same = known?.copy === copy && known.repository === repository;
-  if (same && known.step !== "failed") {
+  if (known?.copy === copy && known.step !== "failed") {
     startMaker(known);
     return;
   }
-  if (!same) await startFresh();
+  if (known?.copy !== copy) await startFresh();
   if (repository === null) {
     await mkdir(deckFolder, { recursive: true, mode: 0o700 });
-    await writeRecord({ copy, repository, setup: "", step: "ready", setupState: "none" });
+    await writeRecord({
+      copy,
+      repository,
+      setup: "",
+      step: "ready",
+      setupState: "none",
+      problem: null,
+    });
     return;
   }
-  const record: CopyRecord = { copy, repository, setup, step: "github", setupState: "none" };
+  const record: CopyRecord = {
+    copy,
+    repository,
+    setup,
+    step: "github",
+    setupState: "none",
+    problem: null,
+  };
   await writeRecord(record);
   startMaker(record);
 }
@@ -144,17 +181,21 @@ export async function make(): Promise<void> {
       () => false,
     );
     const cloned = there
-      ? { exitCode: 0 }
+      ? { exitCode: 0, stderr: "" }
       : await run("gh", ["repo", "clone", repository, making], { timeoutMs: cloneMs });
     if (cloned.exitCode !== 0) {
-      await move({ step: "failed" });
+      await move({ step: "failed", problem: lastLine(cloned.stderr) });
       return;
     }
     if (!there) await rename(making, folder);
     await move(record.setup === "" ? { step: "ready" } : { step: "setup", setupState: "running" });
   }
   if (record.setupState === "running") {
-    const done = await runSetup(record);
-    await move({ step: "ready", setupState: done ? "done" : "failed" });
+    const exitCode = await runIntoLog("bash", ["-lc", record.setup], {
+      folder: projectFolder(repository),
+      timeoutMs: setupMs,
+      log: setupLog,
+    });
+    await move({ step: "ready", setupState: exitCode === 0 ? "done" : "failed" });
   }
 }

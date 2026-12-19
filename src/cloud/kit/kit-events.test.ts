@@ -38,6 +38,15 @@ describe("what a session's events say", () => {
     expect(restarted.conversation).toBe(conversation);
   });
 
+  it("takes an answered, declined or interrupted turn from the keys a terminal heard", () => {
+    const asked = [{ name: "UserPromptSubmit" }, { name: "PermissionRequest", agent: "" }];
+    const after = (name: string) => story(...asked, { name }).state.status;
+    expect([after("AnswerKey"), after("DeclineKey")]).toEqual(["working", "idle"]);
+    const interrupted = story({ name: "UserPromptSubmit" }, edited, { name: "Interrupted" });
+    expect(interrupted.state.status).toBe("idle");
+    expect(interrupted.places.map(({ active }) => active)).toEqual([false]);
+  });
+
   it("skips lines it can't read, such as one cut off by a stop", () => {
     const text = `nonsense\n${JSON.stringify({ at: 1, conversation, event: { name: "UserPromptSubmit" } })}\n{"at":2,"ev`;
     expect(storyOf(text, "main", folders).state.status).toBe("working");

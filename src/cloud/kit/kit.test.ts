@@ -1,6 +1,14 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
-import { mkdtempSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,7 +32,8 @@ function machine() {
   const seed = join(home, "seed");
   mkdirSync(bin);
   writeFileSync(join(bin, "gh"), gh);
-  chmodSync(join(bin, "gh"), 0o755);
+  writeFileSync(join(bin, "flock"), "#!/bin/sh\nexit 1\n");
+  for (const tool of ["gh", "flock"]) chmodSync(join(bin, tool), 0o755);
   const env = {
     HOME: home,
     SEED: seed,
@@ -63,7 +72,7 @@ describe.skipIf(process.platform === "win32")("the script in a copy", () => {
       { key: "main", branch: "main", changed: 1, folder },
       { name: "cart", branch: "fix/cart", inside: "main" },
     ]);
-    expect(seen.unpushed).toEqual(["main"]);
+    expect(seen.unpushed).toEqual({ names: ["main"], more: 0 });
 
     const workspace = { projectId: copy, workspace: "main" };
     const request = { workspace, view: "uncommitted", path: "made.txt" };
@@ -74,25 +83,126 @@ describe.skipIf(process.platform === "win32")("the script in a copy", () => {
     });
   }, 60_000);
 
-  it("drops the sign-ins and the record it was copied with, and only then", () => {
+  it("names every piece of work that isn't on GitHub, wherever it sits", () => {
+    const { home, git, call, report } = machine();
+    call("prepare", { ...prepared, setup: "" });
+    call("make", {});
+    const folder = join(home, "projects", "shop");
+    expect(report().unpushed).toEqual({ names: [], more: 0 });
+    git(folder, "switch", "-qc", "feat/left");
+    git(folder, "commit", "-qm", "feat: one", "--allow-empty");
+    git(folder, "commit", "-qm", "feat: two", "--allow-empty");
+    git(folder, "switch", "-q", "main");
+    git(folder, "worktree", "add", "-q", "--detach", ".claude/worktrees/loose");
+    git(join(folder, ".claude/worktrees/loose"), "commit", "-qm", "fix: loose", "--allow-empty");
+    writeFileSync(join(folder, "README.md"), "Changed\n");
+    git(folder, "stash");
+    const seen = report();
+    expect(seen.unpushed.names.toSorted()).toEqual(["feat/left", "git stash", "loose"]);
+    expect(seen.workspaces).toMatchObject([{ key: "main" }, { name: "loose", branch: null }]);
+  }, 60_000);
+
+  it("doesn't wait for what a setup command leaves running, and repeats it when asked", () => {
     const { home, call, report } = machine();
-    const signIn = join(home, ".claude", ".credentials.json");
-    mkdirSync(join(home, ".claude"));
-    writeFileSync(signIn, "{}");
-    call("prepare", { copy: "deck", repository: null, setup: "" });
-    expect(existsSync(signIn)).toBe(false);
-    writeFileSync(signIn, "{}");
-    call("prepare", { copy: "deck", repository: null, setup: "" });
-    expect(existsSync(signIn)).toBe(true);
+    const folder = join(home, "projects", "shop");
+    call("prepare", { ...prepared, setup: "sleep 20 & echo started" });
+    const begun = Date.now();
+    call("make", {});
+    expect(Date.now() - begun).toBeLessThan(15_000);
+    expect(report()).toMatchObject({ step: "ready", setup: "done" });
+    expect(call("setup", { setup: "exit 3" }).status).toBe(0);
+    expect(report().setup).toBe("running");
+    call("make", {});
+    expect(report()).toMatchObject({ step: "ready", setup: "failed" });
+    expect(existsSync(folder)).toBe(true);
+  }, 60_000);
+
+  it("says why a clone failed and tries again when asked", () => {
+    const { home, git, call, report } = machine();
+    renameSync(join(home, "seed"), join(home, "gone"));
     call("prepare", prepared);
-    expect(existsSync(signIn)).toBe(false);
+    call("make", {});
+    const failed = report();
+    expect(failed.step).toBe("failed");
+    expect(failed.problem).toContain("seed");
+    renameSync(join(home, "gone"), join(home, "seed"));
+    call("prepare", prepared);
+    call("make", {});
+    expect(report()).toMatchObject({ step: "ready", problem: null });
+    expect(git(join(home, "projects", "shop"), "branch", "--show-current")).toBe("main\n");
+  }, 60_000);
+
+  it("shows a conflict with the base in one answer", () => {
+    const { home, git, call } = machine();
+    call("prepare", { ...prepared, setup: "" });
+    call("make", {});
+    const folder = join(home, "projects", "shop");
+    const seed = join(home, "seed");
+    writeFileSync(join(seed, "README.md"), "Theirs\n");
+    git(seed, "commit", "-qam", "docs: theirs");
+    git(folder, "switch", "-qc", "feat/ours");
+    writeFileSync(join(folder, "README.md"), "Ours\n");
+    git(folder, "commit", "-qam", "docs: ours");
+    git(folder, "fetch", "-q");
+    const workspace = { projectId: copy, workspace: "main" };
+    const list = call("ask", { channel: "changes.list", request: { workspace, view: "branch" } });
+    expect(list.stdout).toMatch(/"conflict":\{"kind"/);
+  }, 60_000);
+
+  it("drops what the base signed in with, and only for a new copy", () => {
+    const { home, call, report } = machine();
+    const signIns = [
+      ".claude/.credentials.json",
+      ".codex/auth.json",
+      ".codex/.credentials.json",
+      ".grok/auth.json",
+      ".config/gh/hosts.yml",
+      ".git-credentials",
+    ].map((file) => join(home, file));
+    for (const folder of [".claude", ".codex", ".grok", ".config/gh"]) {
+      mkdirSync(join(home, folder), { recursive: true });
+    }
+    const signIn = () => {
+      for (const file of signIns) writeFileSync(file, "{}");
+    };
+    const left = () => signIns.filter((file) => existsSync(file)).length;
+    signIn();
+    writeFileSync(join(home, ".claude.json"), '{"primaryApiKey":"k","theme":"dark"}');
+    writeFileSync(join(home, ".npmrc"), "prefix=/opt\n//registry.npmjs.org/:_authToken=t\n");
+    writeFileSync(join(home, ".gitconfig"), "[user]\n\tname = base\n\temail = base@acme.dev\n");
+    call("prepare", prepared);
+    expect(left()).toBe(0);
+    expect(readFileSync(join(home, ".claude.json"), "utf8")).toBe('{"theme":"dark"}');
+    expect(readFileSync(join(home, ".npmrc"), "utf8")).toBe("prefix=/opt\n");
+    expect(readFileSync(join(home, ".gitconfig"), "utf8")).not.toContain("base");
+    signIn();
+    call("prepare", { ...prepared, repository: "acme/renamed" });
+    expect(left()).toBe(signIns.length);
     expect(report().step).toBe("github");
+    writeFileSync(join(home, ".satellite", "copy.json"), "{}");
+    expect(call("prepare", prepared).stderr).toContain("can't read");
+    expect(left()).toBe(signIns.length);
+  }, 60_000);
+
+  it("keeps a long turn's events short without losing the turn", () => {
+    const { home, call } = machine();
+    const session = join(home, ".satellite", "sessions", copy);
+    mkdirSync(session, { recursive: true });
+    const events = join(session, "events");
+    const line = { at: 1, conversation: null, event: { name: "PostToolUse", agent: "" } };
+    writeFileSync(events, `${JSON.stringify(line)}\n`.repeat(9000));
+    const body = JSON.stringify({ session_id: copy });
+    expect(call("hook", { id: copy, name: "PostToolUse" }, body).status).toBe(0);
+    const kept = readFileSync(events, "utf8").split("\n");
+    expect(kept.length).toBeLessThan(600);
+    expect(kept[0]).toContain("UserPromptSubmit");
+    expect(kept.at(-2)).toContain(copy);
   }, 60_000);
 
   it("answers only the requests it lists", () => {
     const { call } = machine();
     call("prepare", { copy: "deck", repository: null, setup: "" });
-    expect(call("ask", { channel: "projects.remove", request: {} }).status).toBe(1);
+    expect(call("ask", { channel: "projects.remove", request: {} }).stderr).toContain("channel");
     expect(() => kitArguments("close", { id: "x; rm" })).toThrow();
   }, 60_000);
 });

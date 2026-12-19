@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { hostname } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
@@ -35,9 +35,11 @@ const sessionRecord = z.object({
   createdAt: z.int().nonnegative(),
   boot: z.string(),
 });
+const reports = new Set(["codex", "grok", "custom"]);
 const sessionsLimit = 40;
 const titleChars = 200;
 const quietMs = 15_000;
+const placedQuietMs = 10 * 60_000;
 const configFile = join(kitHome, "tmux.conf");
 const tmuxConfig = `set -g status off
 set -g prefix None
@@ -51,8 +53,13 @@ set -g focus-events on
 set -g window-size latest
 set -g set-titles on
 set -g set-titles-string "#{pane_title}"
+set -g exit-empty off
 unbind-key -a
+unbind-key -q -n MouseDown3Pane
+unbind-key -q -n M-MouseDown3Pane
+set-hook -g session-closed "run-shell -b 'sleep 10 && ! tmux -L satellite has-session -t =#{hook_session_name} 2>/dev/null && touch ${sessionsFolder}/#{hook_session_name}/ended 2>/dev/null || true'"
 `;
+const startFromFile = 'mapfile -d "" -t words < "$1"; exec "${words[@]}"';
 const paneFormat = [
   "#{session_name}",
   "#{pane_pid}",
@@ -65,15 +72,37 @@ function tmuxArgs(...args: string[]): string[] {
   return ["-u", "-L", "satellite", "-f", configFile, ...args];
 }
 
-function recordFile(id: string): string {
-  return join(sessionsFolder, id, "session.json");
-}
-
 function bootId(): Promise<string> {
   return readFile("/proc/sys/kernel/random/boot_id", "utf8").then(
     (text) => text.trim(),
     () => "unknown",
   );
+}
+
+function endedFile(id: string): string {
+  return join(sessionsFolder, id, "ended");
+}
+
+function launchFile(id: string): string {
+  return join(sessionsFolder, id, "launch");
+}
+
+function exists(path: string): Promise<boolean> {
+  return stat(path).then(
+    () => true,
+    () => false,
+  );
+}
+
+async function holdsConversation(conversation: string): Promise<boolean> {
+  const projects = join(home, ".claude", "projects");
+  const folders = await readdir(projects).catch(() => []);
+  const held = folders.map((folder) => exists(join(projects, folder, `${conversation}.jsonl`)));
+  return (await Promise.all(held)).includes(true);
+}
+
+function recordFile(id: string): string {
+  return join(sessionsFolder, id, "session.json");
 }
 
 function kitCommand(verb: string, call: object): string {
@@ -127,7 +156,7 @@ async function launchOf(call: Open, resumed: boolean): Promise<string[]> {
       const settings = await claudeSettings(call.id);
       const { conversation } = await readStory(call.id, call.workspace, []);
       const start =
-        resumed && conversation !== null
+        resumed && conversation !== null && (await holdsConversation(conversation))
           ? ({ kind: "resume", sessionId: conversation } as const)
           : ({
               kind: "new",
@@ -167,16 +196,6 @@ export async function openSession(
       throw new Error("This copy already holds 40 sessions. Close one first.");
     }
     await mkdir(join(sessionsFolder, call.id), { recursive: true, mode: 0o700 });
-    const boot = await bootId();
-    await writeJson(recordFile(call.id), {
-      id: call.id,
-      program: call.program,
-      agent: call.agent,
-      workspace: call.workspace,
-      command: call.command,
-      createdAt: known?.createdAt ?? Date.now(),
-      boot,
-    });
     const launch = await launchOf(call, known !== undefined);
     const [program = ""] = launch;
     const found = await run("bash", ["-lc", 'command -v -- "$1"', "satellite", program]);
@@ -185,6 +204,10 @@ export async function openSession(
       throw new Error(`${visibleText(program)} isn't installed in this copy.`);
     }
     await logEvent(call.id, { name: "Unreported" }, null);
+    await dropFolder(endedFile(call.id));
+    await writeFile(launchFile(call.id), launch.map((word) => `${word}\0`).join(""), {
+      mode: 0o600,
+    });
     const started = await run(
       "tmux",
       tmuxArgs(
@@ -201,20 +224,26 @@ export async function openSession(
         "--",
         "bash",
         "-lc",
-        'exec "$@"',
+        startFromFile,
         "satellite",
-        ...launch,
+        launchFile(call.id),
+        ...(reports.has(call.program)
+          ? [";", "pipe-pane", "-t", `=${call.id}:`, kitCommand("listen", { id: call.id })]
+          : []),
       ),
     );
     if (started.exitCode !== 0 && !(await panes()).has(call.id)) {
       throw new Error("That session couldn't start in this copy.");
     }
-    if (call.program === "codex" || call.program === "grok" || call.program === "custom") {
-      await run(
-        "tmux",
-        tmuxArgs("pipe-pane", "-t", `=${call.id}:`, kitCommand("listen", { id: call.id })),
-      );
-    }
+    await writeJson(recordFile(call.id), {
+      id: call.id,
+      program: call.program,
+      agent: call.agent,
+      workspace: call.workspace,
+      command: call.command,
+      createdAt: known?.createdAt ?? Date.now(),
+      boot: await bootId(),
+    });
   }
   const attached = spawnSync("tmux", tmuxArgs("attach-session", "-t", `=${call.id}`), {
     stdio: "inherit",
@@ -232,6 +261,10 @@ export async function hearHook(id: string, name: string, body: string): Promise<
   if (event === undefined) return;
   const heard = readHookEvent(event, body);
   await logEvent(id, heard.event, heard.sessionId);
+}
+
+export async function hearKey({ id, name }: KitCall<"key">): Promise<void> {
+  await logEvent(id, { name }, null);
 }
 
 export async function listen(id: string): Promise<void> {
@@ -271,15 +304,19 @@ export async function readSessions(folders: readonly WorkspaceFolder[]): Promise
       const pane = open.get(record.id);
       const story = await readStory(record.id, record.workspace, folders);
       const activeAt = Math.max(pane?.activeAt ?? 0, story.at, record.createdAt);
-      const working = story.places.some(({ active }) => active);
-      const silent = story.state.status === "working" && !working && now - activeAt > quietMs;
+      const placed = story.places.some(({ active }) => active);
+      const silent =
+        story.state.status === "working" &&
+        !story.reported &&
+        now - activeAt > (placed ? placedQuietMs : quietMs);
+      const ended = record.boot === boot || (await exists(endedFile(record.id)));
       return {
         id: record.id,
         program: record.program,
         agent: record.agent,
         workspace: record.workspace,
         title: pane?.title ?? "",
-        state: pane !== undefined ? "running" : record.boot === boot ? "ended" : "asleep",
+        state: pane !== undefined ? "running" : ended ? "ended" : "asleep",
         status: pane === undefined ? "stopped" : silent ? "idle" : story.state.status,
         failure: story.state.failure ?? null,
         reported: story.reported,

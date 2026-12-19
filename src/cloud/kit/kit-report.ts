@@ -8,7 +8,7 @@ import {
   foldersOf,
   readRecord,
   storedProject,
-  unpushedBranches,
+  unpushedWork,
   workspaceViews,
 } from "./kit-project.ts";
 import { readSessions } from "./kit-sessions.ts";
@@ -28,7 +28,7 @@ export async function report({ since, waitMs }: KitCall<"report">): Promise<Copy
   let readAt = 0;
   let project: Awaited<ReturnType<typeof storedProject>> | undefined;
   let workspaces: WorkspaceView[] = [];
-  let unpushed: string[] = [];
+  let unpushed: CopyReport["unpushed"] = { names: [], more: 0 };
   let github: CopyReport["github"] = null;
   for (;;) {
     const record = await readRecord();
@@ -43,7 +43,7 @@ export async function report({ since, waitMs }: KitCall<"report">): Promise<Copy
       if (record.step === "ready") {
         project = await storedProject(record);
         workspaces = await workspaceViews(project);
-        unpushed = await unpushedBranches(project, workspaces);
+        unpushed = await unpushedWork(project, workspaces);
       }
     }
     const sessions = await readSessions(project === undefined ? [] : foldersOf(project));
@@ -51,6 +51,7 @@ export async function report({ since, waitMs }: KitCall<"report">): Promise<Copy
       version,
       step: record.step,
       setup: record.setupState,
+      problem: record.problem,
       github,
       unpushed,
       workspaces,
