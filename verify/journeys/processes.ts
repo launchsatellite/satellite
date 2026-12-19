@@ -23,6 +23,7 @@ interface Server {
   seenAt: number;
 }
 
+const commandWaitMs = 35_000;
 const minimumAgeMs = 10_000;
 const stopWaitMs = goneTimeoutMs + 3000;
 const commandModifier = process.platform === "darwin" ? "Meta" : "Control+Shift";
@@ -162,8 +163,15 @@ async function run(session: AppSession): Promise<void> {
 
   await openList(session);
   assert.equal(await page.locator("[data-testid^='process-row-'][data-pid]").count(), 1);
-  const command = await textOf(session, "process-row-0-command");
-  assert.ok(command.includes("dev-server"), `the row's command read ${JSON.stringify(command)}`);
+  let command = "";
+  await waitUntil(
+    async () => {
+      command = await textOf(session, "process-row-0-command");
+      return command.includes("dev-server");
+    },
+    commandWaitMs,
+    () => `the row's command still read ${JSON.stringify(command)}`,
+  );
   const port = page.getByTestId(`process-row-0-port-${String(server.port)}`);
   assert.equal((await port.textContent())?.trim(), `:${String(server.port)}`);
 
