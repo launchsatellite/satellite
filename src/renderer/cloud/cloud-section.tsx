@@ -1,20 +1,18 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState } from "react";
 import type {
-  BridgeResult,
+  CloudView,
   CloudAccount,
   CloudTeam,
   InstallFix,
 } from "../../shared/bridge-contract.ts";
+import { CloudAgents } from "./cloud-agents.tsx";
+import { CloudCard, Row, type Ask } from "./cloud-card.tsx";
 import { invoke } from "../bridge/bridge-client.ts";
 import { Button } from "../ui/button.tsx";
 import { Icon } from "../ui/icon.tsx";
 import { Select } from "../ui/select.tsx";
-import { StatusPixel, type PixelState } from "../ui/status-pixel.tsx";
 import type { Notify } from "../ui/toast.tsx";
 
-type Ask = (call: () => Promise<BridgeResult<unknown>>) => void;
-
-const note = "text-[12px] text-dim";
 const project = <span className="whitespace-nowrap">satellite-cloud</span>;
 const planNames = { hobby: "Hobby", pro: "Pro", enterprise: "Enterprise" } as const;
 const planLimits = {
@@ -32,39 +30,6 @@ function keptIn(): string {
 function listed(names: readonly string[], more: number): string {
   const all = more === 0 ? names : [...names, more === 1 ? "1 other" : `${String(more)} others`];
   return new Intl.ListFormat("en-GB", { type: "conjunction" }).format(all);
-}
-
-function Row({
-  name,
-  detail,
-  pixel,
-  icon,
-  testId,
-  children,
-}: {
-  name: string;
-  detail?: ReactNode;
-  pixel?: PixelState;
-  icon?: ReactNode;
-  testId?: string;
-  children?: ReactNode;
-}) {
-  return (
-    <div
-      data-testid={testId}
-      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line px-4 py-3 first:border-t-0"
-    >
-      <div className="flex min-w-[220px] flex-1 items-center gap-3">
-        {pixel !== undefined && <StatusPixel state={pixel} />}
-        {icon}
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <p className="text-[13px] break-words text-fg">{name}</p>
-          {detail !== undefined && <div className={`${note} break-words`}>{detail}</div>}
-        </div>
-      </div>
-      {children !== undefined && <div className="flex items-center gap-3">{children}</div>}
-    </div>
-  );
 }
 
 function Fix({ lead, fix }: { lead: string; fix: InstallFix }) {
@@ -360,16 +325,9 @@ function VercelCard({ account, busy, ask }: { account: CloudAccount; busy: boole
   }
 }
 
-export function CloudSection({ account, notify }: { account: CloudAccount; notify: Notify }) {
+export function CloudSection({ view, notify }: { view: CloudView; notify: Notify }) {
   const [busy, setBusy] = useState(false);
-  const card = useRef<HTMLDivElement>(null);
-  const asked = useRef(false);
-  useEffect(() => {
-    const focused = document.activeElement;
-    if (asked.current && (focused === null || focused === document.body)) card.current?.focus();
-  }, [account, busy]);
   const ask: Ask = (call) => {
-    asked.current = true;
     setBusy(true);
     void call().then((answer) => {
       setBusy(false);
@@ -377,21 +335,13 @@ export function CloudSection({ account, notify }: { account: CloudAccount; notif
     });
   };
   return (
-    <div className="flex flex-col gap-2">
-      <h4 id="cloud-vercel-title" className="text-[11px] font-semibold text-dim">
-        Vercel
-      </h4>
-      <div
-        ref={card}
-        tabIndex={-1}
-        role="group"
-        aria-labelledby="cloud-vercel-title"
-        data-testid="cloud-vercel"
-        aria-live="polite"
-        className="overflow-hidden outline-none rounded-[10px] border border-line bg-raised"
-      >
-        <VercelCard account={account} busy={busy} ask={ask} />
-      </div>
+    <div className="flex flex-col gap-6">
+      <CloudCard name="Vercel" testId="cloud-vercel">
+        <VercelCard account={view.account} busy={busy} ask={ask} />
+      </CloudCard>
+      <CloudCard name="Agents" testId="cloud-agents">
+        <CloudAgents view={view} busy={busy} ask={ask} />
+      </CloudCard>
     </div>
   );
 }

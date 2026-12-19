@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { agentKey, type AgentKey } from "../shared/bridge-contract.ts";
+import { agentId, agentKey, type AgentId, type AgentKey } from "../shared/bridge-contract.ts";
 import { githubRepository } from "../shared/extensions/official.ts";
 import { visibleText } from "../shared/visible-text.ts";
 import { networkOf, type CloudNetwork } from "./network.ts";
@@ -12,14 +12,17 @@ export interface CopyRef {
   readonly kind: CopyKind;
   readonly id: string;
 }
+export type InstalledAgents = Readonly<Partial<Record<AgentId, string>>>;
 export interface CopyChoices {
   readonly repository: string | null;
   readonly agent: AgentKey;
   readonly quiet: QuietTime;
   readonly keep: boolean;
   readonly unpushed: string;
+  readonly installed?: InstalledAgents;
 }
 export interface CloudCopy extends CopyRef, CopyChoices {
+  readonly installed: InstalledAgents;
   readonly state: CopyState;
   readonly session: string;
   readonly size: number;
@@ -47,6 +50,7 @@ export const quietMs: Readonly<Record<QuietTime, number>> = {
 
 const namePrefix = "satellite-";
 const unpushedChars = 200;
+const agentVersion = z.string().regex(/^[0-9][0-9A-Za-z.+-]{0,39}$/);
 const regionName = z.string().regex(/^[a-z]{3}[0-9]{1,2}$/);
 const states: ReadonlyMap<string, CopyState> = new Map([
   ["pending", "waking"],
@@ -73,6 +77,26 @@ export const sandboxRecord = z.object({
   tags: z.record(z.string(), z.string().catch("")).optional().catch(undefined),
 });
 
+function installedTag(installed: InstalledAgents): string {
+  return agentId.options
+    .flatMap((agent) => {
+      const version = agentVersion.safeParse(installed[agent]);
+      return version.success ? [`${agent}=${version.data}`] : [];
+    })
+    .join(" ");
+}
+
+function installedOf(tag: string): InstalledAgents {
+  return Object.fromEntries(
+    tag.split(" ").flatMap((part) => {
+      const [name, value] = part.split("=");
+      const agent = agentId.safeParse(name);
+      const version = agentVersion.safeParse(value);
+      return agent.success && version.success ? [[agent.data, version.data]] : [];
+    }),
+  );
+}
+
 function refOf(name: string): CopyRef | undefined {
   if (!name.startsWith(namePrefix)) return undefined;
   const id = name.slice(namePrefix.length);
@@ -92,6 +116,7 @@ export function copyTags(
   choices: CopyChoices,
   network: CloudNetwork,
 ): Record<string, string> {
+  const agents = installedTag(choices.installed ?? {});
   return {
     satellite: kind,
     settings: [choices.agent, choices.quiet, choices.keep ? "keep" : "expire", network.kind].join(
@@ -99,6 +124,7 @@ export function copyTags(
     ),
     ...(choices.repository === null ? {} : { repository: choices.repository }),
     ...(choices.unpushed === "" ? {} : { unpushed: choices.unpushed.slice(0, unpushedChars) }),
+    ...(agents === "" ? {} : { agents }),
   };
 }
 
@@ -118,6 +144,7 @@ export function copyOf(record: z.output<typeof sandboxRecord>): CloudCopy | unde
     quiet: quietTime.catch("30m").parse(quiet),
     keep: keep === "keep",
     unpushed: visibleText((tags["unpushed"] ?? "").slice(0, unpushedChars)),
+    installed: installedOf(tags["agents"] ?? ""),
     state,
     session: record.currentSessionId,
     size: record.vcpus ?? 2,

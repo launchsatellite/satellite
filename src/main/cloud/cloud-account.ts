@@ -1,16 +1,21 @@
-import { CloudRefusal } from "../../cloud/cloud-client.ts";
 import type { CloudAccount, CloudView } from "../../shared/bridge-contract.ts";
-import { visibleText } from "../../shared/visible-text.ts";
 import { BridgeFailure, type BridgeHandlers, type BridgeOwner } from "../bridge/registry.ts";
 import { installCommand } from "../platform/install-commands.ts";
-import { AbandonedRun, ToolStopped } from "../platform/tools.ts";
 import type { checkVercel } from "../tools/tool-check.ts";
+import { createCloudBase } from "./cloud-base.ts";
+import { cloudProblem, ranOut } from "./cloud-problem.ts";
 import type { CloudSettingsFile } from "./cloud-settings.ts";
 import { deviceAddress, deviceCode, isSignedIn, readAccount } from "./vercel-account.ts";
 import type { Vercel } from "./vercel-command.ts";
 
 type CloudChannel =
-  "cloud.state" | "cloud.connect" | "cloud.cancel" | "cloud.sign-out" | "cloud.team";
+  | "cloud.state"
+  | "cloud.connect"
+  | "cloud.cancel"
+  | "cloud.sign-out"
+  | "cloud.team"
+  | "cloud.base"
+  | "cloud.agent";
 export interface CloudAccountOptions {
   readonly shown: boolean;
   readonly vercel: Vercel;
@@ -27,7 +32,6 @@ export interface Cloud {
 const loginMs = 15 * 60_000;
 const answerMs = 30_000;
 const browserGapMs = 1000;
-const problemChars = 300;
 const unread: ReadonlySet<CloudAccount["state"]> = new Set([
   "missing",
   "too-old",
@@ -35,18 +39,10 @@ const unread: ReadonlySet<CloudAccount["state"]> = new Set([
   "unread",
 ]);
 
-function ranOut(error: unknown): boolean {
-  return error instanceof ToolStopped || error instanceof AbandonedRun;
-}
-
-function problemOf(error: unknown): string {
-  if (ranOut(error)) return "Vercel didn't answer in time.";
-  if (error instanceof CloudRefusal || error instanceof BridgeFailure) {
-    const sentence = visibleText(error.message).slice(0, problemChars);
-    if (sentence !== "") return sentence;
-  }
-  console.error("Satellite could not read the Vercel account", error);
-  return "Satellite couldn't run Vercel's command.";
+function usableTeam(account: CloudAccount): string | null {
+  if (account.state !== "connected" || account.team === null) return null;
+  const { id, others, more, trusted } = account.team;
+  return trusted || others.length + more === 0 ? id : null;
 }
 
 export function createCloudAccount({
@@ -75,10 +71,17 @@ export function createCloudAccount({
     }
   };
 
+  const view = (): CloudView => ({ account, ...base.view() });
+  const tell = () => {
+    const shownNow = view();
+    for (const owner of watching) owner.emit("cloud.changed", shownNow);
+  };
+  const base = createCloudBase(vercel, tell);
+
   const show = (next: CloudAccount) => {
     account = next;
-    const view: CloudView = { account };
-    for (const owner of watching) owner.emit("cloud.changed", view);
+    if (next.state !== "reading") base.follow(usableTeam(next));
+    tell();
   };
 
   const begin = (): AbortSignal => {
@@ -106,7 +109,7 @@ export function createCloudAccount({
       next = await track(find(signal));
     } catch (error) {
       if (signal.aborted) return;
-      next = { state: "unread", problem: problemOf(error) };
+      next = { state: "unread", problem: cloudProblem(error) };
     }
     if (signal.aborted) return;
     reading = false;
@@ -140,7 +143,7 @@ export function createCloudAccount({
     } catch (error) {
       if (signal.aborted) return;
       const late = "That code ran out. Connect again for a new one.";
-      show({ state: "signed-out", problem: ranOut(error) ? late : problemOf(error) });
+      show({ state: "signed-out", problem: ranOut(error) ? late : cloudProblem(error) });
     }
   };
 
@@ -184,7 +187,7 @@ export function createCloudAccount({
           if (unread.has(account.state)) show({ state: "reading" });
           void refresh(begin());
         }
-        return Promise.resolve({ account });
+        return Promise.resolve(view());
       },
       "cloud.connect": async () => {
         allow();
@@ -213,6 +216,7 @@ export function createCloudAccount({
         allow();
         signingOut = true;
         begin();
+        base.follow(null);
         try {
           await track(signOut());
         } finally {
@@ -229,11 +233,21 @@ export function createCloudAccount({
         if (!signingOut) await refresh(begin());
         return {};
       },
+      "cloud.base": ({ region }) => {
+        allow();
+        base.setUp(region);
+        return Promise.resolve({});
+      },
+      "cloud.agent": ({ agent }) => {
+        allow();
+        base.install(agent);
+        return Promise.resolve({});
+      },
     },
     async stopAll() {
       stopped = true;
       begin();
-      await Promise.allSettled(running);
+      await Promise.allSettled([...running, base.stop()]);
       await settings.flush();
     },
   };

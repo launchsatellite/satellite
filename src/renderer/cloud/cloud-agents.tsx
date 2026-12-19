@@ -1,0 +1,186 @@
+import { useState } from "react";
+import { agentNames } from "../../shared/agent-names.ts";
+import {
+  agentId,
+  cloudRegion,
+  type AgentId,
+  type CloudRegion,
+  type CloudView,
+} from "../../shared/bridge-contract.ts";
+import { invoke } from "../bridge/bridge-client.ts";
+import { Button } from "../ui/button.tsx";
+import { Select } from "../ui/select.tsx";
+import { Row, type Ask } from "./cloud-card.tsx";
+
+const regions: Record<CloudRegion, { name: string; offset: number }> = {
+  iad1: { name: "Washington", offset: -5 },
+  sfo1: { name: "San Francisco", offset: -8 },
+  gru1: { name: "São Paulo", offset: -3 },
+  lhr1: { name: "London", offset: 0 },
+  fra1: { name: "Frankfurt", offset: 1 },
+  bom1: { name: "Mumbai", offset: 5.5 },
+  sin1: { name: "Singapore", offset: 8 },
+  hnd1: { name: "Tokyo", offset: 9 },
+  syd1: { name: "Sydney", offset: 10 },
+};
+const signIns: Record<AgentId, string> = {
+  claude: "/login, your subscription or an API key",
+  codex: "codex login",
+  grok: "its own login",
+};
+
+function nearestRegion(): CloudRegion {
+  const january = new Date(new Date().getFullYear(), 0, 1).getTimezoneOffset() / -60;
+  const distance = (region: CloudRegion) => Math.abs(regions[region].offset - january);
+  return cloudRegion.options.reduce((best, region) =>
+    distance(region) < distance(best) ? region : best,
+  );
+}
+
+function regionName(region: string): string {
+  const known = cloudRegion.safeParse(region);
+  return known.success ? regions[known.data].name : region;
+}
+
+function SetUp({ busy, ask }: { busy: boolean; ask: Ask }) {
+  const [region, setRegion] = useState(nearestRegion);
+  return (
+    <Row
+      testId="cloud-base-none"
+      name="Set up the base sandbox"
+      detail="Every cloud copy starts from it, in the region you pick here. It comes with Claude Code and Codex, and no sign-in goes in it."
+    >
+      <Select
+        label="Region"
+        testId="cloud-region"
+        disabled={busy}
+        value={region}
+        options={cloudRegion.options.map((value) => ({ value, label: regions[value].name }))}
+        onChange={setRegion}
+        className="min-w-[140px]"
+      />
+      <Button
+        variant="primary"
+        disabled={busy}
+        testId="cloud-base-set-up"
+        onClick={() => {
+          ask(() => invoke("cloud.base", { region }));
+        }}
+      >
+        Set up
+      </Button>
+    </Row>
+  );
+}
+
+function AgentRow({
+  agent,
+  version,
+  working,
+  busy,
+  ask,
+}: {
+  agent: AgentId;
+  version: string | null;
+  working: boolean;
+  busy: boolean;
+  ask: Ask;
+}) {
+  const detail =
+    version === null
+      ? "Not installed"
+      : `${version} installed. Each copy signs in once with ${signIns[agent]}, and keeps it.`;
+  return (
+    <Row
+      testId={`cloud-agent-${agent}`}
+      pixel={working ? "working" : version === null ? "idle" : "ready"}
+      name={agentNames[agent]}
+      detail={working ? "Installing in the base sandbox" : detail}
+    >
+      <Button
+        variant="secondary"
+        size="small"
+        disabled={busy}
+        testId={`cloud-install-${agent}`}
+        onClick={() => {
+          ask(() => invoke("cloud.agent", { agent }));
+        }}
+      >
+        {version === null ? "Install" : "Update"}
+      </Button>
+    </Row>
+  );
+}
+
+export function CloudAgents({ view, busy, ask }: { view: CloudView; busy: boolean; ask: Ask }) {
+  const { base, problem, working } = view;
+  const failed = problem !== null && (
+    <Row testId="cloud-base-problem" pixel="needs-you" name="That didn't finish" detail={problem} />
+  );
+  if (working === "base") {
+    return (
+      <Row
+        pixel="working"
+        name="Setting up the base sandbox"
+        detail="This usually takes less than a minute. You can leave Settings."
+      />
+    );
+  }
+  switch (base.state) {
+    case "closed":
+      return (
+        <Row name="Opens once Vercel is connected, with a team only you are on or one you chose to use anyway" />
+      );
+    case "reading":
+      return <Row pixel="idle" name="Checking the base sandbox" />;
+    case "unread":
+      return (
+        <Row
+          testId="cloud-base-unread"
+          pixel="needs-you"
+          name="Satellite couldn't read the base sandbox"
+          detail={base.problem}
+        >
+          <Button
+            variant="secondary"
+            size="small"
+            disabled={busy}
+            testId="cloud-base-again"
+            onClick={() => {
+              ask(() => invoke("cloud.state", {}));
+            }}
+          >
+            Check again
+          </Button>
+        </Row>
+      );
+    case "none":
+      return (
+        <>
+          <SetUp busy={busy} ask={ask} />
+          {failed}
+        </>
+      );
+    case "ready":
+      return (
+        <>
+          {agentId.options.map((agent) => (
+            <AgentRow
+              key={agent}
+              agent={agent}
+              version={base.agents[agent]}
+              working={working === agent}
+              busy={busy || working !== null}
+              ask={ask}
+            />
+          ))}
+          {failed}
+          <Row
+            testId="cloud-base-region"
+            name={`The base sandbox is in ${regionName(base.region)}`}
+            detail="Every cloud copy starts from it, in the same region. It sleeps while nothing is being installed, and keeps no sign-in."
+          />
+        </>
+      );
+  }
+}
