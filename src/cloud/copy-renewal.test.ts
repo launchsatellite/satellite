@@ -83,13 +83,13 @@ describe("keeping a copy on", () => {
     const quiet = await renewed(45);
     expect(quiet.outcome).toBe("stopped");
     const steps = quiet.requests.flatMap(({ method, path, body }) => {
-      if (path.endsWith("/stop")) return ["stop"];
-      return method === "PATCH" ? [body] : [];
+      if (path.endsWith("/stop")) return [{ stop: true }];
+      return method === "PATCH" ? [{ ...body }] : [];
     });
     const noted = (unpushed: string) => ({
       tags: { satellite: "project", settings: "claude 30m expire listed", unpushed },
     });
-    expect(steps).toEqual([noted("? fix/login"), "stop", noted("fix/login")]);
+    expect(steps).toEqual([noted("? fix/login"), { stop: true }, noted("fix/login")]);
     const on = await renewed(5, { refuses: true });
     expect(on.outcome).toBe("kept");
     expect(on.requests.find(({ method }) => method === "PATCH")?.body).toMatchObject({
