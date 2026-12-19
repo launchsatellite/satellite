@@ -228,9 +228,8 @@ export function ProjectProfile({
           {signing !== null && current !== undefined && (
             <div className="border-t border-line p-3">
               <SignInTerminal
-                key={signing}
-                profileId={current.id}
-                tool={signing}
+                key={`${current.id}/${signing}`}
+                signIn={{ program: "sign-in", profile: current.id, tool: signing }}
                 onDone={() => {
                   statuses.ask(current.id, true);
                 }}

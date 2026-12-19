@@ -6,10 +6,10 @@ import {
   type CloudClient,
   type CloudSend,
 } from "../../cloud/cloud-client.ts";
-import { minuteMs, unknownWork, type CloudCopy } from "../../cloud/cloud-copy.ts";
+import { copyName, minuteMs, unknownWork, type CloudCopy } from "../../cloud/cloud-copy.ts";
 import { leaseMs, readReport } from "../../cloud/copy-renewal.ts";
-import type { CopyReport } from "../../cloud/kit-calls.ts";
-import { callKit, uploadKit, type Kit } from "../../cloud/kit-upload.ts";
+import { kitArguments, type CopyReport } from "../../cloud/kit-calls.ts";
+import { callKit, kitPath, uploadKit, type Kit } from "../../cloud/kit-upload.ts";
 import type {
   BridgeRequest,
   CloudCopyView,
@@ -288,6 +288,34 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
       read = false;
       problem = null;
       if (next !== null) void keepLooking(next, following.signal);
+    },
+    async githubSignIn(id: string): Promise<string[]> {
+      const of = team;
+      const one = known.get(id);
+      if (of === null || one?.copy.state !== "on" || one.report?.step !== "github") {
+        throw new BridgeFailure("refused", "That copy isn't waiting for a GitHub sign-in.");
+      }
+      const { signal } = following;
+      const send: CloudSend = (request) => vercel.sender(of.id)({ ...request, signal });
+      const project = await findProject(send);
+      const listed = project && (await createCloudClient(send, project.id).list(signal));
+      const copy = listed?.find((found) => found.id === id);
+      if (project === undefined || copy?.state !== "on" || copy.session !== one.copy.session) {
+        throw new BridgeFailure("refused", "That copy went to sleep meanwhile. Wake it first.");
+      }
+      const call = {
+        id,
+        program: "github",
+        agent: null,
+        workspace: "main",
+        command: null,
+        firstMessage: null,
+      } as const;
+      return vercel.withAccount([
+        ...["sandbox", "exec", "--interactive", "--no-extend-timeout"],
+        ...["--project", project.id, "--scope", of.id, copyName(one.copy)],
+        ...["--", "node", kitPath, ...kitArguments("open", call)],
+      ]);
     },
     add(asked: Asked, region: string): string {
       const of = team;

@@ -607,8 +607,8 @@ export function ProfilePage({
               {signing === tool && savedId !== null && (
                 <div className="border-t border-line px-[14px] pb-3 pt-3">
                   <SignInTerminal
-                    profileId={savedId}
-                    tool={tool}
+                    key={`${savedId}/${tool}`}
+                    signIn={{ program: "sign-in", profile: savedId, tool }}
                     onDone={() => {
                       statuses.ask(savedId, true);
                     }}

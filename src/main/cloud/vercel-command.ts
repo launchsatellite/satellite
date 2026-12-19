@@ -5,6 +5,7 @@ import { runTool, type RunOptions, type ToolRun } from "../platform/tools.ts";
 
 export interface Vercel {
   run(args: readonly string[], options?: RunOptions): Promise<ToolRun | undefined>;
+  withAccount(args: readonly string[]): string[];
   sender(team: string | null): CloudSend;
 }
 
@@ -27,12 +28,14 @@ function signedOut(): CloudRefusal {
 
 export function createVercel(home: string, runner: typeof runTool = runTool): Vercel {
   const folder = join(home, "vercel");
+  const withAccount = (args: readonly string[]) => ["--global-config", folder, ...args];
   const run: Vercel["run"] = async (args, options) => {
     await mkdir(folder, { recursive: true, mode: 0o700 });
-    return runner("vercel", ["--global-config", folder, ...args], options);
+    return runner("vercel", withAccount(args), options);
   };
   return {
     run,
+    withAccount,
     sender:
       (team) =>
       async ({ method, path, query = {}, body, timeoutMs = answerMs, signal }) => {

@@ -195,8 +195,7 @@ export function ProfilesSection({ projectCount, onEdit, onAskLink, notify }: Pro
               <div className="border-t border-line p-3">
                 <SignInTerminal
                   key={signing.tool}
-                  profileId={profile.id}
-                  tool={signing.tool}
+                  signIn={{ program: "sign-in", profile: profile.id, tool: signing.tool }}
                   onDone={() => {
                     statuses.ask(profile.id, true);
                   }}

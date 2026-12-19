@@ -35,6 +35,7 @@ export interface CloudAccountOptions {
 }
 export interface Cloud {
   readonly handlers: Pick<BridgeHandlers, CloudChannel>;
+  readonly githubSignIn: (copy: string) => Promise<string[]>;
   readonly stopAll: () => Promise<void>;
 }
 
@@ -309,6 +310,11 @@ export function createCloudAccount({
         setup.install(agent);
         return {};
       },
+    },
+    async githubSignIn(copy) {
+      allow();
+      await recheckTeam();
+      return copies.githubSignIn(copy);
     },
     async stopAll() {
       stopped = true;

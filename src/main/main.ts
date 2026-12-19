@@ -363,7 +363,26 @@ function assemble(home: string): Parts {
   let needingSessions: readonly Needing[] = [];
   let needingPullRequests: readonly Needing[] = [];
   const agents = createSavedAgents({ home, confirm: askToConfirm });
+  let kit: Promise<Kit> | undefined;
+  const cloud = createCloudAccount({
+    shown: process.env["SATELLITE_CLOUD"] === "1",
+    vercel: createVercel(home),
+    settings: createCloudSettings(home),
+    kit: () =>
+      (kit ??= readFile(join(app.getAppPath(), "out/cloud/kit.mjs"))
+        .then(packKit)
+        .catch((error: unknown) => {
+          kit = undefined;
+          throw error;
+        })),
+    repositoryOf: async (projectId) =>
+      readGithubRepository((await projects.store.project(projectId)).path),
+    web: { folder: join(app.getAppPath(), "out/web"), isGuarded: isGuardedByVercel },
+    check: checkVercel,
+    openAddress: openInBrowser,
+  });
   const terminals = createTerminalSessions({
+    githubSignIn: (copy) => cloud.githubSignIn(copy),
     home,
     agents,
     folder: (ref) => sessionFolder(home, deckStore(projects.store), ref),
@@ -429,27 +448,10 @@ function assemble(home: string): Parts {
       return ended;
     },
   };
-  let kit: Promise<Kit> | undefined;
   return {
     agents,
     changes,
-    cloud: createCloudAccount({
-      shown: process.env["SATELLITE_CLOUD"] === "1",
-      vercel: createVercel(home),
-      settings: createCloudSettings(home),
-      kit: () =>
-        (kit ??= readFile(join(app.getAppPath(), "out/cloud/kit.mjs"))
-          .then(packKit)
-          .catch((error: unknown) => {
-            kit = undefined;
-            throw error;
-          })),
-      repositoryOf: async (projectId) =>
-        readGithubRepository((await projects.store.project(projectId)).path),
-      web: { folder: join(app.getAppPath(), "out/web"), isGuarded: isGuardedByVercel },
-      check: checkVercel,
-      openAddress: openInBrowser,
-    }),
+    cloud,
     deck: deckHandlers(home, () => {
       if (deckOpened) return;
       deckOpened = true;

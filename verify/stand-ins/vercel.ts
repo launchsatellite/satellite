@@ -68,6 +68,13 @@ else if (command === "deploy" && signedIn) {
   if (existsSync(output)) {
     await answerSandboxes(folder, args.at(-1)?.replace("satellite=", "") ?? "", "deploy");
   } else process.exitCode = 1;
+} else if (command === "sandbox" && target === "exec" && signedIn) {
+  process.stdout.write("! First copy your one-time code: 4F2A-9C1B\r\n");
+  process.stdout.write("Open this URL to continue: https://github.com/login/device\r\n");
+  await new Promise((resolve) => process.stdin.once("data", resolve));
+  writeFileSync(join(process.env["SATELLITE_HOME"] ?? "", "copy-signed-in"), "");
+  process.stdout.write("Logged in as octocat\r\n");
+  process.exit(0);
 } else if (command === "login") {
   process.stderr.write("\n  Visit https://vercel.com/oauth/device?user_code=WXQK-7MPD\n\n");
   const confirmed = join(process.env["SATELLITE_HOME"] ?? "", "vercel-confirmed");
