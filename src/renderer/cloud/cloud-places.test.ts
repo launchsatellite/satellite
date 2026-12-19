@@ -11,6 +11,7 @@ const copy: CloudCopyView = {
   state: "asleep",
   working: false,
   unpushed: "",
+  since: 0,
   step: null,
   problem: null,
   workspaces: [],

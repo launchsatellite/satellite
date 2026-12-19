@@ -16,7 +16,9 @@ export function cloudPlace(copy: CloudCopyView): ProjectView {
   const [owner = "", name = ""] = copy.repository.split("/");
   const main = copy.workspaces.find(({ key }) => key === "main") ?? asleepWorkspace;
   const seen = new Set(["main"]);
-  const others = copy.workspaces.filter(({ key }) => !seen.has(key) && seen.add(key));
+  const others = copy.workspaces
+    .filter(({ key }) => !seen.has(key) && seen.add(key))
+    .map((workspace) => ({ ...workspace, outside: true }));
   return {
     id: copy.id,
     name,

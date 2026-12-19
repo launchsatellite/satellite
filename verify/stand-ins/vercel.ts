@@ -2,7 +2,7 @@ import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { loadScenario } from "../scenario.ts";
-import { answerSandboxes } from "./vercel-sandboxes.ts";
+import { answerSandboxes, openSession } from "./vercel-sandboxes.ts";
 import { appendStandInEvent } from "./stand-in-log.ts";
 
 const { scenario } = await loadScenario(process.env["SATELLITE_VERIFY_SCENARIO"] ?? "");
@@ -68,6 +68,16 @@ else if (command === "deploy" && signedIn) {
   if (existsSync(output)) {
     await answerSandboxes(folder, args.at(-1)?.replace("satellite=", "") ?? "", "deploy");
   } else process.exitCode = 1;
+} else if (
+  command === "sandbox" &&
+  target === "exec" &&
+  signedIn &&
+  args.at(-1)?.includes('"program":"github"') === false
+) {
+  openSession(folder, args.at(-1) ?? "");
+  process.stdout.write("Agent in the cloud copy\r\n> ");
+  process.stdin.resume();
+  await new Promise(() => undefined);
 } else if (command === "sandbox" && target === "exec" && signedIn) {
   process.stdout.write("! First copy your one-time code: 4F2A-9C1B\r\n");
   process.stdout.write("Open this URL to continue: https://github.com/login/device\r\n");

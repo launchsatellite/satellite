@@ -76,7 +76,7 @@ function isFree(plan: CloudTeam["plan"]): boolean {
 function shownMaking(id: string, { asked, problem }: Making): CloudCopyView {
   const { repository, agent, size, quiet } = asked;
   const state = problem === null ? "making" : "failed";
-  const nothing = { working: false, unpushed: "", workspaces: [], sessions: [] };
+  const nothing = { working: false, unpushed: "", since: 0, workspaces: [], sessions: [] };
   return { id, repository, agent, size, quiet, state, step: "start", problem, ...nothing };
 }
 
@@ -128,6 +128,7 @@ function shownCopy(one: Known, act: CloudAct | undefined): CloudCopyView[] {
             : state,
       working: report?.sessions.some(({ status }) => status === "working") ?? false,
       unpushed: unpushedIn(one),
+      since: copy.changedAt,
       workspaces: report?.workspaces ?? [],
       sessions: report?.sessions.filter(({ program }) => program !== "github") ?? [],
       step,

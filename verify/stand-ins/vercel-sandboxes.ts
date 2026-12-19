@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -25,7 +26,58 @@ const project = {
 };
 const runName = /^\/v2\/sandboxes\/sessions\/ses-(satellite-[a-z0-9-]+)(\/[a-z-]+)?$/;
 const sandboxName = /^\/v2\/sandboxes\/(satellite-[a-z0-9-]+)(\/fork)?$/;
-const stamps = { github: "a".repeat(64), ready: "b".repeat(64) };
+const opened = z.object({
+  id: z.string(),
+  program: z.string(),
+  agent: z.string().nullable(),
+  workspace: z.string(),
+});
+const workspace = { ahead: 0, behind: 0, changed: 0, inside: null };
+const workspaces = [
+  {
+    ...{ ...workspace, key: "main", name: null, branch: "main", outside: false },
+    folder: "~/projects/shop",
+  },
+  {
+    ...{
+      ...workspace,
+      key: "7b1f0c52-3c1e-4c55-9a0e-5d1f2a3b4c5d",
+      name: "fix-login",
+      branch: "fix/login",
+      outside: false,
+    },
+    ...{ ahead: 2, folder: "~/projects/shop.worktrees/fix-login" },
+  },
+];
+
+function sessionsIn(folder: string): z.output<typeof opened>[] {
+  const file = join(folder, "stand-in-sessions.json");
+  return existsSync(file) ? z.array(opened).parse(JSON.parse(readFileSync(file, "utf8"))) : [];
+}
+
+function keepSessions(folder: string, sessions: z.output<typeof opened>[]): void {
+  writeFileSync(join(folder, "stand-in-sessions.json"), JSON.stringify(sessions));
+}
+
+export function openSession(folder: string, call: string): void {
+  const one = opened.parse(JSON.parse(call));
+  keepSessions(folder, [...sessionsIn(folder).filter(({ id }) => id !== one.id), one]);
+}
+
+function reportOf(folder: string) {
+  const isReady = existsSync(join(folder, "..", "copy-signed-in"));
+  const sessions = sessionsIn(folder).map((one) => ({
+    ...{ ...one, title: "", state: "running", status: "idle", failure: null },
+    ...{ reported: true, activeAt: 1, createdAt: 1, places: [] },
+  }));
+  const report = {
+    ...{ version: "0", at: 1, activeAt: 1, step: isReady ? "ready" : "github", setup: "none" },
+    ...{ github: null, problem: null, workspaces: isReady ? workspaces : [], sessions },
+    unpushed: isReady ? { names: ["fix/login"], more: 0 } : null,
+  };
+  const stamp = createHash("sha256").update(JSON.stringify(report)).digest("hex");
+  return { ...report, stamp };
+}
 
 export async function answerSandboxes(
   folder: string,
@@ -69,7 +121,7 @@ export async function answerSandboxes(
   const [, named, fork] = sandboxName.exec(path) ?? [];
   if (path === "/v3/sandboxes" || fork !== undefined) {
     const { name, region, timeout, tags } = made.parse(body());
-    const times = { createdAt: 1, statusUpdatedAt: 1 };
+    const times = { createdAt: Date.now(), statusUpdatedAt: Date.now() };
     const networkPolicy = fork === undefined ? { mode: "allow-all" } : { mode: "deny-all" };
     const one = {
       ...{ name, region, timeout, tags, ...times, vcpus: 2, networkPolicy },
@@ -106,18 +158,23 @@ export async function answerSandboxes(
   const { args } = command.parse(body());
   if (one["status"] === "stopped") return undefined;
   if (args.includes("report")) {
-    const step = existsSync(join(folder, "..", "copy-signed-in")) ? "ready" : "github";
-    const since = args.at(-1)?.includes(stamps[step]) ?? false;
-    await delay(since ? 1500 : 100);
-    const report = {
-      ...{ version: "0", stamp: stamps[step], at: 1, activeAt: 1, step, setup: "none" },
-      ...{ github: null, problem: null, workspaces: [], sessions: [] },
-    };
-    const unpushed = step === "ready" ? { names: ["fix/login"], more: 0 } : null;
+    const asked = args.at(-1) ?? "";
+    await delay(100);
+    for (let waits = 0; waits < 14 && asked.includes(reportOf(folder).stamp); waits += 1) {
+      await delay(100);
+    }
     return [
-      { stream: "stdout", data: JSON.stringify({ ...report, unpushed }) },
+      { stream: "stdout", data: JSON.stringify(reportOf(folder)) },
       { command: { exitCode: 0 } },
     ];
+  }
+  if (args.includes("close")) {
+    const { id } = opened.pick({ id: true }).parse(JSON.parse(args.at(-1) ?? ""));
+    keepSessions(
+      folder,
+      sessionsIn(folder).filter((one) => one.id !== id),
+    );
+    return [{ stream: "stdout", data: "{}" }, { command: { exitCode: 0 } }];
   }
   const script = args.at(-1) ?? "";
   await delay(700);

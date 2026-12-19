@@ -9,7 +9,15 @@ const session = (id: string, more: object = {}): CloudCopyView["sessions"][numbe
 });
 const copy = (more: Partial<CloudCopyView> = {}): CloudCopyView => ({
   ...{ id: "copy", repository: "acme/shop", agent: "claude", size: 2, quiet: "30m" },
-  ...{ state: "on", working: false, unpushed: "", step: "ready", problem: null, workspaces: [] },
+  ...{
+    state: "on",
+    working: false,
+    unpushed: "",
+    since: 0,
+    step: "ready",
+    problem: null,
+    workspaces: [],
+  },
   sessions: [session("one")],
   ...more,
 });
