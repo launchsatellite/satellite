@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import type { CloudSend } from "../../cloud/cloud-client.ts";
+import { CloudRefusal, type CloudSend } from "../../cloud/cloud-client.ts";
 import {
   cloudLimits,
   cloudTeamId,
@@ -8,12 +8,14 @@ import {
   type CloudTeam,
 } from "../../shared/bridge-contract.ts";
 import { visibleText } from "../../shared/visible-text.ts";
+import { BridgeFailure } from "../bridge/registry.ts";
 import type { CloudSettings } from "./cloud-settings.ts";
 import type { Vercel } from "./vercel-command.ts";
 
 type Connected = Extract<CloudAccount, { state: "connected" }>;
 type Member = z.output<typeof member>;
 
+const plans = ["hobby", "pro", "enterprise"] as const;
 const nameChars = 100;
 const membersLimit = 100;
 const memberPages = 10;
@@ -56,15 +58,16 @@ function read<T>(schema: z.ZodType<T>, text: string): T {
   try {
     value = JSON.parse(text);
   } catch {
-    throw new Error("Vercel answered with something Satellite can't read.");
+    throw new BridgeFailure("failed", "Vercel answered with something Satellite can't read.");
   }
   const parsed = schema.safeParse(value);
-  if (!parsed.success) throw new Error("Vercel answered with something Satellite can't read.");
+  if (!parsed.success)
+    throw new BridgeFailure("failed", "Vercel answered with something Satellite can't read.");
   return parsed.data;
 }
 
 function planOf(plan: string | undefined): CloudTeam["plan"] {
-  return plan === "pro" || plan === "enterprise" ? plan : "hobby";
+  return plans.find((known) => known === plan) ?? null;
 }
 
 function teamName({ name, slug }: z.output<typeof team>): string {
@@ -81,6 +84,7 @@ function peopleOf(teamId: string, others: readonly Member[]): string {
 async function readMembers(
   send: CloudSend,
   teamId: string,
+  signal: AbortSignal,
 ): Promise<{ everyone: Member[]; total: number }> {
   const found = new Map<string, Member>();
   let reported = 0;
@@ -92,11 +96,12 @@ async function readMembers(
       ...(until === undefined ? {} : { until: String(until) }),
     };
     const path = `/v3/teams/${teamId}/members`;
-    const answer = read(members, await send({ method: "GET", path, query }));
+    const answer = read(members, await send({ method: "GET", path, query, signal }));
     for (const one of answer.members) found.set(one.uid, one);
     reported = Math.max(reported, answer.totalCount ?? 0);
     until = answer.pagination?.next ?? null;
-    more = answer.pagination?.hasNext ?? until !== null;
+    const unsure = answer.totalCount === undefined && answer.members.length >= membersLimit;
+    more = answer.pagination?.hasNext ?? (until !== null || unsure);
   }
   return {
     everyone: [...found.values()],
@@ -117,12 +122,42 @@ export function isSignedIn(text: string): boolean {
   return loggedIn ?? username !== undefined;
 }
 
-export async function readAccount(vercel: Vercel, settings: CloudSettings): Promise<Connected> {
+async function readTeam(
+  send: CloudSend,
+  chosen: z.output<typeof team>,
+  me: string,
+  settings: CloudSettings,
+  signal: AbortSignal,
+): Promise<CloudTeam> {
+  const { everyone, total } = await readMembers(send, chosen.id, signal);
+  if (!everyone.some(({ uid }) => uid === me)) {
+    throw new BridgeFailure("failed", "Vercel didn't say who is on that team.");
+  }
+  const others = everyone.filter(({ uid }) => uid !== me);
+  const count = Math.max(others.length, total - 1);
+  const people = count === others.length ? peopleOf(chosen.id, others) : null;
+  const named = others.slice(0, cloudLimits.named).map(memberName);
+  return {
+    id: chosen.id,
+    name: teamName(chosen),
+    plan: planOf(chosen.billing?.plan),
+    others: named,
+    more: count - named.length,
+    people,
+    trusted: people !== null && people === settings.people,
+  };
+}
+
+export async function readAccount(
+  vercel: Vercel,
+  settings: CloudSettings,
+  signal: AbortSignal,
+): Promise<Connected> {
   const send = vercel.sender(null);
-  const limit = { limit: String(cloudLimits.teams) };
+  const query = { limit: String(cloudLimits.teams) };
   const [me, all] = await Promise.all([
-    send({ method: "GET", path: "/v2/user" }).then((text) => read(user, text).user),
-    send({ method: "GET", path: "/v2/teams", query: limit }).then((text) => read(teams, text)),
+    send({ method: "GET", path: "/v2/user", signal }).then((text) => read(user, text).user),
+    send({ method: "GET", path: "/v2/teams", query, signal }).then((text) => read(teams, text)),
   ]);
   const listed = all.teams.slice(0, cloudLimits.teams);
   const wanted = settings.team ?? me.defaultTeamId;
@@ -131,26 +166,15 @@ export async function readAccount(vercel: Vercel, settings: CloudSettings): Prom
     state: "connected" as const,
     account: shown(me.username),
     teams: listed.map((one) => ({ id: one.id, name: teamName(one) })),
+    problem: null,
   };
   if (chosen === undefined) return { ...connected, team: null };
-  const { everyone, total } = await readMembers(vercel.sender(chosen.id), chosen.id);
-  if (!everyone.some(({ uid }) => uid === me.id)) {
-    throw new Error("Vercel didn't say who is on that team.");
+  try {
+    const found = await readTeam(vercel.sender(chosen.id), chosen, me.id, settings, signal);
+    return { ...connected, team: found };
+  } catch (error) {
+    if (error instanceof CloudRefusal && error.status === 401) throw error;
+    const problem = `Satellite couldn't read who is on ${teamName(chosen)}. Pick another team, or open Settings again.`;
+    return { ...connected, team: null, problem };
   }
-  const others = everyone.filter(({ uid }) => uid !== me.id);
-  const count = Math.max(others.length, total - 1);
-  const people = count === others.length ? peopleOf(chosen.id, others) : null;
-  const named = others.slice(0, cloudLimits.named).map(memberName);
-  return {
-    ...connected,
-    team: {
-      id: chosen.id,
-      name: teamName(chosen),
-      plan: planOf(chosen.billing?.plan),
-      others: named,
-      more: count - named.length,
-      people,
-      trusted: people !== null && people === settings.people,
-    },
-  };
 }

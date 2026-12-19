@@ -31,7 +31,13 @@ function untilAborted(options: RunOptions | undefined): Promise<ToolRun> {
 async function account({ signedIn = true, shown = true } = {}) {
   const home = await mkdtemp(join(tmpdir(), "satellite-cloud-"));
   const team: Member[] = [me, { uid: "u2", username: "ada" }];
-  const vercel = { signedIn, acme: team, missing: 0 };
+  const vercel = {
+    signedIn,
+    acme: team,
+    missing: 0,
+    refused: false,
+    leaving: Promise.resolve(),
+  };
   const confirmed = Promise.withResolvers<undefined>();
   const ran: (readonly string[])[] = [];
   const opened: string[] = [];
@@ -54,7 +60,10 @@ async function account({ signedIn = true, shown = true } = {}) {
         ? ok({ username: "octocat" })
         : { ...ok({ loggedIn: false }), exitCode: 1 };
     }
-    if (command === "logout") vercel.signedIn = false;
+    if (command === "logout") {
+      await vercel.leaving;
+      vercel.signedIn = false;
+    }
     if (command === "login") {
       options?.onOutput?.(visit.slice(0, 30), "stderr");
       options?.onOutput?.(visit.slice(30), "stderr");
@@ -74,6 +83,7 @@ async function account({ signedIn = true, shown = true } = {}) {
       return { ...ok({}), exitCode: command === "api" ? 1 : 0 };
     if (path === "/v3/teams/team_mine/members") return ok({ members: [me] });
     if (path === "/v3/teams/team_acme/members") {
+      if (vercel.refused) return { exitCode: 1, stdout: "", stderr: "Error: Forbidden (403)" };
       const from = Number(args.find((arg) => arg.startsWith("until="))?.slice(6) ?? 0);
       const next = from + 100 < vercel.acme.length ? from + 100 : null;
       return ok({
@@ -85,7 +95,9 @@ async function account({ signedIn = true, shown = true } = {}) {
     return ok({});
   };
   const command = createVercel(home, runner);
-  const handlers = createCloudAccount({
+  const clock = { now: 0 };
+  const { handlers, stopAll } = createCloudAccount({
+    now: () => (clock.now += 2000),
     shown,
     vercel: command,
     settings: createCloudSettings(home),
@@ -112,6 +124,7 @@ async function account({ signedIn = true, shown = true } = {}) {
     return found.state === "connected" ? found.team : null;
   };
   return {
+    clock,
     command,
     confirmed,
     handlers,
@@ -120,6 +133,7 @@ async function account({ signedIn = true, shown = true } = {}) {
     owner,
     ran,
     reach,
+    stopAll,
     team: shownTeam,
     vercel,
     views,
@@ -127,17 +141,18 @@ async function account({ signedIn = true, shown = true } = {}) {
 }
 
 describe("the Vercel account", () => {
-  it("shows the code, opens its page and connects once it is confirmed", async () => {
+  it("shows the code, opens its page again when asked and connects once it is confirmed", async () => {
     const { confirmed, handlers, open, opened, owner, reach, team } = await account({
       signedIn: false,
     });
     await open();
     await reach("signed-out");
     await handlers["cloud.connect"]({}, owner);
-    await vi.waitFor(() => {
-      expect(opened).toHaveLength(1);
+    await vi.waitFor(async () => {
+      expect(await reach("signing-in")).toEqual({ state: "signing-in", code: "WXQK-7MPD" });
     });
-    expect(await reach("signing-in")).toEqual({ state: "signing-in", code: "WXQK-7MPD" });
+    expect(opened).toEqual([]);
+    await handlers["cloud.connect"]({}, owner);
     expect(opened).toEqual(["https://vercel.com/oauth/device?user_code=WXQK-7MPD"]);
     confirmed.resolve(undefined);
     expect(await team()).toMatchObject({ name: "octocat", plan: "hobby", others: [], more: 0 });
@@ -182,6 +197,51 @@ describe("the Vercel account", () => {
     vercel.missing = 1;
     await handlers["cloud.team"]({ team: "team_acme", people: large?.people ?? null }, owner);
     expect(await team()).toMatchObject({ more: 144, people: null, trusted: false });
+  });
+
+  it("stays signed out when Settings opens while it signs out", async () => {
+    const { handlers, open, owner, reach, team, vercel } = await account();
+    await open();
+    await team();
+    const left = Promise.withResolvers<undefined>();
+    vercel.leaving = left.promise;
+    const leaving = handlers["cloud.sign-out"]({}, owner);
+    await open();
+    await expect(handlers["cloud.connect"]({}, owner)).rejects.toThrow("signing out");
+    left.resolve(undefined);
+    await leaving;
+    expect(await reach("signed-out")).toEqual({ state: "signed-out", problem: null });
+  });
+
+  it("ends a waiting sign-in when Satellite quits", async () => {
+    const { handlers, open, owner, reach, stopAll, vercel } = await account({ signedIn: false });
+    await open();
+    await reach("signed-out");
+    await handlers["cloud.connect"]({}, owner);
+    await stopAll();
+    expect(vercel.signedIn).toBe(false);
+    await expect(handlers["cloud.connect"]({}, owner)).rejects.toThrow();
+  });
+
+  it("starts one sign-in a second at most", async () => {
+    const { clock, handlers, open, owner, reach } = await account({ signedIn: false });
+    await open();
+    await reach("signed-out");
+    await handlers["cloud.connect"]({}, owner);
+    await handlers["cloud.cancel"]({}, owner);
+    clock.now -= 4000;
+    await expect(handlers["cloud.connect"]({}, owner)).rejects.toMatchObject({ code: "limit" });
+  });
+
+  it("offers the other teams when one can't be read", async () => {
+    const { handlers, open, owner, reach, team, vercel } = await account();
+    await open();
+    await team();
+    vercel.refused = true;
+    await handlers["cloud.team"]({ team: "team_acme", people: null }, owner);
+    const found = await reach("connected");
+    expect(found).toMatchObject({ team: null, teams: [{ name: "octocat" }, { name: "Acme" }] });
+    expect(found.state === "connected" && found.problem).toContain("who is on Acme");
   });
 
   it("stops a call that would start a sign-in of its own", async () => {

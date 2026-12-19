@@ -45,8 +45,11 @@ export function packagedVercel(
   arch: string = process.arch,
 ): string[] {
   const nested = ["node_modules", "vercel", "node_modules", "@vercel"];
-  return searchFolders(windowsPathValue(env) ?? "", true).map((folder) =>
-    win32.join(folder, ...nested, `vc-native-win32-${arch}`, "bin", "vercel.exe"),
+  const arches = new Set([arch, "x64", "arm64"]);
+  return searchFolders(windowsPathValue(env) ?? "", true).flatMap((folder) =>
+    [...arches].map((one) =>
+      win32.join(folder, ...nested, `vc-native-win32-${one}`, "bin", "vercel.exe"),
+    ),
   );
 }
 

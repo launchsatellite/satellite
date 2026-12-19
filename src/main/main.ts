@@ -232,7 +232,7 @@ async function start({
         countOf: (id) => processes.countOf(id),
       }),
       ...changes.handlers,
-      ...cloud,
+      ...cloud.handlers,
       ...files.handlers,
       ...pullRequests.handlers,
       ...processes.handlers,

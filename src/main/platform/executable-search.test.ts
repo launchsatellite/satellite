@@ -38,7 +38,7 @@ describe("executableCandidates", () => {
   });
 
   it("finds the program inside the vercel package npm installs on Windows", () => {
-    expect(packagedVercel({ Path: "C:\\npm" }, "x64")).toEqual([
+    expect(packagedVercel({ Path: "C:\\npm" }, "x64").slice(0, 1)).toEqual([
       "C:\\npm\\node_modules\\vercel\\node_modules\\@vercel\\vc-native-win32-x64\\bin\\vercel.exe",
     ]);
   });

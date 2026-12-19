@@ -427,7 +427,7 @@ export const cloudLimits = { teams: 100, named: 6 };
 const cloudTeam = z.strictObject({
   id: cloudTeamId,
   name: cloudName,
-  plan: z.enum(["hobby", "pro", "enterprise"]),
+  plan: z.enum(["hobby", "pro", "enterprise"]).nullable(),
   others: z.array(cloudName).max(cloudLimits.named),
   more: z.int().nonnegative(),
   people: cloudPeople.nullable(),
@@ -451,6 +451,7 @@ const cloudAccount = z.discriminatedUnion("state", [
     account: cloudName,
     teams: z.array(z.strictObject({ id: cloudTeamId, name: cloudName })).max(cloudLimits.teams),
     team: cloudTeam.nullable(),
+    problem: cloudProblem.nullable(),
   }),
 ]);
 const cloudView = z.strictObject({ account: cloudAccount });

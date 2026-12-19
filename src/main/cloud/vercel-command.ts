@@ -12,13 +12,17 @@ const answerMs = 30_000;
 const refusedStatus = /\((\d{3})\)\s*$/;
 const reasonChars = 300;
 const loginChars = 2000;
-const startsLogin = /Starting login flow|vercel\.com\/oauth\/device/;
+const startsLogin = /No existing credentials found|Starting login flow|vercel\.com\/oauth\/device/;
 
 function refusal(output: string): CloudRefusal {
   const line = output.trim().split(/\r?\n/).at(-1) ?? "";
   const status = Number(refusedStatus.exec(line)?.[1] ?? 0);
   const reason = line.replace(/^Error: /, "").replace(refusedStatus, "");
   return new CloudRefusal(status, reason.trim().slice(0, reasonChars) || "Vercel didn't answer.");
+}
+
+function signedOut(): CloudRefusal {
+  return new CloudRefusal(401, "Vercel is signed out.");
 }
 
 export function createVercel(home: string, runner: typeof runTool = runTool): Vercel {
@@ -58,9 +62,10 @@ export function createVercel(home: string, runner: typeof runTool = runTool): Ve
           },
         );
         const answer = await running.catch((error: unknown) => {
-          throw login.signal.aborted ? new CloudRefusal(401, "Vercel is signed out.") : error;
+          throw login.signal.aborted ? signedOut() : error;
         });
         if (answer === undefined) throw new CloudRefusal(0, "Vercel's command isn't installed.");
+        if (login.signal.aborted) throw signedOut();
         if (answer.exitCode !== 0) throw refusal(answer.stderr);
         return answer.stdout;
       },

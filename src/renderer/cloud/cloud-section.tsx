@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type {
   BridgeResult,
   CloudAccount,
@@ -94,7 +94,17 @@ function SignOut({ busy, ask }: { busy: boolean; ask: Ask }) {
   );
 }
 
-function People({ team, pick, ask }: { team: CloudTeam; pick: boolean; ask: Ask }) {
+function People({
+  team,
+  pick,
+  busy,
+  ask,
+}: {
+  team: CloudTeam;
+  pick: boolean;
+  busy: boolean;
+  ask: Ask;
+}) {
   const count = team.others.length + team.more;
   if (count === 0) {
     return (
@@ -125,6 +135,7 @@ function People({ team, pick, ask }: { team: CloudTeam; pick: boolean; ask: Ask 
           variant="secondary"
           size="small"
           testId="cloud-trust"
+          disabled={busy}
           onClick={() => {
             ask(() => invoke("cloud.team", { team: team.id, people: team.people }));
           }}
@@ -164,11 +175,11 @@ function Connected({
       <Row
         name="Team"
         detail={
-          teams.length === 0 ? (
-            "This account has no team yet. Make one on vercel.com, then open Settings again."
-          ) : (
-            <>Your sandboxes and the web app live here, in the project {project}.</>
-          )
+          teams.length === 0
+            ? "This account has no team yet. Make one on vercel.com, then open Settings again."
+            : (account.problem ?? (
+                <>Your sandboxes and the web app live here, in the project {project}.</>
+              ))
         }
       >
         {teams.length > 0 && (
@@ -190,12 +201,14 @@ function Connected({
       </Row>
       {team !== null && (
         <>
-          <People team={team} pick={teams.length > 1} ask={ask} />
-          <Row
-            testId="cloud-plan"
-            name={`${team.name} is on ${planNames[team.plan]}`}
-            detail={planLimits[team.plan]}
-          />
+          <People team={team} pick={teams.length > 1} busy={busy} ask={ask} />
+          {team.plan !== null && (
+            <Row
+              testId="cloud-plan"
+              name={`${team.name} is on ${planNames[team.plan]}`}
+              detail={planLimits[team.plan]}
+            />
+          )}
         </>
       )}
     </>
@@ -292,52 +305,56 @@ function VercelCard({ account, busy, ask }: { account: CloudAccount; busy: boole
           </Button>
         </Row>
       );
-    case "signing-in":
+    case "signing-in": {
+      const cancel = (
+        <Button
+          variant="secondary"
+          size="small"
+          testId="cloud-cancel"
+          onClick={() => {
+            ask(() => invoke("cloud.cancel", {}));
+          }}
+        >
+          Cancel
+        </Button>
+      );
+      if (account.code === null) {
+        return (
+          <Row pixel="working" name="Asking Vercel for a code">
+            {cancel}
+          </Row>
+        );
+      }
       return (
         <>
           <Row
             testId="cloud-code"
             name="Confirm this code on Vercel"
-            detail={`Vercel opened in your browser. Its own command signs in and keeps it in ${keptIn()}.`}
+            detail={`Vercel opens in your browser. Its own command signs in and keeps it in ${keptIn()}.`}
           >
-            {account.code !== null && (
-              <span
-                data-testid="cloud-code-value"
-                className="font-pixel text-[18px] text-fg select-all"
-              >
-                {account.code}
-              </span>
-            )}
+            <span
+              data-testid="cloud-code-value"
+              className="font-pixel text-[18px] text-fg select-all"
+            >
+              {account.code}
+            </span>
+            {cancel}
+          </Row>
+          <Row pixel="working" name="Waiting for Vercel">
             <Button
-              variant="secondary"
+              variant="ghost"
               size="small"
-              testId="cloud-cancel"
+              testId="cloud-open-again"
               onClick={() => {
-                ask(() => invoke("cloud.cancel", {}));
+                ask(() => invoke("cloud.connect", {}));
               }}
             >
-              Cancel
+              Open Vercel again
             </Button>
-          </Row>
-          <Row
-            pixel="working"
-            name={account.code === null ? "Asking Vercel for a code" : "Waiting for Vercel"}
-          >
-            {account.code !== null && (
-              <Button
-                variant="ghost"
-                size="small"
-                testId="cloud-open-again"
-                onClick={() => {
-                  ask(() => invoke("cloud.connect", {}));
-                }}
-              >
-                Open Vercel again
-              </Button>
-            )}
           </Row>
         </>
       );
+    }
     case "connected":
       return <Connected account={account} busy={busy} ask={ask} />;
   }
@@ -345,7 +362,14 @@ function VercelCard({ account, busy, ask }: { account: CloudAccount; busy: boole
 
 export function CloudSection({ account, notify }: { account: CloudAccount; notify: Notify }) {
   const [busy, setBusy] = useState(false);
+  const card = useRef<HTMLDivElement>(null);
+  const asked = useRef(false);
+  useEffect(() => {
+    const focused = document.activeElement;
+    if (asked.current && (focused === null || focused === document.body)) card.current?.focus();
+  }, [account, busy]);
   const ask: Ask = (call) => {
+    asked.current = true;
     setBusy(true);
     void call().then((answer) => {
       setBusy(false);
@@ -354,11 +378,17 @@ export function CloudSection({ account, notify }: { account: CloudAccount; notif
   };
   return (
     <div className="flex flex-col gap-2">
-      <h4 className="text-[11px] font-semibold text-dim">Vercel</h4>
+      <h4 id="cloud-vercel-title" className="text-[11px] font-semibold text-dim">
+        Vercel
+      </h4>
       <div
+        ref={card}
+        tabIndex={-1}
+        role="group"
+        aria-labelledby="cloud-vercel-title"
         data-testid="cloud-vercel"
         aria-live="polite"
-        className="overflow-hidden rounded-[10px] border border-line bg-raised"
+        className="overflow-hidden outline-none rounded-[10px] border border-line bg-raised"
       >
         <VercelCard account={account} busy={busy} ask={ask} />
       </div>

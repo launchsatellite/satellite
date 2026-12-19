@@ -20,6 +20,7 @@ describe("settleForQuit", () => {
         },
       },
       changes: { stopAll: work("changes") },
+      cloud: { stopAll: work("cloud") },
       files: { stopAll: work("files") },
       pullRequests: { stopAll: work("pullRequests") },
       terminals: { closeAll: work("closeAll") },
@@ -34,7 +35,7 @@ describe("settleForQuit", () => {
     };
     await settleForQuit(parts, 1000);
     expect(calls.slice(0, 2)).toEqual(["stop", "watch"]);
-    expect(calls).toHaveLength(13);
+    expect(calls).toHaveLength(14);
   });
 
   it("waits for the recorded notification lines once every session ended, within the bound", async () => {
@@ -44,6 +45,7 @@ describe("settleForQuit", () => {
       notices: { stop: () => undefined },
       watch: { stop: () => undefined },
       changes: { stopAll: () => Promise.resolve() },
+      cloud: { stopAll: () => Promise.resolve() },
       files: { stopAll: () => Promise.resolve() },
       pullRequests: { stopAll: () => Promise.resolve() },
       terminals: {

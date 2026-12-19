@@ -1,8 +1,9 @@
+import { CloudRefusal } from "../../cloud/cloud-client.ts";
 import type { CloudAccount, CloudView } from "../../shared/bridge-contract.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { BridgeFailure, type BridgeHandlers, type BridgeOwner } from "../bridge/registry.ts";
 import { installCommand } from "../platform/install-commands.ts";
-import { ToolStopped } from "../platform/tools.ts";
+import { AbandonedRun, ToolStopped } from "../platform/tools.ts";
 import type { checkVercel } from "../tools/tool-check.ts";
 import type { CloudSettingsFile } from "./cloud-settings.ts";
 import { deviceAddress, deviceCode, isSignedIn, readAccount } from "./vercel-account.ts";
@@ -16,16 +17,36 @@ export interface CloudAccountOptions {
   readonly settings: CloudSettingsFile;
   readonly check: typeof checkVercel;
   readonly openAddress: (address: string) => Promise<void>;
+  readonly now?: () => number;
+}
+export interface Cloud {
+  readonly handlers: Pick<BridgeHandlers, CloudChannel>;
+  readonly stopAll: () => Promise<void>;
 }
 
 const loginMs = 15 * 60_000;
 const answerMs = 30_000;
+const browserGapMs = 1000;
 const problemChars = 300;
+const unread: ReadonlySet<CloudAccount["state"]> = new Set([
+  "missing",
+  "too-old",
+  "broken",
+  "unread",
+]);
+
+function ranOut(error: unknown): boolean {
+  return error instanceof ToolStopped || error instanceof AbandonedRun;
+}
 
 function problemOf(error: unknown): string {
-  if (error instanceof ToolStopped) return "Vercel didn't answer in time.";
-  const message = error instanceof Error ? visibleText(error.message).slice(0, problemChars) : "";
-  return message === "" ? "Vercel didn't answer." : message;
+  if (ranOut(error)) return "Vercel didn't answer in time.";
+  if (error instanceof CloudRefusal || error instanceof BridgeFailure) {
+    const sentence = visibleText(error.message).slice(0, problemChars);
+    if (sentence !== "") return sentence;
+  }
+  console.error("Satellite could not read the Vercel account", error);
+  return "Satellite couldn't run Vercel's command.";
 }
 
 export function createCloudAccount({
@@ -34,11 +55,25 @@ export function createCloudAccount({
   settings,
   check,
   openAddress,
-}: CloudAccountOptions): Pick<BridgeHandlers, CloudChannel> {
+  now = () => performance.now(),
+}: CloudAccountOptions): Cloud {
   const watching = new Set<BridgeOwner>();
+  const running = new Set<Promise<unknown>>();
   let account: CloudAccount = { state: "reading" };
   let task = new AbortController();
-  let reading: Promise<void> | undefined;
+  let reading = false;
+  let signingOut = false;
+  let stopped = false;
+  let lastBrowser = Number.NEGATIVE_INFINITY;
+
+  const track = async <T>(work: Promise<T>): Promise<T> => {
+    running.add(work);
+    try {
+      return await work;
+    } finally {
+      running.delete(work);
+    }
+  };
 
   const show = (next: CloudAccount) => {
     account = next;
@@ -49,7 +84,7 @@ export function createCloudAccount({
   const begin = (): AbortSignal => {
     task.abort();
     task = new AbortController();
-    reading = undefined;
+    reading = false;
     return task.signal;
   };
 
@@ -57,23 +92,25 @@ export function createCloudAccount({
     const tool = await check();
     if (tool.state === "too-old") return { ...tool, fix: installCommand("vercel") };
     if (tool.state !== "ready") return tool;
+    signal.throwIfAborted();
     const who = await vercel.run(["whoami", "--format", "json"], { timeoutMs: answerMs, signal });
     if (who === undefined) return { state: "missing", fix: installCommand("vercel") };
     if (!isSignedIn(who.stdout)) return { state: "signed-out", problem: null };
-    return readAccount(vercel, await settings.load());
+    return readAccount(vercel, await settings.load(), signal);
   };
 
-  const refresh = (signal: AbortSignal): Promise<void> => {
-    const found = find(signal)
-      .catch((error: unknown) => ({ state: "unread" as const, problem: problemOf(error) }))
-      .then((next) => {
-        if (!signal.aborted) show(next);
-      })
-      .finally(() => {
-        if (reading === found) reading = undefined;
-      });
-    reading = found;
-    return found;
+  const refresh = async (signal: AbortSignal): Promise<void> => {
+    reading = true;
+    let next: CloudAccount;
+    try {
+      next = await track(find(signal));
+    } catch (error) {
+      if (signal.aborted) return;
+      next = { state: "unread", problem: problemOf(error) };
+    }
+    if (signal.aborted) return;
+    reading = false;
+    show(next);
   };
 
   const signIn = async (signal: AbortSignal): Promise<void> => {
@@ -81,18 +118,18 @@ export function createCloudAccount({
     let code: string | null = null;
     show({ state: "signing-in", code });
     try {
-      const run = await vercel.run(["login"], {
-        timeoutMs: loginMs,
-        signal,
-        onOutput: (text) => {
-          if (code !== null || signal.aborted) return;
-          printed += text;
-          code = deviceCode.exec(printed)?.[1] ?? null;
-          if (code === null) return;
-          show({ state: "signing-in", code });
-          void openAddress(deviceAddress(code)).catch(() => undefined);
-        },
-      });
+      const run = await track(
+        vercel.run(["login"], {
+          timeoutMs: loginMs,
+          signal,
+          onOutput: (text) => {
+            if (code !== null || signal.aborted) return;
+            printed += text;
+            code = deviceCode.exec(printed)?.[1] ?? null;
+            if (code !== null) show({ state: "signing-in", code });
+          },
+        }),
+      );
       if (signal.aborted) return;
       if (run?.exitCode === 0) {
         show({ state: "reading" });
@@ -102,64 +139,102 @@ export function createCloudAccount({
       show({ state: "signed-out", problem: "Vercel didn't finish the sign-in. Try again." });
     } catch (error) {
       if (signal.aborted) return;
-      const late = error instanceof ToolStopped;
-      const problem = late ? "That code ran out. Connect again for a new one." : problemOf(error);
-      show({ state: "signed-out", problem });
+      const late = "That code ran out. Connect again for a new one.";
+      show({ state: "signed-out", problem: ranOut(error) ? late : problemOf(error) });
     }
+  };
+
+  const signOut = async (): Promise<void> => {
+    const run = await vercel.run(["logout"], { timeoutMs: answerMs }).catch(() => undefined);
+    await refresh(begin());
+    const out = account.state === "signed-out";
+    if (out) await settings.save({ team: null, people: null });
+    if (run?.exitCode === 0) return;
+    throw new BridgeFailure(
+      "failed",
+      out
+        ? "Satellite is signed out here, but Vercel may still list the sign-in. End it on vercel.com."
+        : "Vercel didn't sign out. Try again.",
+    );
   };
 
   const allow = () => {
     if (!shown) throw new BridgeFailure("refused", "Cloud isn't part of this build yet.");
+    if (stopped || signingOut) throw new BridgeFailure("refused", "Satellite is signing out.");
+  };
+
+  const paceBrowser = () => {
+    if (now() - lastBrowser < browserGapMs) {
+      throw new BridgeFailure("limit", "Satellite just opened Vercel. Try again in a moment.");
+    }
+    lastBrowser = now();
   };
 
   return {
-    "cloud.state": (_request, owner) => {
-      if (!shown) return Promise.resolve(null);
-      if (!watching.has(owner)) {
-        watching.add(owner);
-        owner.onGone(() => {
-          watching.delete(owner);
+    handlers: {
+      "cloud.state": (_request, owner) => {
+        if (!shown) return Promise.resolve(null);
+        if (!watching.has(owner)) {
+          watching.add(owner);
+          owner.onGone(() => {
+            watching.delete(owner);
+          });
+        }
+        if (account.state !== "signing-in" && !reading && !signingOut && !stopped) {
+          if (unread.has(account.state)) show({ state: "reading" });
+          void refresh(begin());
+        }
+        return Promise.resolve({ account });
+      },
+      "cloud.connect": async () => {
+        allow();
+        if (account.state !== "signing-in") {
+          paceBrowser();
+          void signIn(begin());
+          return {};
+        }
+        if (account.code === null) return {};
+        paceBrowser();
+        await openAddress(deviceAddress(account.code)).catch((error: unknown) => {
+          console.error("Vercel's page could not be opened", error);
+          throw new BridgeFailure("failed", "Satellite couldn't open Vercel in your browser.");
         });
-      }
-      if (account.state !== "signing-in" && reading === undefined) void refresh(begin());
-      return Promise.resolve({ account });
-    },
-    "cloud.connect": async () => {
-      allow();
-      if (account.state !== "signing-in") {
-        void signIn(begin());
         return {};
-      }
-      if (account.code !== null) await openAddress(deviceAddress(account.code));
-      return {};
-    },
-    "cloud.cancel": () => {
-      allow();
-      if (account.state === "signing-in") {
+      },
+      "cloud.cancel": () => {
+        allow();
+        if (account.state === "signing-in") {
+          begin();
+          show({ state: "signed-out", problem: null });
+        }
+        return Promise.resolve({});
+      },
+      "cloud.sign-out": async () => {
+        allow();
+        signingOut = true;
         begin();
-        show({ state: "signed-out", problem: null });
-      }
-      return Promise.resolve({});
+        try {
+          await track(signOut());
+        } finally {
+          signingOut = false;
+        }
+        return {};
+      },
+      "cloud.team": async ({ team, people }) => {
+        allow();
+        if (account.state !== "connected" || !account.teams.some(({ id }) => id === team)) {
+          throw new BridgeFailure("not-found", "That team isn't on this Vercel account.");
+        }
+        await settings.save({ team, people });
+        if (!signingOut) await refresh(begin());
+        return {};
+      },
     },
-    "cloud.sign-out": async () => {
-      allow();
-      const signal = begin();
-      const run = await vercel.run(["logout"], { timeoutMs: answerMs }).catch(() => undefined);
-      await refresh(signal);
-      if (run?.exitCode !== 0) {
-        throw new BridgeFailure("failed", "Vercel didn't sign out. Try again.");
-      }
-      await settings.save({ version: 1, team: null, people: null });
-      return {};
-    },
-    "cloud.team": async ({ team, people }) => {
-      allow();
-      if (account.state !== "connected" || !account.teams.some(({ id }) => id === team)) {
-        throw new BridgeFailure("not-found", "That team isn't on this Vercel account.");
-      }
-      await settings.save({ version: 1, team, people });
-      await refresh(begin());
-      return {};
+    async stopAll() {
+      stopped = true;
+      begin();
+      await Promise.allSettled(running);
+      await settings.flush();
     },
   };
 }
