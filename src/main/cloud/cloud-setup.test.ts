@@ -26,6 +26,7 @@ async function vercelWith({
   loses = false,
   isGuarded = () => Promise.resolve(true),
   stuck = false,
+  fails = false,
   bypass = false,
   shared = false,
 }: {
@@ -34,6 +35,7 @@ async function vercelWith({
   loses?: boolean;
   isGuarded?: (host: string) => Promise<boolean>;
   stuck?: boolean;
+  fails?: boolean;
   bypass?: boolean;
   shared?: boolean;
 } = {}) {
@@ -127,10 +129,12 @@ async function vercelWith({
           version,
           config: await readFile(join(output, "config.json"), "utf8"),
         });
+        if (fails && deployed.length > 1) throw new Error("no answer");
         return { exitCode: 0, stdout: "", stderr: "" };
       },
       sender: () => async (request) => {
         requests.push(request);
+        if (request.signal?.aborted === true) throw new Error("aborted");
         const found = await answer(request);
         return (Array.isArray(found) ? found : [found])
           .map((one) => JSON.stringify(one))
@@ -302,6 +306,32 @@ describe("setting up the cloud", () => {
     await vi.waitFor(() => {
       expect(left.base.view().web).toMatchObject({ guarded: false });
     });
+  });
+
+  it("takes down only what a failed upload left, and an unchecked one after sign-out", async () => {
+    const lost = await vercelWith({ fails: true });
+    lost.base.follow(mine);
+    await lost.settled();
+    lost.base.deploy();
+    await lost.settled();
+    lost.base.deploy();
+    expect((await lost.settled()).problem).toMatchObject({ job: "web" });
+    expect(lost.deployed.map(({ uid }) => uid)).toEqual(["dpl_0"]);
+
+    const answers: ((guarded: boolean) => void)[] = [];
+    const left = await vercelWith({
+      isGuarded: () => new Promise((resolve) => answers.push(resolve)),
+    });
+    left.base.follow(mine);
+    await left.settled();
+    left.base.deploy();
+    await vi.waitFor(() => {
+      expect(answers).toHaveLength(2);
+    });
+    left.base.follow(null);
+    for (const answer of answers) answer(false);
+    await left.base.settled();
+    expect(left.deployed).toEqual([]);
   });
 
   it("deploys none beside another way in", async () => {

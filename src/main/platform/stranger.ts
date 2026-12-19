@@ -20,7 +20,7 @@ export async function isGuardedByVercel(host: string): Promise<boolean> {
       }
       const to = URL.parse(answer.headers.get("location") ?? "");
       const login = to?.origin === "https://vercel.com" && to.pathname.startsWith("/sso");
-      return answer.status === 401 || (answer.status === 302 && login);
+      return answer.status === 302 && login;
     } catch (error) {
       if (turn === tries) throw error;
       await delay(pauseMs);
