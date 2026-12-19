@@ -204,6 +204,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     const { repository, agent, size, quiet, setup } = asked;
     const ref = { kind: "project", id } as const;
     let started = false;
+    let made = false;
     try {
       const client = await clientOf(of.id, signal);
       if (client === undefined) {
@@ -228,11 +229,11 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
       if (exitCode !== 0)
         throw new BridgeFailure("failed", "The new copy didn't start. Try again.");
       signal.throwIfAborted();
+      made = true;
       making.delete(id);
       await look(client, signal, id);
     } catch (error) {
-      const done = !making.has(id) && !signal.aborted;
-      if (done) return;
+      if (made) return;
       const said = signal.aborted ? "" : cloudProblem(error);
       const left = !started
         ? ""
