@@ -27,7 +27,7 @@ export interface RunOptions {
   readonly overlay?: Overlay;
   readonly asSession?: boolean;
   readonly outputLimit?: number;
-  readonly onOutput?: (text: string) => void;
+  readonly onOutput?: (text: string, stream: "stdout" | "stderr") => void;
 }
 export interface ToolRun {
   readonly exitCode: number;
@@ -372,7 +372,7 @@ export async function runTool(
         stop(new ToolStopped(`${tool} printed more than Satellite reads`, "output"));
       } else {
         output[stream] += chunk;
-        options.onOutput?.(chunk);
+        options.onOutput?.(chunk, stream);
       }
     };
     child.stdout

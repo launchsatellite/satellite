@@ -2,7 +2,7 @@ import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { executableCandidates, findExecutable } from "./executable-search.ts";
+import { executableCandidates, findExecutable, packagedVercel } from "./executable-search.ts";
 
 const isWindows = process.platform === "win32";
 const fileName = isWindows ? "tool.exe" : "tool";
@@ -34,6 +34,12 @@ describe("executableCandidates", () => {
     expect(executableCandidates("gh", "win32", { PATH: "C:\\Tools\\bin" })).toEqual([
       "C:\\Tools\\bin\\gh.exe",
       "C:\\Tools\\bin\\gh.com",
+    ]);
+  });
+
+  it("finds the program inside the vercel package npm installs on Windows", () => {
+    expect(packagedVercel({ Path: "C:\\npm" }, "x64")).toEqual([
+      "C:\\npm\\node_modules\\vercel\\node_modules\\@vercel\\vc-native-win32-x64\\bin\\vercel.exe",
     ]);
   });
 

@@ -31,7 +31,7 @@ function untilAborted(options: RunOptions | undefined): Promise<ToolRun> {
 async function account({ signedIn = true, shown = true } = {}) {
   const home = await mkdtemp(join(tmpdir(), "satellite-cloud-"));
   const team: Member[] = [me, { uid: "u2", username: "ada" }];
-  const vercel = { signedIn, acme: team };
+  const vercel = { signedIn, acme: team, missing: 0 };
   const confirmed = Promise.withResolvers<undefined>();
   const ran: (readonly string[])[] = [];
   const opened: string[] = [];
@@ -56,13 +56,13 @@ async function account({ signedIn = true, shown = true } = {}) {
     }
     if (command === "logout") vercel.signedIn = false;
     if (command === "login") {
-      options?.onOutput?.(visit.slice(0, 30));
-      options?.onOutput?.(visit.slice(30));
+      options?.onOutput?.(visit.slice(0, 30), "stderr");
+      options?.onOutput?.(visit.slice(30), "stderr");
       await Promise.race([confirmed.promise, untilAborted(options)]);
       vercel.signedIn = true;
     }
     if (command === "api" && !vercel.signedIn) {
-      options?.onOutput?.(visit);
+      options?.onOutput?.(visit, "stderr");
       return untilAborted(options);
     }
     if (path === "/v2/user") {
@@ -73,7 +73,15 @@ async function account({ signedIn = true, shown = true } = {}) {
     if (path !== `/v3/teams/${scope ?? ""}/members`)
       return { ...ok({}), exitCode: command === "api" ? 1 : 0 };
     if (path === "/v3/teams/team_mine/members") return ok({ members: [me] });
-    if (path === "/v3/teams/team_acme/members") return ok({ members: vercel.acme });
+    if (path === "/v3/teams/team_acme/members") {
+      const from = Number(args.find((arg) => arg.startsWith("until="))?.slice(6) ?? 0);
+      const next = from + 100 < vercel.acme.length ? from + 100 : null;
+      return ok({
+        members: vercel.acme.slice(from, from + 100),
+        pagination: next === null ? {} : { hasNext: true, next },
+        totalCount: vercel.acme.length + vercel.missing,
+      });
+    }
     return ok({});
   };
   const command = createVercel(home, runner);
@@ -158,6 +166,22 @@ describe("the Vercel account", () => {
     views.length = 0;
     await open();
     expect(await team()).toMatchObject({ others: ["grace"], trusted: false });
+  });
+
+  it("reads every page of a team, and trusts nobody it couldn't read", async () => {
+    const { handlers, open, owner, team, vercel } = await account();
+    await open();
+    await team();
+    vercel.acme = Array.from({ length: 150 }, (_one, index) =>
+      index === 149 ? me : { uid: `p${String(index)}`, username: `person-${String(index)}` },
+    );
+    await handlers["cloud.team"]({ team: "team_acme", people: null }, owner);
+    const large = await team();
+    expect(large).toMatchObject({ more: 143, trusted: false });
+    expect(large?.people).not.toBeNull();
+    vercel.missing = 1;
+    await handlers["cloud.team"]({ team: "team_acme", people: large?.people ?? null }, owner);
+    expect(await team()).toMatchObject({ more: 144, people: null, trusted: false });
   });
 
   it("stops a call that would start a sign-in of its own", async () => {

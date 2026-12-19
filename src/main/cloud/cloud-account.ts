@@ -60,7 +60,7 @@ export function createCloudAccount({
     const who = await vercel.run(["whoami", "--format", "json"], { timeoutMs: answerMs, signal });
     if (who === undefined) return { state: "missing", fix: installCommand("vercel") };
     if (!isSignedIn(who.stdout)) return { state: "signed-out", problem: null };
-    return readAccount(vercel.sender, await settings.load());
+    return readAccount(vercel, await settings.load());
   };
 
   const refresh = (signal: AbortSignal): Promise<void> => {

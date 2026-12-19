@@ -430,7 +430,7 @@ const cloudTeam = z.strictObject({
   plan: z.enum(["hobby", "pro", "enterprise"]),
   others: z.array(cloudName).max(cloudLimits.named),
   more: z.int().nonnegative(),
-  people: cloudPeople,
+  people: cloudPeople.nullable(),
   trusted: z.boolean(),
 });
 const cloudProblem = z.string().min(1).max(300);

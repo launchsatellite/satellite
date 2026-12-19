@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import type { CloudSend } from "../../cloud/cloud-client.ts";
 import {
   cloudLimits,
   cloudTeamId,
@@ -15,6 +16,7 @@ type Member = z.output<typeof member>;
 
 const nameChars = 100;
 const membersLimit = 100;
+const memberPages = 10;
 const user = z.object({
   user: z.object({
     id: z.string().min(1),
@@ -36,8 +38,10 @@ const member = z.object({
 });
 const members = z.object({
   members: z.array(member),
-  pagination: z.object({ count: z.number(), next: z.unknown() }).optional(),
-  totalCount: z.int().optional().catch(undefined),
+  totalCount: z.int().optional(),
+  pagination: z
+    .object({ hasNext: z.boolean().optional(), next: z.number().nullable().optional() })
+    .optional(),
 });
 const signedIn = z.object({ loggedIn: z.boolean().optional(), username: z.string().optional() });
 export const deviceCode =
@@ -67,11 +71,37 @@ function teamName({ name, slug }: z.output<typeof team>): string {
   return shown(name ?? slug) || shown(slug);
 }
 
-function peopleOf(teamId: string, count: number, others: readonly Member[]): string {
+function peopleOf(teamId: string, others: readonly Member[]): string {
   const ids = others.map(({ uid }) => uid).toSorted();
   return createHash("sha256")
-    .update(JSON.stringify([teamId, count, ids]))
+    .update(JSON.stringify([teamId, ids]))
     .digest("hex");
+}
+
+async function readMembers(
+  send: CloudSend,
+  teamId: string,
+): Promise<{ everyone: Member[]; total: number }> {
+  const found = new Map<string, Member>();
+  let reported = 0;
+  let until: number | null | undefined;
+  let more = true;
+  for (let page = 0; more && until !== null && page < memberPages; page += 1) {
+    const query = {
+      limit: String(membersLimit),
+      ...(until === undefined ? {} : { until: String(until) }),
+    };
+    const path = `/v3/teams/${teamId}/members`;
+    const answer = read(members, await send({ method: "GET", path, query }));
+    for (const one of answer.members) found.set(one.uid, one);
+    reported = Math.max(reported, answer.totalCount ?? 0);
+    until = answer.pagination?.next ?? null;
+    more = answer.pagination?.hasNext ?? until !== null;
+  }
+  return {
+    everyone: [...found.values()],
+    total: Math.max(reported, found.size + (more ? 1 : 0)),
+  };
 }
 
 function memberName({ name, username }: Member): string {
@@ -87,11 +117,8 @@ export function isSignedIn(text: string): boolean {
   return loggedIn ?? username !== undefined;
 }
 
-export async function readAccount(
-  sender: Vercel["sender"],
-  settings: CloudSettings,
-): Promise<Connected> {
-  const send = sender(null);
+export async function readAccount(vercel: Vercel, settings: CloudSettings): Promise<Connected> {
+  const send = vercel.sender(null);
   const limit = { limit: String(cloudLimits.teams) };
   const [me, all] = await Promise.all([
     send({ method: "GET", path: "/v2/user" }).then((text) => read(user, text).user),
@@ -106,18 +133,13 @@ export async function readAccount(
     teams: listed.map((one) => ({ id: one.id, name: teamName(one) })),
   };
   if (chosen === undefined) return { ...connected, team: null };
-  const answer = await sender(chosen.id)({
-    method: "GET",
-    path: `/v3/teams/${chosen.id}/members`,
-    query: { limit: String(membersLimit) },
-  });
-  const { members: everyone, totalCount } = read(members, answer);
+  const { everyone, total } = await readMembers(vercel.sender(chosen.id), chosen.id);
   if (!everyone.some(({ uid }) => uid === me.id)) {
     throw new Error("Vercel didn't say who is on that team.");
   }
   const others = everyone.filter(({ uid }) => uid !== me.id);
-  const count = Math.max(others.length, (totalCount ?? 0) - 1);
-  const people = peopleOf(chosen.id, count, others);
+  const count = Math.max(others.length, total - 1);
+  const people = count === others.length ? peopleOf(chosen.id, others) : null;
   const named = others.slice(0, cloudLimits.named).map(memberName);
   return {
     ...connected,
@@ -128,7 +150,7 @@ export async function readAccount(
       others: named,
       more: count - named.length,
       people,
-      trusted: people === settings.people,
+      trusted: people !== null && people === settings.people,
     },
   };
 }

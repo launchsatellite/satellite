@@ -50,8 +50,8 @@ export function createVercel(home: string, runner: typeof runTool = runTool): Ve
             timeoutMs,
             ...(body === undefined ? {} : { input: JSON.stringify(body) }),
             signal: AbortSignal.any([login.signal, ...(signal === undefined ? [] : [signal])]),
-            onOutput: (text) => {
-              if (printed.length > loginChars) return;
+            onOutput: (text, stream) => {
+              if (stream === "stdout" || printed.length > loginChars) return;
               printed += text;
               if (startsLogin.test(printed)) login.abort();
             },

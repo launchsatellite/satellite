@@ -50,7 +50,11 @@ function read(path: string): unknown {
     username: name.toLowerCase(),
     name,
   }));
-  return { members: [{ uid: me, username, name: null }, ...others] };
+  return {
+    members: [{ uid: me, username, name: null }, ...others],
+    pagination: {},
+    totalCount: others.length + 1,
+  };
 }
 
 if (command === "--version") process.stdout.write(`${account.version}\n`);

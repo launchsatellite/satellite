@@ -78,6 +78,22 @@ function Fix({ lead, fix }: { lead: string; fix: InstallFix }) {
   );
 }
 
+function SignOut({ busy, ask }: { busy: boolean; ask: Ask }) {
+  return (
+    <Button
+      variant="ghost"
+      size="small"
+      disabled={busy}
+      testId="cloud-sign-out"
+      onClick={() => {
+        ask(() => invoke("cloud.sign-out", {}));
+      }}
+    >
+      Sign out
+    </Button>
+  );
+}
+
 function People({ team, pick, ask }: { team: CloudTeam; pick: boolean; ask: Ask }) {
   const count = team.others.length + team.more;
   if (count === 0) {
@@ -101,10 +117,10 @@ function People({ team, pick, ask }: { team: CloudTeam; pick: boolean; ask: Ask 
       detail={
         team.trusted
           ? `${who} can open your sandboxes and the web app, and you chose to use this team anyway.`
-          : `${who} could open your sandboxes and the web app, and use the Claude and GitHub sign-ins inside. For work, ask for a team of your own.${pick ? " You can pick another team above." : ""}`
+          : `${who} could open your sandboxes and the web app, and use the Claude and GitHub sign-ins inside. For work, ask for a team of your own.${team.people === null ? " Satellite couldn't read everyone on it, so it can't use this team." : ""}${pick ? " You can pick another team above." : ""}`
       }
     >
-      {!team.trusted && (
+      {!team.trusted && team.people !== null && (
         <Button
           variant="secondary"
           size="small"
@@ -143,17 +159,7 @@ function Connected({
           </>
         }
       >
-        <Button
-          variant="ghost"
-          size="small"
-          disabled={busy}
-          testId="cloud-sign-out"
-          onClick={() => {
-            ask(() => invoke("cloud.sign-out", {}));
-          }}
-        >
-          Sign out
-        </Button>
+        <SignOut busy={busy} ask={ask} />
       </Row>
       <Row
         name="Team"
@@ -260,6 +266,7 @@ function VercelCard({ account, busy, ask }: { account: CloudAccount; busy: boole
           detail={account.problem}
         >
           {again}
+          <SignOut busy={busy} ask={ask} />
         </Row>
       );
     case "signed-out":

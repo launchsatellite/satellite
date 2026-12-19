@@ -13,14 +13,17 @@ const grokScript: InstallFix = {
   kind: "command",
   text: "curl -fsSL https://x.ai/cli/unified/install.sh | bash",
 };
-const vercelPackage: InstallFix = { kind: "command", text: "npm install -g vercel@latest" };
+const vercelScript: InstallFix = {
+  kind: "command",
+  text: "curl -fsSL https://vercel.com/setup.sh | bash",
+};
 const macos: Record<Tool, InstallFix> = {
   git: { kind: "command", text: "xcode-select --install" },
   gh: { kind: "command", text: "brew install gh" },
   claude: claudeScript,
   codex: codexScript,
   grok: grokScript,
-  vercel: vercelPackage,
+  vercel: vercelScript,
 };
 const windows: Record<Tool, InstallFix> = {
   git: { kind: "command", text: "winget install --id Git.Git -e --source winget" },
@@ -34,7 +37,7 @@ const windows: Record<Tool, InstallFix> = {
     kind: "command",
     text: 'powershell -ExecutionPolicy ByPass -c "irm https://x.ai/cli/unified/install.ps1 | iex"',
   },
-  vercel: vercelPackage,
+  vercel: { kind: "command", text: "npm install -g vercel@latest" },
 };
 const linux: Record<Tool, InstallFix> = {
   git: { kind: "address", text: "https://git-scm.com/install/linux" },
@@ -42,7 +45,7 @@ const linux: Record<Tool, InstallFix> = {
   claude: claudeScript,
   codex: codexScript,
   grok: grokScript,
-  vercel: vercelPackage,
+  vercel: vercelScript,
 };
 
 export function installCommand(tool: Tool): InstallFix {
