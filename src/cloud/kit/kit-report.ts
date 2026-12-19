@@ -28,7 +28,7 @@ export async function report({ since, waitMs }: KitCall<"report">): Promise<Copy
   let readAt = 0;
   let project: Awaited<ReturnType<typeof storedProject>> | undefined;
   let workspaces: WorkspaceView[] = [];
-  let unpushed: CopyReport["unpushed"] = { names: [], more: 0 };
+  let unpushed: CopyReport["unpushed"] = null;
   let github: CopyReport["github"] = null;
   for (;;) {
     const record = await readRecord();

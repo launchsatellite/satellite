@@ -98,8 +98,10 @@ describe.skipIf(process.platform === "win32")("the script in a copy", () => {
     writeFileSync(join(folder, "README.md"), "Changed\n");
     git(folder, "stash");
     const seen = report();
-    expect(seen.unpushed.names.toSorted()).toEqual(["feat/left", "git stash", "loose"]);
+    expect(seen.unpushed?.names.toSorted()).toEqual(["feat/left", "git stash", "loose"]);
     expect(seen.workspaces).toMatchObject([{ key: "main" }, { name: "loose", branch: null }]);
+    renameSync(join(folder, ".git"), join(folder, "git"));
+    expect(report().unpushed).toBeNull();
   }, 60_000);
 
   it("doesn't wait for what a setup command leaves running, and repeats it when asked", () => {
@@ -158,6 +160,7 @@ describe.skipIf(process.platform === "win32")("the script in a copy", () => {
       ".grok/auth.json",
       ".config/gh/hosts.yml",
       ".git-credentials",
+      ".gitconfig",
     ].map((file) => join(home, file));
     for (const folder of [".claude", ".codex", ".grok", ".config/gh"]) {
       mkdirSync(join(home, folder), { recursive: true });
@@ -168,13 +171,14 @@ describe.skipIf(process.platform === "win32")("the script in a copy", () => {
     const left = () => signIns.filter((file) => existsSync(file)).length;
     signIn();
     writeFileSync(join(home, ".claude.json"), '{"primaryApiKey":"k","theme":"dark"}');
-    writeFileSync(join(home, ".npmrc"), "prefix=/opt\n//registry.npmjs.org/:_authToken=t\n");
-    writeFileSync(join(home, ".gitconfig"), "[user]\n\tname = base\n\temail = base@acme.dev\n");
+    writeFileSync(
+      join(home, ".npmrc"),
+      "//registry.npmjs.org/:_authToken=t\nkey=secret\nprefix=/opt\n",
+    );
     call("prepare", prepared);
     expect(left()).toBe(0);
     expect(readFileSync(join(home, ".claude.json"), "utf8")).toBe('{"theme":"dark"}');
-    expect(readFileSync(join(home, ".npmrc"), "utf8")).toBe("prefix=/opt\n");
-    expect(readFileSync(join(home, ".gitconfig"), "utf8")).not.toContain("base");
+    expect(readFileSync(join(home, ".npmrc"), "utf8")).toBe("prefix=/opt");
     signIn();
     call("prepare", { ...prepared, repository: "acme/renamed" });
     expect(left()).toBe(signIns.length);

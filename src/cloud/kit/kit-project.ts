@@ -29,6 +29,7 @@ const copyRecord = z.object({
 });
 export const recordFile = join(kitHome, "copy.json");
 const nameChars = 255;
+const gitMs = 30_000;
 const detachedName = "detached";
 const inSlot = createSlots(4);
 
@@ -110,15 +111,15 @@ export async function workspaceViews(project: StoredProject): Promise<WorkspaceV
 }
 
 async function lines(folder: string, ...args: string[]): Promise<string[]> {
-  const result = await run("git", ["-C", folder, ...args]);
-  return result.exitCode === 0 ? result.stdout.split("\n").filter((line) => line !== "") : [];
+  const result = await run("git", ["-C", folder, ...args], { timeoutMs: gitMs });
+  if (result.exitCode !== 0) throw new Error("Git couldn't say what isn't pushed.");
+  return result.stdout.split("\n").filter((line) => line !== "");
 }
 
-export async function unpushedWork(
+async function findUnpushed(
   project: StoredProject,
   views: readonly WorkspaceView[],
-): Promise<CopyReport["unpushed"]> {
-  if (isDeck(project.id)) return { names: [], more: 0 };
+): Promise<NonNullable<CopyReport["unpushed"]>> {
   const only = ["--not", "--remotes"];
   const tips = await lines(
     project.path,
@@ -128,9 +129,10 @@ export async function unpushedWork(
   const branches = tips.flatMap((line) =>
     line.split(", ").flatMap((ref) => /refs\/heads\/(.+)$/.exec(ref)?.[1] ?? []),
   );
-  const listed = (await listWorktrees(project.path))?.worktrees ?? [];
+  const listed = await listWorktrees(project.path);
+  if (listed === undefined) throw new Error("Git couldn't list the worktrees.");
   const detached = await Promise.all(
-    listed.map(async ({ path, head, branch }) => {
+    listed.worktrees.map(async ({ path, head, branch }) => {
       if (branch !== null || head === null) return [];
       const ahead = await lines(project.path, "rev-list", "-n1", head, ...only, "--branches");
       return ahead.length === 0 ? [] : [basename(path)];
@@ -148,6 +150,14 @@ export async function unpushedWork(
     names: names.slice(0, unpushedNames),
     more: Math.max(0, names.length - unpushedNames),
   };
+}
+
+export async function unpushedWork(
+  project: StoredProject,
+  views: readonly WorkspaceView[],
+): Promise<CopyReport["unpushed"]> {
+  if (isDeck(project.id)) return { names: [], more: 0 };
+  return findUnpushed(project, views).catch(() => null);
 }
 
 export function kitStore(project: StoredProject): ProjectStore {

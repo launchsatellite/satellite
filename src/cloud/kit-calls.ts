@@ -78,10 +78,12 @@ export const copyReport = z.strictObject({
   setup: z.enum(["none", "running", "done", "failed"]),
   github: z.strictObject({ account: z.string().max(39).nullable() }).nullable(),
   problem: z.string().max(problemChars).nullable(),
-  unpushed: z.strictObject({
-    names: z.array(z.string().min(1).max(255)).max(unpushedNames),
-    more: z.int().nonnegative(),
-  }),
+  unpushed: z
+    .strictObject({
+      names: z.array(z.string().min(1).max(255)).max(unpushedNames),
+      more: z.int().nonnegative(),
+    })
+    .nullable(),
   workspaces: z
     .array(workspaceView)
     .max(bridgeLimits.workspacesPerProject + bridgeLimits.outsideWorktreesPerProject + 1),

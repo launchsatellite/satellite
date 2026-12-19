@@ -26,9 +26,12 @@ const signInFiles = [
   ".grok/auth.json",
   ".config/gh/hosts.yml",
   ".git-credentials",
+  ".config/git/credentials",
+  ".gitconfig",
+  ".config/git/config",
 ];
 const claudeSignInKeys = ["primaryApiKey", "oauthAccount", "customApiKeyResponses"];
-const npmSignIn = /_auth|_password|username/i;
+const npmKept = /^\s*(?:prefix|cache)\s*=/;
 const cloneMs = 60 * 60_000;
 const setupMs = 60 * 60_000;
 const signInPollMs = 2000;
@@ -100,12 +103,9 @@ async function startFresh(): Promise<void> {
   await rewrite(join(home, ".npmrc"), (text) =>
     text
       .split("\n")
-      .filter((line) => !npmSignIn.test(line))
+      .filter((line) => npmKept.test(line))
       .join("\n"),
   );
-  for (const key of ["user.name", "user.email"]) {
-    await run("git", ["config", "--global", "--unset-all", key]);
-  }
   await dropFolder(sessionsFolder);
   await makeFolders();
 }
