@@ -842,7 +842,6 @@ export function Sidebar({
   const [dropAt, setDropAt] = useState<DropSpot>();
   const [dragging, setDragging] = useState(false);
   const dragged = useRef<string>(undefined);
-  const [pinnedNow, setPinnedNow] = useState<string>();
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const fold = (projectId: string, shut: boolean) => {
     setFolded((current) => {
@@ -874,9 +873,8 @@ export function Sidebar({
       event.preventDefault();
       endDrag();
       const spot = dropSpot(group, indexAt(event), moved);
-      if (spot === undefined) return;
-      if (group.rows.length === 0) onPin(moved, group.pinned);
-      else onMove(moved, spot.before, spot.pinned);
+      const listed = rows.some(({ project }) => project.id === moved);
+      if (listed && spot !== undefined) onMove(moved, spot.before, spot.pinned);
     },
   });
   const endDrag = () => {
@@ -999,13 +997,12 @@ export function Sidebar({
                         onAboutRepo={onAboutRepo}
                         onRemove={onRemove}
                         onPin={() => {
-                          setPinnedNow(id);
                           onPin(id, !group.pinned);
                         }}
                         onMoveUp={index === 0 ? undefined : move(index - 1)}
                         onMoveDown={index === group.rows.length - 1 ? undefined : move(index + 2)}
                         onArchive={onArchive}
-                        focus={id === focusProjectId || id === pinnedNow}
+                        focus={id === focusProjectId}
                         pixelFor={pixelFor}
                         pullRequestFor={pullRequestFor}
                         processesFor={processesFor}
