@@ -194,7 +194,17 @@ async function fileSides(
   return sidesOf(original, modified);
 }
 
-export function createChanges({ home, store }: { home: string; store: ProjectStore }): Changes {
+export function createChanges({
+  home,
+  store,
+  scratch = home,
+  waitsForTrial = false,
+}: {
+  home: string;
+  store: ProjectStore;
+  scratch?: string;
+  waitsForTrial?: boolean;
+}): Changes {
   const inSlot = createReadQueue(changesReadSlots, changesQueued);
   const pages = new WeakMap<BridgeOwner, PageReads>();
   const active = new Set<ActiveRead>();
@@ -253,13 +263,13 @@ export function createChanges({ home, store }: { home: string; store: ProjectSto
     }
   };
 
-  const startTrial = (trial: Trial): void => {
+  const startTrial = async (trial: Trial): Promise<void> => {
     const id = `${trial.folder}\0${trial.head}\0${trial.base}`;
     if (trials.has(id)) return;
     trials.add(id);
     const controller = new AbortController();
-    tracked(controller, trial.folder, () =>
-      conflictCheck(home, trial.folder, trial.head, trial.base, controller.signal),
+    await tracked(controller, trial.folder, () =>
+      conflictCheck(scratch, trial.folder, trial.head, trial.base, controller.signal),
     )
       .catch(() => undefined)
       .finally(() => {
@@ -371,10 +381,17 @@ export function createChanges({ home, store }: { home: string; store: ProjectSto
           else remember(page, key, cached);
           return { listed, trial };
         })
-          .then(({ listed, trial }) => {
+          .then(async ({ listed, trial }) => {
             if (trial === undefined) return listed;
-            const known = knownConflict(trial.folder, trial.head, trial.base);
-            if (known === undefined) startTrial(trial);
+            const find = () => knownConflict(trial.folder, trial.head, trial.base);
+            const known = find();
+            if (known === undefined) {
+              const trying = startTrial(trial);
+              if (waitsForTrial) {
+                await trying;
+                return { ...listed, conflict: conflictOf(find() ?? null) };
+              }
+            }
             return { ...listed, conflict: conflictOf(known ?? null) };
           })
           .finally(() => {

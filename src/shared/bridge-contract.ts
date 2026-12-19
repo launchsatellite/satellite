@@ -135,9 +135,9 @@ export const interfaceLimits = {
 export const themeChoice = z.enum(["system", "light", "dark", ...curatedThemeIds]);
 const titleBarFrame = z.enum(["inset", "overlay", "native"]);
 const windowFrame = z.strictObject({ frame: titleBarFrame, fullScreen: z.boolean() });
-const sessionStatus = z.enum(["idle", "working", "needs-you", "done", "stopped"]);
+export const sessionStatus = z.enum(["idle", "working", "needs-you", "done", "stopped"]);
 const sessionEnding = z.enum(["ended", "unexpected", "resume-failed"]);
-const turnFailure = z.enum(["limit", "sign-in", "account", "server", "error"]);
+export const turnFailure = z.enum(["limit", "sign-in", "account", "server", "error"]);
 export const workspaceKey = z.union([z.literal("main"), z.uuid()]);
 export const changeLetter = z.enum(["A", "M", "D", "R", "C", "T", "U"]);
 const workspaceRef = z.strictObject({ projectId: z.uuid(), workspace: workspaceKey });
@@ -242,7 +242,7 @@ export const interfaceState = z.strictObject({
         tabs.length,
     ),
 });
-const workspaceView = z.strictObject({
+export const workspaceView = z.strictObject({
   key: workspaceKey,
   name: workspaceName.nullable(),
   branch: z.string().min(1).max(255).nullable(),

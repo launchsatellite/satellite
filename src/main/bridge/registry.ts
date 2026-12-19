@@ -58,21 +58,25 @@ function bridgeRoute<C extends BridgeChannel>(channel: C, handler: BridgeHandler
   };
 }
 
-function routeEntry<C extends BridgeChannel>(channel: C, handlers: BridgeHandlers): [C, Route] {
-  return [channel, bridgeRoute(channel, handlers[channel])];
+function routeEntry<C extends BridgeChannel>(
+  channel: C,
+  handlers: Partial<BridgeHandlers>,
+): [C, Route][] {
+  const handler = handlers[channel];
+  return handler === undefined ? [] : [[channel, bridgeRoute<C>(channel, handler)]];
 }
 
 function isBridgeChannel(key: string): key is BridgeChannel {
   return Object.hasOwn(bridgeRequests, key);
 }
 
-export function createBridgeRouter(
-  handlers: BridgeHandlers,
+export function createRouter(
+  handlers: Partial<BridgeHandlers>,
 ): (channel: unknown, payload: unknown, owner: BridgeOwner) => Promise<BridgeResult<unknown>> {
   const routes = new Map<string, Route>(
     Object.keys(bridgeRequests)
       .filter(isBridgeChannel)
-      .map((channel) => routeEntry(channel, handlers)),
+      .flatMap((channel) => routeEntry(channel, handlers)),
   );
   return async (channel, payload, owner) => {
     const route = typeof channel === "string" ? routes.get(channel) : undefined;
@@ -81,4 +85,8 @@ export function createBridgeRouter(
     }
     return route(payload, owner);
   };
+}
+
+export function createBridgeRouter(handlers: BridgeHandlers): ReturnType<typeof createRouter> {
+  return createRouter(handlers);
 }

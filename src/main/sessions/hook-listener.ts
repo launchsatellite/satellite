@@ -151,6 +151,14 @@ function eventOf(name: HookEventName, body: HookBody | undefined): SessionEvent 
   return { name };
 }
 
+export function readHookEvent(
+  name: HookEventName,
+  text: string,
+): { event: SessionEvent; sessionId: string | null } {
+  const body = parseBody(text);
+  return { event: eventOf(name, body), sessionId: sessionIdOf(body) };
+}
+
 export async function startHookListener(
   onEvent: (launchId: string, event: SessionEvent, sessionId: string | null) => void,
 ): Promise<HookListener> {

@@ -1,0 +1,48 @@
+import { createHash } from "node:crypto";
+import { brotliCompressSync } from "node:zlib";
+import type { CloudClient, CommandResult } from "./cloud-client.ts";
+import { kitArguments, kitCalls, kitFile, type KitVerb } from "./kit-calls.ts";
+import type { z } from "zod";
+
+export interface Kit {
+  readonly version: string;
+  readonly packed: string;
+}
+
+const home = "/vercel";
+const uploadMs = 30_000;
+const chunkChars = 60_000;
+const unpack = `const{mkdirSync,renameSync,writeFileSync}=require("node:fs"),{dirname}=require("node:path");const[to,...parts]=process.argv.slice(1);mkdirSync(dirname(to),{recursive:true,mode:448});const next=to+"."+process.pid;writeFileSync(next,require("node:zlib").brotliDecompressSync(Buffer.from(parts.join(""),"base64")),{mode:384});renameSync(next,to)`;
+export const kitPath = `${home}/${kitFile}`;
+
+export function packKit(source: Buffer): Kit {
+  return {
+    version: createHash("sha256").update(source).digest("hex"),
+    packed: brotliCompressSync(source).toString("base64"),
+  };
+}
+
+export async function uploadKit(client: CloudClient, session: string, kit: Kit): Promise<void> {
+  const parts = kit.packed.match(new RegExp(`.{1,${String(chunkChars)}}`, "g")) ?? [];
+  const result = await client.execute(session, {
+    command: "node",
+    args: ["-e", unpack, kitPath, ...parts],
+    timeoutMs: uploadMs,
+  });
+  if (result.exitCode !== 0) throw new Error("Satellite couldn't put its script into that copy.");
+}
+
+export function callKit<V extends KitVerb>(
+  client: CloudClient,
+  session: string,
+  verb: V,
+  call: z.input<(typeof kitCalls)[V]>,
+  timeoutMs: number,
+): Promise<CommandResult> {
+  return client.execute(session, {
+    command: "node",
+    args: [kitPath, ...kitArguments(verb, call)],
+    folder: home,
+    timeoutMs,
+  });
+}
