@@ -74,7 +74,7 @@ export async function toastReads(
   let shown = "";
   await waitUntil(
     async () => {
-      shown = (await toast.count()) === 0 ? "" : await toast.innerText();
+      shown = (await toast.allInnerTexts())[0] ?? "";
       return shown.includes(expected);
     },
     shownTimeoutMs,
@@ -99,7 +99,7 @@ export async function inboxCountIs(
   let read = "";
   await waitUntil(
     async () => {
-      read = (await badge.count()) === 0 ? "0" : (await badge.innerText()).trim();
+      read = (await badge.allInnerTexts())[0]?.trim() ?? "0";
       return read === expected;
     },
     shownTimeoutMs,
