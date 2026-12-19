@@ -305,10 +305,10 @@ export function createCloudAccount({
         }
         return { id: copies.add(asked, base.region) };
       },
-      "cloud.act": async ({ copy, act }) => {
+      "cloud.act": async ({ copy, act, unpushed }) => {
         allow();
         if (act === "wake" || act === "retry") await recheckTeam();
-        await copies.act(copy, act);
+        await copies.act(copy, act, unpushed);
         return {};
       },
       "cloud.agent": async ({ agent }) => {

@@ -2,6 +2,19 @@ import { describe, expect, it, vi } from "vitest";
 import { CloudRefusal, type CloudRequest } from "../../cloud/cloud-client.ts";
 import { createCloudCopies } from "./cloud-copies.ts";
 
+const clock = vi.hoisted((): { minute: () => void } => ({ minute: () => undefined }));
+vi.mock("node:timers/promises", async (original) => {
+  const { setTimeout: wait } = await original<typeof import("node:timers/promises")>();
+  return {
+    setTimeout: (ms: number, value: undefined, options: { signal?: AbortSignal }) =>
+      ms === 60_000
+        ? new Promise<void>((resolve) => {
+            clock.minute = resolve;
+          })
+        : wait(ms === 2000 ? 1 : ms, value, options),
+  };
+});
+
 const mine = { id: "team_mine", plan: "hobby" } as const;
 const asked = {
   repository: "acme/shop",
@@ -12,6 +25,21 @@ const asked = {
 } as const;
 const kit = { version: "a".repeat(64), packed: "cGFja2Vk" };
 
+interface Options {
+  prepares?: boolean;
+  hangs?: boolean;
+  kitVersion?: string;
+  state?: string;
+  problem?: string;
+  forkFails?: boolean;
+  noteFails?: boolean;
+  savedStatus?: string;
+  wakesOpen?: boolean;
+  stopFails?: boolean;
+  unreadable?: boolean;
+  work?: { names: string[]; more: number };
+}
+
 function cloudWith({
   prepares = true,
   hangs = false,
@@ -21,9 +49,15 @@ function cloudWith({
   forkFails = false,
   noteFails = false,
   savedStatus = "deleted",
-} = {}) {
+  wakesOpen = false,
+  stopFails = false,
+  unreadable = false,
+  work,
+}: Options = {}) {
   const requests: CloudRequest[] = [];
   const called: string[][] = [];
+  let held: { path: string; late: Promise<void> } | undefined;
+  let base: object[] = [];
   let sandbox: Record<string, unknown> | null = null;
   const make = (name: string, body: object) => {
     const times = { createdAt: 1, statusUpdatedAt: 1, currentSessionId: "ses_1" };
@@ -39,20 +73,26 @@ function cloudWith({
     };
   };
   const report = () => ({
-    ...{ version: kitVersion, stamp: "b".repeat(64), at: 1, activeAt: 1, step: "github" },
-    ...{ setup: "none", github: null, problem, unpushed: null, workspaces: [] },
+    ...{ version: kitVersion, stamp: "b".repeat(64), at: 1, activeAt: 1 },
+    step: work === undefined ? "github" : "ready",
+    ...{ setup: "none", github: null, problem, unpushed: work ?? null, workspaces: [] },
     sessions: [],
   });
   const command = (args: readonly string[]) => {
     called.push([...args]);
     if (args.includes("prepare")) return [{ command: { exitCode: prepares ? 0 : 1 } }];
-    if (!args.includes("report")) return [{ command: { exitCode: 0 } }];
+    if (unreadable || !args.includes("report")) return [{ command: { exitCode: 0 } }];
     return [{ stream: "stdout", data: JSON.stringify(report()) }, { command: { exitCode: 0 } }];
   };
   const answer = ({ method, path, body }: CloudRequest): unknown[] => {
     if (path === "/v9/projects/satellite-cloud") return [{ id: "prj_1", name: "satellite-cloud" }];
     if (path === "/v2/sandboxes") {
-      return [{ sandboxes: sandbox === null ? [] : [sandbox], pagination: { next: null } }];
+      return [
+        {
+          sandboxes: [...base, ...(sandbox === null ? [] : [sandbox])],
+          pagination: { next: null },
+        },
+      ];
     }
     if (path.endsWith("/fork") && body !== undefined && "name" in body) {
       if (forkFails) throw new CloudRefusal(500, "Too slow.");
@@ -72,12 +112,14 @@ function cloudWith({
       return [{ sandbox }];
     }
     if (path.endsWith("/stop")) {
+      if (stopFails) throw new CloudRefusal(500, "Not now.");
       sandbox = { ...sandbox, status: "stopped" };
       return [{}];
     }
     if (path.includes("/snapshots/")) return [{ snapshot: { status: savedStatus } }];
     if (path.startsWith("/v2/sandboxes/satellite-")) {
-      sandbox = { ...sandbox, status: "running", currentSessionId: "ses_2" };
+      const network = wakesOpen ? { networkPolicy: { mode: "allow-all" } } : {};
+      sandbox = { ...sandbox, ...network, status: "running", currentSessionId: "ses_2" };
       return [{ sandbox }];
     }
     throw new CloudRefusal(404, "Not found.");
@@ -89,15 +131,23 @@ function cloudWith({
       sender: () => (request) => {
         requests.push(request);
         if (request.signal?.aborted === true) return Promise.reject(new Error("aborted"));
-        const held = hangs && JSON.stringify(request.body ?? {}).includes("prepare");
+        const stuck = hangs && JSON.stringify(request.body ?? {}).includes("prepare");
         const waits = new Promise<void>((resolve, reject) => {
-          if (!held) resolve();
+          if (!stuck) resolve();
           request.signal?.addEventListener("abort", () => {
             reject(new Error("aborted"));
           });
         });
         return waits
-          .then(() => answer(request))
+          .then(async () => {
+            const lines = answer(request);
+            if (request.path === held?.path && request.method === "GET") {
+              const { late } = held;
+              held = undefined;
+              await late;
+            }
+            return lines;
+          })
           .then((lines) => lines.map((line) => JSON.stringify(line)).join("\n"));
       },
     },
@@ -111,7 +161,34 @@ function cloudWith({
       expect(copies.view().read).toBe(true);
     });
   };
-  return { follow, copies, requests, called, make, shown, left: () => sandbox };
+  const setWork = (next: typeof work) => {
+    work = next;
+  };
+  const hold = (path: string) => {
+    let release: () => void = () => undefined;
+    const late = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    held = { path, late };
+    return () => {
+      release();
+    };
+  };
+  const shareFilesWithBase = () => {
+    base = [{ ...sandbox, name: "satellite-base", tags: { satellite: "base" } }];
+  };
+  return {
+    setWork,
+    hold,
+    shareFilesWithBase,
+    follow,
+    copies,
+    requests,
+    called,
+    make,
+    shown,
+    left: () => sandbox,
+  };
 }
 
 describe("cloud copies", () => {
@@ -248,36 +325,101 @@ describe("cloud copies", () => {
     await copies.stop();
   }, 15_000);
 
-  it("stops a copy once its unpushed work is noted, wakes it and removes it", async () => {
-    const id = "0b6f2d0e-6a3c-4c1e-9a52-0c8f5d3b7a11";
-    const tags = { satellite: "project", settings: "claude 30m expire listed", unpushed: "-" };
-    const start = async (options: Parameters<typeof cloudWith>[0]) => {
-      const cloud = cloudWith(options);
-      cloud.make(`satellite-${id}`, {
-        tags: { ...tags, repository: "acme/shop" },
-        currentSnapshotId: "snap_1",
+  const id = "0b6f2d0e-6a3c-4c1e-9a52-0c8f5d3b7a11";
+  const kept = async (options: Options, unpushed = "-") => {
+    const cloud = cloudWith({ work: { names: [], more: 0 }, ...options });
+    const tags = { satellite: "project", settings: "claude 30m expire listed", unpushed };
+    cloud.make(`satellite-${id}`, {
+      tags: { ...tags, repository: "acme/shop" },
+      currentSnapshotId: "snap_1",
+    });
+    await cloud.follow();
+    const reads = (wanted: object) =>
+      vi.waitFor(() => {
+        expect(cloud.shown()).toMatchObject(wanted);
       });
-      await cloud.follow();
-      return cloud;
-    };
-    const { copies, shown, left } = await start({});
-    await copies.act(id, "stop");
-    expect(shown()).toMatchObject({ state: "asleep", unpushed: "?" });
-    await expect(copies.act(id, "stop")).rejects.toThrow("changed meanwhile");
-    await copies.act(id, "wake");
-    expect(shown()).toMatchObject({ state: "on" });
-    await copies.act(id, "remove");
+    return { ...cloud, reads };
+  };
+
+  it("trusts a note only from a stop, so a copy that wakes can't claim it is all pushed", async () => {
+    const { copies, shown, left, reads, setWork } = await kept({});
+    await reads({ state: "on", step: "ready", unpushed: "" });
+    setWork({ names: ["fix/login"], more: 0 });
+    await copies.act(id, "stop", "");
+    expect(shown()).toMatchObject({ state: "asleep", unpushed: "fix/login" });
+    await expect(copies.act(id, "stop", "")).rejects.toThrow("changed meanwhile");
+    await copies.act(id, "wake", "");
+    expect(left()).toMatchObject({ status: "running", tags: { unpushed: "? fix/login" } });
+    await reads({ state: "on", unpushed: "fix/login" });
+    await copies.stop();
+
+    const unread = await kept({ unreadable: true });
+    await unread.copies.act(id, "stop", "?");
+    expect(unread.left()).toMatchObject({ status: "stopped", tags: { unpushed: "?" } });
+    await unread.copies.stop();
+
+    const unstopped = await kept({ stopFails: true });
+    await expect(unstopped.copies.act(id, "stop", "")).rejects.toThrow("Not now");
+    expect(unstopped.left()).toMatchObject({ status: "running", tags: { unpushed: "?" } });
+    await unstopped.copies.stop();
+
+    const unnoted = await kept({ noteFails: true });
+    await expect(unnoted.copies.act(id, "stop", "")).rejects.toThrow("Try later");
+    expect(unnoted.left()).toMatchObject({ status: "running" });
+    await unnoted.copies.stop();
+  });
+
+  it("removes only what the question named, and says gone only once the files are", async () => {
+    const { copies, shown, left, reads, setWork } = await kept({});
+    await reads({ step: "ready", unpushed: "" });
+    setWork({ names: ["fix/login"], more: 0 });
+    await expect(copies.act(id, "remove", "")).rejects.toThrow("changed meanwhile");
+    expect(shown()).toMatchObject({ state: "on", unpushed: "fix/login" });
+    await copies.act(id, "remove", "fix/login");
     expect(left()).toBeNull();
     expect(shown()).toBeUndefined();
     await copies.stop();
 
-    const unnoted = await start({ noteFails: true });
-    await expect(unnoted.copies.act(id, "stop")).rejects.toThrow("Try later");
-    expect(unnoted.left()).toMatchObject({ status: "running" });
-    await unnoted.copies.stop();
-
-    const unsure = await start({ savedStatus: "failed" });
-    await expect(unsure.copies.act(id, "remove")).rejects.toThrow("Try again");
+    const unsure = await kept({ savedStatus: "failed", state: "stopped" });
+    await expect(unsure.copies.act(id, "remove", "")).rejects.toThrow("hasn't confirmed");
+    expect(unsure.shown()).toBeUndefined();
     await unsure.copies.stop();
+
+    const neverSlept = await kept({ savedStatus: "created", state: "stopped" });
+    neverSlept.shareFilesWithBase();
+    await neverSlept.copies.act(id, "remove", "");
+    expect(neverSlept.left()).toBeNull();
+    await neverSlept.copies.stop();
+  });
+
+  it("keeps an action and its result when a list from before it arrives late", async () => {
+    const { copies, shown, hold, requests } = await kept({ state: "stopped" });
+    const answerLate = hold("/v2/sandboxes");
+    clock.minute();
+    await vi.waitFor(() => {
+      expect(requests.filter(({ path }) => path === "/v2/sandboxes")).toHaveLength(2);
+    });
+    const removed = copies.act(id, "remove", "");
+    expect(shown()).toMatchObject({ state: "removing" });
+    await expect(copies.act(id, "wake", "")).rejects.toThrow("still working");
+    await removed;
+    answerLate();
+    await new Promise((done) => setTimeout(done, 20));
+    expect(shown()).toBeUndefined();
+    await copies.stop();
+  });
+
+  it("finishes a wake after a sign-out, so a wider network is still stopped", async () => {
+    const { copies, left, hold } = await kept({ state: "stopped", wakesOpen: true });
+    const answerLate = hold(`/v2/sandboxes/satellite-${id}`);
+    const woken = copies.act(id, "wake", "");
+    await vi.waitFor(() => {
+      expect(left()).toMatchObject({ status: "running" });
+    });
+    copies.follow(null);
+    answerLate();
+    await expect(woken).rejects.toThrow();
+    expect(left()).toMatchObject({ status: "stopped" });
+    await copies.stop();
   });
 });
