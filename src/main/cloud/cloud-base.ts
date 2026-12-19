@@ -1,9 +1,5 @@
-import {
-  CloudRefusal,
-  createCloudClient,
-  type CloudClient,
-  type CloudSend,
-} from "../../cloud/cloud-client.ts";
+import { setTimeout as delay } from "node:timers/promises";
+import { createCloudClient, type CloudClient, type CloudSend } from "../../cloud/cloud-client.ts";
 import {
   baseId,
   minuteMs,
@@ -22,8 +18,8 @@ import {
 } from "../../shared/bridge-contract.ts";
 import { BridgeFailure } from "../bridge/registry.ts";
 import { cloudInstallCommand } from "../platform/install-commands.ts";
-import { cloudProblem } from "./cloud-problem.ts";
-import { ensureProject } from "./cloud-project.ts";
+import { cloudProblem, problemChars } from "./cloud-problem.ts";
+import { ensureProject, findProject } from "./cloud-project.ts";
 import type { Vercel } from "./vercel-command.ts";
 
 const ref: CopyRef = { kind: "base", id: baseId };
@@ -37,7 +33,10 @@ const choices: CopyChoices = {
 const machine = { size: 2, limitMs: 15 * minuteMs, network: { kind: "anywhere" } } as const;
 const versionMs = minuteMs;
 const installMs = 5 * minuteMs;
-const stopMs = 20_000;
+const restMs = 40_000;
+const pollMs = 1000;
+const lateMs = 2000;
+const stillOn = "The base sandbox may still be on. It stops by itself within 15 minutes.";
 const versionsScript = `for agent in ${agentId.options.join(" ")}; do printf '%s %s\\n' "$agent" "$(timeout 15 "$agent" --version 2>/dev/null </dev/null | head -n 1)"; done`;
 const versionLine = /^(\w+) .*?(\d+\.\d+\.\d+[0-9A-Za-z.+-]*)/;
 
@@ -51,11 +50,10 @@ function shown({ region, installed }: CloudCopy): CloudBase {
 }
 
 async function find(client: CloudClient, signal: AbortSignal): Promise<CloudCopy | undefined> {
-  try {
-    return (await client.list(signal)).find(({ kind }) => kind === "base");
-  } catch (error) {
-    if (error instanceof CloudRefusal && error.status === 404) return undefined;
-    throw error;
+  for (;;) {
+    const copy = (await client.list(signal)).find(({ kind }) => kind === "base");
+    if (copy?.state !== "stopping") return copy;
+    await delay(pollMs, undefined, { signal });
   }
 }
 
@@ -76,6 +74,7 @@ async function readVersions(client: CloudClient, session: string): Promise<Insta
 
 export function createCloudBase(vercel: Vercel, changed: () => void) {
   let team: string | null = null;
+  let unsure = false;
   let base: CloudBase = { state: "closed" };
   let working: CloudView["working"] = null;
   let problem: string | null = null;
@@ -83,10 +82,15 @@ export function createCloudBase(vercel: Vercel, changed: () => void) {
   let reading = 0;
   let job: Promise<void> = Promise.resolve();
 
-  const connect = (id: string, signal: AbortSignal) => {
-    const raw = vercel.sender(id);
-    const send: CloudSend = (request) => raw({ ...request, signal });
-    return { send, client: createCloudClient(send) };
+  const sender = (id: string, signal: AbortSignal): CloudSend => {
+    const send = vercel.sender(id);
+    return (request) => send({ ...request, signal });
+  };
+
+  const clientOf = async (id: string, signal: AbortSignal): Promise<CloudClient | undefined> => {
+    const send = sender(id, signal);
+    const project = await findProject(send);
+    return project === undefined ? undefined : createCloudClient(send, project.id);
   };
 
   const read = async (id: string, signal: AbortSignal): Promise<void> => {
@@ -94,76 +98,91 @@ export function createCloudBase(vercel: Vercel, changed: () => void) {
     const turn = reading;
     let next: CloudBase;
     try {
-      const copy = await find(connect(id, signal).client, signal);
+      const client = await clientOf(id, signal);
+      const copies = client === undefined ? [] : await client.list(signal);
+      const copy = copies.find(({ kind }) => kind === "base");
       next = copy === undefined ? { state: "none" } : shown(copy);
     } catch (error) {
+      if (signal.aborted) return;
       next = { state: "unread", problem: cloudProblem(error) };
     }
-    if (signal.aborted || working !== null || turn !== reading) return;
+    if (signal.aborted || turn !== reading) return;
     base = next;
     changed();
   };
 
-  const know = (signal: AbortSignal, next: CloudBase) => {
-    if (!signal.aborted) base = next;
-  };
-
-  const finish = async (
-    client: CloudClient,
-    copy: CloudCopy,
-    signal: AbortSignal,
-  ): Promise<void> => {
-    const installed = await readVersions(client, copy.session);
-    const { region } = copy;
-    know(
-      signal,
-      shown(await client.change(ref, { ...choices, installed }, { ...machine, region })),
-    );
-  };
-
-  const rest = async (id: string, session: string): Promise<void> => {
-    const { client } = connect(id, AbortSignal.timeout(stopMs));
-    await client.list();
-    await client.stop(session);
+  const rest = async (id: string): Promise<void> => {
+    const signal = AbortSignal.timeout(restMs);
+    const client = await clientOf(id, signal);
+    if (client === undefined) return;
+    let copy = await find(client, signal);
+    if (copy === undefined) {
+      await delay(lateMs, undefined, { signal });
+      copy = await find(client, signal);
+    }
+    if (copy?.state === "on" || copy?.state === "waking") await client.stop(copy.session);
   };
 
   const start = (
     what: Exclude<CloudView["working"], null>,
-    task: (id: string, signal: AbortSignal, use: (copy: CloudCopy) => void) => Promise<void>,
+    task: (id: string, signal: AbortSignal, starting: () => void) => Promise<CloudBase>,
   ) => {
     const id = team;
     if (id === null) throw new BridgeFailure("refused", "Connect Vercel and pick a team first.");
+    if (unsure) {
+      throw new BridgeFailure("failed", "Satellite couldn't check who is on that team. Try again.");
+    }
     if (working !== null) {
       throw new BridgeFailure("limit", "The base sandbox is busy. Try again when it is done.");
     }
     const { signal } = following;
+    reading += 1;
     working = what;
     problem = null;
     changed();
     job = (async () => {
-      let used: string | undefined;
-      let failed: string | null = null;
+      const run = { started: false };
+      const failures: string[] = [];
       try {
-        await task(id, signal, ({ session }) => {
-          used = session;
+        const next = await task(id, signal, () => {
+          run.started = true;
         });
+        if (!signal.aborted) base = next;
       } catch (error) {
-        failed = cloudProblem(error);
+        if (!signal.aborted) failures.push(cloudProblem(error));
       }
-      if (used !== undefined) await rest(id, used).catch(() => undefined);
+      if (run.started) {
+        await rest(id).catch((error: unknown) => {
+          console.error("Satellite could not stop the base sandbox", error);
+          failures.unshift(stillOn);
+        });
+      }
       working = null;
-      if (signal.aborted) {
-        if (team !== null) void read(team, following.signal);
-        return;
+      if (!signal.aborted && failures.length > 0) {
+        problem = failures.join(" ").slice(0, problemChars);
       }
-      problem = failed;
       changed();
+      if (team !== null && (signal.aborted || failures.length > 0))
+        void read(team, following.signal);
     })();
+  };
+
+  const use = async (
+    client: CloudClient,
+    copy: CloudCopy,
+    prepare: (session: string) => Promise<void> = () => Promise.resolve(),
+  ): Promise<CloudBase> => {
+    await prepare(copy.session);
+    const installed = await readVersions(client, copy.session);
+    const { region } = copy;
+    return shown(await client.change(ref, { ...choices, installed }, { ...machine, region }));
   };
 
   return {
     view: (): Omit<CloudView, "account"> => ({ base, working, problem }),
-    follow(next: string | null): void {
+    follow(next: string | null | undefined): void {
+      unsure = next === undefined;
+      if (next === undefined) return;
       if (next !== team) {
         following.abort();
         following = new AbortController();
@@ -174,41 +193,43 @@ export function createCloudBase(vercel: Vercel, changed: () => void) {
       if (next !== null && working === null) void read(next, following.signal);
     },
     setUp(region: CloudRegion): void {
-      start("base", async (id, signal, use) => {
-        const { send, client } = connect(id, signal);
-        await ensureProject(send);
+      start("base", async (id, signal, starting) => {
+        const send = sender(id, signal);
+        const client = createCloudClient(send, await ensureProject(send));
         const found = await find(client, signal);
-        if (found !== undefined) {
-          know(signal, shown(found));
-          return;
-        }
-        const copy = await client.create(ref, choices, { ...machine, region });
-        use(copy);
-        know(signal, shown(copy));
-        await finish(client, copy, signal);
+        const read = found !== undefined && Object.keys(found.installed).length > 0;
+        if (read && found.state === "asleep") return shown(found);
+        starting();
+        return use(
+          client,
+          found === undefined
+            ? await client.create(ref, choices, { ...machine, region })
+            : await client.wake(found),
+        );
       });
     },
     install(agent: AgentId): void {
-      start(agent, async (id, signal, use) => {
-        const { client } = connect(id, signal);
-        const found = await find(client, signal);
-        if (found === undefined) {
-          know(signal, { state: "none" });
+      start(agent, async (id, signal, starting) => {
+        const client = await clientOf(id, signal);
+        const found = client === undefined ? undefined : await find(client, signal);
+        if (client === undefined || found === undefined) {
           throw new BridgeFailure("not-found", "The base sandbox is gone. Set it up again.");
         }
-        const copy = await client.wake(found);
-        use(copy);
-        const run = await client.execute(copy.session, {
-          command: "bash",
-          args: ["-c", installScript(agent)],
-          timeoutMs: installMs,
+        starting();
+        let exitCode = 0;
+        const next = await use(client, await client.wake(found), async (session) => {
+          const run = await client.execute(session, {
+            command: "bash",
+            args: ["-c", installScript(agent)],
+            timeoutMs: installMs,
+          });
+          ({ exitCode } = run);
         });
-        await finish(client, copy, signal);
-        if (run.exitCode !== 0) {
-          throw new BridgeFailure("failed", `${agentNames[agent]} didn't install. Try again.`);
-        }
+        if (exitCode === 0) return next;
+        throw new BridgeFailure("failed", `${agentNames[agent]} didn't install. Try again.`);
       });
     },
+    settled: (): Promise<void> => job,
     async stop(): Promise<void> {
       following.abort();
       await job;

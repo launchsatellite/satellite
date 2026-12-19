@@ -4,14 +4,15 @@ import { createCloudBase } from "./cloud-base.ts";
 
 interface Sandbox {
   status: string;
-  tags: Record<string, string>;
+  tags: unknown;
   [key: string]: unknown;
 }
 
-function vercelWith({ protects = true, installs = true } = {}) {
+function vercelWith({ protects = true, installs = true, loses = false } = {}) {
   const requests: CloudRequest[] = [];
   const held = { scripts: Promise.resolve() };
-  let project: { name: string; ssoProtection: { deploymentType: string } } | null = null;
+  let project: { id: string; name: string; ssoProtection: { deploymentType: string } } | null =
+    null;
   let sandbox: Sandbox | null = null;
   let grok = false;
   const answer = async ({ method, path, body, signal }: CloudRequest): Promise<unknown> => {
@@ -19,7 +20,11 @@ function vercelWith({ protects = true, installs = true } = {}) {
     const sent: Record<string, unknown> = { ...body };
     if (path.startsWith("/v9/projects/") || path === "/v11/projects") {
       if (method === "GET" && project === null) throw new CloudRefusal(404, "Project not found.");
-      project ??= { name: "satellite-cloud", ssoProtection: { deploymentType: "preview" } };
+      project ??= {
+        id: "prj_1",
+        name: "satellite-cloud",
+        ssoProtection: { deploymentType: "preview" },
+      };
       if (method !== "GET" && protects) project.ssoProtection = { deploymentType: "all" };
       return project;
     }
@@ -30,8 +35,12 @@ function vercelWith({ protects = true, installs = true } = {}) {
     if (path === "/v3/sandboxes") {
       sandbox = {
         ...{ name: sent["name"], region: sent["region"], currentSessionId: "ses_1", createdAt: 1 },
-        ...{ status: "running", tags: { satellite: "base" } },
+        ...{ status: "running", tags: sent["tags"] },
       };
+      if (loses) {
+        loses = false;
+        throw new Error("the answer was lost");
+      }
       return { sandbox };
     }
     if (sandbox === null) throw new CloudRefusal(404, "Sandbox not found.");
@@ -127,6 +136,32 @@ describe("the base sandbox", () => {
     expect(broken.status()).toBe("stopped");
   });
 
+  it("stops a base whose answer was lost, and reads it when set up again", async () => {
+    const { base, requests, settled, status } = vercelWith({ loses: true });
+    base.follow("team_mine");
+    await settled();
+    base.setUp("fra1");
+    expect((await settled()).problem).toContain("Try again");
+    expect(status()).toBe("stopped");
+    base.setUp("fra1");
+    const again = await settled();
+    expect(again).toMatchObject({ problem: null, base: { agents: { claude: "2.1.353" } } });
+    expect(requests.filter(({ path }) => path === "/v3/sandboxes")).toHaveLength(1);
+    expect(status()).toBe("stopped");
+  });
+
+  it("keeps a job but starts none while the team can't be read", async () => {
+    const { base, settled } = vercelWith();
+    base.follow("team_mine");
+    await settled();
+    base.setUp("fra1");
+    base.follow(undefined);
+    expect((await settled()).base).toMatchObject({ state: "ready" });
+    expect(() => {
+      base.install("grok");
+    }).toThrow("who is on that team");
+  });
+
   it("drops its work and shows nothing of the old team once the account is gone", async () => {
     const { base, held, settled, status } = vercelWith();
     base.follow("team_mine");
@@ -139,6 +174,7 @@ describe("the base sandbox", () => {
     });
     base.follow(null);
     script.resolve(undefined);
+    await base.settled();
     expect(await settled()).toEqual({ base: { state: "closed" }, working: null, problem: null });
     expect(status()).toBe("stopped");
     expect(() => {

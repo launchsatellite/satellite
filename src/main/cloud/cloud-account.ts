@@ -39,8 +39,10 @@ const unread: ReadonlySet<CloudAccount["state"]> = new Set([
   "unread",
 ]);
 
-function usableTeam(account: CloudAccount): string | null {
-  if (account.state !== "connected" || account.team === null) return null;
+function usableTeam(account: CloudAccount): string | null | undefined {
+  if (account.state === "unread") return undefined;
+  if (account.state !== "connected") return null;
+  if (account.team === null) return account.problem === null ? null : undefined;
   const { id, others, more, trusted } = account.team;
   return trusted || others.length + more === 0 ? id : null;
 }
@@ -148,6 +150,7 @@ export function createCloudAccount({
   };
 
   const signOut = async (): Promise<void> => {
+    await base.settled();
     const run = await vercel.run(["logout"], { timeoutMs: answerMs }).catch(() => undefined);
     await refresh(begin());
     const out = account.state === "signed-out";
@@ -164,6 +167,15 @@ export function createCloudAccount({
   const allow = () => {
     if (!shown) throw new BridgeFailure("refused", "Cloud isn't part of this build yet.");
     if (stopped || signingOut) throw new BridgeFailure("refused", "Satellite is signing out.");
+  };
+
+  const recheckTeam = async (): Promise<void> => {
+    if (account.state !== "connected") {
+      throw new BridgeFailure("refused", "Connect Vercel and pick a team first.");
+    }
+    const signal = begin();
+    await refresh(signal);
+    if (signal.aborted) throw new BridgeFailure("limit", "Vercel changed meanwhile. Try again.");
   };
 
   const paceBrowser = () => {
@@ -233,15 +245,17 @@ export function createCloudAccount({
         if (!signingOut) await refresh(begin());
         return {};
       },
-      "cloud.base": ({ region }) => {
+      "cloud.base": async ({ region }) => {
         allow();
+        await recheckTeam();
         base.setUp(region);
-        return Promise.resolve({});
+        return {};
       },
-      "cloud.agent": ({ agent }) => {
+      "cloud.agent": async ({ agent }) => {
         allow();
+        await recheckTeam();
         base.install(agent);
-        return Promise.resolve({});
+        return {};
       },
     },
     async stopAll() {

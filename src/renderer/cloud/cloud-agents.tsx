@@ -42,8 +42,17 @@ function regionName(region: string): string {
   return known.success ? regions[known.data].name : region;
 }
 
-function SetUp({ busy, ask }: { busy: boolean; ask: Ask }) {
-  const [region, setRegion] = useState(nearestRegion);
+function SetUp({
+  region,
+  onRegion,
+  busy,
+  ask,
+}: {
+  region: CloudRegion;
+  onRegion: (region: CloudRegion) => void;
+  busy: boolean;
+  ask: Ask;
+}) {
   return (
     <Row
       testId="cloud-base-none"
@@ -56,7 +65,7 @@ function SetUp({ busy, ask }: { busy: boolean; ask: Ask }) {
         disabled={busy}
         value={region}
         options={cloudRegion.options.map((value) => ({ value, label: regions[value].name }))}
-        onChange={setRegion}
+        onChange={onRegion}
         className="min-w-[140px]"
       />
       <Button
@@ -102,6 +111,7 @@ function AgentRow({
         size="small"
         disabled={busy}
         testId={`cloud-install-${agent}`}
+        label={`${version === null ? "Install" : "Update"} ${agentNames[agent]}`}
         onClick={() => {
           ask(() => invoke("cloud.agent", { agent }));
         }}
@@ -114,6 +124,7 @@ function AgentRow({
 
 export function CloudAgents({ view, busy, ask }: { view: CloudView; busy: boolean; ask: Ask }) {
   const { base, problem, working } = view;
+  const [region, setRegion] = useState(nearestRegion);
   const failed = problem !== null && (
     <Row testId="cloud-base-problem" pixel="needs-you" name="That didn't finish" detail={problem} />
   );
@@ -157,7 +168,7 @@ export function CloudAgents({ view, busy, ask }: { view: CloudView; busy: boolea
     case "none":
       return (
         <>
-          <SetUp busy={busy} ask={ask} />
+          <SetUp region={region} onRegion={setRegion} busy={busy} ask={ask} />
           {failed}
         </>
       );

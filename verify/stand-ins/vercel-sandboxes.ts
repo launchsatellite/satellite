@@ -17,7 +17,11 @@ const made = z.object({
 });
 const changed = z.object({ tags: z.record(z.string(), z.string()) });
 const command = z.object({ args: z.array(z.string()) });
-const project = { name: "satellite-cloud", ssoProtection: { deploymentType: "all" } };
+const project = {
+  id: "prj_verify",
+  name: "satellite-cloud",
+  ssoProtection: { deploymentType: "all" },
+};
 const session = "ses_verify";
 
 export async function answerSandboxes(
@@ -41,7 +45,7 @@ export async function answerSandboxes(
     return keep(project);
   }
   if (!state.project) return undefined;
-  if (path === "/v9/projects/satellite-cloud") return project;
+  if (path === "/v9/projects/satellite-cloud" || path === "/v9/projects/prj_verify") return project;
   if (path === "/v2/sandboxes") {
     const sandboxes = state.sandbox === null ? [] : [state.sandbox];
     return { sandboxes, pagination: { next: null } };
