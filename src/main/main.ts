@@ -84,6 +84,7 @@ import { createAppUpdater } from "./platform/app-updater.ts";
 import { createCloudAccount } from "./cloud/cloud-account.ts";
 import { createCloudSettings } from "./cloud/cloud-settings.ts";
 import { createVercel } from "./cloud/vercel-command.ts";
+import { isGuardedByVercel } from "./platform/stranger.ts";
 import { openInBrowser } from "./platform/browser.ts";
 import { createUpdates, type Updates } from "./updates/updates.ts";
 import { settleForQuit } from "./window/quit-settle.ts";
@@ -432,6 +433,7 @@ function assemble(home: string): Parts {
       shown: process.env["SATELLITE_CLOUD"] === "1",
       vercel: createVercel(home),
       settings: createCloudSettings(home),
+      web: { folder: join(app.getAppPath(), "out/web"), isGuarded: isGuardedByVercel },
       check: checkVercel,
       openAddress: openInBrowser,
     }),

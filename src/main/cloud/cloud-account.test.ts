@@ -101,6 +101,7 @@ async function account({ signedIn = true, shown = true } = {}) {
     shown,
     vercel: command,
     settings: createCloudSettings(home),
+    web: { folder: home, isGuarded: () => Promise.resolve(true) },
     check: () => Promise.resolve({ state: "ready", version: "69.4.0" }),
     openAddress: (address) => {
       opened.push(address);

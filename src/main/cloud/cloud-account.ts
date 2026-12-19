@@ -1,9 +1,10 @@
-import type { CloudAccount, CloudView } from "../../shared/bridge-contract.ts";
+import type { CloudAccount, CloudTeam, CloudView } from "../../shared/bridge-contract.ts";
 import { BridgeFailure, type BridgeHandlers, type BridgeOwner } from "../bridge/registry.ts";
 import { installCommand } from "../platform/install-commands.ts";
 import type { checkVercel } from "../tools/tool-check.ts";
-import { createCloudBase } from "./cloud-base.ts";
 import { cloudProblem, ranOut } from "./cloud-problem.ts";
+import { createCloudSetup } from "./cloud-setup.ts";
+import type { WebParts } from "./cloud-web.ts";
 import type { CloudSettingsFile } from "./cloud-settings.ts";
 import { deviceAddress, deviceCode, isSignedIn, readAccount } from "./vercel-account.ts";
 import type { Vercel } from "./vercel-command.ts";
@@ -15,11 +16,13 @@ type CloudChannel =
   | "cloud.sign-out"
   | "cloud.team"
   | "cloud.base"
-  | "cloud.agent";
+  | "cloud.agent"
+  | "cloud.deploy";
 export interface CloudAccountOptions {
   readonly shown: boolean;
   readonly vercel: Vercel;
   readonly settings: CloudSettingsFile;
+  readonly web: WebParts;
   readonly check: typeof checkVercel;
   readonly openAddress: (address: string) => Promise<void>;
   readonly now?: () => number;
@@ -39,18 +42,19 @@ const unread: ReadonlySet<CloudAccount["state"]> = new Set([
   "unread",
 ]);
 
-function usableTeam(account: CloudAccount): string | null | undefined {
+function usableTeam(account: CloudAccount): Pick<CloudTeam, "id" | "plan"> | null | undefined {
   if (account.state === "unread") return undefined;
   if (account.state !== "connected") return null;
   if (account.team === null) return account.problem === null ? null : undefined;
-  const { id, others, more, trusted } = account.team;
-  return trusted || others.length + more === 0 ? id : null;
+  const { id, plan, others, more, trusted } = account.team;
+  return trusted || others.length + more === 0 ? { id, plan } : null;
 }
 
 export function createCloudAccount({
   shown,
   vercel,
   settings,
+  web,
   check,
   openAddress,
   now = () => performance.now(),
@@ -73,16 +77,16 @@ export function createCloudAccount({
     }
   };
 
-  const view = (): CloudView => ({ account, ...base.view() });
+  const view = (): CloudView => ({ account, ...setup.view() });
   const tell = () => {
     const shownNow = view();
     for (const owner of watching) owner.emit("cloud.changed", shownNow);
   };
-  const base = createCloudBase(vercel, tell);
+  const setup = createCloudSetup(vercel, web, tell);
 
   const show = (next: CloudAccount) => {
     account = next;
-    if (next.state !== "reading") base.follow(usableTeam(next));
+    if (next.state !== "reading") setup.follow(usableTeam(next));
     tell();
   };
 
@@ -150,7 +154,7 @@ export function createCloudAccount({
   };
 
   const signOut = async (): Promise<void> => {
-    await base.settled();
+    await setup.settled();
     const run = await vercel.run(["logout"], { timeoutMs: answerMs }).catch(() => undefined);
     await refresh(begin());
     const out = account.state === "signed-out";
@@ -176,6 +180,13 @@ export function createCloudAccount({
     const signal = begin();
     await refresh(signal);
     if (signal.aborted) throw new BridgeFailure("limit", "Vercel changed meanwhile. Try again.");
+    const team = usableTeam(account);
+    if (team === undefined) {
+      throw new BridgeFailure("failed", "Satellite couldn't check who is on that team. Try again.");
+    }
+    if (team === null) {
+      throw new BridgeFailure("refused", "Pick a team only you are on, or trust its people first.");
+    }
   };
 
   const paceBrowser = () => {
@@ -228,7 +239,7 @@ export function createCloudAccount({
         allow();
         signingOut = true;
         begin();
-        base.follow(null);
+        setup.follow(null);
         try {
           await track(signOut());
         } finally {
@@ -248,20 +259,26 @@ export function createCloudAccount({
       "cloud.base": async ({ region }) => {
         allow();
         await recheckTeam();
-        base.setUp(region);
+        setup.setUp(region);
+        return {};
+      },
+      "cloud.deploy": async () => {
+        allow();
+        await recheckTeam();
+        setup.deploy();
         return {};
       },
       "cloud.agent": async ({ agent }) => {
         allow();
         await recheckTeam();
-        base.install(agent);
+        setup.install(agent);
         return {};
       },
     },
     async stopAll() {
       stopped = true;
       begin();
-      await Promise.allSettled([...running, base.stop()]);
+      await Promise.allSettled([...running, setup.stop()]);
       await settings.flush();
     },
   };

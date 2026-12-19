@@ -63,7 +63,12 @@ else if (command === "whoami") {
   answer(signedIn ? { username } : { loggedIn: false });
   process.exitCode = signedIn ? 0 : 1;
 } else if (command === "logout") setSignedIn(false);
-else if (command === "login") {
+else if (command === "deploy" && signedIn) {
+  const output = join(args[args.indexOf("--cwd") + 1] ?? "", ".vercel", "output", "config.json");
+  if (existsSync(output)) {
+    await answerSandboxes(folder, args.at(-1)?.replace("satellite=", "") ?? "", "deploy");
+  } else process.exitCode = 1;
+} else if (command === "login") {
   process.stderr.write("\n  Visit https://vercel.com/oauth/device?user_code=WXQK-7MPD\n\n");
   const confirmed = join(process.env["SATELLITE_HOME"] ?? "", "vercel-confirmed");
   while (!existsSync(confirmed)) await delay(50);

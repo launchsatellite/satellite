@@ -7,6 +7,7 @@ const sandbox = z.looseObject({ name: z.string(), tags: z.record(z.string(), z.s
 const saved = z.object({
   project: z.boolean(),
   grok: z.boolean(),
+  web: z.string().nullable(),
   sandbox: sandbox.nullable(),
 });
 const made = z.object({
@@ -33,7 +34,7 @@ export async function answerSandboxes(
   const state = saved.parse(
     existsSync(file)
       ? JSON.parse(readFileSync(file, "utf8"))
-      : { project: false, grok: false, sandbox: null },
+      : { project: false, grok: false, web: null, sandbox: null },
   );
   const body = (): unknown => JSON.parse(readFileSync(0, "utf8"));
   const keep = (answer: unknown) => {
@@ -45,7 +46,21 @@ export async function answerSandboxes(
     return keep(project);
   }
   if (!state.project) return undefined;
-  if (path === "/v9/projects/satellite-cloud" || path === "/v9/projects/prj_verify") return project;
+  if (path === "/v9/projects/satellite-cloud" || path === "/v9/projects/prj_verify") {
+    const production =
+      state.web === null ? null : { id: "dpl_verify", alias: ["satellite-verify.vercel.app"] };
+    return { ...project, targets: { production } };
+  }
+  if (path === "/v4/aliases") return { aliases: [] };
+  if (path === "/v6/deployments") {
+    const meta = { satellite: state.web };
+    return { deployments: state.web === null ? [] : [{ uid: "dpl_verify", meta }] };
+  }
+  if (path === "deploy") {
+    await delay(700);
+    state.web = method;
+    return keep({});
+  }
   if (path === "/v2/sandboxes") {
     const sandboxes = state.sandbox === null ? [] : [state.sandbox];
     return { sandboxes, pagination: { next: null } };
