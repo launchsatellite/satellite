@@ -27,7 +27,8 @@ export interface CloudCopy extends CopyRef, CopyChoices {
   readonly network: CloudNetwork;
   readonly changedAt: number;
   readonly limitMs: number;
-  readonly expiresAt: number | null;
+  readonly deletedAt: number | null;
+  readonly saved: string | null;
 }
 
 export const cloudProject = "satellite-cloud";
@@ -45,7 +46,7 @@ export const quietMs: Readonly<Record<QuietTime, number>> = {
 
 const namePrefix = "satellite-";
 const unpushedChars = 200;
-const sessionId = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
+const vercelId = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
 const regionName = z.string().regex(/^[a-z]{3}[0-9]{1,2}$/);
 const states = {
   pending: "waking",
@@ -67,10 +68,11 @@ export const sandboxRecord = z.object({
     "aborted",
     "failed",
   ]),
-  currentSessionId: sessionId,
+  currentSessionId: vercelId,
   createdAt: z.number(),
   statusUpdatedAt: z.number().optional(),
-  expiresAt: z.number().optional(),
+  snapshotExpiration: z.number().optional(),
+  currentSnapshotId: vercelId.optional(),
   timeout: z.number().optional(),
   vcpus: z.number().optional(),
   region: regionName.optional(),
@@ -107,6 +109,8 @@ export function copyOf(record: z.output<typeof sandboxRecord>): CloudCopy | unde
   if (ref === undefined || tags["satellite"] !== ref.kind) return undefined;
   const [agent, quiet, keep] = (tags["settings"] ?? "").split(" ");
   const repository = githubRepository.safeParse(tags["repository"]);
+  const changedAt = record.statusUpdatedAt ?? record.createdAt;
+  const unused = record.snapshotExpiration ?? 0;
   if (ref.kind === "project" && !repository.success) return undefined;
   return {
     ...ref,
@@ -120,8 +124,9 @@ export function copyOf(record: z.output<typeof sandboxRecord>): CloudCopy | unde
     size: record.vcpus ?? 2,
     region: record.region ?? "iad1",
     network: networkOf(record.networkPolicy),
-    changedAt: record.statusUpdatedAt ?? record.createdAt,
+    changedAt,
     limitMs: record.timeout ?? 5 * minuteMs,
-    expiresAt: record.expiresAt ?? null,
+    deletedAt: states[record.status] === "asleep" && unused > 0 ? changedAt + unused : null,
+    saved: record.currentSnapshotId ?? null,
   };
 }

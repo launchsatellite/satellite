@@ -8,6 +8,7 @@ import {
   unusedMs,
   type CloudCopy,
   type CopyChoices,
+  type CopySize,
   type CopyRef,
 } from "./cloud-copy.ts";
 import { networkPolicy, type CloudNetwork } from "./network.ts";
@@ -22,7 +23,7 @@ export interface CloudRequest {
 }
 export type CloudSend = (request: CloudRequest) => Promise<string>;
 export interface CopyMachine {
-  readonly size: number;
+  readonly size: CopySize;
   readonly region: string;
   readonly limitMs: number;
   readonly network: CloudNetwork;
@@ -60,6 +61,7 @@ export class CloudRefusal extends Error {
   }
 }
 
+const memoryPerCpu = 2048;
 const pageLimit = 50;
 const pagesLimit = 20;
 const outputChars = 8 * 1024 * 1024;
@@ -77,6 +79,9 @@ const runRecord = z.object({
 });
 const sandboxAnswer = z.object({ sandbox: sandboxRecord });
 const runAnswer = z.object({ session: runRecord });
+const savedAnswer = z.object({
+  snapshot: z.object({ status: z.string(), expiresAt: z.number().optional() }),
+});
 const passAnswer = z.object({
   url: z.string().max(2048),
   token: z.string().regex(/^[A-Za-z0-9._~-]{16,512}$/),
@@ -138,6 +143,10 @@ function isWider(asked: CloudNetwork, given: CloudNetwork): boolean {
   return given.kind === "anywhere" || given.hosts.some((host) => !asked.hosts.includes(host));
 }
 
+function resources(vcpus: CopySize): object {
+  return { vcpus, memory: vcpus * memoryPerCpu };
+}
+
 function retention(keep: boolean): object {
   const expiration = keep ? 0 : unusedMs;
   return {
@@ -152,7 +161,7 @@ function shape(ref: CopyRef, choices: CopyChoices, machine: CopyMachine): object
     ports: [],
     persistent: true,
     timeout: machine.limitMs,
-    resources: { vcpus: machine.size },
+    resources: resources(machine.size),
     region: machine.region,
     networkPolicy: networkPolicy(machine.network),
     env: machine.variables ?? {},
@@ -161,8 +170,7 @@ function shape(ref: CopyRef, choices: CopyChoices, machine: CopyMachine): object
   };
 }
 
-export function createCloudClient(send: CloudSend) {
-  const projectId = cloudProject;
+export function createCloudClient(send: CloudSend, projectId: string = cloudProject) {
   const sandboxPath = (ref: CopyRef) => `${sandboxes}/${copyName(ref)}`;
   const runPath = (session: string) => `${sandboxes}/sessions/${encodeURIComponent(session)}`;
 
@@ -251,7 +259,7 @@ export function createCloudClient(send: CloudSend) {
           query: { projectId },
           body: {
             timeout: machine.limitMs,
-            resources: { vcpus: machine.size },
+            resources: resources(machine.size),
             region: machine.region,
             networkPolicy: networkPolicy(machine.network),
             tags: copyTags(ref, choices),
@@ -267,6 +275,14 @@ export function createCloudClient(send: CloudSend) {
         path: sandboxPath(ref),
         query: { projectId, deleteOrphanSnapshots: "true" },
       });
+    },
+    async savedUntil(saved: string): Promise<number | null> {
+      const { snapshot } = parsed(
+        savedAnswer,
+        await send({ method: "GET", path: `${sandboxes}/snapshots/${encodeURIComponent(saved)}` }),
+      );
+      if (snapshot.status !== "created") throw new Error("That copy's saved files are gone.");
+      return snapshot.expiresAt ?? null;
     },
     async run(session: string): Promise<CopyRun> {
       return runFrom(await send({ method: "GET", path: runPath(session) }));
