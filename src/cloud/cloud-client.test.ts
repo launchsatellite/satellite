@@ -99,12 +99,41 @@ describe("the copies in an account", () => {
   it("keeps one saved state for 30 days, or with no end when kept", async () => {
     const { cloud, requests } = client({ sandbox: record() }, { sandbox: record() });
     await cloud.change(copy, choices, machine);
+    expect(requests[0]?.body).toMatchObject({ resources: { vcpus: 4, memory: 8192 } });
     await cloud.change(copy, { ...choices, keep: true }, machine);
     const days = 30 * 24 * 3_600_000;
     expect(requests.map(({ body }) => body)).toMatchObject([
       { snapshotExpiration: days, keepLastSnapshots: { count: 1, expiration: days } },
       { snapshotExpiration: 0, keepLastSnapshots: { count: 1, expiration: 0 } },
     ]);
+  });
+});
+
+describe("when a copy is deleted", () => {
+  it("counts from when it fell asleep and never from the end of its run", async () => {
+    const days = 30 * 24 * 3_600_000;
+    const asleep = { status: "stopped", statusUpdatedAt: 5, snapshotExpiration: days };
+    const { cloud } = client({
+      sandboxes: [
+        record({ expiresAt: 9, snapshotExpiration: days }),
+        record(asleep),
+        record({ ...asleep, snapshotExpiration: 0 }),
+      ],
+      pagination: { next: null },
+    });
+    const copies = await cloud.list();
+    expect(copies.map(({ deletedAt }) => deletedAt)).toEqual([null, 5 + days, null]);
+  });
+
+  it("reads the saved files' own end, and fails when they are gone", async () => {
+    const { cloud } = client(
+      { snapshot: { status: "created", expiresAt: 7 } },
+      { snapshot: { status: "created" } },
+      { snapshot: { status: "deleted" } },
+    );
+    expect(await cloud.savedUntil("snap_1")).toBe(7);
+    expect(await cloud.savedUntil("snap_1")).toBeNull();
+    await expect(cloud.savedUntil("snap_1")).rejects.toThrow("gone");
   });
 });
 
