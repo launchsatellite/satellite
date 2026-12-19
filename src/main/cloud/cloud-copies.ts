@@ -296,11 +296,15 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
         throw new BridgeFailure("refused", "That copy isn't waiting for a GitHub sign-in.");
       }
       const { signal } = following;
-      const project = await findProject((request) => vercel.sender(of.id)({ ...request, signal }));
-      if (project === undefined) throw new BridgeFailure("not-found", "That copy is gone.");
-      const open = one.report.sessions.find(({ program }) => program === "github");
+      const send: CloudSend = (request) => vercel.sender(of.id)({ ...request, signal });
+      const project = await findProject(send);
+      const listed = project && (await createCloudClient(send, project.id).list(signal));
+      const copy = listed?.find((found) => found.id === id);
+      if (project === undefined || copy?.state !== "on" || copy.session !== one.copy.session) {
+        throw new BridgeFailure("refused", "That copy went to sleep meanwhile. Wake it first.");
+      }
       const call = {
-        id: open?.id ?? randomUUID(),
+        id,
         program: "github",
         agent: null,
         workspace: "main",

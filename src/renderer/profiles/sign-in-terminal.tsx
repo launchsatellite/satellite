@@ -28,6 +28,7 @@ interface SignInTerminalProps {
 }
 
 const signInRows = 12;
+const opening = "Opening the sign-in";
 const stopped = "The sign-in stopped before it finished. Nothing changed, so try it again.";
 const endings: Record<SessionEnding, string> = {
   ended: "The sign-in ended.",
@@ -44,7 +45,7 @@ export function SignInTerminal({
 }: SignInTerminalProps) {
   const host = useRef<HTMLDivElement>(null);
   const outward = useRef({ onDone, onAskLink, notify });
-  const [notice, setNotice] = useState<string>();
+  const [notice, setNotice] = useState<string | undefined>(opening);
   const [asked] = useState(signIn);
 
   useEffect(() => {
@@ -89,7 +90,9 @@ export function SignInTerminal({
       cols,
       rows: signInRows,
     }).then((result) => {
-      if (current && !result.ok) end(result.error.message);
+      if (!current) return;
+      if (result.ok) setNotice((now) => (now === opening ? undefined : now));
+      else end(result.error.message);
     });
     const input = terminal.onData((data) => {
       for (const chunk of textChunks(data, bridgeLimits.terminalWriteChars)) {
