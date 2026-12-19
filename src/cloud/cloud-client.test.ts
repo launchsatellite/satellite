@@ -109,10 +109,16 @@ describe("the copies in an account", () => {
 
   it("keeps showing a copy whose answer has a part it can't read", async () => {
     const { cloud } = client({
-      sandboxes: [record({ status: "resuming", region: "us-east-1", vcpus: "many" })],
+      sandboxes: [
+        record({ status: "resuming", region: "us-east-1", vcpus: "many" }),
+        record({ status: "constructor" }),
+      ],
       pagination: { next: null },
     });
-    expect(await cloud.list()).toMatchObject([{ id, state: "on" }]);
+    expect(await cloud.list()).toMatchObject([
+      { id, state: "on" },
+      { id, state: "on" },
+    ]);
   });
 
   it("names the project on every request that changes a copy", async () => {
@@ -267,6 +273,29 @@ describe("the network of a copy", () => {
       client(untagged, new Error("offline")).cloud.create(copy, choices, machine),
     ).rejects.toThrow("may still be running");
   });
+
+  it("stops a woken or changed copy it can't confirm, and never removes it", async () => {
+    const untagged = { sandbox: record({ tags: undefined }) };
+    const woken = client(untagged, "");
+    await expect(woken.cloud.wake({ ...copy, network: machine.network })).rejects.toThrow(
+      "confirm that copy, so Satellite stopped it",
+    );
+    const altered = client(untagged, "");
+    await expect(altered.cloud.change(copy, choices, machine)).rejects.toThrow("stopped it");
+    for (const { requests } of [woken, altered]) {
+      expect(requests).toHaveLength(2);
+      expect(requests[1]?.path).toBe("/v2/sandboxes/sessions/ses_1/stop");
+    }
+  });
+
+  it.each(["{}", "<html>", JSON.stringify({ session: { id: "ses_1" } })])(
+    "stops a copy that is on when its new network can't be read from %s",
+    async (answer) => {
+      const { cloud, requests } = client(on, answer, "");
+      await expect(cloud.change(copy, choices, machine)).rejects.toThrow("stopped it");
+      expect(requests.at(-1)?.path).toBe("/v2/sandboxes/sessions/ses_1/stop");
+    },
+  );
 
   it.each([
     ["an error", { error: { code: "bad_request" } }],

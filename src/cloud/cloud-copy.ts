@@ -48,15 +48,15 @@ export const quietMs: Readonly<Record<QuietTime, number>> = {
 const namePrefix = "satellite-";
 const unpushedChars = 200;
 const regionName = z.string().regex(/^[a-z]{3}[0-9]{1,2}$/);
-const states: Readonly<Record<string, CopyState>> = {
-  pending: "waking",
-  running: "on",
-  stopping: "stopping",
-  snapshotting: "stopping",
-  stopped: "asleep",
-  aborted: "asleep",
-  failed: "failed",
-};
+const states: ReadonlyMap<string, CopyState> = new Map([
+  ["pending", "waking"],
+  ["running", "on"],
+  ["stopping", "stopping"],
+  ["snapshotting", "stopping"],
+  ["stopped", "asleep"],
+  ["aborted", "asleep"],
+  ["failed", "failed"],
+]);
 export const vercelId = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/);
 export const sandboxRecord = z.object({
   name: z.string().max(256),
@@ -108,7 +108,7 @@ export function copyOf(record: z.output<typeof sandboxRecord>): CloudCopy | unde
   if (ref === undefined || tags["satellite"] !== ref.kind) return undefined;
   const [agent, quiet, keep, network] = (tags["settings"] ?? "").split(" ");
   const repository = githubRepository.safeParse(tags["repository"]);
-  const state = states[record.status] ?? "on";
+  const state = states.get(record.status) ?? "on";
   const changedAt = record.statusUpdatedAt ?? record.createdAt;
   const unused = record.snapshotExpiration ?? 0;
   return {
