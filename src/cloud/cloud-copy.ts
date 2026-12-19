@@ -25,6 +25,7 @@ export interface CloudCopy extends CopyRef, CopyChoices {
   readonly size: number;
   readonly region: string;
   readonly network: CloudNetwork;
+  readonly confined: boolean;
   readonly changedAt: number;
   readonly limitMs: number;
   readonly deletedAt: number | null;
@@ -69,7 +70,7 @@ export const sandboxRecord = z.object({
   vcpus: z.number().optional().catch(undefined),
   region: regionName.optional().catch(undefined),
   networkPolicy: z.unknown().optional(),
-  tags: z.record(z.string(), z.string()).optional().catch(undefined),
+  tags: z.record(z.string(), z.string().catch("")).optional().catch(undefined),
 });
 
 function refOf(name: string): CopyRef | undefined {
@@ -86,10 +87,16 @@ export function copyName({ kind, id }: CopyRef): string {
   return name;
 }
 
-export function copyTags({ kind }: CopyRef, choices: CopyChoices): Record<string, string> {
+export function copyTags(
+  { kind }: CopyRef,
+  choices: CopyChoices,
+  network: CloudNetwork,
+): Record<string, string> {
   return {
     satellite: kind,
-    settings: [choices.agent, choices.quiet, choices.keep ? "keep" : "expire"].join(" "),
+    settings: [choices.agent, choices.quiet, choices.keep ? "keep" : "expire", network.kind].join(
+      " ",
+    ),
     ...(choices.repository === null ? {} : { repository: choices.repository }),
     ...(choices.unpushed === "" ? {} : { unpushed: choices.unpushed.slice(0, unpushedChars) }),
   };
@@ -99,7 +106,7 @@ export function copyOf(record: z.output<typeof sandboxRecord>): CloudCopy | unde
   const ref = refOf(record.name);
   const tags = record.tags ?? {};
   if (ref === undefined || tags["satellite"] !== ref.kind) return undefined;
-  const [agent, quiet, keep] = (tags["settings"] ?? "").split(" ");
+  const [agent, quiet, keep, network] = (tags["settings"] ?? "").split(" ");
   const repository = githubRepository.safeParse(tags["repository"]);
   const state = states[record.status] ?? "on";
   const changedAt = record.statusUpdatedAt ?? record.createdAt;
@@ -116,6 +123,7 @@ export function copyOf(record: z.output<typeof sandboxRecord>): CloudCopy | unde
     size: record.vcpus ?? 2,
     region: record.region ?? "iad1",
     network: networkOf(record.networkPolicy),
+    confined: network !== "anywhere",
     changedAt,
     limitMs: record.timeout ?? 5 * minuteMs,
     deletedAt: state === "asleep" && unused > 0 ? changedAt + unused : null,

@@ -259,12 +259,36 @@ describe("the network of a copy", () => {
   });
 
   it("removes a new copy it can't confirm, and says when it couldn't", async () => {
-    const unreadable = client({ sandbox: record({ tags: undefined }) }, "");
-    await expect(unreadable.cloud.create(copy, choices, machine)).rejects.toThrow("removed it");
-    const stuck = client("<html>", new Error("offline"));
-    await expect(stuck.cloud.create(copy, choices, machine)).rejects.toThrow(
-      "may still be running",
+    const untagged = { sandbox: record({ tags: undefined }) };
+    await expect(client(untagged, "").cloud.create(copy, choices, machine)).rejects.toThrow(
+      "removed it",
     );
+    await expect(
+      client(untagged, new Error("offline")).cloud.create(copy, choices, machine),
+    ).rejects.toThrow("may still be running");
+  });
+
+  it.each([
+    ["an error", { error: { code: "bad_request" } }],
+    ["a page", "<html>"],
+    ["another sandbox", { sandbox: record({ name: "satellite-deck" }) }],
+  ])("never removes a copy because Vercel answered with %s", async (_, answer) => {
+    const { cloud, requests } = client(answer);
+    await expect(cloud.create(copy, choices, machine)).rejects.toThrow();
+    expect(requests).toHaveLength(1);
+  });
+
+  it("stops a copy that should be confined, even when the list already showed it open", async () => {
+    const open = { mode: "allow-all" };
+    const settings = (kind: string) => ({
+      ...record().tags,
+      settings: `claude 30m expire ${kind}`,
+    });
+    const listed = { sandbox: record({ networkPolicy: open, tags: settings("listed") }) };
+    const anywhere = { sandbox: record({ networkPolicy: open, tags: settings("anywhere") }) };
+    const seen = { ...copy, network: { kind: "anywhere" } } as const;
+    await expect(client(listed, "").cloud.wake(seen)).rejects.toThrow("stopped");
+    expect(await client(anywhere).cloud.wake(seen)).toMatchObject({ confined: false });
   });
 
   it("changes a copy that is on right away, or says it kept the old network", async () => {

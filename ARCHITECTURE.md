@@ -13,7 +13,7 @@ How Satellite is put together and where its security boundary runs. `SATELLITE.m
 | Interface | `src/renderer/` | React and Tailwind in a sandboxed renderer with no Node. It draws the sidebar, the centre and the rail, and nothing else touches the machine. |
 | View runtime | `src/extension-view/` | `view.js` and `theme.css`, built to `out/extension-view/` with the four fonts, which every extension's origin serves at `/_satellite/`. It runs inside a view's frame and speaks only `postMessage` to the window. |
 | Shared | `src/shared/` | Code both sides import, such as the bridge contract and the content security policy. |
-| Cloud | `src/cloud/` | The client every request to Vercel Sandbox goes through, with the transport passed in. It names only the sandboxes Satellite makes, reads a copy's choices from its tags, runs a command by its run so a read never wakes a copy, and stops a copy that comes back with a wider network than asked. |
+| Cloud | `src/cloud/` | The client every request to Vercel Sandbox goes through, with the transport passed in. It names only the sandboxes Satellite makes, reads a copy's choices from its tags, runs a command by its run so a read never wakes a copy, removes a new copy that comes back with a wider network than asked and stops one that wakes or changes with it. |
 | Curated themes | `src/shared/themes/` | The curated themes, `curated-themes.ts` listing each with its credit, site and licence, and `theme-look.ts`, which maps a published theme into Satellite's tokens, terminal, editor theme and title bar overlay |
 
 electron-vite builds all three into `out/`. Electron starts `out/main/main.js`, which starts `out/main/watcher-process.js` and `out/main/terminal-process.js`, each in a utility process of its own.

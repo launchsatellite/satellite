@@ -61,6 +61,8 @@ export class CloudRefusal extends Error {
   }
 }
 
+class Unconfirmed extends Error {}
+
 const memoryPerCpu = 2048;
 const stoppedStatus = 410;
 const pageLimit = 50;
@@ -69,6 +71,7 @@ const outputChars = 8 * 1024 * 1024;
 const sandboxes = "/v2/sandboxes";
 const terminalUrl = /^wss:\/\/[a-z0-9-]+\.vercel\.run\//;
 const wider = "Vercel gave this copy a wider network than you chose";
+const unconfirmed = "Satellite couldn't confirm that copy. Check it on vercel.com.";
 const listed = z.object({
   sandboxes: z.array(z.unknown()).max(pageLimit),
   pagination: z.object({ next: z.string().max(4096).nullable() }),
@@ -81,7 +84,7 @@ const runRecord = z.object({
   timeout: z.number(),
   networkPolicy: z.unknown().optional(),
 });
-const sandboxAnswer = z.object({ sandbox: sandboxRecord });
+const namedAnswer = z.object({ sandbox: z.looseObject({ name: z.string().max(256) }) });
 const runAnswer = z.object({ session: runRecord });
 const savedAnswer = z.object({
   snapshot: z.object({ status: z.string(), expiresAt: z.number().optional() }),
@@ -158,7 +161,7 @@ function shape(ref: CopyRef, choices: CopyChoices, machine: CopyMachine): object
     region: machine.region,
     networkPolicy: networkPolicy(machine.network),
     env: machine.variables ?? {},
-    tags: copyTags(ref, choices),
+    tags: copyTags(ref, choices, machine.network),
     ...retention(choices.keep),
   };
 }
@@ -180,7 +183,11 @@ export function createCloudClient(send: CloudSend, projectId: string = cloudProj
   };
 
   const stop = async (session: string): Promise<void> => {
-    await send({ method: "POST", path: `${runPath(session)}/stop`, body: {} });
+    try {
+      await send({ method: "POST", path: `${runPath(session)}/stop`, body: {} });
+    } catch (error) {
+      if (!(error instanceof CloudRefusal && error.status === stoppedStatus)) throw error;
+    }
   };
 
   const remove = async (ref: CopyRef): Promise<void> => {
@@ -192,10 +199,11 @@ export function createCloudClient(send: CloudSend, projectId: string = cloudProj
   };
 
   const copyFrom = (ref: CopyRef, text: string): CloudCopy => {
-    const copy = copyOf(parsed(sandboxAnswer, text).sandbox);
-    if (copy?.kind !== ref.kind || copy.id !== ref.id) {
-      throw new Error("Vercel answered with another sandbox.");
-    }
+    const { sandbox } = parsed(namedAnswer, text);
+    if (sandbox.name !== copyName(ref)) throw new Error("Vercel answered with another sandbox.");
+    const known = sandboxRecord.safeParse(sandbox);
+    const copy = known.success ? copyOf(known.data) : undefined;
+    if (copy === undefined) throw new Unconfirmed(unconfirmed);
     return remember(copy);
   };
 
@@ -216,10 +224,9 @@ export function createCloudClient(send: CloudSend, projectId: string = cloudProj
     let copy: CloudCopy;
     try {
       copy = copyFrom(ref, text);
-    } catch {
-      return giveUp("Satellite couldn't confirm the copy Vercel made", "removed", () =>
-        remove(ref),
-      );
+    } catch (error) {
+      if (!(error instanceof Unconfirmed)) throw error;
+      return giveUp("Satellite couldn't confirm that copy", "removed", () => remove(ref));
     }
     return isWithin(copy.network, asked) ? copy : giveUp(wider, "removed", () => remove(ref));
   };
@@ -303,7 +310,8 @@ export function createCloudClient(send: CloudSend, projectId: string = cloudProj
       const query = { projectId, resume: "true" };
       const answer = await send({ method: "GET", path: sandboxPath(copy), query });
       const woken = copyFrom(copy, answer);
-      if (isWithin(woken.network, copy.network)) return woken;
+      const open = woken.confined && woken.network.kind === "anywhere";
+      if (!open && isWithin(woken.network, copy.network)) return woken;
       return giveUp(wider, "stopped", () => stop(woken.session));
     },
     async change(
@@ -322,7 +330,7 @@ export function createCloudClient(send: CloudSend, projectId: string = cloudProj
             resources: resources(machine.size),
             region: machine.region,
             networkPolicy: networkPolicy(machine.network),
-            tags: copyTags(ref, choices),
+            tags: copyTags(ref, choices, machine.network),
             ...retention(choices.keep),
           },
         }),
