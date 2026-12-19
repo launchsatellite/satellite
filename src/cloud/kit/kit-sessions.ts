@@ -10,9 +10,14 @@ import { grokArgs } from "../../main/sessions/grok-launch.ts";
 import { readHookEvent } from "../../main/sessions/hook-listener.ts";
 import { createReportReader, supportReply } from "../../main/sessions/status-reports.ts";
 import type { WorkspaceFolder } from "../../main/workspaces/worktree-nesting.ts";
-import { agentKey, workspaceKey } from "../../shared/bridge-contract.ts";
+import {
+  agentKey,
+  copySessionsLimit,
+  sessionProgram,
+  workspaceKey,
+} from "../../shared/bridge-contract.ts";
 import { visibleText } from "../../shared/visible-text.ts";
-import { sessionProgram, type CopySession, type KitCall } from "../kit-calls.ts";
+import { type CopySession, type KitCall } from "../kit-calls.ts";
 import { hookName, logEvent, readStory } from "./kit-events.ts";
 import { dropFolder, home, kitHome, readJson, sessionsFolder, writeJson } from "./kit-folders.ts";
 import { run } from "./kit-run.ts";
@@ -36,7 +41,6 @@ const sessionRecord = z.object({
   boot: z.string(),
 });
 const reports = new Set(["codex", "grok", "custom"]);
-const sessionsLimit = 40;
 const titleChars = 200;
 const quietMs = 15_000;
 const placedQuietMs = 10 * 60_000;
@@ -134,7 +138,7 @@ async function records(): Promise<SessionRecord[]> {
   return read
     .filter((record) => record !== undefined)
     .toSorted((a, b) => a.createdAt - b.createdAt)
-    .slice(0, sessionsLimit);
+    .slice(0, copySessionsLimit);
 }
 
 async function claudeSettings(id: string): Promise<string> {
@@ -192,7 +196,7 @@ export async function openSession(
   const open = (await panes()).has(call.id);
   const known = await readJson(recordFile(call.id), sessionRecord);
   if (!open) {
-    if (known === undefined && (await records()).length >= sessionsLimit) {
+    if (known === undefined && (await records()).length >= copySessionsLimit) {
       throw new Error("This copy already holds 40 sessions. Close one first.");
     }
     await mkdir(join(sessionsFolder, call.id), { recursive: true, mode: 0o700 });
