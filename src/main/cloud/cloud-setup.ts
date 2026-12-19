@@ -34,6 +34,7 @@ export function createCloudSetup(vercel: Vercel, parts: WebParts, changed: () =>
   let following = new AbortController();
   let reading = 0;
   let job: Promise<void> = Promise.resolve();
+  let lastRead: Promise<void> = Promise.resolve();
 
   const sender = (id: string, signal: AbortSignal): CloudSend => {
     const send = vercel.sender(id);
@@ -124,7 +125,7 @@ export function createCloudSetup(vercel: Vercel, parts: WebParts, changed: () =>
   };
 
   return {
-    view: (): Omit<CloudView, "account"> => ({ base, web, working, problem }),
+    view: (): Omit<CloudView, "account" | "copies"> => ({ base, web, working, problem }),
     follow(next: Team | null | undefined): void {
       unsure = next === undefined;
       if (next === undefined) return;
@@ -136,7 +137,7 @@ export function createCloudSetup(vercel: Vercel, parts: WebParts, changed: () =>
         problem = null;
         base = web = { state: next === null ? "closed" : "reading" };
       }
-      if (next !== null && working === null) void read(next, following.signal);
+      if (next !== null && working === null) lastRead = read(next, following.signal);
     },
     setUp(region: CloudRegion): void {
       start("base", async ({ id }, signal, starting) => {
@@ -160,6 +161,7 @@ export function createCloudSetup(vercel: Vercel, parts: WebParts, changed: () =>
       });
     },
     settled: (): Promise<void> => job,
+    known: (): Promise<void> => lastRead,
     async stop(): Promise<void> {
       following.abort();
       await job;

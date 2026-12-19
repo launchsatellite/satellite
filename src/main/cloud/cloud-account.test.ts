@@ -101,6 +101,8 @@ async function account({ signedIn = true, shown = true } = {}) {
     shown,
     vercel: command,
     settings: createCloudSettings(home),
+    kit: () => Promise.resolve({ version: "a".repeat(64), packed: "" }),
+    repositoryOf: () => Promise.resolve("acme/shop"),
     web: { folder: home, isGuarded: () => Promise.resolve(true) },
     check: () => Promise.resolve({ state: "ready", version: "69.4.0" }),
     openAddress: (address) => {

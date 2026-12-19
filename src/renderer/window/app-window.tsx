@@ -127,6 +127,8 @@ import {
   type ArchivedWorkspace,
   type MergedWorkspace,
 } from "../workspaces/archive-merged-dialog.tsx";
+import { AddCloudCopyPage } from "../cloud/add-cloud-copy.tsx";
+import { useCloud } from "../cloud/use-cloud.ts";
 import { NewWorkspacePage } from "../workspaces/new-workspace-page.tsx";
 import type { PanelView } from "../rail/panel.tsx";
 import { Rail } from "../rail/rail.tsx";
@@ -167,7 +169,8 @@ type Shown =
   | { kind: "agents" }
   | { kind: "inbox" }
   | { kind: "repo"; projectId: string }
-  | { kind: "new-workspace"; projectId: string };
+  | { kind: "new-workspace"; projectId: string }
+  | { kind: "cloud-copy"; projectId: string };
 
 interface AppWindowProps {
   initial: InterfaceState;
@@ -398,8 +401,19 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const [openPage, setPage] = useState<Shown | null>(null);
   const pageRepo =
     openPage?.kind === "repo" ? projects?.find(({ id }) => id === openPage.projectId) : undefined;
-  const page = openPage?.kind === "repo" && pageRepo === undefined ? null : openPage;
+  const cloud = useCloud();
+  const cloudProject =
+    openPage?.kind === "cloud-copy"
+      ? projects?.find(({ id }) => id === openPage.projectId)
+      : undefined;
+  const gone =
+    (openPage?.kind === "repo" && pageRepo === undefined) ||
+    (openPage?.kind === "cloud-copy" && (cloudProject === undefined || cloud === null));
+  const page = gone ? null : openPage;
   if (openPage?.kind === "new-workspace" && projects?.length === 0) setPage(null);
+  const addCloudCopy = useCallback((projectId: string) => {
+    setPage({ kind: "cloud-copy", projectId });
+  }, []);
   const [creating, setCreating] = useState(false);
   const [archiving, setArchiving] = useState<{
     project: ProjectView;
@@ -2769,6 +2783,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                 onSelect={select}
                 onShowAgents={showProjectAgents}
                 onNewWorkspace={newWorkspace}
+                onAddCloudCopy={cloud === null ? undefined : addCloudCopy}
                 onAboutRepo={openAbout}
                 onRemove={removeFromWindow}
                 onArchive={askArchive}
@@ -2901,6 +2916,20 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                   agent={lastAgent.agent}
                   onCreated={created}
                   full={allSessions.length >= tabLimit ? tabLimitSentence : null}
+                  frame={frameLook}
+                  edges={centreEdges}
+                />
+              ) : page?.kind === "cloud-copy" && cloud !== null && cloudProject !== undefined ? (
+                <AddCloudCopyPage
+                  key={page.projectId}
+                  project={cloudProject}
+                  cloud={cloud}
+                  onBack={closePage}
+                  onSettings={() => {
+                    setPage({ kind: "settings", section: "settings-cloud" });
+                  }}
+                  onShowAgents={showProjectAgents}
+                  start={sidebarLead}
                   frame={frameLook}
                   edges={centreEdges}
                 />

@@ -1,0 +1,323 @@
+import { randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
+import {
+  CloudRefusal,
+  createCloudClient,
+  type CloudClient,
+  type CloudSend,
+} from "../../cloud/cloud-client.ts";
+import { minuteMs, unknownWork, type CloudCopy } from "../../cloud/cloud-copy.ts";
+import { leaseMs, readReport } from "../../cloud/copy-renewal.ts";
+import type { CopyReport } from "../../cloud/kit-calls.ts";
+import { callKit, uploadKit, type Kit } from "../../cloud/kit-upload.ts";
+import type {
+  BridgeRequest,
+  CloudCopyView,
+  CloudTeam,
+  CloudView,
+} from "../../shared/bridge-contract.ts";
+import { BridgeFailure } from "../bridge/registry.ts";
+import { cloudProblem } from "./cloud-problem.ts";
+import { findProject } from "./cloud-project.ts";
+import type { Vercel } from "./vercel-command.ts";
+
+type Team = Pick<CloudTeam, "id" | "plan">;
+type Asked = BridgeRequest<"cloud.add">;
+interface Making {
+  readonly asked: Asked;
+  readonly problem: string | null;
+}
+interface Known {
+  readonly isNew: boolean;
+  copy: CloudCopy;
+  report: CopyReport | null;
+  problem: string | null;
+}
+
+const listEveryMs = 60_000;
+const againMs = 10_000;
+const pauseMs = 1000;
+const prepareMs = 30_000;
+const undoMs = 40_000;
+const lateMs = 4000;
+const hobbyLimitMs = 45 * minuteMs;
+const goneStatus = 404;
+const asleepStatus = 410;
+const base = { kind: "base", id: "base" } as const;
+
+function refused(error: unknown, status: number): boolean {
+  return error instanceof CloudRefusal && error.status === status;
+}
+
+function isFree(plan: CloudTeam["plan"]): boolean {
+  return plan !== "pro" && plan !== "enterprise";
+}
+
+function shownMaking(id: string, { asked, problem }: Making): CloudCopyView {
+  const { repository, agent, size, quiet } = asked;
+  const state = problem === null ? "making" : "failed";
+  return { id, repository, agent, size, quiet, state, step: "start", problem };
+}
+
+function problemOf(report: CopyReport | null): string | null {
+  if (report === null) return null;
+  const said = report.problem === "" ? null : report.problem;
+  if (report.step === "failed") return said ?? "This copy couldn't clone its repository.";
+  if (report.setup === "failed") {
+    return "The setup command failed. The copy is ready without what it should have set up.";
+  }
+  return said;
+}
+
+function shownCopy({ copy, report, problem, isNew }: Known): CloudCopyView[] {
+  const { id, repository, agent, size, quiet, state } = copy;
+  if (copy.kind !== "project" || repository === null) return [];
+  const step = report?.step ?? (isNew ? "start" : null);
+  const making = state === "on" && step !== null && step !== "ready";
+  return [
+    {
+      ...{ id, repository, agent, size, quiet },
+      state: making ? (step === "failed" ? "failed" : "making") : state,
+      step,
+      problem: problem ?? problemOf(report),
+    },
+  ];
+}
+
+export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, changed: () => void) {
+  let team: Team | null = null;
+  let following = new AbortController();
+  let read = false;
+  let problem: string | null = null;
+  const making = new Map<string, Making>();
+  const known = new Map<string, Known>();
+  const watched = new Set<Known>();
+  const unwanted = new Set<string>();
+  const jobs = new Set<Promise<void>>();
+
+  const clientOf = async (id: string, signal: AbortSignal): Promise<CloudClient | undefined> => {
+    const sender = vercel.sender(id);
+    const send: CloudSend = (request) => {
+      const signals = request.signal === undefined ? [signal] : [signal, request.signal];
+      return sender({ ...request, signal: AbortSignal.any(signals) });
+    };
+    const project = await findProject(send);
+    return project === undefined ? undefined : createCloudClient(send, project.id);
+  };
+
+  const watch = async (client: CloudClient, one: Known, signal: AbortSignal): Promise<void> => {
+    const { session } = one.copy;
+    if (watched.has(one)) return;
+    watched.add(one);
+    const isCurrent = () => !signal.aborted && known.get(one.copy.id) === one;
+    let uploaded = false;
+    try {
+      while (isCurrent()) {
+        try {
+          const next = await readReport(client, session, one.report?.stamp);
+          if (!uploaded && next.version !== (await kit()).version) {
+            uploaded = true;
+            await uploadKit(client, session, await kit());
+            continue;
+          }
+          if (!isCurrent()) return;
+          if (next.stamp !== one.report?.stamp || one.problem !== null) {
+            one.report = next;
+            one.problem = null;
+            changed();
+          }
+          await delay(pauseMs, undefined, { signal });
+        } catch (error) {
+          if (!isCurrent()) return;
+          if (refused(error, asleepStatus) || refused(error, goneStatus)) return;
+          if (!uploaded) {
+            uploaded = true;
+            await uploadKit(client, session, await kit()).catch(() => undefined);
+            continue;
+          }
+          one.problem = cloudProblem(error);
+          changed();
+          await delay(againMs, undefined, { signal });
+        }
+      }
+    } catch (error) {
+      if (!signal.aborted) console.error("Satellite stopped following a cloud copy", error);
+    } finally {
+      watched.delete(one);
+    }
+  };
+
+  const look = async (client: CloudClient, signal: AbortSignal): Promise<void> => {
+    const earlier = [...known.keys()];
+    const found = (await client.list(signal)).filter(({ kind }) => kind === "project");
+    if (signal.aborted) return;
+    for (const id of earlier) if (!found.some((copy) => copy.id === id)) known.delete(id);
+    for (const copy of found) {
+      if (unwanted.has(copy.id)) {
+        await client.remove(copy).catch(() => undefined);
+        continue;
+      }
+      if (making.has(copy.id)) continue;
+      const before = known.get(copy.id);
+      const same = before?.copy.session === copy.session && copy.state === "on";
+      const one = same ? before : { copy, report: null, problem: null, isNew: false };
+      one.copy = copy;
+      known.set(copy.id, one);
+      if (copy.state === "on") void watch(client, one, signal);
+    }
+    read = true;
+    problem = null;
+    changed();
+  };
+
+  const lookAgain = async (of: Team, signal: AbortSignal): Promise<void> => {
+    try {
+      const client = await clientOf(of.id, signal);
+      if (client !== undefined) await look(client, signal);
+      else if (!signal.aborted) {
+        known.clear();
+        read = true;
+        changed();
+      }
+    } catch (error) {
+      if (signal.aborted) return;
+      problem = cloudProblem(error);
+      changed();
+    }
+  };
+
+  const keepLooking = async (of: Team, signal: AbortSignal): Promise<void> => {
+    while (!signal.aborted) {
+      await lookAgain(of, signal);
+      await delay(listEveryMs, undefined, { signal }).catch(() => undefined);
+    }
+  };
+
+  const undo = async (of: Team, id: string): Promise<void> => {
+    const signal = AbortSignal.timeout(undoMs);
+    const client = await clientOf(of.id, signal);
+    const remove = async (): Promise<boolean> => {
+      try {
+        await client?.remove({ kind: "project", id });
+        return true;
+      } catch (error) {
+        if (refused(error, goneStatus)) return false;
+        throw error;
+      }
+    };
+    if (await remove()) return;
+    await delay(lateMs, undefined, { signal });
+    await remove();
+  };
+
+  const make = async (
+    of: Team,
+    id: string,
+    asked: Asked,
+    region: string,
+    signal: AbortSignal,
+  ): Promise<void> => {
+    const { repository, agent, size, quiet, setup } = asked;
+    const ref = { kind: "project", id } as const;
+    let started = false;
+    let made = false;
+    try {
+      const client = await clientOf(of.id, signal);
+      if (client === undefined) {
+        throw new BridgeFailure("not-found", "The base sandbox is gone. Set it up again.");
+      }
+      const script = await kit();
+      started = true;
+      const copy = await client.fork(
+        base,
+        ref,
+        { repository, agent, quiet, keep: false, unpushed: unknownWork },
+        {
+          size,
+          region,
+          limitMs: isFree(of.plan) ? hobbyLimitMs : leaseMs,
+          network: { kind: "listed", hosts: [] },
+        },
+      );
+      await uploadKit(client, copy.session, script);
+      const call = { copy: id, repository, setup };
+      const { exitCode } = await callKit(client, copy.session, "prepare", call, prepareMs);
+      if (exitCode !== 0)
+        throw new BridgeFailure("failed", "The new copy didn't start. Try again.");
+      signal.throwIfAborted();
+      made = true;
+      making.delete(id);
+      const on = { ...copy, state: "on" } as const;
+      const one: Known = { copy: on, report: null, problem: null, isNew: true };
+      known.set(id, one);
+      changed();
+      void watch(client, one, signal);
+    } catch (error) {
+      if (made) return;
+      const said = signal.aborted ? "" : cloudProblem(error);
+      if (started) unwanted.add(id);
+      const left = !started
+        ? ""
+        : await undo(of, id).then(
+            () => "",
+            () => " A part of it may be left in satellite-cloud on vercel.com.",
+          );
+      if (signal.aborted) making.delete(id);
+      else making.set(id, { asked, problem: `${said.slice(0, 200)}${left}` });
+      changed();
+    }
+  };
+
+  return {
+    view: (): CloudView["copies"] => ({
+      read,
+      problem,
+      list: [
+        ...[...known.values()].flatMap(shownCopy),
+        ...[...making].map(([id, one]) => shownMaking(id, one)),
+      ],
+    }),
+    follow(next: Team | null): void {
+      const moved = next?.id !== team?.id;
+      team = next;
+      if (!moved) return;
+      following.abort();
+      following = new AbortController();
+      known.clear();
+      making.clear();
+      read = false;
+      problem = null;
+      if (next !== null) void keepLooking(next, following.signal);
+    },
+    add(asked: Asked, region: string): string {
+      const of = team;
+      if (of === null) throw new BridgeFailure("refused", "Connect Vercel and pick a team first.");
+      if (!read) throw new BridgeFailure("limit", "Satellite is still reading your cloud copies.");
+      if (isFree(of.plan) && (asked.size === 8 || asked.quiet === "2h")) {
+        throw new BridgeFailure("refused", "That size or quiet time needs Vercel's Pro plan.");
+      }
+      if ([...making.values()].some((one) => one.problem === null)) {
+        throw new BridgeFailure("limit", "Satellite is still making another copy. Try again soon.");
+      }
+      const name = asked.repository.toLowerCase();
+      if ([...known.values()].some(({ copy }) => copy.repository?.toLowerCase() === name)) {
+        throw new BridgeFailure("refused", "That repository already has a cloud copy.");
+      }
+      for (const [id, one] of making) if (one.problem !== null) making.delete(id);
+      const id = randomUUID();
+      making.set(id, { asked, problem: null });
+      changed();
+      const job = make(of, id, asked, region, following.signal);
+      jobs.add(job);
+      void job.finally(() => jobs.delete(job));
+      return id;
+    },
+    async settled(): Promise<void> {
+      await Promise.allSettled(jobs);
+    },
+    async stop(): Promise<void> {
+      following.abort();
+      await Promise.allSettled(jobs);
+    },
+  };
+}

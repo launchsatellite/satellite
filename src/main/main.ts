@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { app, dialog, session } from "electron";
 import type { InterfaceState } from "../shared/bridge-contract.ts";
@@ -32,6 +33,8 @@ import { forkTerminals } from "./platform/terminal-child.ts";
 import { createTerminals, type Terminals } from "./platform/terminal-client.ts";
 import { boundedCount } from "./processes/bounded-count.ts";
 import { createProcesses, type Processes } from "./processes/processes-handlers.ts";
+import { packKit, type Kit } from "../cloud/kit-upload.ts";
+import { readGithubRepository } from "./projects/github-remote.ts";
 import { createProjects, shownFolder, type Projects } from "./projects/project-list.ts";
 import { createPullRequests, type PullRequests } from "./pull-request/pull-request-reads.ts";
 import { startHookListener, type HookListener } from "./sessions/hook-listener.ts";
@@ -426,6 +429,7 @@ function assemble(home: string): Parts {
       return ended;
     },
   };
+  let kit: Promise<Kit> | undefined;
   return {
     agents,
     changes,
@@ -433,6 +437,15 @@ function assemble(home: string): Parts {
       shown: process.env["SATELLITE_CLOUD"] === "1",
       vercel: createVercel(home),
       settings: createCloudSettings(home),
+      kit: () =>
+        (kit ??= readFile(join(app.getAppPath(), "out/cloud/kit.mjs"))
+          .then(packKit)
+          .catch((error: unknown) => {
+            kit = undefined;
+            throw error;
+          })),
+      repositoryOf: async (projectId) =>
+        readGithubRepository((await projects.store.project(projectId)).path),
       web: { folder: join(app.getAppPath(), "out/web"), isGuarded: isGuardedByVercel },
       check: checkVercel,
       openAddress: openInBrowser,

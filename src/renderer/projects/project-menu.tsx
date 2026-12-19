@@ -10,6 +10,7 @@ interface ProjectMenuProps {
   pinned: boolean;
   onPin: () => void;
   onNewWorkspace: () => void;
+  onAddCloudCopy: (() => void) | undefined;
   onShowAgents: () => void;
   onSettings: () => void;
   onMoveUp: (() => void) | undefined;
@@ -31,6 +32,7 @@ export function ProjectMenu({
   pinned,
   onPin,
   onNewWorkspace,
+  onAddCloudCopy,
   onShowAgents,
   onSettings,
   onMoveUp,
@@ -51,6 +53,16 @@ export function ProjectMenu({
       label: "New workspace",
       run: missing ? undefined : onNewWorkspace,
     },
+    ...(onAddCloudCopy === undefined
+      ? []
+      : [
+          {
+            key: "cloud",
+            icon: "cloud",
+            label: "Add a cloud copy",
+            run: missing ? undefined : onAddCloudCopy,
+          } as const,
+        ]),
     { key: "agents", icon: "agents", label: "Show its agents", run: onShowAgents },
     { key: "settings", icon: "settings", label: "Project settings", run: onSettings },
     { key: "up", label: "Move up", run: onMoveUp, moves: true },

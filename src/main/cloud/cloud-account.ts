@@ -2,6 +2,8 @@ import type { CloudAccount, CloudTeam, CloudView } from "../../shared/bridge-con
 import { BridgeFailure, type BridgeHandlers, type BridgeOwner } from "../bridge/registry.ts";
 import { installCommand } from "../platform/install-commands.ts";
 import type { checkVercel } from "../tools/tool-check.ts";
+import type { Kit } from "../../cloud/kit-upload.ts";
+import { createCloudCopies } from "./cloud-copies.ts";
 import { cloudProblem, ranOut } from "./cloud-problem.ts";
 import { createCloudSetup } from "./cloud-setup.ts";
 import type { WebParts } from "./cloud-web.ts";
@@ -17,12 +19,16 @@ type CloudChannel =
   | "cloud.team"
   | "cloud.base"
   | "cloud.agent"
-  | "cloud.deploy";
+  | "cloud.deploy"
+  | "cloud.repository"
+  | "cloud.add";
 export interface CloudAccountOptions {
   readonly shown: boolean;
   readonly vercel: Vercel;
   readonly settings: CloudSettingsFile;
   readonly web: WebParts;
+  readonly kit: () => Promise<Kit>;
+  readonly repositoryOf: (projectId: string) => Promise<string | null>;
   readonly check: typeof checkVercel;
   readonly openAddress: (address: string) => Promise<void>;
   readonly now?: () => number;
@@ -55,6 +61,8 @@ export function createCloudAccount({
   vercel,
   settings,
   web,
+  kit,
+  repositoryOf,
   check,
   openAddress,
   now = () => performance.now(),
@@ -77,16 +85,22 @@ export function createCloudAccount({
     }
   };
 
-  const view = (): CloudView => ({ account, ...setup.view() });
+  const view = (): CloudView => ({ account, ...setup.view(), copies: copies.view() });
   const tell = () => {
     const shownNow = view();
     for (const owner of watching) owner.emit("cloud.changed", shownNow);
   };
   const setup = createCloudSetup(vercel, web, tell);
+  const copies = createCloudCopies(vercel, kit, tell);
+
+  const follow = (team: ReturnType<typeof usableTeam>) => {
+    setup.follow(team);
+    if (team !== undefined) copies.follow(team);
+  };
 
   const show = (next: CloudAccount) => {
     account = next;
-    if (next.state !== "reading") setup.follow(usableTeam(next));
+    if (next.state !== "reading") follow(usableTeam(next));
     tell();
   };
 
@@ -154,7 +168,7 @@ export function createCloudAccount({
   };
 
   const signOut = async (): Promise<void> => {
-    await setup.settled();
+    await Promise.all([setup.settled(), copies.settled()]);
     const run = await vercel.run(["logout"], { timeoutMs: answerMs }).catch(() => undefined);
     await refresh(begin());
     const out = account.state === "signed-out";
@@ -239,7 +253,7 @@ export function createCloudAccount({
         allow();
         signingOut = true;
         begin();
-        setup.follow(null);
+        follow(null);
         try {
           await track(signOut());
         } finally {
@@ -268,6 +282,27 @@ export function createCloudAccount({
         setup.deploy();
         return {};
       },
+      "cloud.repository": async ({ projectId }) => {
+        allow();
+        return { repository: await repositoryOf(projectId) };
+      },
+      "cloud.add": async (asked) => {
+        allow();
+        await recheckTeam();
+        await setup.known();
+        const { base, web: app, working } = setup.view();
+        if (working !== null) {
+          throw new BridgeFailure("limit", "Satellite is still setting the cloud up. Try again.");
+        }
+        if (base.state === "unread") throw new BridgeFailure("failed", base.problem);
+        if (base.state !== "ready" || base.agents[asked.agent] === null) {
+          throw new BridgeFailure("refused", "Install that agent in Settings, Cloud, first.");
+        }
+        if (app.state !== "ready" || !app.guarded) {
+          throw new BridgeFailure("refused", "Deploy the web app in Settings, Cloud, first.");
+        }
+        return { id: copies.add(asked, base.region) };
+      },
       "cloud.agent": async ({ agent }) => {
         allow();
         await recheckTeam();
@@ -278,7 +313,7 @@ export function createCloudAccount({
     async stopAll() {
       stopped = true;
       begin();
-      await Promise.allSettled([...running, setup.stop()]);
+      await Promise.allSettled([...running, setup.stop(), copies.stop()]);
       await settings.flush();
     },
   };

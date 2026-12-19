@@ -8,7 +8,7 @@ const saved = z.object({
   project: z.boolean(),
   grok: z.boolean(),
   web: z.string().nullable(),
-  sandbox: sandbox.nullable(),
+  sandboxes: z.record(z.string(), sandbox),
 });
 const made = z.object({
   name: z.string(),
@@ -23,7 +23,9 @@ const project = {
   name: "satellite-cloud",
   ssoProtection: { deploymentType: "all" },
 };
-const session = "ses_verify";
+const runName = /^\/v2\/sandboxes\/sessions\/ses-(satellite-[a-z0-9-]+)(\/[a-z-]+)?$/;
+const sandboxName = /^\/v2\/sandboxes\/(satellite-[a-z0-9-]+)(\/fork)?$/;
+const stamps = { github: "a".repeat(64), ready: "b".repeat(64) };
 
 export async function answerSandboxes(
   folder: string,
@@ -34,7 +36,7 @@ export async function answerSandboxes(
   const state = saved.parse(
     existsSync(file)
       ? JSON.parse(readFileSync(file, "utf8"))
-      : { project: false, grok: false, web: null, sandbox: null },
+      : { project: false, grok: false, web: null, sandboxes: {} },
   );
   const body = (): unknown => JSON.parse(readFileSync(0, "utf8"));
   const keep = (answer: unknown) => {
@@ -62,34 +64,56 @@ export async function answerSandboxes(
     return keep({});
   }
   if (path === "/v2/sandboxes") {
-    const sandboxes = state.sandbox === null ? [] : [state.sandbox];
-    return { sandboxes, pagination: { next: null } };
+    return { sandboxes: Object.values(state.sandboxes), pagination: { next: null } };
   }
-  if (path === "/v3/sandboxes") {
+  const [, named, fork] = sandboxName.exec(path) ?? [];
+  if (path === "/v3/sandboxes" || fork !== undefined) {
     const { name, region, timeout, tags } = made.parse(body());
     const times = { createdAt: 1, statusUpdatedAt: 1 };
-    state.sandbox = {
-      ...{ name, region, timeout, tags, ...times, vcpus: 2 },
-      ...{ status: "running", currentSessionId: session, networkPolicy: { mode: "allow-all" } },
+    const networkPolicy = fork === undefined ? { mode: "allow-all" } : { mode: "deny-all" };
+    const one = {
+      ...{ name, region, timeout, tags, ...times, vcpus: 2, networkPolicy },
+      ...{ status: "running", currentSessionId: `ses-${name}` },
     };
-    return keep({ sandbox: state.sandbox });
+    state.sandboxes[name] = one;
+    if (fork !== undefined) await delay(700);
+    return keep({ sandbox: one });
   }
-  if (state.sandbox === null) return undefined;
-  if (path === "/v2/sandboxes/satellite-base") {
-    if (method === "PATCH") state.sandbox.tags = changed.parse(body()).tags;
-    else state.sandbox["status"] = "running";
-    return keep({ sandbox: state.sandbox });
+  const [, running, action] = runName.exec(path) ?? [];
+  const one = state.sandboxes[named ?? running ?? ""];
+  if (one === undefined) return undefined;
+  if (named !== undefined) {
+    if (method === "DELETE") {
+      state.sandboxes = Object.fromEntries(
+        Object.entries(state.sandboxes).filter(([name]) => name !== named),
+      );
+      return keep({});
+    }
+    if (method === "PATCH") one.tags = changed.parse(body()).tags;
+    else one["status"] = "running";
+    return keep({ sandbox: one });
   }
-  const run = { id: session, status: "running", createdAt: 1, timeout: 900_000 };
-  if (path === `/v2/sandboxes/sessions/${session}/stop`) {
-    state.sandbox["status"] = "stopped";
+  const run = { id: one["currentSessionId"], status: "running", createdAt: 1, timeout: 900_000 };
+  if (action === "/stop") {
+    one["status"] = "stopped";
     return keep({ session: run });
   }
-  if (path === `/v2/sandboxes/sessions/${session}/network-policy`) {
-    return { session: { ...run, networkPolicy: { mode: "allow-all" } } };
+  if (action === "/network-policy") {
+    return { session: { ...run, networkPolicy: one["networkPolicy"] } };
   }
-  if (path !== `/v2/sandboxes/sessions/${session}/cmd`) return undefined;
-  const script = command.parse(body()).args.at(-1) ?? "";
+  if (action !== "/cmd") return undefined;
+  const { args } = command.parse(body());
+  if (args.includes("report")) {
+    const step = existsSync(join(folder, "..", "copy-signed-in")) ? "ready" : "github";
+    const since = args.at(-1)?.includes(stamps[step]) ?? false;
+    await delay(since ? 1500 : 100);
+    const report = {
+      ...{ version: "0", stamp: stamps[step], at: 1, activeAt: 1, step, setup: "none" },
+      ...{ github: null, problem: null, unpushed: null, workspaces: [], sessions: [] },
+    };
+    return [{ stream: "stdout", data: JSON.stringify(report) }, { command: { exitCode: 0 } }];
+  }
+  const script = args.at(-1) ?? "";
   await delay(700);
   if (script.includes("--version")) {
     const grok = state.grok ? "grok 2.0.25 (stand-in)" : "";

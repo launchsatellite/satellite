@@ -490,13 +490,33 @@ const cloudWeb = z.discriminatedUnion("state", [
   }),
 ]);
 const cloudJob = z.union([agentId, z.enum(["base", "web"])]);
+export const cloudSize = z.union([z.literal(2), z.literal(4), z.literal(8)]);
+export const cloudQuiet = z.enum(["15m", "30m", "2h"]);
+export const cloudStep = z.enum(["start", "github", "clone", "setup", "ready", "failed"]);
+const cloudCopy = z.strictObject({
+  id: z.uuid(),
+  repository: githubRepository,
+  agent: agentKey,
+  size: z.int().min(1).max(64),
+  quiet: cloudQuiet,
+  state: z.enum(["making", "on", "waking", "stopping", "asleep", "failed"]),
+  step: cloudStep.nullable(),
+  problem: cloudProblem.nullable(),
+});
+const cloudCopies = z.strictObject({
+  read: z.boolean(),
+  problem: cloudProblem.nullable(),
+  list: z.array(cloudCopy).max(1000),
+});
 const cloudView = z.strictObject({
   account: cloudAccount,
   base: cloudBase,
   web: cloudWeb,
+  copies: cloudCopies,
   working: cloudJob.nullable(),
   problem: z.strictObject({ job: cloudJob, text: cloudProblem }).nullable(),
 });
+export type CloudCopyView = z.output<typeof cloudCopy>;
 export type CloudJob = z.output<typeof cloudJob>;
 export type CloudWeb = z.output<typeof cloudWeb>;
 export type CloudBase = z.output<typeof cloudBase>;
@@ -1059,6 +1079,20 @@ export const bridgeRequests = {
   "cloud.cancel": { request: empty, response: empty },
   "cloud.sign-out": { request: empty, response: empty },
   "cloud.base": { request: z.strictObject({ region: cloudRegion }), response: empty },
+  "cloud.repository": {
+    request: z.strictObject({ projectId: z.uuid() }),
+    response: z.strictObject({ repository: githubRepository.nullable() }),
+  },
+  "cloud.add": {
+    request: z.strictObject({
+      repository: githubRepository,
+      agent: agentId,
+      size: cloudSize,
+      quiet: cloudQuiet,
+      setup: z.string().max(2000),
+    }),
+    response: z.strictObject({ id: z.uuid() }),
+  },
   "cloud.deploy": { request: empty, response: empty },
   "cloud.agent": { request: z.strictObject({ agent: agentId }), response: empty },
   "cloud.team": {

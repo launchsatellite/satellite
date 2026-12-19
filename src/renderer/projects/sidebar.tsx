@@ -44,6 +44,7 @@ interface SidebarProps {
   onSelect: (ref: WorkspaceRef) => void;
   onShowAgents: (projectId: string) => void;
   onNewWorkspace: (projectId: string) => void;
+  onAddCloudCopy: ((projectId: string) => void) | undefined;
   onAboutRepo: (project: ProjectView) => void;
   onRemove: (project: ProjectView) => void;
   onArchive: (project: ProjectView, workspace: WorkspaceView) => void;
@@ -506,6 +507,7 @@ function ProjectRows({
   selected,
   onSelect,
   onNewWorkspace,
+  onAddCloudCopy,
   onShowAgents,
   onAboutRepo,
   onRemove,
@@ -527,6 +529,7 @@ function ProjectRows({
   selected: WorkspaceRef | null;
   onSelect: (ref: WorkspaceRef) => void;
   onNewWorkspace: (projectId: string) => void;
+  onAddCloudCopy: ((projectId: string) => void) | undefined;
   onShowAgents: (projectId: string) => void;
   onAboutRepo: SidebarProps["onAboutRepo"];
   onRemove: SidebarProps["onRemove"];
@@ -680,6 +683,12 @@ function ProjectRows({
         onNewWorkspace={() => {
           onNewWorkspace(project.id);
         }}
+        onAddCloudCopy={
+          onAddCloudCopy &&
+          (() => {
+            onAddCloudCopy(project.id);
+          })
+        }
         onShowAgents={() => {
           onShowAgents(project.id);
         }}
@@ -825,6 +834,7 @@ export function Sidebar({
   onSelect,
   onShowAgents,
   onNewWorkspace,
+  onAddCloudCopy,
   onAboutRepo,
   onRemove,
   onArchive,
@@ -998,6 +1008,7 @@ export function Sidebar({
                         selected={selected}
                         onSelect={onSelect}
                         onNewWorkspace={onNewWorkspace}
+                        onAddCloudCopy={onAddCloudCopy}
                         onShowAgents={onShowAgents}
                         onAboutRepo={onAboutRepo}
                         onRemove={onRemove}
