@@ -28,7 +28,7 @@ const quietFor = (minutes: number, status: "working" | "idle" = "idle") => ({
 
 async function renewed(minutes: number, { refuses = false, unpushed = ["fix/login"] } = {}) {
   const requests: CloudRequest[] = [];
-  const tags = { satellite: "project", settings: "claude 30m expire anywhere" };
+  const tags = { satellite: "project", settings: "claude 30m expire listed" };
   const sandbox = {
     ...{ name: `satellite-${id}`, status: "running", currentSessionId: "ses_1", createdAt: 1 },
     ...{ vcpus: 2, region: "fra1", timeout: 1, networkPolicy: { mode: "allow-all" }, tags },
@@ -77,7 +77,13 @@ describe("keeping a copy on", () => {
     expect(quiet.outcome).toBe("stopped");
     const noted = quiet.requests.findIndex(({ method }) => method === "PATCH");
     const stopped = quiet.requests.findIndex(({ path }) => path.endsWith("/stop"));
-    expect(quiet.requests[noted]?.body).toMatchObject({ tags: { unpushed: "fix/login" } });
+    expect(quiet.requests[noted]?.body).toEqual({
+      tags: {
+        satellite: "project",
+        settings: "claude 30m expire listed",
+        unpushed: "fix/login",
+      },
+    });
     expect(noted).toBeLessThan(stopped);
     expect((await renewed(5, { refuses: true })).outcome).toBe("kept");
   });

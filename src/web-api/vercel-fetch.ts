@@ -10,6 +10,7 @@ export interface ProjectPass {
 
 const api = "https://api.vercel.com";
 const answerMs = 30_000;
+const answerBytes = 16 * 1024 * 1024;
 const tokenShape = z
   .string()
   .max(8192)
@@ -32,6 +33,23 @@ function reasonOf(text: string): string {
   }
 }
 
+async function boundedText(answer: Response): Promise<string> {
+  const reader: ReadableStreamDefaultReader<Uint8Array> | undefined = answer.body?.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  let size = 0;
+  for (;;) {
+    const part = await reader?.read();
+    if (part === undefined || part.done) return text + decoder.decode();
+    size += part.value.byteLength;
+    if (size > answerBytes) {
+      await reader?.cancel();
+      throw new Error("Vercel answered with more than Satellite reads.");
+    }
+    text += decoder.decode(part.value, { stream: true });
+  }
+}
+
 export function fetchSender({ token, team }: ProjectPass, fetcher = fetch): CloudSend {
   return async ({ method, path, query = {}, body, timeoutMs = answerMs, signal }) => {
     const limit = AbortSignal.timeout(timeoutMs);
@@ -47,7 +65,7 @@ export function fetchSender({ token, team }: ProjectPass, fetcher = fetch): Clou
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       signal: signal === undefined ? limit : AbortSignal.any([signal, limit]),
     });
-    const text = await answer.text();
+    const text = await boundedText(answer);
     if (!answer.ok) throw new CloudRefusal(answer.status, reasonOf(text));
     return text;
   };

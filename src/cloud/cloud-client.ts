@@ -381,6 +381,17 @@ export function createCloudClient(send: CloudSend, projectId: string = cloudProj
       }
       return copy;
     },
+    async noteUnpushed(copy: CloudCopy, unpushed: string): Promise<void> {
+      const network: CloudNetwork = copy.confined
+        ? { kind: "listed", hosts: [] }
+        : { kind: "anywhere" };
+      await send({
+        method: "PATCH",
+        path: sandboxPath(copy),
+        query: { projectId },
+        body: { tags: copyTags(copy, { ...copy, unpushed }, network) },
+      });
+    },
     remove,
     async savedUntil(saved: string): Promise<number | null> {
       if (!saves.has(saved)) throw new Error("Those aren't files of a copy Satellite read.");

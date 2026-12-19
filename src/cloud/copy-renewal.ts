@@ -1,5 +1,5 @@
 import { CloudRefusal, type CloudClient } from "./cloud-client.ts";
-import { copySize, minuteMs, quietMs, unpushedTag, type CloudCopy } from "./cloud-copy.ts";
+import { minuteMs, quietMs, unpushedTag, type CloudCopy } from "./cloud-copy.ts";
 import { copyReport, type CopyReport } from "./kit-calls.ts";
 import { callKit } from "./kit-upload.ts";
 
@@ -33,17 +33,6 @@ export async function readReport(client: CloudClient, session: string): Promise<
   return copyReport.parse(JSON.parse(stdout));
 }
 
-async function noteUnpushed(
-  client: CloudClient,
-  copy: CloudCopy,
-  report: CopyReport,
-): Promise<void> {
-  const unpushed = unpushedTag(report.unpushed);
-  const size = copySize.safeParse(copy.size);
-  if (unpushed === copy.unpushed || report.step !== "ready" || !size.success) return;
-  await client.change(copy, { ...copy, unpushed }, { ...copy, size: size.data });
-}
-
 export async function renewCopy(
   client: CloudClient,
   copy: CloudCopy,
@@ -61,7 +50,10 @@ export async function renewCopy(
       if (!(error instanceof CloudRefusal && error.status === 400)) throw error;
     }
   }
-  await noteUnpushed(client, copy, report);
+  const unpushed = unpushedTag(report.unpushed);
+  if (report.step === "ready" && unpushed !== copy.unpushed) {
+    await client.noteUnpushed(copy, unpushed);
+  }
   if (renewal.kind === "extend") return "kept";
   await client.stop(copy.session);
   return "stopped";
