@@ -32,14 +32,18 @@ export function unpushedSentence(unpushed: string): string {
   const parts = unpushed.split(" ");
   const rest = parts.find((part) => part.startsWith("~"))?.slice(1);
   const names = parts.filter((part) => part !== "?" && !part.startsWith("~")).map(visibleText);
-  const more = rest === undefined ? "" : ` and ${rest} more`;
-  const named = `It holds work that isn't pushed, in ${names.join(", ")}${more}.`;
+  const more =
+    rest === undefined
+      ? []
+      : [names.length === 0 ? `${rest} ${rest === "1" ? "place" : "places"}` : `${rest} more`];
+  const places = [...(names.length === 0 ? [] : [names.join(", ")]), ...more].join(" and ");
+  const named = `It holds work that isn't pushed, in ${places}.`;
   if (parts.includes("?")) {
-    return names.length === 0
+    return places === ""
       ? "Satellite can't tell whether it holds work that isn't pushed."
       : `${named} That's from its last check, so it can hold more.`;
   }
-  return names.length === 0 ? "It holds work that isn't pushed." : named;
+  return places === "" ? "It holds work that isn't pushed." : named;
 }
 
 function AskDialog({

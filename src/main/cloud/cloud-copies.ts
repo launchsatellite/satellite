@@ -194,13 +194,15 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
   const look = async (client: CloudClient, signal: AbortSignal): Promise<void> => {
     looks += 1;
     const mine = looks;
+    const isLatest = () => !signal.aborted && mine === looks;
     const earlier = [...known.keys()];
     const found = (await client.list(signal)).filter(({ kind }) => kind === "project");
-    if (signal.aborted || mine !== looks) return;
+    if (!isLatest()) return;
     for (const id of earlier) if (!found.some((copy) => copy.id === id)) known.delete(id);
     for (const copy of found) {
       if (unwanted.has(copy.id)) {
         await client.remove(copy).catch(() => undefined);
+        if (!isLatest()) return;
         continue;
       }
       if (making.has(copy.id)) continue;
