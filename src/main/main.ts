@@ -368,7 +368,13 @@ function assemble(home: string): Parts {
     shown: process.env["SATELLITE_CLOUD"] === "1",
     vercel: createVercel(home),
     settings: createCloudSettings(home),
-    kit: () => (kit ??= readFile(join(app.getAppPath(), "out/cloud/kit.mjs")).then(packKit)),
+    kit: () =>
+      (kit ??= readFile(join(app.getAppPath(), "out/cloud/kit.mjs"))
+        .then(packKit)
+        .catch((error: unknown) => {
+          kit = undefined;
+          throw error;
+        })),
     repositoryOf: async (projectId) =>
       readGithubRepository((await projects.store.project(projectId)).path),
     web: { folder: join(app.getAppPath(), "out/web"), isGuarded: isGuardedByVercel },

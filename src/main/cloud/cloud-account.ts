@@ -295,6 +295,7 @@ export function createCloudAccount({
         if (working !== null) {
           throw new BridgeFailure("limit", "Satellite is still setting the cloud up. Try again.");
         }
+        if (base.state === "unread") throw new BridgeFailure("failed", base.problem);
         if (base.state !== "ready" || base.agents[asked.agent] === null) {
           throw new BridgeFailure("refused", "Install that agent in Settings, Cloud, first.");
         }
