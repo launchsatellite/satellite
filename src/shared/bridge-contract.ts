@@ -229,6 +229,10 @@ export const interfaceState = z.strictObject({
   seenVersion: updateVersion.nullable(),
   agent: agentKey,
   railTab: railTab.nullable(),
+  pinned: z
+    .array(z.uuid())
+    .max(projectsLimit)
+    .refine((ids) => new Set(ids).size === ids.length),
   files: z
     .array(fileTabs)
     .max(filesLimits.tabbedWorkspaces)
@@ -429,6 +433,7 @@ export const defaultInterfaceState: InterfaceState = {
   seenVersion: null,
   agent: "claude",
   railTab: null,
+  pinned: [],
   files: [],
 };
 

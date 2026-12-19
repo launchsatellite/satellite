@@ -1,4 +1,4 @@
-import { useId, useState, type DragEvent, type ReactNode } from "react";
+import { useId, useRef, useState, type DragEvent, type ReactNode } from "react";
 import type {
   ProjectView,
   PullRequestFound,
@@ -32,13 +32,14 @@ import { ageReadout, countLabel } from "../processes/process-words.ts";
 import { counted, uncommittedLabel } from "./worktree-words.ts";
 import { workspaceLabel } from "./use-projects.ts";
 import { holderOf } from "./workspace-groups.ts";
-import { placesOfWork, plateRows } from "./plate-rows.ts";
+import { plateRows } from "./plate-rows.ts";
 import { plateLine } from "../deck/deck-line.ts";
 import { Plate } from "../ui/plate.tsx";
 import type { SessionTab } from "../sessions/use-sessions.ts";
 
 interface SidebarProps {
   projects: readonly ProjectView[] | undefined;
+  pinned: ReadonlySet<string>;
   selected: WorkspaceRef | null;
   onSelect: (ref: WorkspaceRef) => void;
   onShowAgents: (projectId: string) => void;
@@ -46,7 +47,8 @@ interface SidebarProps {
   onAboutRepo: (project: ProjectView) => void;
   onRemove: (project: ProjectView) => void;
   onArchive: (project: ProjectView, workspace: WorkspaceView) => void;
-  onMove: (projectId: string, before: string | null) => void;
+  onMove: (projectId: string, before: string | null, pinned: boolean) => void;
+  onPin: (projectId: string, pinned: boolean) => void;
   focusProjectId: string | undefined;
   pixelFor: (projectId: string, workspace: WorkspaceKey) => PixelState;
   pullRequestFor: (ref: WorkspaceRef) => PullRequestFound | null;
@@ -75,6 +77,7 @@ interface RowProps {
   onSelect: () => void;
   onArchive: () => void;
   holder?: string | undefined;
+  indented: boolean;
 }
 interface ProjectRow {
   project: ProjectView;
@@ -82,19 +85,32 @@ interface ProjectRow {
   newWorkspaceTestId: string;
   workspaceTestIds: string[];
   showParent: boolean;
+  pinned: boolean;
+}
+interface ProjectGroup {
+  pinned: boolean;
+  label: string;
+  rows: ProjectRow[];
+}
+interface DropSpot {
+  pinned: boolean;
+  before: string | null;
 }
 
 const projectDrag = "application/x-satellite-project";
 const hoverAction =
   "opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 group-has-[[data-popup-open]]:opacity-100";
 const caretReveal = "opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100";
-const hoverHide =
-  "group-hover:invisible group-has-[:focus-visible]:invisible group-has-[[data-popup-open]]:invisible";
-const noSessionLine = "No session yet";
+const hoverDrop =
+  "group-hover:hidden group-has-[:focus-visible]:hidden group-has-[[data-popup-open]]:hidden";
 const actionRoom =
   "group-hover:min-w-[52px] group-has-[:focus-visible]:min-w-[52px] group-has-[[data-popup-open]]:min-w-[52px]";
 const actionRoomFolding =
   "group-hover:min-w-[74px] group-has-[:focus-visible]:min-w-[74px] group-has-[[data-popup-open]]:min-w-[74px]";
+const stateTones: Partial<Record<PixelState, string>> = {
+  "needs-you": "text-sigfg",
+  done: "text-lilacfg",
+};
 
 function readoutParts(
   workspace: WorkspaceView,
@@ -191,6 +207,45 @@ function Readout({
   );
 }
 
+function ProjectReadout({
+  main,
+  counted: rows,
+  pixel,
+  missing,
+  testId,
+}: {
+  main: RowProps;
+  counted: readonly RowProps[];
+  pixel: PixelState;
+  missing: boolean;
+  testId: string;
+}) {
+  if (!missing && pixel === "idle") return <Readout {...main} givesWay={false} />;
+  const since = rows.flatMap((row) => row.workingSince ?? []);
+  return (
+    <span
+      data-testid={`${testId}-state`}
+      aria-hidden="true"
+      className={`ml-auto flex flex-none items-center gap-[5px] font-pixel text-[11px] uppercase ${(missing ? undefined : stateTones[pixel]) ?? "text-dim"}`}
+    >
+      {missing ? (
+        "Missing"
+      ) : (
+        <>
+          <StatusPixel state={pixel} size={6} testId={`${testId}-pixel`} />
+          {pixel === "working" && since.length > 0 ? (
+            <TurnTime since={Math.min(...since)} testId={`${testId}-turn`} />
+          ) : pixel === "ready" ? (
+            "Ready"
+          ) : (
+            pixelLabel(pixel)
+          )}
+        </>
+      )}
+    </span>
+  );
+}
+
 function Caret({ folded }: { folded: boolean }) {
   return (
     <svg width={8} height={8} viewBox="0 0 8 8" aria-hidden="true" className="flex-none">
@@ -205,7 +260,7 @@ function Caret({ folded }: { folded: boolean }) {
   );
 }
 
-function projectRows(projects: readonly ProjectView[]): ProjectRow[] {
+function projectRows(projects: readonly ProjectView[], pinned: ReadonlySet<string>): ProjectRow[] {
   const repeated = repeatedNames(projects);
   const rows = withUniqueTestIds(
     projects.map((project) => ({ project, testId: `project-${project.name}` })),
@@ -225,6 +280,7 @@ function projectRows(projects: readonly ProjectView[]): ProjectRow[] {
       .filter((workspace) => workspace.projectId === row.project.id)
       .map((workspace) => workspace.testId),
     showParent: shownParent(row.project, repeated) !== undefined,
+    pinned: pinned.has(row.project.id),
   }));
 }
 
@@ -242,6 +298,7 @@ function WorkspaceRow({
   onSelect,
   onArchive,
   holder,
+  indented,
 }: RowProps) {
   const archivable = workspace.key !== "main" && !workspace.outside && project.missing === null;
   const shown = rowPixel(pullRequest, pixel);
@@ -252,7 +309,7 @@ function WorkspaceRow({
   const tone = workspace.key === "main" ? "text-dim" : "text-fg2";
   return (
     <div
-      className={`group relative flex h-7 items-center gap-[6px] pr-2 whitespace-nowrap pl-[18px] text-[13px] ${archivable ? "hover:pr-8 has-[:focus-visible]:pr-8" : ""} ${current ? "text-fg" : tone} ${rowLook(current)}`}
+      className={`group relative flex h-7 items-center gap-[6px] pr-2 whitespace-nowrap text-[13px] ${indented ? "pl-[37px]" : "pl-[18px]"} ${archivable ? "hover:pr-8 has-[:focus-visible]:pr-8" : ""} ${current ? "text-fg" : tone} ${rowLook(current)}`}
     >
       <Tooltip text={summary === "" ? undefined : summary}>
         <button
@@ -337,7 +394,7 @@ function MergedRows({
         onClick={() => {
           onToggle(!open);
         }}
-        className={`flex h-[26px] w-full items-center gap-[6px] pl-[21px] text-left text-[12px] text-dim hover:text-fg2 ${rowLook(false)} ${rowRing}`}
+        className={`flex h-[26px] w-full items-center gap-[6px] text-left ${rows[0]?.indented === true ? "pl-[40px]" : "pl-[21px]"} text-[12px] text-dim hover:text-fg2 ${rowLook(false)} ${rowRing}`}
       >
         <Caret folded={!open} />
         {rows.length} merged
@@ -380,8 +437,70 @@ function InboxButton({ count, shown }: { count: number; shown: boolean }) {
   );
 }
 
+function QuietRow({
+  testId,
+  label,
+  tooltip,
+  focus,
+  current,
+  tile,
+  name,
+  branch,
+  readout,
+  status,
+  mark,
+  actions,
+  onOpen,
+}: {
+  testId: string | undefined;
+  label: string;
+  tooltip: string | undefined;
+  focus: boolean;
+  current: boolean;
+  tile: ReactNode;
+  name: ReactNode;
+  branch: ReactNode;
+  readout: ReactNode;
+  status: { "data-testid": string | undefined; "data-state": PixelState | undefined };
+  mark: ReactNode;
+  actions: ReactNode;
+  onOpen: () => void;
+}) {
+  return (
+    <div
+      className={`group relative flex h-7 items-center gap-2 px-[11px] text-[13px] whitespace-nowrap ${current ? "text-fg" : "text-fg2"} ${rowLook(current)}`}
+    >
+      <Tooltip text={tooltip}>
+        <button
+          type="button"
+          data-testid={testId}
+          aria-current={current ? "true" : undefined}
+          aria-label={label}
+          autoFocus={focus}
+          onClick={onOpen}
+          className={`absolute inset-0 rounded-[6px] ${rowRing}`}
+        />
+      </Tooltip>
+      <span className="pointer-events-none flex">{tile}</span>
+      <span {...status} className="pointer-events-none flex min-w-0 flex-1 items-center gap-[6px]">
+        <span className="min-w-0 truncate">{name}</span>
+        <span className={`contents ${hoverDrop}`}>{branch}</span>
+      </span>
+      <span className={`pointer-events-none flex flex-none ${actionRoom}`}>
+        <span className={`flex ${hoverDrop}`}>{readout}</span>
+      </span>
+      {mark}
+      <span
+        className={`absolute inset-y-0 z-[1] flex items-center ${mark === false ? "right-[5px]" : "right-[31px]"}`}
+      >
+        {actions}
+      </span>
+    </div>
+  );
+}
+
 function ProjectRows({
-  row: { project, testId, newWorkspaceTestId, workspaceTestIds, showParent },
+  row: { project, testId, newWorkspaceTestId, workspaceTestIds, showParent, pinned },
   folded,
   onFold,
   selected,
@@ -390,6 +509,7 @@ function ProjectRows({
   onShowAgents,
   onAboutRepo,
   onRemove,
+  onPin,
   onMoveUp,
   onMoveDown,
   onArchive,
@@ -410,6 +530,7 @@ function ProjectRows({
   onShowAgents: (projectId: string) => void;
   onAboutRepo: SidebarProps["onAboutRepo"];
   onRemove: SidebarProps["onRemove"];
+  onPin: () => void;
   onMoveUp: (() => void) | undefined;
   onMoveDown: (() => void) | undefined;
   onArchive: SidebarProps["onArchive"];
@@ -448,45 +569,131 @@ function ProjectRows({
       onArchive: () => {
         onArchive(project, each);
       },
+      indented: !pinned,
     };
   };
   const all = project.workspaces.map(rowFor);
   const main = all.find(({ workspace }) => workspace.key === "main");
-  const { rows, merged } = plateRows(
+  const open = pinned ? !folded : here !== undefined;
+  const { shown, merged, hidden } = plateRows(
     all,
     ({ pullRequest, pixel }) => pullRequest?.state === "merged" && pixel === "idle",
+    open,
   );
-  const shown = folded ? [...rows, ...merged].filter(({ current }) => current) : rows;
-  const hidden = rows.length + merged.length - shown.length;
-  const foldable = rows.length + merged.length > 0;
+  const foldable = pinned && project.workspaces.length > 1;
   const mainRef = { projectId: project.id, workspace: "main" as const };
   const tabs = tabsFor(mainRef);
-  const line = plateLine(tabs, noSessionLine);
-  const mainPixel = main === undefined ? "idle" : rowPixel(main.pullRequest, main.pixel);
-  const pixel = mostUrgentPixel(all.map((each) => rowPixel(each.pullRequest, each.pixel)));
-  const count = placesOfWork(tabs.length, project.workspaces.length);
+  const counted = main === undefined ? hidden : [main, ...hidden];
+  const pixel = mostUrgentPixel(counted.map((each) => rowPixel(each.pullRequest, each.pixel)));
+  const asking = counted.find((each) => rowPixel(each.pullRequest, each.pixel) === pixel);
+  const state = pixelLabel(pixel);
+  const hiddenState =
+    state === undefined || asking === undefined || asking === main
+      ? undefined
+      : `${state} in ${workspaceLabel(project, asking.workspace)}`;
   const branch = main === undefined ? null : workspaceLabel(project, main.workspace);
-  const state = pixel === "idle" ? undefined : pixelLabel(pixel);
-  const worktrees = (count: number) =>
-    count === 1 ? "1 workspace" : `${String(count)} workspaces`;
+  const summary = [
+    tabs.length === 0 ? undefined : plateLine(tabs).text,
+    ...(main === undefined
+      ? []
+      : readoutParts(main.workspace, main.pullRequest, main.pixel, main.processes)),
+    hidden.length === 0
+      ? undefined
+      : hidden.length === 1
+        ? "1 workspace folded"
+        : `${String(hidden.length)} workspaces folded`,
+  ].filter((part) => part !== undefined);
   const label = [
     project.name,
     showParent ? project.parent : undefined,
     profile === undefined ? undefined : `${profile.name} profile`,
-    missing ? "missing" : state,
-    line.text,
+    missing ? "missing" : (hiddenState ?? state),
     branch === null ? undefined : `on ${branch}`,
-    ...(main === undefined
-      ? []
-      : readoutParts(main.workspace, main.pullRequest, main.pixel, main.processes)),
-    folded && hidden > 0 ? `${worktrees(hidden)} folded` : undefined,
+    ...summary,
   ]
     .filter((part) => part !== undefined)
     .map(visibleText)
     .join(", ");
-  const fold = (shut: boolean) => {
-    if (foldable && shut !== folded) onFold(shut);
+  const tip = [hiddenState, ...summary].filter((part) => part !== undefined);
+  const head = {
+    testId: main?.testId,
+    label,
+    tooltip: tip.length === 0 ? undefined : tip.map(visibleText).join(", "),
+    focus,
+    onOpen: () => {
+      onSelect(mainRef);
+    },
   };
+  const status = {
+    "data-testid": main?.testId === undefined ? undefined : `${main.testId}-status`,
+    "data-state": main === undefined ? undefined : rowPixel(main.pullRequest, main.pixel),
+  };
+  const title = (
+    <>
+      <VisibleName text={project.name} />
+      {showParent && (
+        <span className="ml-2 font-medium text-dim">
+          <VisibleName text={project.parent} />
+        </span>
+      )}
+    </>
+  );
+  const branchName = (look: string) =>
+    branch !== null && (
+      <span
+        data-testid={main?.testId === undefined ? undefined : `${main.testId}-branch`}
+        dir="ltr"
+        className={`truncate font-mono text-[11px] [unicode-bidi:isolate] ${look}`}
+      >
+        <VisibleName text={branch} />
+      </span>
+    );
+  const readout = main !== undefined && (
+    <ProjectReadout main={main} counted={counted} pixel={pixel} missing={missing} testId={testId} />
+  );
+  const mark = profile !== undefined && (
+    <span className="pointer-events-auto relative z-[1] flex" onClick={head.onOpen}>
+      <ProfileLetter name={profile.name} hue={profile.hue} testId={`mark-${testId}`} />
+    </span>
+  );
+  const actions = (
+    <span className={`flex items-center gap-[2px] ${hoverAction}`}>
+      {!missing && (
+        <Button
+          variant="ghost"
+          size="small"
+          icon="plus"
+          label={`New workspace in ${name}`}
+          tooltip={`New workspace in ${name}`}
+          testId={newWorkspaceTestId}
+          onClick={() => {
+            onNewWorkspace(project.id);
+          }}
+        />
+      )}
+      <ProjectMenu
+        name={name}
+        testId={testId}
+        missing={missing}
+        pinned={pinned}
+        onPin={onPin}
+        onNewWorkspace={() => {
+          onNewWorkspace(project.id);
+        }}
+        onShowAgents={() => {
+          onShowAgents(project.id);
+        }}
+        onSettings={() => {
+          onAboutRepo(project);
+        }}
+        onMoveUp={onMoveUp}
+        onMoveDown={onMoveDown}
+        onRemove={() => {
+          onRemove(project);
+        }}
+      />
+    </span>
+  );
   return (
     <>
       <div
@@ -496,155 +703,86 @@ function ProjectRows({
           event.dataTransfer.setData(projectDrag, project.id);
           event.dataTransfer.effectAllowed = "move";
         }}
-        className="mb-[3px] flex-none cursor-grab active:cursor-grabbing"
+        className={`flex-none cursor-grab active:cursor-grabbing ${pinned ? "mb-[3px]" : ""}`}
       >
-        <Plate
-          testId={main?.testId}
-          label={label}
-          current={here === "main" && "true"}
-          needs={line.needs}
-          focus={focus}
-          onOpen={() => {
-            onSelect(mainRef);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "ArrowLeft") fold(true);
-            else if (event.key === "ArrowRight") fold(false);
-          }}
-          tile={<ProjectTile projectId={project.id} size={28} testId={`look-${testId}`} />}
-          name={
-            <>
-              <VisibleName text={project.name} />
-              {showParent && (
-                <span className="ml-2 font-medium text-dim">
-                  <VisibleName text={project.parent} />
-                </span>
-              )}
-            </>
-          }
-          end={
-            <span
-              className={`flex items-center justify-end gap-[6px] font-pixel text-[11px] text-dim uppercase ${hoverHide} ${foldable ? actionRoomFolding : actionRoom} ${folded && foldable ? "pr-[22px]" : ""}`}
-            >
-              {missing ? (
-                <span>Missing</span>
-              ) : (
-                <>
-                  {(count > 0 || pixel !== "idle") && (
-                    <StatusPixel state={pixel} size={6} testId={`${testId}-pixel`} />
-                  )}
-                  {count > 0 && <span data-testid={`${testId}-count`}>{count}</span>}
-                </>
-              )}
-            </span>
-          }
-          line={<VisibleName text={line.text} />}
-          lineEnd={
-            <>
-              {main !== undefined && (
-                <Readout
-                  workspace={main.workspace}
-                  pullRequest={main.pullRequest}
-                  pixel={main.pixel}
-                  processes={main.processes}
-                  workingSince={main.workingSince}
-                  testId={main.testId}
-                  givesWay={false}
-                />
-              )}
-              {main !== undefined && (
+        {pinned ? (
+          <Plate
+            {...head}
+            current={here === "main" && "true"}
+            needs={pixel === "needs-you"}
+            onKeyDown={(event) => {
+              if (!foldable) return;
+              if (event.key === "ArrowLeft") onFold(true);
+              else if (event.key === "ArrowRight") onFold(false);
+            }}
+            tile={<ProjectTile projectId={project.id} size={28} testId={`look-${testId}`} />}
+            name={title}
+            end={
+              <>
                 <span
-                  data-testid={main.testId === undefined ? undefined : `${main.testId}-branch`}
-                  dir="ltr"
-                  className="min-w-0 truncate font-mono text-[11px] [unicode-bidi:isolate]"
-                >
-                  <VisibleName text={workspaceLabel(project, main.workspace)} />
-                </span>
-              )}
-              {profile !== undefined && (
-                <span
-                  className="pointer-events-auto relative z-[1] flex"
-                  onClick={() => {
-                    onSelect(mainRef);
-                  }}
-                >
-                  <ProfileLetter name={profile.name} hue={profile.hue} testId={`mark-${testId}`} />
-                </span>
-              )}
-            </>
-          }
-          lineTestId={main?.testId === undefined ? undefined : `${main.testId}-status`}
-          lineState={mainPixel}
-          actions={
-            <span className="absolute top-[5px] right-[5px] z-[1] flex items-center gap-[2px]">
-              <span className={`flex items-center gap-[2px] ${hoverAction}`}>
-                {!missing && (
-                  <Button
-                    variant="ghost"
-                    size="small"
-                    icon="plus"
-                    label={`New workspace in ${name}`}
-                    tooltip={`New workspace in ${name}`}
-                    testId={newWorkspaceTestId}
-                    onClick={() => {
-                      onNewWorkspace(project.id);
-                    }}
-                  />
-                )}
-                <ProjectMenu
-                  name={name}
-                  testId={testId}
-                  missing={missing}
-                  onNewWorkspace={() => {
-                    onNewWorkspace(project.id);
-                  }}
-                  onShowAgents={() => {
-                    onShowAgents(project.id);
-                  }}
-                  onSettings={() => {
-                    onAboutRepo(project);
-                  }}
-                  onMoveUp={onMoveUp}
-                  onMoveDown={onMoveDown}
-                  onRemove={() => {
-                    onRemove(project);
-                  }}
+                  className={`${foldable ? actionRoomFolding : actionRoom} ${folded && foldable ? "min-w-[22px]" : ""}`}
                 />
+                {mark}
+              </>
+            }
+            line={
+              <span className="flex min-w-0 items-center gap-[6px] text-dim">
+                <Icon name="branch" size={12} />
+                {branchName("min-w-0 text-fg2")}
               </span>
-              {foldable && (
-                <button
-                  type="button"
-                  data-testid={`fold-${testId}`}
-                  aria-expanded={!folded}
-                  aria-controls={listId}
-                  aria-label={
-                    folded ? `Show the workspaces of ${name}` : `Fold the workspaces of ${name}`
-                  }
-                  onClick={() => {
-                    onFold(!folded);
-                  }}
-                  className={`flex size-5 flex-none items-center justify-center rounded-[4px] text-dim hover:text-fg ${rowRing} ${folded ? "" : caretReveal}`}
-                >
-                  <Caret folded={folded} />
-                </button>
-              )}
-            </span>
-          }
-        />
+            }
+            lineEnd={readout}
+            lineTestId={status["data-testid"]}
+            lineState={status["data-state"]}
+            actions={
+              <span
+                className={`absolute top-[5px] z-[1] flex items-center gap-[2px] ${profile === undefined ? "right-[5px]" : "right-[30px]"}`}
+              >
+                {actions}
+                {foldable && (
+                  <button
+                    type="button"
+                    data-testid={`fold-${testId}`}
+                    aria-expanded={!folded}
+                    aria-controls={listId}
+                    aria-label={
+                      folded ? `Show the workspaces of ${name}` : `Fold the workspaces of ${name}`
+                    }
+                    onClick={() => {
+                      onFold(!folded);
+                    }}
+                    className={`flex size-5 flex-none items-center justify-center rounded-[4px] text-dim hover:text-fg ${rowRing} ${folded ? "" : caretReveal}`}
+                  >
+                    <Caret folded={folded} />
+                  </button>
+                )}
+              </span>
+            }
+          />
+        ) : (
+          <QuietRow
+            {...head}
+            current={here === "main"}
+            tile={<ProjectTile projectId={project.id} testId={`look-${testId}`} />}
+            name={title}
+            branch={
+              missing || pixel !== "idle" ? null : branchName("max-w-[45%] flex-none text-dim")
+            }
+            readout={(missing || pixel !== "idle") && readout}
+            status={status}
+            mark={mark}
+            actions={actions}
+          />
+        )}
       </div>
-      {foldable && (
-        <ul
-          id={listId}
-          hidden={shown.length === 0 && (folded || merged.length === 0)}
-          aria-label={name}
-          className="flex flex-col gap-px"
-        >
+      {shown.length + merged.length > 0 && (
+        <ul id={listId} aria-label={name} className="flex flex-col gap-px">
           {shown.map((each) => (
             <li key={each.workspace.key}>
               <WorkspaceRow {...each} />
             </li>
           ))}
-          {!folded && merged.length > 0 && (
+          {merged.length > 0 && (
             <MergedRows
               rows={merged}
               testId={testId}
@@ -659,22 +797,25 @@ function ProjectRows({
   );
 }
 
-function dropBefore(
-  event: DragEvent<HTMLElement>,
-  projects: readonly ProjectView[],
+function dropSpot(
+  { pinned, rows }: ProjectGroup,
   index: number,
   dragged: string | undefined,
-): string | null | undefined {
+): DropSpot | undefined {
+  const before = rows[index]?.project.id ?? null;
+  const at = rows.findIndex(({ project }) => project.id === dragged);
+  const stays = at !== -1 && (index === at || index === at + 1);
+  return stays ? undefined : { pinned, before };
+}
+
+function isLowerHalf(event: DragEvent<HTMLElement>): boolean {
   const box = event.currentTarget.getBoundingClientRect();
-  const after = event.clientY > box.top + box.height / 2;
-  const before = (after ? projects[index + 1] : projects[index])?.id ?? null;
-  const at = projects.findIndex((project) => project.id === dragged);
-  const stays = before === dragged || before === (projects[at + 1]?.id ?? null);
-  return at === -1 || stays ? undefined : before;
+  return event.clientY > box.top + box.height / 2;
 }
 
 export function Sidebar({
   projects,
+  pinned,
   selected,
   onSelect,
   onShowAgents,
@@ -683,6 +824,7 @@ export function Sidebar({
   onRemove,
   onArchive,
   onMove,
+  onPin,
   focusProjectId,
   pixelFor,
   pullRequestFor,
@@ -697,8 +839,10 @@ export function Sidebar({
   frameRight,
   updateVersion,
 }: SidebarProps) {
-  const [dropAt, setDropAt] = useState<string | null>();
-  const [dragged, setDragged] = useState<string>();
+  const [dropAt, setDropAt] = useState<DropSpot>();
+  const [dragging, setDragging] = useState(false);
+  const dragged = useRef<string>(undefined);
+  const [pinnedNow, setPinnedNow] = useState<string>();
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const fold = (projectId: string, shut: boolean) => {
     setFolded((current) => {
@@ -707,6 +851,37 @@ export function Sidebar({
       else next.delete(projectId);
       return next;
     });
+  };
+  const rows = projectRows(projects ?? [], pinned);
+  const groups: ProjectGroup[] = [
+    { pinned: true, label: "Pinned", rows: rows.filter((row) => row.pinned) },
+    { pinned: false, label: "Projects", rows: rows.filter((row) => !row.pinned) },
+  ];
+  const dropHandlers = (
+    group: ProjectGroup,
+    indexAt: (event: DragEvent<HTMLElement>) => number,
+  ) => ({
+    onDragOver: (event: DragEvent<HTMLElement>) => {
+      if (!event.dataTransfer.types.includes(projectDrag)) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "move";
+      setDragging(true);
+      setDropAt(dropSpot(group, indexAt(event), dragged.current));
+    },
+    onDrop: (event: DragEvent<HTMLElement>) => {
+      const moved = event.dataTransfer.getData(projectDrag);
+      if (moved === "") return;
+      event.preventDefault();
+      endDrag();
+      const spot = dropSpot(group, indexAt(event), moved);
+      if (spot === undefined) return;
+      if (group.rows.length === 0) onPin(moved, group.pinned);
+      else onMove(moved, spot.before, spot.pinned);
+    },
+  });
+  const endDrag = () => {
+    setDropAt(undefined);
+    setDragging(false);
   };
   return (
     <>
@@ -753,104 +928,98 @@ export function Sidebar({
           className="mb-[14px] w-full bg-hover text-dim hover:text-fg2"
         />
       </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto px-2 pb-2">
-        <div className="mt-[6px] flex h-[26px] flex-none items-center justify-between pl-2 text-[11.5px] font-semibold text-dim">
-          Projects
-          <CommandButton
-            command="project.add"
-            variant="ghost"
-            size="small"
-            icon="plus"
-            label="Add a project"
-            tooltip="Add a project"
-            testId="add-project"
-          />
-        </div>
-        {projects?.length === 0 && (
-          <p data-testid="no-projects" className="px-2 py-1 text-[13px] text-dim">
-            No projects yet
-          </p>
-        )}
-        {projects !== undefined && projects.length > 0 && (
-          <nav
-            aria-label="Projects"
-            className="flex flex-col"
-            onDragLeave={(event) => {
-              const into = event.relatedTarget;
-              if (!(into instanceof Node && event.currentTarget.contains(into)))
-                setDropAt(undefined);
-            }}
-            onDragStart={(event) => {
-              setDragged(event.dataTransfer.getData(projectDrag));
-            }}
-            onDragEnd={() => {
-              setDropAt(undefined);
-              setDragged(undefined);
-            }}
-          >
-            {projectRows(projects).map((row, index) => (
-              <div
-                key={row.project.id}
-                data-testid={`${row.testId}-group`}
-                className={`flex flex-col gap-px border-t-2 ${dropAt === row.project.id ? "border-accent" : "border-transparent"}`}
-                onDragOver={(event) => {
-                  if (!event.dataTransfer.types.includes(projectDrag)) return;
-                  event.preventDefault();
-                  event.dataTransfer.dropEffect = "move";
-                  setDropAt(dropBefore(event, projects, index, dragged));
-                }}
-                onDrop={(event) => {
-                  const moved = event.dataTransfer.getData(projectDrag);
-                  if (moved === "") return;
-                  event.preventDefault();
-                  setDropAt(undefined);
-                  const before = dropBefore(event, projects, index, moved);
-                  if (before !== undefined) onMove(moved, before);
-                }}
+      <div
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pb-2"
+        onDragLeave={(event) => {
+          const into = event.relatedTarget;
+          if (!(into instanceof Node && event.currentTarget.contains(into))) setDropAt(undefined);
+        }}
+        onDragStart={(event) => {
+          dragged.current = event.dataTransfer.getData(projectDrag);
+        }}
+        onDragEnd={endDrag}
+      >
+        {groups
+          .filter((group) => !group.pinned || group.rows.length > 0 || dragging)
+          .map((group) => {
+            const landsAt = (before: string | null) =>
+              dropAt?.pinned === group.pinned && dropAt.before === before
+                ? "border-accent"
+                : "border-transparent";
+            return (
+              <nav
+                key={group.label}
+                aria-label={group.label}
+                className="flex flex-none flex-col not-first:mt-2"
               >
-                <ProjectRows
-                  row={row}
-                  folded={folded.has(row.project.id)}
-                  onFold={(shut) => {
-                    fold(row.project.id, shut);
-                  }}
-                  selected={selected}
-                  onSelect={onSelect}
-                  onNewWorkspace={onNewWorkspace}
-                  onShowAgents={onShowAgents}
-                  onAboutRepo={onAboutRepo}
-                  onRemove={onRemove}
-                  onMoveUp={
-                    index === 0
-                      ? undefined
-                      : () => {
-                          onMove(row.project.id, projects[index - 1]?.id ?? null);
-                        }
-                  }
-                  onMoveDown={
-                    index === projects.length - 1
-                      ? undefined
-                      : () => {
-                          onMove(row.project.id, projects[index + 2]?.id ?? null);
-                        }
-                  }
-                  onArchive={onArchive}
-                  focus={row.project.id === focusProjectId}
-                  pixelFor={pixelFor}
-                  pullRequestFor={pullRequestFor}
-                  processesFor={processesFor}
-                  workingSince={workingSince}
-                  unopened={unopened}
-                  tabsFor={tabsFor}
-                />
-              </div>
-            ))}
-            <div
-              aria-hidden="true"
-              className={`h-0 border-t-2 ${dropAt === null ? "border-accent" : "border-transparent"}`}
-            />
-          </nav>
-        )}
+                <div
+                  className="mt-[6px] flex h-[26px] flex-none items-center justify-between pl-2 text-[11.5px] font-semibold text-dim"
+                  {...dropHandlers(group, () => 0)}
+                >
+                  {group.label}
+                  {!group.pinned && (
+                    <CommandButton
+                      command="project.add"
+                      variant="ghost"
+                      size="small"
+                      icon="plus"
+                      label="Add a project"
+                      tooltip="Add a project"
+                      testId="add-project"
+                    />
+                  )}
+                </div>
+                {!group.pinned && projects?.length === 0 && (
+                  <p data-testid="no-projects" className="px-2 py-1 text-[13px] text-dim">
+                    No projects yet
+                  </p>
+                )}
+                {group.rows.map((row, index) => {
+                  const { id } = row.project;
+                  const move = (to: number) => () => {
+                    onMove(id, group.rows[to]?.project.id ?? null, group.pinned);
+                  };
+                  return (
+                    <div
+                      key={id}
+                      data-testid={`${row.testId}-group`}
+                      className={`flex flex-col gap-px border-t-2 ${landsAt(id)}`}
+                      {...dropHandlers(group, (event) => index + (isLowerHalf(event) ? 1 : 0))}
+                    >
+                      <ProjectRows
+                        row={row}
+                        folded={folded.has(id)}
+                        onFold={(shut) => {
+                          fold(id, shut);
+                        }}
+                        selected={selected}
+                        onSelect={onSelect}
+                        onNewWorkspace={onNewWorkspace}
+                        onShowAgents={onShowAgents}
+                        onAboutRepo={onAboutRepo}
+                        onRemove={onRemove}
+                        onPin={() => {
+                          setPinnedNow(id);
+                          onPin(id, !group.pinned);
+                        }}
+                        onMoveUp={index === 0 ? undefined : move(index - 1)}
+                        onMoveDown={index === group.rows.length - 1 ? undefined : move(index + 2)}
+                        onArchive={onArchive}
+                        focus={id === focusProjectId || id === pinnedNow}
+                        pixelFor={pixelFor}
+                        pullRequestFor={pullRequestFor}
+                        processesFor={processesFor}
+                        workingSince={workingSince}
+                        unopened={unopened}
+                        tabsFor={tabsFor}
+                      />
+                    </div>
+                  );
+                })}
+                <div aria-hidden="true" className={`h-0 border-t-2 ${landsAt(null)}`} />
+              </nav>
+            );
+          })}
       </div>
       <div className="mx-2 mb-2 flex flex-none items-center gap-[2px] border-t border-line pt-[6px]">
         <CommandRow

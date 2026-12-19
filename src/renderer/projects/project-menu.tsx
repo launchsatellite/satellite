@@ -7,6 +7,8 @@ interface ProjectMenuProps {
   name: string;
   testId: string;
   missing: boolean;
+  pinned: boolean;
+  onPin: () => void;
   onNewWorkspace: () => void;
   onShowAgents: () => void;
   onSettings: () => void;
@@ -26,6 +28,8 @@ export function ProjectMenu({
   name,
   testId,
   missing,
+  pinned,
+  onPin,
   onNewWorkspace,
   onShowAgents,
   onSettings,
@@ -99,6 +103,12 @@ export function ProjectMenu({
             finalFocus={() => returnsFocus.current}
             className={menuLook}
           >
+            <MenuItem
+              label={pinned ? "Unpin" : "Pin"}
+              testId={`menu-${testId}-pin`}
+              onClick={choose(onPin)}
+            />
+            {menuLine}
             {items.map(({ key, icon, label, run, moves }) => (
               <MenuItem
                 key={key}

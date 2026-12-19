@@ -173,14 +173,27 @@ async function run(session: AppSession): Promise<void> {
     promptTimeoutMs,
     "beta never rose above alpha after Move this project down",
   );
+  await session.relaunch();
+  await workspaceReads(session, "alpha", "main");
+  assert.ok(
+    (await topOf(session, "beta")) < (await topOf(session, "alpha")),
+    "alpha moved down was above beta again after the restart",
+  );
+
+  await session.page.getByTestId("menu-project-alpha").click();
+  await session.page.getByTestId("menu-project-alpha-pin").click();
+  await alphaLeads(session, "after Pin in its menu");
 
   await session.relaunch();
   await workspaceReads(session, "alpha", "main");
   await workspaceReads(session, "beta", "feature");
   await isSelected(session, "alpha", "after the restart");
-  assert.ok(
-    (await topOf(session, "beta")) < (await topOf(session, "alpha")),
-    "alpha moved down was above beta again after the restart",
+  await alphaLeads(session, "after the restart");
+  await runCommand(session, "unpin this project", "command-project-pin");
+  await waitUntil(
+    async () => (await session.page.getByRole("navigation", { name: "Pinned" }).count()) === 0,
+    promptTimeoutMs,
+    "Pinned stayed in the sidebar after Unpin this project left it empty",
   );
 
   await chooseLook(session);
@@ -273,11 +286,6 @@ async function run(session: AppSession): Promise<void> {
   await moveAside(session.folder("beta"), session.folder("beta-moved"), "beta");
   await session.relaunch();
   await showsMissing(session, "beta", "after its folder moved");
-  assert.equal(
-    (await session.page.getByTestId("workspace-beta-main-branch").innerText()).trim(),
-    "main",
-    "the moved beta's plate lost its branch",
-  );
   await session.page.getByTestId("workspace-beta-main").click();
   await centreReads(session, "beta isn't where it was", "after selecting the moved beta");
   const kept = "Its workspace's folder stays in worktrees/beta in the Satellite home.";
@@ -377,6 +385,16 @@ async function gitInBeta(session: AppSession, args: string[]): Promise<void> {
     env: { ...withoutGitVariables(process.env), ...session.gitEnv },
     windowsHide: true,
   });
+}
+
+async function alphaLeads(session: AppSession, when: string): Promise<void> {
+  const pinned = session.page.getByRole("navigation", { name: "Pinned" });
+  await waitUntil(
+    async () => (await pinned.getByTestId("project-alpha").count()) === 1,
+    promptTimeoutMs,
+    `alpha was not under Pinned ${when}`,
+  );
+  assert.equal(await pinned.getByTestId("project-beta").count(), 0, `beta was pinned ${when}`);
 }
 
 async function topOf(session: AppSession, name: string): Promise<number> {

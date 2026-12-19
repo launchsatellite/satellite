@@ -1,9 +1,11 @@
 import type { KeyboardEvent, ReactNode } from "react";
 import { rowRing } from "./row-look.ts";
+import { Tooltip } from "./tooltip.tsx";
 
 interface PlateProps {
   testId: string | undefined;
   label: string;
+  tooltip?: string | undefined;
   current: "page" | "true" | false;
   needs: boolean;
   tile: ReactNode;
@@ -25,6 +27,7 @@ export const plateNeedsEdge = "border-[color-mix(in_srgb,var(--signal)_50%,var(-
 export function Plate({
   testId,
   label,
+  tooltip,
   current,
   needs,
   tile,
@@ -47,17 +50,19 @@ export function Plate({
     <div
       className={`group relative grid flex-none grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-x-[10px] gap-y-px rounded-[10px] border px-[10px] pt-[9px] pb-[10px] text-left ${edge} ${className}`}
     >
-      <button
-        type="button"
-        data-testid={testId}
-        data-needs={needs ? "true" : undefined}
-        aria-current={current === false ? undefined : current}
-        aria-label={label}
-        autoFocus={focus}
-        onClick={onOpen}
-        onKeyDown={onKeyDown}
-        className={`absolute inset-0 rounded-[10px] ${rowRing}`}
-      />
+      <Tooltip text={tooltip}>
+        <button
+          type="button"
+          data-testid={testId}
+          data-needs={needs ? "true" : undefined}
+          aria-current={current === false ? undefined : current}
+          aria-label={label}
+          autoFocus={focus}
+          onClick={onOpen}
+          onKeyDown={onKeyDown}
+          className={`absolute inset-0 rounded-[10px] ${rowRing}`}
+        />
+      </Tooltip>
       <span className="pointer-events-none row-span-2 flex">{tile}</span>
       <span className="pointer-events-none min-w-0 truncate text-[13px] leading-4 font-semibold text-fg">
         {name}

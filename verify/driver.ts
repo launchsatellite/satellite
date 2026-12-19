@@ -21,6 +21,7 @@ import type { Terminal } from "@xterm/xterm";
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright-core";
 import { z } from "zod";
 import { endWindowsTree } from "../src/main/platform/process-tree.ts";
+import { createInterfaceFile, fileVersion } from "../src/main/state/interface-file.ts";
 import { buildRepo, withoutGitVariables, writeInside } from "./repo-recipe.ts";
 import { seedExtensions } from "./seed-extensions.ts";
 import {
@@ -431,6 +432,14 @@ async function seedProfiles(
   await writeFile(join(home, "project-profiles.json"), JSON.stringify({ version: 1, used }));
 }
 
+async function pinProject(home: string, projectId: string): Promise<void> {
+  const { state } = await createInterfaceFile(home).load();
+  await writeFile(
+    join(home, "interface.json"),
+    JSON.stringify({ version: fileVersion, ...state, pinned: [projectId] }),
+  );
+}
+
 async function seedWorkspaces(
   home: string,
   repo: string,
@@ -450,6 +459,7 @@ async function seedWorkspaces(
   }
   const project = { id: randomUUID(), path: await realpath(repo), workspaces };
   await writeFile(join(home, "projects.json"), JSON.stringify({ version: 2, projects: [project] }));
+  await pinProject(home, project.id);
   if (scenario.held === undefined) return project.id;
   const held = scenario.held.map(({ workspace, knownId }) => {
     const found = workspaces.find(({ name }) => name === workspace);

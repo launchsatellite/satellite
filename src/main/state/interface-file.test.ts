@@ -16,8 +16,9 @@ const projectId = "0b9d6c1e-2f3a-4b5c-8d7e-9f0a1b2c3d4e";
 const owner = { id: 1, emit: () => undefined, onGone: () => undefined };
 const saved = { ...defaultInterfaceState, columns: { sidebar: 300, rail: 400 } };
 const fromOlder = { ...saved, seenVersion: unrecordedVersion };
+const beforePins = Object.fromEntries(Object.entries(saved).filter(([key]) => key !== "pinned"));
 const beforeSeenVersion = Object.fromEntries(
-  Object.entries(saved).filter(([key]) => key !== "seenVersion"),
+  Object.entries(beforePins).filter(([key]) => key !== "seenVersion"),
 );
 const beforeRailTab = Object.fromEntries(
   Object.entries(beforeSeenVersion).filter(([key]) => key !== "railTab"),
@@ -50,7 +51,7 @@ describe("createInterfaceFile", () => {
   it("leaves a layout from a newer version exactly as it is and saves nothing over it", async () => {
     const home = await mkdtemp(join(tmpdir(), "satellite-interface-file-"));
     const file = join(home, "interface.json");
-    const original = '{"version":14,"agent":"later"}';
+    const original = '{"version":15,"agent":"later"}';
     await writeFile(file, original);
     const interfaceFile = createInterfaceFile(home);
     const { state, notice } = await interfaceFile.load();
@@ -89,14 +90,14 @@ describe("createInterfaceFile", () => {
     expect(notice).toMatch(/set that file aside and started fresh\.$/);
   });
 
-  it("writes the layout as version 13 with whether the guide was seen, the sidebar and the rail", async () => {
+  it("writes the layout as version 14 with whether the guide was seen, the sidebar and the rail", async () => {
     const home = await mkdtemp(join(tmpdir(), "satellite-interface-file-"));
     const interfaceFile = createInterfaceFile(home);
     await interfaceFile.save({ ...saved, notifications: false, sidebar: "hidden", rail: "hidden" });
     await interfaceFile.flush();
     const written: unknown = JSON.parse(await readFile(join(home, "interface.json"), "utf8"));
     expect(written).toMatchObject({
-      version: 13,
+      version: 14,
       sidebar: "hidden",
       rail: "hidden",
       notifications: false,
@@ -169,6 +170,19 @@ describe("createInterfaceFile", () => {
     expect((await createInterfaceFile(home).load()).state.seenVersion).toBe("0.10.0");
   });
 
+  it("reads a version 13 layout with nothing pinned and keeps a project pinned later", async () => {
+    const home = await mkdtemp(join(tmpdir(), "satellite-interface-file-"));
+    await writeFile(
+      join(home, "interface.json"),
+      JSON.stringify({ version: 13, ...beforePins, seenVersion: "0.11.0" }),
+    );
+    const interfaceFile = createInterfaceFile(home);
+    expect((await interfaceFile.load()).state).toEqual({ ...saved, seenVersion: "0.11.0" });
+    await interfaceFile.save({ ...saved, pinned: [projectId] });
+    await interfaceFile.flush();
+    expect((await createInterfaceFile(home).load()).state.pinned).toEqual([projectId]);
+  });
+
   it("falls back to Workspace for a rail tab that names no valid view", async () => {
     const home = await mkdtemp(join(tmpdir(), "satellite-interface-file-"));
     const railTab = { extensionId: "../climb", viewId: "note" };
@@ -206,7 +220,7 @@ describe("createInterfaceFile", () => {
     const next = await createInterfaceFile(home).load();
     expect(JSON.parse(await readFile(file, "utf8"))).toEqual({
       ...defaultInterfaceState,
-      version: 13,
+      version: 14,
       guideSeen: true,
     });
     expect(next).toEqual({ state: { ...defaultInterfaceState, guideSeen: true }, notice: null });
@@ -240,6 +254,7 @@ describe("createInterfaceFile", () => {
         updates: true,
         agent: "claude",
         railTab: null,
+        pinned: [],
         files: [],
         guideSeen,
         seenVersion: unrecordedVersion,
@@ -355,8 +370,11 @@ describe("createInterfaceFile", () => {
       { version: 10, ...beforeSeenVersion },
       { version: 8, ...beforeSeenVersion },
       { version: 12, ...saved },
-      { version: 13, ...saved, seenVersion: "0.9" },
-      { version: 13, ...saved, seenVersion: "0.9.0/../x" },
+      { version: 14, ...saved, seenVersion: "0.9" },
+      { version: 14, ...saved, seenVersion: "0.9.0/../x" },
+      { version: 13, ...saved },
+      { version: 14, ...saved, pinned: ["../../etc"] },
+      { version: 14, ...saved, pinned: [projectId, projectId] },
       { version: 11, ...beforeSeenVersion, extra: true },
       { version: 11, ...beforeSeenVersion, agent: "constructor" },
       { version: 11, ...beforeSeenVersion, agent: "custom:mine" },
@@ -521,7 +539,7 @@ describe("saved tabs hold only what could be loaded again", () => {
 
   it("keeps the saved tabs, path checked, when the project list fails, and writes nothing on load", async () => {
     const home = await mkdtemp(join(tmpdir(), "satellite-interface-file-"));
-    const text = JSON.stringify({ version: 13, ...hostile });
+    const text = JSON.stringify({ version: 14, ...hostile });
     await writeFile(join(home, "interface.json"), text);
     const file = createInterfaceFile(home);
     const handlers = interfaceHandlers(
