@@ -71,6 +71,7 @@ async function removeFolder({ path, identity }: OwnFolder): Promise<boolean> {
 
 export function createProjectClone({ shown, home, choose, add, run }: CloneOptions): ProjectClone {
   let current: { stop: AbortController; done: Promise<unknown> } | undefined;
+  let isClosed = false;
   const runClone = async (address: string, path: string, signal: AbortSignal): Promise<Ending> => {
     try {
       const ended = await run(
@@ -142,6 +143,7 @@ export function createProjectClone({ shown, home, choose, add, run }: CloneOptio
     handlers: {
       "cloud.clone": async ({ repository }, owner) => {
         if (!shown) throw refuse("Cloud isn't part of this build yet.");
+        if (isClosed) throw refuse("Satellite is closing, so it doesn't start a clone.");
         if (current !== undefined) throw refuse("Satellite is still cloning another project.");
         const stop = new AbortController();
         const done = clone(repository, AbortSignal.any([stop.signal, pageSignal(owner)]));
@@ -158,6 +160,7 @@ export function createProjectClone({ shown, home, choose, add, run }: CloneOptio
       },
     },
     stop: async () => {
+      isClosed = true;
       current?.stop.abort();
       await current?.done.catch(() => undefined);
     },
