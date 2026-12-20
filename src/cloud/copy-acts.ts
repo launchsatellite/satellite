@@ -163,8 +163,8 @@ async function confirmKept(
       Math.abs(until - deletedAt) < savedWithinMs;
   if (isRight) return;
   const put = await client.tune(copy, { keep: before }).then(
-    () => "so Satellite put your earlier choice back",
-    () => "and Satellite couldn't put your earlier choice back",
+    () => "so Satellite set your earlier choice again for the next time it sleeps",
+    () => "and Satellite couldn't set your earlier choice again",
   );
   throw new ActRefusal(
     "unconfirmed",
