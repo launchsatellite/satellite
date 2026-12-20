@@ -1,8 +1,12 @@
 import type { WebCode } from "../cloud/web-calls.ts";
+import { asksForLogin } from "../cloud/vercel-login.ts";
 import { webHeader } from "../cloud/web-calls.ts";
 import { boundedText } from "./bounded-text.ts";
 
 const bodyBytes = 32 * 1024;
+const loginMs = 10_000;
+const provenMs = 60_000;
+const proven = new Map<string, number>();
 const jsonType = /^application\/json(?:; ?charset=utf-8)?$/i;
 
 export class WebRefusal extends Error {
@@ -20,6 +24,7 @@ function isOwnPage({ headers }: Request): boolean {
   const site = headers.get("sec-fetch-site");
   return (
     host !== null &&
+    URL.parse(`https://${host}`)?.host === host &&
     headers.get("origin") === `https://${host}` &&
     (site === null || site === "same-origin") &&
     headers.get(webHeader) === "1"
@@ -45,4 +50,18 @@ export async function guardedBody(request: Request): Promise<unknown> {
   } catch {
     throw new WebRefusal(400, "invalid-request", "That request isn't JSON.");
   }
+}
+
+export async function behindLogin({ headers }: Request): Promise<void> {
+  const host = headers.get("host") ?? "";
+  if (Date.now() < (proven.get(host) ?? 0)) return;
+  proven.clear();
+  if (!(await asksForLogin(host, loginMs).catch(() => false))) {
+    throw new WebRefusal(
+      503,
+      "refused",
+      "Satellite couldn't see your Vercel login in front of this page, so it stopped. Try again, and if it stays, check Deployment Protection on vercel.com.",
+    );
+  }
+  proven.set(host, Date.now() + provenMs);
 }
