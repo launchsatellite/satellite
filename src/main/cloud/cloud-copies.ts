@@ -18,8 +18,10 @@ import {
   stopCopy,
   wakeCopy,
 } from "../../cloud/copy-acts.ts";
+import { askCopy, CopyRefusal } from "../../cloud/copy-ask.ts";
 import { leaseMs, quietAt, readReport } from "../../cloud/copy-renewal.ts";
 import {
+  type AskedChannel,
   kitArguments,
   type CopyReport,
   type HeardKey,
@@ -38,6 +40,7 @@ import type {
   SessionStatus,
 } from "../../shared/bridge-contract.ts";
 import { BridgeFailure } from "../bridge/registry.ts";
+import { createReadQueue } from "../changes/read-queue.ts";
 import { cloudProblem } from "./cloud-problem.ts";
 import { findProject } from "./cloud-project.ts";
 import type { Vercel } from "./vercel-command.ts";
@@ -55,8 +58,15 @@ interface ActDetails {
 interface Known extends ReadCopy {
   readonly isNew: boolean;
   quietAt: number | null;
+  client: CloudClient | null;
+  readonly inSlot: ReturnType<typeof createReadQueue>;
+  finding: AbortController;
 }
 
+const readMs = 70_000;
+const readSlots = 4;
+const readsWaiting = 16;
+const queueFull = "Satellite is reading a lot in that copy at once. It tries again in a moment.";
 const listEveryMs = 60_000;
 const againMs = 10_000;
 const pauseMs = 1000;
@@ -82,7 +92,14 @@ function isFree(plan: CloudTeam["plan"]): boolean {
 function shownMaking(id: string, { asked, problem }: Making): CloudCopyView {
   const { repository, agent, size, quiet } = asked;
   const state = problem === null ? "making" : "failed";
-  const nothing = { working: false, unpushed: "", since: 0, workspaces: [], sessions: [] };
+  const nothing = {
+    working: false,
+    unpushed: "",
+    since: 0,
+    workspaces: [],
+    agents: [],
+    sessions: [],
+  };
   const never = { sleepsAt: null, stopsAt: null };
   return {
     id,
@@ -127,6 +144,13 @@ function limitsOf({ copy, problem, quietAt: at }: Known, free: boolean) {
   return { stopsAt, sleepsAt: isSure ? Math.min(at, stopsAt) : stopsAt };
 }
 
+function newReads(): Pick<Known, "inSlot" | "finding"> {
+  return {
+    inSlot: createReadQueue(readSlots, readsWaiting, queueFull),
+    finding: new AbortController(),
+  };
+}
+
 function shownCopy(one: Known, act: CloudAct | undefined, free: boolean): CloudCopyView[] {
   const { copy, report, problem, isNew } = one;
   const { id, repository, agent, size, quiet, state } = copy;
@@ -149,6 +173,7 @@ function shownCopy(one: Known, act: CloudAct | undefined, free: boolean): CloudC
       since: copy.changedAt,
       ...(act === undefined ? limitsOf(one, free) : { sleepsAt: null, stopsAt: null }),
       workspaces: report?.workspaces ?? [],
+      agents: report?.agents ?? [],
       sessions: report?.sessions.filter(({ program }) => program !== "github") ?? [],
       step,
       problem: problem ?? problemOf(report),
@@ -183,6 +208,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     const { session } = one.copy;
     if (watched.has(one)) return;
     watched.add(one);
+    one.client = client;
     const isCurrent = () => !signal.aborted && known.get(one.copy.id) === one;
     let uploaded = false;
     try {
@@ -247,7 +273,15 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
       const same = before?.copy.session === copy.session && copy.state === "on";
       const one = same
         ? before
-        : { copy, report: null, problem: null, isNew: false, quietAt: null };
+        : {
+            copy,
+            report: null,
+            problem: null,
+            isNew: false,
+            quietAt: null,
+            client: null,
+            ...newReads(),
+          };
       one.copy = copy;
       known.set(copy.id, one);
       if (copy.state === "on") void watch(client, one, signal);
@@ -335,7 +369,15 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
       made = true;
       making.delete(id);
       const on = { ...copy, state: "on" } as const;
-      const one: Known = { copy: on, report: null, problem: null, isNew: true, quietAt: null };
+      const one: Known = {
+        copy: on,
+        report: null,
+        problem: null,
+        isNew: true,
+        quietAt: null,
+        client: null,
+        ...newReads(),
+      };
       known.set(id, one);
       changed();
       void watch(client, one, signal);
@@ -534,6 +576,39 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
         ...["--project", project.id, "--scope", of.id, copyName(one.copy)],
         ...["--", "node", kitPath, ...kitArguments("open", call)],
       ]);
+    },
+    ask: async (
+      id: string,
+      channel: AskedChannel,
+      request: unknown,
+      page?: AbortSignal,
+    ): Promise<unknown> => {
+      const one = known.get(id);
+      if (one?.client == null || one.copy.state !== "on" || one.report?.step !== "ready") {
+        throw new BridgeFailure("refused", "That copy isn't on.");
+      }
+      const { client } = one;
+      const { session } = one.copy;
+      const late = AbortSignal.timeout(readMs);
+      const ends = [following.signal, late, ...(page === undefined ? [] : [page])];
+      if (channel === "files.find") {
+        one.finding.abort();
+        one.finding = new AbortController();
+        ends.push(one.finding.signal);
+      }
+      const stop = AbortSignal.any(ends);
+      try {
+        const asking = () => askCopy(client, session, channel, request, stop);
+        return await (channel === "processes.stop" ? asking() : one.inSlot(stop, asking));
+      } catch (error) {
+        if (error instanceof BridgeFailure) throw error;
+        if (late.aborted) throw new BridgeFailure("failed", "That copy took too long to answer.");
+        if (stop.aborted) throw new BridgeFailure("refused", "That read was stopped.");
+        if (!(error instanceof CopyRefusal)) {
+          throw new BridgeFailure("failed", cloudProblem(error));
+        }
+        throw new BridgeFailure(error.isGone ? "not-found" : "failed", error.message);
+      }
     },
     close: (id: string, session: string) => tell(id, "close", { id: session }),
     heard: (id: string, session: string, name: HeardKey) =>

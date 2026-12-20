@@ -1,9 +1,17 @@
-import type { CloudAccount, CloudTeam, CloudView } from "../../shared/bridge-contract.ts";
+import {
+  bridgeRequests,
+  type CloudAccount,
+  type CloudTeam,
+  type CloudView,
+  type ProcessRow,
+} from "../../shared/bridge-contract.ts";
+import { pageSignal } from "../bridge/page-signal.ts";
 import { BridgeFailure, type BridgeHandlers, type BridgeOwner } from "../bridge/registry.ts";
 import { installCommand } from "../platform/install-commands.ts";
 import type { checkVercel } from "../tools/tool-check.ts";
 import type { CloudSessions } from "../terminal/terminal-sessions.ts";
 import type { Kit } from "../../cloud/kit-upload.ts";
+import type { CopyReads } from "./copy-reads.ts";
 import { createCloudCopies } from "./cloud-copies.ts";
 import { cloudProblem, ranOut } from "./cloud-problem.ts";
 import { createCloudSetup } from "./cloud-setup.ts";
@@ -20,6 +28,8 @@ type CloudChannel =
   | "cloud.team"
   | "cloud.base"
   | "cloud.agent"
+  | "cloud.processes"
+  | "cloud.stop-process"
   | "cloud.deploy"
   | "cloud.repository"
   | "cloud.add"
@@ -39,6 +49,7 @@ export interface CloudAccountOptions {
 export interface Cloud {
   readonly handlers: Pick<BridgeHandlers, CloudChannel>;
   readonly sessions: CloudSessions;
+  readonly reads: CopyReads;
   readonly stopAll: () => Promise<void>;
 }
 
@@ -58,6 +69,10 @@ function usableTeam(account: CloudAccount): Pick<CloudTeam, "id" | "plan"> | nul
   if (account.team === null) return account.problem === null ? null : undefined;
   const { id, plan, others, more, trusted } = account.team;
   return trusted || others.length + more === 0 ? { id, plan } : null;
+}
+
+function withoutLinks(row: ProcessRow): ProcessRow {
+  return { ...row, ports: row.ports.map(({ port }) => ({ port, url: null })) };
 }
 
 export function createCloudAccount({
@@ -324,6 +339,15 @@ export function createCloudAccount({
         await copies.close(copy, session);
         return {};
       },
+      "cloud.processes": async ({ copy }, owner) => {
+        const value = await copies.ask(copy, "processes.list", {}, pageSignal(owner));
+        const { at, rows, more } = bridgeRequests["processes.list"].response.parse(value);
+        return { at, rows: rows.map(withoutLinks), more };
+      },
+      "cloud.stop-process": async ({ copy, pid, started }) => {
+        await copies.ask(copy, "processes.stop", { pid, started });
+        return {};
+      },
       "cloud.agent": async ({ agent }) => {
         allow();
         await recheckTeam();
@@ -331,6 +355,7 @@ export function createCloudAccount({
         return {};
       },
     },
+    reads: { isCopy: copies.isCopy, ask: copies.ask },
     sessions: {
       isCopy: copies.isCopy,
       status: copies.status,

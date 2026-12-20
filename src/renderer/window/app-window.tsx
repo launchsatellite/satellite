@@ -101,13 +101,14 @@ import { SessionsPane } from "../sessions/sessions-pane.tsx";
 import { AnswerCard, type CardSlot } from "../answer-card/answer-card.tsx";
 import { cardTurn } from "../answer-card/card-queue.ts";
 import { useCloseSession } from "../sessions/use-close-session.ts";
-import { agentChoices, choiceOf } from "../agents/agent-choices.ts";
-import { AgentsProvider } from "../agents/agents-context.tsx";
+import { agentChoices, agentIn, choiceOf, choicesIn } from "../agents/agent-choices.ts";
+import { AgentsProvider, OfferedAgentsProvider } from "../agents/agents-context.tsx";
 import {
   isRunning,
   tabLimit,
   tabLimitSentence,
   turnEnded,
+  type SessionTab,
   useSessions,
 } from "../sessions/use-sessions.ts";
 import { SettingsPage } from "../settings/settings-page.tsx";
@@ -181,7 +182,7 @@ type Shown =
   | { kind: "new-workspace"; projectId: string }
   | { kind: "cloud-copy"; projectId: string };
 
-const cloudOpen: ReadonlySet<PanelId> = new Set(["cloud"]);
+const onlyCloud: ReadonlySet<PanelId> = new Set(["cloud"]);
 interface AskedAct {
   id: string;
   act: CloudAct;
@@ -327,6 +328,14 @@ function contextOf(
             branch: workspace.branch,
           },
   };
+}
+
+function liveIn(tabs: readonly SessionTab[]): string {
+  return tabs
+    .filter((tab) => tab.status !== "stopped")
+    .map((tab) => tab.terminalId)
+    .sort()
+    .join(" ");
 }
 
 export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowProps) {
@@ -583,6 +592,9 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const deckWaits = deckHere && deck === undefined;
   const cloudWaits = stillReads(cloudNow);
   const copyHere = selectedId === undefined ? undefined : cloudPlaces.copies.get(selectedId);
+  const agentsHeld = copyHere?.agents;
+  const choicesHere = useMemo(() => choicesIn(choices, agentsHeld), [choices, agentsHeld]);
+  const agentHere = useMemo(() => agentIn(choicesHere, lastAgent), [choicesHere, lastAgent]);
   useEffect(() => {
     if (!deckWaits) return;
     void openDeck().then((opened) => {
@@ -973,7 +985,9 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   >(new Map());
   const [fileShown, setFileShown] = useState<ShownFile | null>(null);
   const changesHere =
-    folderHere && !checking && copyHere === undefined ? (sessionHere ?? null) : null;
+    folderHere && !checking && (copyHere === undefined || isOpen(copyHere))
+      ? (sessionHere ?? null)
+      : null;
   const gitHere = deckHere ? null : changesHere;
   const viewsOpenable =
     sessionHere !== undefined && folderHere && !checking && copyHere === undefined;
@@ -1021,14 +1035,14 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const listedBranches = useMemo(
     () =>
       new Map(
-        (projects ?? []).flatMap((project) =>
+        [...(projects ?? []), ...cloudPlaces.copies.values()].flatMap((project) =>
           project.workspaces.map((workspace) => [
             `${project.id}/${workspace.key}`,
             workspace.branch,
           ]),
         ),
       ),
-    [projects],
+    [projects, cloudPlaces],
   );
   const listedRefs = useMemo(
     () =>
@@ -1055,7 +1069,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     (place: string) =>
       place === workspacePlace(deckRef) ||
       listedBranches.has(place) ||
-      cloudPlaces.copies.has(place),
+      cloudPlaces.copies.has(place.split("/")[0] ?? ""),
     [listedBranches, cloudPlaces],
   );
   useEffect(() => {
@@ -1131,7 +1145,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const changesIn = { branch: branchChanges, uncommitted: uncommittedChanges };
   const changes = changesIn[changesView];
   const changed = hasChanges(branchChanges, uncommittedChanges);
-  if (copyHere !== undefined && !panels.settled) panels.settle(cloudOpen);
+  if (copyHere !== undefined && hereText === null && !panels.settled) panels.settle(onlyCloud);
   if (hereText !== null && !panels.settled) {
     if (deckHere) panels.settle(openByDefault(true, false));
     else if (!mainHere) panels.settle(openByDefault(false, true));
@@ -1433,17 +1447,26 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     pasting !== null ||
     askedAct !== null ||
     creating;
-  const liveTerminals = allSessions
-    .filter((tab) => tab.status !== "stopped")
-    .map((tab) => tab.terminalId)
-    .sort()
-    .join(" ");
+  const liveTerminals = liveIn(
+    allSessions.filter((tab) => !cloudPlaces.copies.has(tab.workspace.projectId)),
+  );
+  const liveInCopy = liveIn(
+    allSessions.filter((tab) => changesHere !== null && tab.workspace.projectId === copyHere?.id),
+  );
   const finishedTabs = allSessions
     .filter(turnEnded)
     .map((tab) => tab.key)
     .sort()
     .join(" ");
-  const processes = useProcesses({ live: liveTerminals, finished: finishedTabs, notify });
+  const localProcesses = useProcesses({
+    ...{ copy: null, live: liveTerminals },
+    ...{ finished: finishedTabs, notify },
+  });
+  const copyProcesses = useProcesses({
+    ...{ copy: copyHere?.id ?? null, live: liveInCopy },
+    ...{ finished: finishedTabs, notify },
+  });
+  const processes = copyHere === undefined ? localProcesses : copyProcesses;
   useEffect(() => {
     if (finishedTabs !== "") refresh();
   }, [finishedTabs, refresh]);
@@ -1457,8 +1480,8 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     if (runningShown) refreshProcesses();
   }, [runningShown, refreshProcesses]);
   const processesFor = useCallback(
-    (ref: WorkspaceRef) => processes.rowsOf(ref).length,
-    [processes],
+    (ref: WorkspaceRef) => localProcesses.rowsOf(ref).length,
+    [localProcesses],
   );
   const hasSession = useCallback(
     (ref: WorkspaceRef) =>
@@ -1476,10 +1499,10 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
         projectId: project.id,
         name: parent === undefined ? project.name : `${project.name} in ${parent}`,
         worktrees: project.worktrees,
-        ...runningHere(project, allSessions, (ref) => processes.rowsOf(ref).length),
+        ...runningHere(project, allSessions, (ref) => localProcesses.rowsOf(ref).length),
       });
     },
-    [projects, allSessions, processes],
+    [projects, allSessions, localProcesses],
   );
   const removeFromWindow = useCallback(
     (project: ProjectView) => {
@@ -1802,7 +1825,8 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     setArchivingMerged(null);
     focusIfLost();
   };
-  const railViewShown = railOpen && hereText !== null ? railView : undefined;
+  const railViewShown =
+    railOpen && hereText !== null && copyHere === undefined ? railView : undefined;
   const shownViews = [
     ...(viewFront !== undefined && sessionsShown && page === null ? [viewFront.key] : []),
     ...(railViewShown === undefined ? [] : [railViewShown.key]),
@@ -1977,12 +2001,12 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
           },
           {
             id: "session.new",
-            title: `New ${lastAgent.name} session`,
+            title: `New ${agentHere.name} session`,
             shortcut: { key: "t" },
             available: sessionHere !== undefined && canStartHere,
-            run: newSession(lastAgent.agent),
+            run: newSession(agentHere.agent),
           },
-          ...choices.map(({ agent, name }) => ({
+          ...choicesHere.map(({ agent, name }) => ({
             id: `agent.${agent}` as const,
             title: `Start ${name}`,
             available: sessionHere !== undefined && canStartHere,
@@ -2418,8 +2442,8 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     focusedKey,
     state.notifications,
     state.answerCards,
-    lastAgent,
-    choices,
+    agentHere,
+    choicesHere,
     newWorkspaceIn,
     archivable,
     archivableWorkspace,
@@ -2768,97 +2792,98 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       />
     ),
   };
-  const panelViews: readonly (PanelView | false)[] =
-    copyHere !== undefined
-      ? [cloudPanel]
-      : changesHere === null || selectedProject === undefined || selectedWorkspace === undefined
-        ? []
-        : [
-            readyListed && {
-              id: "ready",
-              summary: <ReadySummary entry={shownEntry} />,
-              body: reads("ready") && (
-                <ReadyView
-                  key={hereText}
-                  entry={shownEntry}
-                  workspace={changesHere}
-                  onLink={askPullRequestLink}
+  const placePanels: readonly (PanelView | false)[] =
+    changesHere === null || selectedProject === undefined || selectedWorkspace === undefined
+      ? []
+      : [
+          readyListed && {
+            id: "ready",
+            summary: <ReadySummary entry={shownEntry} />,
+            body: reads("ready") && (
+              <ReadyView
+                key={hereText}
+                entry={shownEntry}
+                workspace={changesHere}
+                onLink={askPullRequestLink}
+              />
+            ),
+          },
+          changesListed && {
+            id: "changes",
+            count: changesCount,
+            summary: <ChangesSummary listed={changes} />,
+            body: reads("changes") && (
+              <ChangesView
+                key={hereText}
+                workspace={changesHere}
+                view={changesView}
+                onView={setChangesView}
+                listed={changes}
+                diff={diff}
+                opened={opened}
+                onOpen={openDiff}
+                review={review}
+              />
+            ),
+          },
+          nested.length > 0 &&
+            !deckHere && {
+              id: "worktrees",
+              count: String(nested.length),
+              summary: <WorktreesSummary needing={nestedNeeding} />,
+              body: reads("worktrees") && (
+                <WorktreesPanel
+                  project={selectedProject}
+                  worktrees={nested}
+                  pixelFor={pixelFor}
+                  pullRequestFor={pullRequestFor}
+                  hasSession={hasSession}
+                  onOpen={select}
                 />
               ),
             },
-            changesListed && {
-              id: "changes",
-              count: changesCount,
-              summary: <ChangesSummary listed={changes} />,
-              body: reads("changes") && (
-                <ChangesView
-                  key={hereText}
-                  workspace={changesHere}
-                  view={changesView}
-                  onView={setChangesView}
-                  listed={changes}
-                  diff={diff}
-                  opened={opened}
-                  onOpen={openDiff}
-                  review={review}
-                />
-              ),
-            },
-            nested.length > 0 &&
-              !deckHere && {
-                id: "worktrees",
-                count: String(nested.length),
-                summary: <WorktreesSummary needing={nestedNeeding} />,
-                body: reads("worktrees") && (
-                  <WorktreesPanel
-                    project={selectedProject}
-                    worktrees={nested}
-                    pixelFor={pixelFor}
-                    pullRequestFor={pullRequestFor}
-                    hasSession={hasSession}
-                    onOpen={select}
-                  />
-                ),
-              },
-            runningListed && {
-              id: "running",
-              count: String(processesHere.length + moreProcesses),
-              summary: <RunningSummary rows={processesHere} />,
-              body: reads("running") && (
-                <RunningPanel
-                  rows={processesHere}
-                  more={moreProcesses}
-                  sessionName={sessionName}
-                  stopping={processes.stopping}
-                  problem={stopProblem ?? processes.readProblem}
-                  onStop={processes.stop}
-                  onPort={askProcessPort}
-                />
-              ),
-            },
-            commitsListed && {
-              id: "commits",
-              count: commitsCount,
-              summary: <CommitsSummary kept={branchChanges.commits} />,
-              body: reads("commits") && <CommitsPanel kept={branchChanges.commits} />,
-            },
-            {
-              id: "files",
-              summary: uncommittedWords(selectedWorkspace.changed),
-              body: (filesShown || fileFront) && (
-                <FilesView
-                  key={hereText}
-                  workspace={changesHere}
-                  treeShown={filesShown}
-                  tabs={{ ...fileTabs, open: openFile }}
-                  list={uncommittedChanges.list}
-                  finished={finishedHere}
-                  paneHost={fileHost}
-                  onShown={setFileShown}
-                />
-              ),
-            },
-          ];
+          runningListed && {
+            id: "running",
+            count: String(processesHere.length + moreProcesses),
+            summary: <RunningSummary rows={processesHere} />,
+            body: reads("running") && (
+              <RunningPanel
+                rows={processesHere}
+                more={moreProcesses}
+                inCopy={copyHere !== undefined}
+                sessionName={sessionName}
+                stopping={processes.stopping}
+                problem={stopProblem ?? processes.readProblem}
+                onStop={processes.stop}
+                onPort={askProcessPort}
+              />
+            ),
+          },
+          commitsListed && {
+            id: "commits",
+            count: commitsCount,
+            summary: <CommitsSummary kept={branchChanges.commits} />,
+            body: reads("commits") && <CommitsPanel kept={branchChanges.commits} />,
+          },
+          {
+            id: "files",
+            summary: uncommittedWords(selectedWorkspace.changed),
+            body: (filesShown || fileFront) && (
+              <FilesView
+                key={hereText}
+                workspace={changesHere}
+                treeShown={filesShown}
+                tabs={{ ...fileTabs, open: openFile }}
+                list={uncommittedChanges.list}
+                finished={finishedHere}
+                paneHost={fileHost}
+                onShown={setFileShown}
+              />
+            ),
+          },
+        ];
+
+  const panelViews = [cloudPanel, ...placePanels];
 
   const content = (
     <AgentsProvider value={choices}>
@@ -3067,59 +3092,63 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                 hidden={!sessionsShown || (page !== null && !settingsShown)}
                 className="flex min-h-0 flex-1 flex-col"
               >
-                <SessionsPane
-                  agent={lastAgent.agent}
-                  onAgentUsed={agentUsed}
-                  sessions={sessions}
-                  selected={sessionsShown ? (sessionHere ?? null) : null}
-                  holder={holderInRail}
-                  lead={leadHere}
-                  tiled={sessionsShown ? boardTiles : null}
-                  files={centreFiles}
-                  fileHost={setFileHost}
-                  diffPane={
-                    diff !== null && (
-                      <DiffPane
-                        key={hereText}
-                        diff={diff}
-                        listed={changesIn[diff.view]}
-                        front={diffShown}
-                        inline={diffInline}
-                        onInline={setDiffInline}
-                        onNarrow={setDiffNarrow}
-                        review={review}
+                <OfferedAgentsProvider value={tiled ? null : choicesHere}>
+                  <SessionsPane
+                    agent={agentHere.agent}
+                    onAgentUsed={agentUsed}
+                    sessions={sessions}
+                    selected={sessionsShown ? (sessionHere ?? null) : null}
+                    holder={holderInRail}
+                    lead={leadHere}
+                    tiled={sessionsShown ? boardTiles : null}
+                    files={centreFiles}
+                    fileHost={setFileHost}
+                    diffPane={
+                      diff !== null && (
+                        <DiffPane
+                          key={hereText}
+                          diff={diff}
+                          listed={changesIn[diff.view]}
+                          front={diffShown}
+                          inline={diffInline}
+                          onInline={setDiffInline}
+                          onNarrow={setDiffNarrow}
+                          review={review}
+                        />
+                      )
+                    }
+                    viewPane={
+                      <ExtensionSlot
+                        shown={
+                          viewFront !== undefined && sessionsShown && page === null && !tiled
+                            ? {
+                                id: `${hereText ?? ""} ${viewFront.key} ${viewFront.version}`,
+                                view: viewFront,
+                              }
+                            : undefined
+                        }
+                        ground="bg"
+                        context={viewContext}
+                        host={frameHost}
+                        reloads={
+                          viewFront === undefined ? 0 : (viewReloads.get(viewFront.key) ?? 0)
+                        }
+                        testId="centre-view"
                       />
-                    )
-                  }
-                  viewPane={
-                    <ExtensionSlot
-                      shown={
-                        viewFront !== undefined && sessionsShown && page === null && !tiled
-                          ? {
-                              id: `${hereText ?? ""} ${viewFront.key} ${viewFront.version}`,
-                              view: viewFront,
-                            }
-                          : undefined
-                      }
-                      ground="bg"
-                      context={viewContext}
-                      host={frameHost}
-                      reloads={viewFront === undefined ? 0 : (viewReloads.get(viewFront.key) ?? 0)}
-                      testId="centre-view"
-                    />
-                  }
-                  onSessionsFront={showSessions}
-                  closing={closing.checking}
-                  onCloseSession={askToCloseSession}
-                  onMoveSession={moveSession}
-                  resumeAllowed={guide.step === null && !checking}
-                  onAskLink={askTerminalLink}
-                  onAskPaste={askPaste}
-                  notify={notify}
-                  card={cardSlot}
-                  onScreen={setOnScreenTabs}
-                  isCovered={!paneShown}
-                />
+                    }
+                    onSessionsFront={showSessions}
+                    closing={closing.checking}
+                    onCloseSession={askToCloseSession}
+                    onMoveSession={moveSession}
+                    resumeAllowed={guide.step === null && !checking}
+                    onAskLink={askTerminalLink}
+                    onAskPaste={askPaste}
+                    notify={notify}
+                    card={cardSlot}
+                    onScreen={setOnScreenTabs}
+                    isCovered={!paneShown}
+                  />
+                </OfferedAgentsProvider>
               </div>
               {places !== undefined && (
                 <AnswerCard

@@ -15,6 +15,7 @@ export interface Processes {
   stop: (row: ProcessRow) => void;
 }
 interface ProcessesInput {
+  copy: string | null;
   live: string;
   finished: string;
   notify: Notify;
@@ -54,7 +55,7 @@ function shownKey(rows: readonly ProcessRow[], more: ProcessesMore): string {
   return JSON.stringify([rows, more]);
 }
 
-export function useProcesses({ live, finished, notify }: ProcessesInput): Processes {
+export function useProcesses({ copy, live, finished, notify }: ProcessesInput): Processes {
   const [shown, setShown] = useState<Shown>(nothing);
   const [stopping, setStopping] = useState<ReadonlySet<string>>(new Set());
   const [ended, setEnded] = useState<ReadonlySet<string>>(new Set());
@@ -63,7 +64,19 @@ export function useProcesses({ live, finished, notify }: ProcessesInput): Proces
   const refreshNow = useRef<() => void>(() => undefined);
   const endedAt = useRef(new Map<string, number>());
   const previous = useRef({ live, finished });
+  const visit = useRef({ copy });
+  useEffect(() => {
+    visit.current = { copy };
+  }, [copy]);
   const running = live !== "";
+  const [readFor, setReadFor] = useState(copy);
+  if (readFor !== copy) {
+    setReadFor(copy);
+    setShown(nothing);
+    setStopping(new Set());
+    setEnded(new Set());
+    setProblems(noProblems);
+  }
 
   if (!running && shown !== nothing) setShown(nothing);
   if (!running && ended.size > 0) setEnded(new Set());
@@ -87,12 +100,16 @@ export function useProcesses({ live, finished, notify }: ProcessesInput): Proces
           };
         },
         read: async () => {
-          const result = await invoke("processes.list", {});
+          const askedAt = Date.now();
+          const result = await (copy === null
+            ? invoke("processes.list", {})
+            : invoke("cloud.processes", { copy }));
           if (!result.ok) {
             if (!stopped) setReadProblem(result.error.message);
             return { files: false, key: "" };
           }
-          const { rows, more, at } = result.value;
+          const { rows, more } = result.value;
+          const at = copy === null ? result.value.at : askedAt;
           if (!stopped) {
             setReadProblem(null);
             const listed = new Set(rows.map(stopKey));
@@ -130,7 +147,7 @@ export function useProcesses({ live, finished, notify }: ProcessesInput): Proces
       document.removeEventListener("visibilitychange", onVisibility);
       schedule.stop();
     };
-  }, [running]);
+  }, [running, copy]);
 
   useEffect(() => {
     const before = previous.current;
@@ -157,7 +174,19 @@ export function useProcesses({ live, finished, notify }: ProcessesInput): Proces
       const key = stopKey(row);
       setProblems((current) => without(current, key));
       setStopping((current) => new Set(current).add(key));
-      void invoke("processes.stop", { pid: row.pid, started: row.started }).then((result) => {
+      const stoppedIn = visit.current;
+      const target = { pid: row.pid, started: row.started };
+      void (
+        copy === null
+          ? invoke("processes.stop", target)
+          : invoke("cloud.stop-process", { copy, ...target })
+      ).then((result) => {
+        if (visit.current !== stoppedIn) {
+          if (!result.ok && result.error.code !== "not-found") {
+            notify(result.error.message, "error");
+          }
+          return;
+        }
         if (result.ok || result.error.code === "not-found") {
           endedAt.current.set(key, Date.now());
           setEnded((current) => new Set(current).add(key));
@@ -177,7 +206,7 @@ export function useProcesses({ live, finished, notify }: ProcessesInput): Proces
         refreshNow.current();
       });
     },
-    [notify],
+    [copy, notify],
   );
 
   const refresh = useCallback(() => {

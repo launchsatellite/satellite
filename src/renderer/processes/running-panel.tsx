@@ -15,6 +15,7 @@ import {
 interface RunningPanelProps {
   rows: readonly ProcessRow[];
   more: number;
+  inCopy: boolean;
   sessionName: (terminalId: string) => string | undefined;
   stopping: ReadonlySet<string>;
   problem: string | null;
@@ -30,6 +31,7 @@ function Row({
   index,
   now,
   name,
+  inCopy,
   stopping,
   busy,
   onStop,
@@ -39,6 +41,7 @@ function Row({
   index: number;
   now: number;
   name: string | undefined;
+  inCopy: boolean;
   stopping: boolean;
   busy: boolean;
   onStop: () => void;
@@ -81,9 +84,9 @@ function Row({
           </span>
           {row.ports.map(({ port, url }) =>
             url === null ? (
-              <Tooltip key={port} text={portLabel(port, false)}>
+              <Tooltip key={port} text={portLabel(port, false, inCopy)}>
                 <span data-testid={`${testId}-port-${String(port)}`} data-link="false">
-                  <span className="sr-only">{portLabel(port, false)}</span>
+                  <span className="sr-only">{portLabel(port, false, inCopy)}</span>
                   <span aria-hidden="true" className="font-pixel text-dim">
                     :{port}
                   </span>
@@ -95,8 +98,8 @@ function Row({
                 variant="link"
                 testId={`${testId}-port-${String(port)}`}
                 data-link="true"
-                label={portLabel(port, true)}
-                tooltip={portLabel(port, true)}
+                label={portLabel(port, true, inCopy)}
+                tooltip={portLabel(port, true, inCopy)}
                 onClick={() => {
                   onPort(url);
                 }}
@@ -136,6 +139,7 @@ export function RunningSummary({ rows }: { rows: readonly ProcessRow[] }) {
 export function RunningPanel({
   rows,
   more,
+  inCopy,
   sessionName,
   stopping,
   problem,
@@ -157,6 +161,7 @@ export function RunningPanel({
         <ul aria-label="Running processes" className="flex flex-col">
           {rows.map((row, index) => (
             <Row
+              inCopy={inCopy}
               key={stopKey(row)}
               row={row}
               index={index}

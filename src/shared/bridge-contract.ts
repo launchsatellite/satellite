@@ -536,6 +536,7 @@ const cloudCopy = z.strictObject({
   stopsAt: z.int().nonnegative().nullable(),
   problem: cloudProblem.nullable(),
   workspaces: copyWorkspaces,
+  agents: z.array(agentId).max(agentId.options.length),
   sessions: z.array(copySession).max(copySessionsLimit),
 });
 const cloudCopies = z.strictObject({
@@ -652,6 +653,19 @@ export const processRow = z.strictObject({
     .max(processesLimits.ports),
 });
 export type ProcessRow = z.output<typeof processRow>;
+const processList = z.strictObject({
+  at: processStart,
+  rows: z.array(processRow).max(processesLimits.rows * bridgeLimits.terminals),
+  more: z
+    .array(
+      z.strictObject({
+        workspace: workspaceRef,
+        count: z.int().min(1).max(processesLimits.more),
+      }),
+    )
+    .max(bridgeLimits.terminals),
+});
+const processStopped = z.strictObject({ pid: processId, started: processStart });
 const fingerprint = z.string().regex(/^[0-9a-f]{64}$/);
 const startBranch = z.strictObject({ ref: refName, label: z.string().min(1).max(255) });
 
@@ -1091,21 +1105,10 @@ export const bridgeRequests = {
   },
   "processes.list": {
     request: empty,
-    response: z.strictObject({
-      at: processStart,
-      rows: z.array(processRow).max(processesLimits.rows * bridgeLimits.terminals),
-      more: z
-        .array(
-          z.strictObject({
-            workspace: workspaceRef,
-            count: z.int().min(1).max(processesLimits.more),
-          }),
-        )
-        .max(bridgeLimits.terminals),
-    }),
+    response: processList,
   },
   "processes.stop": {
-    request: z.strictObject({ pid: processId, started: processStart }),
+    request: processStopped,
     response: empty,
   },
   "window.frame": { request: empty, response: windowFrame },
@@ -1116,6 +1119,11 @@ export const bridgeRequests = {
   "cloud.connect": { request: empty, response: empty },
   "cloud.cancel": { request: empty, response: empty },
   "cloud.sign-out": { request: empty, response: empty },
+  "cloud.processes": { request: z.strictObject({ copy: z.uuid() }), response: processList },
+  "cloud.stop-process": {
+    request: processStopped.extend({ copy: z.uuid() }),
+    response: empty,
+  },
   "cloud.base": { request: z.strictObject({ region: cloudRegion }), response: empty },
   "cloud.repository": {
     request: z.strictObject({ projectId: z.uuid() }),

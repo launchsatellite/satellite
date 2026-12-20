@@ -45,7 +45,8 @@ export function useRailPanels(
     }
   }, [isListed]);
   const here = place === null ? untouched : (kept.get(place) ?? untouched);
-  const isOpen = (id: PanelId) => here.picked.get(id) ?? here.start?.has(id) ?? id === "files";
+  const isOpen = (id: PanelId) =>
+    here.picked.get(id) ?? (id === "cloud" || (here.start?.has(id) ?? id === "files"));
 
   const pick = useCallback((at: string, id: PanelId, open: boolean) => {
     setKept((current) => {

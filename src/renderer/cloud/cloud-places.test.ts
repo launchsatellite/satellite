@@ -17,6 +17,7 @@ const copy: CloudCopyView = {
   step: null,
   problem: null,
   workspaces: [],
+  agents: [],
   sessions: [],
 };
 

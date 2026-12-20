@@ -1,7 +1,7 @@
 import { Menu } from "@base-ui/react/menu";
 import { useRef } from "react";
 import type { AgentKey } from "../../shared/bridge-contract.ts";
-import { useAgentChoices } from "../agents/agents-context.tsx";
+import { useOfferedAgents } from "../agents/agents-context.tsx";
 import { Icon, type IconName } from "../ui/icon.tsx";
 import { MenuItem, menuLine, menuLook } from "../ui/menu.tsx";
 
@@ -35,7 +35,7 @@ export function AgentMenu({
   size = "default",
   look = "quiet",
 }: AgentMenuProps) {
-  const choices = useAgentChoices();
+  const choices = useOfferedAgents();
   const chosen = useRef<() => void>(undefined);
   const returnsFocus = useRef(true);
   const choose = (run: () => void) => {

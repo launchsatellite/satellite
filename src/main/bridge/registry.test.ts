@@ -259,6 +259,10 @@ function spies() {
     "cloud.connect": vi.fn<BridgeHandler<"cloud.connect">>(() => Promise.resolve({})),
     "cloud.cancel": vi.fn<BridgeHandler<"cloud.cancel">>(() => Promise.resolve({})),
     "cloud.sign-out": vi.fn<BridgeHandler<"cloud.sign-out">>(() => Promise.resolve({})),
+    "cloud.processes": vi.fn<BridgeHandler<"cloud.processes">>(() =>
+      Promise.resolve({ at: 1, rows: [], more: [] }),
+    ),
+    "cloud.stop-process": vi.fn<BridgeHandler<"cloud.stop-process">>(() => Promise.resolve({})),
     "cloud.team": vi.fn<BridgeHandler<"cloud.team">>(() => Promise.resolve({})),
     "cloud.base": vi.fn<BridgeHandler<"cloud.base">>(() => Promise.resolve({})),
     "cloud.repository": vi.fn<BridgeHandler<"cloud.repository">>(() =>
@@ -1020,6 +1024,19 @@ describe("createBridgeRouter", () => {
     }
     noHandlerRan(handlers);
     expect(await route("processes.list", {}, owner)).toMatchObject({ ok: true });
+  });
+
+  it("refuses a copy's processes without one copy's UUID and nothing more", async () => {
+    const handlers = spies();
+    const route = createBridgeRouter(handlers);
+    const copy = "0b6f2d0e-6a3c-4c1e-9a52-0c8f5d3b7a11";
+    for (const named of [{}, { copy: "../base" }, { copy, all: true }]) {
+      const refused = { ok: false, error: { code: "invalid-request" } };
+      expect(await route("cloud.processes", named, owner)).toMatchObject(refused);
+      const stop = { ...named, pid: 4201, started: 1_000 };
+      expect(await route("cloud.stop-process", stop, owner)).toMatchObject(refused);
+    }
+    noHandlerRan(handlers);
   });
 
   it("refuses a files request that names more, longer or other than the contract allows", async () => {

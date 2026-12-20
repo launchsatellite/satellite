@@ -144,7 +144,7 @@ export function usePullRequests({
   const [prunedFor, setPrunedFor] = useState(listedKey);
   if (prunedFor !== listedKey) {
     setPrunedFor(listedKey);
-    const live = new Set(listedKey.split("\n"));
+    const live = new Set([...listedKey.split("\n"), shownPlace]);
     const kept = [...entries].filter(([place]) => live.has(place));
     if (kept.length !== entries.size) setEntries(new Map(kept));
   }

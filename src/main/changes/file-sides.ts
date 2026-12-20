@@ -10,6 +10,7 @@ import {
   nonBlocking,
   noTerminal,
 } from "../platform/file-system.ts";
+import { lineCount } from "../../shared/line-count.ts";
 import { isInsidePath, realpathOrUndefined, samePath } from "../platform/paths.ts";
 import { gitReadMs, storedObjects, readGit, type GitStop } from "../workspaces/git-command.ts";
 
@@ -287,12 +288,6 @@ export function isChangePath(path: string, platform: NodeJS.Platform = process.p
 
 function looksBinary(bytes: Uint8Array): boolean {
   return bytes.subarray(0, changesLimits.binaryProbe).includes(0);
-}
-
-export function lineCount(text: string): number {
-  let lines = 0;
-  for (let at = text.indexOf("\n"); at !== -1; at = text.indexOf("\n", at + 1)) lines += 1;
-  return text !== "" && !text.endsWith("\n") ? lines + 1 : lines;
 }
 
 export async function readWorktreeSide(
