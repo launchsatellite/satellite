@@ -1,4 +1,4 @@
-import type { CloudCopyView } from "../../shared/bridge-contract.ts";
+import type { CloudAct, CloudCopyView } from "../../shared/bridge-contract.ts";
 import { ageReadout } from "../processes/process-words.ts";
 
 const steps: Record<NonNullable<CloudCopyView["step"]>, string> = {
@@ -48,4 +48,25 @@ export function waitingWords(copy: CloudCopyView): { text: string; act: "wake" |
     case "on":
       return { text: "Reading what runs in this copy.", act: null };
   }
+}
+
+export interface CopyAct {
+  readonly act: CloudAct;
+  readonly name: string;
+  readonly asks: boolean;
+}
+
+export function copyActs({ state, step, working }: CloudCopyView): CopyAct[] {
+  const isMoving = state === "waking" || state === "stopping" || state === "removing";
+  if (isMoving || ((state === "making" || state === "failed") && step === "start")) return [];
+  const isDown = state === "asleep" || (state === "failed" && step === null);
+  return [
+    ...(state === "failed" && step === "failed"
+      ? [{ act: "retry", name: "Try again", asks: false } as const]
+      : []),
+    isDown
+      ? { act: "wake", name: "Wake", asks: false }
+      : { act: "stop", name: "Stop", asks: working },
+    { act: "remove", name: "Remove…", asks: true },
+  ];
 }

@@ -37,6 +37,7 @@ import { plateRows } from "./plate-rows.ts";
 import { plateLine } from "../deck/deck-line.ts";
 import { Plate } from "../ui/plate.tsx";
 import { cloudPlace } from "../cloud/cloud-places.ts";
+import type { CopyAct } from "../cloud/cloud-words.ts";
 import { CopyReadout, TuckedCard } from "../cloud/tucked-card.tsx";
 import type { SessionTab } from "../sessions/use-sessions.ts";
 
@@ -48,6 +49,7 @@ interface SidebarProps {
   onShowAgents: (projectId: string) => void;
   onNewWorkspace: (projectId: string) => void;
   onAddCloudCopy: ((projectId: string) => void) | undefined;
+  onCloudAct: (copy: CloudCopyView, act: CopyAct, returnFocusTo: string) => void;
   onAboutRepo: (project: ProjectView) => void;
   onRemove: (project: ProjectView) => void;
   onArchive: (project: ProjectView, workspace: WorkspaceView) => void;
@@ -526,6 +528,7 @@ function ProjectRows({
   onSelect,
   onNewWorkspace,
   onAddCloudCopy,
+  onCloudAct,
   onShowAgents,
   onAboutRepo,
   onRemove,
@@ -551,6 +554,7 @@ function ProjectRows({
   onSelect: (ref: WorkspaceRef) => void;
   onNewWorkspace: (projectId: string) => void;
   onAddCloudCopy: ((projectId: string) => void) | undefined;
+  onCloudAct: (copy: CloudCopyView, act: CopyAct, returnFocusTo: string) => void;
   onShowAgents: (projectId: string) => void;
   onAboutRepo: SidebarProps["onAboutRepo"];
   onRemove: SidebarProps["onRemove"];
@@ -735,6 +739,10 @@ function ProjectRows({
             onAddCloudCopy(local.id);
           })
         }
+        copy={copy}
+        onCloudAct={(act) => {
+          if (copy !== undefined) onCloudAct(copy, act, `menu-${testId}`);
+        }}
         onShowAgents={() => {
           onShowAgents(project.id);
         }}
@@ -907,6 +915,7 @@ export function Sidebar({
   onShowAgents,
   onNewWorkspace,
   onAddCloudCopy,
+  onCloudAct,
   onAboutRepo,
   onRemove,
   onArchive,
@@ -1084,6 +1093,7 @@ export function Sidebar({
                         onSelect={onSelect}
                         onNewWorkspace={onNewWorkspace}
                         onAddCloudCopy={onAddCloudCopy}
+                        onCloudAct={onCloudAct}
                         onShowAgents={onShowAgents}
                         onAboutRepo={onAboutRepo}
                         onRemove={onRemove}
