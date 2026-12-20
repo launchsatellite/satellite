@@ -83,7 +83,7 @@ function missingPart(cloud: CloudView): string | null {
 
 export function copyFor(cloud: CloudView, repository: string): CloudCopyView | undefined {
   const name = repository.toLowerCase();
-  return cloud.copies.list.find((copy) => copy.repository.toLowerCase() === name);
+  return cloud.copies.list.find((copy) => copy.repository?.toLowerCase() === name);
 }
 
 function stepName(step: (typeof steps)[number], copy: CloudCopyView): string {
@@ -93,7 +93,7 @@ function stepName(step: (typeof steps)[number], copy: CloudCopyView): string {
     case "github":
       return "Sign in to GitHub, once for this copy";
     case "clone":
-      return `Clone ${copy.repository}`;
+      return `Clone ${copy.repository ?? ""}`;
     case "setup":
       return "Run the setup command, if you gave one";
     case "ready":

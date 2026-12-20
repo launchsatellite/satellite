@@ -1,5 +1,5 @@
 import { glyphCells, glyphSide } from "../../shared/project-glyph.ts";
-import { isDeck } from "../../shared/deck.ts";
+import { inDeck } from "../../shared/deck.ts";
 import { DeckTile } from "./deck-tile.tsx";
 import { useLooks, type ProjectFace } from "../looks/project-looks.tsx";
 
@@ -60,7 +60,7 @@ export function TileFace({ face, size = 18 }: { face: ProjectFace; size?: TileSi
 
 export function ProjectTile({ projectId, size = 18, testId }: ProjectTileProps) {
   const face = useLooks().faceOf(projectId);
-  if (isDeck(projectId)) return <DeckTile size={size} />;
+  if (inDeck(projectId)) return <DeckTile size={size} />;
   if (face === undefined) return null;
   return (
     <span

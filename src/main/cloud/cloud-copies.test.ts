@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { CloudRefusal, type CloudRequest } from "../../cloud/cloud-client.ts";
 import type { SessionOpen } from "../../cloud/kit-calls.ts";
+import { deckCopyId, deckId } from "../../shared/deck.ts";
 import { createCloudCopies } from "./cloud-copies.ts";
 
 const clock = vi.hoisted((): { minute: () => void } => ({ minute: () => undefined }));
@@ -46,7 +47,7 @@ interface Options {
   kitVersion?: string;
   state?: string;
   problem?: string;
-  forkFails?: boolean;
+  forkFails?: boolean | "taken" | "late";
   noteFails?: boolean;
   savedStatus?: string;
   savedUntil?: number;
@@ -93,6 +94,7 @@ function cloudWith({
   let base: object[] = [];
   let sandbox: Record<string, unknown> | null = null;
   let savedEnds: number | undefined;
+  let prepared = true;
   const save = (until?: number) => {
     const given = Number(sandbox?.["snapshotExpiration"] ?? 0);
     savedEnds = until ?? (given === 0 ? undefined : startedAt + given);
@@ -127,7 +129,11 @@ function cloudWith({
   });
   const command = (args: readonly string[]) => {
     called.push([...args]);
-    if (args.includes("prepare")) return [{ command: { exitCode: prepares ? 0 : 1 } }];
+    if (args.includes("prepare")) {
+      prepared = prepares;
+      return [{ command: { exitCode: prepares ? 0 : 1 } }];
+    }
+    if (args.includes("report") && !prepared) return [{ command: { exitCode: 1 } }];
     if (unreadable || !args.includes("report")) return [{ command: { exitCode: 0 } }];
     return [{ stream: "stdout", data: JSON.stringify(report()) }, { command: { exitCode: 0 } }];
   };
@@ -142,8 +148,10 @@ function cloudWith({
       ];
     }
     if (path.endsWith("/fork") && body !== undefined && "name" in body) {
-      if (forkFails) throw new CloudRefusal(500, "Too slow.");
+      if (forkFails === true) throw new CloudRefusal(500, "Too slow.");
       make(String(body.name), body);
+      prepared = false;
+      if (forkFails !== false) throw new CloudRefusal(forkFails === "taken" ? 409 : 0, "No.");
       return [{ sandbox }];
     }
     if (method === "DELETE") {
@@ -238,8 +246,8 @@ function cloudWith({
       release();
     };
   };
-  const shareFilesWithBase = () => {
-    base = [{ ...sandbox, name: "satellite-base", tags: { satellite: "base" } }];
+  const shareFilesWithBase = (name = "satellite-base", satellite = "base") => {
+    base = [{ ...sandbox, name, tags: { satellite } }];
   };
   return {
     setWork,
@@ -585,6 +593,141 @@ describe("cloud copies", () => {
     expect(neverSlept.left()).toBeNull();
     await neverSlept.copies.stop();
   });
+
+  const deckTags = { satellite: "deck", settings: "claude 30m keep listed", unpushed: "-" };
+
+  it("makes the Deck's one copy with Keep on and no repository, under an id of its own", async () => {
+    const asking = {
+      ...{ id, program: "claude", agent: "claude", workspace: "main", title: "", since: 7 },
+      ...{ state: "running", status: "needs-you", failure: null, reported: true },
+      ...{ activeAt: 1, createdAt: 1, places: [] },
+    };
+    const elsewhere = { ...asking, id: randomUUID(), workspace: id };
+    const { copies, follow, requests, called, shown, left } = cloudWith({
+      ...{ work: { names: ["x"], more: 0 }, sessions: [asking, elsewhere] },
+    });
+    await follow();
+    expect(copies.addDeck("fra1")).toBe(deckCopyId);
+    expect(() => copies.addDeck("fra1")).toThrow("already has a cloud copy");
+    await vi.waitFor(() => {
+      expect(shown()).toMatchObject({ id: deckCopyId, step: "ready", keep: true });
+    });
+    expect(shown()).toMatchObject({ repository: null, unpushed: "" });
+    expect(() => copies.addDeck("fra1")).toThrow("already has a cloud copy");
+    const fork = requests.find(({ path }) => path.endsWith("/fork"));
+    expect(fork?.body).toMatchObject({ name: "satellite-deck", snapshotExpiration: 0 });
+    expect(fork?.body).toHaveProperty("tags", deckTags);
+    expect(JSON.stringify(fork?.body)).toContain("registry.npmjs.org");
+    const prepare = called.find((args) => args.includes("prepare"));
+    expect(JSON.parse(prepare?.at(-1) ?? "")).toEqual({
+      copy: "deck",
+      repository: null,
+      setup: "",
+    });
+    expect([copies.inside(deckCopyId), copies.inside(id)]).toEqual([deckId, id]);
+    const workspace = { projectId: deckCopyId, workspace: "main" };
+    expect(copies.needing()).toEqual([{ session: id, since: 7, workspace, reason: "claude" }]);
+    expect(copies.subject(workspace)).toMatchObject({ project: "Deck", deck: true, cloud: true });
+    await copies.close(deckCopyId, id);
+    const opened = await copies.open(deckCopyId, { ...signInCall(id), program: "shell" });
+    expect(opened).toContain("satellite-deck");
+    await copies.act(deckCopyId, "remove", "");
+    expect(left()).toBeNull();
+    expect(shown()).toBeUndefined();
+    await copies.stop();
+  });
+
+  it("removes the Deck's copy unread, and lists no repository a tag gives it", async () => {
+    const { copies, follow, make, shown, left } = cloudWith({ state: "stopped" });
+    make("satellite-deck", { tags: { ...deckTags, unpushed: "?", repository: "acme/shop" } });
+    await follow();
+    expect(shown()).toMatchObject({ id: deckCopyId, repository: null, unpushed: "" });
+    await expect(copies.act(deckCopyId, "retry", "")).rejects.toThrow("changed meanwhile");
+    await copies.act(deckCopyId, "remove", "");
+    expect(left()).toBeNull();
+    await copies.stop();
+  });
+
+  it("never removes a Deck copy it can't be sure it made, and shows it instead", async () => {
+    const { copies, follow, make, requests, shown, left } = cloudWith({ state: "stopped" });
+    await follow();
+    make("satellite-deck", { tags: deckTags });
+    copies.addDeck("fra1");
+    const isShown = () =>
+      vi.waitFor(() => {
+        expect(shown()).toMatchObject({ id: deckCopyId, state: "asleep" });
+      });
+    await isShown();
+    expect(requests.some(({ path }) => path.endsWith("/fork"))).toBe(false);
+    expect(left()).not.toBeNull();
+    await copies.stop();
+
+    for (const forkFails of ["taken", "late"] as const) {
+      const raced = cloudWith({ forkFails });
+      await raced.follow();
+      raced.copies.addDeck("fra1");
+      await vi.waitFor(() => {
+        expect(raced.shown()).toMatchObject({ id: deckCopyId, state: "making", step: "github" });
+      });
+      expect(raced.requests.some(({ method }) => method === "DELETE")).toBe(false);
+      expect(raced.called.filter((args) => args.includes("prepare"))).toHaveLength(1);
+      await raced.copies.stop();
+    }
+  });
+
+  it("prepares no Deck copy whose network is wider than asked", async () => {
+    const network = { mode: "allow-all" };
+    const { copies, follow, shown, called } = cloudWith({ forkFails: "late", network });
+    await follow();
+    copies.addDeck("fra1");
+    await vi.waitFor(() => {
+      expect(shown()?.problem).toContain("report couldn't be read");
+    });
+    expect(called.some((args) => args.includes("prepare"))).toBe(false);
+    await copies.stop();
+  });
+
+  it("takes no project's sandbox under an id of the Deck's, and still opens the Deck's copy", async () => {
+    for (const taken of [deckId, deckCopyId, deckId.toUpperCase()]) {
+      const { copies, follow, make, shown, shareFilesWithBase } = cloudWith({
+        work: { names: [], more: 0 },
+      });
+      make(`satellite-${taken}`, {
+        tags: { ...deckTags, satellite: "project", repository: "acme/shop" },
+      });
+      await follow();
+      expect(copies.view().list).toEqual([]);
+      expect(copies.isCopy(taken)).toBe(false);
+      shareFilesWithBase(`satellite-${taken}`, "project");
+      make("satellite-deck", { tags: deckTags });
+      copies.follow(null);
+      await follow();
+      await vi.waitFor(() => {
+        expect(shown()).toMatchObject({ id: deckCopyId, step: "ready" });
+      });
+      expect(copies.view().list).toHaveLength(1);
+      const opened = await copies.open(deckCopyId, { ...signInCall(id), program: "shell" });
+      expect(opened).toContain("satellite-deck");
+      await copies.close(deckCopyId, id);
+      await copies.stop();
+    }
+  });
+
+  it("removes the Deck's copy it made itself when that one can't be used", async () => {
+    for (const options of [{ prepares: false }, { network: { mode: "allow-all" } }]) {
+      const { copies, follow, shown, left } = cloudWith(options);
+      await follow();
+      copies.addDeck("fra1");
+      await vi.waitFor(
+        () => {
+          expect(shown()).toMatchObject({ state: "failed", step: "start" });
+        },
+        { timeout: 8000 },
+      );
+      expect(left()).toBeNull();
+      await copies.stop();
+    }
+  }, 20_000);
 
   const listed = { kind: "listed", hosts: [] } as const;
   const keepOn = { quiet: "15m", keep: true, network: listed } as const;

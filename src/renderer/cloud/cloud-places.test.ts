@@ -9,6 +9,7 @@ import {
   seenAfter,
   stillReads,
 } from "./cloud-places.ts";
+import { deckCopyId, deckId } from "../../shared/deck.ts";
 import { isOpen } from "./cloud-words.ts";
 
 const copy: CloudCopyView = {
@@ -57,6 +58,22 @@ describe("cloud places", () => {
     );
     expect([...paired].map(([id, one]) => [id, one.id])).toEqual([["shop", copy.id]]);
     expect(alone).toHaveLength(1);
+  });
+
+  it("pairs the Deck's copy with the Deck, whatever workspaces it reports", () => {
+    const [main] = cloudPlace(copy).workspaces;
+    if (main === undefined) throw new Error("no workspace");
+    const workspaces = [
+      { ...main, branch: "x" },
+      { ...main, key: copy.id },
+    ];
+    const deck = { ...copy, id: deckCopyId, repository: null, workspaces };
+    const { paired, alone } = copiesOfProjects([copy, deck], new Map());
+    expect([...paired]).toEqual([[deckId, deck]]);
+    expect(alone).toEqual([copy]);
+    const place = cloudPlace(deck);
+    expect(place).toMatchObject({ id: deckCopyId, name: "Deck", parent: "" });
+    expect(place.workspaces.map(({ key, branch }) => [key, branch])).toEqual([["main", null]]);
   });
 
   it("keeps the cloud-only copies in one order however Vercel lists them", () => {

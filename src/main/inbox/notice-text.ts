@@ -34,7 +34,7 @@ export function noticeText(
   if (deck === true) {
     return {
       title: `${deckName} needs you`,
-      body: `${waitingNames[reason === "pull-request" ? "claude" : reason]} is waiting for you in the ${deckName}.`,
+      body: `${waitingNames[reason === "pull-request" ? "claude" : reason]} is waiting for you in the ${deckName}${where}.`,
     };
   }
   const name = noticeName(subjects[0].project, workspace === null ? "A project" : "a project");
