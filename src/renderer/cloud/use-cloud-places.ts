@@ -15,15 +15,16 @@ export function useCloudPlaces(
   projects: readonly ProjectView[] | undefined,
 ): CloudPlaces {
   const [repositories, setRepositories] = useState<ReadonlyMap<string, string>>(new Map());
-  const asked = useRef("");
+  const asked = useRef<{ readonly wanted: string }>(undefined);
   const list = cloud?.copies.list;
   const wanted =
     list === undefined || list.length === 0
       ? ""
       : `${(projects ?? []).map(({ id }) => id).join(" ")}|${list.map(({ id }) => id).join(" ")}`;
   useEffect(() => {
-    if (wanted === "" || asked.current === wanted) return;
-    asked.current = wanted;
+    if (wanted === "" || asked.current?.wanted === wanted) return;
+    const mine = { wanted };
+    asked.current = mine;
     const ids = wanted.split("|")[0]?.split(" ").filter(Boolean) ?? [];
     void Promise.all(
       ids.map(async (projectId) => {
@@ -31,8 +32,8 @@ export function useCloudPlaces(
         return [projectId, answer.ok ? answer.value.repository : undefined] as const;
       }),
     ).then((found) => {
-      if (asked.current !== wanted) return;
-      if (found.some(([, remote]) => remote === undefined)) asked.current = "";
+      if (asked.current !== mine) return;
+      if (found.some(([, remote]) => remote === undefined)) asked.current = undefined;
       setRepositories(
         (known) =>
           new Map(

@@ -1,5 +1,10 @@
+import { execFile } from "node:child_process";
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
-import { githubRepositoryOf } from "./github-remote.ts";
+import { githubRepositoryOf, readGithubRepository } from "./github-remote.ts";
 
 describe("a project's GitHub repository", () => {
   it.each([
@@ -14,4 +19,11 @@ describe("a project's GitHub repository", () => {
   ])("reads %s", (address, repository) => {
     expect(githubRepositoryOf(address)).toBe(repository);
   });
+});
+
+it("tells a project without a remote from one Git couldn't read", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "satellite-remote-"));
+  await promisify(execFile)("git", ["-C", folder, "init", "--quiet"]);
+  expect(await readGithubRepository(folder)).toBeNull();
+  await expect(readGithubRepository(join(folder, "gone"))).rejects.toThrow("couldn't read");
 });
