@@ -1,9 +1,5 @@
 import type { AskedChannel } from "../../cloud/kit-calls.ts";
-import {
-  bridgeRequests,
-  type BridgeResponse,
-  type WorkspaceRef,
-} from "../../shared/bridge-contract.ts";
+import { bridgeRequests, type BridgeResponse } from "../../shared/bridge-contract.ts";
 import { pageSignal } from "../bridge/page-signal.ts";
 import type { BridgeHandler, BridgeHandlers } from "../bridge/registry.ts";
 
@@ -23,19 +19,6 @@ const answers: { [C in ReadChannel]: (value: unknown) => BridgeResponse<C> } = {
   "pullRequest.read": (value) => bridgeRequests["pullRequest.read"].response.parse(value),
   "pullRequest.log": (value) => bridgeRequests["pullRequest.log"].response.parse(value),
 };
-
-export function processesOf(copy: string, value: unknown): BridgeResponse<"cloud.processes"> {
-  const { at, rows, more } = bridgeRequests["processes.list"].response.parse(value);
-  const here = ({ workspace }: WorkspaceRef) => ({ projectId: copy, workspace });
-  return {
-    at,
-    rows: rows.map((row) => ({
-      ...{ ...row, workspace: here(row.workspace) },
-      ports: row.ports.map(({ port }) => ({ port, url: null })),
-    })),
-    more: more.map((one) => ({ ...one, workspace: here(one.workspace) })),
-  };
-}
 
 function readWhereItLives<C extends ReadChannel>(
   channel: C,

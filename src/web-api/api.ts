@@ -6,7 +6,14 @@ import {
   type CloudClient,
   type CommandResult,
 } from "../cloud/cloud-client.ts";
-import type { CloudCopy, CopySize, CopyState } from "../cloud/cloud-copy.ts";
+import {
+  deckId as deckCopy,
+  type CloudCopy,
+  type CopySize,
+  type CopyState,
+} from "../cloud/cloud-copy.ts";
+import { deckId } from "../shared/deck.ts";
+import { z } from "zod";
 import { fitsAct, isFree, movedOn, needsPro } from "../cloud/act-rules.ts";
 import {
   ActRefusal,
@@ -19,7 +26,8 @@ import {
   wakeCopy,
   type ActTrouble,
 } from "../cloud/copy-acts.ts";
-import { askCopy, CopyRefusal } from "../cloud/copy-ask.ts";
+import { askCopy, CopyRefusal, processesOf } from "../cloud/copy-ask.ts";
+import { placeOf } from "../cloud/copy-view.ts";
 import { readReport } from "../cloud/copy-renewal.ts";
 import type { CopyReport } from "../cloud/kit-calls.ts";
 import { callKit, lacksKit, uploadKit } from "../cloud/kit-upload.ts";
@@ -40,6 +48,7 @@ const tellMs = 30_000;
 const actMs = 180_000;
 const lateNames: ReadonlySet<string> = new Set(["TimeoutError", "AbortError"]);
 const gone = "That copy is gone.";
+const placed = z.looseObject({ workspace: z.looseObject({ projectId: z.string() }) });
 const done = { ok: true, value: null } as const;
 const troubles: Readonly<Record<ActTrouble, readonly [number, WebCode]>> = {
   gone: [404, "not-found"],
@@ -115,6 +124,23 @@ async function reportOf(
     await uploadKit(client, session, satelliteKit);
     return readReport(client, session, since);
   }
+}
+
+function requestInside(copy: string, request: unknown): unknown {
+  const { data } = placed.safeParse(request);
+  if (data === undefined) return request;
+  const projectId = copy === deckCopy ? deckId : copy;
+  return { ...data, workspace: { ...data.workspace, projectId } };
+}
+
+async function answerOfCopy(
+  client: CloudClient,
+  { copy, channel, request }: Extract<WebCall, { call: "ask" }>,
+): Promise<unknown> {
+  const session = await sessionOn(client, copy);
+  const value = await askCopy(client, session, channel, requestInside(copy, request));
+  if (channel !== "processes.list") return value;
+  return processesOf(placeOf({ kind: copy === deckCopy ? "deck" : "project", id: copy }), value);
 }
 
 function unread(): string {
@@ -200,15 +226,7 @@ async function resultOf(client: CloudClient, asked: WebCall): Promise<WebAnswer<
       return { ok: true, value: await reportOf(client, session, asked.since) };
     }
     case "ask":
-      return {
-        ok: true,
-        value: await askCopy(
-          client,
-          await sessionOn(client, asked.copy),
-          asked.channel,
-          asked.request,
-        ),
-      };
+      return { ok: true, value: await answerOfCopy(client, asked) };
     case "key": {
       const { id, name, since } = asked;
       return tell(client, asked.copy, (session) =>

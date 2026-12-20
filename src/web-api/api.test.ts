@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
+import { deckCopyId, deckId } from "../shared/deck.ts";
 import { POST } from "./api.ts";
 
 vi.mock("node:timers/promises", () => ({ setTimeout: () => Promise.resolve() }));
@@ -76,6 +77,7 @@ function vercel({
   const forks: { name: string; [key: string]: unknown }[] = [];
   const commands: string[][] = [];
   let left = listed;
+  let deckLeft = true;
   let now = status;
   let run = "ses_1";
   const runCommand = (args: string[]) => {
@@ -89,7 +91,7 @@ function vercel({
     if (path === "/") {
       const copies = [
         ...(left ? [{ ...sandbox("project", id, now), currentSessionId: run, vcpus }] : []),
-        { ...sandbox("deck", "deck", now), currentSessionId: run },
+        ...(deckLeft ? [{ ...sandbox("deck", "deck", now), currentSessionId: run }] : []),
         ...[...bases, ...others, ...(lands === "" || removals > 1 ? forks : [])],
         ...(forks.length === 0 ? [] : joins),
       ];
@@ -150,7 +152,8 @@ function vercel({
       vcpus = 4;
     }
     if (init.method === "DELETE") {
-      if (path === `/satellite-${id}`) left = false;
+      if (path === "/satellite-deck") deckLeft = false;
+      else if (path === `/satellite-${id}`) left = false;
       else forks.length = 0;
     }
     if (init.method === "PATCH") notes.push(JSON.parse(init.body ?? ""));
@@ -628,5 +631,44 @@ describe("the web app's function", () => {
       expect((await call(body)).status).toBe(200);
       expect(sent.at(-1)).toBe("GET /satellite-deck resume");
     }
+  });
+
+  it("leaves out a project's sandbox named after the Deck's fixed ids", async () => {
+    const named = [deckId, deckCopyId].map((one) => sandbox("project", one, "running"));
+    vercel({ others: named });
+    expect((await call({ call: "list" })).value).toHaveLength(2);
+    expect((await call({ call: "pass", copy: deckCopyId })).error?.code).toBe("not-found");
+  });
+
+  it("asks a copy only about itself and lists its processes under its own place", async () => {
+    const workspace = { projectId: "1c7a3e1f-7b4d-4d2f-8b63-1d9a6e4c8b22", workspace: "main" };
+    const row = {
+      ...{ workspace, session: id, pid: 100, started: 1, command: "npm run dev", cut: false },
+      ports: [{ port: 5173, url: "http://127.0.0.1:5173/" }],
+    };
+    const value = { at: 1, rows: [row], more: [] };
+    for (const [copy, inside, place] of [
+      ["deck", deckId, deckCopyId],
+      [id, id, id],
+    ] as const) {
+      const { commands } = vercel({ prints: JSON.stringify({ ok: true, value }) });
+      const find = { workspace, query: "cart" };
+      await call({ call: "ask", copy, channel: "files.find", request: find });
+      expect(JSON.parse(commands.at(-1)?.at(-1) ?? "")).toMatchObject({
+        request: { ...find, workspace: { projectId: inside, workspace: "main" } },
+      });
+      const listed = await call({ call: "ask", copy, channel: "processes.list", request: {} });
+      expect(listed.value).toMatchObject({
+        rows: [{ workspace: { projectId: place }, ports: [{ port: 5173, url: null }] }],
+      });
+    }
+  });
+
+  it("removes the Deck's copy with no unpushed work to name", async () => {
+    const remove = { call: "remove", ...on, copy: "deck" };
+    const { sent } = vercel();
+    expect((await call({ ...remove, unpushed: "fix/login" })).error?.code).toBe("changed");
+    expect((await call({ ...remove, unpushed: "" })).status).toBe(200);
+    expect(sent.filter((one) => one.startsWith("DELETE"))).toEqual(["DELETE /satellite-deck"]);
   });
 });
