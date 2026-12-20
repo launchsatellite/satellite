@@ -71,7 +71,7 @@ export interface Projects {
   >;
   store: ProjectStore;
   add: (folder: string) => Promise<ProjectView>;
-  hold: (folder: string) => () => void;
+  hold: (folder: string) => Promise<() => void>;
   flush(): Promise<void>;
 }
 
@@ -558,8 +558,24 @@ export function createProjects({
     flush: () => file.flush(),
     store,
     add: addOne,
-    hold: (folder) => {
+    hold: async (folder) => {
       held.add(folder);
+      const list = await current().catch((error: unknown) => {
+        held.delete(folder);
+        throw error;
+      });
+      const owner = list.find(({ path, workspaces }) =>
+        [path, ...workspaces.map((workspace) => workspace.path)].some((one) =>
+          samePath(one, folder),
+        ),
+      );
+      if (owner !== undefined) {
+        held.delete(folder);
+        throw new BridgeFailure(
+          "refused",
+          `${shownFolder(folder)} already belongs to ${projectName(owner.path)} in Satellite. Choose another folder.`,
+        );
+      }
       return () => {
         held.delete(folder);
       };

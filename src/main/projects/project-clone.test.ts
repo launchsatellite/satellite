@@ -41,9 +41,9 @@ function cloner(
     hold: (folder) => {
       held.push(folder);
       options.onHold?.();
-      return () => {
+      return Promise.resolve(() => {
         held = held.filter((path) => path !== folder);
-      };
+      });
     },
     run,
   });
@@ -148,11 +148,28 @@ describe("cloning a cloud project", () => {
     expect(await readdir(code)).toEqual([]);
   });
 
+  it("adds nothing that took the place of the clone it made", async () => {
+    const swapped: typeof runTool = async (_tool, args) => {
+      const folder = args.at(-1) ?? "";
+      await rename(folder, `${folder}-moved`);
+      await mkdir(folder);
+      return done;
+    };
+    await expect(cloner(swapped).clone("acme/site")).rejects.toThrow("Something else took");
+    expect(await readdir(code)).toEqual(["site", "site-moved"]);
+  });
+
   it("leaves the folder while git may still write to it, and one that took its place", async () => {
+    const exited = Promise.withResolvers<undefined>();
     const stuck = writing(() =>
-      Promise.reject(new AbandonedRun("git was stopped", Promise.resolve())),
+      Promise.reject(new AbandonedRun("git was stopped", exited.promise)),
     );
     await expect(cloner(stuck).clone("acme/site")).rejects.toThrow("Delete that folder");
+    expect(held).toEqual([join(code, "site")]);
+    exited.resolve(undefined);
+    await vi.waitFor(() => {
+      expect(held).toEqual([]);
+    });
     expect(await readdir(join(code, "site"))).toEqual(["half"]);
     const swapped: typeof runTool = async (_tool, args) => {
       const folder = args.at(-1) ?? "";
