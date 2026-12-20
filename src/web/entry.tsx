@@ -6,6 +6,8 @@ import { webApi } from "./web-api-client.ts";
 import { createWebBridge } from "./web-bridge.ts";
 import { readInterface } from "./web-interface.ts";
 import { WebPage } from "./web-page.tsx";
+import { followTerminalTouches } from "./terminal-touch.ts";
+import { phone } from "./use-back-closes.ts";
 import { createWebPlaces } from "./web-places.ts";
 import { showWebTheme } from "./web-theme.ts";
 import "./web.css";
@@ -30,7 +32,8 @@ const follow = () => {
 };
 const { copy, theme } = readInterface(() => window.localStorage);
 showWebTheme(theme);
-const places = createWebPlaces(window, copy);
+const places = createWebPlaces(window, matchMedia(phone).matches ? null : copy);
+followTerminalTouches(document);
 document.addEventListener("visibilitychange", follow);
 follow();
 

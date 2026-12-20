@@ -35,6 +35,7 @@ function apiWith(changed: Partial<WebApi>): WebApi {
     report: () => Promise.resolve({ ok: true, value: reportWith() }),
     base: () => Promise.resolve({ ok: true, value: { ready: true, agents: [], plan: "pro" } }),
     act: () => Promise.resolve({ ok: true, value: null }),
+    add: () => Promise.resolve(no(failed)),
     pass: () => Promise.resolve(no(failed)),
     tell: () => Promise.resolve({ ok: true, value: null }),
     ask: () => Promise.resolve(no(failed)),
@@ -336,5 +337,44 @@ describe("the copies it shows", () => {
     const { follower } = await managed({ act }, [{ ...asleep, kind: "deck", id: "deck" }]);
     void follower.tune({ copy: deckCopyId, keep: true });
     expect(act.mock.lastCall?.[0]).toMatchObject({ copy: "deck", session: "ses_1", keep: true });
+  });
+});
+
+describe("adding a copy", () => {
+  const other = { ...copy, id: "1c7a3e1f-7b4d-4d2f-8b63-1d9a6e4c8b22", repository: "acme/new" };
+  const choices = { agent: "claude", size: 2, quiet: "30m", setup: "" } as const;
+  const asked = { call: "add", repository: "acme/new", ...choices } as const;
+
+  it("sends one at a time and holds the new copy before the next list", async () => {
+    const ends: ((reply: WebReply<WebCopy>) => void)[] = [];
+    const add = vi.fn(() => new Promise<WebReply<WebCopy>>((resolve) => ends.push(resolve)));
+    const { follower, world } = await managed({ add });
+    const first = follower.add(asked);
+    expect(follower.read().adding).toEqual({ name: "acme/new", problem: null });
+    expect(await follower.add(asked)).toMatchObject({ ok: false, error: { code: "limit" } });
+    expect(add).toHaveBeenCalledTimes(1);
+    world.copies = [copy, other];
+    ends[0]?.({ ok: true, value: other });
+    expect(await first).toEqual({ ok: true, value: { id: other.id } });
+    expect(follower.read().adding).toBeNull();
+    expect(follower.read().copies?.map(({ id }) => id)).toContain(other.id);
+  });
+
+  it("looks for the copy again soon after its answer was lost", async () => {
+    const { follower, list, world } = await managed({ add: () => Promise.resolve(no(failed)) });
+    const asks = list.mock.calls.length;
+    expect(await follower.add(asked)).toMatchObject({ ok: false, error: { code: "failed" } });
+    expect(list).toHaveBeenCalledTimes(asks + 1);
+    expect(follower.read().adding?.problem).toContain("may still be made");
+    world.copies = [copy, other];
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(follower.read().copies).toHaveLength(2);
+  });
+
+  it("says only the function's own words when it refused", async () => {
+    const refusal = { kind: "refused", code: "refused", message: "No base." } as const;
+    const { follower } = await managed({ add: () => Promise.resolve(no(refusal)) });
+    await follower.add({ call: "add-deck" });
+    expect(follower.read().adding).toEqual({ name: "deck", problem: "No base." });
   });
 });

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { visibleText } from "../shared/visible-text.ts";
+import { CommandButton } from "../renderer/commands/commands-context.tsx";
 import { Button } from "../renderer/ui/button.tsx";
 import type { WebProblem } from "./web-api-client.ts";
 
@@ -78,8 +79,10 @@ export function NoCopies() {
     <Centred
       testId="web-empty"
       title="No cloud copies yet"
-      text="Add one from a project's menu in Satellite on your computer."
-    />
+      text="Add a project from GitHub here, or from its menu in Satellite on your computer."
+    >
+      <CommandButton command="project.add" size="large" icon="plus" testId="web-empty-add" />
+    </Centred>
   );
 }
 

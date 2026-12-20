@@ -1,3 +1,32 @@
 @import "../renderer/styles/app.css";
 
 @source "../renderer";
+
+@custom-variant phone (@media (width < 700px));
+
+@layer base {
+  @media (width < 700px) {
+    html {
+      overscroll-behavior: none;
+    }
+
+    button:not([role="switch"], [role="checkbox"]) {
+      min-width: 44px;
+      min-height: 44px;
+    }
+
+    :is([role="menuitem"], [role="option"]) {
+      min-height: 44px;
+    }
+  }
+
+  @media (pointer: coarse) {
+    html {
+      touch-action: manipulation;
+    }
+
+    :is(input, textarea, select, .xterm .xterm-helper-textarea) {
+      font-size: 16px !important;
+    }
+  }
+}

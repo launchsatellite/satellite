@@ -23,6 +23,7 @@ interface Terminal {
   readonly id: string;
   readonly place: string;
   readonly isClaude: boolean;
+  readonly isSignIn: boolean;
   readonly args: readonly string[];
   readonly closed: AbortController;
   cols: number;
@@ -82,6 +83,24 @@ function refusalOf(reply: WebReply<unknown>): Exclude<Outcome, "open"> {
   const { code } = reply.problem;
   if (code === "changed") return code;
   return code === "asleep" || code === "not-found" ? "asleep" : "failed";
+}
+
+type KitRequest = Exclude<BridgeRequest<"terminal.start">, { program: "sign-in" | "cloud-base" }>;
+
+function openedBy(request: KitRequest): Pick<Terminal, "place" | "isSignIn" | "args"> {
+  if (request.program === "cloud-github") {
+    const { copy: id } = request;
+    const call = { id, program: "github", agent: null, workspace: "main" } as const;
+    const args = kitArguments("open", { ...call, command: null, firstMessage: null });
+    return { place: id, isSignIn: true, args: [kitPath, ...args] };
+  }
+  const { id, program, workspace } = request;
+  const args = kitArguments("open", {
+    ...{ id, program, command: null, workspace: workspace.workspace },
+    agent: program === "custom" ? request.agent : program === "shell" ? null : program,
+    firstMessage: "firstMessage" in request ? (request.firstMessage ?? null) : null,
+  });
+  return { place: workspace.projectId, isSignIn: false, args: [kitPath, ...args] };
 }
 
 export function createWebTerminals(
@@ -175,7 +194,7 @@ export function createWebTerminals(
   };
 
   const dial = async (one: Terminal): Promise<Outcome> => {
-    const copy = copies.running(one.place);
+    const copy = copies.running(one.place, one.isSignIn);
     if (copy === null || copy.isBusy || (one.session ?? copy.session) !== copy.session) {
       return "asleep";
     }
@@ -225,26 +244,16 @@ export function createWebTerminals(
     start: async (
       request: BridgeRequest<"terminal.start">,
     ): Promise<BridgeResult<BridgeResponse<"terminal.start">>> => {
-      if (
-        request.program === "sign-in" ||
-        request.program === "cloud-base" ||
-        request.program === "cloud-github"
-      ) {
+      if (request.program === "sign-in" || request.program === "cloud-base") {
         return refused("refused", "The web app can't do that.");
       }
-      const { id, program, workspace, cols, rows } = request;
+      const { id, cols, rows } = request;
       if (open.has(id)) return refused("refused", "That terminal is already running.");
       if (open.size >= bridgeLimits.terminals) {
         return refused("limit", "Too many terminals are open here. Close one first.");
       }
-      const call = {
-        ...{ id, program, command: null, workspace: workspace.workspace },
-        agent: program === "custom" ? request.agent : program === "shell" ? null : program,
-        firstMessage: "firstMessage" in request ? (request.firstMessage ?? null) : null,
-      };
       const one: Terminal = {
-        ...{ id, place: workspace.projectId, isClaude: program === "claude", cols, rows },
-        args: [kitPath, ...kitArguments("open", call)],
+        ...{ id, cols, rows, isClaude: request.program === "claude", ...openedBy(request) },
         closed: new AbortController(),
         ...{ session: null, socket: null, isOpen: false, isDialing: false, openedAt: 0 },
         ...{ tries: 0, waits: undefined, unread: 0, isTelling: false },
@@ -280,7 +289,8 @@ export function createWebTerminals(
     look: () => {
       for (const one of [...open.values()]) {
         if (one.session === null) continue;
-        if (copies.running(one.place)?.session !== one.session) end(one, 1, "unexpected");
+        if (copies.running(one.place, one.isSignIn)?.session !== one.session)
+          end(one, 1, "unexpected");
       }
     },
     seen: (visible: boolean) => {

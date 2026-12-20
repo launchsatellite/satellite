@@ -30,6 +30,7 @@ import {
   wakeCopy,
   type ActTrouble,
 } from "../cloud/copy-acts.ts";
+import { deckCall, prepareMs } from "../cloud/copy-make.ts";
 import { askCopy, CopyRefusal, processesOf } from "../cloud/copy-ask.ts";
 import { placeOf } from "../cloud/copy-view.ts";
 import { readReport } from "../cloud/copy-renewal.ts";
@@ -44,7 +45,7 @@ import {
   type WebCode,
   type WebCopy,
 } from "../cloud/web-calls.ts";
-import { addCopy } from "./add-copy.ts";
+import { addCopy, addDeck } from "./add-copy.ts";
 import { behindLogin, guardedBody, WebRefusal } from "./guard.ts";
 import { fetchSender, projectPass, type ProjectPass } from "./vercel-fetch.ts";
 
@@ -94,11 +95,15 @@ async function copiesOf(client: CloudClient): Promise<CloudCopy[]> {
   return (await client.list()).filter(({ kind }) => kind !== "base");
 }
 
-async function sessionOn(client: CloudClient, id: string): Promise<string> {
+async function copyOn(client: CloudClient, id: string): Promise<CloudCopy> {
   const copy = (await copiesOf(client)).find((one) => one.id === id);
   if (copy === undefined) throw new ActRefusal("gone", gone);
   if (copy.state !== "on") throw new WebRefusal(409, "asleep", "That copy isn't on.");
-  return copy.session;
+  return copy;
+}
+
+async function sessionOn(client: CloudClient, id: string): Promise<string> {
+  return (await copyOn(client, id)).session;
 }
 
 function planNow(): WebBase["plan"] {
@@ -119,14 +124,18 @@ async function baseOf(client: CloudClient): Promise<WebBase> {
 
 async function reportOf(
   client: CloudClient,
-  session: string,
+  { kind, network, session }: CloudCopy,
   since: string | null,
 ): Promise<CopyReport> {
   try {
     return await readReport(client, session, since);
   } catch (error) {
-    if (!(error instanceof CloudTrouble) || !(await lacksKit(client, session))) throw error;
-    await uploadKit(client, session, satelliteKit);
+    if (!(error instanceof CloudTrouble)) throw error;
+    const lacks = await lacksKit(client, session);
+    const isDeck = kind === "deck" && network.kind === "listed";
+    if (!lacks && !isDeck) throw error;
+    if (lacks) await uploadKit(client, session, satelliteKit);
+    if (isDeck) await callKit(client, session, "prepare", deckCall, prepareMs);
     return readReport(client, session, since);
   }
 }
@@ -249,8 +258,8 @@ async function resultOf(client: CloudClient, asked: WebCall): Promise<WebAnswer<
       return { ok: true, value: (await Promise.all(saved)).map(shown) };
     }
     case "report": {
-      const session = await sessionOn(client, asked.copy);
-      return { ok: true, value: await reportOf(client, session, asked.since) };
+      const copy = await copyOn(client, asked.copy);
+      return { ok: true, value: await reportOf(client, copy, asked.since) };
     }
     case "ask":
       return { ok: true, value: await answerOfCopy(client, asked) };
@@ -276,6 +285,10 @@ async function resultOf(client: CloudClient, asked: WebCall): Promise<WebAnswer<
     case "add": {
       checkPlan(asked.size, asked.quiet);
       const copy = await addCopy(client, asked, isFree(planNow()), satelliteKit);
+      return { ok: true, value: shown(copy) };
+    }
+    case "add-deck": {
+      const copy = await addDeck(client, isFree(planNow()), satelliteKit);
       return { ok: true, value: shown(copy) };
     }
     case "stop":

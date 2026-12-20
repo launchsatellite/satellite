@@ -114,7 +114,7 @@ function Item({
         onClick={() => {
           if (first !== undefined) onOpen(first);
         }}
-        className="grid w-full grid-cols-[18px_minmax(0,1fr)] items-center gap-x-3 gap-y-[3px] rounded-[10px] border border-line bg-win py-[11px] pr-[96px] pl-[14px] text-left text-[13px] hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+        className="grid w-full grid-cols-[18px_minmax(0,1fr)] items-center gap-x-3 gap-y-[3px] rounded-[10px] border border-line bg-win py-[11px] pr-[96px] pl-[14px] phone:min-h-16 phone:pr-[56px] text-left text-[13px] hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
       >
         <span className="row-span-2 flex self-start pt-px">
           <ProjectTile projectId={tile} size={18} />
@@ -146,10 +146,11 @@ function Item({
           {sentence}
         </span>
       </button>
-      <span className="absolute top-1/2 right-3 flex -translate-y-1/2 items-center gap-1 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
+      <span className="absolute top-1/2 right-3 flex -translate-y-1/2 items-center gap-1 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 phone:right-1 phone:opacity-100">
         <Button
           variant="primary"
           size="small"
+          className="phone:hidden"
           testId={`${testId}-open`}
           onClick={() => {
             if (first !== undefined) onOpen(first);

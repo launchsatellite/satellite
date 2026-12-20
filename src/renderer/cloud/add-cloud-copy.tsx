@@ -4,6 +4,7 @@ import {
   cloudSize,
   cloudStep,
   type AgentId,
+  type BridgeRequest,
   type CloudCopyView,
   type CloudView,
   type ProjectView,
@@ -25,7 +26,7 @@ import type { Notify } from "../ui/toast.tsx";
 import type { Frame } from "../window/top-row.tsx";
 import { isPro, quietNames, quietTimes } from "./cloud-words.ts";
 
-interface Draft {
+export interface CopyDraft {
   agent: AgentId | null;
   size: (typeof sizes)[number];
   quiet: CloudCopyView["quiet"];
@@ -54,7 +55,7 @@ const steps = cloudStep.exclude(["failed"]).options;
 const sizes = ["2", "4", "8"] as const;
 const note = "text-[12px] text-dim";
 
-const emptyDraft: Draft = { agent: null, size: "4", quiet: "30m", setup: "" };
+export const emptyDraft: CopyDraft = { agent: null, size: "4", quiet: "30m", setup: "" };
 const stateSentences: Partial<Record<CloudCopyView["state"], string>> = {
   asleep: "This project has a cloud copy, and it is asleep. Its files are kept.",
   stopping: "This project has a cloud copy, and it is going to sleep.",
@@ -81,9 +82,12 @@ function missingPart(cloud: CloudView): string | null {
   return null;
 }
 
-export function copyFor(cloud: CloudView, repository: string): CloudCopyView | undefined {
+export function copyFor(
+  copies: readonly CloudCopyView[],
+  repository: string,
+): CloudCopyView | undefined {
   const name = repository.toLowerCase();
-  return cloud.copies.list.find((copy) => copy.repository?.toLowerCase() === name);
+  return copies.find((copy) => copy.repository?.toLowerCase() === name);
 }
 
 function stepName(step: (typeof steps)[number], copy: CloudCopyView): string {
@@ -142,10 +146,12 @@ function CopySteps({ copy }: { copy: CloudCopyView }) {
 function GithubSignIn({
   copy,
   onAskLink,
+  onCopyCode,
   notify,
 }: {
   copy: string;
   onAskLink: (address: string) => void;
+  onCopyCode: ((printed: string) => void) | undefined;
   notify: Notify;
 }) {
   const [open, setOpen] = useState(false);
@@ -175,12 +181,59 @@ function GithubSignIn({
         setOpen(false);
       }}
       onAskLink={onAskLink}
+      onCopyCode={onCopyCode}
       notify={notify}
     />
   );
 }
 
-function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
+export function CopyProgress({
+  copy,
+  onAskLink,
+  onCopyCode,
+  notify,
+}: {
+  copy: CloudCopyView;
+  onAskLink: (address: string) => void;
+  onCopyCode?: (printed: string) => void;
+  notify: Notify;
+}) {
+  return (
+    <>
+      <CopySteps copy={copy} />
+      {copy.state === "making" && copy.step === "github" && (
+        <GithubSignIn
+          copy={copy.id}
+          onAskLink={onAskLink}
+          onCopyCode={onCopyCode}
+          notify={notify}
+        />
+      )}
+    </>
+  );
+}
+
+export function CopyProblem({ problem }: { problem: string }) {
+  return (
+    <p
+      role="alert"
+      data-testid="cloud-copy-problem"
+      className="text-[13px] break-words text-danger"
+    >
+      {visibleText(problem)}
+    </p>
+  );
+}
+
+export function Field({
+  label,
+  children,
+  hint,
+}: {
+  label: string;
+  children: ReactNode;
+  hint?: string;
+}) {
   return (
     <div className="flex flex-col items-start gap-2">
       <p className="text-[13px] font-semibold text-fg">{label}</p>
@@ -190,40 +243,37 @@ function Field({ label, children, hint }: { label: string; children: ReactNode; 
   );
 }
 
-function CopyForm({
-  cloud,
+export function CopyForm({
   repository,
+  installed,
+  pro,
   draft,
   onDraft,
-  onAsked,
+  busy,
+  busyNote,
+  locked = false,
+  problem,
+  onAdd,
 }: {
-  cloud: CloudView;
-  repository: string;
-  draft: Draft;
-  onDraft: (draft: Draft) => void;
-  onAsked: () => void;
+  repository: ReactNode;
+  installed: readonly AgentId[];
+  pro: boolean;
+  draft: CopyDraft;
+  onDraft: (draft: CopyDraft) => void;
+  busy: boolean;
+  busyNote?: string;
+  locked?: boolean;
+  problem: string | null;
+  onAdd: (choices: Omit<BridgeRequest<"cloud.add">, "repository">) => void;
 }) {
   const setupId = useId();
   const choices = useAgentChoices();
-  const installed = agentId.options.filter(
-    (agent) => cloud.base.state === "ready" && cloud.base.agents[agent] !== null,
-  );
   const { size, quiet, setup } = draft;
   const agent = draft.agent ?? installed[0] ?? "claude";
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const pro = isPro(cloud);
   const platform = keyboardPlatform();
   const add = () => {
-    if (busy || !installed.includes(agent)) return;
-    setBusy(true);
-    onAsked();
-    setProblem(null);
-    const asked = { repository, agent, size: cloudSize.parse(Number(size)), quiet, setup };
-    void invoke("cloud.add", asked).then((answer) => {
-      setBusy(false);
-      if (!answer.ok) setProblem(answer.error.message);
-    });
+    if (busy || locked || !installed.includes(agent)) return;
+    onAdd({ agent, size: cloudSize.parse(Number(size)), quiet, setup });
   };
   const press = (event: KeyboardEvent<HTMLElement>) => {
     if (!matchesShortcut(event.nativeEvent, addKeys, platform)) return;
@@ -232,17 +282,7 @@ function CopyForm({
   };
   return (
     <div className="flex flex-col gap-6" onKeyDown={press}>
-      <Field
-        label="Repository"
-        hint="Cloned fresh from GitHub. Work you haven't pushed stays on this computer."
-      >
-        <p
-          data-testid="cloud-copy-repository"
-          className="font-mono text-[13px] break-all text-fg select-text"
-        >
-          <VisibleName text={repository} />
-        </p>
-      </Field>
+      {repository}
       <Field
         label="Lead agent"
         hint="It signs in once, in the copy's own terminal, and keeps that sign-in through sleep."
@@ -266,6 +306,7 @@ function CopyForm({
         <Segmented
           label="Size"
           value={size}
+          locked={busy}
           onChange={(next) => {
             onDraft({ ...draft, size: next });
           }}
@@ -281,6 +322,7 @@ function CopyForm({
         <Segmented
           label="Sleep when quiet for"
           value={quiet}
+          locked={busy}
           onChange={(next) => {
             onDraft({ ...draft, quiet: next });
           }}
@@ -300,7 +342,7 @@ function CopyForm({
         <Input
           id={setupId}
           testId="cloud-copy-setup"
-          className="w-full font-mono"
+          className="w-full font-mono pointer-coarse:text-[16px]"
           value={setup}
           maxLength={2000}
           placeholder="npm ci"
@@ -315,18 +357,27 @@ function CopyForm({
         <p className={note}>Runs once after the clone, in the copy. Leave it empty to skip it.</p>
       </div>
       <div className="flex flex-wrap items-center justify-end gap-3">
+        {busy && busyNote !== undefined && (
+          <p
+            role="status"
+            data-testid="cloud-copy-busy"
+            className="min-w-[220px] flex-1 text-[12px] text-fg2"
+          >
+            {busyNote}
+          </p>
+        )}
         {problem !== null && (
           <p
             role="alert"
             data-testid="cloud-copy-problem"
-            className="min-w-0 flex-1 text-[12px] break-words text-danger"
+            className="min-w-[220px] flex-1 text-[12px] [overflow-wrap:anywhere] text-danger"
           >
             {visibleText(problem)}
           </p>
         )}
         <Button
           testId="cloud-copy-add"
-          disabled={busy || installed.length === 0}
+          disabled={busy || locked || installed.length === 0}
           shortcut={shortcutLabel({ key: "↵", ctrlAlone: true }, platform)}
           onClick={add}
         >
@@ -337,7 +388,7 @@ function CopyForm({
   );
 }
 
-function Waiting({ message, children }: { message: string; children?: ReactNode }) {
+export function Waiting({ message, children }: { message: string; children?: ReactNode }) {
   return (
     <div data-testid="cloud-copy-waiting" className="flex flex-col items-start gap-3">
       <p className="text-[13px] break-words text-fg2">{message}</p>
@@ -362,6 +413,8 @@ export function AddCloudCopyPage({
   const [again, setAgain] = useState<string | null>(null);
   const [draft, setDraft] = useState(emptyDraft);
   const [asked, setAsked] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => {
     let current = true;
     void invoke("cloud.repository", { projectId: project.id }).then((answer) => {
@@ -374,7 +427,8 @@ export function AddCloudCopyPage({
       current = false;
     };
   }, [project.id]);
-  const copy = repository.kind === "known" ? copyFor(cloud, repository.name) : undefined;
+  const copy =
+    repository.kind === "known" ? copyFor(cloud.copies.list, repository.name) : undefined;
   const unmade = copy?.state === "failed" && copy.step === "start";
   const body = () => {
     if (repository.kind === "reading") return <Waiting message="Reading the project" />;
@@ -392,20 +446,9 @@ export function AddCloudCopyPage({
               {stateSentences[copy.state]}
             </p>
           ) : (
-            <CopySteps copy={copy} />
+            <CopyProgress copy={copy} onAskLink={onAskLink} notify={notify} />
           )}
-          {copy.state === "making" && copy.step === "github" && (
-            <GithubSignIn copy={copy.id} onAskLink={onAskLink} notify={notify} />
-          )}
-          {copy.problem !== null && (
-            <p
-              role="alert"
-              data-testid="cloud-copy-problem"
-              className="text-[13px] break-words text-danger"
-            >
-              {visibleText(copy.problem)}
-            </p>
-          )}
+          {copy.problem !== null && <CopyProblem problem={copy.problem} />}
           {unmade && (
             <div>
               <Button
@@ -423,12 +466,35 @@ export function AddCloudCopyPage({
     }
     const form = (
       <CopyForm
-        cloud={cloud}
-        repository={repository.name}
+        repository={
+          <Field
+            label="Repository"
+            hint="Cloned fresh from GitHub. Work you haven't pushed stays on this computer."
+          >
+            <p
+              data-testid="cloud-copy-repository"
+              className="font-mono text-[13px] break-all text-fg select-text"
+            >
+              <VisibleName text={repository.name} />
+            </p>
+          </Field>
+        }
+        installed={agentId.options.filter(
+          (agent) => cloud.base.state === "ready" && cloud.base.agents[agent] !== null,
+        )}
+        pro={isPro(cloud)}
         draft={draft}
         onDraft={setDraft}
-        onAsked={() => {
+        busy={busy}
+        problem={problem}
+        onAdd={(choices) => {
           setAsked(true);
+          setBusy(true);
+          setProblem(null);
+          void invoke("cloud.add", { repository: repository.name, ...choices }).then((answer) => {
+            setBusy(false);
+            if (!answer.ok) setProblem(answer.error.message);
+          });
         }}
       />
     );

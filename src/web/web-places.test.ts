@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createWebPlaces, placeIn } from "./web-places.ts";
+import { createWebPlaces, placeIn, type WebPlace } from "./web-places.ts";
 
 const id = "0b6f2d0e-6a3c-4c1e-9a52-0c8f5d3b7a11";
 const worktree = "3c9d7a42-5e18-4b6f-8d21-7f0a9b4c6e52";
@@ -44,6 +44,7 @@ describe("placeIn", () => {
   it("opens only a copy, its settings or a named page, and the list for anything else", () => {
     expect(placeIn(`#${id}`, "main")).toEqual({ page: "copy", copy: id, workspace: "main" });
     expect(placeIn("#inbox", "main")).toEqual({ page: "inbox" });
+    expect(placeIn("#add", "main")).toEqual({ page: "add" });
     expect(placeIn("#settings", "main")).toEqual({ page: "settings" });
     expect(placeIn(`#${id}/settings`, "main")).toEqual({ page: "copy-settings", copy: id });
     for (const hash of [
@@ -81,6 +82,37 @@ describe("createWebPlaces", () => {
     expect(places.read()).toEqual({ page: "copies" });
     expect(back).not.toHaveBeenCalled();
     expect(pages).toHaveLength(1);
+  });
+
+  it("takes Back on a covered place as closing what covers it, and never returns to that", () => {
+    const { browser, pages } = browserAt("");
+    const places = createWebPlaces(browser, null);
+    const main: WebPlace = { page: "copy", copy: id, workspace: "main" };
+    places.go(main);
+    places.cover();
+    places.cover();
+    expect(pages).toHaveLength(3);
+    places.back();
+    expect([places.read(), places.isCovered()]).toEqual([main, false]);
+    places.cover();
+    places.go({ ...main, workspace: worktree });
+    expect(places.isCovered()).toBe(false);
+    places.uncover();
+    places.back();
+    expect(places.read()).toEqual(main);
+  });
+
+  it("remembers what an add page waits for across a reload, and only as a name", () => {
+    const { browser } = browserAt("#add");
+    createWebPlaces(browser, null).keepAdding("acme/shop");
+    const reloaded = createWebPlaces(browser, null);
+    expect(reloaded.read()).toEqual({ page: "add" });
+    expect(reloaded.adding()).toBe("acme/shop");
+    reloaded.swap({ page: "copy", copy: id, workspace: "main" });
+    expect(reloaded.adding()).toBeNull();
+    for (const adding of ["<img src=x>", 1, { a: 1 }]) {
+      expect(createWebPlaces(browserAt("#add", { adding }).browser, null).adding()).toBeNull();
+    }
   });
 
   it("clears an address it can't read", () => {

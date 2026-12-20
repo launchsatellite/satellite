@@ -73,7 +73,6 @@ async function buildPage(outDir: string, version: string): Promise<void> {
     configFile: false,
     logLevel: "warn",
     root: join("src", "web"),
-    publicDir: false,
     plugins: [browserOnly(), react(), tailwindcss()],
     define: { satelliteVersion: JSON.stringify(version) },
     build: {

@@ -1,9 +1,13 @@
 import { randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 import { CloudTrouble, type CloudClient } from "../cloud/cloud-client.ts";
-import type { CloudCopy } from "../cloud/cloud-copy.ts";
+import { deckId, type CloudCopy, type CopyRef } from "../cloud/cloud-copy.ts";
 import { ActRefusal } from "../cloud/copy-acts.ts";
 import {
+  deckChoices,
   forkCopy,
+  hasDeck,
+  lateMs,
   mayStillLand,
   partLeft,
   startCopy,
@@ -31,12 +35,12 @@ function roomProblem(copies: readonly CloudCopy[], repository: string): string |
     : `The web app makes at most ${String(copiesLimit)} copies. Remove one you no longer need.`;
 }
 
-function baseIn(copies: readonly CloudCopy[], agent: NewCopy["agent"]): CloudCopy {
+function baseIn(copies: readonly CloudCopy[], agent: NewCopy["agent"] | null): CloudCopy {
   const found = copies.find(({ kind }) => kind === "base");
   if (found === undefined || Object.keys(found.installed).length === 0) {
     throw refused("Set up the base sandbox in Satellite on your computer first.");
   }
-  if (found.installed[agent] === undefined) {
+  if (agent !== null && found.installed[agent] === undefined) {
     throw refused("Install that agent in Satellite on your computer first.");
   }
   if (found.state !== "asleep") {
@@ -45,6 +49,48 @@ function baseIn(copies: readonly CloudCopy[], agent: NewCopy["agent"]): CloudCop
     );
   }
   return found;
+}
+
+async function notMade(
+  client: CloudClient,
+  ref: CopyRef,
+  isUnsure: boolean,
+  error: unknown,
+): Promise<never> {
+  await undoCopy(client, ref, isUnsure).catch(() => {
+    const told = error instanceof CloudTrouble && error.message !== unstarted;
+    throw new ActRefusal(
+      "unconfirmed",
+      told ? error.message : `The new copy didn't start. ${partLeft}`,
+    );
+  });
+  if (error instanceof WebRefusal || error instanceof CloudTrouble) throw error;
+  throw new CloudTrouble(unstarted);
+}
+
+export async function addDeck(client: CloudClient, free: boolean, kit: Kit): Promise<CloudCopy> {
+  const ref = { kind: "deck", id: deckId } as const;
+  const before = await client.list();
+  const { region } = baseIn(before, null);
+  if (before.some(({ kind }) => kind === "deck")) throw refused(hasDeck);
+  let copy: CloudCopy;
+  try {
+    copy = await forkCopy(client, ref, deckChoices, region, free);
+  } catch (error) {
+    if (error instanceof CloudTrouble) return notMade(client, ref, false, error);
+    const isUnsure = mayStillLand(error);
+    if (isUnsure) await delay(lateMs);
+    const there = (await client.list()).find(({ kind }) => kind === "deck");
+    if (there === undefined) throw new CloudTrouble(unstarted);
+    if (isUnsure) return there;
+    throw refused(hasDeck);
+  }
+  try {
+    await startCopy(client, copy, deckChoices, kit);
+    return copy;
+  } catch (error) {
+    return notMade(client, ref, false, error);
+  }
 }
 
 export async function addCopy(
@@ -72,14 +118,6 @@ export async function addCopy(
     await startCopy(client, copy, asked, kit);
     return copy;
   } catch (error) {
-    await undoCopy(client, ref, isUnsure).catch(() => {
-      const told = error instanceof CloudTrouble && error.message !== unstarted;
-      throw new ActRefusal(
-        "unconfirmed",
-        told ? error.message : `The new copy didn't start. ${partLeft}`,
-      );
-    });
-    if (error instanceof WebRefusal || error instanceof CloudTrouble) throw error;
-    throw new CloudTrouble(unstarted);
+    return notMade(client, ref, isUnsure, error);
   }
 }

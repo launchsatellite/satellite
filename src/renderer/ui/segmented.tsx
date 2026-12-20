@@ -30,7 +30,7 @@ export function Segmented<T extends string>({
       value={value}
       onValueChange={onChange}
       readOnly={locked}
-      className={`h-7 items-center gap-[2px] rounded-[7px] bg-hover p-[2px] ${wide ? "flex" : "inline-flex"} ${locked ? "opacity-[0.38]" : ""}`}
+      className={`h-7 items-center phone:h-12 phone:*:flex-1 gap-[2px] rounded-[7px] bg-hover p-[2px] ${wide ? "flex" : "inline-flex"} ${locked ? "opacity-[0.38]" : ""}`}
     >
       {options.map((option) => {
         const checked = option.value === value;

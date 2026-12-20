@@ -32,7 +32,9 @@ export type IconName =
   | "profile"
   | "extension"
   | "cloud"
-  | "computer";
+  | "computer"
+  | "stop"
+  | "trash";
 
 const shapes: Record<IconName, ReactNode> = {
   cloud: (
@@ -44,6 +46,8 @@ const shapes: Record<IconName, ReactNode> = {
       <path d="M1.5 12.5h13" />
     </>
   ),
+  stop: <rect x="4" y="4" width="8" height="8" rx="1.5" />,
+  trash: <path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.5 8.5h6l.5-8.5" />,
   plus: <path d="M8 3v10M3 8h10" />,
   compose: (
     <>
