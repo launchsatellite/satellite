@@ -264,6 +264,10 @@ function spies() {
     ),
     "cloud.stop-process": vi.fn<BridgeHandler<"cloud.stop-process">>(() => Promise.resolve({})),
     "cloud.team": vi.fn<BridgeHandler<"cloud.team">>(() => Promise.resolve({})),
+    "cloud.clone": vi.fn<BridgeHandler<"cloud.clone">>(() =>
+      Promise.resolve({ outcome: "canceled" }),
+    ),
+    "cloud.clone-cancel": vi.fn<BridgeHandler<"cloud.clone-cancel">>(() => Promise.resolve({})),
     "cloud.base": vi.fn<BridgeHandler<"cloud.base">>(() => Promise.resolve({})),
     "cloud.repository": vi.fn<BridgeHandler<"cloud.repository">>(() =>
       Promise.resolve({ repository: null }),

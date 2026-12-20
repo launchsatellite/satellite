@@ -1159,6 +1159,18 @@ export const bridgeRequests = {
     request: z.strictObject({ team: cloudTeamId, people: cloudPeople.nullable() }),
     response: empty,
   },
+  "cloud.clone": {
+    request: z.strictObject({ repository: githubRepository }),
+    response: z.discriminatedUnion("outcome", [
+      z.strictObject({
+        outcome: z.literal("cloned"),
+        project: projectView,
+        folder: z.string().min(1).max(4096),
+      }),
+      z.strictObject({ outcome: z.literal("canceled") }),
+    ]),
+  },
+  "cloud.clone-cancel": { request: empty, response: empty },
   "watch.start": { request: empty, response: z.strictObject({ live: watchedProjects }) },
   "deck.prepare": {
     request: empty,
