@@ -4,11 +4,11 @@ import type { BridgeResponse, ProjectView } from "../../shared/bridge-contract.t
 import { pageSignal } from "../bridge/page-signal.ts";
 import { BridgeFailure, type BridgeHandlers } from "../bridge/registry.ts";
 import {
+  bornFolder,
   errorCode,
-  folderIdentity,
   isSafeFileName,
-  sameIdentity,
-  type FolderIdentity,
+  sameBornFolder,
+  type BornFolder,
 } from "../platform/file-system.ts";
 import { isFullyQualified, isInsidePath, realpathOrUndefined } from "../platform/paths.ts";
 import { ToolStopped, type runTool } from "../platform/tools.ts";
@@ -28,7 +28,7 @@ export interface ProjectClone {
 }
 interface OwnFolder {
   path: string;
-  identity: FolderIdentity;
+  identity: BornFolder;
 }
 type Ending = "cloned" | "refused" | "unwritten" | "missing" | "stopped" | "unknown";
 
@@ -53,13 +53,13 @@ async function makeFolder(parent: string, name: string): Promise<OwnFolder> {
     console.error("Satellite could not make the folder of a clone", error);
     throw refuse(`Satellite couldn't make ${shownFolder(path)}. Choose another folder.`);
   }
-  const identity = await folderIdentity(path);
+  const identity = await bornFolder(path);
   if (identity === undefined) throw refuse(`Satellite couldn't read ${shownFolder(path)}.`);
   return { path, identity };
 }
 
 async function removeFolder({ path, identity }: OwnFolder): Promise<boolean> {
-  if (!sameIdentity(await folderIdentity(path), identity)) return true;
+  if (!sameBornFolder(await bornFolder(path), identity)) return true;
   return rm(path, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 }).then(
     () => true,
     (error: unknown) => {
