@@ -88,7 +88,13 @@ function reportOf(folder: string, sandbox: string) {
       step: isReady ? "ready" : "github",
       setup: "none",
     },
-    ...{ github: null, problem: null, workspaces: isReady ? workspaces : [], sessions },
+    ...{
+      github: null,
+      problem: null,
+      workspaces: isReady ? workspaces : [],
+      agents: ["claude", "codex"],
+      sessions,
+    },
     unpushed: isReady ? { names: ["fix/login"], more: 0 } : null,
   };
   const stamp = createHash("sha256").update(JSON.stringify(report)).digest("hex");

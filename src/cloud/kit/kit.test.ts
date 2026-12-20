@@ -63,6 +63,8 @@ function machine() {
 describe.skipIf(process.platform === "win32")("the script in a copy", () => {
   it("clones, runs the setup and shows the project with its worktrees", () => {
     const { home, git, call, report } = machine();
+    writeFileSync(join(home, "bin", "grok"), "#!/bin/sh\n", { mode: 0o755 });
+    writeFileSync(join(home, ".bash_profile"), 'PATH="$HOME/bin:$PATH"\n');
     expect(call("prepare", prepared).status).toBe(0);
     expect(call("make", {}).status).toBe(0);
     const folder = join(home, "projects", "shop");
@@ -74,6 +76,7 @@ describe.skipIf(process.platform === "win32")("the script in a copy", () => {
       { name: "cart", branch: "fix/cart", inside: "main" },
     ]);
     expect(seen.unpushed).toEqual({ names: ["main"], more: 0 });
+    expect(seen.agents).toContain("grok");
 
     const workspace = { projectId: copy, workspace: "main" };
     const request = { workspace, view: "uncommitted", path: "made.txt" };

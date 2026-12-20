@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  agentId,
   agentKey,
   firstMessage,
   copySession,
@@ -84,6 +85,7 @@ export const copyReport = z.strictObject({
     })
     .nullable(),
   workspaces: copyWorkspaces,
+  agents: z.array(agentId).max(agentId.options.length),
   sessions: z.array(copySession).max(copySessionsLimit),
 });
 

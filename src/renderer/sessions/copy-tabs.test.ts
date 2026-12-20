@@ -19,6 +19,7 @@ const copy = (more: Partial<CloudCopyView> = {}): CloudCopyView => ({
     step: "ready",
     problem: null,
     workspaces: [],
+    agents: [],
   },
   sessions: [session("one")],
   ...more,

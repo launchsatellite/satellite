@@ -12,7 +12,7 @@ import {
   unpushedWork,
   workspaceViews,
 } from "./kit-project.ts";
-import { readSessions } from "./kit-sessions.ts";
+import { installedAgents, readSessions } from "./kit-sessions.ts";
 
 const lookEveryMs = 1500;
 const gitEveryMs = 10_000;
@@ -31,6 +31,7 @@ export async function report({ since, waitMs }: KitCall<"report">): Promise<Copy
   let workspaces: WorkspaceView[] = [];
   let unpushed: CopyReport["unpushed"] = null;
   let github: CopyReport["github"] = null;
+  let agents: CopyReport["agents"] = [];
   for (;;) {
     const record = await readRecord();
     const { mtimeMs: movedAt } = await stat(recordFile).catch(() => ({ mtimeMs: 0 }));
@@ -42,6 +43,7 @@ export async function report({ since, waitMs }: KitCall<"report">): Promise<Copy
     ) {
       readAt = Date.now();
       github = record.repository === null ? null : await githubAccount();
+      agents = await installedAgents();
       if (record.step === "ready") {
         project = await storedProject(record);
         workspaces = await workspaceViews(project);
@@ -57,6 +59,7 @@ export async function report({ since, waitMs }: KitCall<"report">): Promise<Copy
       github,
       unpushed,
       workspaces,
+      agents,
       sessions,
     };
     const stamp = hashOf({

@@ -101,8 +101,8 @@ import { SessionsPane } from "../sessions/sessions-pane.tsx";
 import { AnswerCard, type CardSlot } from "../answer-card/answer-card.tsx";
 import { cardTurn } from "../answer-card/card-queue.ts";
 import { useCloseSession } from "../sessions/use-close-session.ts";
-import { agentChoices, choiceOf } from "../agents/agent-choices.ts";
-import { AgentsProvider } from "../agents/agents-context.tsx";
+import { agentChoices, agentIn, choiceOf, choicesIn } from "../agents/agent-choices.ts";
+import { AgentsProvider, OfferedAgentsProvider } from "../agents/agents-context.tsx";
 import {
   isRunning,
   tabLimit,
@@ -583,6 +583,9 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const deckWaits = deckHere && deck === undefined;
   const cloudWaits = stillReads(cloudNow);
   const copyHere = selectedId === undefined ? undefined : cloudPlaces.copies.get(selectedId);
+  const agentsHeld = copyHere?.agents;
+  const choicesHere = useMemo(() => choicesIn(choices, agentsHeld), [choices, agentsHeld]);
+  const agentHere = useMemo(() => agentIn(choicesHere, lastAgent), [choicesHere, lastAgent]);
   useEffect(() => {
     if (!deckWaits) return;
     void openDeck().then((opened) => {
@@ -1977,12 +1980,12 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
           },
           {
             id: "session.new",
-            title: `New ${lastAgent.name} session`,
+            title: `New ${agentHere.name} session`,
             shortcut: { key: "t" },
             available: sessionHere !== undefined && canStartHere,
-            run: newSession(lastAgent.agent),
+            run: newSession(agentHere.agent),
           },
-          ...choices.map(({ agent, name }) => ({
+          ...choicesHere.map(({ agent, name }) => ({
             id: `agent.${agent}` as const,
             title: `Start ${name}`,
             available: sessionHere !== undefined && canStartHere,
@@ -2418,8 +2421,8 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     focusedKey,
     state.notifications,
     state.answerCards,
-    lastAgent,
-    choices,
+    agentHere,
+    choicesHere,
     newWorkspaceIn,
     archivable,
     archivableWorkspace,
@@ -3067,59 +3070,63 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                 hidden={!sessionsShown || (page !== null && !settingsShown)}
                 className="flex min-h-0 flex-1 flex-col"
               >
-                <SessionsPane
-                  agent={lastAgent.agent}
-                  onAgentUsed={agentUsed}
-                  sessions={sessions}
-                  selected={sessionsShown ? (sessionHere ?? null) : null}
-                  holder={holderInRail}
-                  lead={leadHere}
-                  tiled={sessionsShown ? boardTiles : null}
-                  files={centreFiles}
-                  fileHost={setFileHost}
-                  diffPane={
-                    diff !== null && (
-                      <DiffPane
-                        key={hereText}
-                        diff={diff}
-                        listed={changesIn[diff.view]}
-                        front={diffShown}
-                        inline={diffInline}
-                        onInline={setDiffInline}
-                        onNarrow={setDiffNarrow}
-                        review={review}
+                <OfferedAgentsProvider value={tiled ? null : choicesHere}>
+                  <SessionsPane
+                    agent={agentHere.agent}
+                    onAgentUsed={agentUsed}
+                    sessions={sessions}
+                    selected={sessionsShown ? (sessionHere ?? null) : null}
+                    holder={holderInRail}
+                    lead={leadHere}
+                    tiled={sessionsShown ? boardTiles : null}
+                    files={centreFiles}
+                    fileHost={setFileHost}
+                    diffPane={
+                      diff !== null && (
+                        <DiffPane
+                          key={hereText}
+                          diff={diff}
+                          listed={changesIn[diff.view]}
+                          front={diffShown}
+                          inline={diffInline}
+                          onInline={setDiffInline}
+                          onNarrow={setDiffNarrow}
+                          review={review}
+                        />
+                      )
+                    }
+                    viewPane={
+                      <ExtensionSlot
+                        shown={
+                          viewFront !== undefined && sessionsShown && page === null && !tiled
+                            ? {
+                                id: `${hereText ?? ""} ${viewFront.key} ${viewFront.version}`,
+                                view: viewFront,
+                              }
+                            : undefined
+                        }
+                        ground="bg"
+                        context={viewContext}
+                        host={frameHost}
+                        reloads={
+                          viewFront === undefined ? 0 : (viewReloads.get(viewFront.key) ?? 0)
+                        }
+                        testId="centre-view"
                       />
-                    )
-                  }
-                  viewPane={
-                    <ExtensionSlot
-                      shown={
-                        viewFront !== undefined && sessionsShown && page === null && !tiled
-                          ? {
-                              id: `${hereText ?? ""} ${viewFront.key} ${viewFront.version}`,
-                              view: viewFront,
-                            }
-                          : undefined
-                      }
-                      ground="bg"
-                      context={viewContext}
-                      host={frameHost}
-                      reloads={viewFront === undefined ? 0 : (viewReloads.get(viewFront.key) ?? 0)}
-                      testId="centre-view"
-                    />
-                  }
-                  onSessionsFront={showSessions}
-                  closing={closing.checking}
-                  onCloseSession={askToCloseSession}
-                  onMoveSession={moveSession}
-                  resumeAllowed={guide.step === null && !checking}
-                  onAskLink={askTerminalLink}
-                  onAskPaste={askPaste}
-                  notify={notify}
-                  card={cardSlot}
-                  onScreen={setOnScreenTabs}
-                  isCovered={!paneShown}
-                />
+                    }
+                    onSessionsFront={showSessions}
+                    closing={closing.checking}
+                    onCloseSession={askToCloseSession}
+                    onMoveSession={moveSession}
+                    resumeAllowed={guide.step === null && !checking}
+                    onAskLink={askTerminalLink}
+                    onAskPaste={askPaste}
+                    notify={notify}
+                    card={cardSlot}
+                    onScreen={setOnScreenTabs}
+                    isCovered={!paneShown}
+                  />
+                </OfferedAgentsProvider>
               </div>
               {places !== undefined && (
                 <AnswerCard

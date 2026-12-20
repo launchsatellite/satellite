@@ -11,6 +11,8 @@ import { readHookEvent } from "../../main/sessions/hook-listener.ts";
 import { createReportReader, supportReply } from "../../main/sessions/status-reports.ts";
 import type { WorkspaceFolder } from "../../main/workspaces/worktree-nesting.ts";
 import {
+  agentId,
+  type AgentId,
   agentKey,
   copySessionsLimit,
   sessionProgram,
@@ -195,6 +197,15 @@ async function launchOf(call: Open, resumed: boolean): Promise<string[]> {
   }
 }
 
+async function isInstalled(program: string): Promise<boolean> {
+  return (await run("bash", ["-lc", 'command -v -- "$1"', "satellite", program])).exitCode === 0;
+}
+
+export async function installedAgents(): Promise<AgentId[]> {
+  const found = await Promise.all(agentId.options.map(isInstalled));
+  return agentId.options.filter((_, index) => found[index]);
+}
+
 export async function openSession(
   call: Open,
   folders: readonly WorkspaceFolder[],
@@ -213,8 +224,7 @@ export async function openSession(
     await mkdir(join(sessionsFolder, call.id), { recursive: true, mode: 0o700 });
     const launch = await launchOf(call, known !== undefined);
     const [program = ""] = launch;
-    const found = await run("bash", ["-lc", 'command -v -- "$1"', "satellite", program]);
-    if (found.exitCode !== 0) {
+    if (!(await isInstalled(program))) {
       if (known === undefined) await dropFolder(join(sessionsFolder, call.id));
       throw new Error(`${visibleText(program)} isn't installed in this copy.`);
     }

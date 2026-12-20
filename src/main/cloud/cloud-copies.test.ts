@@ -92,7 +92,14 @@ function cloudWith({
   const report = () => ({
     ...{ version: kitVersion, stamp: "b".repeat(64), at: 1 + idleMs, activeAt: 1 },
     step: work === undefined ? "github" : "ready",
-    ...{ setup: "none", github: null, problem, unpushed: work ?? null, workspaces: [] },
+    ...{
+      setup: "none",
+      github: null,
+      problem,
+      unpushed: work ?? null,
+      workspaces: [],
+      agents: ["claude"],
+    },
     sessions: [],
   });
   const command = (args: readonly string[]) => {

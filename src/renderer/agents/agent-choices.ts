@@ -53,6 +53,19 @@ export function agentChoices(custom: readonly CustomAgent[]): AgentChoice[] {
   ];
 }
 
+export function choicesIn(
+  choices: readonly AgentChoice[],
+  held: readonly AgentKey[] | undefined,
+): readonly AgentChoice[] {
+  return held === undefined
+    ? choices
+    : choices.filter(({ agent }) => isCustomAgent(agent) || held.includes(agent));
+}
+
+export function agentIn(offered: readonly AgentChoice[], last: AgentChoice): AgentChoice {
+  return offered.some(({ agent }) => agent === last.agent) ? last : (offered[0] ?? last);
+}
+
 export function choiceOf(choices: readonly AgentChoice[], agent: AgentKey): AgentChoice {
   return choices.find((choice) => choice.agent === agent) ?? claude;
 }
