@@ -30,6 +30,8 @@ function unread(error: unknown): { state: "unread"; problem: string } {
   return { state: "unread", problem: cloudProblem(error) };
 }
 
+const baseShell = "bash -l; exit 0";
+
 export function createCloudSetup(vercel: Vercel, parts: WebParts, changed: () => void) {
   let team: Team | null = null;
   let unsure = false;
@@ -180,7 +182,7 @@ export function createCloudSetup(vercel: Vercel, parts: WebParts, changed: () =>
                 id,
                 copyName({ kind: "base", id: baseId }),
               ],
-              ...["--", "bash", "-l"],
+              ...["--", "bash", "-c", baseShell],
             ]);
             opened.resolve({ args, close });
             await closed.promise;

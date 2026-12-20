@@ -68,7 +68,12 @@ else if (command === "deploy" && signedIn) {
   if (existsSync(output)) {
     await answerSandboxes(folder, args.at(-1)?.replace("satellite=", "") ?? "", "deploy");
   } else process.exitCode = 1;
-} else if (command === "sandbox" && target === "exec" && signedIn && args.at(-1) === "-l") {
+} else if (
+  command === "sandbox" &&
+  target === "exec" &&
+  signedIn &&
+  args.at(-1)?.startsWith("bash -l") === true
+) {
   process.stdout.write("Shell in the base sandbox\r\n$ ");
   process.stdin.resume();
   await new Promise((resolve) => process.stdin.once("data", resolve));

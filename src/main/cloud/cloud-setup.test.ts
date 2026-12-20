@@ -219,7 +219,7 @@ describe("setting up the cloud", () => {
     base.setUp("fra1");
     await settled();
     const { args, close } = await base.open();
-    expect(args).toContain("satellite-base");
+    expect(args.slice(-5)).toEqual(["satellite-base", "--", "bash", "-c", "bash -l; exit 0"]);
     expect(base.view().working).toBe("terminal");
     expect(status()).toBe("running");
     await expect(base.open()).rejects.toThrow("still setting something up");

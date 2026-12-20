@@ -261,8 +261,7 @@ function answered(act: () => void): Promise<Record<string, never>> {
 
 function endingOf(session: Session, exitCode: number, signal: number | undefined): SessionEnding {
   const started = session.pty?.pid !== 0;
-  const isShell = session.program === "shell" || session.program === "cloud-base";
-  const codeFails = exitCode !== 0 && (!isShell || !started);
+  const codeFails = exitCode !== 0 && (session.program !== "shell" || !started);
   const failed = codeFails || signal !== undefined;
   if (!failed || session.endedBySatellite) return "ended";
   return started && session.resumed && session.hooks !== undefined && !session.hooked
