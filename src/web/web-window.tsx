@@ -17,7 +17,7 @@ import { InboxPage, inboxCount } from "../renderer/inbox/inbox-page.tsx";
 import { useProcesses } from "../renderer/processes/use-processes.ts";
 import { workspaceLabel } from "../renderer/projects/use-projects.ts";
 import { holderOf } from "../renderer/projects/workspace-groups.ts";
-import { openByDefault, panelHeaderId, type PanelId } from "../renderer/rail/rail-panels.ts";
+import { panelHeaderId, type PanelId } from "../renderer/rail/rail-panels.ts";
 import { useRailPanels } from "../renderer/rail/use-rail-panels.ts";
 import { liveIn, turnEnded, useSessions } from "../renderer/sessions/use-sessions.ts";
 import { Button } from "../renderer/ui/button.tsx";
@@ -38,6 +38,7 @@ import { WebCopyPage } from "./web-copy-page.tsx";
 import { webEdges, webFrame } from "./web-frame.ts";
 import { keepInterface, readInterface, type WebInterface } from "./web-interface.ts";
 import type { WebPlace, WebPlaces } from "./web-places.ts";
+import { useRailReads } from "./web-rail-reads.tsx";
 import { WebRail } from "./web-rail.tsx";
 import { WebSidebar } from "./web-sidebar.tsx";
 import { LoginBanner, NoCopies, ProblemBanner } from "./web-states.tsx";
@@ -142,9 +143,17 @@ export function WebWindow({
     [copies],
   );
   const panels = useRailPanels(railPlace, isListed);
-  if (railPlace !== null && !panels.settled) {
-    panels.settle(isReady ? openByDefault(key === "main", false) : onlyCloud);
-  }
+  const closeDrawer = useCallback(() => {
+    setDrawer(false);
+  }, []);
+  const reads = useRailReads({
+    place: isReady ? here : undefined,
+    here: isReady ? ref : null,
+    isRailShown: railBeside || drawerShown,
+    ...{ panels, sessions, isListed, notify, onCentre: closeDrawer },
+  });
+  const opensWith = isReady ? reads.opensWith : onlyCloud;
+  if (railPlace !== null && !panels.settled && opensWith !== null) panels.settle(opensWith);
   const processes = useProcesses({
     copy: isReady ? copyId : null,
     live: isReady ? liveIn(sessions.all.filter((tab) => tab.workspace.projectId === copyId)) : "",
@@ -173,9 +182,11 @@ export function WebWindow({
     );
   };
 
+  const { find } = reads;
   const registry = useMemo(
     () =>
       createCommandRegistry([
+        { id: "files.open", title: "Open a file by name", available: isReady, run: find },
         {
           id: "sidebar.toggle",
           title: sidebarShown ? "Hide the sidebar" : "Show the sidebar",
@@ -207,7 +218,20 @@ export function WebWindow({
           },
         },
       ]),
-    [sidebarShown, hasSidebar, railBeside, drawerShown, copyId, isWide, isInbox, keep, go, back],
+    [
+      sidebarShown,
+      hasSidebar,
+      railBeside,
+      drawerShown,
+      copyId,
+      isWide,
+      isInbox,
+      keep,
+      go,
+      back,
+      isReady,
+      find,
+    ],
   );
 
   const askAct = (copy: CloudCopyView, { act, asks }: CopyAct, returnFocusTo: string) => {
@@ -278,7 +302,7 @@ export function WebWindow({
       panels={panels}
       sessions={sessions}
       processes={processes}
-      reads={[]}
+      reads={reads.views}
       onAct={(act) => {
         askAct(here.copy, act, isWide ? panelHeaderId("cloud") : "cloud-header");
       }}
@@ -352,7 +376,7 @@ export function WebWindow({
               isOpened={isReady}
               railHidden={!railBeside}
               start={start}
-              held={{ holder, lead }}
+              held={{ holder, lead, ...reads.centre }}
               sessions={sessions}
               onAct={(act) => {
                 askAct(here.copy, act, "cloud-header");
@@ -428,6 +452,7 @@ export function WebWindow({
           }}
         />
       )}
+      {reads.standing}
     </CommandsProvider>
   );
 }

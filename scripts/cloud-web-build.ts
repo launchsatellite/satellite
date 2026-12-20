@@ -79,7 +79,7 @@ async function buildPage(outDir: string): Promise<void> {
       outDir: resolve(outDir),
       emptyOutDir: true,
       minify: true,
-      assetsInlineLimit: 0,
+      assetsInlineLimit: (file) => file.endsWith(".svg"),
       modulePreload: { polyfill: false },
     },
   });

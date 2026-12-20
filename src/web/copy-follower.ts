@@ -343,6 +343,10 @@ export function createCopyFollower(api: WebApi) {
       if (one?.copy.state !== "on") return refused("refused", "That copy isn't on.");
       return resultOf(await api.tell({ call: "close", copy: one.copy.id, id: session }));
     },
+    whileShown: (): AbortSignal => shown.signal,
+    heard: (reply: WebReply<unknown>) => {
+      if (problem === null) heedAll(reply);
+    },
     lookAgain: () => void askAnew(),
     follow: (place: string | null) => {
       if (place === front) return;

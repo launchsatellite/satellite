@@ -128,6 +128,18 @@ const cart = {
   ...{ path: "src/cart.ts", from: null, letter: "M", tracked: true, kind: "text" },
   ...{ added: 1, removed: 1, stamp: "cart-1", stamped: true },
 };
+const openPull = {
+  ...{ kind: "found", number: 7, url: "https://github.com/acme/shop/pull/7", host: "github.com" },
+  ...{ state: "open", base: "main", head: "fix/login", crossRepository: false, branch: "main" },
+  ...{ mergeable: "mergeable", mergeState: "blocked", review: "none", reviewers: [], needs: [] },
+  ...{ counts: { failed: 1, pending: 0, passed: 0, total: 1 }, headOid: null, detail: null },
+  checks: [
+    {
+      ...{ name: "<img src=x onerror=alert(1)>\u202etest", workflow: null, result: "failed" },
+      ...{ url: "https://github.com/acme/shop/actions/runs/1", job: "12" },
+    },
+  ],
+};
 const entry = (name: string, kind: string) => ({ name, kind, ignored: false });
 
 function stoppedFile(folder: string, sandbox: string, session: string): string {
@@ -160,7 +172,7 @@ function stopProcess(
   return { ok: true, value: {} };
 }
 
-function answerTo(channel: string, rows: () => object[]): unknown {
+function answerTo(channel: string, folder: string, rows: () => object[]): unknown {
   switch (channel) {
     case "changes.list":
       return {
@@ -190,7 +202,11 @@ function answerTo(channel: string, rows: () => object[]): unknown {
     case "files.find":
       return { kind: "found", paths: ["cloud.md"] };
     case "pullRequest.read":
-      return { kind: "absent", reason: "not-pushed" };
+      return existsSync(join(folder, "..", "copy-pr"))
+        ? openPull
+        : { kind: "absent", reason: "not-pushed" };
+    case "pullRequest.log":
+      return { kind: "lines", lines: ["<b>1 test failed</b>"], more: false };
     case "processes.list":
       return { at: 1, rows: rows(), more: [] };
     default:
@@ -397,7 +413,7 @@ export async function answerSandboxes(
         ? { ok: false, error: elsewhere }
         : channel === "processes.stop"
           ? stopProcess(folder, running, request)
-          : { ok: true, value: answerTo(channel, () => processesIn(folder, running)) };
+          : { ok: true, value: answerTo(channel, folder, () => processesIn(folder, running)) };
     return [{ stream: "stdout", data: JSON.stringify(answer) }, { command: { exitCode: 0 } }];
   }
   if (args.includes("close")) {
