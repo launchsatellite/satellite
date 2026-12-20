@@ -122,6 +122,7 @@ describe("cloning a cloud project", () => {
     ended.resolve(undefined);
     await stop();
     expect(await answer).toEqual({ outcome: "canceled" });
+    await expect(clone("acme/site")).rejects.toThrow("is closing");
     expect(await readdir(code)).toEqual([]);
   });
 
