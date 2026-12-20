@@ -171,9 +171,11 @@ describe("cloning a cloud project", () => {
       expect(held).toEqual([]);
     });
     expect(await readdir(join(code, "site"))).toEqual(["half"]);
+    let swaps = 0;
     const swapped: typeof runTool = async (_tool, args) => {
       const folder = args.at(-1) ?? "";
-      await rename(folder, `${folder}-moved`);
+      swaps += 1;
+      await rename(folder, `${folder}-${String(swaps)}`);
       await mkdir(folder);
       return refused;
     };
