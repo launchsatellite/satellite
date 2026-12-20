@@ -1,3 +1,4 @@
+import type { Terminal } from "@xterm/xterm";
 import { useEffect, useRef, useState } from "react";
 import {
   bridgeLimits,
@@ -38,6 +39,7 @@ interface SignInTerminalProps {
   onDone: () => void;
   onClose: () => void;
   onAskLink: (address: string) => void;
+  onCopyCode?: ((printed: string) => void) | undefined;
   notify: Notify;
 }
 
@@ -52,15 +54,28 @@ function endedWith(words: TerminalWords, ending: SessionEnding): string {
   return ending === "ended" ? words.ended : words.stopped;
 }
 
+function printedIn({ buffer: { active } }: Terminal): string {
+  let text = "";
+  for (let row = 0; row < active.length; row += 1) {
+    const line = active.getLine(row);
+    if (line !== undefined) {
+      text += `${line.isWrapped ? "" : "\n"}${line.translateToString(true)}`;
+    }
+  }
+  return text;
+}
+
 export function SignInTerminal({
   signIn,
   words = signInWords,
   onDone,
   onClose,
   onAskLink,
+  onCopyCode,
   notify,
 }: SignInTerminalProps) {
   const host = useRef<HTMLDivElement>(null);
+  const printed = useRef<() => string>(() => "");
   const outward = useRef({ onDone, onAskLink, notify });
   const [notice, setNotice] = useState<string | undefined>(words.opening);
   const [asked] = useState(signIn);
@@ -83,6 +98,7 @@ export function SignInTerminal({
       else tell(step.refuse, "error");
     });
     terminal.open(element);
+    printed.current = () => printedIn(terminal);
     const width = () => (element.clientWidth === 0 ? undefined : fit.proposeDimensions()?.cols);
     terminal.resize(width() ?? terminal.cols, signInRows);
     let cols = terminal.cols;
@@ -175,6 +191,17 @@ export function SignInTerminal({
         <p role="status" className="min-w-0 flex-1 text-[13px] text-fg2">
           {notice}
         </p>
+        {onCopyCode !== undefined && (
+          <Button
+            testId="copy-sign-in-code"
+            size="small"
+            onClick={() => {
+              onCopyCode(printed.current());
+            }}
+          >
+            Copy the code
+          </Button>
+        )}
         <Button testId="close-sign-in" variant="secondary" size="small" onClick={onClose}>
           Close
         </Button>

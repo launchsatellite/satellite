@@ -17,6 +17,7 @@ import { DeckTile } from "../renderer/ui/deck-tile.tsx";
 import type { Notify } from "../renderer/ui/toast.tsx";
 import type { AgentKey, CloudCopyView, WorkspaceRef } from "../shared/bridge-contract.ts";
 import { visibleText } from "../shared/visible-text.ts";
+import { WebCopySteps } from "./web-copy-steps.tsx";
 import { webEdges, webFrame } from "./web-frame.ts";
 
 export type HeldPlace = Pick<ComponentProps<typeof SessionsPane>, "holder" | "lead">;
@@ -189,6 +190,8 @@ export function WebCopyPage({
       )}
       {isOpened ? (
         <CopySessions copy={copy} here={here} held={held} sessions={sessions} notify={notify} />
+      ) : copy.step !== null && (copy.state === "making" || copy.state === "failed") ? (
+        <WebCopySteps copy={copy} onAct={onAct} notify={notify} />
       ) : (
         <CloudWaiting
           copy={copy}

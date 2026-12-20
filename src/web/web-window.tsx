@@ -32,6 +32,7 @@ import {
   type WorkspaceRef,
 } from "../shared/bridge-contract.ts";
 import type { CopyFollower, Followed } from "./copy-follower.ts";
+import { WebAdd } from "./web-add.tsx";
 import { useCopyActs } from "./use-copy-acts.ts";
 import { WebCopies } from "./web-copies.tsx";
 import { WebCopyPage } from "./web-copy-page.tsx";
@@ -121,10 +122,12 @@ export function WebWindow({
     if (isGone) forget();
   }, [isGone, forget]);
   const isInbox = place.page === "inbox";
+  const isAdd = place.page === "add";
+  const isAside = isInbox || isAdd;
   useEffect(() => {
-    const copy = isInbox ? readInterface(storage).copy : copyId;
+    const copy = isAside ? readInterface(storage).copy : copyId;
     keepInterface(storage, { ...kept, copy });
-  }, [kept, isInbox, copyId]);
+  }, [kept, isAside, copyId]);
   const { see } = sessions;
   useEffect(() => {
     if (ref !== null && isReady && !document.hidden) see(ref);
@@ -195,6 +198,12 @@ export function WebWindow({
             if (isWide) keep({ rail: !railBeside });
             else setDrawer(!drawerShown);
             focusSoon(railBeside || drawerShown ? "rail-show" : "rail-hide");
+          },
+        },
+        {
+          ...{ id: "project.add", title: "Add a project", available: true },
+          run: () => {
+            go({ page: "add" });
           },
         },
         {
@@ -286,7 +295,7 @@ export function WebWindow({
     />
   );
   const askedCopy = copies.find(({ id }) => id === acts.asked?.id);
-  const isList = !isInbox && here === undefined;
+  const isList = !isAside && here === undefined;
 
   return (
     <CommandsProvider registry={registry}>
@@ -360,6 +369,15 @@ export function WebWindow({
               notify={notify}
             />
           )}
+          {isAdd && (
+            <WebAdd
+              follower={follower}
+              followed={followed}
+              places={places}
+              start={hasSidebar ? start : null}
+              notify={notify}
+            />
+          )}
           {isList && (
             <>
               {!sidebarShown && (
@@ -371,6 +389,15 @@ export function WebWindow({
                   className="h-12 gap-2 border-b border-line"
                 >
                   {hasSidebar ? start : <Twin height={18} />}
+                  <span className="flex-1" />
+                  <CommandButton
+                    command="project.add"
+                    variant="ghost"
+                    icon="plus"
+                    label="Add a project"
+                    tooltip="Add a project"
+                    testId="web-list-add"
+                  />
                 </TopRow>
               )}
               {copies.length + unnamed.length === 0 ? (

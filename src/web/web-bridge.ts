@@ -74,6 +74,8 @@ export function createWebBridge(
     handled("cloud.end", ({ copy, session }) => follower.end(copy, session)),
     handled("cloud.processes", asks.processes),
     handled("cloud.stop-process", asks.stopProcess),
+    handled("cloud.add", (asked) => follower.add({ call: "add", ...asked })),
+    handled("cloud.add-deck", () => follower.add({ call: "add-deck" })),
     handled("links.open", linkOpener(openTab)),
     handled("sessions.resumable", () => ({
       ok: true,

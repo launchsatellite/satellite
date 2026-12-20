@@ -1,0 +1,23 @@
+{
+  "description": "A web app with a base sandbox that holds Claude Code and Codex, one copy asleep and no GitHub sign-in yet, for adding a project and the Deck.",
+  "guarded": true,
+  "signedIn": false,
+  "copies": [
+    {
+      "id": "base",
+      "agents": "claude=2.1.353 codex=0.179.0",
+      "settings": "claude 30m keep listed",
+      "status": "stopped",
+      "vcpus": 2,
+      "unpushed": "-"
+    },
+    {
+      "id": "7d1e5b90-2f64-4a3d-b8c7-1e6d0f9a2b35",
+      "repository": "acme/docs",
+      "settings": "codex 30m expire listed",
+      "status": "stopped",
+      "vcpus": 2,
+      "unpushed": "-"
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 import { isFree } from "../cloud/act-rules.ts";
-import { minuteMs } from "../cloud/cloud-copy.ts";
+import { deckId, minuteMs } from "../cloud/cloud-copy.ts";
 import { quietAt } from "../cloud/copy-quiet.ts";
 import { placeOf, shownCopy, type ViewedCopy } from "../cloud/copy-view.ts";
 import type { WebBase, WebCopy } from "../cloud/web-calls.ts";
@@ -10,7 +10,7 @@ import type {
   CloudAct,
   CloudCopyView,
 } from "../shared/bridge-contract.ts";
-import type { WebActCall, WebApi, WebProblem, WebReply } from "./web-api-client.ts";
+import type { WebActCall, WebAddCall, WebApi, WebProblem, WebReply } from "./web-api-client.ts";
 
 export interface Followed {
   readonly copies: readonly CloudCopyView[] | null;
@@ -18,8 +18,13 @@ export interface Followed {
   readonly busy: ReadonlySet<string>;
   readonly opened: ReadonlySet<string>;
   readonly pro: boolean;
+  readonly adding: Adding | null;
   readonly problem: WebProblem | null;
   readonly canAsk: boolean;
+}
+export interface Adding {
+  readonly name: string;
+  readonly problem: string | null;
 }
 export type CopyFollower = ReturnType<typeof createCopyFollower>;
 export interface RunningCopy {
@@ -52,6 +57,7 @@ const frontQuickMs = 3000;
 const firstRetryMs = 2000;
 const hiddenMs = 30_000;
 const pressEveryMs = minuteMs;
+const lost = " The copy may still be made, and this page opens it once it shows.";
 
 export function waitAfter(
   problem: WebProblem | null,
@@ -83,18 +89,17 @@ function resultOf(reply: WebReply<null>): BridgeResult<Record<string, never>> {
   return problemResult(reply.problem);
 }
 
+function problemSentence(problem: WebProblem): string {
+  if (problem.kind === "login") return "Your Vercel login ended. Sign in again.";
+  if (problem.kind === "limit") return "Vercel asks for a pause. Try again in a minute.";
+  return problem.message;
+}
+
 export function problemResult(problem: WebProblem): BridgeResult<never> {
-  switch (problem.kind) {
-    case "login":
-      return refused("refused", "Your Vercel login ended. Sign in again.");
-    case "limit":
-      return refused("limit", "Vercel asks for a pause. Try again in a minute.");
-    case "closed":
-      return refused("refused", problem.message);
-    case "refused":
-    case "failed":
-      return refused("failed", problem.message);
-  }
+  const codes = { login: "refused", closed: "refused", limit: "limit" } as const;
+  const code =
+    problem.kind === "refused" || problem.kind === "failed" ? "failed" : codes[problem.kind];
+  return refused(code, problemSentence(problem));
 }
 
 function callOf(
@@ -127,11 +132,12 @@ export function createCopyFollower(api: WebApi) {
   const reading = new Map<string, Reading>();
   let known: ReadonlyMap<string, Known> | null = null;
   let plan: WebBase["plan"] | undefined;
+  let adding: Adding | null = null;
   let problem: WebProblem | null = null;
   let canAsk = true;
   let followed: Followed = {
     ...{ copies: null, unnamed: [], busy: new Set(), opened: new Set(), pro: false },
-    ...{ problem, canAsk },
+    ...{ adding, problem, canAsk },
   };
   let front: string | null = null;
   let frontNext: ReturnType<typeof setTimeout> | undefined;
@@ -156,7 +162,7 @@ export function createCopyFollower(api: WebApi) {
           hasOpened && !acting.has(place) ? [place] : [],
         ),
       ),
-      ...{ busy: new Set(acting.keys()), pro: free === false, problem, canAsk },
+      ...{ busy: new Set(acting.keys()), pro: free === false, adding, problem, canAsk },
     };
     for (const listener of listeners) listener();
   };
@@ -244,11 +250,13 @@ export function createCopyFollower(api: WebApi) {
     followFront();
   };
 
-  const readPlan = async () => {
+  const readBase = async (): Promise<WebReply<WebBase>> => {
     const reply = await api.base(shown.signal);
-    if (!reply.ok) return;
-    plan = reply.value.plan;
-    show();
+    if (reply.ok) {
+      plan = reply.value.plan;
+      show();
+    }
+    return reply;
   };
 
   const take = (copies: readonly WebCopy[], ended: readonly string[]) => {
@@ -287,7 +295,7 @@ export function createCopyFollower(api: WebApi) {
     take(reply.value, ended);
     askIn(moves === 0 ? listEveryMs : Math.min(firstRetryMs * 2 ** moves, listEveryMs));
     readDue();
-    if (plan === undefined) void readPlan();
+    if (plan === undefined) void readBase();
     show();
   };
 
@@ -331,9 +339,43 @@ export function createCopyFollower(api: WebApi) {
       if (!reply.ok) await reading.get(place)?.done;
       return resultOf(reply);
     },
-    running: (place: string): RunningCopy | null => {
+    base: async (): Promise<BridgeResult<WebBase>> => {
+      const reply = await readBase();
+      if (reply.ok) return reply;
+      heedAll(reply);
+      return problemResult(reply.problem);
+    },
+    add: async (asked: WebAddCall): Promise<BridgeResult<{ id: string }>> => {
+      if (adding?.problem === null) {
+        return refused("limit", "Satellite is still making another copy. Try again soon.");
+      }
+      const name = asked.call === "add" ? asked.repository : deckId;
+      adding = { name, problem: null };
+      show();
+      const reply = await api.add(asked);
+      if (reply.ok) {
+        adding = null;
+        const id = placeOf(reply.value);
+        const one = {
+          ...{ copy: reply.value, report: null, problem: null, isNew: false, quietAt: null },
+          ...{ hasOpened: false, readAt: 0 },
+        };
+        known = new Map(known).set(id, one);
+        show();
+        void askAnew();
+        return { ok: true, value: { id } };
+      }
+      if (!heedAll(reply)) await askAnew();
+      const isLost = reply.problem.kind === "failed";
+      if (isLost && problem === null && !shown.signal.aborted) askIn(frontAgainMs);
+      const said = `${problemSentence(reply.problem)}${isLost ? lost : ""}`;
+      adding = { name, problem: said };
+      show();
+      return refused(reply.problem.kind === "limit" ? "limit" : "failed", said);
+    },
+    running: (place: string, isSigningIn = false): RunningCopy | null => {
       const one = known?.get(place);
-      if (one?.copy.state !== "on" || !one.hasOpened) return null;
+      if (one?.copy.state !== "on" || !(one.hasOpened || isSigningIn)) return null;
       const { id, session } = one.copy;
       const sessions = one.report?.sessions ?? [];
       return { id, session, isBusy: acting.has(place), sessions };
