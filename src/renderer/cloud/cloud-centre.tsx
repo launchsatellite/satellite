@@ -79,14 +79,22 @@ export function CloudWaiting({
   onAct,
   onKeep,
   onShowPage,
+  onConnect,
 }: {
   copy: CloudCopyView;
   onAct: (act: CopyAct) => void;
   onKeep: () => void;
   onShowPage: (() => void) | undefined;
+  onConnect: (() => void) | undefined;
 }) {
   const now = useSharedNow();
-  const { text, act } = waitingWords(copy, now);
+  const { text, act } =
+    onConnect === undefined
+      ? waitingWords(copy, now)
+      : {
+          text: "Vercel is signed out. This is the copy as Satellite last saw it.",
+          act: null,
+        };
   const offered = copyActs(copy, now).find((one) => one.act === act);
   return (
     <div className="grid flex-1 grid-rows-[minmax(24px,2fr)_auto_minmax(24px,3fr)] justify-items-center overflow-y-auto p-6 text-center">
@@ -99,6 +107,11 @@ export function CloudWaiting({
             </span>
           )}
         </p>
+        {onConnect !== undefined && (
+          <Button size="large" testId="cloud-waiting-connect" onClick={onConnect}>
+            Connect Vercel
+          </Button>
+        )}
         {offered !== undefined && (
           <div className="flex flex-wrap justify-center gap-3">
             <Button
