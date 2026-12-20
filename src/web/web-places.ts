@@ -76,12 +76,16 @@ export function createWebPlaces(browser: Browser, last: string | null) {
   if (location.hash === "" && last !== null && history.state === null) {
     write({ page: "copy", copy: last, workspace: "main" }, false);
   }
+  let isCovering = false;
   const heed = () => {
+    if (keptNow().isCovered && !isCovering) {
+      history.back();
+      return;
+    }
     show();
     if (place.page === "copies" && location.hash !== "") write(copies, false);
   };
   heed();
-  if (keptNow().isCovered) write(place, false);
   browser.addEventListener("popstate", heed);
 
   return {
@@ -100,9 +104,11 @@ export function createWebPlaces(browser: Browser, last: string | null) {
     },
     isCovered: () => keptNow().isCovered,
     cover: () => {
+      isCovering = true;
       if (!keptNow().isCovered) write(place, true, true);
     },
     uncover: () => {
+      isCovering = false;
       if (keptNow().isCovered) history.back();
     },
     swap: (next: WebPlace) => {

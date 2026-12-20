@@ -56,12 +56,14 @@ export function PhoneCopyBar({
   copy,
   project,
   workspace,
+  railShown,
   onBack,
   onMore,
 }: {
   copy: CloudCopyView;
   project: ProjectView;
   workspace: WorkspaceView;
+  railShown: boolean;
   onBack: () => void;
   onMore: () => void;
 }) {
@@ -82,7 +84,13 @@ export function PhoneCopyBar({
         )}
       </h1>
       {isOpen(copy) && (
-        <PhoneCommand command="rail.toggle" icon="rail" label="Show the rail" testId="rail-show" />
+        <PhoneCommand
+          command="rail.toggle"
+          icon="rail"
+          label="Show the rail"
+          testId="rail-show"
+          expanded={railShown}
+        />
       )}
       {(isOpen(copy) || copyActs(copy, now).length > 0) && (
         <PhoneButton icon="more" label="More" testId="phone-more" onClick={onMore} />

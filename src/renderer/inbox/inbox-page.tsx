@@ -146,7 +146,7 @@ function Item({
           {sentence}
         </span>
       </button>
-      <span className="absolute top-1/2 right-3 flex -translate-y-1/2 items-center gap-1 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 phone:right-1 phone:opacity-100">
+      <span className="absolute top-1/2 right-3 flex -translate-y-1/2 items-center gap-1 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 phone:right-1 touch:opacity-100">
         <Button
           variant="primary"
           size="small"

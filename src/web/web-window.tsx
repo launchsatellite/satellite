@@ -39,7 +39,7 @@ import type { CopyFollower, Followed } from "./copy-follower.ts";
 import { PhoneCopyBar, PhoneCopySheet } from "./phone-copy.tsx";
 import { PhoneProjects } from "./phone-projects.tsx";
 import { WebAdd } from "./web-add.tsx";
-import { useBackCloses } from "./use-back-closes.ts";
+import { phone, useBackCloses } from "./use-back-closes.ts";
 import { useCopyActs } from "./use-copy-acts.ts";
 import { WebCopies } from "./web-copies.tsx";
 import { WebCopyPage } from "./web-copy-page.tsx";
@@ -52,7 +52,6 @@ import { WebSidebar } from "./web-sidebar.tsx";
 import { LoginBanner, NoCopies, ProblemBanner } from "./web-states.tsx";
 import { showWebTheme } from "./web-theme.ts";
 
-const sidebarFrom = 700;
 const onlyCloud: ReadonlySet<PanelId> = new Set(["cloud"]);
 const storage = () => window.localStorage;
 
@@ -98,6 +97,7 @@ export function WebWindow({
 }) {
   const { unnamed, opened, problem, pro, plan } = followed;
   const width = useSyncExternalStore(onResize, () => window.innerWidth);
+  const isPhone = useSyncExternalStore(onResize, () => matchMedia(phone).matches);
   const [kept, setKept] = useState(() => readInterface(storage));
   const [drawer, setDrawer] = useState(false);
   const [sheet, setSheet] = useState(false);
@@ -147,7 +147,7 @@ export function WebWindow({
     if (ref !== null && isReady && !document.hidden) see(ref);
   }, [ref, isReady, see]);
 
-  const hasSidebar = width >= sidebarFrom;
+  const hasSidebar = !isPhone;
   const isWide = width >= railFoldsBelow;
   const sidebarShown = hasSidebar && kept.sidebar;
   const railBeside = isWide && kept.rail && here !== undefined;
@@ -160,9 +160,9 @@ export function WebWindow({
     acts.ask(null);
   });
   useEffect(() => {
-    const isTouch = !hasSidebar && matchMedia("(pointer: coarse)").matches;
+    const isTouch = matchMedia("(pointer: coarse)").matches;
     document.documentElement.toggleAttribute("data-keeps-focus", isTouch);
-  }, [hasSidebar]);
+  }, []);
 
   const railPlace = here === undefined ? null : isReady ? `${here.copy.id}/${key}` : here.copy.id;
   const isListed = useCallback(
@@ -457,6 +457,7 @@ export function WebWindow({
                     copy={here.copy}
                     project={here.project}
                     workspace={here.workspace}
+                    railShown={drawerShown}
                     onBack={back}
                     onMore={() => {
                       setSheet(true);
