@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { agentNames } from "../../shared/agent-names.ts";
 import {
   agentId,
@@ -137,10 +137,6 @@ interface CloudAgentsProps {
   notify: Notify;
 }
 
-function showWhole(element: HTMLElement | null) {
-  element?.scrollIntoView({ block: "nearest" });
-}
-
 function BaseRow({
   region,
   working,
@@ -155,6 +151,10 @@ function BaseRow({
   notify: Notify;
 }) {
   const [open, setOpen] = useState(false);
+  const terminal = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (open) terminal.current?.scrollIntoView({ block: "nearest" });
+  }, [open]);
   return (
     <>
       <Row
@@ -181,7 +181,7 @@ function BaseRow({
         )}
       </Row>
       {open && (
-        <div ref={showWhole} className="border-t border-line px-4 py-3">
+        <div ref={terminal} className="border-t border-line px-4 py-3">
           <SignInTerminal
             signIn={{ program: "cloud-base" }}
             words={baseWords}
