@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 import {
   type CloudAct,
   type CloudCopyView,
+  type CloudSize,
   interfaceLimits,
   type AgentKey,
   type CustomAgent,
@@ -133,7 +134,7 @@ import { AddCloudCopyPage } from "../cloud/add-cloud-copy.tsx";
 import { useCloud } from "../cloud/use-cloud.ts";
 import { CloudHeader, CloudWaiting } from "../cloud/cloud-centre.tsx";
 import { CloudPanel, CloudSummary } from "../cloud/cloud-panel.tsx";
-import { isOpen, type CopyAct } from "../cloud/cloud-words.ts";
+import { isOpen, isPro, type CopyAct } from "../cloud/cloud-words.ts";
 import { CloudActDialog } from "../cloud/cloud-act-dialog.tsx";
 import { stillReads } from "../cloud/cloud-places.ts";
 import { useCloudPlaces } from "../cloud/use-cloud-places.ts";
@@ -782,11 +783,13 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const [askedAct, setAskedAct] = useState<AskedAct | null>(null);
   const askedCopy = askedAct === null ? undefined : cloudPlaces.copies.get(askedAct.id);
   if (askedAct !== null && askedCopy === undefined) setAskedAct(null);
-  const actOn = (copy: CloudCopyView, act: CloudAct) => {
+  const actOn = (copy: CloudCopyView, act: CloudAct, size: CloudSize | null = null) => {
     setAskedAct(null);
-    void invoke("cloud.act", { copy: copy.id, act, unpushed: copy.unpushed }).then((answer) => {
-      if (!answer.ok) notify(answer.error.message, "error");
-    });
+    void invoke("cloud.act", { copy: copy.id, act, unpushed: copy.unpushed, size }).then(
+      (answer) => {
+        if (!answer.ok) notify(answer.error.message, "error");
+      },
+    );
   };
   const askAct = (copy: CloudCopyView, { act, asks }: CopyAct, returnFocusTo: string) => {
     if (asks) setAskedAct({ id: copy.id, act, returnFocusTo });
@@ -3312,8 +3315,9 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
               onClose={() => {
                 setAskedAct(null);
               }}
-              onConfirm={() => {
-                actOn(askedCopy, askedAct.act);
+              pro={isPro(cloud)}
+              onConfirm={(size) => {
+                actOn(askedCopy, askedAct.act, size);
               }}
             />
           )}

@@ -1,4 +1,4 @@
-import type { CloudAct, CloudCopyView } from "../../shared/bridge-contract.ts";
+import type { CloudAct, CloudCopyView, CloudView } from "../../shared/bridge-contract.ts";
 import { ageReadout } from "../processes/process-words.ts";
 
 const steps: Record<NonNullable<CloudCopyView["step"]>, string> = {
@@ -28,6 +28,11 @@ export const stateNames: Record<CloudCopyView["state"], string> = {
 };
 const minuteMs = 60_000;
 const soonMs = 5 * minuteMs;
+
+export function isPro(cloud: CloudView | null | undefined): boolean {
+  const plan = cloud?.account.state === "connected" ? cloud.account.team?.plan : undefined;
+  return plan === "pro" || plan === "enterprise";
+}
 
 export function isOpen({ state, step }: CloudCopyView): boolean {
   return state === "on" && step === "ready";
@@ -86,6 +91,9 @@ export function copyActs({ state, step, working }: CloudCopyView): CopyAct[] {
       ? [{ act: "wake", name: "Wake", asks: false } as const]
       : [{ act: "stop", name: "Stop", asks: working } as const]),
     ...(state === "on" ? [{ act: "restart", name: "Restart", asks: working } as const] : []),
+    ...(state === "on" || state === "asleep"
+      ? [{ act: "resize", name: "Change size…", asks: true } as const]
+      : []),
     { act: "remove", name: "Remove…", asks: true },
   ];
 }

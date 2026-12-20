@@ -253,7 +253,10 @@ describe("the Vercel account", () => {
     await team();
     ran.length = 0;
     const wake = () =>
-      handlers["cloud.act"]({ copy: crypto.randomUUID(), act: "wake", unpushed: "" }, owner);
+      handlers["cloud.act"](
+        { copy: crypto.randomUUID(), act: "wake", unpushed: "", size: null },
+        owner,
+      );
     const answers = await Promise.allSettled([wake(), wake(), wake()]);
     for (const answer of answers) {
       expect(answer).toMatchObject({ reason: { message: "That cloud copy isn't on this team." } });

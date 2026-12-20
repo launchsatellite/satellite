@@ -124,7 +124,8 @@ function cloudWith({
     }
     if (method === "PATCH") {
       if (noteFails) throw new CloudRefusal(500, "Try later.");
-      sandbox = { ...sandbox, ...body };
+      const networkPolicy = sandbox?.["networkPolicy"];
+      sandbox = { ...sandbox, ...body, networkPolicy };
       return [{ sandbox }];
     }
     if (path.endsWith("/stop")) {
@@ -409,6 +410,22 @@ describe("cloud copies", () => {
     );
     await expect(again.copies.act(id, "wake", "")).rejects.toThrow("changed meanwhile");
     await again.copies.stop();
+
+    for (const [state, after] of [
+      ["running", "running"],
+      ["stopped", "stopped"],
+    ] as const) {
+      const sized = await kept({ state, work: { names: ["fix/login"], more: 0 } });
+      if (state === "running") await sized.reads({ step: "ready" });
+      await expect(sized.copies.act(id, "resize", "", 8)).rejects.toThrow("Pro plan");
+      await sized.copies.act(id, "resize", "", 2);
+      expect(sized.left()).toMatchObject({
+        status: after,
+        resources: { vcpus: 2, memory: 4096 },
+      });
+      expect(sized.requests.some(({ path }) => path.endsWith("/stop"))).toBe(state === "running");
+      await sized.copies.stop();
+    }
 
     for (const [afterStop, said] of [
       [{ currentSessionId: "ses_2" }, "changed meanwhile"],

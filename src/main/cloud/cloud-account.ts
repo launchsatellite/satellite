@@ -313,10 +313,10 @@ export function createCloudAccount({
         }
         return { id: copies.add(asked, base.region) };
       },
-      "cloud.act": async ({ copy, act, unpushed }) => {
+      "cloud.act": async ({ copy, act, unpushed, size }) => {
         allow();
-        if (act === "wake" || act === "restart" || act === "retry") await recheckTeam();
-        await copies.act(copy, act, unpushed);
+        if (act !== "stop" && act !== "remove") await recheckTeam();
+        await copies.act(copy, act, unpushed, size);
         return {};
       },
       "cloud.end": async ({ copy, session }) => {

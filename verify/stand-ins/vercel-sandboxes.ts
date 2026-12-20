@@ -17,7 +17,10 @@ const made = z.object({
   timeout: z.number(),
   tags: z.record(z.string(), z.string()),
 });
-const changed = z.object({ tags: z.record(z.string(), z.string()) });
+const changed = z.object({
+  tags: z.record(z.string(), z.string()),
+  resources: z.object({ vcpus: z.number() }).optional(),
+});
 const command = z.object({ args: z.array(z.string()) });
 const project = {
   id: "prj_verify",
@@ -158,8 +161,11 @@ export async function answerSandboxes(
       );
       return keep({});
     }
-    if (method === "PATCH") one.tags = changed.parse(body()).tags;
-    else one["status"] = "running";
+    if (method === "PATCH") {
+      const { tags, resources } = changed.parse(body());
+      one.tags = tags;
+      if (resources !== undefined) one["vcpus"] = resources.vcpus;
+    } else one["status"] = "running";
     return keep({ sandbox: one });
   }
   const run = { id: one["currentSessionId"], status: "running", createdAt: 1, timeout: 900_000 };

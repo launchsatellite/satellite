@@ -4,7 +4,7 @@ import { unpushedSoFar, type CloudCopy, type CopyState } from "./cloud-copy.ts";
 import { hasWorkingAgent, readReport, stopNoted } from "./copy-renewal.ts";
 import { unpushedIn, type ReadCopy } from "./unpushed-work.ts";
 
-export type CopyAct = "stop" | "restart" | "wake" | "remove";
+export type CopyAct = "stop" | "restart" | "resize" | "wake" | "remove";
 export type SeenCopy = Pick<CloudCopy, "id" | "state" | "session">;
 export type ActTrouble = "gone" | "changed" | "unconfirmed";
 
@@ -60,6 +60,7 @@ async function isGone(
 
 export function fitsAct(act: CopyAct, state: CopyState): boolean {
   if (act === "stop" || act === "restart") return state === "on";
+  if (act === "resize") return state === "on" || state === "asleep";
   return act === "remove" || state === "asleep" || state === "failed";
 }
 

@@ -32,6 +32,7 @@ import type {
   BridgeRequest,
   CloudAct,
   CloudCopyView,
+  CloudSize,
   CloudTeam,
   CloudView,
   SessionStatus,
@@ -46,6 +47,10 @@ type Asked = BridgeRequest<"cloud.add">;
 interface Making {
   readonly asked: Asked;
   readonly problem: string | null;
+}
+interface ActDetails {
+  readonly unpushed: string;
+  readonly size: CloudSize | null;
 }
 interface Known extends ReadCopy {
   readonly isNew: boolean;
@@ -103,11 +108,13 @@ function problemOf(report: CopyReport | null): string | null {
   return said;
 }
 
+const needsPro = "That size or quiet time needs Vercel's Pro plan.";
 const unreached = "Satellite couldn't reach that session. It may still run in the copy.";
 
 const actStates = {
   stop: "stopping",
   restart: "waking",
+  resize: "waking",
   wake: "waking",
   remove: "removing",
   retry: "making",
@@ -129,7 +136,7 @@ function shownCopy(one: Known, act: CloudAct | undefined, limitMs: number): Clou
     {
       ...{ id, repository, agent, size, quiet },
       state:
-        act !== undefined
+        act !== undefined && !(act === "resize" && state === "asleep")
           ? actStates[act]
           : making
             ? step === "failed"
@@ -357,7 +364,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     of: Team,
     one: Known,
     act: CloudAct,
-    unpushed: string,
+    { unpushed, size }: ActDetails,
     signal: AbortSignal,
   ) => {
     const reach = async (limit: AbortSignal): Promise<CloudClient> => {
@@ -374,6 +381,12 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     else if (act === "restart") {
       const asleep = await sleepCopy(client, current, cloudProblem, signal);
       await wakeCopy(await reach(AbortSignal.timeout(undoMs)), asleep, signal);
+    } else if (act === "resize") {
+      if (size === null) throw new BridgeFailure("refused", "Choose a size first.");
+      const isOn = fresh.state === "on";
+      const asleep = isOn ? await sleepCopy(client, current, cloudProblem, signal) : fresh;
+      const sized = await client.change(asleep, asleep, { ...asleep, size });
+      if (isOn) await wakeCopy(await reach(AbortSignal.timeout(undoMs)), sized, signal);
     } else if (act === "wake") await wakeCopy(client, fresh, signal);
     else if (act === "retry") await retry(client, current);
     else {
@@ -386,11 +399,11 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     of: Team,
     one: Known,
     act: CloudAct,
-    unpushed: string,
+    asked: ActDetails,
     signal: AbortSignal,
   ) => {
     try {
-      await perform(of, one, act, unpushed, signal);
+      await perform(of, one, act, asked, signal);
     } finally {
       if (!signal.aborted) await lookAgain(of, signal);
     }
@@ -426,7 +439,12 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
   };
 
   return {
-    async act(id: string, act: CloudAct, unpushed: string): Promise<void> {
+    async act(
+      id: string,
+      act: CloudAct,
+      unpushed: string,
+      size: CloudSize | null = null,
+    ): Promise<void> {
       const of = team;
       const one = known.get(id);
       if (of === null || one === undefined) {
@@ -439,9 +457,10 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
       const fits =
         act === "retry" ? state === "on" && one.report?.step === "failed" : fitsAct(act, state);
       if (!fits) throw new BridgeFailure("refused", movedOn);
+      if (size === 8 && isFree(of.plan)) throw new BridgeFailure("refused", needsPro);
       acting.set(id, act);
       changed();
-      const job = runAct(of, one, act, unpushed, following.signal);
+      const job = runAct(of, one, act, { unpushed, size }, following.signal);
       const settled = job.then(
         () => undefined,
         () => undefined,
@@ -527,7 +546,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
       if (of === null) throw new BridgeFailure("refused", "Connect Vercel and pick a team first.");
       if (!read) throw new BridgeFailure("limit", "Satellite is still reading your cloud copies.");
       if (isFree(of.plan) && (asked.size === 8 || asked.quiet === "2h")) {
-        throw new BridgeFailure("refused", "That size or quiet time needs Vercel's Pro plan.");
+        throw new BridgeFailure("refused", needsPro);
       }
       if ([...making.values()].some((one) => one.problem === null)) {
         throw new BridgeFailure("limit", "Satellite is still making another copy. Try again soon.");

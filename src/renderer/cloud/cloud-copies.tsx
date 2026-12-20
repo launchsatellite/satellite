@@ -1,12 +1,17 @@
 import { useState } from "react";
-import type { CloudAct, CloudCopyView, CloudView } from "../../shared/bridge-contract.ts";
+import type {
+  CloudAct,
+  CloudCopyView,
+  CloudSize,
+  CloudView,
+} from "../../shared/bridge-contract.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { invoke } from "../bridge/bridge-client.ts";
 import { Button } from "../ui/button.tsx";
 import type { PixelState } from "../ui/status-pixel.tsx";
 import { CloudActDialog } from "./cloud-act-dialog.tsx";
 import { Row, type Ask } from "./cloud-card.tsx";
-import { copyActs, stateNames } from "./cloud-words.ts";
+import { copyActs, isPro, stateNames } from "./cloud-words.ts";
 
 interface Asked {
   id: string;
@@ -22,9 +27,9 @@ export function CloudCopies({ view, busy, ask }: { view: CloudView; busy: boolea
   const [asked, setAsked] = useState<Asked | null>(null);
   const { read, problem, list } = view.copies;
   const askedCopy = list.find(({ id }) => id === asked?.id);
-  const run = ({ id, unpushed }: CloudCopyView, act: CloudAct) => {
+  const run = ({ id, unpushed }: CloudCopyView, act: CloudAct, size: CloudSize | null = null) => {
     setAsked(null);
-    ask(() => invoke("cloud.act", { copy: id, act, unpushed }));
+    ask(() => invoke("cloud.act", { copy: id, act, unpushed, size }));
   };
   return (
     <>
@@ -79,8 +84,9 @@ export function CloudCopies({ view, busy, ask }: { view: CloudView; busy: boolea
           onClose={() => {
             setAsked(null);
           }}
-          onConfirm={() => {
-            run(askedCopy, asked.act);
+          pro={isPro(view)}
+          onConfirm={(size) => {
+            run(askedCopy, asked.act, size);
           }}
         />
       )}

@@ -551,7 +551,8 @@ const cloudView = z.strictObject({
   working: cloudJob.nullable(),
   problem: z.strictObject({ job: cloudJob, text: cloudProblem }).nullable(),
 });
-export const cloudAct = z.enum(["stop", "restart", "wake", "remove", "retry"]);
+export const cloudAct = z.enum(["stop", "restart", "resize", "wake", "remove", "retry"]);
+export type CloudSize = z.output<typeof cloudSize>;
 export type CloudAct = z.output<typeof cloudAct>;
 export type CloudCopyView = z.output<typeof cloudCopy>;
 export type CloudJob = z.output<typeof cloudJob>;
@@ -1131,7 +1132,12 @@ export const bridgeRequests = {
     response: z.strictObject({ id: z.uuid() }),
   },
   "cloud.act": {
-    request: z.strictObject({ copy: z.uuid(), act: cloudAct, unpushed: z.string().max(200) }),
+    request: z.strictObject({
+      copy: z.uuid(),
+      act: cloudAct,
+      unpushed: z.string().max(200),
+      size: cloudSize.nullable(),
+    }),
     response: empty,
   },
   "cloud.end": {
