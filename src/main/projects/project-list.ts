@@ -491,7 +491,7 @@ export function createProjects({
     ) {
       throw new BridgeFailure(
         "refused",
-        `Satellite is still cloning ${projectName(checked.root)}. It adds the project once it's done.`,
+        `A clone may still be writing to ${projectName(checked.root)}. Try again once it ends.`,
       );
     }
     const list = await current();
@@ -559,6 +559,12 @@ export function createProjects({
     store,
     add: addOne,
     hold: async (folder) => {
+      if ([...held].some((path) => samePath(path, folder))) {
+        throw new BridgeFailure(
+          "refused",
+          `An earlier clone may still be writing to ${shownFolder(folder)}. Try again once it ends.`,
+        );
+      }
       held.add(folder);
       const list = await current().catch((error: unknown) => {
         held.delete(folder);
