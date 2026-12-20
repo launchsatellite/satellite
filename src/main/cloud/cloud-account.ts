@@ -2,6 +2,7 @@ import type { CloudAccount, CloudTeam, CloudView } from "../../shared/bridge-con
 import { BridgeFailure, type BridgeHandlers, type BridgeOwner } from "../bridge/registry.ts";
 import { installCommand } from "../platform/install-commands.ts";
 import type { checkVercel } from "../tools/tool-check.ts";
+import type { CloudSessions } from "../terminal/terminal-sessions.ts";
 import type { Kit } from "../../cloud/kit-upload.ts";
 import { createCloudCopies } from "./cloud-copies.ts";
 import { cloudProblem, ranOut } from "./cloud-problem.ts";
@@ -22,7 +23,8 @@ type CloudChannel =
   | "cloud.deploy"
   | "cloud.repository"
   | "cloud.add"
-  | "cloud.act";
+  | "cloud.act"
+  | "cloud.end";
 export interface CloudAccountOptions {
   readonly shown: boolean;
   readonly vercel: Vercel;
@@ -36,7 +38,7 @@ export interface CloudAccountOptions {
 }
 export interface Cloud {
   readonly handlers: Pick<BridgeHandlers, CloudChannel>;
-  readonly githubSignIn: (copy: string) => Promise<string[]>;
+  readonly sessions: CloudSessions;
   readonly stopAll: () => Promise<void>;
 }
 
@@ -189,7 +191,7 @@ export function createCloudAccount({
     if (stopped || signingOut) throw new BridgeFailure("refused", "Satellite is signing out.");
   };
 
-  const recheckTeam = async (): Promise<void> => {
+  const checkTeam = async (): Promise<void> => {
     if (account.state !== "connected") {
       throw new BridgeFailure("refused", "Connect Vercel and pick a team first.");
     }
@@ -204,6 +206,12 @@ export function createCloudAccount({
       throw new BridgeFailure("refused", "Pick a team only you are on, or trust its people first.");
     }
   };
+
+  let checking: Promise<void> | undefined;
+  const recheckTeam = (): Promise<void> =>
+    (checking ??= checkTeam().finally(() => {
+      checking = undefined;
+    }));
 
   const paceBrowser = () => {
     if (now() - lastBrowser < browserGapMs) {
@@ -311,6 +319,11 @@ export function createCloudAccount({
         await copies.act(copy, act, unpushed);
         return {};
       },
+      "cloud.end": async ({ copy, session }) => {
+        allow();
+        await copies.close(copy, session);
+        return {};
+      },
       "cloud.agent": async ({ agent }) => {
         allow();
         await recheckTeam();
@@ -318,10 +331,15 @@ export function createCloudAccount({
         return {};
       },
     },
-    async githubSignIn(copy) {
-      allow();
-      await recheckTeam();
-      return copies.githubSignIn(copy);
+    sessions: {
+      isCopy: copies.isCopy,
+      status: copies.status,
+      heard: copies.heard,
+      async open(copy, call) {
+        allow();
+        await recheckTeam();
+        return copies.open(copy, call);
+      },
     },
     async stopAll() {
       stopped = true;

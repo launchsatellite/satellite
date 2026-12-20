@@ -2,11 +2,11 @@ import { z } from "zod";
 import {
   agentKey,
   firstMessage,
-  sessionStatus,
-  turnFailure,
+  copySession,
+  copySessionsLimit,
+  copyWorkspaces,
+  sessionProgram,
   workspaceKey,
-  workspaceView,
-  bridgeLimits,
 } from "../shared/bridge-contract.ts";
 import { githubRepository } from "../shared/extensions/official.ts";
 
@@ -14,6 +14,8 @@ export type KitVerb = keyof typeof kitCalls;
 export type KitCall<V extends KitVerb> = z.output<(typeof kitCalls)[V]>;
 export type CopyReport = z.output<typeof copyReport>;
 export type CopyStep = z.output<typeof copyStep>;
+export type SessionOpen = z.input<typeof kitCalls.open>;
+export type HeardKey = z.output<typeof kitCalls.key>["name"];
 export type CopySession = CopyReport["sessions"][number];
 export type AskedChannel = z.output<typeof askedChannel>;
 
@@ -33,13 +35,10 @@ export const askedChannel = z.enum([
 
 export const problemChars = 300;
 export const unpushedNames = 50;
-const sessionsLimit = 40;
-const placesLimit = 64;
 const setupChars = 2000;
 const time = z.int().nonnegative();
 const stamp = z.string().regex(/^[0-9a-f]{64}$/);
 const commandWords = z.array(z.string().max(4096)).min(1).max(101);
-export const sessionProgram = z.enum(["claude", "codex", "grok", "custom", "shell", "github"]);
 export const copyId = z.union([z.uuid(), z.literal("deck"), z.literal("base")]);
 const copyStep = z.enum(["github", "clone", "setup", "ready", "failed"]);
 
@@ -84,36 +83,8 @@ export const copyReport = z.strictObject({
       more: z.int().nonnegative(),
     })
     .nullable(),
-  workspaces: z
-    .array(workspaceView)
-    .max(bridgeLimits.workspacesPerProject + bridgeLimits.outsideWorktreesPerProject + 1),
-  sessions: z
-    .array(
-      z.strictObject({
-        id: z.uuid(),
-        program: sessionProgram,
-        agent: agentKey.nullable(),
-        workspace: workspaceKey,
-        title: z.string().max(200),
-        state: z.enum(["running", "asleep", "ended"]),
-        status: sessionStatus,
-        failure: turnFailure.nullable(),
-        reported: z.boolean(),
-        activeAt: time,
-        createdAt: time,
-        places: z
-          .array(
-            z.strictObject({
-              workspace: workspaceKey,
-              active: z.boolean(),
-              at: time,
-              file: z.string().max(4096).nullable(),
-            }),
-          )
-          .max(placesLimit),
-      }),
-    )
-    .max(sessionsLimit),
+  workspaces: copyWorkspaces,
+  sessions: z.array(copySession).max(copySessionsLimit),
 });
 
 export function kitArguments<V extends KitVerb>(
