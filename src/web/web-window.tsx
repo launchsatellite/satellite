@@ -430,6 +430,7 @@ export function WebWindow({
             <WebCopySettings
               key={tuned.id}
               copy={tuned}
+              places={places}
               pro={pro}
               onAct={(act) => {
                 askAct(tuned, act, "project-settings-back");
@@ -566,6 +567,11 @@ export function WebWindow({
                 }
               : undefined
           }
+          onSettings={() => {
+            setSheet(false);
+            if (here.copy.repository !== null) go({ page: "copy-settings", copy: here.copy.id });
+            else setDrawer(true);
+          }}
           onAct={(act) => {
             setSheet(false);
             askAct(here.copy, act, "phone-more");

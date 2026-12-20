@@ -8,7 +8,10 @@ import { Page } from "../renderer/window/page.tsx";
 import type { ThemeChoice } from "../shared/bridge-contract.ts";
 import { curatedTheme } from "../shared/themes/curated-themes.ts";
 import type { Followed } from "./copy-follower.ts";
+import { useBackCloses } from "./use-back-closes.ts";
+import { copyCodeWith } from "./web-copy-steps.tsx";
 import { webEdges, webFrame } from "./web-frame.ts";
+import type { WebPlaces } from "./web-places.ts";
 
 function planWords(plan: Followed["plan"]): string {
   if (plan === undefined) return "Reading your plan";
@@ -64,13 +67,25 @@ export function WebSettings({
   );
 }
 
-export function WebCopySettings(
-  props: Omit<ComponentProps<typeof CopySettingsPage>, "onAskLink" | "frame" | "edges">,
-) {
+export function WebCopySettings({
+  places,
+  ...props
+}: Omit<ComponentProps<typeof CopySettingsPage>, "onAskLink" | "onCopyCode" | "frame" | "edges"> & {
+  places: WebPlaces;
+}) {
   const [link, setLink] = useState<string | null>(null);
+  useBackCloses(places, link !== null, () => {
+    setLink(null);
+  });
   return (
     <>
-      <CopySettingsPage {...props} onAskLink={setLink} frame={webFrame} edges={webEdges} />
+      <CopySettingsPage
+        {...props}
+        onAskLink={setLink}
+        onCopyCode={copyCodeWith(props.notify)}
+        frame={webFrame}
+        edges={webEdges}
+      />
       {link !== null && (
         <LinkDialog
           key={link}

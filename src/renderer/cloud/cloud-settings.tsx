@@ -38,6 +38,7 @@ export interface CloudSettingsProps {
   onSetup: (command: string) => Answer;
   onVariables: (variables: CopyVariable[]) => Answer;
   onAskLink: (address: string) => void;
+  onCopyCode?: ((printed: string) => void) | undefined;
   notify: Notify;
 }
 
@@ -290,12 +291,9 @@ function Variables({
 function Github({
   copy,
   onAskLink,
+  onCopyCode,
   notify,
-}: {
-  copy: CloudCopyView;
-  onAskLink: (address: string) => void;
-  notify: Notify;
-}) {
+}: Pick<CloudSettingsProps, "copy" | "onAskLink" | "onCopyCode" | "notify">) {
   const [open, setOpen] = useState(false);
   const { github } = copy;
   return (
@@ -342,6 +340,7 @@ function Github({
               setOpen(false);
             }}
             onAskLink={onAskLink}
+            onCopyCode={onCopyCode}
             notify={notify}
           />
         </Under>
@@ -463,15 +462,14 @@ function Held({
   onSetup,
   onVariables,
   onAskLink,
+  onCopyCode,
   notify,
-}: {
+}: Pick<CloudSettingsProps, "onAskLink" | "onCopyCode" | "notify"> & {
   copy: CloudCopyView;
   busy: boolean;
   onWake: (() => void) | undefined;
   onSetup: (command: string) => Promise<boolean>;
   onVariables: (variables: CopyVariable[]) => Promise<boolean>;
-  onAskLink: (address: string) => void;
-  notify: Notify;
 }) {
   const now = useSharedNow();
   if (!isOpen(copy) || copy.setup === null || copy.variables === null) {
@@ -497,7 +495,7 @@ function Held({
     <>
       <SetupCommand setup={copy.setup} busy={busy} onRun={onSetup} />
       <Variables variables={copy.variables} busy={busy} onSave={onVariables} />
-      <Github copy={copy} onAskLink={onAskLink} notify={notify} />
+      <Github copy={copy} onAskLink={onAskLink} onCopyCode={onCopyCode} notify={notify} />
     </>
   );
 }
@@ -510,6 +508,7 @@ export function CloudSettings({
   onSetup,
   onVariables,
   onAskLink,
+  onCopyCode,
   notify,
 }: CloudSettingsProps) {
   const [busy, setBusy] = useState(false);
@@ -665,6 +664,7 @@ export function CloudSettings({
                 onSetup={(command) => saved(onSetup(command))}
                 onVariables={(variables) => saved(onVariables(variables))}
                 onAskLink={onAskLink}
+                onCopyCode={onCopyCode}
                 notify={notify}
               />
             </CloudCard>
