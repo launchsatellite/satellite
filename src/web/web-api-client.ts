@@ -47,7 +47,11 @@ export interface WebApi {
     signal: AbortSignal,
   ) => Promise<WebReply<TerminalPass>>;
   readonly tell: (asked: WebTellCall) => Promise<WebReply<null>>;
-  readonly ask: <T>(asked: WebAskCall, value: z.ZodType<T>) => Promise<WebReply<T>>;
+  readonly ask: <T>(
+    asked: WebAskCall,
+    value: z.ZodType<T>,
+    signal?: AbortSignal,
+  ) => Promise<WebReply<T>>;
 }
 interface Heard {
   readonly type: ResponseType;
@@ -141,5 +145,8 @@ export const webApi: WebApi = {
   pass: (copy, session, signal) =>
     callWeb({ call: "pass", copy, session }, terminalPass, within(signal, readMs)),
   tell: (asked) => callWeb(asked, z.null(), AbortSignal.timeout(readMs)),
-  ask: (asked, value) => callWeb(asked, value, AbortSignal.timeout(askMs)),
+  ask: (asked, value, signal) => {
+    const late = AbortSignal.timeout(askMs);
+    return callWeb(asked, value, signal === undefined ? late : AbortSignal.any([signal, late]));
+  },
 };

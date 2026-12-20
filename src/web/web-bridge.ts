@@ -79,6 +79,13 @@ export function createWebBridge(
     handled("cloud.stop-process", asks.stopProcess),
     handled("cloud.add", (asked) => follower.add({ call: "add", ...asked })),
     handled("cloud.add-deck", () => follower.add({ call: "add-deck" })),
+    handled("changes.list", asks.reads("changes.list")),
+    handled("changes.file", asks.reads("changes.file")),
+    handled("files.list", asks.reads("files.list")),
+    handled("files.read", asks.reads("files.read")),
+    handled("files.find", asks.reads("files.find")),
+    handled("pullRequest.read", asks.reads("pullRequest.read")),
+    handled("pullRequest.log", asks.reads("pullRequest.log")),
     handled("links.open", linkOpener(openTab)),
     handled("sessions.resumable", () => ({
       ok: true,

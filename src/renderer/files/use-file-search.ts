@@ -14,6 +14,7 @@ const idle: FileSearch = { query: "", state: "idle", paths: [] };
 export function useFileSearch(
   workspace: WorkspaceRef | null,
   active: boolean,
+  pauseMs: number = typingPauseMs,
 ): { search: FileSearch; ask: (query: string) => void } {
   const [search, setSearch] = useState(idle);
   const latest = useRef("");
@@ -53,9 +54,9 @@ export function useFileSearch(
             } else setSearch({ query, state: result.value.kind, paths: [] });
           },
         );
-      }, typingPauseMs);
+      }, pauseMs);
     },
-    [projectId, key],
+    [projectId, key, pauseMs],
   );
 
   return { search, ask };

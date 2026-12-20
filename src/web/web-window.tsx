@@ -18,7 +18,7 @@ import { InboxPage, inboxCount } from "../renderer/inbox/inbox-page.tsx";
 import { useProcesses } from "../renderer/processes/use-processes.ts";
 import { workspaceLabel } from "../renderer/projects/use-projects.ts";
 import { holderOf } from "../renderer/projects/workspace-groups.ts";
-import { openByDefault, panelHeaderId, type PanelId } from "../renderer/rail/rail-panels.ts";
+import { panelHeaderId, type PanelId } from "../renderer/rail/rail-panels.ts";
 import { useRailPanels } from "../renderer/rail/use-rail-panels.ts";
 import {
   liveIn,
@@ -41,11 +41,13 @@ import { PhoneProjects } from "./phone-projects.tsx";
 import { WebAdd } from "./web-add.tsx";
 import { phone, useBackCloses } from "./use-back-closes.ts";
 import { useCopyActs } from "./use-copy-acts.ts";
+import { useSeenTurns } from "./use-seen-turns.ts";
 import { WebCopies } from "./web-copies.tsx";
 import { WebCopyPage } from "./web-copy-page.tsx";
 import { webEdges, webFrame } from "./web-frame.ts";
 import { keepInterface, readInterface, type WebInterface } from "./web-interface.ts";
 import type { WebPlace, WebPlaces } from "./web-places.ts";
+import { useRailReads } from "./web-rail-reads.tsx";
 import { WebRail } from "./web-rail.tsx";
 import { WebCopySettings, WebSettings } from "./web-settings.tsx";
 import { WebSidebar } from "./web-sidebar.tsx";
@@ -62,10 +64,13 @@ function onResize(listener: () => void): () => void {
   };
 }
 
-function focusSoon(testId: string): void {
+function focusSoon(...testIds: string[]): void {
   requestAnimationFrame(() => {
     if (document.activeElement !== null && document.activeElement !== document.body) return;
-    document.querySelector<HTMLElement>(`[data-testid="${testId}"]`)?.focus();
+    testIds
+      .map((id) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`))
+      .find((element) => element !== null)
+      ?.focus();
   });
 }
 
@@ -99,7 +104,7 @@ export function WebWindow({
   const width = useSyncExternalStore(onResize, () => window.innerWidth);
   const isPhone = useSyncExternalStore(onResize, () => matchMedia(phone).matches);
   const [kept, setKept] = useState(() => readInterface(storage));
-  const [drawer, setDrawer] = useState(false);
+  const [drawer, setDrawer] = useState<string | null>(null);
   const [sheet, setSheet] = useState(false);
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
   const keep = useCallback((change: Partial<WebInterface>) => {
@@ -119,10 +124,10 @@ export function WebWindow({
     () => (copyId === null ? null : { projectId: copyId, workspace: key }),
     [copyId, key],
   );
-  const { go, back, forget } = places;
+  const { go, back, forget, replace } = places;
   const select = useCallback(
     ({ projectId, workspace }: WorkspaceRef) => {
-      setDrawer(false);
+      setDrawer(null);
       go({ page: "copy", copy: projectId, workspace });
     },
     [go],
@@ -134,6 +139,11 @@ export function WebWindow({
   useEffect(() => {
     if (isGone) forget();
   }, [isGone, forget]);
+  const isMissing =
+    place.page === "copy" && isReady && here.copy.workspaces.length > 0 && place.workspace !== key;
+  useEffect(() => {
+    if (isMissing && copyId !== null) replace({ page: "copy", copy: copyId, workspace: key });
+  }, [isMissing, copyId, key, replace]);
   const isInbox = place.page === "inbox";
   const isSettings = place.page === "settings";
   const isAdd = place.page === "add";
@@ -142,20 +152,24 @@ export function WebWindow({
     const copy = isAside ? readInterface(storage).copy : followedId;
     keepInterface(storage, { ...kept, copy });
   }, [kept, isAside, followedId]);
-  const { see } = sessions;
-  useEffect(() => {
-    if (ref !== null && isReady && !document.hidden) see(ref);
-  }, [ref, isReady, see]);
+  useSeenTurns(sessions, isReady ? ref : null);
 
   const hasSidebar = !isPhone;
   const isWide = width >= railFoldsBelow;
   const sidebarShown = hasSidebar && kept.sidebar;
   const railBeside = isWide && kept.rail && here !== undefined;
-  const drawerShown = drawer && !isWide && here !== undefined;
+  const drawerShown = drawer !== null && drawer === copyId && !isWide;
+  if (drawer !== null && !drawerShown) setDrawer(null);
+  useEffect(() => {
+    if (!drawerShown && !railBeside) return;
+    return () => {
+      focusSoon("rail-hide", "rail-show", "web-home", "inbox-page-back", "cloud-copy-open");
+    };
+  }, [drawerShown, railBeside]);
 
   const sheetShown = sheet && !hasSidebar && here !== undefined;
   useBackCloses(places, drawerShown || sheetShown || acts.asked !== null, () => {
-    setDrawer(false);
+    setDrawer(null);
     setSheet(false);
     acts.ask(null);
   });
@@ -170,9 +184,17 @@ export function WebWindow({
     [copies],
   );
   const panels = useRailPanels(railPlace, isListed);
-  if (railPlace !== null && !panels.settled) {
-    panels.settle(isReady ? openByDefault(key === "main", false) : onlyCloud);
-  }
+  const closeDrawer = useCallback(() => {
+    setDrawer(null);
+  }, []);
+  const reads = useRailReads({
+    place: isReady ? here : undefined,
+    here: isReady ? ref : null,
+    isRailShown: railBeside || drawerShown,
+    ...{ panels, sessions, isListed, notify, onCentre: closeDrawer },
+  });
+  const opensWith = isReady ? reads.opensWith : onlyCloud;
+  if (railPlace !== null && !panels.settled && opensWith !== null) panels.settle(opensWith);
   const processes = useProcesses({
     copy: isReady ? copyId : null,
     live: isReady ? liveIn(sessions.all.filter((tab) => tab.workspace.projectId === copyId)) : "",
@@ -201,9 +223,11 @@ export function WebWindow({
     );
   };
 
+  const { find } = reads;
   const registry = useMemo(
     () =>
       createCommandRegistry([
+        { id: "files.open", title: "Open a file by name", available: isReady, run: find },
         {
           id: "sidebar.toggle",
           title: sidebarShown ? "Hide the sidebar" : "Show the sidebar",
@@ -221,7 +245,7 @@ export function WebWindow({
           available: copyId !== null,
           run: () => {
             if (isWide) keep({ rail: !railBeside });
-            else setDrawer(!drawerShown);
+            else setDrawer(drawerShown ? null : copyId);
             focusSoon(railBeside || drawerShown ? "rail-show" : "rail-hide");
           },
         },
@@ -261,6 +285,8 @@ export function WebWindow({
       keep,
       go,
       back,
+      isReady,
+      find,
     ],
   );
 
@@ -269,7 +295,7 @@ export function WebWindow({
       acts.run(copy, act, null);
       return;
     }
-    setDrawer(false);
+    setDrawer(null);
     setSheet(false);
     acts.ask({ id: copy.id, act }, returnFocusTo);
   };
@@ -286,7 +312,6 @@ export function WebWindow({
         label="Show the sidebar"
         tooltip="Show the sidebar"
         expanded={false}
-        controls="web-sidebar"
         testId="sidebar-show"
         className="flex-none"
       />
@@ -325,7 +350,7 @@ export function WebWindow({
       panels={panels}
       sessions={sessions}
       processes={processes}
-      reads={[]}
+      reads={reads.views}
       onAct={(act) => {
         askAct(here.copy, act, isWide ? panelHeaderId("cloud") : "cloud-header");
       }}
@@ -333,7 +358,7 @@ export function WebWindow({
         acts.keep(here.copy.id);
       }}
       onSettings={() => {
-        setDrawer(false);
+        setDrawer(null);
         go({ page: "copy-settings", copy: here.copy.id });
       }}
       settings={
@@ -466,7 +491,7 @@ export function WebWindow({
                 )
               }
               places={places}
-              held={{ holder, lead }}
+              held={{ holder, lead, ...reads.centre }}
               sessions={sessions}
               onAct={(act) => {
                 askAct(here.copy, act, "cloud-header");
@@ -547,7 +572,7 @@ export function WebWindow({
           closable
           returnFocusTo="rail-show"
           onClose={() => {
-            setDrawer(false);
+            setDrawer(null);
           }}
           className="top-0 right-0 bottom-0 left-auto flex w-[min(348px,100%)] translate-x-0 flex-col rounded-none border-y-0 border-r-0 bg-win pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] phone:w-[calc(100%-44px)]"
         >
@@ -571,7 +596,7 @@ export function WebWindow({
           onSettings={() => {
             setSheet(false);
             if (here.copy.repository !== null) go({ page: "copy-settings", copy: here.copy.id });
-            else setDrawer(true);
+            else setDrawer(here.copy.id);
           }}
           onAct={(act) => {
             setSheet(false);
@@ -599,6 +624,7 @@ export function WebWindow({
           }}
         />
       )}
+      {reads.standing}
     </CommandsProvider>
   );
 }
