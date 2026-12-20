@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
@@ -25,16 +25,19 @@ function marked(name: string): boolean {
 
 async function clone(address: string, target: string): Promise<void> {
   if (marked("clone-waits")) process.on("SIGHUP", () => undefined);
-  for (let wrote = 0; marked("clone-waits"); wrote += 1) {
-    writeFileSync(join(target, `half-${String(wrote)}`), "");
+  const half = join(target, "half");
+  while (marked("clone-waits")) {
+    writeFileSync(half, "");
     await delay(20);
   }
+  rmSync(half, { force: true });
   if (marked("clone-fails")) {
     process.stderr.write("fatal: could not read Username for 'https://github.com'\n");
     process.exitCode = 128;
     return;
   }
   runGit(["clone", "--quiet", "--", join(home, "..", "repo"), target]);
+  if (process.exitCode !== 0) return;
   runGit(["-C", target, "remote", "set-url", "origin", address]);
 }
 
@@ -42,7 +45,7 @@ const old = args.includes("--write-tree") && claimedVersion() !== undefined;
 if (old) {
   process.stderr.write("usage: git merge-tree [<options>] <branch1> <branch2>\n");
   process.exitCode = 129;
-} else if (args.includes("clone")) {
+} else if (args.at(-6) === "clone") {
   await clone(args.at(-2) ?? "", args.at(-1) ?? "");
 } else {
   runGit(args);

@@ -36,15 +36,14 @@ export function useCloudPlaces(
     ).then((found) => {
       if (asked.current !== mine) return;
       if (found.some(([, remote]) => remote === undefined)) asked.current = undefined;
-      setRepositories(
-        (known) =>
-          new Map(
-            found.flatMap(([id, remote]) => {
-              const repository = remote === undefined ? known?.get(id) : remote;
-              return repository == null ? [] : [[id, repository]];
-            }),
-          ),
-      );
+      setRepositories((known) => {
+        const next = new Map(known);
+        for (const [id, remote] of found) {
+          if (remote === null) next.delete(id);
+          else if (remote !== undefined) next.set(id, remote);
+        }
+        return next;
+      });
     });
   }, [projects, wanted, list]);
   const learn = useCallback((projectId: string, repository: string) => {
@@ -52,7 +51,11 @@ export function useCloudPlaces(
   }, []);
   return useMemo(() => {
     const copies = list ?? [];
-    const { paired, alone } = copiesOfProjects(copies, repositories ?? new Map());
+    const here = new Set(projects?.map(({ id }) => id));
+    const { paired, alone } = copiesOfProjects(
+      copies,
+      new Map([...(repositories ?? [])].filter(([id]) => here.has(id))),
+    );
     const unpaired = repositories === undefined ? [] : aloneInOrder(alone);
     const owners = new Map([...paired].map(([projectId, { id }]) => [id, projectId]));
     return {
@@ -63,5 +66,5 @@ export function useCloudPlaces(
       learn,
       projectOf: (copyId) => owners.get(copyId),
     };
-  }, [list, repositories, learn]);
+  }, [list, projects, repositories, learn]);
 }
