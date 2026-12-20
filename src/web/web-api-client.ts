@@ -1,11 +1,15 @@
 import { z } from "zod";
+import { copyReport, type CopyReport } from "../cloud/kit-calls.ts";
 import {
   webAnswer,
+  webBase,
   webCopy,
   webHeader,
   type WebAnswer,
+  type WebBase,
   type WebCall,
   type WebCode,
+  type WebCopy,
 } from "../cloud/web-calls.ts";
 
 export type WebProblem =
@@ -16,6 +20,16 @@ export type WebProblem =
   | { readonly kind: "failed"; readonly message: string };
 export type WebReply<T> =
   { readonly ok: true; readonly value: T } | { readonly ok: false; readonly problem: WebProblem };
+export type WebActCall = Extract<
+  WebCall,
+  { call: "stop" | "wake" | "restart" | "resize" | "retry" | "remove" }
+>;
+export interface WebApi {
+  readonly list: (signal: AbortSignal) => Promise<WebReply<readonly WebCopy[]>>;
+  readonly report: (copy: string, signal: AbortSignal) => Promise<WebReply<CopyReport>>;
+  readonly base: (signal: AbortSignal) => Promise<WebReply<WebBase>>;
+  readonly act: (asked: WebActCall) => Promise<WebReply<null>>;
+}
 interface Heard {
   readonly type: ResponseType;
   readonly status: number;
@@ -25,7 +39,8 @@ interface Heard {
 
 const pauseMs = 60_000;
 const longestPauseMs = 10 * pauseMs;
-const listMs = 60_000;
+const readMs = 50_000;
+const actMs = 310_000;
 const copiesLimit = 1000;
 const listed = z.array(webCopy).max(copiesLimit);
 
@@ -66,6 +81,10 @@ export function replyOf<T>(
   return failed("Satellite couldn't read that answer. Reload the page.");
 }
 
+function within(signal: AbortSignal, ms: number): AbortSignal {
+  return AbortSignal.any([signal, AbortSignal.timeout(ms)]);
+}
+
 async function callWeb<T>(
   asked: WebCall,
   value: z.ZodType<T>,
@@ -88,7 +107,10 @@ async function callWeb<T>(
   }
 }
 
-export function listCopies(signal: AbortSignal): Promise<WebReply<z.output<typeof listed>>> {
-  const limited = AbortSignal.any([signal, AbortSignal.timeout(listMs)]);
-  return callWeb({ call: "list" }, listed, limited);
-}
+export const webApi: WebApi = {
+  list: (signal: AbortSignal) => callWeb({ call: "list" }, listed, within(signal, readMs)),
+  report: (copy: string, signal: AbortSignal) =>
+    callWeb({ call: "report", copy, since: null }, copyReport, within(signal, readMs)),
+  base: (signal: AbortSignal) => callWeb({ call: "base" }, webBase, within(signal, readMs)),
+  act: (asked: WebActCall) => callWeb(asked, z.null(), AbortSignal.timeout(actMs)),
+};

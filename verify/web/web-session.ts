@@ -1,4 +1,5 @@
 import { fork, type ChildProcess } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, realpath, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -19,12 +20,15 @@ import {
   type AppSession,
   type RunningApp,
 } from "../driver.ts";
+import { unusedMs } from "../../src/cloud/cloud-copy.ts";
 import { readStandInEvents } from "../stand-ins/stand-in-log.ts";
-import { standInSandboxesFile } from "../stand-ins/vercel-sandboxes.ts";
+import { heldFile, openSession, standInSandboxesFile } from "../stand-ins/vercel-sandboxes.ts";
 import { loadWebScenario, type WebScenario } from "./web-scenario.ts";
 
 const repoRoot = join(import.meta.dirname, "..", "..");
 const markName = /^[a-z][a-z0-9-]{0,40}$/;
+const heldNothing = JSON.stringify({ setup: "", variables: [] });
+const lead = { program: "claude", agent: "claude", workspace: "main" };
 const onlyOurs = "MAP * ~NOTFOUND, EXCLUDE 127.0.0.1";
 
 function sandboxesOf({ copies }: WebScenario): object {
@@ -36,8 +40,13 @@ function sandboxesOf({ copies }: WebScenario): object {
       ...(repository === undefined ? {} : { repository }),
     };
     const run = { status, currentSessionId: `ses-${name}`, createdAt: now, statusUpdatedAt: now };
+    const snapshotExpiration = settings.includes(" keep ") ? 0 : unusedMs;
+    const saved =
+      status === "stopped"
+        ? { currentSnapshotId: `snap-${name}`, savedFor: snapshotExpiration }
+        : {};
     const shape = { region: "iad1", timeout: 900_000, vcpus, networkPolicy: { mode: "deny-all" } };
-    return [name, { name, tags, ...run, ...shape }] as const;
+    return [name, { name, tags, ...run, ...shape, ...saved, snapshotExpiration }] as const;
   });
   return { project: true, grok: false, web: "verify", sandboxes: Object.fromEntries(sandboxes) };
 }
@@ -95,6 +104,13 @@ export async function launchWeb(name: string, keep: boolean): Promise<AppSession
       join(home, "vercel", standInSandboxesFile),
       JSON.stringify(sandboxesOf(scenario)),
     );
+    await writeFile(join(home, "copy-signed-in"), "");
+    for (const { id, status } of scenario.copies) {
+      const sandbox = `satellite-${id}`;
+      if (status !== "running") continue;
+      await writeFile(heldFile(join(home, "vercel"), sandbox), heldNothing);
+      openSession(join(home, "vercel"), sandbox, JSON.stringify({ ...lead, id: randomUUID() }));
+    }
     const started = startServer(home, log, scenario.guarded);
     server = started.server;
     const address = await started.address;

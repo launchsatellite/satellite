@@ -1,5 +1,5 @@
 {
-  "description": "A web app behind its login, with the Deck's copy, one copy on, one asleep, one that couldn't start, one that stops, and one whose tags hold markup.",
+  "description": "A web app behind its login, with the Deck's copy, one copy on, one asleep and kept, one asleep that Vercel deletes after 30 unused days, one that couldn't start, one that stops, and one whose tags hold markup.",
   "guarded": true,
   "copies": [
     {
@@ -24,6 +24,14 @@
       "status": "stopped",
       "vcpus": 8,
       "unpushed": "-"
+    },
+    {
+      "id": "5abe7c5d-bf8b-4b6d-8fa7-5bdeac80cf66",
+      "repository": "acme/blog",
+      "settings": "claude 30m expire listed",
+      "status": "stopped",
+      "vcpus": 2,
+      "unpushed": "feat/comments"
     },
     {
       "id": "2d8b4f2a-8c5e-4e3a-9c74-2eab7f5d9c33",

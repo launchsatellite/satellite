@@ -1,0 +1,13 @@
+{
+  "description": "A web app with the Deck's copy alone, on.",
+  "guarded": true,
+  "copies": [
+    {
+      "id": "deck",
+      "settings": "claude 30m keep listed",
+      "status": "running",
+      "vcpus": 2,
+      "unpushed": "-"
+    }
+  ]
+}

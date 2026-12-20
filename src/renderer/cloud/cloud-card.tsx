@@ -32,7 +32,9 @@ export function Row({
           {detail !== undefined && <div className="text-[12px] break-words text-dim">{detail}</div>}
         </div>
       </div>
-      {children !== undefined && <div className="flex items-center gap-3">{children}</div>}
+      {children !== undefined && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">{children}</div>
+      )}
     </div>
   );
 }

@@ -1,0 +1,55 @@
+import { useState } from "react";
+import type { CloudAct, CloudCopyView, CloudSize } from "../shared/bridge-contract.ts";
+import { invoke } from "../renderer/bridge/bridge-client.ts";
+import { CloudCard, Row } from "../renderer/cloud/cloud-card.tsx";
+import { stateNames } from "../renderer/cloud/cloud-words.ts";
+import { CopyRows, type AskedAct } from "../renderer/cloud/copy-rows.tsx";
+import type { CopyFollower, Followed } from "./copy-follower.ts";
+
+export function WebCopies({
+  follower,
+  followed: { copies, unnamed, busy, pro },
+  onProblem,
+}: {
+  follower: CopyFollower;
+  followed: Followed;
+  onProblem: (message: string) => void;
+}) {
+  const [asked, setAsked] = useState<AskedAct | null>(null);
+  const run = async ({ id, unpushed }: CloudCopyView, act: CloudAct, size: CloudSize | null) => {
+    const answer = await invoke("cloud.act", { copy: id, act, unpushed, size });
+    if (answer.ok) return;
+    onProblem(answer.error.message);
+    const now = follower.read().copies?.find((copy) => copy.id === id);
+    if (act === "remove" && now !== undefined && now.unpushed !== unpushed) {
+      setAsked((other) => other ?? { id, act });
+    }
+  };
+  return (
+    <section className="min-h-0 flex-1 overflow-y-auto">
+      <div className="mx-auto w-full max-w-[640px] px-4 py-6">
+        <CloudCard name="Cloud copies" testId="web-copies">
+          <CopyRows
+            copies={copies ?? []}
+            pro={pro}
+            isBusy={(id) => busy.has(id)}
+            asked={asked}
+            computer="your computer"
+            returnFocusTo="web-copies"
+            onAsk={setAsked}
+            onAct={(copy, act, size) => void run(copy, act, size)}
+          />
+          {unnamed.map(({ id, state, size, quiet }) => (
+            <Row
+              key={id}
+              testId="web-unnamed"
+              pixel={state === "failed" ? "needs-you" : "idle"}
+              name="A copy Satellite can't name"
+              detail={`${stateNames[state]}. ${String(size)} vCPU, sleeps when quiet for ${quiet}.`}
+            />
+          ))}
+        </CloudCard>
+      </div>
+    </section>
+  );
+}
