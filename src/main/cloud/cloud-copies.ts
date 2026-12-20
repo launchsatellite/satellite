@@ -63,6 +63,7 @@ interface Known extends ReadCopy {
   finding: AbortController;
 }
 
+const readMs = 70_000;
 const readSlots = 4;
 const readsWaiting = 16;
 const queueFull = "Satellite is reading a lot in that copy at once. It tries again in a moment.";
@@ -576,24 +577,32 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
         ...["--", "node", kitPath, ...kitArguments("open", call)],
       ]);
     },
-    ask: async (id: string, channel: AskedChannel, request: unknown): Promise<unknown> => {
+    ask: async (
+      id: string,
+      channel: AskedChannel,
+      request: unknown,
+      page?: AbortSignal,
+    ): Promise<unknown> => {
       const one = known.get(id);
       if (one?.client == null || one.copy.state !== "on" || one.report?.step !== "ready") {
         throw new BridgeFailure("refused", "That copy isn't on.");
       }
       const { client } = one;
       const { session } = one.copy;
-      let stop = following.signal;
+      const late = AbortSignal.timeout(readMs);
+      const ends = [following.signal, late, ...(page === undefined ? [] : [page])];
       if (channel === "files.find") {
         one.finding.abort();
         one.finding = new AbortController();
-        stop = AbortSignal.any([stop, one.finding.signal]);
+        ends.push(one.finding.signal);
       }
+      const stop = AbortSignal.any(ends);
       try {
         const asking = () => askCopy(client, session, channel, request, stop);
         return await (channel === "processes.stop" ? asking() : one.inSlot(stop, asking));
       } catch (error) {
         if (error instanceof BridgeFailure) throw error;
+        if (late.aborted) throw new BridgeFailure("failed", "That copy took too long to answer.");
         if (stop.aborted) throw new BridgeFailure("refused", "That read was stopped.");
         if (!(error instanceof CopyRefusal)) {
           throw new BridgeFailure("failed", cloudProblem(error));

@@ -69,7 +69,7 @@ export const kitCalls = {
   make: z.strictObject({}),
 };
 
-export const copyReport = z.strictObject({
+export const copyReport = z.object({
   version: z.string().max(64),
   stamp,
   at: time,

@@ -64,6 +64,10 @@ export function useProcesses({ copy, live, finished, notify }: ProcessesInput): 
   const refreshNow = useRef<() => void>(() => undefined);
   const endedAt = useRef(new Map<string, number>());
   const previous = useRef({ live, finished });
+  const copyNow = useRef(copy);
+  useEffect(() => {
+    copyNow.current = copy;
+  }, [copy]);
   const running = live !== "";
   const [readFor, setReadFor] = useState(copy);
   if (readFor !== copy) {
@@ -96,6 +100,7 @@ export function useProcesses({ copy, live, finished, notify }: ProcessesInput): 
           };
         },
         read: async () => {
+          const askedAt = Date.now();
           const result = await (copy === null
             ? invoke("processes.list", {})
             : invoke("cloud.processes", { copy }));
@@ -103,7 +108,8 @@ export function useProcesses({ copy, live, finished, notify }: ProcessesInput): 
             if (!stopped) setReadProblem(result.error.message);
             return { files: false, key: "" };
           }
-          const { rows, more, at } = result.value;
+          const { rows, more } = result.value;
+          const at = copy === null ? result.value.at : askedAt;
           if (!stopped) {
             setReadProblem(null);
             const listed = new Set(rows.map(stopKey));
@@ -174,6 +180,12 @@ export function useProcesses({ copy, live, finished, notify }: ProcessesInput): 
           ? invoke("processes.stop", target)
           : invoke("cloud.stop-process", { copy, ...target })
       ).then((result) => {
+        if (copyNow.current !== copy) {
+          if (!result.ok && result.error.code !== "not-found") {
+            notify(result.error.message, "error");
+          }
+          return;
+        }
         if (result.ok || result.error.code === "not-found") {
           endedAt.current.set(key, Date.now());
           setEnded((current) => new Set(current).add(key));
