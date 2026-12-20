@@ -1,21 +1,20 @@
 import { randomUUID } from "node:crypto";
-import { setTimeout as delay } from "node:timers/promises";
-import { CloudRefusal, CloudTrouble, type CloudClient } from "../cloud/cloud-client.ts";
-import { baseId, unknownWork, type CloudCopy, type CopyRef } from "../cloud/cloud-copy.ts";
+import { CloudTrouble, type CloudClient } from "../cloud/cloud-client.ts";
+import type { CloudCopy } from "../cloud/cloud-copy.ts";
 import { ActRefusal } from "../cloud/copy-acts.ts";
-import { leaseMs } from "../cloud/copy-renewal.ts";
-import { hobbyLimitMs } from "../cloud/copy-view.ts";
-import { callKit, uploadKit, type Kit } from "../cloud/kit-upload.ts";
-import type { WebCall } from "../cloud/web-calls.ts";
+import {
+  forkCopy,
+  mayStillLand,
+  partLeft,
+  startCopy,
+  undoCopy,
+  unstarted,
+  type NewCopy,
+} from "../cloud/copy-make.ts";
+import type { Kit } from "../cloud/kit-upload.ts";
 import { WebRefusal } from "./guard.ts";
 
-type NewCopy = Extract<WebCall, { call: "add" }>;
-
 const copiesLimit = 20;
-const prepareMs = 30_000;
-const lateMs = 4000;
-const base = { kind: "base", id: baseId } as const;
-const unstarted = "The new copy didn't start.";
 
 function refused(message: string): WebRefusal {
   return new WebRefusal(422, "refused", message);
@@ -48,33 +47,13 @@ function baseIn(copies: readonly CloudCopy[], agent: NewCopy["agent"]): CloudCop
   return found;
 }
 
-function mayStillLand(error: unknown): boolean {
-  return !(error instanceof CloudRefusal && error.status >= 400 && error.status < 500);
-}
-
-async function undo(client: CloudClient, ref: CopyRef, isUnsure: boolean): Promise<void> {
-  for (const waitMs of [0, lateMs]) {
-    await delay(waitMs);
-    try {
-      await client.remove(ref);
-      return;
-    } catch (error) {
-      if (!(error instanceof CloudRefusal && error.status === 404)) throw error;
-    }
-  }
-  if (!isUnsure) return;
-  if (!(await client.list()).some(({ id }) => id === ref.id)) {
-    throw new CloudTrouble(`${unstarted} Vercel may still make it.`);
-  }
-  await client.remove(ref);
-}
-
 export async function addCopy(
   client: CloudClient,
-  { repository, agent, size, quiet, setup }: NewCopy,
+  asked: NewCopy & { readonly repository: string },
   free: boolean,
   kit: Kit,
 ): Promise<CloudCopy> {
+  const { repository, agent } = asked;
   const before = await client.list();
   const { region } = baseIn(before, agent);
   const problem = roomProblem(before, repository);
@@ -82,36 +61,21 @@ export async function addCopy(
   const ref = { kind: "project", id: randomUUID() } as const;
   let isUnsure = false;
   try {
-    const forking = client.fork(
-      base,
-      ref,
-      { repository, agent, quiet, keep: false, unpushed: unknownWork },
-      {
-        ...{ size, region, limitMs: free ? hobbyLimitMs : leaseMs },
-        network: { kind: "listed", hosts: [] },
-      },
-    );
-    const copy = await forking.catch((error: unknown) => {
-      isUnsure = !(error instanceof CloudTrouble) && mayStillLand(error);
+    const copy = await forkCopy(client, ref, asked, region, free).catch((error: unknown) => {
+      isUnsure = mayStillLand(error);
       throw error;
     });
     const others = (await client.list()).filter(({ id }) => id !== ref.id);
     if (roomProblem(others, repository) !== undefined) {
       throw refused("Another copy was made at the same time. Look at your list, then try again.");
     }
-    await uploadKit(client, copy.session, kit);
-    const call = { copy: ref.id, repository, setup };
-    const { exitCode } = await callKit(client, copy.session, "prepare", call, prepareMs);
-    if (exitCode !== 0) throw new CloudTrouble(`${unstarted} Try again.`);
+    await startCopy(client, copy, asked, kit);
     return copy;
   } catch (error) {
-    await undo(client, ref, isUnsure).catch(() => {
-      throw new ActRefusal(
-        "unconfirmed",
-        `${unstarted} A part of it may be left in satellite-cloud on vercel.com.`,
-      );
+    await undoCopy(client, ref, isUnsure).catch(() => {
+      throw new ActRefusal("unconfirmed", `The new copy didn't start. ${partLeft}`);
     });
     if (error instanceof WebRefusal || error instanceof CloudTrouble) throw error;
-    throw new CloudTrouble(`${unstarted} Try again.`);
+    throw new CloudTrouble(unstarted);
   }
 }

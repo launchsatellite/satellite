@@ -10,7 +10,7 @@ import {
   type CopyTuning,
 } from "../../cloud/cloud-client.ts";
 import { fitsAct, isFree, movedOn, needsPro } from "../../cloud/act-rules.ts";
-import { copyName, unknownWork, type CloudCopy, type CopyRef } from "../../cloud/cloud-copy.ts";
+import { copyName, type CloudCopy, type CopyRef } from "../../cloud/cloud-copy.ts";
 import {
   ActRefusal,
   freshCopy,
@@ -24,9 +24,17 @@ import {
   wakeCopy,
 } from "../../cloud/copy-acts.ts";
 import { askCopy, CopyRefusal } from "../../cloud/copy-ask.ts";
+import {
+  forkCopy,
+  mayStillLand,
+  partLeft,
+  startCopy,
+  undoCopy,
+  type NewCopy,
+} from "../../cloud/copy-make.ts";
 import { quietAt } from "../../cloud/copy-quiet.ts";
-import { leaseMs, readReport } from "../../cloud/copy-renewal.ts";
-import { hobbyLimitMs, placeOf, shownCopy, type Doing } from "../../cloud/copy-view.ts";
+import { readReport } from "../../cloud/copy-renewal.ts";
+import { placeOf, shownCopy, type Doing } from "../../cloud/copy-view.ts";
 import {
   type AskedChannel,
   kitArguments,
@@ -60,9 +68,8 @@ import type { Vercel } from "./vercel-command.ts";
 
 type Team = Pick<CloudTeam, "id" | "plan">;
 type AskedProject = BridgeRequest<"cloud.add">;
-type Asked = Omit<AskedProject, "repository"> & { readonly repository: string | null };
 interface Making {
-  readonly asked: Asked;
+  readonly asked: NewCopy;
   readonly problem: string | null;
 }
 interface ActDetails {
@@ -86,14 +93,12 @@ const againMs = 10_000;
 const pauseMs = 1000;
 const prepareMs = 30_000;
 const undoMs = 40_000;
-const lateMs = 4000;
 const sameMs = 5000;
 const goneStatus = 404;
 const asleepStatus = 410;
 const troubles = { gone: "not-found", changed: "refused", unconfirmed: "failed" } as const;
-const base = { kind: "base", id: "base" } as const;
 const deck = { kind: "deck", id: "deck" } as const;
-const deckChoices: Asked = {
+const deckChoices: NewCopy = {
   repository: null,
   agent: "claude",
   size: 2,
@@ -318,35 +323,23 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     }
   };
 
-  const undo = async (of: Team, ref: CopyRef): Promise<void> => {
-    const signal = AbortSignal.timeout(undoMs);
-    const client = await clientOf(of.id, signal);
-    const remove = async (): Promise<boolean> => {
-      try {
-        await client?.remove(ref);
-        return true;
-      } catch (error) {
-        if (refused(error, goneStatus)) return false;
-        throw error;
-      }
-    };
-    if (await remove()) return;
-    await delay(lateMs, undefined, { signal });
-    await remove();
+  const undo = async (of: Team, ref: CopyRef, isUnsure: boolean): Promise<void> => {
+    const client = await clientOf(of.id, AbortSignal.timeout(undoMs));
+    if (client !== undefined) await undoCopy(client, ref, isUnsure);
   };
 
   const make = async (
     of: Team,
     id: string,
-    asked: Asked,
+    asked: NewCopy,
     region: string,
     signal: AbortSignal,
   ): Promise<void> => {
-    const { repository, agent, size, quiet, setup } = asked;
     const ref = refOf(id);
     const forDeck = ref.kind === "deck";
     let started = false;
     let made = false;
+    let isUnsure = false;
     try {
       const client = await clientOf(of.id, signal);
       if (client === undefined) {
@@ -357,23 +350,13 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
         throw new BridgeFailure("refused", hasDeck);
       }
       started = true;
-      const choices = forDeck
-        ? { keep: true, unpushed: "" }
-        : { keep: false, unpushed: unknownWork };
-      const machine = {
-        ...{ size, region, limitMs: isFree(of.plan) ? hobbyLimitMs : leaseMs },
-        network: { kind: "listed", hosts: [] },
-      } as const;
-      const forked = client.fork(base, ref, { repository, agent, quiet, ...choices }, machine);
+      const forked = forkCopy(client, ref, asked, region, isFree(of.plan));
       const copy = await forked.catch((error: unknown) => {
         started = !forDeck || error instanceof CloudTrouble;
+        isUnsure = mayStillLand(error);
         throw error;
       });
-      await uploadKit(client, copy.session, script);
-      const call = { copy: ref.id, repository, setup };
-      const { exitCode } = await callKit(client, copy.session, "prepare", call, prepareMs);
-      if (exitCode !== 0)
-        throw new BridgeFailure("failed", "The new copy didn't start. Try again.");
+      await startCopy(client, copy, asked, script);
       signal.throwIfAborted();
       made = true;
       making.delete(id);
@@ -396,9 +379,9 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
       if (started && !forDeck) unwanted.add(id);
       const left = !started
         ? ""
-        : await undo(of, ref).then(
+        : await undo(of, ref, isUnsure).then(
             () => "",
-            () => " A part of it may be left in satellite-cloud on vercel.com.",
+            () => ` ${partLeft}`,
           );
       if (signal.aborted) making.delete(id);
       else making.set(id, { asked, problem: `${said.slice(0, 200)}${left}` });
@@ -533,7 +516,12 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     }
   };
 
-  const begin = (id: string, asked: Asked, region: string, taken: () => string | null): string => {
+  const begin = (
+    id: string,
+    asked: NewCopy,
+    region: string,
+    taken: () => string | null,
+  ): string => {
     const of = team;
     if (of === null) throw new BridgeFailure("refused", "Connect Vercel and pick a team first.");
     if (!read) throw new BridgeFailure("limit", "Satellite is still reading your cloud copies.");
