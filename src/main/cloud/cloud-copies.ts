@@ -18,7 +18,7 @@ import {
   stopCopy,
   wakeCopy,
 } from "../../cloud/copy-acts.ts";
-import { leaseMs, readReport } from "../../cloud/copy-renewal.ts";
+import { leaseMs, quietAt, readReport } from "../../cloud/copy-renewal.ts";
 import {
   kitArguments,
   type CopyReport,
@@ -49,6 +49,7 @@ interface Making {
 }
 interface Known extends ReadCopy {
   readonly isNew: boolean;
+  quietAt: number | null;
 }
 
 const listEveryMs = 60_000;
@@ -58,6 +59,8 @@ const prepareMs = 30_000;
 const undoMs = 40_000;
 const lateMs = 4000;
 const hobbyLimitMs = 45 * minuteMs;
+const proLimitMs = 24 * 60 * minuteMs;
+const sameMs = 5000;
 const goneStatus = 404;
 const asleepStatus = 410;
 const troubles = { gone: "not-found", changed: "refused", unconfirmed: "failed" } as const;
@@ -75,7 +78,19 @@ function shownMaking(id: string, { asked, problem }: Making): CloudCopyView {
   const { repository, agent, size, quiet } = asked;
   const state = problem === null ? "making" : "failed";
   const nothing = { working: false, unpushed: "", since: 0, workspaces: [], sessions: [] };
-  return { id, repository, agent, size, quiet, state, step: "start", problem, ...nothing };
+  const never = { sleepsAt: null, stopsAt: null };
+  return {
+    id,
+    repository,
+    agent,
+    size,
+    quiet,
+    state,
+    step: "start",
+    problem,
+    ...nothing,
+    ...never,
+  };
 }
 
 function problemOf(report: CopyReport | null): string | null {
@@ -98,7 +113,13 @@ const actStates = {
   retry: "making",
 } as const;
 
-function shownCopy(one: Known, act: CloudAct | undefined): CloudCopyView[] {
+function limitsOf({ copy, problem, quietAt: at }: Known, limitMs: number) {
+  if (copy.state !== "on" || copy.changedAt === 0) return { sleepsAt: null, stopsAt: null };
+  const stopsAt = copy.changedAt + limitMs;
+  return { stopsAt, sleepsAt: at === null || problem !== null ? stopsAt : Math.min(at, stopsAt) };
+}
+
+function shownCopy(one: Known, act: CloudAct | undefined, limitMs: number): CloudCopyView[] {
   const { copy, report, problem, isNew } = one;
   const { id, repository, agent, size, quiet, state } = copy;
   if (copy.kind !== "project" || repository === null) return [];
@@ -118,6 +139,7 @@ function shownCopy(one: Known, act: CloudAct | undefined): CloudCopyView[] {
       working: report?.sessions.some(({ status }) => status === "working") ?? false,
       unpushed: unpushedIn(one),
       since: copy.changedAt,
+      ...(act === undefined ? limitsOf(one, limitMs) : { sleepsAt: null, stopsAt: null }),
       workspaces: report?.workspaces ?? [],
       sessions: report?.sessions.filter(({ program }) => program !== "github") ?? [],
       step,
@@ -165,7 +187,14 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
             continue;
           }
           if (!isCurrent()) return;
-          if (next.stamp !== one.report?.stamp || one.problem !== null) {
+          const { quiet, changedAt } = one.copy;
+          const at = quietAt(quiet, changedAt, next, Date.now());
+          const moved =
+            at === null || one.quietAt === null
+              ? at !== one.quietAt
+              : Math.abs(at - one.quietAt) > sameMs;
+          if (moved || next.stamp !== one.report?.stamp || one.problem !== null) {
+            one.quietAt = at;
             one.report = next;
             one.problem = null;
             changed();
@@ -208,7 +237,9 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
       if (making.has(copy.id)) continue;
       const before = known.get(copy.id);
       const same = before?.copy.session === copy.session && copy.state === "on";
-      const one = same ? before : { copy, report: null, problem: null, isNew: false };
+      const one = same
+        ? before
+        : { copy, report: null, problem: null, isNew: false, quietAt: null };
       one.copy = copy;
       known.set(copy.id, one);
       if (copy.state === "on") void watch(client, one, signal);
@@ -296,7 +327,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
       made = true;
       making.delete(id);
       const on = { ...copy, state: "on" } as const;
-      const one: Known = { copy: on, report: null, problem: null, isNew: true };
+      const one: Known = { copy: on, report: null, problem: null, isNew: true, quietAt: null };
       known.set(id, one);
       changed();
       void watch(client, one, signal);
@@ -433,7 +464,13 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
       read,
       problem,
       list: [
-        ...[...known.values()].flatMap((one) => shownCopy(one, acting.get(one.copy.id))),
+        ...[...known.values()].flatMap((one) =>
+          shownCopy(
+            one,
+            acting.get(one.copy.id),
+            team !== null && isFree(team.plan) ? hobbyLimitMs : proLimitMs,
+          ),
+        ),
         ...[...making].map(([id, one]) => shownMaking(id, one)),
       ],
     }),

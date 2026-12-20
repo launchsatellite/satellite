@@ -6,22 +6,12 @@ import { Button } from "../ui/button.tsx";
 import type { PixelState } from "../ui/status-pixel.tsx";
 import { CloudActDialog } from "./cloud-act-dialog.tsx";
 import { Row, type Ask } from "./cloud-card.tsx";
-import { copyActs } from "./cloud-words.ts";
+import { copyActs, stateNames } from "./cloud-words.ts";
 
 interface Asked {
   id: string;
   act: CloudAct;
 }
-
-const stateNames: Record<CloudCopyView["state"], string> = {
-  making: "Being made",
-  on: "On",
-  waking: "Waking",
-  stopping: "Stopping",
-  asleep: "Asleep",
-  failed: "Couldn't start",
-  removing: "Removing",
-};
 
 function pixelOf({ state, working }: CloudCopyView): PixelState {
   if (state === "failed") return "needs-you";

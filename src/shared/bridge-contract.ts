@@ -532,6 +532,8 @@ const cloudCopy = z.strictObject({
   unpushed: z.string().max(200),
   step: cloudStep.nullable(),
   since: z.int().nonnegative(),
+  sleepsAt: z.int().nonnegative().nullable(),
+  stopsAt: z.int().nonnegative().nullable(),
   problem: cloudProblem.nullable(),
   workspaces: copyWorkspaces,
   sessions: z.array(copySession).max(copySessionsLimit),

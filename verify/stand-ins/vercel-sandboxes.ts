@@ -67,6 +67,10 @@ export function openSession(folder: string, sandbox: string, call: string): void
   ]);
 }
 
+function quietFor(folder: string): number {
+  return existsSync(join(folder, "..", "copy-quiet")) ? 26 * 60_000 : 0;
+}
+
 function reportOf(folder: string, sandbox: string) {
   const isReady = existsSync(join(folder, "..", "copy-signed-in"));
   const sessions = sessionsIn(folder, sandbox).map((one) => ({
@@ -74,7 +78,13 @@ function reportOf(folder: string, sandbox: string) {
     ...{ reported: true, activeAt: 1, createdAt: 1, places: [] },
   }));
   const report = {
-    ...{ version: "0", at: 1, activeAt: 1, step: isReady ? "ready" : "github", setup: "none" },
+    ...{
+      version: "0",
+      at: 1 + quietFor(folder),
+      activeAt: 1,
+      step: isReady ? "ready" : "github",
+      setup: "none",
+    },
     ...{ github: null, problem: null, workspaces: isReady ? workspaces : [], sessions },
     unpushed: isReady ? { names: ["fix/login"], more: 0 } : null,
   };
@@ -119,7 +129,11 @@ export async function answerSandboxes(
     return keep({});
   }
   if (path === "/v2/sandboxes") {
-    return { sandboxes: Object.values(state.sandboxes), pagination: { next: null } };
+    const sandboxes = Object.values(state.sandboxes).map((one) => ({
+      ...one,
+      statusUpdatedAt: Number(one["statusUpdatedAt"]) - quietFor(folder),
+    }));
+    return { sandboxes, pagination: { next: null } };
   }
   const [, named, fork] = sandboxName.exec(path) ?? [];
   if (path === "/v3/sandboxes" || fork !== undefined) {

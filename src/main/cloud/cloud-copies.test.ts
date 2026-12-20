@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { CloudRefusal, type CloudRequest } from "../../cloud/cloud-client.ts";
 import type { SessionOpen } from "../../cloud/kit-calls.ts";
@@ -47,6 +48,8 @@ interface Options {
   stopFails?: boolean;
   afterStop?: object;
   unreadable?: boolean;
+  startedAt?: number;
+  idleMs?: number;
   work?: { names: string[]; more: number };
 }
 
@@ -63,6 +66,8 @@ function cloudWith({
   stopFails = false,
   afterStop = {},
   unreadable = false,
+  startedAt = 1,
+  idleMs = 0,
   work,
 }: Options = {}) {
   const requests: CloudRequest[] = [];
@@ -71,7 +76,7 @@ function cloudWith({
   let base: object[] = [];
   let sandbox: Record<string, unknown> | null = null;
   const make = (name: string, body: object) => {
-    const times = { createdAt: 1, statusUpdatedAt: 1, currentSessionId: "ses_1" };
+    const times = { createdAt: 1, statusUpdatedAt: startedAt, currentSessionId: "ses_1" };
     const networkPolicy = { mode: "deny-all" };
     sandbox = {
       vcpus: 4,
@@ -84,7 +89,7 @@ function cloudWith({
     };
   };
   const report = () => ({
-    ...{ version: kitVersion, stamp: "b".repeat(64), at: 1, activeAt: 1 },
+    ...{ version: kitVersion, stamp: "b".repeat(64), at: 1 + idleMs, activeAt: 1 },
     step: work === undefined ? "github" : "ready",
     ...{ setup: "none", github: null, problem, unpushed: work ?? null, workspaces: [] },
     sessions: [],
@@ -203,6 +208,36 @@ function cloudWith({
 }
 
 describe("cloud copies", () => {
+  it("says when a quiet copy sleeps, and never later than its plan allows", async () => {
+    const minute = 60_000;
+    const now = Date.now();
+    for (const [onFor, idle, sleepsIn] of [
+      [40, 27, 3],
+      [42, 5, 3],
+    ] as const) {
+      const startedAt = now - onFor * minute;
+      const { copies, follow, make, shown } = cloudWith({
+        ...{ startedAt, idleMs: idle * minute, work: { names: [], more: 0 } },
+      });
+      make(`satellite-${randomUUID()}`, {
+        tags: {
+          satellite: "project",
+          repository: "acme/shop",
+          settings: "claude 30m expire listed",
+        },
+      });
+      await follow();
+      await vi.waitFor(() => {
+        expect(shown()?.step).toBe("ready");
+      });
+      expect(shown()?.stopsAt).toBe(startedAt + 45 * minute);
+      const left = (shown()?.sleepsAt ?? 0) - now;
+      expect(Math.round(left / minute)).toBe(sleepsIn);
+      copies.follow(null);
+      await copies.stop();
+    }
+  });
+
   it("makes one from the base, behind the listed network, and follows its steps", async () => {
     const { copies, follow, requests, called, shown, make, left } = cloudWith();
     await follow();
