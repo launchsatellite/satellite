@@ -204,6 +204,14 @@ export function isRunning(tab: { status: ShownStatus; ending: SessionEnding | nu
   return tab.status !== "stopped" && tab.ending === null;
 }
 
+export function liveIn(tabs: readonly SessionTab[]): string {
+  return tabs
+    .filter((tab) => tab.status !== "stopped")
+    .map((tab) => tab.terminalId)
+    .sort()
+    .join(" ");
+}
+
 function restarted(tab: OpenTab): OpenTab {
   return {
     ...tab,

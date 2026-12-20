@@ -26,6 +26,7 @@ export type WebActCall = Extract<
   { call: "stop" | "wake" | "restart" | "resize" | "retry" | "remove" }
 >;
 export type WebTellCall = Extract<WebCall, { call: "key" | "close" }>;
+export type WebAskCall = Extract<WebCall, { call: "ask" }>;
 export interface WebApi {
   readonly list: (signal: AbortSignal) => Promise<WebReply<readonly WebCopy[]>>;
   readonly report: (
@@ -37,6 +38,7 @@ export interface WebApi {
   readonly act: (asked: WebActCall) => Promise<WebReply<null>>;
   readonly pass: (copy: string, signal: AbortSignal) => Promise<WebReply<TerminalPass>>;
   readonly tell: (asked: WebTellCall) => Promise<WebReply<null>>;
+  readonly ask: <T>(asked: WebAskCall, value: z.ZodType<T>) => Promise<WebReply<T>>;
 }
 interface Heard {
   readonly type: ResponseType;
@@ -48,6 +50,7 @@ interface Heard {
 const pauseMs = 60_000;
 const longestPauseMs = 10 * pauseMs;
 const readMs = 50_000;
+const askMs = 70_000;
 const actMs = 310_000;
 const copiesLimit = 1000;
 const listed = z.array(webCopy).max(copiesLimit);
@@ -127,4 +130,5 @@ export const webApi: WebApi = {
   act: (asked: WebActCall) => callWeb(asked, z.null(), AbortSignal.timeout(actMs)),
   pass: (copy, signal) => callWeb({ call: "pass", copy }, terminalPass, within(signal, readMs)),
   tell: (asked) => callWeb(asked, z.null(), AbortSignal.timeout(readMs)),
+  ask: (asked, value) => callWeb(asked, value, AbortSignal.timeout(askMs)),
 };

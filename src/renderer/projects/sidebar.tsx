@@ -274,7 +274,10 @@ function Caret({ folded }: { folded: boolean }) {
   );
 }
 
-function projectRows(projects: readonly ProjectView[], pinned: ReadonlySet<string>): ProjectRow[] {
+export function projectRows(
+  projects: readonly ProjectView[],
+  pinned: ReadonlySet<string>,
+): ProjectRow[] {
   const repeated = repeatedNames(projects);
   const rows = withUniqueTestIds(
     projects.map((project) => ({ project, testId: `project-${project.name}` })),
@@ -424,7 +427,7 @@ function MergedRows({
   );
 }
 
-function InboxButton({ count, shown }: { count: number; shown: boolean }) {
+export function InboxButton({ count, shown }: { count: number; shown: boolean }) {
   const waiting = count === 0 ? "nothing waiting" : `${String(count)} waiting`;
   const look = shown ? "bg-sel text-fg" : count > 0 ? "text-fg2" : "text-dim";
   return (
@@ -513,21 +516,12 @@ function QuietRow({
   );
 }
 
-function ProjectRows({
-  row: { project: local, testId, newWorkspaceTestId, workspaceTestIds, showParent, pinned },
+export function ProjectRows({
+  row: { project: local, testId, workspaceTestIds, showParent, pinned },
   folded,
   onFold,
   selected,
   onSelect,
-  onNewWorkspace,
-  onAddCloudCopy,
-  onCloudAct,
-  onShowAgents,
-  onAboutRepo,
-  onRemove,
-  onPin,
-  onMoveUp,
-  onMoveDown,
   onArchive,
   focus,
   pixelFor,
@@ -537,25 +531,17 @@ function ProjectRows({
   unopened,
   tabsFor,
   copy,
-  clone,
-  onConnect,
+  cloning,
   inCloud,
+  badge,
   onSwap,
+  menu,
 }: {
   row: ProjectRow;
   folded: boolean;
   onFold: (folded: boolean) => void;
   selected: WorkspaceRef | null;
   onSelect: (ref: WorkspaceRef) => void;
-  onNewWorkspace: (projectId: string) => void;
-  onAddCloudCopy: ((projectId: string) => void) | undefined;
-  onCloudAct: (copy: CloudCopyView, act: CopyAct, returnFocusTo: string) => void;
-  onShowAgents: (projectId: string) => void;
-  onAboutRepo: SidebarProps["onAboutRepo"];
-  onRemove: SidebarProps["onRemove"];
-  onPin: () => void;
-  onMoveUp: (() => void) | undefined;
-  onMoveDown: (() => void) | undefined;
   onArchive: SidebarProps["onArchive"];
   focus: boolean;
   pixelFor: SidebarProps["pixelFor"];
@@ -565,10 +551,11 @@ function ProjectRows({
   unopened: SidebarProps["unopened"];
   tabsFor: SidebarProps["tabsFor"];
   copy: CloudCopyView | undefined;
-  clone: CloneAct | undefined;
-  onConnect: SidebarProps["onConnect"];
+  cloning: boolean;
   inCloud: boolean;
-  onSwap: () => void;
+  badge: boolean;
+  onSwap: (() => void) | undefined;
+  menu: ReactNode;
 }) {
   const project = inCloud && copy !== undefined ? cloudPlace(copy) : local;
   const name = visibleText(local.name);
@@ -644,7 +631,7 @@ function ProjectRows({
   const label = [
     local.name,
     inCloud ? "Cloud" : undefined,
-    clone?.state === "here" ? "cloning" : undefined,
+    cloning ? "cloning" : undefined,
     showParent ? project.parent : undefined,
     profile === undefined ? undefined : `${profile.name} profile`,
     missing ? "missing" : (hiddenState ?? state),
@@ -689,7 +676,7 @@ function ProjectRows({
       </span>
     );
   const readout =
-    clone?.state === "here" && pixel === "idle" ? (
+    cloning && pixel === "idle" ? (
       <span data-testid="clone-readout" className="font-pixel text-[11px] text-dim uppercase">
         Cloning
       </span>
@@ -711,66 +698,17 @@ function ProjectRows({
       <ProfileLetter name={profile.name} hue={profile.hue} testId={`mark-${testId}`} />
     </span>
   );
-  const actions = (
-    <span className={`flex items-center gap-[2px] ${hoverAction}`}>
-      {!missing && !inCloud && (
-        <Button
-          variant="ghost"
-          size="small"
-          icon="plus"
-          label={`New workspace in ${name}`}
-          tooltip={`New workspace in ${name}`}
-          testId={newWorkspaceTestId}
-          onClick={() => {
-            onNewWorkspace(local.id);
-          }}
-        />
-      )}
-      <ProjectMenu
-        name={name}
-        testId={testId}
-        missing={missing}
-        pinned={pinned}
-        onPin={onPin}
-        onNewWorkspace={() => {
-          onNewWorkspace(local.id);
-        }}
-        onAddCloudCopy={
-          onAddCloudCopy &&
-          (() => {
-            onAddCloudCopy(local.id);
-          })
-        }
-        copy={copy}
-        clone={clone}
-        onConnect={onConnect}
-        onCloudAct={(act) => {
-          if (copy !== undefined) onCloudAct(copy, act, `menu-${testId}`);
-        }}
-        onShowAgents={() => {
-          onShowAgents(project.id);
-        }}
-        onSettings={() => {
-          onAboutRepo(local);
-        }}
-        onMoveUp={onMoveUp}
-        onMoveDown={onMoveDown}
-        onRemove={() => {
-          onRemove(local);
-        }}
-      />
-    </span>
-  );
+  const actions = <span className={`flex items-center gap-[2px] ${hoverAction}`}>{menu}</span>;
   return (
     <>
       <div
         data-testid={testId}
-        draggable={clone === undefined}
+        draggable={onSwap !== undefined}
         onDragStart={(event) => {
           event.dataTransfer.setData(projectDrag, local.id);
           event.dataTransfer.effectAllowed = "move";
         }}
-        className={`flex-none ${clone === undefined ? "cursor-grab active:cursor-grabbing" : ""} ${pinned ? "mb-[3px]" : ""}`}
+        className={`flex-none ${onSwap === undefined ? "" : "cursor-grab active:cursor-grabbing"} ${pinned ? "mb-[3px]" : ""}`}
       >
         {pinned ? (
           <Plate
@@ -783,7 +721,7 @@ function ProjectRows({
               else if (event.key === "ArrowRight") onFold(false);
             }}
             tile={
-              <CloudBadge shown={inCloud}>
+              <CloudBadge shown={badge}>
                 <ProjectTile projectId={local.id} size={28} testId={`look-${testId}`} />
               </CloudBadge>
             }
@@ -841,24 +779,24 @@ function ProjectRows({
             {...head}
             current={here === "main"}
             tile={
-              <CloudBadge shown={inCloud}>
+              <CloudBadge shown={badge}>
                 <ProjectTile projectId={local.id} testId={`look-${testId}`} />
               </CloudBadge>
             }
             name={title}
             branch={
-              clone !== undefined || missing || pixel !== "idle"
+              onSwap === undefined || missing || pixel !== "idle"
                 ? null
                 : branchName("max-w-[45%] flex-none text-dim")
             }
-            readout={(clone !== undefined || missing || pixel !== "idle") && readout}
+            readout={(onSwap === undefined || missing || pixel !== "idle") && readout}
             status={status}
             mark={mark}
             actions={actions}
           />
         )}
       </div>
-      {copy !== undefined && clone === undefined && (
+      {copy !== undefined && onSwap !== undefined && (
         <TuckedCard
           name={name}
           testId={testId}
@@ -1102,6 +1040,11 @@ export function Sidebar({
                 {shown.map((row, index) => {
                   const { id } = row.project;
                   const copy = alone.get(id);
+                  const either = copy ?? copyOf.get(id);
+                  const clone = cloneOf(copy);
+                  const inCloud = copy !== undefined || cloudInFront(id);
+                  const name = visibleText(row.project.name);
+                  const missing = !inCloud && row.project.missing !== null;
                   const move = (to: number) => () => {
                     onMove(id, group.rows[to]?.project.id ?? null, group.pinned);
                   };
@@ -1122,17 +1065,6 @@ export function Sidebar({
                         }}
                         selected={selected}
                         onSelect={onSelect}
-                        onNewWorkspace={onNewWorkspace}
-                        onAddCloudCopy={copy === undefined ? onAddCloudCopy : undefined}
-                        onCloudAct={onCloudAct}
-                        onShowAgents={onShowAgents}
-                        onAboutRepo={onAboutRepo}
-                        onRemove={onRemove}
-                        onPin={() => {
-                          onPin(id, !group.pinned);
-                        }}
-                        onMoveUp={index === 0 ? undefined : move(index - 1)}
-                        onMoveDown={index >= locals - 1 ? undefined : move(index + 2)}
                         onArchive={onArchive}
                         focus={id === focusProjectId}
                         pixelFor={pixelFor}
@@ -1141,13 +1073,72 @@ export function Sidebar({
                         workingSince={workingSince}
                         unopened={unopened}
                         tabsFor={tabsFor}
-                        copy={copy ?? copyOf.get(id)}
-                        clone={cloneOf(copy)}
-                        onConnect={onConnect}
-                        inCloud={copy !== undefined || cloudInFront(id)}
-                        onSwap={() => {
-                          onSwap(id, !cloudInFront(id));
-                        }}
+                        copy={either}
+                        cloning={clone?.state === "here"}
+                        inCloud={inCloud}
+                        badge={inCloud}
+                        onSwap={
+                          copy === undefined
+                            ? () => {
+                                onSwap(id, !cloudInFront(id));
+                              }
+                            : undefined
+                        }
+                        menu={
+                          <>
+                            {!missing && !inCloud && (
+                              <Button
+                                variant="ghost"
+                                size="small"
+                                icon="plus"
+                                label={`New workspace in ${name}`}
+                                tooltip={`New workspace in ${name}`}
+                                testId={row.newWorkspaceTestId}
+                                onClick={() => {
+                                  onNewWorkspace(id);
+                                }}
+                              />
+                            )}
+                            <ProjectMenu
+                              name={name}
+                              testId={row.testId}
+                              missing={missing}
+                              pinned={group.pinned}
+                              onPin={() => {
+                                onPin(id, !group.pinned);
+                              }}
+                              onNewWorkspace={() => {
+                                onNewWorkspace(id);
+                              }}
+                              onAddCloudCopy={
+                                copy === undefined && onAddCloudCopy !== undefined
+                                  ? () => {
+                                      onAddCloudCopy(id);
+                                    }
+                                  : undefined
+                              }
+                              copy={either}
+                              clone={clone}
+                              onConnect={onConnect}
+                              onCloudAct={(act) => {
+                                if (either !== undefined) {
+                                  onCloudAct(either, act, `menu-${row.testId}`);
+                                }
+                              }}
+                              onShowAgents={() => {
+                                onShowAgents(inCloud && either !== undefined ? either.id : id);
+                              }}
+                              onSettings={() => {
+                                onAboutRepo(row.project);
+                              }}
+                              onMoveUp={index === 0 ? undefined : move(index - 1)}
+                              onMoveDown={index >= locals - 1 ? undefined : move(index + 2)}
+                              onRemove={() => {
+                                onRemove(row.project);
+                              }}
+                            />
+                          </>
+                        }
                       />
                     </div>
                   );

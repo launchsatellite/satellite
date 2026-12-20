@@ -24,7 +24,9 @@ export function WebCopies({
             asked={acts.asked}
             computer="your computer"
             returnFocusTo="web-copies"
-            onAsk={acts.ask}
+            onAsk={(asked) => {
+              acts.ask(asked);
+            }}
             onAct={acts.run}
             onOpen={onOpen}
           />

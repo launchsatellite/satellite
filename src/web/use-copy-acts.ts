@@ -7,20 +7,26 @@ import type { CopyFollower } from "./copy-follower.ts";
 
 export interface CopyActs {
   readonly asked: AskedAct | null;
-  readonly ask: (asked: AskedAct | null) => void;
+  readonly askedFrom: string;
+  readonly ask: (asked: AskedAct | null, returnFocusTo?: string) => void;
   readonly run: (copy: CloudCopyView, act: CloudAct, size: CloudSize | null) => void;
 }
 
 export function useCopyActs(follower: CopyFollower, notify: Notify): CopyActs {
-  const [asked, ask] = useState<AskedAct | null>(null);
+  const [asked, setAsked] = useState<AskedAct | null>(null);
+  const [askedFrom, setAskedFrom] = useState("cloud-header");
+  const ask = (next: AskedAct | null, returnFocusTo = "cloud-header") => {
+    setAsked(next);
+    setAskedFrom(returnFocusTo);
+  };
   const run = async ({ id, unpushed }: CloudCopyView, act: CloudAct, size: CloudSize | null) => {
     const answer = await invoke("cloud.act", { copy: id, act, unpushed, size });
     if (answer.ok) return;
     notify(answer.error.message, "error");
     const now = follower.read().copies?.find((copy) => copy.id === id);
     if (act === "remove" && now !== undefined && now.unpushed !== unpushed) {
-      ask((other) => other ?? { id, act });
+      setAsked((other) => other ?? { id, act });
     }
   };
-  return { asked, ask, run: (copy, act, size) => void run(copy, act, size) };
+  return { asked, askedFrom, ask, run: (copy, act, size) => void run(copy, act, size) };
 }

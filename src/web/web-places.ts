@@ -1,0 +1,86 @@
+import { z } from "zod";
+import { workspaceKey, type WorkspaceKey } from "../shared/bridge-contract.ts";
+
+export type WebPlace =
+  | { readonly page: "copies" }
+  | { readonly page: (typeof namedPages)[number] }
+  | { readonly page: "copy"; readonly copy: string; readonly workspace: WorkspaceKey };
+export type WebPlaces = ReturnType<typeof createWebPlaces>;
+interface Browser {
+  readonly location: Pick<Location, "hash" | "pathname">;
+  readonly history: Pick<History, "state" | "pushState" | "replaceState" | "back">;
+  readonly addEventListener: (type: "popstate", listener: () => void) => void;
+}
+
+const namedPages = ["inbox"] as const;
+const namedPage = z.enum(namedPages);
+const copyId = z.uuid();
+const kept = z.object({
+  workspace: workspaceKey.catch("main"),
+  hasBefore: z.boolean().catch(false),
+});
+const nothingKept = { workspace: "main", hasBefore: false } as const;
+const copies: WebPlace = { page: "copies" };
+
+export function placeIn(hash: string, workspace: WorkspaceKey): WebPlace {
+  const said = hash.replace(/^#/, "");
+  const { data: page } = namedPage.safeParse(said);
+  if (page !== undefined) return { page };
+  const { data: copy } = copyId.safeParse(said);
+  return copy === undefined ? copies : { page: "copy", copy, workspace };
+}
+
+function hashOf(place: WebPlace): string {
+  if (place.page === "copies") return "";
+  return place.page === "copy" ? `#${place.copy}` : `#${place.page}`;
+}
+
+export function createWebPlaces(browser: Browser, last: string | null) {
+  const { location, history } = browser;
+  const listeners = new Set<() => void>();
+  const keptNow = () => kept.safeParse(history.state).data ?? nothingKept;
+  const placeNow = () => placeIn(location.hash, keptNow().workspace);
+  let place = placeNow();
+
+  const show = () => {
+    place = placeNow();
+    for (const listener of listeners) listener();
+  };
+
+  const write = (next: WebPlace, isNew: boolean) => {
+    const workspace = next.page === "copy" ? next.workspace : "main";
+    const state = { workspace, hasBefore: isNew || keptNow().hasBefore };
+    const address = `${location.pathname}${hashOf(next)}`;
+    if (isNew) history.pushState(state, "", address);
+    else history.replaceState(state, "", address);
+    show();
+  };
+
+  if (location.hash === "" && last !== null && history.state === null) {
+    write({ page: "copy", copy: last, workspace: "main" }, false);
+  }
+  browser.addEventListener("popstate", show);
+
+  return {
+    read: (): WebPlace => place,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    go: (next: WebPlace) => {
+      const isSame =
+        hashOf(next) === hashOf(place) &&
+        (next.page !== "copy" || place.page !== "copy" || next.workspace === place.workspace);
+      if (!isSame) write(next, true);
+    },
+    back: () => {
+      if (keptNow().hasBefore) history.back();
+      else write(copies, false);
+    },
+    forget: () => {
+      write(copies, false);
+    },
+  };
+}

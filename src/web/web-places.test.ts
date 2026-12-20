@@ -1,0 +1,84 @@
+import { describe, expect, it, vi } from "vitest";
+import { createWebPlaces, placeIn } from "./web-places.ts";
+
+const id = "0b6f2d0e-6a3c-4c1e-9a52-0c8f5d3b7a11";
+const worktree = "3c9d7a42-5e18-4b6f-8d21-7f0a9b4c6e52";
+
+function browserAt(hash: string, state: unknown = null) {
+  const pages = [{ hash, state }];
+  const heard = new Set<() => void>();
+  const at = () => pages.at(-1) ?? { hash: "", state: null };
+  const pageOf = (next: unknown, address: string) => ({
+    hash: address.includes("#") ? address.slice(address.indexOf("#")) : "",
+    state: next,
+  });
+  const back = vi.fn(() => {
+    pages.pop();
+    for (const listener of heard) listener();
+  });
+  const browser = {
+    location: {
+      pathname: "/",
+      get hash() {
+        return at().hash;
+      },
+    },
+    history: {
+      get state() {
+        return at().state;
+      },
+      pushState: (next: unknown, _: string, address: string) => {
+        pages.push(pageOf(next, address));
+      },
+      replaceState: (next: unknown, _: string, address: string) => {
+        pages.splice(-1, 1, pageOf(next, address));
+      },
+      back,
+    },
+    addEventListener: (_: string, listener: () => void) => heard.add(listener),
+  };
+  return { browser, pages, back };
+}
+
+describe("placeIn", () => {
+  it("opens only a copy's own id or the Inbox, and the list for anything else", () => {
+    expect(placeIn(`#${id}`, "main")).toEqual({ page: "copy", copy: id, workspace: "main" });
+    expect(placeIn("#inbox", "main")).toEqual({ page: "inbox" });
+    for (const hash of ["", "#", "#deck", `#${id}/main`, `#${id}%20`, "#<img src=x>", "#__proto__"])
+      expect(placeIn(hash, "main")).toEqual({ page: "copies" });
+  });
+});
+
+describe("createWebPlaces", () => {
+  it("walks back through the places opened, with the workspace each one showed", () => {
+    const { browser, pages } = browserAt("");
+    const places = createWebPlaces(browser, null);
+    places.go({ page: "copy", copy: id, workspace: "main" });
+    places.go({ page: "copy", copy: id, workspace: worktree });
+    places.go({ page: "copy", copy: id, workspace: worktree });
+    expect(pages.map(({ hash }) => hash)).toEqual(["", `#${id}`, `#${id}`]);
+    expect(createWebPlaces(browser, null).read()).toMatchObject({ workspace: worktree });
+    places.back();
+    expect(places.read()).toEqual({ page: "copy", copy: id, workspace: "main" });
+    places.back();
+    expect(places.read()).toEqual({ page: "copies" });
+  });
+
+  it("goes to the list, never out of the page, from a place opened by its address", () => {
+    const { browser, pages, back } = browserAt(`#${id}`, { workspace: "../main", hasBefore: 1 });
+    const places = createWebPlaces(browser, null);
+    expect(places.read()).toEqual({ page: "copy", copy: id, workspace: "main" });
+    places.back();
+    expect(places.read()).toEqual({ page: "copies" });
+    expect(back).not.toHaveBeenCalled();
+    expect(pages).toHaveLength(1);
+  });
+
+  it("opens the last copy on a fresh start and leaves a list reached by Back alone", () => {
+    const last = { page: "copy", copy: id, workspace: "main" };
+    expect(createWebPlaces(browserAt("").browser, id).read()).toEqual(last);
+    const listed = browserAt("", { workspace: "main", hasBefore: false });
+    expect(createWebPlaces(listed.browser, id).read()).toEqual({ page: "copies" });
+    expect(createWebPlaces(browserAt("#inbox").browser, id).read()).toEqual({ page: "inbox" });
+  });
+});

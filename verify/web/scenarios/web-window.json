@@ -1,0 +1,37 @@
+{
+  "description": "A web app with two copies that are on, one asleep and the Deck, for its sidebar, its rail, the Inbox and the open place in its address.",
+  "guarded": true,
+  "copies": [
+    {
+      "id": "0b6f2d0e-6a3c-4c1e-9a52-0c8f5d3b7a11",
+      "repository": "acme/shop",
+      "settings": "claude 30m expire listed",
+      "status": "running",
+      "vcpus": 2,
+      "unpushed": "fix/login"
+    },
+    {
+      "id": "3c9d7a42-5e18-4b6f-8d21-7f0a9b4c6e52",
+      "repository": "octocat/hello-world",
+      "settings": "claude 2h expire listed",
+      "status": "running",
+      "vcpus": 4,
+      "unpushed": ""
+    },
+    {
+      "id": "7d1e5b90-2f64-4a3d-b8c7-1e6d0f9a2b35",
+      "repository": "acme/docs",
+      "settings": "codex 30m expire listed",
+      "status": "stopped",
+      "vcpus": 2,
+      "unpushed": ""
+    },
+    {
+      "id": "deck",
+      "settings": "claude 30m expire listed",
+      "status": "running",
+      "vcpus": 2,
+      "unpushed": ""
+    }
+  ]
+}

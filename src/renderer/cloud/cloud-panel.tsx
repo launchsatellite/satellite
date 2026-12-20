@@ -44,7 +44,7 @@ export function CloudPanel({
 }: {
   copy: CloudCopyView;
   onAct: (act: CopyAct) => void;
-  onKeep: () => void;
+  onKeep: (() => void) | undefined;
   onSettings: (() => void) | undefined;
   settings: ReactNode;
 }) {
@@ -102,7 +102,7 @@ export function CloudPanel({
               {one.name}
             </Button>
           ))}
-          {deletion !== null && !isDeleted(copy, now) && (
+          {onKeep !== undefined && deletion !== null && !isDeleted(copy, now) && (
             <Button variant="secondary" size="small" testId="cloud-panel-keep" onClick={onKeep}>
               Keep
             </Button>

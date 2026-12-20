@@ -37,6 +37,7 @@ function apiWith(changed: Partial<WebApi>): WebApi {
     act: () => Promise.resolve({ ok: true, value: null }),
     pass: () => Promise.resolve(no(failed)),
     tell: () => Promise.resolve({ ok: true, value: null }),
+    ask: () => Promise.resolve(no(failed)),
     ...changed,
   };
 }
