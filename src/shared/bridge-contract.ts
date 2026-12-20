@@ -287,7 +287,7 @@ const lossView = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("no-remote") }),
   z.strictObject({ kind: z.literal("unknown") }),
 ]);
-export const ghLogin = /^[A-Za-z0-9-]{1,39}$/;
+export const ghLogin = /^[A-Za-z0-9_-]{1,39}$/;
 export const ghHost =
   /^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*(?::\d{1,5})?$/;
 export const ghTokenVariable = z.enum([
@@ -547,7 +547,7 @@ const cloudCopy = z.strictObject({
     })
     .nullable(),
   variables: copyVariables.nullable(),
-  github: z.strictObject({ account: z.string().max(39).nullable() }).nullable(),
+  github: z.strictObject({ account: z.string().regex(ghLogin).nullable() }).nullable(),
   problem: cloudProblem.nullable(),
   workspaces: copyWorkspaces,
   agents: z.array(agentId).max(agentId.options.length),

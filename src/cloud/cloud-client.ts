@@ -279,7 +279,11 @@ export function createCloudClient(send: CloudSend, projectId: string = cloudProj
     }
   };
 
-  const confineRun = async (session: string, asked: CloudNetwork): Promise<void> => {
+  const confineRun = async (
+    session: string,
+    before: CloudNetwork,
+    asked: CloudNetwork,
+  ): Promise<void> => {
     let answer: string;
     try {
       answer = await send({
@@ -289,11 +293,16 @@ export function createCloudClient(send: CloudSend, projectId: string = cloudProj
       });
     } catch (error) {
       if (error instanceof CloudRefusal && error.status === stoppedStatus) return;
+      if (!isWithin(before, asked)) {
+        return giveUp(
+          "Vercel didn't confirm the narrower network for the copy that is on",
+          "stopped",
+          () => stop(session),
+        );
+      }
       throw new CloudTrouble(
-        "The copy that is on kept its old network. Stop it and start it again.",
-        {
-          cause: error,
-        },
+        "The copy that is on kept its old network. Stop it and wake it to use the new one.",
+        { cause: error },
       );
     }
     if (!isWithin(runNetwork(answer), asked)) {
@@ -385,7 +394,7 @@ export function createCloudClient(send: CloudSend, projectId: string = cloudProj
         return giveUp(wider, "stopped", () => stop(tuned.session));
       }
       if (network !== undefined && (tuned.state === "on" || tuned.state === "waking")) {
-        await confineRun(tuned.session, network);
+        await confineRun(tuned.session, copy.network, network);
       }
       return tuned;
     },

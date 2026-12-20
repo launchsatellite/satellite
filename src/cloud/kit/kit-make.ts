@@ -3,6 +3,7 @@ import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
+import { ghLogin } from "../../shared/bridge-contract.ts";
 import { parseGhAuthStatus } from "../../main/tools/gh-auth.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { problemChars, type KitCall } from "../kit-calls.ts";
@@ -47,7 +48,7 @@ const makerLock = join(kitHome, "make.lock");
 const setupLog = join(kitHome, "setup.log");
 const account = z.object({
   id: z.int().positive(),
-  login: z.string().regex(/^[A-Za-z0-9-]{1,39}$/),
+  login: z.string().regex(ghLogin),
   name: z.string().max(200).nullable(),
 });
 

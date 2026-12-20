@@ -369,9 +369,13 @@ describe("the network of a copy", () => {
     await expect(
       client(on, run({ mode: "allow-all" }), "").cloud.tune(tuned, tuning),
     ).rejects.toThrow("stopped");
-    await expect(
-      client(on, new CloudRefusal(500, "busy")).cloud.tune(tuned, tuning),
-    ).rejects.toThrow("kept its old network");
+    const widened = client(on, new CloudRefusal(500, "busy"));
+    await expect(widened.cloud.tune(tuned, tuning)).rejects.toThrow("kept its old network");
+    expect(widened.requests).toHaveLength(2);
+    const narrowed = client(on, new CloudRefusal(500, "busy"), "");
+    const open = { ...tuned, network: { kind: "anywhere" } } as const;
+    await expect(narrowed.cloud.tune(open, tuning)).rejects.toThrow("so Satellite stopped it");
+    expect(narrowed.requests[2]?.path).toBe("/v2/sandboxes/sessions/ses_1/stop");
     const slept = client(on, new CloudRefusal(410, "stopped"));
     expect(await slept.cloud.tune(tuned, tuning)).toMatchObject({ id });
   });

@@ -284,7 +284,7 @@ export async function answerSandboxes(
   if (kept !== undefined) {
     const of = state.sandboxes[kept];
     if (of === undefined) return undefined;
-    const given = Number(of["snapshotExpiration"]);
+    const given = Number(of["savedFor"]);
     const ends = given === 0 ? {} : { expiresAt: Number(of["statusUpdatedAt"]) + given };
     return { snapshot: { status: "created", ...ends } };
   }
@@ -315,6 +315,7 @@ export async function answerSandboxes(
   if (action === "/stop") {
     const currentSnapshotId = `snap-${one.name}`;
     Object.assign(one, { status: "stopped", statusUpdatedAt: Date.now(), currentSnapshotId });
+    if (!existsSync(join(folder, "..", "copy-unsure"))) one["savedFor"] = one["snapshotExpiration"];
     await delay(1500);
     return keep({ session: run });
   }

@@ -3,6 +3,7 @@ import {
   agentId,
   agentKey,
   firstMessage,
+  ghLogin,
   copySession,
   copySessionsLimit,
   copyWorkspaces,
@@ -84,7 +85,7 @@ export const copyReport = z.object({
   setup: z.enum(["none", "running", "done", "failed"]),
   setupCommand: z.string().max(setupChars),
   variables: copyVariables,
-  github: z.strictObject({ account: z.string().max(39).nullable() }).nullable(),
+  github: z.strictObject({ account: z.string().regex(ghLogin).nullable() }).nullable(),
   problem: z.string().max(problemChars).nullable(),
   unpushed: z
     .strictObject({

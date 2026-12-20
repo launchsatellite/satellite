@@ -3,6 +3,7 @@ import {
   addedHosts,
   cloudHost,
   isListedHost,
+  fitsVariables,
   isRefusedVariable,
   variableName,
   variablesLimit,
@@ -45,15 +46,19 @@ export function isPro(cloud: CloudView | null | undefined): boolean {
   return plan === "pro" || plan === "enterprise";
 }
 
-export function variableProblem(name: string, all: readonly CopyVariable[]): string | null {
+export function variableProblem(draft: CopyVariable, all: readonly CopyVariable[]): string | null {
+  const { name } = draft;
   if (!variableName.safeParse(name).success) {
     return "A name starts with a letter or _ and holds only letters, digits and _.";
   }
   if (isRefusedVariable(name)) return `The copy needs its own ${name}, so it can't be set here.`;
-  const isNew = !all.some((one) => one.name === name);
-  return isNew && all.length >= variablesLimit
-    ? `A copy holds at most ${String(variablesLimit)} variables. Remove one first.`
-    : null;
+  const others = all.filter((one) => one.name !== name);
+  if (others.length >= variablesLimit) {
+    return `A copy holds at most ${String(variablesLimit)} variables. Remove one first.`;
+  }
+  return fitsVariables([...others, draft])
+    ? null
+    : "Together these variables are too much for a copy. Shorten a value or remove one first.";
 }
 
 export function hostProblem(host: string, hosts: readonly string[]): string | null {

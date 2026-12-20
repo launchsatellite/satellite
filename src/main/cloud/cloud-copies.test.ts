@@ -38,6 +38,8 @@ const kit = { version: "a".repeat(64), packed: "cGFja2Vk" };
 
 const stampOf = (held: unknown) => createHash("sha256").update(JSON.stringify(held)).digest("hex");
 
+const unusedMs = 30 * 24 * 3_600_000;
+
 interface Options {
   prepares?: boolean;
   hangs?: boolean;
@@ -48,6 +50,7 @@ interface Options {
   noteFails?: boolean;
   savedStatus?: string;
   savedUntil?: number;
+  sleepsOnTune?: boolean;
   refusesNetwork?: boolean;
   wakesOpen?: boolean;
   stopFails?: boolean;
@@ -70,6 +73,7 @@ function cloudWith({
   noteFails = false,
   savedStatus = "deleted",
   savedUntil,
+  sleepsOnTune = false,
   refusesNetwork = false,
   wakesOpen = false,
   stopFails = false,
@@ -86,6 +90,11 @@ function cloudWith({
   let held: { path: string; late: Promise<void> } | undefined;
   let base: object[] = [];
   let sandbox: Record<string, unknown> | null = null;
+  let savedEnds: number | undefined;
+  const save = (until?: number) => {
+    const given = Number(sandbox?.["snapshotExpiration"] ?? 0);
+    savedEnds = until ?? (given === 0 ? undefined : startedAt + given);
+  };
   const make = (name: string, body: object) => {
     const times = { createdAt: 1, statusUpdatedAt: startedAt, currentSessionId: "ses_1" };
     sandbox = {
@@ -97,6 +106,7 @@ function cloudWith({
       ...times,
       networkPolicy,
     };
+    save();
   };
   const report = () => ({
     ...{ version: kitVersion, stamp: stampOf([work, sessions]), at: 1 + idleMs, activeAt: 1 },
@@ -146,11 +156,13 @@ function cloudWith({
       const isTuned = body !== undefined && "networkPolicy" in body && !refusesNetwork;
       const networkPolicy = isTuned ? { mode: "deny-all" } : sandbox?.["networkPolicy"];
       sandbox = { ...sandbox, ...body, networkPolicy };
+      if (sleepsOnTune) sandbox = { ...sandbox, status: "stopped" };
       return [{ sandbox }];
     }
     if (path.endsWith("/stop")) {
       if (stopFails) throw new CloudRefusal(500, "Not now.");
       sandbox = { ...sandbox, status: "stopped", ...afterStop };
+      save(savedUntil);
       return [{}];
     }
     if (path.endsWith("/network-policy")) {
@@ -158,9 +170,9 @@ function cloudWith({
       return [{ session: { ...run, timeout: 1, networkPolicy: sandbox?.["networkPolicy"] } }];
     }
     if (path.includes("/snapshots/")) {
-      const given = Number(sandbox?.["snapshotExpiration"] ?? 0);
-      const expiresAt = savedUntil ?? (given === 0 ? undefined : 1 + given);
-      return [{ snapshot: { status: savedStatus, expiresAt } }];
+      return [
+        { snapshot: { status: sandbox === null ? savedStatus : "created", expiresAt: savedEnds } },
+      ];
     }
     if (path.startsWith("/v2/sandboxes/satellite-")) {
       const network = wakesOpen ? { networkPolicy: { mode: "allow-all" } } : {};
@@ -403,11 +415,12 @@ describe("cloud copies", () => {
 
   const id = "0b6f2d0e-6a3c-4c1e-9a52-0c8f5d3b7a11";
   const kept = async (options: Options, unpushed = "-") => {
-    const cloud = cloudWith({ work: { names: [], more: 0 }, ...options });
+    const cloud = cloudWith({ startedAt: Date.now(), work: { names: [], more: 0 }, ...options });
     const tags = { satellite: "project", settings: "claude 30m expire listed", unpushed };
     cloud.make(`satellite-${id}`, {
       tags: { ...tags, repository: "acme/shop" },
       currentSnapshotId: "snap_1",
+      snapshotExpiration: unusedMs,
     });
     await cloud.follow();
     const reads = (wanted: object) =>
@@ -584,31 +597,59 @@ describe("cloud copies", () => {
         return sent.includes("snapshotExpiration") ? "tune" : "note";
       });
     expect(steps.filter((step) => step !== "cmd")).toEqual([
-      ...["note", `satellite-${id}`, "tune", "network-policy", "note", "stop", "note", "snap_1"],
+      ...["snap_1", "note", `satellite-${id}`, "tune", "network-policy"],
+      ...["note", "stop", "note", "snap_1", "snap_1"],
     ]);
     expect(shown()).toMatchObject({ state: "asleep", keep: true, quiet: "15m", deletedAt: null });
     expect(left()).toMatchObject({ snapshotExpiration: 0, tags: { unpushed: "fix/login" } });
     await copies.tune(id, { ...keepOn, keep: false });
-    expect(shown()).toMatchObject({ keep: false, deletedAt: 1 + 30 * 24 * 3_600_000 });
+    expect(shown()?.keep).toBe(false);
+    expect(shown()?.deletedAt).toBeGreaterThan(Date.now());
     await copies.stop();
 
-    for (const [asked, savedUntil] of [
-      [keepOn, 9],
-      [{ ...keepOn, keep: false }, 9],
+    for (const [keep, savedUntil] of [
+      [true, Date.now() + unusedMs],
+      [false, 9],
     ] as const) {
-      const unsure = await kept({ ...asleep, savedStatus: "created", savedUntil });
-      if (!asked.keep) {
-        const { tags } = z.object({ tags: z.record(z.string(), z.string()) }).parse(unsure.left());
-        unsure.make(`satellite-${id}`, {
-          tags: { ...tags, settings: "claude 30m keep listed" },
-          currentSnapshotId: "snap_1",
-        });
-        unsure.copies.follow(null);
-        await unsure.follow();
-      }
-      await expect(unsure.copies.tune(id, asked)).rejects.toThrow("hasn't confirmed how long");
+      const unsure = await kept({ ...asleep, savedUntil });
+      const tags = { tags: unsure.left()?.["tags"], currentSnapshotId: "snap_1" };
+      unsure.make(`satellite-${id}`, { ...tags, snapshotExpiration: keep ? unusedMs : 0 });
+      unsure.copies.follow(null);
+      await unsure.follow();
+      const tuned = unsure.copies.tune(id, { keep });
+      await expect(tuned).rejects.toThrow("put your earlier choice back");
+      const before = keep ? "expire" : "keep";
+      expect(unsure.left()).toMatchObject({
+        snapshotExpiration: keep ? unusedMs : 0,
+        tags: { settings: `claude 30m ${before} listed` },
+      });
+      expect(unsure.shown()).toMatchObject({ keep: false, deletedAt: savedUntil });
       await unsure.copies.stop();
     }
+  });
+
+  it("shows how long a sleeping copy is kept from its files, and confirms one that fell asleep", async () => {
+    const wrong = await kept({ state: "stopped" });
+    const tags = { ...z.record(z.string(), z.string()).parse(wrong.left()?.["tags"]) };
+    const body = { currentSnapshotId: "snap_1", snapshotExpiration: unusedMs };
+    wrong.make(`satellite-${id}`, {
+      ...body,
+      tags: { ...tags, settings: "claude 30m keep listed" },
+    });
+    wrong.copies.follow(null);
+    await wrong.follow();
+    expect(wrong.shown()?.keep).toBe(false);
+    expect(wrong.shown()?.deletedAt).toBeGreaterThan(Date.now());
+    await wrong.copies.tune(id, { keep: true });
+    expect(wrong.shown()).toMatchObject({ state: "asleep", keep: true, deletedAt: null });
+    await wrong.copies.stop();
+
+    const dozed = await kept({ sleepsOnTune: true });
+    await dozed.reads({ step: "ready" });
+    const tuned = dozed.copies.tune(id, { keep: true });
+    await expect(tuned).rejects.toThrow("put your earlier choice back");
+    expect(dozed.left()).toMatchObject({ snapshotExpiration: unusedMs });
+    await dozed.copies.stop();
   });
 
   it("changes quiet time and network without waking a copy, and refuses one that moved", async () => {

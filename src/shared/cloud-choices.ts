@@ -53,6 +53,8 @@ const refusedVariables: ReadonlySet<string> = new Set([
   "EUID",
   "PPID",
   "BASHOPTS",
+  "BASH_VERSINFO",
+  "POSIXLY_CORRECT",
   "SHELLOPTS",
 ]);
 
@@ -60,6 +62,7 @@ export const setupChars = 2000;
 export const variableName = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,99}$/);
 export const variableChars = 2000;
 export const variablesLimit = 30;
+const variablesBytes = 100_000;
 const copyVariable = z.strictObject({
   name: variableName.refine((name) => !isRefusedVariable(name)),
   value: z
@@ -70,7 +73,12 @@ const copyVariable = z.strictObject({
 export const copyVariables = z
   .array(copyVariable)
   .max(variablesLimit)
-  .refine((all) => new Set(all.map(({ name }) => name)).size === all.length);
+  .refine((all) => new Set(all.map(({ name }) => name)).size === all.length)
+  .refine(fitsVariables);
+
+export function fitsVariables(all: readonly CopyVariable[]): boolean {
+  return new TextEncoder().encode(JSON.stringify(all)).length <= variablesBytes;
+}
 
 export function isRefusedVariable(name: string): boolean {
   return refusedVariables.has(name);

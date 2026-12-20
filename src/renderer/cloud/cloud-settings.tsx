@@ -186,7 +186,7 @@ function Variables({
   };
   const add = () => {
     if (draft === null) return;
-    const wrong = busy ? stillSaving : variableProblem(draft.name, variables);
+    const wrong = busy ? stillSaving : variableProblem(draft, variables);
     setProblem(wrong);
     if (wrong !== null) return;
     void onSave([...variables.filter(({ name }) => name !== draft.name), draft]).then((saved) => {
@@ -329,7 +329,8 @@ function Github({
       {open && (
         <Under>
           <p className="text-[12px] text-dim">
-            Git in the copy uses the account you sign in with, and new commits carry its name.
+            Git in the copy uses the account you sign in with. New commits carry its name, unless
+            you set an email of your own there.
           </p>
           <SignInTerminal
             signIn={{ program: "cloud-github", copy: copy.id }}

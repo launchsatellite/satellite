@@ -15,6 +15,7 @@ import {
   freshCopy,
   movedOn,
   removeCopy,
+  savedEnd,
   sleepCopy,
   stopCopy,
   tuneCopy,
@@ -224,6 +225,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
   const jobs = new Set<Promise<void>>();
   const acting = new Map<string, Doing>();
   const dismissed = new Map<string, number>();
+  const ends = new Map<string, number | null>();
   let looks = 0;
 
   const clientOf = async (id: string, signal: AbortSignal): Promise<CloudClient | undefined> => {
@@ -286,12 +288,24 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     }
   };
 
+  const asSaved = async (client: CloudClient, copy: CloudCopy): Promise<CloudCopy> => {
+    const { saved, state } = copy;
+    if (state !== "asleep" && state !== "failed") return copy;
+    let end = saved === null ? undefined : ends.get(saved);
+    if (saved !== null && end === undefined) {
+      end = await savedEnd(client, copy).catch(() => undefined);
+      if (end !== undefined) ends.set(saved, end);
+    }
+    return { ...copy, keep: end === null, deletedAt: end ?? null };
+  };
+
   const look = async (client: CloudClient, signal: AbortSignal): Promise<void> => {
     looks += 1;
     const mine = looks;
     const isLatest = () => !signal.aborted && mine === looks;
     const earlier = [...known.keys()];
-    const found = (await client.list(signal)).filter(({ kind }) => kind === "project");
+    const listed = (await client.list(signal)).filter(({ kind }) => kind === "project");
+    const found = await Promise.all(listed.map((copy) => asSaved(client, copy)));
     if (!isLatest()) return;
     for (const id of earlier) if (!found.some((copy) => copy.id === id)) known.delete(id);
     for (const copy of found) {
@@ -488,6 +502,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     changed();
     const { signal } = following;
     const job = work(of, one, signal).finally(async () => {
+      ends.clear();
       if (!signal.aborted) await lookAgain(of, signal);
     });
     const settled = job.catch(() => undefined);
