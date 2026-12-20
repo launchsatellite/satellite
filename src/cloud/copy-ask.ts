@@ -37,8 +37,16 @@ export async function askCopy(
   session: string,
   channel: AskedChannel,
   request: unknown,
+  signal?: AbortSignal,
 ): Promise<unknown> {
-  const { exitCode, stdout } = await callKit(client, session, "ask", { channel, request }, askMs);
+  const { exitCode, stdout } = await callKit(
+    client,
+    session,
+    "ask",
+    { channel, request },
+    askMs,
+    signal,
+  );
   const answer = exitCode === 0 ? answerIn(stdout) : undefined;
   if (answer?.ok === false) {
     const { code, message } = answer.error;

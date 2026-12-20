@@ -38,11 +38,13 @@ export function callKit<V extends KitVerb>(
   verb: V,
   call: z.input<(typeof kitCalls)[V]>,
   timeoutMs: number,
+  signal?: AbortSignal,
 ): Promise<CommandResult> {
   return client.execute(session, {
     command: "node",
     args: [kitPath, ...kitArguments(verb, call)],
     folder: home,
     timeoutMs,
+    ...(signal === undefined ? {} : { signal }),
   });
 }

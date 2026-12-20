@@ -590,9 +590,11 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
         stop = AbortSignal.any([stop, one.finding.signal]);
       }
       try {
-        return await one.inSlot(stop, () => askCopy(client, session, channel, request));
+        const asking = () => askCopy(client, session, channel, request, stop);
+        return await (channel === "processes.stop" ? asking() : one.inSlot(stop, asking));
       } catch (error) {
         if (error instanceof BridgeFailure) throw error;
+        if (stop.aborted) throw new BridgeFailure("refused", "That read was stopped.");
         if (!(error instanceof CopyRefusal)) {
           throw new BridgeFailure("failed", cloudProblem(error));
         }

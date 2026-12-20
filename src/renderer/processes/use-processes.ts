@@ -65,6 +65,14 @@ export function useProcesses({ copy, live, finished, notify }: ProcessesInput): 
   const endedAt = useRef(new Map<string, number>());
   const previous = useRef({ live, finished });
   const running = live !== "";
+  const [readFor, setReadFor] = useState(copy);
+  if (readFor !== copy) {
+    setReadFor(copy);
+    setShown(nothing);
+    setStopping(new Set());
+    setEnded(new Set());
+    setProblems(noProblems);
+  }
 
   if (!running && shown !== nothing) setShown(nothing);
   if (!running && ended.size > 0) setEnded(new Set());
