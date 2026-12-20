@@ -15,6 +15,7 @@ import {
   ActRefusal,
   asSaved,
   freshCopy,
+  LeftAwake,
   removeCopy,
   resizeCopy,
   restartCopy,
@@ -458,9 +459,11 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
       await job;
     } catch (error) {
       if (error instanceof BridgeFailure) throw error;
-      throw error instanceof ActRefusal
-        ? new BridgeFailure(troubles[error.trouble], error.message)
-        : new BridgeFailure("failed", cloudProblem(error));
+      const first = error instanceof LeftAwake ? error.cause : error;
+      const left = error instanceof LeftAwake ? ` ${error.message}` : "";
+      throw first instanceof ActRefusal
+        ? new BridgeFailure(troubles[first.trouble], `${first.message}${left}`)
+        : new BridgeFailure("failed", `${cloudProblem(first)}${left}`);
     } finally {
       jobs.delete(settled);
       acting.delete(id);

@@ -67,6 +67,8 @@ function vercel({
   moves = false,
   until = 0,
   hasKit = true,
+  keeps = false,
+  stumbles = new Array<string>(),
   prepares = true,
   refusesSize = false,
   lands = "",
@@ -79,6 +81,7 @@ function vercel({
   const forks: { name: string; [key: string]: unknown }[] = [];
   const commands: string[][] = [];
   let left = listed;
+  const due = [...stumbles];
   let deckLeft = true;
   let now = status;
   let run = "ses_1";
@@ -89,11 +92,13 @@ function vercel({
     else if (args[1] === "prepare") return prepares ? 0 : 1;
     return hasKit ? 0 : 1;
   };
+  const tagged = (one: ReturnType<typeof sandbox>) =>
+    keeps ? { ...one, tags: { ...one.tags, settings: "claude 30m keep listed" } } : one;
   const answer = (path: string) => {
     if (path === "/") {
       const copies = [
-        ...(left ? [{ ...sandbox("project", id, now), currentSessionId: run, vcpus }] : []),
-        ...(deckLeft ? [{ ...sandbox("deck", "deck", now), currentSessionId: run }] : []),
+        ...(left ? [{ ...tagged(sandbox("project", id, now)), currentSessionId: run, vcpus }] : []),
+        ...(deckLeft ? [{ ...tagged(sandbox("deck", "deck", now)), currentSessionId: run }] : []),
         ...[...bases, ...others, ...(lands === "" || removals > 1 ? forks : [])],
         ...(forks.length === 0 ? [] : joins),
       ];
@@ -130,7 +135,7 @@ function vercel({
     const body = z
       .looseObject({ args: z.array(z.string()).catch([]) })
       .parse(JSON.parse(init.body ?? "{}"));
-    if (path.endsWith("/stop")) {
+    if (path.endsWith("/stop") && due[0] !== request) {
       now = "stopped";
       if (moves) run = "ses_9";
     }
@@ -146,6 +151,10 @@ function vercel({
     }
     const refuses = (status: number) =>
       Promise.resolve(Response.json({ error: { message: "acme-team" } }, { status }));
+    if (run === "ses_2" && due[0] !== undefined && request.startsWith(due[0])) {
+      due.shift();
+      return refuses(500);
+    }
     if (lands !== "" && path.endsWith("/fork")) {
       if (lands === "never") forks.length = 0;
       return refuses(500);
@@ -731,6 +740,10 @@ describe("the web app's function", () => {
         { fails: "GET /snapshots", code: 500 },
         { keep: false, deletedAt: null },
       ],
+      [
+        { fails: "GET /snapshots", code: 500, keeps: true },
+        { keep: true, deletedAt: null },
+      ],
     ] as const) {
       const { sent } = vercel({ status: "stopped", ...world });
       expect((await call({ call: "list" })).value).toMatchObject([said, said]);
@@ -784,6 +797,28 @@ describe("the web app's function", () => {
     expect(sent.indexOf("POST /sessions/ses_2/stop")).toBeGreaterThan(sent.indexOf(wakes));
     expect(sent).toContain(`GET /snapshots/snap_${id}`);
     expect(JSON.stringify(notes)).toContain('"snapshotExpiration":0');
+  });
+
+  it("stops a copy it woke for Keep when a later step fails, or says that it's awake", async () => {
+    vi.spyOn(console, "error").mockReturnValue();
+    const stops = "POST /sessions/ses_2/stop";
+    const first = "Vercel refused that. Try again.";
+    const awake = `${first} That copy is awake now. Stop it when you don't need it.`;
+    for (const [stumbles, message, tried, state] of [
+      [[patch], first, 1, "asleep"],
+      [[stops], first, 2, "asleep"],
+      [[patch, stops], awake, 1, "on"],
+      [[stops, stops], awake, 2, "on"],
+    ] as const) {
+      const { sent } = vercel({
+        ...{ status: "stopped", until: Date.now() + 1e9, stumbles: [...stumbles] },
+      });
+      const { status, error } = await call({ call: "tune", ...asleep, keep: true });
+      expect([status, error]).toEqual([502, { code: "failed", message }]);
+      expect(sent.filter((one) => one === stops)).toHaveLength(tried);
+      const { value } = await call({ call: "list" });
+      expect(value).toMatchObject([{ id, state }, {}]);
+    }
   });
 
   it("hands a copy the largest variables and its setup, and repeats neither in an answer or log", async () => {

@@ -815,6 +815,13 @@ describe("cloud copies", () => {
     await expect(tuned).rejects.toThrow("put your earlier choice back");
     expect(dozed.left()).toMatchObject({ snapshotExpiration: unusedMs });
     await dozed.copies.stop();
+
+    const stuck = await kept({ state: "stopped", stopFails: true });
+    await expect(stuck.copies.tune(id, { keep: true })).rejects.toThrow(
+      "It answered Not now. That copy is awake now. Stop it when you don't need it.",
+    );
+    expect(stuck.shown()).toMatchObject({ state: "on" });
+    await stuck.copies.stop();
   });
 
   it("changes quiet time and network without waking a copy, and refuses one that moved", async () => {

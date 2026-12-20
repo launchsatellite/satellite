@@ -31,6 +31,12 @@ export class ActRefusal extends Error {
   }
 }
 
+export class LeftAwake extends Error {
+  constructor(cause: unknown) {
+    super("That copy is awake now. Stop it when you don't need it.", { cause });
+  }
+}
+
 function refused(error: unknown, status: number): boolean {
   return error instanceof CloudRefusal && error.status === status;
 }
@@ -188,7 +194,8 @@ export async function asSaved(
 ): Promise<CloudCopy> {
   if (copy.state !== "asleep" && copy.state !== "failed") return copy;
   const end = await readEnd(copy).catch(() => undefined);
-  return { ...copy, keep: end === null, deletedAt: end ?? null };
+  if (end === undefined) return { ...copy, deletedAt: null };
+  return { ...copy, keep: end === null, deletedAt: end };
 }
 
 async function confirmKept(
@@ -213,6 +220,21 @@ async function confirmKept(
     "unconfirmed",
     `Vercel hasn't confirmed how long it keeps that copy's files, ${put}. Wake it, then choose again.`,
   );
+}
+
+async function stopAgain(
+  client: CloudClient,
+  copy: CloudCopy,
+  said: (error: unknown) => string,
+  first: unknown,
+): Promise<never> {
+  try {
+    await stopCopy(client, { copy, report: null, problem: null }, said);
+  } catch (error) {
+    const isOff = error instanceof ActRefusal || refused(error, goneStatus);
+    if (!isOff) throw new LeftAwake(first);
+  }
+  throw first;
 }
 
 export async function tuneCopy(
@@ -244,9 +266,16 @@ export async function tuneCopy(
     await client.tune(copy, asked);
     return;
   }
-  const tuned = await client.tune(await wake(copy), asked);
-  const one = { copy: tuned, report: null, problem: null };
-  await confirmKept(client, await sleepCopy(client, one, said, signal, stillSaving), !keep, keep);
+  let woken = await wake(copy);
+  let slept: CloudCopy;
+  try {
+    woken = await client.tune(woken, asked);
+    const one = { copy: woken, report: null, problem: null };
+    slept = await sleepCopy(client, one, said, signal, stillSaving);
+  } catch (error) {
+    return stopAgain(client, woken, said, error);
+  }
+  await confirmKept(client, slept, !keep, keep);
 }
 
 export async function removeCopy(

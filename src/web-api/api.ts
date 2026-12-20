@@ -19,6 +19,7 @@ import {
   ActRefusal,
   asSaved,
   freshCopy,
+  LeftAwake,
   removeCopy,
   resizeCopy,
   restartCopy,
@@ -292,6 +293,10 @@ async function resultOf(client: CloudClient, asked: WebCall): Promise<WebAnswer<
 
 function refusalOf(error: unknown): WebRefusal {
   if (error instanceof WebRefusal) return error;
+  if (error instanceof LeftAwake) {
+    const { status, code, message } = refusalOf(error.cause);
+    return new WebRefusal(status, code, `${message} ${error.message}`);
+  }
   if (error instanceof ActRefusal) {
     const [status, code] = troubles[error.trouble];
     return new WebRefusal(status, code, error.message);
@@ -341,7 +346,8 @@ export async function POST(request: Request): Promise<Response> {
   } catch (error) {
     const { status, code, message } = refusalOf(error);
     if (status >= 500) {
-      const theirs = error instanceof CloudRefusal ? ` ${String(error.status)}` : "";
+      const first = error instanceof LeftAwake ? error.cause : error;
+      const theirs = first instanceof CloudRefusal ? ` ${String(first.status)}` : "";
       console.error(`Satellite refused a request with ${String(status)}${theirs}`);
     }
     return answerOf({ ok: false, error: { code, message } }, status);
