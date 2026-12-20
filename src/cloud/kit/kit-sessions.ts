@@ -216,13 +216,17 @@ export async function openSession(
   await writeFile(configFile, tmuxConfig, { mode: 0o600 });
   const open = (await panes()).has(call.id);
   const known = await readJson(recordFile(call.id), sessionRecord);
+  const command = call.command ?? known?.command ?? null;
   if (!open) {
+    if (call.program === "custom" && command === null) {
+      throw new Error("That agent isn't saved in Settings on this computer.");
+    }
     if (known === undefined) await dropEnded();
     if (known === undefined && (await records()).length >= copySessionsLimit) {
       throw new Error("This copy already holds 40 sessions. Close one first.");
     }
     await mkdir(join(sessionsFolder, call.id), { recursive: true, mode: 0o700 });
-    const launch = await launchOf(call, known !== undefined);
+    const launch = await launchOf({ ...call, command }, known !== undefined);
     const [program = ""] = launch;
     if (!(await isInstalled(program))) {
       if (known === undefined) await dropFolder(join(sessionsFolder, call.id));
@@ -267,7 +271,7 @@ export async function openSession(
       program: call.program,
       agent: call.agent,
       workspace: call.workspace,
-      command: call.command,
+      command: call.firstMessage === null ? command : null,
       createdAt: known?.createdAt ?? Date.now(),
       boot: await bootId(),
     });

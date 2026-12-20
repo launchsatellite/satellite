@@ -9,6 +9,7 @@ import type { SavedAgent } from "../agents/saved-agents.ts";
 import { createPageOwners } from "../bridge/page-owners.ts";
 import { BridgeFailure } from "../bridge/registry.ts";
 import { endHeld, isGone } from "../platform/session-process.ts";
+import { nameInCopy } from "../platform/saved-program.ts";
 import { createTerminals, type Terminal, type Terminals } from "../platform/terminal-client.ts";
 import { launchableClaude, launchableCodex, launchableGrok } from "../tools/tool-check.ts";
 import type { HookListener } from "../sessions/hook-listener.ts";
@@ -550,6 +551,21 @@ describe("createTerminalSessions", () => {
     const bare = { ...saved, id: otherId, name: "Bare", message: null, resume: null };
     const report = (state: string) => `\u001b]7501;state=${state}:app=mine\u001b\\`;
     const question = "\u001b]7501;?\u001b\\";
+
+    it("goes to a cloud copy by its program's name, and without a command once it is gone", async () => {
+      const open = vi.fn<CloudSessions["open"]>(() => Promise.resolve(["sandbox", "exec"]));
+      const cloud = {
+        ...{ isCopy: () => true, status: () => undefined },
+        ...{ open, heard: () => Promise.resolve() },
+      };
+      const sessions = create({ cloud, agents: [saved] });
+      const { mine } = owners();
+      const start = sessions.handlers["terminal.start"];
+      await start({ id: terminalId(1), ...custom }, mine);
+      await start({ id: terminalId(2), ...custom, agent: otherId }, mine);
+      const commands = open.mock.calls.map(([, { command }]) => command);
+      expect(commands).toEqual([[nameInCopy(program), "chat"], null]);
+    });
 
     it("starts the saved command with its own arguments and nothing of Claude Code's", async () => {
       const listener = fakeListener();

@@ -8,8 +8,8 @@ export type CopyAct = "stop" | "restart" | "resize" | "wake" | "remove";
 export type SeenCopy = Pick<CloudCopy, "id" | "state" | "session">;
 export type ActTrouble = "gone" | "changed" | "unconfirmed";
 
-const goneEveryMs = 2000;
-const goneTries = 15;
+const goneEveryMs = 3000;
+const goneTries = 60;
 const asleepEveryMs = 2000;
 const asleepTries = 45;
 const goneStatus = 404;

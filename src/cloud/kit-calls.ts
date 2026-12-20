@@ -60,7 +60,7 @@ export const kitCalls = {
       command: commandWords.nullable(),
       firstMessage: firstMessage.nullable(),
     })
-    .refine(({ program, command }) => (program === "custom") === (command !== null)),
+    .refine(({ program, command }) => program === "custom" || command === null),
   close: z.strictObject({ id: z.uuid() }),
   ask: z.strictObject({ channel: askedChannel, request: z.unknown() }),
   key: z.strictObject({ id: z.uuid(), name: z.enum(["AnswerKey", "DeclineKey", "Interrupted"]) }),

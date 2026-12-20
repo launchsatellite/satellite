@@ -13,7 +13,7 @@ vi.mock("node:timers/promises", async (original) => {
         ? new Promise<void>((resolve) => {
             clock.minute = resolve;
           })
-        : wait(ms === 2000 ? 1 : ms, value, options),
+        : wait(ms === 2000 || ms === 3000 ? 1 : ms, value, options),
   };
 });
 
