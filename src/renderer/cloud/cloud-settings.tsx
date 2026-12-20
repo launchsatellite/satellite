@@ -244,6 +244,7 @@ function Variables({
               className="min-w-[140px] flex-1 font-mono"
               value={draft.name}
               maxLength={100}
+              readOnly={busy}
               onKeyDown={onEnter(add)}
               onChange={(event) => {
                 setDraft({ ...draft, name: event.target.value });
@@ -257,6 +258,7 @@ function Variables({
               className="min-w-[140px] flex-1 font-mono"
               value={draft.value}
               maxLength={variableChars}
+              readOnly={busy}
               onKeyDown={onEnter(add)}
               onChange={(event) => {
                 setDraft({ ...draft, value: event.target.value });
@@ -423,6 +425,7 @@ function Network({
                 className="min-w-0 flex-1 font-mono"
                 value={draft}
                 maxLength={253}
+                readOnly={locked}
                 onKeyDown={onEnter(add)}
                 onChange={(event) => {
                   setDraft(event.target.value);
