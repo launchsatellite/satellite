@@ -1,4 +1,4 @@
-import { mkdir, realpath, rm } from "node:fs/promises";
+import { mkdir, readdir, realpath, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { BridgeResponse, ProjectView } from "../../shared/bridge-contract.ts";
 import { pageSignal } from "../bridge/page-signal.ts";
@@ -18,7 +18,7 @@ import { shownFolder } from "./project-list.ts";
 interface CloneOptions {
   shown: boolean;
   home: string;
-  choose: () => Promise<string | undefined>;
+  choose: (repository: string) => Promise<string | undefined>;
   add: (folder: string) => Promise<ProjectView>;
   run: typeof runTool;
 }
@@ -30,7 +30,7 @@ interface OwnFolder {
   path: string;
   identity: FolderIdentity;
 }
-type Ending = "cloned" | "refused" | "missing" | "stopped" | "unknown";
+type Ending = "cloned" | "refused" | "unwritten" | "missing" | "stopped" | "unknown";
 
 const cloneLimitMs = 30 * 60_000;
 const loggedChars = 500;
@@ -81,7 +81,7 @@ export function createProjectClone({ shown, home, choose, add, run }: CloneOptio
       if (ended === undefined) return "missing";
       if (ended.exitCode === 0) return "cloned";
       console.error("Git could not clone a project", ended.stderr.slice(0, loggedChars));
-      return "refused";
+      return (await readdir(path)).length === 0 ? "refused" : "unwritten";
     } catch (error) {
       console.error("Git did not finish a clone", error);
       return error instanceof ToolStopped ? "stopped" : "unknown";
@@ -96,7 +96,7 @@ export function createProjectClone({ shown, home, choose, add, run }: CloneOptio
       throw refuse(`A folder can't be named ${name} here, so clone it in a terminal.`);
     }
     const isCanceled = () => signal.aborted;
-    const chosen = await choose();
+    const chosen = await choose(repository);
     if (chosen === undefined || isCanceled()) return { outcome: "canceled" };
     const parent = isFullyQualified(chosen) ? await realpathOrUndefined(chosen) : undefined;
     if (parent === undefined) throw refuse("That folder no longer exists. Choose another one.");
@@ -120,6 +120,11 @@ export function createProjectClone({ shown, home, choose, add, run }: CloneOptio
         throw new BridgeFailure(
           "tool-missing",
           "Satellite needs git to clone a project. Install git, then try again.",
+        );
+      }
+      if (ending === "unwritten") {
+        throw refuse(
+          `Git fetched ${repository} but couldn't write its files here, so Satellite removed the folder. Clone it in a terminal to see why.`,
         );
       }
       throw refuse(

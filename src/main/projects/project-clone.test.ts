@@ -88,13 +88,20 @@ describe("cloning a cloud project", () => {
 
   it("tries ssh once, then removes the folder it made and nothing beside it", async () => {
     await writeFile(join(code, "mine"), "mine");
-    const run = vi.fn(writing(() => Promise.resolve(refused)));
+    const run = vi.fn<typeof runTool>(() => Promise.resolve(refused));
     await expect(cloner(run).clone("acme/site")).rejects.toThrow("Git couldn't clone acme/site");
     expect(run.mock.calls.map(([, args]) => args.at(-2))).toEqual([
       "https://github.com/acme/site.git",
       "git@github.com:acme/site.git",
     ]);
     expect(await readdir(code)).toEqual(["mine"]);
+  });
+
+  it("doesn't blame the network or try ssh when git fetched the project but couldn't write it", async () => {
+    const run = vi.fn(writing(() => Promise.resolve(refused)));
+    await expect(cloner(run).clone("acme/site")).rejects.toThrow("couldn't write its files");
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(await readdir(code)).toEqual([]);
   });
 
   it("removes the folder of a canceled clone only once git has ended", async () => {

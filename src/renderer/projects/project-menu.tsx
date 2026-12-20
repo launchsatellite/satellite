@@ -8,6 +8,7 @@ import { MenuItem, menuLine, menuLook } from "../ui/menu.tsx";
 
 export interface CloneAct {
   state: "free" | "here" | "elsewhere";
+  orphan: string | null;
   onStart: () => void;
   onCancel: () => void;
 }
@@ -72,8 +73,13 @@ export function ProjectMenu({
   };
   const cloneItem: Item | undefined =
     clone &&
-    (clone.state === "here"
-      ? { key: "clone-cancel", icon: "close", label: "Cancel the clone", run: clone.onCancel }
+    (clone.state === "here" || clone.orphan !== null
+      ? {
+          key: "clone-cancel",
+          icon: "close",
+          label: clone.orphan === null ? "Cancel the clone" : `Cancel the clone of ${clone.orphan}`,
+          run: clone.onCancel,
+        }
       : {
           key: "clone",
           icon: "computer",

@@ -1,5 +1,5 @@
 {
-  "description": "A repo with one commit on main, a signed out stand-in vercel and a stand-in git that clones that repo for any GitHub address, so a cloud copy can be left on its own and cloned here.",
+  "description": "A repo with one commit on main, a signed out stand-in vercel and a stand-in git that clones that repo for any GitHub address, so a cloud copy can be left on its own and cloned here. A second repo, site, gives a second copy.",
   "repo": [
     {
       "write": {
@@ -26,7 +26,19 @@
       "content": "{\"version\":5,\"selected\":null,\"columns\":{\"left\":248,\"right\":440},\"sidebar\":\"shown\",\"theme\":\"light\",\"notifications\":true,\"guideSeen\":true,\"files\":[]}"
     }
   ],
-  "folders": [{ "name": "code", "steps": [] }],
+  "folders": [
+    { "name": "code", "steps": [] },
+    {
+      "name": "site",
+      "steps": [
+        { "write": { "path": "README.md", "content": "# Site\n" } },
+        { "git": ["init", "-b", "main"] },
+        { "git": ["add", "."] },
+        { "git": ["commit", "-m", "first commit"] },
+        { "git": ["remote", "add", "origin", "https://github.com/acme/site.git"] }
+      ]
+    }
+  ],
   "gitStandIn": true,
   "workspaces": [],
   "gh": [
