@@ -806,6 +806,11 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       },
     );
   };
+  const keepCopy = ({ id, quiet, network }: CloudCopyView) => {
+    void invoke("cloud.tune", { copy: id, quiet, network, keep: true }).then((answer) => {
+      if (!answer.ok) notify(answer.error.message, "error");
+    });
+  };
   const askAct = (copy: CloudCopyView, { act, asks }: CopyAct, returnFocusTo: string) => {
     if (asks) setAskedAct({ id: copy.id, act, returnFocusTo });
     else actOn(copy, act);
@@ -2673,8 +2678,11 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
           {!sessionsShown && (
             <CloudWaiting
               copy={copyHere}
-              onWake={() => {
-                actOn(copyHere, "wake");
+              onAct={(act) => {
+                askAct(copyHere, act, "cloud-header");
+              }}
+              onKeep={() => {
+                keepCopy(copyHere);
               }}
               onShowPage={
                 owner === undefined
@@ -2792,6 +2800,9 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
         copy={copyHere}
         onAct={(one) => {
           askAct(copyHere, one, panelHeaderId("cloud"));
+        }}
+        onKeep={() => {
+          keepCopy(copyHere);
         }}
         onSettings={
           copyOwner === undefined
@@ -3035,7 +3046,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                         copy={pageCopy}
                         pro={isPro(cloud)}
                         onAct={(act) => {
-                          askAct(pageCopy, act, "cloud-machine");
+                          askAct(pageCopy, act, "project-settings-back");
                         }}
                         onTune={(tuning) => invoke("cloud.tune", { copy: pageCopy.id, ...tuning })}
                         onSetup={(setup) => invoke("cloud.setup", { copy: pageCopy.id, setup })}

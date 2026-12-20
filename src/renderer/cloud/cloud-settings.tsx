@@ -11,12 +11,15 @@ import { SignInTerminal } from "../profiles/sign-in-terminal.tsx";
 import { Button } from "../ui/button.tsx";
 import { Input } from "../ui/input.tsx";
 import { Segmented } from "../ui/segmented.tsx";
+import { useSharedNow } from "../ui/shared-now.ts";
 import type { Notify } from "../ui/toast.tsx";
 import { VisibleName } from "../ui/visible-name.tsx";
 import { CloudCard, Row } from "./cloud-card.tsx";
 import {
   copyActs,
+  deletionSentence,
   hostProblem,
+  isDeleted,
   isOpen,
   quietNames,
   quietTimes,
@@ -459,6 +462,7 @@ function Held({
   onAskLink: (address: string) => void;
   notify: Notify;
 }) {
+  const now = useSharedNow();
   if (!isOpen(copy) || copy.setup === null || copy.variables === null) {
     return (
       <Row
@@ -466,7 +470,7 @@ function Held({
         name="Setup command, variables and GitHub"
         detail={
           onWake === undefined
-            ? waitingWords(copy).text
+            ? waitingWords(copy, now).text
             : "They're kept in the copy, so wake it to see or change them."
         }
       >
@@ -503,7 +507,10 @@ export function CloudSettings({
   const asleep = copy.state === "asleep";
   const wakesToKeep = asleep || (asked !== null && copy.state === "waking");
   const locked = busy || !(asleep || copy.state === "on");
-  const acts = copyActs(copy);
+  const now = useSharedNow();
+  const deletion = deletionSentence(copy, now);
+  const deleted = isDeleted(copy, now);
+  const acts = copyActs(copy, now);
   const run = (act: CopyAct["act"]) => {
     const found = acts.find((one) => one.act === act);
     return (
@@ -542,78 +549,118 @@ export function CloudSettings({
       >
         Cloud
       </h3>
-      <CloudCard name="Machine" testId="cloud-machine">
-        <Row
-          testId="cloud-copy-size"
-          name="Size"
-          detail={`${String(copy.size * 2)} GB of memory with ${String(copy.size)} vCPU`}
-        >
-          <Button
-            variant="secondary"
-            size="small"
-            testId="cloud-copy-resize"
-            disabled={busy || resize === undefined}
-            onClick={() => {
-              resize?.();
-            }}
-          >
-            Change size…
-          </Button>
-        </Row>
-        <Row
-          testId="cloud-copy-quiet"
-          name="Sleep when quiet for"
-          detail="Quiet means no agent at work and nothing printed"
-        >
-          <Segmented
-            label="Sleep when quiet for"
-            value={quiet}
-            locked={locked}
-            onChange={(next) => {
-              void tune({ quiet: next });
-            }}
-            options={quietTimes
-              .filter((value) => pro || value !== "2h" || quiet === "2h")
-              .map((value) => ({
-                value,
-                label: quietNames[value],
-                testId: `cloud-copy-quiet-${value}`,
-              }))}
-          />
-        </Row>
-        <Row
-          testId="cloud-copy-keep"
-          name="When unused for 30 days"
-          detail={`Delete ends it with its files and sign-ins. Keep holds them until you remove it.${wakesToKeep ? " Changing this wakes the copy for a moment, so Vercel saves its files that way." : ""}`}
-        >
-          <Segmented
-            label="When unused for 30 days"
-            value={keep ? "keep" : "delete"}
-            locked={locked}
-            onChange={(next) => {
-              void tune({ keep: next === "keep" });
-            }}
-            options={[
-              { value: "delete", label: "Delete", testId: "cloud-copy-delete" },
-              { value: "keep", label: "Keep", testId: "cloud-copy-kept" },
-            ]}
-          />
-        </Row>
-      </CloudCard>
-      <CloudCard name="In the copy" testId="cloud-in-copy">
-        <Held
-          copy={copy}
-          busy={busy}
-          onWake={run("wake")}
-          onSetup={(command) => saved(onSetup(command))}
-          onVariables={(variables) => saved(onVariables(variables))}
-          onAskLink={onAskLink}
-          notify={notify}
-        />
-      </CloudCard>
-      <CloudCard name="Reach" testId="cloud-reach">
-        <Network network={network} locked={locked} onChange={(next) => tune({ network: next })} />
-      </CloudCard>
+      {deletion !== null && (
+        <CloudCard name={deleted ? "Deleted" : "Deleted soon"} testId="cloud-deletion">
+          <Row name={deleted ? "Its files are gone" : "Nobody used this copy"} detail={deletion}>
+            {!deleted && (
+              <>
+                <Button
+                  variant="secondary"
+                  size="small"
+                  testId="cloud-deletion-wake"
+                  disabled={busy}
+                  onClick={() => {
+                    run("wake")?.();
+                  }}
+                >
+                  Wake
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="small"
+                  testId="cloud-deletion-keep"
+                  disabled={busy}
+                  onClick={() => {
+                    void tune({ keep: true });
+                  }}
+                >
+                  Keep
+                </Button>
+              </>
+            )}
+          </Row>
+        </CloudCard>
+      )}
+      {!deleted && (
+        <>
+          <CloudCard name="Machine" testId="cloud-machine">
+            <Row
+              testId="cloud-copy-size"
+              name="Size"
+              detail={`${String(copy.size * 2)} GB of memory with ${String(copy.size)} vCPU`}
+            >
+              <Button
+                variant="secondary"
+                size="small"
+                testId="cloud-copy-resize"
+                disabled={busy || resize === undefined}
+                onClick={() => {
+                  resize?.();
+                }}
+              >
+                Change size…
+              </Button>
+            </Row>
+            <Row
+              testId="cloud-copy-quiet"
+              name="Sleep when quiet for"
+              detail="Quiet means no agent at work and nothing printed"
+            >
+              <Segmented
+                label="Sleep when quiet for"
+                value={quiet}
+                locked={locked}
+                onChange={(next) => {
+                  void tune({ quiet: next });
+                }}
+                options={quietTimes
+                  .filter((value) => pro || value !== "2h" || quiet === "2h")
+                  .map((value) => ({
+                    value,
+                    label: quietNames[value],
+                    testId: `cloud-copy-quiet-${value}`,
+                  }))}
+              />
+            </Row>
+            <Row
+              testId="cloud-copy-keep"
+              name="When unused for 30 days"
+              detail={`Delete ends it with its files and sign-ins, after a week of warning. Keep holds them until you remove it.${wakesToKeep ? " Changing this wakes the copy for a moment, so Vercel saves its files that way." : ""}`}
+            >
+              <Segmented
+                label="When unused for 30 days"
+                value={keep ? "keep" : "delete"}
+                locked={locked}
+                onChange={(next) => {
+                  void tune({ keep: next === "keep" });
+                }}
+                options={[
+                  { value: "delete", label: "Delete", testId: "cloud-copy-delete" },
+                  { value: "keep", label: "Keep", testId: "cloud-copy-kept" },
+                ]}
+              />
+            </Row>
+          </CloudCard>
+          <CloudCard name="In the copy" testId="cloud-in-copy">
+            <Held
+              copy={copy}
+              busy={busy}
+              onWake={run("wake")}
+              onSetup={(command) => saved(onSetup(command))}
+              onVariables={(variables) => saved(onVariables(variables))}
+              onAskLink={onAskLink}
+              notify={notify}
+            />
+          </CloudCard>
+          <CloudCard name="Reach" testId="cloud-reach">
+            <Network
+              network={network}
+              locked={locked}
+              onChange={(next) => tune({ network: next })}
+            />
+          </CloudCard>
+        </>
+      )}
       <CloudCard name="Remove" testId="cloud-remove-card">
         <Row
           name="Remove the cloud copy"

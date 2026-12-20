@@ -177,6 +177,16 @@ function quietFor(folder: string): number {
   return existsSync(join(folder, "..", "copy-quiet")) ? 26 * 60_000 : 0;
 }
 
+function changedAt(folder: string, one: z.output<typeof sandbox>): number {
+  const days = existsSync(join(folder, "..", "copy-gone"))
+    ? 31
+    : existsSync(join(folder, "..", "copy-old"))
+      ? 25
+      : 0;
+  const unused = one["status"] === "stopped" ? days * 24 * 3_600_000 : 0;
+  return Number(one["statusUpdatedAt"]) - quietFor(folder) - unused;
+}
+
 function asksIn(folder: string): boolean {
   return existsSync(join(folder, "..", "copy-asks"));
 }
@@ -255,7 +265,7 @@ export async function answerSandboxes(
   if (path === "/v2/sandboxes") {
     const sandboxes = Object.values(state.sandboxes).map((one) => ({
       ...one,
-      statusUpdatedAt: Number(one["statusUpdatedAt"]) - quietFor(folder),
+      statusUpdatedAt: changedAt(folder, one),
     }));
     return { sandboxes, pagination: { next: null } };
   }
@@ -277,7 +287,7 @@ export async function answerSandboxes(
     const of = state.sandboxes[kept];
     if (of === undefined) return undefined;
     const given = Number(of["snapshotExpiration"]);
-    const ends = given === 0 ? {} : { expiresAt: Number(of["statusUpdatedAt"]) + given };
+    const ends = given === 0 ? {} : { expiresAt: changedAt(folder, of) + given };
     return { snapshot: { status: "created", ...ends } };
   }
   const [, running, action] = runName.exec(path) ?? [];

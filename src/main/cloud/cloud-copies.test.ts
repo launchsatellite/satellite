@@ -588,6 +588,9 @@ describe("cloud copies", () => {
     expect(left()).toMatchObject({ snapshotExpiration: 0, tags: { unpushed: "fix/login" } });
     await copies.tune(id, { ...keepOn, keep: false });
     expect(shown()).toMatchObject({ keep: false, deletedAt: 1 + 30 * 24 * 3_600_000 });
+    requests.length = 0;
+    await expect(copies.act(id, "wake", "fix/login")).rejects.toThrow("files are gone");
+    expect(requests.some(({ query }) => query?.["resume"] !== undefined)).toBe(false);
     await copies.stop();
 
     for (const [asked, savedUntil] of [

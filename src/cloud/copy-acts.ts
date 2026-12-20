@@ -82,6 +82,9 @@ export async function freshCopy(
   if (fresh.state !== seen.state || (!isRemoval && fresh.session !== seen.session)) {
     throw new ActRefusal("changed", movedOn);
   }
+  if (!isRemoval && fresh.deletedAt !== null && fresh.deletedAt <= Date.now()) {
+    throw new ActRefusal("gone", "That copy's files are gone after 30 unused days. Remove it.");
+  }
   return fresh;
 }
 
