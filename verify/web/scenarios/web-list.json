@@ -1,0 +1,53 @@
+{
+  "description": "A web app behind its login, with the Deck's copy, one copy on, one asleep, one that couldn't start, one that stops, and one whose tags hold markup.",
+  "guarded": true,
+  "copies": [
+    {
+      "id": "deck",
+      "settings": "claude 30m keep listed",
+      "status": "running",
+      "vcpus": 2,
+      "unpushed": "-"
+    },
+    {
+      "id": "0b6f2d0e-6a3c-4c1e-9a52-0c8f5d3b7a11",
+      "repository": "acme/shop",
+      "settings": "claude 30m expire listed",
+      "status": "running",
+      "vcpus": 4,
+      "unpushed": "fix/login"
+    },
+    {
+      "id": "1c7a3e1f-7b4d-4d2f-8b63-1d9a6e4c8b22",
+      "repository": "acme/a-website-with-a-name-long-enough-to-need-a-second-line-on-a-phone",
+      "settings": "codex 2h keep listed",
+      "status": "stopped",
+      "vcpus": 8,
+      "unpushed": "-"
+    },
+    {
+      "id": "2d8b4f2a-8c5e-4e3a-9c74-2eab7f5d9c33",
+      "repository": "octocat/hello-world",
+      "settings": "claude 15m expire listed",
+      "status": "failed",
+      "vcpus": 2,
+      "unpushed": "?"
+    },
+    {
+      "id": "3e9c5a3b-9d6f-4f4b-8d85-3fbc8a6ead44",
+      "repository": "acme/docs",
+      "settings": "claude 30m expire listed",
+      "status": "stopping",
+      "vcpus": 2,
+      "unpushed": "-"
+    },
+    {
+      "id": "4fad6b4c-ae7a-4a5c-9e96-4acd9b7fbe55",
+      "repository": "<script>alert(1)</script>",
+      "settings": "<img src=x> 30m expire listed",
+      "status": "running",
+      "vcpus": 2,
+      "unpushed": "<script>alert(1)</script>"
+    }
+  ]
+}

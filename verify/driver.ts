@@ -77,7 +77,7 @@ export interface WindowTree {
   aria: string;
   testIds: { testId: string; visible: boolean; text: string }[];
 }
-interface RunningApp {
+export interface RunningApp {
   child?: ChildProcess;
   browser?: Browser;
   page?: Page;
@@ -118,19 +118,19 @@ const recordedNotice = z.discriminatedUnion("kind", [
 const repoRoot = join(import.meta.dirname, "..");
 const electronVite = join(repoRoot, "node_modules/electron-vite/bin/electron-vite.js");
 const devElectron = join(import.meta.dirname, "dev-electron.ts");
-const startTimeoutMs = 60_000;
+export const startTimeoutMs = 60_000;
 const exitTimeoutMs = 10_000;
 const pageCallTimeoutMs = 5_000;
 const outputTailLength = 4000;
 const consoleErrorLimit = 200;
 const textLimit = 2000;
 const devToolsLine = /DevTools listening on (ws:\/\/\S+)/;
-const shotName = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const shotName = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const stopSignals: NodeJS.Signals[] =
   process.platform === "win32"
     ? ["SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"]
     : ["SIGINT", "SIGTERM", "SIGHUP"];
-const cleanups = new Set<() => Promise<unknown>>();
+export const cleanups = new Set<() => Promise<unknown>>();
 const startedApps = new Set<ChildProcess>();
 let signalHandlersInstalled = false;
 let stopping = false;
@@ -140,7 +140,7 @@ const lockFile = join(outputFolder, "run.lock");
 const pasteAlphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
 let lockHeld = false;
 
-const outputDir = outputFolder;
+export const outputDir = outputFolder;
 export const folderTarget = /^[a-z0-9-]+(?:\/[a-z0-9.-]+)*$/;
 
 async function stopForSignal(signal: NodeJS.Signals): Promise<void> {
@@ -167,7 +167,7 @@ function killStartedAppsNow(): void {
   }
 }
 
-function stopOnSignals(): void {
+export function stopOnSignals(): void {
   if (signalHandlersInstalled) return;
   signalHandlersInstalled = true;
   process.on("exit", killStartedAppsNow);
@@ -236,7 +236,7 @@ function standIn(tool: "claude" | "codex" | "grok" | "gh" | "git" | "vercel"): s
   return JSON.stringify([process.execPath, join(import.meta.dirname, "stand-ins", `${tool}.ts`)]);
 }
 
-function isStripped(key: string): boolean {
+export function isStripped(key: string): boolean {
   const upper = key.toUpperCase();
   return (
     strippedVariables.has(upper) || strippedPrefixes.some((prefix) => upper.startsWith(prefix))
@@ -495,14 +495,17 @@ async function seedWorkspaces(
   return project.id;
 }
 
-async function forceStop(child: ChildProcess): Promise<void> {
+export async function forceStop(child: ChildProcess): Promise<void> {
   killTree(child);
   await waitForExit(child, exitTimeoutMs);
   child.stdout?.destroy();
   child.stderr?.destroy();
 }
 
-async function removeTemp(temp: string, keep: boolean | undefined): Promise<string | undefined> {
+export async function removeTemp(
+  temp: string,
+  keep: boolean | undefined,
+): Promise<string | undefined> {
   if (keep === true) return undefined;
   try {
     await rm(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
@@ -542,26 +545,29 @@ function recordErrors(context: BrowserContext, consoleErrors: string[]): void {
   });
 }
 
-async function startApp(
-  options: LaunchOptions,
-  paths: AppPaths,
+export function stopAtExit(child: ChildProcess): void {
+  startedApps.add(child);
+  child.once("exit", () => {
+    startedApps.delete(child);
+  });
+}
+
+export async function startWindow(
+  { file, args, cwd, origin }: AppCommand,
+  env: Record<string, string | undefined>,
   running: RunningApp,
   consoleErrors: string[],
 ): Promise<Page> {
-  const { file, args, cwd, origin } = command(options.target, paths.repo);
   running.output = "";
   const child = spawn(file, args, {
     cwd,
-    env: appEnvironment(options, paths),
+    env,
     stdio: ["ignore", "pipe", "pipe"],
     detached: process.platform !== "win32",
     windowsHide: true,
   });
   running.child = child;
-  startedApps.add(child);
-  child.once("exit", () => {
-    startedApps.delete(child);
-  });
+  stopAtExit(child);
   const collect = (chunk: Buffer): void => {
     running.output = (running.output + chunk.toString()).slice(-outputTailLength);
   };
@@ -576,11 +582,22 @@ async function startApp(
   const protocol = await page.context().newCDPSession(page);
   await protocol.send("Emulation.setFocusEmulationEnabled", { enabled: true });
   running.page = page;
+  return page;
+}
+
+async function startApp(
+  options: LaunchOptions,
+  paths: AppPaths,
+  running: RunningApp,
+  consoleErrors: string[],
+): Promise<Page> {
+  const started = command(options.target, paths.repo);
+  const page = await startWindow(started, appEnvironment(options, paths), running, consoleErrors);
   await page.getByTestId("app-window").waitFor({ timeout: startTimeoutMs });
   return page;
 }
 
-async function stopApp(running: RunningApp): Promise<boolean> {
+export async function stopApp(running: RunningApp): Promise<boolean> {
   const { child, browser, page } = running;
   await withTimeout(
     page?.evaluate(() => {

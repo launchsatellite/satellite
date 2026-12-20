@@ -1,6 +1,7 @@
 import { readdir } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { loadScenario, scenarioSchema } from "./scenario.ts";
+import { loadWebScenario } from "./web/web-scenario.ts";
 
 const base = {
   description: "d",
@@ -39,5 +40,15 @@ describe("loadScenario", () => {
     const folders = await readdir(new URL("scenarios/", import.meta.url));
     expect(folders.length).toBeGreaterThan(0);
     for (const name of folders) await expect(loadScenario(name), name).resolves.toBeDefined();
+  });
+});
+
+describe("loadWebScenario", () => {
+  it("loads every web scenario", async () => {
+    const files = await readdir(new URL("web/scenarios/", import.meta.url));
+    expect(files.length).toBeGreaterThan(0);
+    for (const file of files) {
+      await expect(loadWebScenario(file.replace(".json", "")), file).resolves.toBeDefined();
+    }
   });
 });
