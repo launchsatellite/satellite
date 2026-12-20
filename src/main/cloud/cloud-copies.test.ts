@@ -49,6 +49,7 @@ interface Options {
   afterStop?: object;
   unreadable?: boolean;
   startedAt?: number;
+  network?: object;
   idleMs?: number;
   work?: { names: string[]; more: number };
 }
@@ -67,6 +68,7 @@ function cloudWith({
   afterStop = {},
   unreadable = false,
   startedAt = 1,
+  network: networkPolicy = { mode: "deny-all" },
   idleMs = 0,
   work,
 }: Options = {}) {
@@ -77,7 +79,6 @@ function cloudWith({
   let sandbox: Record<string, unknown> | null = null;
   const make = (name: string, body: object) => {
     const times = { createdAt: 1, statusUpdatedAt: startedAt, currentSessionId: "ses_1" };
-    const networkPolicy = { mode: "deny-all" };
     sandbox = {
       vcpus: 4,
       region: "fra1",
@@ -172,8 +173,8 @@ function cloudWith({
     () => undefined,
   );
   const shown = () => copies.view().list[0];
-  const follow = async () => {
-    copies.follow(mine);
+  const follow = async (plan: "hobby" | "pro" = "hobby") => {
+    copies.follow({ ...mine, plan });
     await vi.waitFor(() => {
       expect(copies.view().read).toBe(true);
     });
@@ -212,9 +213,10 @@ describe("cloud copies", () => {
   it("says when a quiet copy sleeps, and never later than its plan allows", async () => {
     const minute = 60_000;
     const now = Date.now();
-    for (const [onFor, idle, sleepsIn] of [
-      [40, 27, 3],
-      [42, 5, 3],
+    for (const [plan, onFor, idle, sleepsIn, stopsIn] of [
+      ["pro", 40, 27, 3, 1400],
+      ["pro", 1438, 5, 2, 2],
+      ["hobby", 41, 27, 4, 4],
     ] as const) {
       const startedAt = now - onFor * minute;
       const { copies, follow, make, shown } = cloudWith({
@@ -227,11 +229,11 @@ describe("cloud copies", () => {
           settings: "claude 30m expire listed",
         },
       });
-      await follow();
+      await follow(plan);
       await vi.waitFor(() => {
         expect(shown()?.step).toBe("ready");
       });
-      expect(shown()?.stopsAt).toBe(startedAt + 45 * minute);
+      expect(shown()?.stopsAt).toBe(now + stopsIn * minute);
       const left = (shown()?.sleepsAt ?? 0) - now;
       expect(Math.round(left / minute)).toBe(sleepsIn);
       copies.follow(null);
@@ -426,6 +428,12 @@ describe("cloud copies", () => {
       expect(sized.requests.some(({ path }) => path.endsWith("/stop"))).toBe(state === "running");
       await sized.copies.stop();
     }
+    const opened = await kept({ state: "stopped", network: { mode: "allow-all" } });
+    await opened.copies.act(id, "resize", "", 2);
+    expect(opened.left()).toMatchObject({ tags: { settings: "claude 30m expire listed" } });
+    await expect(opened.copies.act(id, "wake", "")).rejects.toThrow("wider network");
+    expect(opened.left()).toMatchObject({ status: "stopped" });
+    await opened.copies.stop();
 
     for (const [afterStop, said] of [
       [{ currentSessionId: "ses_2" }, "changed meanwhile"],

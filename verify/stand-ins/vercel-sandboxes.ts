@@ -18,7 +18,7 @@ const made = z.object({
   tags: z.record(z.string(), z.string()),
 });
 const changed = z.object({
-  tags: z.record(z.string(), z.string()),
+  tags: z.record(z.string(), z.string()).optional(),
   resources: z.object({ vcpus: z.number() }).optional(),
 });
 const command = z.object({ args: z.array(z.string()) });
@@ -163,7 +163,7 @@ export async function answerSandboxes(
     }
     if (method === "PATCH") {
       const { tags, resources } = changed.parse(body());
-      one.tags = tags;
+      if (tags !== undefined) one.tags = tags;
       if (resources !== undefined) one["vcpus"] = resources.vcpus;
     } else one["status"] = "running";
     return keep({ sandbox: one });

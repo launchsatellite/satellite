@@ -384,6 +384,17 @@ export function createCloudClient(send: CloudSend, projectId: string = cloudProj
       }
       return copy;
     },
+    async resize(ref: CopyRef, size: CopySize): Promise<CloudCopy> {
+      return changed(
+        ref,
+        await send({
+          method: "PATCH",
+          path: sandboxPath(ref),
+          query: { projectId },
+          body: { resources: resources(size) },
+        }),
+      );
+    },
     async noteUnpushed(copy: CloudCopy, unpushed: string): Promise<void> {
       const network: CloudNetwork = copy.confined
         ? { kind: "listed", hosts: [] }
