@@ -4,9 +4,12 @@ import {
   type CloudTeam,
   type CloudView,
   type ProcessRow,
+  type WorkspaceRef,
 } from "../../shared/bridge-contract.ts";
 import { pageSignal } from "../bridge/page-signal.ts";
 import { BridgeFailure, type BridgeHandlers, type BridgeOwner } from "../bridge/registry.ts";
+import type { NoticeSubject } from "../inbox/notice-text.ts";
+import type { Needing } from "../inbox/notices.ts";
 import { installCommand } from "../platform/install-commands.ts";
 import type { checkVercel } from "../tools/tool-check.ts";
 import type { CloudSessions } from "../terminal/terminal-sessions.ts";
@@ -44,12 +47,17 @@ export interface CloudAccountOptions {
   readonly repositoryOf: (projectId: string) => Promise<string | null>;
   readonly check: typeof checkVercel;
   readonly openAddress: (address: string) => Promise<void>;
+  readonly onNeeding: (needing: readonly Needing[]) => void;
   readonly now?: () => number;
 }
 export interface Cloud {
   readonly handlers: Pick<BridgeHandlers, CloudChannel>;
   readonly sessions: CloudSessions;
   readonly reads: CopyReads;
+  readonly inbox: {
+    readonly dismiss: (session: string) => boolean;
+    readonly subject: (ref: WorkspaceRef) => NoticeSubject | undefined;
+  };
   readonly stopAll: () => Promise<void>;
 }
 
@@ -84,6 +92,7 @@ export function createCloudAccount({
   repositoryOf,
   check,
   openAddress,
+  onNeeding,
   now = () => performance.now(),
 }: CloudAccountOptions): Cloud {
   const watching = new Set<BridgeOwner>();
@@ -108,6 +117,13 @@ export function createCloudAccount({
   const tell = () => {
     const shownNow = view();
     for (const owner of watching) owner.emit("cloud.changed", shownNow);
+    const owner = [...watching].at(-1);
+    const needing = owner === undefined ? [] : copies.needing();
+    onNeeding(
+      needing.flatMap(({ workspace, reason }) =>
+        owner === undefined ? [] : [{ workspace, reason, owner }],
+      ),
+    );
   };
   const setup = createCloudSetup(vercel, web, tell);
   const copies = createCloudCopies(vercel, kit, tell);
@@ -243,6 +259,9 @@ export function createCloudAccount({
           watching.add(owner);
           owner.onGone(() => {
             watching.delete(owner);
+            if (watching.size > 0) return;
+            copies.forgetDismissed();
+            onNeeding([]);
           });
         }
         if (account.state !== "signing-in" && !reading && !signingOut && !stopped) {
@@ -354,6 +373,10 @@ export function createCloudAccount({
         setup.install(agent);
         return {};
       },
+    },
+    inbox: {
+      dismiss: copies.dismiss,
+      subject: copies.subject,
     },
     reads: { isCopy: copies.isCopy, ask: copies.ask },
     sessions: {

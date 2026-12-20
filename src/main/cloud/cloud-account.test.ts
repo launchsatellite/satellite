@@ -105,6 +105,7 @@ async function account({ signedIn = true, shown = true } = {}) {
     repositoryOf: () => Promise.resolve("acme/shop"),
     web: { folder: home, isGuarded: () => Promise.resolve(true) },
     check: () => Promise.resolve({ state: "ready", version: "69.4.0" }),
+    onNeeding: () => undefined,
     openAddress: (address) => {
       opened.push(address);
       return Promise.resolve();

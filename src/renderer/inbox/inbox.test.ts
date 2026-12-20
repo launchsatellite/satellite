@@ -43,6 +43,7 @@ function tab(
     ending: null,
     hooksOff: false,
     reported: false,
+    askedAt: null,
     needsSince,
     since: 0,
     firstMessage: undefined,

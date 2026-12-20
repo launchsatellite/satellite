@@ -128,9 +128,9 @@ async function resultOf(client: CloudClient, asked: WebCall): Promise<WebAnswer<
         ),
       };
     case "key": {
-      const { id, name } = asked;
+      const { id, name, since } = asked;
       return tell(client, asked.copy, (session) =>
-        callKit(client, session, "key", { id, name }, tellMs),
+        callKit(client, session, "key", { id, name, since }, tellMs),
       );
     }
     case "close": {

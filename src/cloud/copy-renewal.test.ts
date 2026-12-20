@@ -16,6 +16,7 @@ const session = (status: "working" | "idle") => ({
   status,
   failure: null,
   reported: true,
+  since: 1,
   activeAt: 0,
   createdAt: 0,
   places: [],

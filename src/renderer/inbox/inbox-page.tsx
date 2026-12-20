@@ -5,6 +5,7 @@ import { repeatedNames, shownProject } from "../../shared/project-names.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { workspaceLabel } from "../projects/use-projects.ts";
 import { Button } from "../ui/button.tsx";
+import { Icon } from "../ui/icon.tsx";
 import { ProjectTile } from "../ui/project-tile.tsx";
 import { withUniqueTestIds } from "../ui/unique-test-ids.ts";
 import { VisibleName } from "../ui/visible-name.tsx";
@@ -22,6 +23,8 @@ import {
 interface InboxPageProps {
   rows: readonly InboxRow[];
   projects: readonly ProjectView[];
+  isCloud: (projectId: string) => boolean;
+  tileOf: (projectId: string) => string;
   onOpen: (target: InboxTarget) => void;
   onDismiss: (reasons: readonly InboxReason[]) => void;
   onBack: () => void;
@@ -78,17 +81,21 @@ function hasSession(row: InboxRow): boolean {
 
 function Item({
   shown: { row, testId, label, project, sentence },
+  cloud,
+  tile,
   onOpen,
   onDismiss,
   onFocus,
 }: {
   shown: ShownRow;
+  cloud: boolean;
+  tile: string;
   onOpen: (target: InboxTarget) => void;
   onDismiss: (reasons: readonly InboxReason[]) => void;
   onFocus: () => void;
 }) {
   const [first] = row.reasons;
-  const full = rowName(label, project, sentence);
+  const full = rowName(label, cloud ? `${project} in the cloud` : project, sentence);
   return (
     <li
       className="group relative"
@@ -110,7 +117,7 @@ function Item({
         className="grid w-full grid-cols-[18px_minmax(0,1fr)] items-center gap-x-3 gap-y-[3px] rounded-[10px] border border-line bg-win py-[11px] pr-[96px] pl-[14px] text-left text-[13px] hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
       >
         <span className="row-span-2 flex self-start pt-px">
-          <ProjectTile projectId={row.workspace.projectId} size={18} />
+          <ProjectTile projectId={tile} size={18} />
         </span>
         <span className="flex min-w-0 items-center gap-[7px]">
           <span className="flex flex-none">
@@ -121,6 +128,15 @@ function Item({
           </span>
           {project !== "" && (
             <span className="min-w-0 shrink-[2] truncate text-[12px] text-dim">{project}</span>
+          )}
+          {cloud && (
+            <span
+              data-testid={`${testId}-cloud`}
+              className="flex h-5 flex-none items-center gap-[5px] rounded-[6px] border border-line px-[6px] text-[11px] text-fg2"
+            >
+              <Icon name="cloud" size={12} />
+              Cloud
+            </span>
           )}
         </span>
         <span
@@ -160,6 +176,8 @@ function Item({
 export function InboxPage({
   rows,
   projects,
+  isCloud,
+  tileOf,
   onOpen,
   onDismiss,
   onBack,
@@ -265,6 +283,8 @@ export function InboxPage({
                       <Item
                         key={each.key}
                         shown={each}
+                        cloud={isCloud(each.row.workspace.projectId)}
+                        tile={tileOf(each.row.workspace.projectId)}
                         onOpen={onOpen}
                         onDismiss={onDismiss}
                         onFocus={() => {

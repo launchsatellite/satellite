@@ -2983,6 +2983,8 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                 <InboxPage
                   rows={inbox}
                   projects={places ?? []}
+                  isCloud={(projectId) => cloudPlaces.copies.has(projectId)}
+                  tileOf={(projectId) => projectOf(projectId) ?? projectId}
                   onOpen={(target) => {
                     setPage(null);
                     openFromInbox(target);

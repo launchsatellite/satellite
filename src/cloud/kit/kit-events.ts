@@ -27,6 +27,7 @@ export interface SessionStory {
   readonly places: readonly WorkPlace[];
   readonly reported: boolean;
   readonly conversation: string | null;
+  readonly since: number;
   readonly at: number;
 }
 
@@ -46,8 +47,10 @@ const eventLine = z.object({
       place: place.optional(),
     }),
     z.object({ name: z.literal("StopFailure"), failure: turnFailure }),
+    z.object({ name: z.enum(["UserPromptSubmit", "Stop"]) }),
     z.object({
-      name: z.enum(["UserPromptSubmit", "Stop", "AnswerKey", "DeclineKey", "Interrupted"]),
+      name: z.enum(["AnswerKey", "DeclineKey", "Interrupted"]),
+      since: z.int().nonnegative(),
     }),
     z.object({
       name: z.literal("Reported"),
@@ -77,7 +80,7 @@ export function hookName(name: string) {
 
 export async function logEvent(
   id: string,
-  event: SessionEvent | { name: "Unreported" },
+  event: SessionEvent | LoggedEvent,
   conversation: string | null,
 ): Promise<void> {
   const line = `${JSON.stringify({ at: Date.now(), conversation, event })}\n`;
@@ -92,8 +95,9 @@ export async function logEvent(
   }
   const text = await readFile(file, "utf8");
   const kept = text.split("\n").slice(-keptLines).join("\n");
-  const known = conversation ?? storyOf(text, "main", []).conversation;
-  const begun = { at: Date.now(), conversation: known, event: { name: "UserPromptSubmit" } };
+  const story = storyOf(text, "main", []);
+  const known = conversation ?? story.conversation;
+  const begun = { at: story.since, conversation: known, event: { name: "UserPromptSubmit" } };
   const next = `${file}.${String(process.pid)}`;
   await writeFile(next, `${JSON.stringify(begun)}\n${kept}${line}`, { mode: 0o600 });
   await rename(next, file);
@@ -109,6 +113,12 @@ export function storyOf(
   let reported = false;
   let conversation: string | null = null;
   let at = 0;
+  let since = 0;
+  const move = (next: SessionState, when: number) => {
+    const asks = next.askers.length > state.askers.length;
+    if (next.status !== state.status || asks) since = when;
+    state = next;
+  };
   for (const line of text.split("\n")) {
     const entry = line === "" ? undefined : parsedLine(line);
     if (entry === undefined) continue;
@@ -118,15 +128,15 @@ export function storyOf(
     if (event.name === "Unreported") {
       reported = false;
       work = allRested(work, entry.at);
-      state = { status: "idle", askers: [] };
+      move({ status: "idle", askers: [] }, entry.at);
       continue;
     }
     if (event.name === "Reported") reported = true;
     if (event.name === "PostToolUse" || event.name === "PostToolUseFailure") {
       const known = { name: event.name, agent: event.agent };
-      state = nextState(
-        state,
-        event.place === undefined ? known : { ...known, place: event.place },
+      move(
+        nextState(state, event.place === undefined ? known : { ...known, place: event.place }),
+        entry.at,
       );
       if (event.place === undefined || event.agent === null) continue;
       const found = workspaceAt(folders, own, event.place.path);
@@ -142,7 +152,8 @@ export function storyOf(
             );
       continue;
     }
-    state = nextState(state, event);
+    if ("since" in event && event.since !== since) continue;
+    move(nextState(state, event), entry.at);
     if (event.name === "SubagentStop" && event.agent !== null) {
       work = rested(work, event.agent, entry.at);
     }
@@ -150,7 +161,7 @@ export function storyOf(
     if (event.name === "StopFailure" || event.name === "Interrupted")
       work = allRested(work, entry.at);
   }
-  return { state, places: workPlaces(work), reported, conversation, at };
+  return { state, places: workPlaces(work), reported, conversation, since, at };
 }
 
 export async function readStory(

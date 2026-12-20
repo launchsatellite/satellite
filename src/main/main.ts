@@ -249,8 +249,9 @@ async function start({
       ...linkHandlers(),
       "inbox.dismiss": (request, owner) =>
         Promise.resolve().then(() => {
-          if ("session" in request) terminals.dismiss(request.session, owner);
-          else pullRequests.dismiss(request.pullRequest, owner);
+          if ("session" in request) {
+            if (!cloud.inbox.dismiss(request.session)) terminals.dismiss(request.session, owner);
+          } else pullRequests.dismiss(request.pullRequest, owner);
           return {};
         }),
       ...windowFrameHandlers,
@@ -358,7 +359,7 @@ function assemble(home: string): Parts {
   });
   const notices = createNotices({
     inFront: () => windowCountsInFront(windowInFront),
-    subject: (ref) => noticeSubject(projects.store, ref),
+    subject: async (ref) => cloud.inbox.subject(ref) ?? noticeSubject(projects.store, ref),
     show: showNotice,
     setBadge: setAppBadge,
     open: ({ workspace, owner }) => {
@@ -368,6 +369,10 @@ function assemble(home: string): Parts {
   });
   let needingSessions: readonly Needing[] = [];
   let needingPullRequests: readonly Needing[] = [];
+  let needingCopies: readonly Needing[] = [];
+  const tellNotices = () => {
+    notices.update([...needingSessions, ...needingCopies, ...needingPullRequests]);
+  };
   const agents = createSavedAgents({ home, confirm: askToConfirm });
   let kit: Promise<Kit> | undefined;
   const cloud = createCloudAccount({
@@ -386,6 +391,10 @@ function assemble(home: string): Parts {
     web: { folder: join(app.getAppPath(), "out/web"), isGuarded: isGuardedByVercel },
     check: checkVercel,
     openAddress: openInBrowser,
+    onNeeding: (needing) => {
+      needingCopies = needing;
+      tellNotices();
+    },
   });
   const terminals = createTerminalSessions({
     cloud: cloud.sessions,
@@ -411,7 +420,7 @@ function assemble(home: string): Parts {
     },
     onNeeding: (needing) => {
       needingSessions = needing;
-      notices.update([...needingSessions, ...needingPullRequests]);
+      tellNotices();
     },
   });
   const pullRequests = createPullRequests({
@@ -420,7 +429,7 @@ function assemble(home: string): Parts {
     sweepEveryMs: 60_000,
     onNeeding: (needing) => {
       needingPullRequests = needing;
-      notices.update([...needingSessions, ...needingPullRequests]);
+      tellNotices();
     },
   });
   protectHome(home);
