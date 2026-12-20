@@ -123,8 +123,9 @@ function SetupCommand({
   onRun: (command: string) => Promise<boolean>;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
-  const changed = draft !== null && draft !== visibleText(setup.command);
+  const changed = draft !== null && draft !== setup.command;
   const command = changed ? draft : setup.command;
+  const hides = visibleText(command) !== command;
   const idle = busy || setup.state === "running" || (command === "" && !changed);
   const run = () => {
     if (idle) return;
@@ -155,7 +156,7 @@ function SetupCommand({
           testId="cloud-setup-command"
           aria-label="Setup command"
           className="w-full font-mono"
-          value={draft ?? visibleText(setup.command)}
+          value={command}
           maxLength={setupChars}
           readOnly={busy}
           onKeyDown={onEnter(run)}
@@ -163,6 +164,14 @@ function SetupCommand({
             setDraft(event.target.value);
           }}
         />
+        {hides && (
+          <p
+            data-testid="cloud-setup-revealed"
+            className="font-mono text-[12px] break-all text-dim select-text"
+          >
+            <VisibleName text={command} />
+          </p>
+        )}
       </Under>
     </>
   );
