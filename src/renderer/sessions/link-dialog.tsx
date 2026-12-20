@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { invoke } from "../bridge/bridge-client.ts";
 import { Button } from "../ui/button.tsx";
 import { Dialog } from "../ui/dialog.tsx";
@@ -12,6 +13,7 @@ interface LinkDialogProps {
 }
 
 const label = "text-[12px] text-dim";
+const settleMs = 500;
 const mono = "font-mono text-[12px] break-all text-fg select-all";
 
 async function openLink(url: string, notify: Notify): Promise<boolean> {
@@ -28,6 +30,10 @@ export function LinkDialog({
   notify,
 }: LinkDialogProps) {
   const host = URL.parse(address)?.host ?? "";
+  const shownAt = useRef(Number.POSITIVE_INFINITY);
+  useEffect(() => {
+    shownAt.current = performance.now();
+  }, []);
   return (
     <Dialog
       title="Open this link"
@@ -52,6 +58,7 @@ export function LinkDialog({
           </Button>
           <Button
             onClick={() => {
+              if (performance.now() - shownAt.current < settleMs) return;
               void openLink(address, notify).then((opened) => {
                 if (opened) onClose(true);
               });

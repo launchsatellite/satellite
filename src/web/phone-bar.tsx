@@ -8,12 +8,14 @@ export function PhoneButton({
   icon,
   label,
   testId,
+  expanded,
   onClick,
   children,
 }: {
   icon: IconName;
   label: string;
   testId: string;
+  expanded?: boolean | undefined;
   onClick: () => void;
   children?: ReactNode;
 }) {
@@ -21,6 +23,7 @@ export function PhoneButton({
     <button
       type="button"
       aria-label={label}
+      aria-expanded={expanded}
       data-testid={testId}
       onClick={onClick}
       className={`relative grid size-11 flex-none place-items-center text-fg2 ${rowLook(false)} ${rowRing}`}
@@ -39,6 +42,7 @@ export function PhoneCommand({
   icon: IconName;
   label: string;
   testId: string;
+  expanded?: boolean;
   children?: ReactNode;
 }) {
   const found = useCommands().get(command);
