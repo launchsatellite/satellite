@@ -51,7 +51,8 @@ export function ageWords(ms: number): string {
   return unit(seconds, "second");
 }
 
-export function portLabel(port: number, linked: boolean): string {
+export function portLabel(port: number, linked: boolean, inCopy: boolean): string {
+  if (inCopy) return `Port ${String(port)} is open inside the cloud copy`;
   return linked
     ? `Open port ${String(port)} in your browser`
     : `Port ${String(port)} is bound to another address, so Satellite doesn't open it`;

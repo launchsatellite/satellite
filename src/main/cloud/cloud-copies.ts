@@ -40,6 +40,7 @@ import type {
   SessionStatus,
 } from "../../shared/bridge-contract.ts";
 import { BridgeFailure } from "../bridge/registry.ts";
+import { createReadQueue } from "../changes/read-queue.ts";
 import { cloudProblem } from "./cloud-problem.ts";
 import { findProject } from "./cloud-project.ts";
 import type { Vercel } from "./vercel-command.ts";
@@ -58,8 +59,13 @@ interface Known extends ReadCopy {
   readonly isNew: boolean;
   quietAt: number | null;
   client: CloudClient | null;
+  readonly inSlot: ReturnType<typeof createReadQueue>;
+  finding: AbortController;
 }
 
+const readSlots = 4;
+const readsWaiting = 16;
+const queueFull = "Satellite is reading a lot in that copy at once. It tries again in a moment.";
 const listEveryMs = 60_000;
 const againMs = 10_000;
 const pauseMs = 1000;
@@ -135,6 +141,13 @@ function limitsOf({ copy, problem, quietAt: at }: Known, free: boolean) {
   const stopsAt = copy.changedAt + (free ? hobbyLimitMs : proLimitMs);
   const isSure = !free && at !== null && problem === null;
   return { stopsAt, sleepsAt: isSure ? Math.min(at, stopsAt) : stopsAt };
+}
+
+function newReads(): Pick<Known, "inSlot" | "finding"> {
+  return {
+    inSlot: createReadQueue(readSlots, readsWaiting, queueFull),
+    finding: new AbortController(),
+  };
 }
 
 function shownCopy(one: Known, act: CloudAct | undefined, free: boolean): CloudCopyView[] {
@@ -259,7 +272,15 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
       const same = before?.copy.session === copy.session && copy.state === "on";
       const one = same
         ? before
-        : { copy, report: null, problem: null, isNew: false, quietAt: null, client: null };
+        : {
+            copy,
+            report: null,
+            problem: null,
+            isNew: false,
+            quietAt: null,
+            client: null,
+            ...newReads(),
+          };
       one.copy = copy;
       known.set(copy.id, one);
       if (copy.state === "on") void watch(client, one, signal);
@@ -354,6 +375,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
         isNew: true,
         quietAt: null,
         client: null,
+        ...newReads(),
       };
       known.set(id, one);
       changed();
@@ -559,13 +581,22 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
       if (one?.client == null || one.copy.state !== "on" || one.report?.step !== "ready") {
         throw new BridgeFailure("refused", "That copy isn't on.");
       }
+      const { client } = one;
+      const { session } = one.copy;
+      let stop = following.signal;
+      if (channel === "files.find") {
+        one.finding.abort();
+        one.finding = new AbortController();
+        stop = AbortSignal.any([stop, one.finding.signal]);
+      }
       try {
-        return await askCopy(one.client, one.copy.session, channel, request);
+        return await one.inSlot(stop, () => askCopy(client, session, channel, request));
       } catch (error) {
-        throw new BridgeFailure(
-          "failed",
-          error instanceof CopyRefusal ? error.message : cloudProblem(error),
-        );
+        if (error instanceof BridgeFailure) throw error;
+        if (!(error instanceof CopyRefusal)) {
+          throw new BridgeFailure("failed", cloudProblem(error));
+        }
+        throw new BridgeFailure(error.isGone ? "not-found" : "failed", error.message);
       }
     },
     close: (id: string, session: string) => tell(id, "close", { id: session }),

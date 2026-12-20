@@ -77,7 +77,16 @@ const cart = {
 };
 const entry = (name: string, kind: string) => ({ name, kind, ignored: false });
 
-function answerTo(channel: string): unknown {
+function processesIn(folder: string, sandbox: string): object[] {
+  const projectId = sandbox.replace("satellite-", "");
+  return sessionsIn(folder, sandbox).map(({ id, workspace: key }, index) => ({
+    ...{ workspace: { projectId, workspace: key }, session: id, pid: 100 + index, started: 1 },
+    ...{ command: "npm run dev", cut: false },
+    ports: [{ port: 5173, url: "http://127.0.0.1:5173/" }],
+  }));
+}
+
+function answerTo(channel: string, rows: () => object[]): unknown {
   switch (channel) {
     case "changes.list":
       return {
@@ -108,8 +117,10 @@ function answerTo(channel: string): unknown {
       return { kind: "found", paths: ["cloud.md"] };
     case "pullRequest.read":
       return { kind: "absent", reason: "not-pushed" };
+    case "processes.list":
+      return { at: 1, rows: rows(), more: [] };
     default:
-      return { at: 1, rows: [], more: [] };
+      return {};
   }
 }
 
@@ -242,7 +253,8 @@ export async function answerSandboxes(
   }
   if (args.includes("ask")) {
     await delay(300);
-    const value = answerTo(asked.parse(JSON.parse(args.at(-1) ?? "")).channel);
+    const { channel } = asked.parse(JSON.parse(args.at(-1) ?? ""));
+    const value = answerTo(channel, () => processesIn(folder, running));
     return [
       { stream: "stdout", data: JSON.stringify({ ok: true, value }) },
       { command: { exitCode: 0 } },

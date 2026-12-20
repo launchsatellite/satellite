@@ -16,7 +16,8 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { gitReadMs } from "../workspaces/git-command.ts";
-import { isChangePath, lineCount, readBlobSide, readWorktreeSide } from "./file-sides.ts";
+import { lineCount } from "../../shared/line-count.ts";
+import { isChangePath, readBlobSide, readWorktreeSide } from "./file-sides.ts";
 
 const fileCalls = vi.hoisted(() => {
   const calls: {

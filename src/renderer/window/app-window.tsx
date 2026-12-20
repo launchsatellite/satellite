@@ -108,6 +108,7 @@ import {
   tabLimit,
   tabLimitSentence,
   turnEnded,
+  type SessionTab,
   useSessions,
 } from "../sessions/use-sessions.ts";
 import { SettingsPage } from "../settings/settings-page.tsx";
@@ -327,6 +328,14 @@ function contextOf(
             branch: workspace.branch,
           },
   };
+}
+
+function liveIn(tabs: readonly SessionTab[]): string {
+  return tabs
+    .filter((tab) => tab.status !== "stopped")
+    .map((tab) => tab.terminalId)
+    .sort()
+    .join(" ");
 }
 
 export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowProps) {
@@ -1026,14 +1035,14 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const listedBranches = useMemo(
     () =>
       new Map(
-        (projects ?? []).flatMap((project) =>
+        [...(projects ?? []), ...cloudPlaces.copies.values()].flatMap((project) =>
           project.workspaces.map((workspace) => [
             `${project.id}/${workspace.key}`,
             workspace.branch,
           ]),
         ),
       ),
-    [projects],
+    [projects, cloudPlaces],
   );
   const listedRefs = useMemo(
     () =>
@@ -1438,17 +1447,26 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     pasting !== null ||
     askedAct !== null ||
     creating;
-  const liveTerminals = allSessions
-    .filter((tab) => tab.status !== "stopped")
-    .map((tab) => tab.terminalId)
-    .sort()
-    .join(" ");
+  const liveTerminals = liveIn(
+    allSessions.filter((tab) => !cloudPlaces.copies.has(tab.workspace.projectId)),
+  );
+  const liveInCopy = liveIn(
+    allSessions.filter((tab) => changesHere !== null && tab.workspace.projectId === copyHere?.id),
+  );
   const finishedTabs = allSessions
     .filter(turnEnded)
     .map((tab) => tab.key)
     .sort()
     .join(" ");
-  const processes = useProcesses({ live: liveTerminals, finished: finishedTabs, notify });
+  const localProcesses = useProcesses({
+    ...{ copy: null, live: liveTerminals },
+    ...{ finished: finishedTabs, notify },
+  });
+  const copyProcesses = useProcesses({
+    ...{ copy: copyHere?.id ?? null, live: liveInCopy },
+    ...{ finished: finishedTabs, notify },
+  });
+  const processes = copyHere === undefined ? localProcesses : copyProcesses;
   useEffect(() => {
     if (finishedTabs !== "") refresh();
   }, [finishedTabs, refresh]);
@@ -1462,8 +1480,8 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     if (runningShown) refreshProcesses();
   }, [runningShown, refreshProcesses]);
   const processesFor = useCallback(
-    (ref: WorkspaceRef) => processes.rowsOf(ref).length,
-    [processes],
+    (ref: WorkspaceRef) => localProcesses.rowsOf(ref).length,
+    [localProcesses],
   );
   const hasSession = useCallback(
     (ref: WorkspaceRef) =>
@@ -1481,10 +1499,10 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
         projectId: project.id,
         name: parent === undefined ? project.name : `${project.name} in ${parent}`,
         worktrees: project.worktrees,
-        ...runningHere(project, allSessions, (ref) => processes.rowsOf(ref).length),
+        ...runningHere(project, allSessions, (ref) => localProcesses.rowsOf(ref).length),
       });
     },
-    [projects, allSessions, processes],
+    [projects, allSessions, localProcesses],
   );
   const removeFromWindow = useCallback(
     (project: ProjectView) => {
@@ -2832,6 +2850,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
               <RunningPanel
                 rows={processesHere}
                 more={moreProcesses}
+                inCopy={copyHere !== undefined}
                 sessionName={sessionName}
                 stopping={processes.stopping}
                 problem={stopProblem ?? processes.readProblem}

@@ -15,6 +15,7 @@ export interface Processes {
   stop: (row: ProcessRow) => void;
 }
 interface ProcessesInput {
+  copy: string | null;
   live: string;
   finished: string;
   notify: Notify;
@@ -54,7 +55,7 @@ function shownKey(rows: readonly ProcessRow[], more: ProcessesMore): string {
   return JSON.stringify([rows, more]);
 }
 
-export function useProcesses({ live, finished, notify }: ProcessesInput): Processes {
+export function useProcesses({ copy, live, finished, notify }: ProcessesInput): Processes {
   const [shown, setShown] = useState<Shown>(nothing);
   const [stopping, setStopping] = useState<ReadonlySet<string>>(new Set());
   const [ended, setEnded] = useState<ReadonlySet<string>>(new Set());
@@ -87,7 +88,9 @@ export function useProcesses({ live, finished, notify }: ProcessesInput): Proces
           };
         },
         read: async () => {
-          const result = await invoke("processes.list", {});
+          const result = await (copy === null
+            ? invoke("processes.list", {})
+            : invoke("cloud.processes", { copy }));
           if (!result.ok) {
             if (!stopped) setReadProblem(result.error.message);
             return { files: false, key: "" };
@@ -130,7 +133,7 @@ export function useProcesses({ live, finished, notify }: ProcessesInput): Proces
       document.removeEventListener("visibilitychange", onVisibility);
       schedule.stop();
     };
-  }, [running]);
+  }, [running, copy]);
 
   useEffect(() => {
     const before = previous.current;
@@ -157,7 +160,12 @@ export function useProcesses({ live, finished, notify }: ProcessesInput): Proces
       const key = stopKey(row);
       setProblems((current) => without(current, key));
       setStopping((current) => new Set(current).add(key));
-      void invoke("processes.stop", { pid: row.pid, started: row.started }).then((result) => {
+      const target = { pid: row.pid, started: row.started };
+      void (
+        copy === null
+          ? invoke("processes.stop", target)
+          : invoke("cloud.stop-process", { copy, ...target })
+      ).then((result) => {
         if (result.ok || result.error.code === "not-found") {
           endedAt.current.set(key, Date.now());
           setEnded((current) => new Set(current).add(key));
@@ -177,7 +185,7 @@ export function useProcesses({ live, finished, notify }: ProcessesInput): Proces
         refreshNow.current();
       });
     },
-    [notify],
+    [copy, notify],
   );
 
   const refresh = useCallback(() => {

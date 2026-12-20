@@ -1,4 +1,10 @@
-import type { CloudAccount, CloudTeam, CloudView } from "../../shared/bridge-contract.ts";
+import {
+  bridgeRequests,
+  type CloudAccount,
+  type CloudTeam,
+  type CloudView,
+  type ProcessRow,
+} from "../../shared/bridge-contract.ts";
 import { BridgeFailure, type BridgeHandlers, type BridgeOwner } from "../bridge/registry.ts";
 import { installCommand } from "../platform/install-commands.ts";
 import type { checkVercel } from "../tools/tool-check.ts";
@@ -21,6 +27,8 @@ type CloudChannel =
   | "cloud.team"
   | "cloud.base"
   | "cloud.agent"
+  | "cloud.processes"
+  | "cloud.stop-process"
   | "cloud.deploy"
   | "cloud.repository"
   | "cloud.add"
@@ -60,6 +68,10 @@ function usableTeam(account: CloudAccount): Pick<CloudTeam, "id" | "plan"> | nul
   if (account.team === null) return account.problem === null ? null : undefined;
   const { id, plan, others, more, trusted } = account.team;
   return trusted || others.length + more === 0 ? { id, plan } : null;
+}
+
+function withoutLinks(row: ProcessRow): ProcessRow {
+  return { ...row, ports: row.ports.map(({ port }) => ({ port, url: null })) };
 }
 
 export function createCloudAccount({
@@ -324,6 +336,15 @@ export function createCloudAccount({
       "cloud.end": async ({ copy, session }) => {
         allow();
         await copies.close(copy, session);
+        return {};
+      },
+      "cloud.processes": async ({ copy }) => {
+        const value = await copies.ask(copy, "processes.list", {});
+        const { at, rows, more } = bridgeRequests["processes.list"].response.parse(value);
+        return { at, rows: rows.map(withoutLinks), more };
+      },
+      "cloud.stop-process": async ({ copy, pid, started }) => {
+        await copies.ask(copy, "processes.stop", { pid, started });
         return {};
       },
       "cloud.agent": async ({ agent }) => {

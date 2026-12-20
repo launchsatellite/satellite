@@ -1,16 +1,11 @@
 import { changeLetter, changesLimits, type ChangeLetter } from "../../shared/bridge-contract.ts";
 import { byFolder } from "../../shared/folder-order.ts";
+import { lineCount } from "../../shared/line-count.ts";
 import { gitReadMs, storedObjects, readGit, type GitStop } from "../workspaces/git-command.ts";
 import type { ToolRun } from "../platform/tools.ts";
 import { ownWorktreeEntries } from "../workspaces/own-worktrees.ts";
 import { listWorktrees } from "../workspaces/worktree-list.ts";
-import {
-  isObjectName,
-  lineCount,
-  readWorktreeSide,
-  refusedStamp,
-  worktreeStamps,
-} from "./file-sides.ts";
+import { isObjectName, readWorktreeSide, refusedStamp, worktreeStamps } from "./file-sides.ts";
 
 export interface ChangeRecord {
   path: string;
