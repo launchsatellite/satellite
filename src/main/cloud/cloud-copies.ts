@@ -15,6 +15,7 @@ import {
   freshCopy,
   movedOn,
   removeCopy,
+  savedEnd,
   sleepCopy,
   stopCopy,
   tuneCopy,
@@ -224,6 +225,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
   const jobs = new Set<Promise<void>>();
   const acting = new Map<string, Doing>();
   const dismissed = new Map<string, number>();
+  const ends = new Map<string, number | null>();
   let looks = 0;
 
   const clientOf = async (id: string, signal: AbortSignal): Promise<CloudClient | undefined> => {
@@ -233,7 +235,9 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
       return sender({ ...request, signal: AbortSignal.any(signals) });
     };
     const project = await findProject(send);
-    return project === undefined ? undefined : createCloudClient(send, project.id);
+    const undoSend: CloudSend = (request) =>
+      sender({ ...request, signal: AbortSignal.timeout(undoMs) });
+    return project === undefined ? undefined : createCloudClient(send, project.id, undoSend);
   };
 
   const watch = async (client: CloudClient, one: Known, signal: AbortSignal): Promise<void> => {
@@ -286,12 +290,24 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     }
   };
 
+  const asSaved = async (client: CloudClient, copy: CloudCopy): Promise<CloudCopy> => {
+    const { saved, state } = copy;
+    if (state !== "asleep" && state !== "failed") return copy;
+    let end = saved === null ? undefined : ends.get(saved);
+    if (saved !== null && end === undefined) {
+      end = await savedEnd(client, copy).catch(() => undefined);
+      if (end !== undefined) ends.set(saved, end);
+    }
+    return { ...copy, keep: end === null, deletedAt: end ?? null };
+  };
+
   const look = async (client: CloudClient, signal: AbortSignal): Promise<void> => {
     looks += 1;
     const mine = looks;
     const isLatest = () => !signal.aborted && mine === looks;
     const earlier = [...known.keys()];
-    const found = (await client.list(signal)).filter(({ kind }) => kind === "project");
+    const listed = (await client.list(signal)).filter(({ kind }) => kind === "project");
+    const found = await Promise.all(listed.map((copy) => asSaved(client, copy)));
     if (!isLatest()) return;
     for (const id of earlier) if (!found.some((copy) => copy.id === id)) known.delete(id);
     for (const copy of found) {
@@ -456,13 +472,13 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     if (act === "stop") await stopCopy(client, current, cloudProblem);
     else if (act === "restart") {
       const asleep = await sleepCopy(client, current, cloudProblem, signal);
-      await wakeCopy(await reach(of, AbortSignal.timeout(undoMs)), asleep, signal);
+      await wakeCopy(await reach(of, AbortSignal.timeout(undoMs)), asleep, signal, client);
     } else if (act === "resize") {
       if (size === null) throw new BridgeFailure("refused", "Choose a size first.");
       const isOn = fresh.state === "on";
       const asleep = isOn ? await sleepCopy(client, current, cloudProblem, signal) : fresh;
       const sized = await client.resize(asleep, size);
-      if (isOn) await wakeCopy(await reach(of, AbortSignal.timeout(undoMs)), sized, signal);
+      if (isOn) await wakeCopy(await reach(of, AbortSignal.timeout(undoMs)), sized, signal, client);
     } else if (act === "wake") await wakeCopy(client, fresh, signal);
     else if (act === "retry") await retry(client, current);
     else {
@@ -488,6 +504,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     changed();
     const { signal } = following;
     const job = work(of, one, signal).finally(async () => {
+      ends.clear();
       if (!signal.aborted) await lookAgain(of, signal);
     });
     const settled = job.catch(() => undefined);
@@ -591,7 +608,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
           const client = await reach(of, signal);
           const fresh = await freshCopy(client, one.copy, false, signal);
           const wake = async (copy: CloudCopy) =>
-            wakeCopy(await reach(of, AbortSignal.timeout(undoMs)), copy, signal);
+            wakeCopy(await reach(of, AbortSignal.timeout(undoMs)), copy, signal, client);
           await tuneCopy(client, fresh, asked, wake, cloudProblem, signal);
         },
       ),

@@ -26,7 +26,7 @@ One folder per feature on each side, named for the domain thing, tests beside th
 - Anything an extension's view reaches, its frame, its runtime in `src/extension-view/`, the store or a helper, follows skill `satellite-extensions`.
 - A part two features share moves to `src/renderer/ui/`. Code both processes need goes in `src/shared/` and imports nothing from Electron, Node or the DOM.
 
-Code the app and the cloud web app share goes in `src/cloud/`, which imports only `src/shared/` and takes its transport as an argument. What runs in the user's Vercel project goes in `src/web-api/`, with no Electron, and is bundled whole, since nothing is installed there.
+Code the app and the cloud web app share goes in `src/cloud/`, which imports only `src/shared/` and takes its transport as an argument. What runs in the user's Vercel project goes in `src/web-api/`, with no Electron, and is bundled whole, since nothing is installed there. Its page goes in `src/web/`, which `scripts/cloud-web-build.ts` builds with a second Vite client build and which may import `src/cloud/`, `src/shared/` and the parts of `src/renderer/`. A part it reuses must not reach `bridge-client.ts`, since the page has no `window.satellite`, and an import that reaches a Node module fails the build.
 
 The renderer imports only from `src/renderer/` and `src/shared/`. Main never imports from the renderer.
 
@@ -155,7 +155,7 @@ The controls in `src/renderer/ui/` are shadcn/ui components on Base UI, copied i
 - Relative imports carry their extension, `./registry.ts` or `../ui/button.tsx`, so the same file runs under Vite, Vitest and plain Node. No path aliases.
 - Type-only imports use `import type` or an inline `type`. `verbatimModuleSyntax` and `erasableSyntaxOnly` refuse enums, namespaces and parameter properties.
 - Strict mode plus `noUncheckedIndexedAccess`, so `array[0]` may be `undefined`, and `noPropertyAccessFromIndexSignature`, so environment reads are `process.env["SATELLITE_HOME"]`.
-- Three projects. `tsconfig.json` covers main, preload, shared, `lint/`, `scripts/` and the configs with Node types. `src/renderer/tsconfig.json` covers the renderer and shared with DOM types. `verify/tsconfig.json` covers `verify/` and `src/main/platform/`. A new top-level folder of TypeScript joins one of them.
+- Five projects. `tsconfig.json` covers main, preload, shared, `lint/`, `scripts/` and the configs with Node types. `src/renderer/tsconfig.json` covers the renderer and shared with DOM types, `src/web/tsconfig.json` the web app's page and `src/extension-view/tsconfig.json` the view runtime. `verify/tsconfig.json` covers `verify/` and `src/main/platform/`. A new top-level folder of TypeScript joins one of them.
 
 ## Lint stops you on
 
@@ -185,7 +185,7 @@ The controls in `src/renderer/ui/` are shadcn/ui components on Base UI, copied i
 | `npm run journeys` | Builds once and runs every journey `verify/journeys.ts` lists, or only the ones named after `--` |
 | `npm run format`, `npm run format:check` | Prettier at 100 columns. Markdown and HTML are left alone |
 | `npm run lint` | ESLint, zero warnings |
-| `npm run typecheck` | `tsc` over the three projects |
+| `npm run typecheck` | `tsc` over the five projects |
 | `npm test` | Vitest over `src/`, `lint/` and `verify/` |
 | `./scripts/check` | Guards, guard tests, format check, lint, typecheck and tests. Every step runs, and it ends with `check: all green` |
 | `node scripts/checksums.ts <folder> <label>` | Writes `SHA256SUMS-<label>.txt` for the packages in a folder |

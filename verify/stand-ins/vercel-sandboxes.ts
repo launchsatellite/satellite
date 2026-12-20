@@ -30,6 +30,7 @@ const changed = z.object({
   resources: z.object({ vcpus: z.number() }).optional(),
 });
 const command = z.object({ args: z.array(z.string()) });
+export const standInSandboxesFile = "stand-in-sandboxes.json";
 const project = {
   id: "prj_verify",
   name: "satellite-cloud",
@@ -230,14 +231,15 @@ export async function answerSandboxes(
   folder: string,
   method: string,
   path: string,
+  sent: () => string = () => readFileSync(0, "utf8"),
 ): Promise<unknown> {
-  const file = join(folder, "stand-in-sandboxes.json");
+  const file = join(folder, standInSandboxesFile);
   const state = saved.parse(
     existsSync(file)
       ? JSON.parse(readFileSync(file, "utf8"))
       : { project: false, grok: false, web: null, sandboxes: {} },
   );
-  const body = (): unknown => JSON.parse(readFileSync(0, "utf8"));
+  const body = (): unknown => JSON.parse(sent());
   const keep = (answer: unknown) => {
     writeFileSync(file, JSON.stringify(state));
     return answer;
@@ -292,7 +294,7 @@ export async function answerSandboxes(
   if (kept !== undefined) {
     const of = state.sandboxes[kept];
     if (of === undefined) return undefined;
-    const given = Number(of["snapshotExpiration"]);
+    const given = Number(of["savedFor"]);
     const ends = given === 0 ? {} : { expiresAt: changedAt(folder, of) + given };
     return { snapshot: { status: "created", ...ends } };
   }
@@ -323,6 +325,7 @@ export async function answerSandboxes(
   if (action === "/stop") {
     const currentSnapshotId = `snap-${one.name}`;
     Object.assign(one, { status: "stopped", statusUpdatedAt: Date.now(), currentSnapshotId });
+    if (!existsSync(join(folder, "..", "copy-unsure"))) one["savedFor"] = one["snapshotExpiration"];
     await delay(1500);
     return keep({ session: run });
   }

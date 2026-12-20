@@ -16,6 +16,8 @@ const savedWithinMs = 24 * 60 * minuteMs;
 const goneStatus = 404;
 const asleepStatus = 410;
 export const movedOn = "That copy changed meanwhile. Try again.";
+const stillSaving =
+  "That copy is still stopping, so Vercel hasn't confirmed the change yet. Once it's asleep, its settings show what Vercel holds.";
 const unlisted =
   "That copy is no longer in the list, but Satellite couldn't confirm that its files are gone. Check satellite-cloud on vercel.com.";
 
@@ -82,9 +84,6 @@ export async function freshCopy(
   if (fresh.state !== seen.state || (!isRemoval && fresh.session !== seen.session)) {
     throw new ActRefusal("changed", movedOn);
   }
-  if (!isRemoval && fresh.deletedAt !== null && fresh.deletedAt <= Date.now()) {
-    throw new ActRefusal("gone", "That copy's files are gone after 30 unused days. Remove it.");
-  }
   return fresh;
 }
 
@@ -102,10 +101,34 @@ export async function wakeCopy(
   client: CloudClient,
   copy: CloudCopy,
   signal: AbortSignal,
+  reader = client,
 ): Promise<CloudCopy> {
+  const end = (await savedEnd(reader, copy)) ?? Infinity;
+  if (end <= Date.now()) {
+    throw new ActRefusal("gone", "That copy's files are gone after 30 unused days. Remove it.");
+  }
   await client.noteUnpushed(copy, unpushedSoFar(copy.unpushed));
   signal.throwIfAborted();
   return client.wake(copy);
+}
+
+async function untilAsleep(
+  client: CloudClient,
+  { id, session }: CloudCopy,
+  late: string,
+  signal: AbortSignal,
+): Promise<CloudCopy> {
+  for (let tries = 0; tries < asleepTries; tries += 1) {
+    const copy = (await client.list(signal)).find((one) => one.id === id);
+    if (copy === undefined) throw new ActRefusal("gone", "That copy is gone.");
+    if (copy.session !== session) throw new ActRefusal("changed", movedOn);
+    if (copy.state === "asleep") return copy;
+    if (copy.state === "failed") {
+      throw new ActRefusal("unconfirmed", "That copy stopped, but Vercel says saving it failed.");
+    }
+    await delay(asleepEveryMs, undefined, { signal });
+  }
+  throw new ActRefusal("unconfirmed", late);
 }
 
 export async function sleepCopy(
@@ -113,35 +136,45 @@ export async function sleepCopy(
   one: ReadCopy,
   said: (error: unknown) => string,
   signal: AbortSignal,
+  late = "That copy is still stopping. Wake it once it's asleep.",
 ): Promise<CloudCopy> {
   await stopCopy(client, one, said);
-  for (let tries = 0; tries < asleepTries; tries += 1) {
-    const copy = (await client.list(signal)).find(({ id }) => id === one.copy.id);
-    if (copy === undefined) throw new ActRefusal("gone", "That copy is gone.");
-    if (copy.session !== one.copy.session) throw new ActRefusal("changed", movedOn);
-    if (copy.state === "asleep") return copy;
-    if (copy.state === "failed") {
-      throw new ActRefusal("unconfirmed", "That copy stopped, but Vercel says saving it failed.");
-    }
-    await delay(asleepEveryMs, undefined, { signal });
-  }
-  throw new ActRefusal("unconfirmed", "That copy is still stopping. Wake it once it's asleep.");
+  return untilAsleep(client, one.copy, late, signal);
 }
 
-async function confirmKept(client: CloudClient, copy: CloudCopy, keep: boolean): Promise<void> {
-  const { saved, deletedAt } = copy;
-  const until = saved === null ? undefined : await client.savedUntil(saved);
+export async function savedEnd(
+  client: CloudClient,
+  { saved }: Pick<CloudCopy, "saved">,
+): Promise<number | null | undefined> {
+  if (saved === null) return undefined;
+  return client.savedUntil(saved).catch((error: unknown) => {
+    if (refused(error, goneStatus)) return 0;
+    throw error;
+  });
+}
+
+async function confirmKept(
+  client: CloudClient,
+  copy: CloudCopy,
+  before: boolean,
+  keep: boolean,
+): Promise<void> {
+  const { deletedAt } = copy;
+  const until = await savedEnd(client, copy).catch(() => undefined);
   const isRight = keep
     ? until === null
     : typeof until === "number" &&
       deletedAt !== null &&
       Math.abs(until - deletedAt) < savedWithinMs;
-  if (!isRight) {
-    throw new ActRefusal(
-      "unconfirmed",
-      "Vercel hasn't confirmed how long it keeps that copy's files. Wake it, then choose again.",
-    );
-  }
+  if (isRight) return;
+  const put = await client.tune(copy, { keep: before }).then(
+    () => "so Satellite put your earlier choice back",
+    () => "and Satellite couldn't put your earlier choice back",
+  );
+  throw new ActRefusal(
+    "unconfirmed",
+    `Vercel hasn't confirmed how long it keeps that copy's files, ${put}. Wake it, then choose again.`,
+  );
 }
 
 export async function tuneCopy(
@@ -152,14 +185,30 @@ export async function tuneCopy(
   said: (error: unknown) => string,
   signal: AbortSignal,
 ): Promise<void> {
-  const { keep = copy.keep } = asked;
-  if (copy.state !== "asleep" || copy.keep === keep) {
+  const { keep } = asked;
+  if (keep === undefined) {
+    await client.tune(copy, asked);
+    return;
+  }
+  if (copy.state !== "asleep") {
+    const tuned = await client.tune(copy, asked);
+    if (tuned.state === "on") return;
+    await confirmKept(
+      client,
+      await untilAsleep(client, tuned, stillSaving, signal),
+      copy.keep,
+      keep,
+    );
+    return;
+  }
+  const until = await savedEnd(client, copy);
+  if (until !== undefined && (until === null) === keep) {
     await client.tune(copy, asked);
     return;
   }
   const tuned = await client.tune(await wake(copy), asked);
   const one = { copy: tuned, report: null, problem: null };
-  await confirmKept(client, await sleepCopy(client, one, said, signal), keep);
+  await confirmKept(client, await sleepCopy(client, one, said, signal, stillSaving), !keep, keep);
 }
 
 export async function removeCopy(

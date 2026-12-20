@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import type { CloudCopyView } from "../../shared/bridge-contract.ts";
-import { copyActs, copyReadout, deletionSentence } from "./cloud-words.ts";
+import { copyVariables } from "../../shared/cloud-choices.ts";
+import { copyActs, copyReadout, deletionSentence, variableProblem } from "./cloud-words.ts";
 
 const asleep: CloudCopyView = {
   id: "0b6f2d0e-6a3c-4c1e-9a52-0c8f5d3b7a11",
@@ -58,4 +59,13 @@ it("warns in the last week before a copy is deleted, and offers only its removal
   }
   const on = { ...asleep, state: "on", deletedAt: now } as const;
   expect(deletionSentence(on, now)).toBeNull();
+});
+
+it("refuses a variable the launch needs, and a list too big for one call", () => {
+  const full = { name: "A", value: "é".repeat(2000) };
+  const many = Array.from({ length: 25 }, (_, at) => ({ ...full, name: `A${String(at)}` }));
+  expect(variableProblem({ name: "POSIXLY_CORRECT", value: "1" }, [])).toContain("its own");
+  expect(variableProblem(full, many.slice(0, 10))).toBeNull();
+  expect(variableProblem(full, many)).toContain("too much");
+  expect(copyVariables.safeParse(many).success).toBe(false);
 });

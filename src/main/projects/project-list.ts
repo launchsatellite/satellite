@@ -70,6 +70,7 @@ export interface Projects {
     "projects.list" | "projects.choose" | "projects.drop" | "projects.remove" | "projects.move"
   >;
   store: ProjectStore;
+  add: (folder: string) => Promise<ProjectView>;
   flush(): Promise<void>;
 }
 
@@ -546,6 +547,7 @@ export function createProjects({
   return {
     flush: () => file.flush(),
     store,
+    add: addOne,
     handlers: {
       "projects.list": async () => {
         const list = await current();

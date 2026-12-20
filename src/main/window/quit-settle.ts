@@ -3,6 +3,7 @@ import { setTimeout as delay } from "node:timers/promises";
 export interface QuitParts {
   changes: { stopAll(): Promise<void> };
   cloud: { stopAll(): Promise<void> };
+  clone: { stop(): Promise<void> };
   files: { stopAll(): Promise<void> };
   pullRequests: { stopAll(): Promise<void> };
   notices: { stop(): void };
@@ -37,7 +38,9 @@ export async function settleForQuit(parts: QuitParts | undefined, boundMs: numbe
         parts.looks.flush(),
       ]),
     ),
-    parts.workspaces.stopAll().then(() => bounded(parts.projects.flush())),
+    Promise.all([parts.workspaces.stopAll(), bounded(parts.clone.stop())]).then(() =>
+      bounded(parts.projects.flush()),
+    ),
     bounded(parts.changes.stopAll()),
     bounded(parts.cloud.stopAll()),
     bounded(parts.files.stopAll()),

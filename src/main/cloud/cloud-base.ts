@@ -1,5 +1,5 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { type CloudClient } from "../../cloud/cloud-client.ts";
+import { CloudTrouble, type CloudClient } from "../../cloud/cloud-client.ts";
 import {
   baseId,
   minuteMs,
@@ -30,6 +30,8 @@ const machine = { size: 2, limitMs: 15 * minuteMs, network: { kind: "anywhere" }
 const versionMs = minuteMs;
 const installMs = 5 * minuteMs;
 const gone = "The base sandbox is gone. Set it up again.";
+const unread =
+  "What you added stays, but Satellite couldn't read which agents the base sandbox holds now. Open it again to read them.";
 const pollMs = 1000;
 const lateMs = 2000;
 const versionsScript = `for agent in ${agentId.options.join(" ")}; do printf '%s %s\\n' "$agent" "$(timeout 15 "$agent" --version 2>/dev/null </dev/null | head -n 1)"; done`;
@@ -121,7 +123,13 @@ export async function useBase(
   };
   await awake();
   await used();
-  return noteAgents(...(await awake()));
+  try {
+    return await noteAgents(...(await awake()));
+  } catch (error) {
+    if (signal.aborted || error instanceof CloudTrouble) throw error;
+    console.error("Satellite couldn't read the base sandbox after its terminal closed", error);
+    throw new BridgeFailure("failed", unread);
+  }
 }
 
 export async function installAgent(

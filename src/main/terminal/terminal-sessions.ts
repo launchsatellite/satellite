@@ -105,7 +105,7 @@ export interface WorkspaceSessions {
 export interface CloudSessions {
   isCopy(projectId: string): boolean;
   open(copy: string, call: SessionOpen): Promise<string[]>;
-  openBase(): Promise<{ args: string[]; close: () => void }>;
+  openBase(isClosed: () => boolean): Promise<{ args: string[]; close: () => void }>;
   status(copy: string, id: string): SessionStatus | undefined;
   heard(copy: string, id: string, name: HeardKey): Promise<void>;
 }
@@ -1031,7 +1031,7 @@ export function createTerminalSessions({
   };
 
   const openBase = async (session: BaseSession): Promise<string[]> => {
-    const { args, close } = await cloud.openBase();
+    const { args, close } = await cloud.openBase(() => isEnded(session));
     void Promise.race([session.finished.promise, session.waitOver.promise]).then(close);
     return args;
   };
@@ -1177,7 +1177,12 @@ export function createTerminalSessions({
     }
     if (sessions.size >= 2 * bridgeLimits.terminals) throw atLimit();
     if (signingIn(request)) {
-      throw new BridgeFailure("refused", "A sign-in for that is already open.");
+      throw new BridgeFailure(
+        "refused",
+        request.program === "cloud-base"
+          ? "The base sandbox is already open."
+          : "A sign-in for that is already open.",
+      );
     }
     const core: SessionCore = {
       id,

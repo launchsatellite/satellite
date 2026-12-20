@@ -51,6 +51,20 @@ export function chooseProfileFolder(
   return choose(window, profileFolderOptions, "SATELLITE_VERIFY_PROFILE_DIALOG");
 }
 
+export function chooseCloneFolder(
+  window: BrowserWindow | undefined,
+  repository: string,
+): Promise<string | undefined> {
+  const title = `Choose where to clone ${repository}`;
+  const options: OpenDialogOptions = {
+    properties: ["openDirectory", "createDirectory"],
+    title,
+    message: title,
+    buttonLabel: "Clone here",
+  };
+  return choose(window, options, "SATELLITE_VERIFY_FOLDER_DIALOG");
+}
+
 export function chooseImage(window: BrowserWindow | undefined): Promise<string | undefined> {
   return choose(window, imageOptions, "SATELLITE_VERIFY_IMAGE_DIALOG");
 }

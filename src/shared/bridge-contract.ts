@@ -287,7 +287,9 @@ const lossView = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("no-remote") }),
   z.strictObject({ kind: z.literal("unknown") }),
 ]);
-export const ghLogin = /^[A-Za-z0-9-]{1,39}$/;
+const loginText = "[A-Za-z0-9_-]{1,39}";
+export const ghLogin = new RegExp(`^${loginText}$`);
+export const ghNoreply = new RegExp(`^\\d+\\+${loginText}@users\\.noreply\\.github\\.com$`);
 export const ghHost =
   /^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*(?::\d{1,5})?$/;
 export const ghTokenVariable = z.enum([
@@ -547,7 +549,7 @@ const cloudCopy = z.strictObject({
     })
     .nullable(),
   variables: copyVariables.nullable(),
-  github: z.strictObject({ account: z.string().max(39).nullable() }).nullable(),
+  github: z.strictObject({ account: z.string().regex(ghLogin).nullable() }).nullable(),
   problem: cloudProblem.nullable(),
   workspaces: copyWorkspaces,
   agents: z.array(agentId).max(agentId.options.length),
@@ -1193,6 +1195,18 @@ export const bridgeRequests = {
     request: z.strictObject({ team: cloudTeamId, people: cloudPeople.nullable() }),
     response: empty,
   },
+  "cloud.clone": {
+    request: z.strictObject({ repository: githubRepository }),
+    response: z.discriminatedUnion("outcome", [
+      z.strictObject({
+        outcome: z.literal("cloned"),
+        project: projectView,
+        folder: z.string().min(1).max(4096),
+      }),
+      z.strictObject({ outcome: z.literal("canceled") }),
+    ]),
+  },
+  "cloud.clone-cancel": { request: empty, response: empty },
   "watch.start": { request: empty, response: z.strictObject({ live: watchedProjects }) },
   "deck.prepare": {
     request: empty,
@@ -1428,7 +1442,7 @@ export const bridgeEvents = {
   }),
 };
 
-const bridgeErrorCode = z.enum([
+export const bridgeErrorCode = z.enum([
   "unknown-channel",
   "invalid-request",
   "refused-sender",

@@ -8,6 +8,10 @@ export interface FolderIdentity {
   ino: bigint;
 }
 
+export interface BornFolder extends FolderIdentity {
+  born: bigint;
+}
+
 const windowsPathLimit = 150;
 const superscriptDevices = /^(?:com|lpt)[\u00b9\u00b2\u00b3]$/;
 const consoleDevices = new Set(["conin$", "conout$", "clock$"]);
@@ -47,6 +51,17 @@ export async function folderIdentity(path: string): Promise<FolderIdentity | und
 
 export function sameIdentity(a: FolderIdentity | undefined, b: FolderIdentity): boolean {
   return a?.dev === b.dev && a.ino === b.ino;
+}
+
+export async function bornFolder(path: string): Promise<BornFolder | undefined> {
+  const entry = await lstat(path, { bigint: true }).catch(() => undefined);
+  return entry?.isDirectory() === true
+    ? { dev: entry.dev, ino: entry.ino, born: entry.birthtimeNs }
+    : undefined;
+}
+
+export function sameBornFolder(now: BornFolder | undefined, before: BornFolder): boolean {
+  return sameIdentity(now, before) && now?.born === before.born;
 }
 
 export function isSafeFileName(name: string, platform: NodeJS.Platform = process.platform) {
