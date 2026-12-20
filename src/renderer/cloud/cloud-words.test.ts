@@ -1,7 +1,14 @@
 import { expect, it } from "vitest";
 import type { CloudCopyView } from "../../shared/bridge-contract.ts";
 import { copyVariables } from "../../shared/cloud-choices.ts";
-import { copyActs, copyReadout, deletionSentence, variableProblem } from "./cloud-words.ts";
+import {
+  copyActs,
+  copyReadout,
+  deletionSentence,
+  leftSentence,
+  variableProblem,
+  waitingWords,
+} from "./cloud-words.ts";
 
 const asleep: CloudCopyView = {
   id: "0b6f2d0e-6a3c-4c1e-9a52-0c8f5d3b7a11",
@@ -36,6 +43,18 @@ it("counts down only the last five minutes before a copy sleeps", () => {
   expect(shown(3 * minute + 1)).toBe("Sleeps in 4M");
   expect(shown(1)).toBe("Sleeps in 1M");
   expect(shown(0)).toBe("Sleeps soon");
+});
+
+it("says the Deck's copy holds the only files, and tries again only what was never made", () => {
+  const deck = { ...asleep, repository: null } as const;
+  expect(leftSentence(asleep)).toContain("fix/login");
+  expect(leftSentence(deck)).toContain("saved anywhere else");
+  expect(deletionSentence({ ...deck, deletedAt: 1 }, 0)).toContain("saved anywhere else");
+  const failed = { ...deck, state: "failed" } as const;
+  expect(waitingWords({ ...failed, step: "start" }, 0).act).toBe("page");
+  expect(waitingWords({ ...failed, step: "failed" }, 0).act).toBe("remove");
+  expect(copyActs({ ...failed, step: "failed" }, 0).map(({ act }) => act)).not.toContain("retry");
+  expect(waitingWords({ ...deck, state: "making", step: "github" }, 0).act).toBeNull();
 });
 
 it("warns in the last week before a copy is deleted, and offers only its removal after", () => {

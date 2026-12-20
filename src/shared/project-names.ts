@@ -1,4 +1,4 @@
-import { isDeck } from "./deck.ts";
+import { inDeck } from "./deck.ts";
 import { noticeName } from "./notice-name.ts";
 
 interface NamedProject {
@@ -15,7 +15,7 @@ export function repeatedNames(projects: readonly NamedProject[]): Set<string> {
   const seen = new Set<string>();
   const repeated = new Set<string>();
   for (const { id, name } of projects) {
-    if (id !== undefined && isDeck(id)) continue;
+    if (id !== undefined && inDeck(id)) continue;
     const shown = readAs(name);
     if (seen.has(shown)) repeated.add(shown);
     seen.add(shown);

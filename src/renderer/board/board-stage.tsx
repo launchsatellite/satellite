@@ -1,4 +1,4 @@
-import { isDeck } from "../../shared/deck.ts";
+import { inDeck } from "../../shared/deck.ts";
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { agentStateWords } from "../sessions/agent-list.ts";
 import { pixelOf } from "../sessions/session-pixel.ts";
@@ -257,7 +257,7 @@ export function CompactState({
       <span className="max-w-full truncate text-[12px] text-dim">
         <VisibleName
           text={
-            isDeck(tile.ref.projectId)
+            inDeck(tile.ref.projectId)
               ? `${tile.label} · ${tile.tab.name}`
               : `${repo} · ${tile.label} · ${tile.tab.name}`
           }

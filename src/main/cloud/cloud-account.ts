@@ -1,9 +1,7 @@
 import {
-  bridgeRequests,
   type CloudAccount,
   type CloudTeam,
   type CloudView,
-  type ProcessRow,
   type WorkspaceRef,
 } from "../../shared/bridge-contract.ts";
 import { pageSignal } from "../bridge/page-signal.ts";
@@ -14,7 +12,7 @@ import { installCommand } from "../platform/install-commands.ts";
 import type { checkVercel } from "../tools/tool-check.ts";
 import type { CloudSessions } from "../terminal/terminal-sessions.ts";
 import type { Kit } from "../../cloud/kit-upload.ts";
-import type { CopyReads } from "./copy-reads.ts";
+import { processesOf, type CopyReads } from "./copy-reads.ts";
 import { createCloudCopies } from "./cloud-copies.ts";
 import { cloudProblem, ranOut } from "./cloud-problem.ts";
 import { createCloudSetup } from "./cloud-setup.ts";
@@ -36,6 +34,7 @@ type CloudChannel =
   | "cloud.deploy"
   | "cloud.repository"
   | "cloud.add"
+  | "cloud.add-deck"
   | "cloud.act"
   | "cloud.tune"
   | "cloud.setup"
@@ -80,10 +79,6 @@ function usableTeam(account: CloudAccount): Pick<CloudTeam, "id" | "plan"> | nul
   if (account.team === null) return account.problem === null ? null : undefined;
   const { id, plan, others, more, trusted } = account.team;
   return trusted || others.length + more === 0 ? { id, plan } : null;
-}
-
-function withoutLinks(row: ProcessRow): ProcessRow {
-  return { ...row, ports: row.ports.map(({ port }) => ({ port, url: null })) };
 }
 
 export function createCloudAccount({
@@ -247,6 +242,24 @@ export function createCloudAccount({
       checking = undefined;
     }));
 
+  const readyBase = async () => {
+    allow();
+    await recheckTeam();
+    await setup.known();
+    const { base, web: app, working } = setup.view();
+    if (working !== null) {
+      throw new BridgeFailure("limit", "Satellite is still setting the cloud up. Try again.");
+    }
+    if (base.state === "unread") throw new BridgeFailure("failed", base.problem);
+    if (base.state !== "ready") {
+      throw new BridgeFailure("refused", "Set up the base sandbox in Settings, Cloud, first.");
+    }
+    if (app.state !== "ready" || !app.guarded) {
+      throw new BridgeFailure("refused", "Deploy the web app in Settings, Cloud, first.");
+    }
+    return base;
+  };
+
   const paceBrowser = () => {
     if (now() - lastBrowser < browserGapMs) {
       throw new BridgeFailure("limit", "Satellite just opened Vercel. Try again in a moment.");
@@ -334,21 +347,15 @@ export function createCloudAccount({
         return { repository: await repositoryOf(projectId) };
       },
       "cloud.add": async (asked) => {
-        allow();
-        await recheckTeam();
-        await setup.known();
-        const { base, web: app, working } = setup.view();
-        if (working !== null) {
-          throw new BridgeFailure("limit", "Satellite is still setting the cloud up. Try again.");
-        }
-        if (base.state === "unread") throw new BridgeFailure("failed", base.problem);
-        if (base.state !== "ready" || base.agents[asked.agent] === null) {
+        const { agents, region } = await readyBase();
+        if (agents[asked.agent] === null) {
           throw new BridgeFailure("refused", "Install that agent in Settings, Cloud, first.");
         }
-        if (app.state !== "ready" || !app.guarded) {
-          throw new BridgeFailure("refused", "Deploy the web app in Settings, Cloud, first.");
-        }
-        return { id: copies.add(asked, base.region) };
+        return { id: copies.add(asked, region) };
+      },
+      "cloud.add-deck": async () => {
+        const { region } = await readyBase();
+        return { id: copies.addDeck(region) };
       },
       "cloud.act": async ({ copy, act, unpushed, size }) => {
         allow();
@@ -380,9 +387,7 @@ export function createCloudAccount({
         return {};
       },
       "cloud.processes": async ({ copy }, owner) => {
-        const value = await copies.ask(copy, "processes.list", {}, pageSignal(owner));
-        const { at, rows, more } = bridgeRequests["processes.list"].response.parse(value);
-        return { at, rows: rows.map(withoutLinks), more };
+        return processesOf(copy, await copies.ask(copy, "processes.list", {}, pageSignal(owner)));
       },
       "cloud.stop-process": async ({ copy, pid, started }) => {
         await copies.ask(copy, "processes.stop", { pid, started });
@@ -399,7 +404,7 @@ export function createCloudAccount({
       dismiss: copies.dismiss,
       subject: copies.subject,
     },
-    reads: { isCopy: copies.isCopy, ask: copies.ask },
+    reads: { isCopy: copies.isCopy, inside: copies.inside, ask: copies.ask },
     sessions: {
       isCopy: copies.isCopy,
       status: copies.status,

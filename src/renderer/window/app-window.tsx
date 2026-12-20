@@ -803,12 +803,14 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   };
   const [cloning, setCloning] = useState<{ id: string; name: string } | null>(null);
   const cloneCopy = (copy: CloudCopyView) => {
+    const { repository } = copy;
+    if (repository === null) return;
     setCloning({ id: copy.id, name: cloudPlace(copy).name });
-    void clone(copy.repository).then((cloned) => {
+    void clone(repository).then((cloned) => {
       setCloning(null);
       if (cloned === undefined) return;
       const { project, folder } = cloned;
-      learn(project.id, copy.repository);
+      learn(project.id, repository);
       setCloudFront((current) => new Set(current).add(project.id));
       setLanded((count) => count + 1);
       notify(`Cloned ${project.name} into ${folder}.`, "info");

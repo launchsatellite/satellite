@@ -5,6 +5,7 @@ import type {
   CloudSize,
   CloudView,
 } from "../../shared/bridge-contract.ts";
+import { deckName } from "../../shared/deck.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { invoke } from "../bridge/bridge-client.ts";
 import { Button } from "../ui/button.tsx";
@@ -54,7 +55,7 @@ export function CloudCopies({ view, busy, ask }: { view: CloudView; busy: boolea
           key={copy.id}
           testId="cloud-copy"
           pixel={pixelOf(copy)}
-          name={visibleText(copy.repository)}
+          name={copy.repository === null ? deckName : visibleText(copy.repository)}
           detail={
             copy.problem === null
               ? (deletionSentence(copy, now) ??

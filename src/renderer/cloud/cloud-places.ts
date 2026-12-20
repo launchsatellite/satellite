@@ -1,4 +1,6 @@
 import type { CloudCopyView, CloudView, ProjectView } from "../../shared/bridge-contract.ts";
+import { deckId } from "../../shared/deck.ts";
+import { deckView } from "../deck/deck-view.ts";
 
 export interface SeenCopies {
   account: string | null;
@@ -21,6 +23,7 @@ const asleepWorkspace: ProjectView["workspaces"][number] = {
 };
 
 export function cloudPlace(copy: CloudCopyView): ProjectView {
+  if (copy.repository === null) return { ...deckView("~/deck"), id: copy.id };
   const [owner = "", name = ""] = copy.repository.split("/");
   const main = copy.workspaces.find(({ key }) => key === "main") ?? asleepWorkspace;
   const seen = new Set(["main"]);
@@ -44,7 +47,11 @@ export function copiesOfProjects(
   const paired = new Map<string, CloudCopyView>();
   const alone: CloudCopyView[] = [];
   for (const copy of copies) {
-    const repository = copy.repository.toLowerCase();
+    const repository = copy.repository?.toLowerCase();
+    if (repository === undefined) {
+      paired.set(deckId, copy);
+      continue;
+    }
     const project = [...repositories].find(
       ([id, remote]) => remote.toLowerCase() === repository && !paired.has(id),
     );
@@ -87,7 +94,8 @@ export function lastSeen(copy: CloudCopyView): CloudCopyView {
 
 export function aloneInOrder(copies: readonly CloudCopyView[]): CloudCopyView[] {
   return copies.toSorted(
-    (a, b) => a.repository.localeCompare(b.repository, "en") || (a.id < b.id ? -1 : 1),
+    (a, b) =>
+      (a.repository ?? "").localeCompare(b.repository ?? "", "en") || (a.id < b.id ? -1 : 1),
   );
 }
 
