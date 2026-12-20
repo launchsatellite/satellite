@@ -251,7 +251,7 @@ describe.skipIf(process.platform === "win32")("the script in a copy", () => {
     expect(report().variables).toEqual([]);
   }, 60_000);
 
-  it("names commits after the account you change to, and leaves a name of your own", () => {
+  it("names commits after the account you change to, forgets it when the new one is unknown, and leaves a name of your own", () => {
     const { home, git, call } = machine();
     call("prepare", { ...prepared, setup: "" });
     call("make", {});
@@ -265,6 +265,9 @@ describe.skipIf(process.platform === "win32")("the script in a copy", () => {
       expect(call("account", {}).status).toBe(0);
       expect(email()).toBe(`${String(id)}+${login}@users.noreply.github.com`);
     }
+    writeFileSync(join(home, "user.json"), "not an account");
+    call("account", {});
+    expect(() => email()).toThrow();
     git(home, "config", "--global", "user.email", "me@acme.example");
     call("account", {});
     expect(email()).toBe("me@acme.example");
