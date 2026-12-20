@@ -243,7 +243,7 @@ describe("the web app's function", () => {
       "{",
       { call: "list", extra: 1 },
       { call: "open" },
-      { call: "pass", copy: "base" },
+      { call: "pass", copy: "base", session: "ses_1" },
       { call: "wake", ...asleep, copy: "../base" },
       { call: "stop", copy: id },
       { call: "remove", ...on },
@@ -293,7 +293,7 @@ describe("the web app's function", () => {
       { call: "ask", copy: id, channel: "processes.list", request: {} },
       { call: "key", copy: id, id, name: "AnswerKey", since: 1 },
       { call: "close", copy: id, id },
-      { call: "pass", copy: id },
+      { call: "pass", copy: id, session: "ses_1" },
       { call: "stop", ...asleep },
       { call: "wake", ...on },
       { call: "wake", ...asleep, session: "ses_0" },
@@ -390,9 +390,18 @@ describe("the web app's function", () => {
   it("calls a copy missing only when Vercel misses that copy, not the project", async () => {
     vi.spyOn(console, "error").mockReturnValue();
     vercel({ fails: "GET /", code: 404 });
-    expect((await call({ call: "pass", copy: id })).error?.code).toBe("failed");
+    expect((await call({ call: "pass", copy: id, session: "ses_1" })).error?.code).toBe("failed");
     vercel({ fails: "POST /sessions", code: 404 });
-    expect((await call({ call: "pass", copy: id })).error?.code).toBe("not-found");
+    expect((await call({ call: "pass", copy: id, session: "ses_1" })).error?.code).toBe(
+      "not-found",
+    );
+  });
+
+  it("gives a terminal's pass only for the run the page saw", async () => {
+    const { sent } = vercel();
+    const late = await call({ call: "pass", copy: id, session: "ses_0" });
+    expect([late.status, late.error?.code]).toEqual([409, "changed"]);
+    expect(sent).toEqual(["GET /"]);
   });
 
   it("keeps the token and Vercel's own words out of answers and logs", async () => {
@@ -426,7 +435,7 @@ describe("the web app's function", () => {
   it("hands out a pass only for the run that is on and only to Vercel's own host", async () => {
     vi.spyOn(console, "error").mockReturnValue();
     const { sent } = vercel();
-    expect((await call({ call: "pass", copy: "deck" })).value).toEqual(pass);
+    expect((await call({ call: "pass", copy: "deck", session: "ses_1" })).value).toEqual(pass);
     expect(sent.at(-1)).toBe("POST /sessions/ses_1/interactive");
     for (const url of [
       "ws://abc.vercel.run/",
@@ -435,7 +444,10 @@ describe("the web app's function", () => {
       "wss://evil.example/.vercel.run/",
     ]) {
       vercel({ url });
-      expect(await call({ call: "pass", copy: "deck" })).toMatchObject({ status: 502, ok: false });
+      expect(await call({ call: "pass", copy: "deck", session: "ses_1" })).toMatchObject({
+        status: 502,
+        ok: false,
+      });
     }
   });
 
@@ -646,7 +658,9 @@ describe("the web app's function", () => {
     const named = [deckId, deckCopyId].map((one) => sandbox("project", one, "running"));
     vercel({ others: named });
     expect((await call({ call: "list" })).value).toHaveLength(2);
-    expect((await call({ call: "pass", copy: deckCopyId })).error?.code).toBe("not-found");
+    expect((await call({ call: "pass", copy: deckCopyId, session: "ses_1" })).error?.code).toBe(
+      "not-found",
+    );
   });
 
   it("asks a copy only about itself and lists its processes under its own place", async () => {

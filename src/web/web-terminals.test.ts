@@ -107,6 +107,18 @@ describe("createWebTerminals", () => {
     expect(socket?.close).toHaveBeenCalledOnce();
   });
 
+  it("never carries a line into a newer run of its copy", async () => {
+    const { sockets, heard, asked, lookAgain } = await opened();
+    const problem = { kind: "refused", code: "changed", message: "Moved." } as const;
+    asked.mockResolvedValue({ ok: false, problem });
+    drop(sockets[0]);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(asked).toHaveBeenLastCalledWith(copy.id, copy.session, expect.anything());
+    expect(sockets).toHaveLength(1);
+    expect(exits(heard)).toBe(true);
+    expect(lookAgain).toHaveBeenCalledOnce();
+  });
+
   it("ends a line that floods the page faster than it draws", async () => {
     const { sockets, heard, terminals } = await opened();
     const [socket] = sockets;
@@ -117,6 +129,10 @@ describe("createWebTerminals", () => {
     expect(exits(heard)).toBe(false);
     socket?.says(flood);
     expect(exits(heard)).toBe(true);
+    const drawn = heard.length;
+    socket?.says(flood);
+    expect(heard).toHaveLength(drawn);
+    expect(drawn).toBeLessThan(230);
   });
 
   it("dials a dropped line again after 1, 3 and 10 seconds, then gives up", async () => {

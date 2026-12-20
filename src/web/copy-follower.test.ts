@@ -238,6 +238,23 @@ describe("the copies it shows", () => {
     expect(shown()).toMatchObject({ state: "on", unpushed: "fix/login feat/cart" });
   });
 
+  it("asks a copy in front that answers at once, or sleeps, only every few seconds", async () => {
+    const report = vi.fn(() =>
+      Promise.resolve<WebReply<CopyReport>>({ ok: true, value: reportWith() }),
+    );
+    const { follower, list } = await managed({ report });
+    follower.follow(id);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(report.mock.calls.length).toBeLessThan(13);
+    report.mockClear();
+    list.mockClear();
+    report.mockResolvedValue(no({ kind: "refused", code: "asleep", message: "Asleep." }));
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(report.mock.calls.length).toBeLessThan(8);
+    expect(list.mock.calls.length).toBeGreaterThan(0);
+    expect(list.mock.calls.length).toBeLessThan(5);
+  });
+
   it("keeps Vercel's pause after an act met it and asks again by itself", async () => {
     const { list, act, shown, follower } = await managed({
       act: () => Promise.resolve(no({ kind: "limit", waitMs: 120_000 })),

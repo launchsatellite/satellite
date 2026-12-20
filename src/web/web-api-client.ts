@@ -35,7 +35,11 @@ export interface WebApi {
   ) => Promise<WebReply<CopyReport>>;
   readonly base: (signal: AbortSignal) => Promise<WebReply<WebBase>>;
   readonly act: (asked: WebActCall) => Promise<WebReply<null>>;
-  readonly pass: (copy: string, signal: AbortSignal) => Promise<WebReply<TerminalPass>>;
+  readonly pass: (
+    copy: string,
+    session: string,
+    signal: AbortSignal,
+  ) => Promise<WebReply<TerminalPass>>;
   readonly tell: (asked: WebTellCall) => Promise<WebReply<null>>;
 }
 interface Heard {
@@ -125,6 +129,7 @@ export const webApi: WebApi = {
     ),
   base: (signal: AbortSignal) => callWeb({ call: "base" }, webBase, within(signal, readMs)),
   act: (asked: WebActCall) => callWeb(asked, z.null(), AbortSignal.timeout(actMs)),
-  pass: (copy, signal) => callWeb({ call: "pass", copy }, terminalPass, within(signal, readMs)),
+  pass: (copy, session, signal) =>
+    callWeb({ call: "pass", copy, session }, terminalPass, within(signal, readMs)),
   tell: (asked) => callWeb(asked, z.null(), AbortSignal.timeout(readMs)),
 };
