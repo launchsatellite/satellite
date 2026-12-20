@@ -105,7 +105,7 @@ export interface WorkspaceSessions {
 export interface CloudSessions {
   isCopy(projectId: string): boolean;
   open(copy: string, call: SessionOpen): Promise<string[]>;
-  openBase(): Promise<{ args: string[]; close: () => void }>;
+  openBase(isClosed: () => boolean): Promise<{ args: string[]; close: () => void }>;
   status(copy: string, id: string): SessionStatus | undefined;
   heard(copy: string, id: string, name: HeardKey): Promise<void>;
 }
@@ -261,7 +261,8 @@ function answered(act: () => void): Promise<Record<string, never>> {
 
 function endingOf(session: Session, exitCode: number, signal: number | undefined): SessionEnding {
   const started = session.pty?.pid !== 0;
-  const codeFails = exitCode !== 0 && (session.program !== "shell" || !started);
+  const isShell = session.program === "shell" || session.program === "cloud-base";
+  const codeFails = exitCode !== 0 && (!isShell || !started);
   const failed = codeFails || signal !== undefined;
   if (!failed || session.endedBySatellite) return "ended";
   return started && session.resumed && session.hooks !== undefined && !session.hooked
@@ -1031,7 +1032,7 @@ export function createTerminalSessions({
   };
 
   const openBase = async (session: BaseSession): Promise<string[]> => {
-    const { args, close } = await cloud.openBase();
+    const { args, close } = await cloud.openBase(() => isEnded(session));
     void Promise.race([session.finished.promise, session.waitOver.promise]).then(close);
     return args;
   };
@@ -1177,7 +1178,12 @@ export function createTerminalSessions({
     }
     if (sessions.size >= 2 * bridgeLimits.terminals) throw atLimit();
     if (signingIn(request)) {
-      throw new BridgeFailure("refused", "A sign-in for that is already open.");
+      throw new BridgeFailure(
+        "refused",
+        request.program === "cloud-base"
+          ? "The base sandbox is already open."
+          : "A sign-in for that is already open.",
+      );
     }
     const core: SessionCore = {
       id,

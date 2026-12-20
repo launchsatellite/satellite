@@ -363,14 +363,16 @@ describe("createTerminalSessions", () => {
 
   it("the base sandbox's terminal opens once and tells when it closed", async () => {
     const close = vi.fn();
-    const openBase = vi.fn(() => Promise.resolve({ args: ["sandbox", "exec"], close }));
+    const openBase = vi.fn<CloudSessions["openBase"]>(() =>
+      Promise.resolve({ args: ["sandbox", "exec"], close }),
+    );
     const cloud = {
       ...{ isCopy: () => false, status: () => undefined, heard: () => Promise.resolve() },
       ...{ open: () => Promise.reject(new Error("not asked")), openBase },
     };
     const sessions = create({ cloud });
     const { handlers } = sessions;
-    const { mine } = owners();
+    const { mine, sent } = owners();
     const asks = { program: "cloud-base", cols: 80, rows: 12 } as const;
     await handlers["terminal.start"]({ id: terminalId(1), ...asks }, mine);
     await expect(
@@ -379,11 +381,20 @@ describe("createTerminalSessions", () => {
     expect(openBase).toHaveBeenCalledTimes(1);
     expect(sessions.roots()).toEqual([]);
     expect(close).not.toHaveBeenCalled();
-    await handlers["terminal.close"]({ id: terminalId(1) }, mine);
-    ptys[0]?.exit(0);
+    ptys[0]?.exit(130);
     await vi.waitFor(() => {
       expect(close).toHaveBeenCalled();
     }, waitLong);
+    expect(sent).toHaveBeenCalledWith(expect.anything(), "terminal.exit", {
+      id: terminalId(1),
+      exitCode: 130,
+      ending: "ended",
+    });
+    await handlers["terminal.start"]({ id: terminalId(3), ...asks }, mine);
+    const isClosed = openBase.mock.lastCall?.[0];
+    expect(isClosed?.()).toBe(false);
+    await handlers["terminal.close"]({ id: terminalId(3) }, mine);
+    expect(isClosed?.()).toBe(true);
   });
 
   it("an agent of a cloud copy opens there and hears the keys that answer it", async () => {
