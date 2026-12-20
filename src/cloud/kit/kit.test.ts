@@ -285,6 +285,19 @@ describe.skipIf(process.platform === "win32")("the script in a copy", () => {
     expect(storyOf(kept.join("\n"), "main", []).state.status).toBe("idle");
   }, 60_000);
 
+  it("prepares the Deck's copy once, and leaves one in use as it is", () => {
+    const { home, call, report } = machine();
+    const deck = { copy: "deck", repository: null, setup: "" };
+    expect(call("report", { since: null, waitMs: 0 }).stderr).toContain("isn't prepared");
+    call("prepare", deck);
+    const signIn = join(home, ".claude", ".credentials.json");
+    mkdirSync(join(home, ".claude"), { recursive: true });
+    writeFileSync(signIn, "{}");
+    expect(call("prepare", deck).status).toBe(0);
+    expect(existsSync(signIn)).toBe(true);
+    expect(report().step).toBe("ready");
+  }, 60_000);
+
   it("answers only the requests it lists", () => {
     const { call } = machine();
     call("prepare", { copy: "deck", repository: null, setup: "" });
