@@ -462,5 +462,19 @@ describe("cloud copies", () => {
     await expect(woken).rejects.toThrow();
     expect(left()).toMatchObject({ status: "stopped" });
     await copies.stop();
+
+    const again = await kept({ wakesOpen: true });
+    await again.reads({ step: "ready" });
+    const wakeLate = again.hold(`/v2/sandboxes/satellite-${id}`);
+    const restarted = again.copies.act(id, "restart", "");
+    await vi.waitFor(() => {
+      const { path, method } = again.requests.at(-1) ?? {};
+      expect([method, path]).toEqual(["GET", `/v2/sandboxes/satellite-${id}`]);
+    });
+    again.copies.follow(null);
+    wakeLate();
+    await expect(restarted).rejects.toThrow();
+    expect(again.left()).toMatchObject({ status: "stopped" });
+    await again.copies.stop();
   });
 });

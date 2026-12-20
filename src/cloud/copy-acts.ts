@@ -103,20 +103,17 @@ export async function wakeCopy(
   await client.wake(copy);
 }
 
-export async function restartCopy(
+export async function sleepCopy(
   client: CloudClient,
   one: ReadCopy,
   said: (error: unknown) => string,
   signal: AbortSignal,
-): Promise<void> {
+): Promise<CloudCopy> {
   await stopCopy(client, one, said);
   for (let tries = 0; tries < asleepTries; tries += 1) {
     const copy = (await client.list(signal)).find(({ id }) => id === one.copy.id);
     if (copy === undefined) throw new ActRefusal("gone", "That copy is gone.");
-    if (fitsAct("wake", copy.state)) {
-      await wakeCopy(client, copy, signal);
-      return;
-    }
+    if (fitsAct("wake", copy.state)) return copy;
     await delay(asleepEveryMs, undefined, { signal });
   }
   throw new ActRefusal("unconfirmed", "That copy is still stopping. Wake it once it's asleep.");
