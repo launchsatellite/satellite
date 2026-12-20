@@ -18,7 +18,7 @@ import type { WebApi, WebReply } from "./web-api-client.ts";
 
 export type Emit = <E extends BridgeEventName>(event: E, payload: BridgeEventPayload<E>) => void;
 export type WebSocketLike = Pick<WebSocket, "binaryType" | "send" | "close" | "addEventListener">;
-type Outcome = "open" | "asleep" | "login" | "failed";
+type Outcome = "open" | "asleep" | "changed" | "login" | "failed";
 interface Terminal {
   readonly id: string;
   readonly place: string;
@@ -50,6 +50,7 @@ const exitFrame = z.object({
 });
 const sentences: Readonly<Record<Exclude<Outcome, "open">, string>> = {
   asleep: "That copy is asleep. Wake it first.",
+  changed: "That copy restarted meanwhile. Try again in a moment.",
   login: "Your Vercel login ended. Sign in again.",
   failed: "That terminal couldn't open. Nothing in the copy changed. Try it again.",
 };
@@ -79,6 +80,7 @@ function refusalOf(reply: WebReply<unknown>): Exclude<Outcome, "open"> {
   }
   if (reply.problem.kind !== "refused") return "login";
   const { code } = reply.problem;
+  if (code === "changed") return code;
   return code === "asleep" || code === "not-found" ? "asleep" : "failed";
 }
 
@@ -117,9 +119,12 @@ export function createWebTerminals(
   const hear = (one: Terminal, text: string) => {
     for (const data of textChunks(text, bridgeLimits.terminalOutputChars)) {
       one.unread += data.length;
+      if (one.unread > unreadChars) {
+        end(one, 1, "unexpected");
+        return;
+      }
       emit("terminal.data", { id: one.id, data });
     }
-    if (one.unread > unreadChars) end(one, 1, "unexpected");
   };
 
   const connect = (one: Terminal, pass: TerminalPass): Promise<Outcome> => {
@@ -175,10 +180,10 @@ export function createWebTerminals(
     }
     one.session = copy.session;
     one.isDialing = true;
-    const reply = await api.pass(copy.id, one.closed.signal);
+    const reply = await api.pass(copy.id, copy.session, one.closed.signal);
     const outcome = !isLive(one) || !reply.ok ? refusalOf(reply) : await connect(one, reply.value);
     one.isDialing = false;
-    if (outcome === "asleep" && isLive(one)) copies.lookAgain();
+    if ((outcome === "asleep" || outcome === "changed") && isLive(one)) copies.lookAgain();
     return outcome;
   };
 

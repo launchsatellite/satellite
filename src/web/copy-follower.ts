@@ -47,6 +47,8 @@ const listEveryMs = minuteMs;
 const reportEveryMs = 55_000;
 const frontPauseMs = 1000;
 const frontAgainMs = 10_000;
+const quickMs = 1000;
+const frontQuickMs = 3000;
 const firstRetryMs = 2000;
 const hiddenMs = 30_000;
 const pressEveryMs = minuteMs;
@@ -192,6 +194,9 @@ export function createCopyFollower(api: WebApi) {
     const one = known?.get(place);
     if (signal.aborted || heedAll(reply)) return;
     if (known === null || one?.copy.session !== session || one.copy.state !== "on") return;
+    const isAsleep =
+      !reply.ok && reply.problem.kind === "refused" && reply.problem.code === "asleep";
+    if (isAsleep) askIn(frontAgainMs);
     const now = Date.now();
     const { quiet, changedAt } = one.copy;
     const heard = reply.ok
@@ -211,12 +216,14 @@ export function createCopyFollower(api: WebApi) {
     if (shown.signal.aborted || problem !== null) return;
     const stop = new AbortController();
     const signal = AbortSignal.any([shown.signal, stop.signal]);
+    const begun = Date.now();
     const done = read(place, one, signal).finally(() => {
       if (reading.get(place)?.stop !== stop) return;
       reading.delete(place);
       if (place !== front) return;
-      const isRead = known?.get(place)?.problem === null;
-      frontNext = setTimeout(followFront, isRead ? frontPauseMs : frontAgainMs);
+      const isRead = known?.get(place)?.report !== null;
+      const pauseMs = Date.now() - begun < quickMs ? frontQuickMs : frontPauseMs;
+      frontNext = setTimeout(followFront, isRead ? pauseMs : frontAgainMs);
     });
     reading.set(place, { stop, done });
   };

@@ -42,7 +42,7 @@ export const webCall = z.discriminatedUnion("call", [
   }),
   z.strictObject({ call: z.literal("key"), copy, ...kitCalls.key.shape }),
   z.strictObject({ call: z.literal("close"), copy, ...kitCalls.close.shape }),
-  z.strictObject({ call: z.literal("pass"), copy }),
+  z.strictObject({ call: z.literal("pass"), copy, session: vercelId }),
   z.strictObject({ call: z.literal("stop"), ...seen }),
   z.strictObject({ call: z.literal("wake"), ...seen }),
   z.strictObject({ call: z.literal("restart"), ...seen }),
