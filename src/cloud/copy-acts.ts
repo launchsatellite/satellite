@@ -1,19 +1,12 @@
 import { setTimeout as delay } from "node:timers/promises";
+import { movedOn } from "./act-rules.ts";
 import { CloudRefusal, CloudTrouble, type CloudClient, type CopyTuning } from "./cloud-client.ts";
-import {
-  minuteMs,
-  unpushedSoFar,
-  type CloudCopy,
-  type CopySize,
-  type CopyState,
-} from "./cloud-copy.ts";
-import type { CloudTeam } from "../shared/bridge-contract.ts";
+import { minuteMs, unpushedSoFar, type CloudCopy, type CopySize } from "./cloud-copy.ts";
 import { hasWorkingAgent } from "./copy-quiet.ts";
 import { readReport, stopNoted } from "./copy-renewal.ts";
 import { callKit } from "./kit-upload.ts";
 import { unpushedIn, type ReadCopy } from "./unpushed-work.ts";
 
-export type CopyAct = "stop" | "restart" | "resize" | "wake" | "remove";
 export type SeenCopy = Pick<CloudCopy, "id" | "state" | "session">;
 export type ActTrouble = "gone" | "changed" | "unconfirmed";
 
@@ -25,8 +18,6 @@ const prepareMs = 30_000;
 const savedWithinMs = 24 * 60 * minuteMs;
 const goneStatus = 404;
 const asleepStatus = 410;
-export const movedOn = "That copy changed meanwhile. Try again.";
-export const needsPro = "That size or quiet time needs Vercel's Pro plan.";
 const stillSaving =
   "That copy is still stopping, so Vercel hasn't confirmed the change yet. Once it's asleep, its settings show what Vercel holds.";
 const unlisted =
@@ -70,16 +61,6 @@ async function isGone(
     () => false,
     (error: unknown) => refused(error, goneStatus),
   );
-}
-
-export function isFree(plan: CloudTeam["plan"]): boolean {
-  return plan !== "pro" && plan !== "enterprise";
-}
-
-export function fitsAct(act: CopyAct, state: CopyState): boolean {
-  if (act === "stop" || act === "restart") return state === "on";
-  if (act === "resize") return state === "on" || state === "asleep";
-  return act === "remove" || state === "asleep" || state === "failed";
 }
 
 export async function freshCopy(

@@ -48,7 +48,11 @@ function baseIn(copies: readonly CloudCopy[], agent: NewCopy["agent"]): CloudCop
   return found;
 }
 
-async function undo(client: CloudClient, ref: CopyRef): Promise<void> {
+function mayStillLand(error: unknown): boolean {
+  return !(error instanceof CloudRefusal && error.status >= 400 && error.status < 500);
+}
+
+async function undo(client: CloudClient, ref: CopyRef, isUnsure: boolean): Promise<void> {
   for (const waitMs of [0, lateMs]) {
     await delay(waitMs);
     try {
@@ -58,6 +62,11 @@ async function undo(client: CloudClient, ref: CopyRef): Promise<void> {
       if (!(error instanceof CloudRefusal && error.status === 404)) throw error;
     }
   }
+  if (!isUnsure) return;
+  if (!(await client.list()).some(({ id }) => id === ref.id)) {
+    throw new CloudTrouble(`${unstarted} Vercel may still make it.`);
+  }
+  await client.remove(ref);
 }
 
 export async function addCopy(
@@ -71,8 +80,9 @@ export async function addCopy(
   const problem = roomProblem(before, repository);
   if (problem !== undefined) throw refused(problem);
   const ref = { kind: "project", id: randomUUID() } as const;
+  let isUnsure = false;
   try {
-    const copy = await client.fork(
+    const forking = client.fork(
       base,
       ref,
       { repository, agent, quiet, keep: false, unpushed: unknownWork },
@@ -81,6 +91,10 @@ export async function addCopy(
         network: { kind: "listed", hosts: [] },
       },
     );
+    const copy = await forking.catch((error: unknown) => {
+      isUnsure = !(error instanceof CloudTrouble) && mayStillLand(error);
+      throw error;
+    });
     const others = (await client.list()).filter(({ id }) => id !== ref.id);
     if (roomProblem(others, repository) !== undefined) {
       throw refused("Another copy was made at the same time. Look at your list, then try again.");
@@ -91,7 +105,7 @@ export async function addCopy(
     if (exitCode !== 0) throw new CloudTrouble(`${unstarted} Try again.`);
     return copy;
   } catch (error) {
-    await undo(client, ref).catch(() => {
+    await undo(client, ref, isUnsure).catch(() => {
       throw new ActRefusal(
         "unconfirmed",
         `${unstarted} A part of it may be left in satellite-cloud on vercel.com.`,

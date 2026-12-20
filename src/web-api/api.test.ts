@@ -66,7 +66,11 @@ function vercel({
   moves = false,
   hasKit = true,
   prepares = true,
+  refusesSize = false,
+  lands = "",
 } = {}) {
+  let removals = 0;
+  let vcpus = 2;
   const sent: string[] = [];
   const notes: unknown[] = [];
   const forks: { name: string; [key: string]: unknown }[] = [];
@@ -84,9 +88,9 @@ function vercel({
   const answer = (path: string) => {
     if (path === "/") {
       const copies = [
-        ...(left ? [{ ...sandbox("project", id, now), currentSessionId: run }] : []),
-        sandbox("deck", "deck", status),
-        ...[...bases, ...others, ...forks],
+        ...(left ? [{ ...sandbox("project", id, now), currentSessionId: run, vcpus }] : []),
+        { ...sandbox("deck", "deck", now), currentSessionId: run },
+        ...[...bases, ...others, ...(lands === "" || removals > 1 ? forks : [])],
         ...(forks.length === 0 ? [] : joins),
       ];
       return { sandboxes: copies, pagination: { next: null } };
@@ -97,7 +101,9 @@ function vercel({
       return { snapshot: { status: isRemoved ? "deleted" : "created" } };
     }
     if (path.endsWith("/fork")) return { sandbox: forks.at(-1) };
-    return { sandbox: { ...sandbox("project", id, "running"), currentSessionId: run } };
+    const deck = path.endsWith("/satellite-deck");
+    const one = deck ? sandbox("deck", "deck", "running") : sandbox("project", id, "running");
+    return { sandbox: { ...one, currentSessionId: run } };
   };
   vi.stubGlobal("fetch", (address: URL, init: { method: string; body?: string }) => {
     if (address.host !== "api.vercel.com") {
@@ -131,6 +137,17 @@ function vercel({
         name: String(body["name"]),
         networkPolicy: made.networkPolicy,
       });
+    }
+    const refuses = (status: number) =>
+      Promise.resolve(Response.json({ error: { message: "acme-team" } }, { status }));
+    if (lands !== "" && path.endsWith("/fork")) {
+      if (lands === "never") forks.length = 0;
+      return refuses(500);
+    }
+    if (lands !== "" && init.method === "DELETE" && (removals += 1) < 3) return refuses(404);
+    if (init.method === "PATCH" && "resources" in body) {
+      if (refusesSize) return refuses(500);
+      vcpus = 4;
     }
     if (init.method === "DELETE") {
       if (path === `/satellite-${id}`) left = false;
@@ -235,6 +252,7 @@ describe("the web app's function", () => {
       { call: "resize", ...on, size: 3 },
       { call: "resize", ...on, size: "4" },
       { call: "retry", ...on, setup: "npm ci" },
+      { call: "retry", ...on, copy: "deck" },
       { call: "base", copy: "base" },
       { ...add, id },
       { ...add, region: "iad1" },
@@ -572,5 +590,43 @@ describe("the web app's function", () => {
     const left = await call(add);
     expect(left.error?.code).toBe("unconfirmed");
     expect(left.error?.message).toContain("may be left in satellite-cloud");
+  });
+
+  it("finds a copy that landed after Vercel lost its answer, or says one may be left", async () => {
+    vi.spyOn(console, "error").mockReturnValue();
+    const late = vercel({ lands: "late" });
+    expect((await call(add)).error?.code).toBe("failed");
+    expect(late.sent.filter((one) => one.startsWith("DELETE"))).toHaveLength(3);
+    expect(late.forks).toEqual([]);
+    vercel({ lands: "never" });
+    const lost = await call(add);
+    expect(lost.error?.code).toBe("unconfirmed");
+    expect(lost.error?.message).toContain("may be left in satellite-cloud");
+  });
+
+  it("says a copy is asleep when it stopped and didn't start again", async () => {
+    vi.spyOn(console, "error").mockReturnValue();
+    const resize = { call: "resize", ...on, size: 4 };
+    for (const [body, world, words] of [
+      [{ call: "restart", ...on }, { fails: wakes }, "didn't start again"],
+      [resize, { fails: wakes }, "didn't start again"],
+      [resize, { refusesSize: true }, "kept its old size"],
+    ] as const) {
+      vercel(world);
+      const { error } = await call(body);
+      expect(error?.message).toContain(words);
+      expect(error?.message).toContain("asleep now");
+    }
+  });
+
+  it("restarts and resizes the Deck's copy", async () => {
+    for (const body of [
+      { call: "restart", ...on, copy: "deck" },
+      { call: "resize", ...on, copy: "deck", size: 4 },
+    ]) {
+      const { sent } = vercel();
+      expect((await call(body)).status).toBe(200);
+      expect(sent.at(-1)).toBe("GET /satellite-deck resume");
+    }
   });
 });

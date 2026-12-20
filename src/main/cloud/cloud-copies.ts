@@ -9,13 +9,10 @@ import {
   type CopyTuning,
 } from "../../cloud/cloud-client.ts";
 import { copyName, unknownWork, type CloudCopy } from "../../cloud/cloud-copy.ts";
+import { fitsAct, isFree, movedOn, needsPro } from "../../cloud/act-rules.ts";
 import {
   ActRefusal,
-  fitsAct,
   freshCopy,
-  isFree,
-  movedOn,
-  needsPro,
   removeCopy,
   resizeCopy,
   restartCopy,

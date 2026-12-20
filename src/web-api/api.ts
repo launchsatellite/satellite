@@ -7,13 +7,10 @@ import {
   type CommandResult,
 } from "../cloud/cloud-client.ts";
 import type { CloudCopy, CopySize, CopyState } from "../cloud/cloud-copy.ts";
+import { fitsAct, isFree, movedOn, needsPro } from "../cloud/act-rules.ts";
 import {
   ActRefusal,
-  fitsAct,
   freshCopy,
-  isFree,
-  movedOn,
-  needsPro,
   removeCopy,
   resizeCopy,
   restartCopy,
@@ -124,6 +121,25 @@ function unread(): string {
   return "That copy's report couldn't be read.";
 }
 
+async function saidAsleep(
+  client: CloudClient,
+  { copy: id, state, session }: Extract<WebCall, { call: "restart" | "resize" }>,
+  size: number,
+  error: unknown,
+): Promise<never> {
+  if (state !== "on" || error instanceof ActRefusal || error instanceof CloudTrouble) throw error;
+  const now = await client.list().then(
+    (copies) => copies.find((one) => one.id === id),
+    () => undefined,
+  );
+  if (now?.state !== "asleep" || now.session !== session) throw error;
+  throw new CloudTrouble(
+    now.size === size
+      ? "That copy stopped but didn't start again. It's asleep now, so you can wake it."
+      : "That copy stopped but kept its old size. It's asleep now, so you can wake it or change the size again.",
+  );
+}
+
 async function act(
   client: CloudClient,
   asked: Extract<WebCall, { state: CopyState }>,
@@ -144,10 +160,14 @@ async function act(
       await wake(copy);
       break;
     case "restart":
-      await restartCopy(client, one, wake, unread, signal);
+      await restartCopy(client, one, wake, unread, signal).catch((error: unknown) =>
+        saidAsleep(client, asked, copy.size, error),
+      );
       break;
     case "resize":
-      await resizeCopy(client, one, asked.size, wake, unread, signal);
+      await resizeCopy(client, one, asked.size, wake, unread, signal).catch((error: unknown) =>
+        saidAsleep(client, asked, asked.size, error),
+      );
       break;
     case "retry":
       if ((await readReport(client, copy.session)).step !== "failed") {

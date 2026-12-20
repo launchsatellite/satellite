@@ -47,7 +47,7 @@ export const webCall = z.discriminatedUnion("call", [
   z.strictObject({ call: z.literal("wake"), ...seen }),
   z.strictObject({ call: z.literal("restart"), ...seen }),
   z.strictObject({ call: z.literal("resize"), ...seen, size: copySize }),
-  z.strictObject({ call: z.literal("retry"), ...seen }),
+  z.strictObject({ call: z.literal("retry"), ...seen, copy: z.uuid() }),
   z.strictObject({
     call: z.literal("remove"),
     ...seen,
