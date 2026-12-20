@@ -3330,6 +3330,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
             <PasteDialog
               text={pasting.text}
               onClose={closePaste}
+              returnFocusTo="terminal"
               onConfirm={() => {
                 pasting.paste();
                 closePaste();
