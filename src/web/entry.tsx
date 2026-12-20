@@ -7,6 +7,7 @@ import { createWebBridge } from "./web-bridge.ts";
 import { readInterface } from "./web-interface.ts";
 import { WebPage } from "./web-page.tsx";
 import { createWebPlaces } from "./web-places.ts";
+import { showWebTheme } from "./web-theme.ts";
 import "./web.css";
 
 const rootElement = document.getElementById("root");
@@ -27,7 +28,9 @@ const follow = () => {
   follower.seen(!document.hidden);
   seen(!document.hidden);
 };
-const places = createWebPlaces(window, readInterface(() => window.localStorage).copy);
+const { copy, theme } = readInterface(() => window.localStorage);
+showWebTheme(theme);
+const places = createWebPlaces(window, copy);
 document.addEventListener("visibilitychange", follow);
 follow();
 

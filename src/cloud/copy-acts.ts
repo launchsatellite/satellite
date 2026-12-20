@@ -182,6 +182,15 @@ export async function savedEnd(
   });
 }
 
+export async function asSaved(
+  copy: CloudCopy,
+  readEnd: (copy: CloudCopy) => Promise<number | null | undefined>,
+): Promise<CloudCopy> {
+  if (copy.state !== "asleep" && copy.state !== "failed") return copy;
+  const end = await readEnd(copy).catch(() => undefined);
+  return { ...copy, keep: end === null, deletedAt: end ?? null };
+}
+
 async function confirmKept(
   client: CloudClient,
   copy: CloudCopy,

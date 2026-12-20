@@ -71,6 +71,9 @@ export function createWebBridge(
   follower.subscribe(terminals.look);
   const handlers = new Map<string, Handler>([
     handled("cloud.act", follower.act),
+    handled("cloud.tune", follower.tune),
+    handled("cloud.setup", follower.setUp),
+    handled("cloud.variables", follower.keepVariables),
     handled("cloud.end", ({ copy, session }) => follower.end(copy, session)),
     handled("cloud.processes", asks.processes),
     handled("cloud.stop-process", asks.stopProcess),

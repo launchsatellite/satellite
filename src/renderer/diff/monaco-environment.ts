@@ -1,6 +1,7 @@
 import { editor } from "monaco-editor/editor/editor.api";
 import EditorWorker from "monaco-editor/editor/editor.worker?worker";
 import { monacoScrollbarColours } from "../ui/scrollbar-look.ts";
+import { isDark } from "../ui/shown-theme.ts";
 import { tokenHexReader } from "../ui/token-hex.ts";
 import { showThemeSyntax } from "./theme-syntax.ts";
 
@@ -11,7 +12,7 @@ export function applyMonacoTheme(): void {
   if (showThemeSyntax()) return;
   const token = tokenHexReader();
   const rule = (name: string) => token(name).slice(1);
-  const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+  const dark = isDark();
   editor.defineTheme("satellite", {
     base: dark ? "vs-dark" : "vs",
     inherit: false,

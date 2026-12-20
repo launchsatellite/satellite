@@ -41,9 +41,18 @@ function browserAt(hash: string, state: unknown = null) {
 }
 
 describe("placeIn", () => {
-  it("opens only a copy's own id or the Inbox, and the list for anything else", () => {
+  it("opens only a copy, its settings or a named page, and the list for anything else", () => {
     expect(placeIn(`#${id}`, "main")).toEqual({ page: "copy", copy: id, workspace: "main" });
     expect(placeIn("#inbox", "main")).toEqual({ page: "inbox" });
+    expect(placeIn("#settings", "main")).toEqual({ page: "settings" });
+    expect(placeIn(`#${id}/settings`, "main")).toEqual({ page: "copy-settings", copy: id });
+    for (const hash of [
+      "#/settings",
+      "#deck/settings",
+      `#${id}/settings/settings`,
+      "#copy-settings",
+    ])
+      expect(placeIn(hash, "main")).toEqual({ page: "copies" });
     for (const hash of ["", "#", "#deck", `#${id}/main`, `#${id}%20`, "#<img src=x>", "#__proto__"])
       expect(placeIn(hash, "main")).toEqual({ page: "copies" });
   });

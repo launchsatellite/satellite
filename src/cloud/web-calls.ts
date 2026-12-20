@@ -5,6 +5,7 @@ import {
   bridgeErrorCode,
   bridgeLimits,
   bridgeRequests,
+  tunesSomething,
 } from "../shared/bridge-contract.ts";
 import { cloudHost } from "../shared/cloud-choices.ts";
 import { githubRepository } from "../shared/extensions/official.ts";
@@ -52,6 +53,21 @@ export const webCall = z.discriminatedUnion("call", [
     call: z.literal("remove"),
     ...seen,
     unpushed: bridgeRequests["cloud.act"].request.shape.unpushed,
+  }),
+  z
+    .strictObject({
+      ...bridgeRequests["cloud.tune"].request.shape,
+      call: z.literal("tune"),
+      ...seen,
+    })
+    .refine(tunesSomething),
+  z.strictObject({
+    ...bridgeRequests["cloud.setup"].request.shape,
+    ...{ call: z.literal("setup"), state: copyState, session: vercelId },
+  }),
+  z.strictObject({
+    ...bridgeRequests["cloud.variables"].request.shape,
+    ...{ call: z.literal("variables"), state: copyState, session: vercelId },
   }),
   z.strictObject({ call: z.literal("base") }),
   z.strictObject({ call: z.literal("add"), ...bridgeRequests["cloud.add"].request.shape }),

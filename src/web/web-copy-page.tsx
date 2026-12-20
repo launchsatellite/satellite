@@ -151,6 +151,7 @@ export function WebCopyPage({
   held,
   sessions,
   onAct,
+  onKeep,
   notify,
 }: {
   copy: CloudCopyView;
@@ -161,6 +162,7 @@ export function WebCopyPage({
   held: HeldPlace;
   sessions: Sessions;
   onAct: (act: CopyAct) => void;
+  onKeep: () => void;
   notify: Notify;
 }) {
   const { name, workspaces } = cloudPlace(copy);
@@ -193,7 +195,7 @@ export function WebCopyPage({
         <CloudWaiting
           copy={copy}
           onAct={onAct}
-          onKeep={undefined}
+          onKeep={onKeep}
           onShowPage={undefined}
           onConnect={undefined}
         />

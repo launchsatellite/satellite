@@ -285,4 +285,56 @@ describe("the copies it shows", () => {
     await act("remove", "", deckCopyId);
     expect(sent).toMatchObject([{ call: "remove", copy: "deck", unpushed: "" }]);
   });
+
+  it("changes a copy in the run the page saw, keeps it open and answers with what it then says", async () => {
+    const sent: WebActCall[] = [];
+    const asked: (string | null)[] = [];
+    const ended = Promise.withResolvers<WebReply<null>>();
+    const variables = [{ name: "LOG_LEVEL", value: "debug" }];
+    const { follower, shown } = await managed({
+      act: (call) => {
+        sent.push(call);
+        return ended.promise;
+      },
+      report: (_, since) => {
+        asked.push(since);
+        const held = sent.length === 0 ? [] : variables;
+        return Promise.resolve({ ok: true, value: { ...reportWith(), variables: held } });
+      },
+    });
+    follower.follow(id);
+    await vi.advanceTimersByTimeAsync(2000);
+    const kept = follower.keepVariables({ copy: id, variables });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sent).toEqual([
+      { call: "variables", copy: id, state: "on", session: "ses_1", variables },
+    ]);
+    expect(follower.read().opened.has(id)).toBe(true);
+    expect(follower.running(id)?.isBusy).toBe(false);
+    expect(shown()).toMatchObject({ state: "on", step: "ready", variables: [] });
+    expect(await follower.setUp({ copy: id, setup: "npm ci" })).toMatchObject({ ok: false });
+    asked.length = 0;
+    ended.resolve({ ok: true, value: null });
+    expect(await kept).toEqual({ ok: true, value: {} });
+    expect(asked[0]).toBeNull();
+    expect(shown()).toMatchObject({ step: "ready", variables });
+  });
+
+  it("wakes a sleeping copy only to change Keep, and sends nothing inside it", async () => {
+    const asleep = { ...copy, state: "asleep", deletedAt: 5 } satisfies WebCopy;
+    const act = vi.fn<WebApi["act"]>(() => new Promise(() => undefined));
+    const states = [];
+    for (const asked of [{ quiet: "15m" }, { keep: false }, { keep: true }] as const) {
+      const { follower, shown } = await managed({ act }, [asleep]);
+      expect((await follower.setUp({ copy: id, setup: "npm ci" })).ok).toBe(false);
+      expect((await follower.keepVariables({ copy: id, variables: [] })).ok).toBe(false);
+      void follower.tune({ copy: id, ...asked });
+      states.push(shown()?.state);
+    }
+    expect(states).toEqual(["asleep", "asleep", "waking"]);
+    expect(act.mock.calls.map(([{ call }]) => call)).toEqual(["tune", "tune", "tune"]);
+    const { follower } = await managed({ act }, [{ ...asleep, kind: "deck", id: "deck" }]);
+    void follower.tune({ copy: deckCopyId, keep: true });
+    expect(act.mock.lastCall?.[0]).toMatchObject({ copy: "deck", session: "ses_1", keep: true });
+  });
 });

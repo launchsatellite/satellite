@@ -39,6 +39,13 @@ export const stateNames: Record<CloudCopyView["state"], string> = {
 };
 export const quietTimes = ["15m", "30m", "2h"] as const;
 export const quietNames = { "15m": "15 minutes", "30m": "30 minutes", "2h": "2 hours" } as const;
+export const planNames = { hobby: "Hobby", pro: "Pro", enterprise: "Enterprise" } as const;
+export const planLimits = {
+  hobby:
+    "Each session stops after 45 minutes and wakes with every file when you open it. Pro runs up to 24 hours. Vercel keeps Hobby for personal projects.",
+  pro: "A session runs up to 24 hours, then wakes with every file when you open it.",
+  enterprise: "A session runs up to 24 hours, then wakes with every file when you open it.",
+} as const;
 const minuteMs = 60_000;
 const soonMs = 5 * minuteMs;
 const dayMs = 24 * 60 * minuteMs;

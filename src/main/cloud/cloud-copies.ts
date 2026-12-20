@@ -13,6 +13,7 @@ import { fitsAct, isFree, movedOn, needsPro } from "../../cloud/act-rules.ts";
 import { copyName, type CloudCopy, type CopyRef } from "../../cloud/cloud-copy.ts";
 import {
   ActRefusal,
+  asSaved,
   freshCopy,
   removeCopy,
   resizeCopy,
@@ -249,15 +250,17 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     }
   };
 
-  const asSaved = async (client: CloudClient, copy: CloudCopy): Promise<CloudCopy> => {
-    const { saved, state } = copy;
-    if (state !== "asleep" && state !== "failed") return copy;
-    let end = saved === null ? undefined : ends.get(saved);
-    if (saved !== null && end === undefined) {
-      end = await savedEnd(client, copy).catch(() => undefined);
-      if (end !== undefined) ends.set(saved, end);
-    }
-    return { ...copy, keep: end === null, deletedAt: end ?? null };
+  const endOf = async (
+    client: CloudClient,
+    copy: CloudCopy,
+  ): Promise<number | null | undefined> => {
+    const { saved } = copy;
+    if (saved === null) return undefined;
+    const known = ends.get(saved);
+    if (known !== undefined) return known;
+    const end = await savedEnd(client, copy);
+    if (end !== undefined) ends.set(saved, end);
+    return end;
   };
 
   const look = async (client: CloudClient, signal: AbortSignal): Promise<void> => {
@@ -266,7 +269,9 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     const isLatest = () => !signal.aborted && mine === looks;
     const earlier = [...known.keys()];
     const listed = (await client.list(signal)).filter(({ kind }) => kind !== "base");
-    const found = await Promise.all(listed.map((copy) => asSaved(client, copy)));
+    const found = await Promise.all(
+      listed.map((copy) => asSaved(copy, (one) => endOf(client, one))),
+    );
     if (!isLatest()) return;
     for (const id of earlier) if (!found.some((copy) => placeOf(copy) === id)) known.delete(id);
     for (const copy of found) {

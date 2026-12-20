@@ -9,6 +9,7 @@ export interface CopyActs {
   readonly asked: AskedAct | null;
   readonly askedFrom: string;
   readonly ask: (asked: AskedAct | null, returnFocusTo?: string) => void;
+  readonly keep: (id: string) => void;
   readonly run: (copy: CloudCopyView, act: CloudAct, size: CloudSize | null) => void;
 }
 
@@ -28,5 +29,15 @@ export function useCopyActs(follower: CopyFollower, notify: Notify): CopyActs {
       setAsked((other) => other ?? { id, act });
     }
   };
-  return { asked, askedFrom, ask, run: (copy, act, size) => void run(copy, act, size) };
+  const keep = async (id: string) => {
+    const answer = await invoke("cloud.tune", { copy: id, keep: true });
+    if (!answer.ok) notify(answer.error.message, "error");
+  };
+  return {
+    asked,
+    askedFrom,
+    ask,
+    keep: (id) => void keep(id),
+    run: (copy, act, size) => void run(copy, act, size),
+  };
 }

@@ -3,7 +3,7 @@ import { asksForLogin } from "../cloud/vercel-login.ts";
 import { webHeader } from "../cloud/web-calls.ts";
 import { boundedText } from "./bounded-text.ts";
 
-const bodyBytes = 32 * 1024;
+const bodyBytes = 112 * 1024;
 const loginMs = 10_000;
 const provenMs = 60_000;
 const proven = new Map<string, number>();

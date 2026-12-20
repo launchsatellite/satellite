@@ -495,6 +495,15 @@ const cloudWeb = z.discriminatedUnion("state", [
 const cloudJob = z.union([agentId, z.enum(["base", "web", "terminal"])]);
 export const cloudSize = z.union([z.literal(2), z.literal(4), z.literal(8)]);
 export const cloudQuiet = z.enum(["15m", "30m", "2h"]);
+
+export function tunesSomething({
+  quiet,
+  keep,
+  network,
+}: Partial<Record<"quiet" | "keep" | "network", unknown>>): boolean {
+  return [quiet, keep, network].some((one) => one !== undefined);
+}
+
 export const cloudStep = z.enum(["start", "github", "clone", "setup", "ready", "failed"]);
 export const sessionProgram = z.enum(["claude", "codex", "grok", "custom", "shell", "github"]);
 export const copySession = z.strictObject({
@@ -1173,9 +1182,7 @@ export const bridgeRequests = {
         keep: z.boolean().optional(),
         network: cloudNetwork.optional(),
       })
-      .refine(({ quiet, keep, network }) =>
-        [quiet, keep, network].some((one) => one !== undefined),
-      ),
+      .refine(tunesSomething),
     response: empty,
   },
   "cloud.setup": {

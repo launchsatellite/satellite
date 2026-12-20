@@ -17,12 +17,15 @@ import { z } from "zod";
 import { fitsAct, isFree, movedOn, needsPro } from "../cloud/act-rules.ts";
 import {
   ActRefusal,
+  asSaved,
   freshCopy,
   removeCopy,
   resizeCopy,
   restartCopy,
   retryCopy,
+  savedEnd,
   stopCopy,
+  tuneCopy,
   wakeCopy,
   type ActTrouble,
 } from "../cloud/copy-acts.ts";
@@ -46,6 +49,7 @@ import { fetchSender, projectPass, type ProjectPass } from "./vercel-fetch.ts";
 
 const tellMs = 30_000;
 const actMs = 180_000;
+const changeMs = 30_000;
 const lateNames: ReadonlySet<string> = new Set(["TimeoutError", "AbortError"]);
 const gone = "That copy is gone.";
 const placed = z.looseObject({ workspace: z.looseObject({ projectId: z.string() }) });
@@ -100,7 +104,7 @@ function planNow(): WebBase["plan"] {
   return webPlan.catch(null).parse(process.env["SATELLITE_PLAN"]);
 }
 
-function checkPlan(size: CopySize, quiet?: CloudCopy["quiet"]): void {
+function checkPlan(size: CopySize | undefined, quiet?: CloudCopy["quiet"]): void {
   if (isFree(planNow()) && (size === 8 || quiet === "2h")) {
     throw new WebRefusal(422, "refused", needsPro);
   }
@@ -166,6 +170,11 @@ async function saidAsleep(
   );
 }
 
+async function change(sent: Promise<CommandResult>): Promise<void> {
+  if ((await sent).exitCode === 0) return;
+  throw new CloudTrouble("That copy couldn't take the change. Try again.");
+}
+
 async function act(
   client: CloudClient,
   asked: Extract<WebCall, { state: CopyState }>,
@@ -201,6 +210,20 @@ async function act(
       }
       await retryCopy(client, copy);
       break;
+    case "tune": {
+      const { quiet, keep, network } = asked;
+      if (quiet !== copy.quiet) checkPlan(undefined, quiet);
+      await tuneCopy(client, copy, { quiet, keep, network }, wake, unread, signal);
+      break;
+    }
+    case "setup":
+      await change(callKit(client, session, call, { setup: asked.setup }, changeMs, signal));
+      break;
+    case "variables": {
+      const { variables } = asked;
+      await change(callKit(client, session, call, { variables }, changeMs, signal));
+      break;
+    }
     case "remove":
       await removeCopy(client, one, asked.unpushed, unread, signal);
   }
@@ -219,8 +242,11 @@ async function tell(
 
 async function resultOf(client: CloudClient, asked: WebCall): Promise<WebAnswer<unknown>> {
   switch (asked.call) {
-    case "list":
-      return { ok: true, value: (await copiesOf(client)).map(shown) };
+    case "list": {
+      const copies = await copiesOf(client);
+      const saved = copies.map((copy) => asSaved(copy, (one) => savedEnd(client, one)));
+      return { ok: true, value: (await Promise.all(saved)).map(shown) };
+    }
     case "report": {
       const session = await sessionOn(client, asked.copy);
       return { ok: true, value: await reportOf(client, session, asked.since) };
@@ -257,6 +283,9 @@ async function resultOf(client: CloudClient, asked: WebCall): Promise<WebAnswer<
     case "resize":
     case "retry":
     case "remove":
+    case "tune":
+    case "setup":
+    case "variables":
       return act(client, asked);
   }
 }

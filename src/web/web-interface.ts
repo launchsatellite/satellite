@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { themeChoice } from "../shared/bridge-contract.ts";
 
 export type WebInterface = Readonly<z.output<typeof webInterface>>;
 
@@ -7,8 +8,9 @@ const webInterface = z.strictObject({
   copy: z.uuid().nullable(),
   sidebar: z.boolean(),
   rail: z.boolean(),
+  theme: themeChoice.catch("system"),
 });
-const usual: WebInterface = { copy: null, sidebar: true, rail: true };
+const usual: WebInterface = { copy: null, sidebar: true, rail: true, theme: "system" };
 
 export function readInterface(storage: () => Pick<Storage, "getItem">): WebInterface {
   try {
