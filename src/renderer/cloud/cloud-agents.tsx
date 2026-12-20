@@ -10,6 +10,8 @@ import {
 import { invoke } from "../bridge/bridge-client.ts";
 import { Button } from "../ui/button.tsx";
 import { Select } from "../ui/select.tsx";
+import type { Notify } from "../ui/toast.tsx";
+import { SignInTerminal } from "../profiles/sign-in-terminal.tsx";
 import { Row, type Ask } from "./cloud-card.tsx";
 
 const regions: Record<CloudRegion, { name: string; offset: number }> = {
@@ -22,6 +24,11 @@ const regions: Record<CloudRegion, { name: string; offset: number }> = {
   sin1: { name: "Singapore", offset: 8 },
   hnd1: { name: "Tokyo", offset: 9 },
   syd1: { name: "Sydney", offset: 10 },
+};
+const baseWords = {
+  opening: "Waking the base sandbox",
+  ended: "The terminal ended. New copies start with what you added.",
+  stopped: "The connection to the base sandbox ended. What you added stays.",
 };
 const signIns: Record<AgentId, string> = {
   claude: "/login, your subscription or an API key",
@@ -122,7 +129,72 @@ function AgentRow({
   );
 }
 
-export function CloudAgents({ view, busy, ask }: { view: CloudView; busy: boolean; ask: Ask }) {
+interface CloudAgentsProps {
+  view: CloudView;
+  busy: boolean;
+  ask: Ask;
+  onAskLink: (address: string) => void;
+  notify: Notify;
+}
+
+function BaseRow({
+  region,
+  working,
+  busy,
+  onAskLink,
+  notify,
+}: {
+  region: string;
+  working: CloudView["working"];
+  busy: boolean;
+  onAskLink: (address: string) => void;
+  notify: Notify;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Row
+        testId="cloud-base-region"
+        name={`The base sandbox is in ${regionName(region)}`}
+        detail={
+          working === "terminal" && !open
+            ? "Reading what it holds and putting it back to sleep"
+            : "Every new cloud copy starts from it, in the same region. Open it to add your own agents and tools, for up to 15 minutes at a time, and don't sign in to anything there."
+        }
+      >
+        {!open && (
+          <Button
+            variant="secondary"
+            size="small"
+            disabled={busy || working !== null}
+            testId="cloud-base-open"
+            onClick={() => {
+              setOpen(true);
+            }}
+          >
+            Open the base sandbox
+          </Button>
+        )}
+      </Row>
+      {open && (
+        <div className="border-t border-line px-4 py-3">
+          <SignInTerminal
+            signIn={{ program: "cloud-base" }}
+            words={baseWords}
+            onDone={() => undefined}
+            onClose={() => {
+              setOpen(false);
+            }}
+            onAskLink={onAskLink}
+            notify={notify}
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
+export function CloudAgents({ view, busy, ask, onAskLink, notify }: CloudAgentsProps) {
   const { base, problem, working } = view;
   const [region, setRegion] = useState(nearestRegion);
   const failed = problem !== null && problem.job !== "web" && (
@@ -191,10 +263,12 @@ export function CloudAgents({ view, busy, ask }: { view: CloudView; busy: boolea
             />
           ))}
           {failed}
-          <Row
-            testId="cloud-base-region"
-            name={`The base sandbox is in ${regionName(base.region)}`}
-            detail="Every cloud copy starts from it, in the same region. It sleeps while nothing is being installed, and keeps no sign-in."
+          <BaseRow
+            region={base.region}
+            working={working}
+            busy={busy}
+            onAskLink={onAskLink}
+            notify={notify}
           />
         </>
       );

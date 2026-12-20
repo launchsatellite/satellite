@@ -20,7 +20,7 @@ Nothing of this exists for a person who never opens Settings, Cloud. Local proje
 
 ### The base sandbox
 
-- One sandbox holds the tools every copy starts from, the agents you install from the Agents card and whatever you add in its own terminal through Open the base sandbox. Satellite puts no sign-in there, and the card asks you not to sign in there either. A new copy drops any sign-in of `gh` or a built-in agent it finds from the base.
+- One sandbox holds the tools every copy starts from, the agents you install from the Agents card and whatever you add in its own terminal through Open the base sandbox, in Settings, Cloud. That terminal stays open for up to 15 minutes, and the base sleeps again once it closes. Satellite puts no sign-in there, and the card asks you not to sign in there either. A new copy drops any sign-in of `gh` or a built-in agent it finds from the base.
 - You set it up once and pick its region then, the nearest one at first. Every copy runs in that region, since Vercel starts a copy only where the base's files are.
 - Claude Code and Codex come with it and get Update, and Grok Build gets Install. Each shows its version, read without waking the base.
 - Claude Code, Codex, Grok Build and your custom agents are listed as in Settings, Agents. A custom agent is installed by you in that terminal.

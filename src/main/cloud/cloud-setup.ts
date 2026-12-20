@@ -1,4 +1,5 @@
 import { createCloudClient, type CloudClient, type CloudSend } from "../../cloud/cloud-client.ts";
+import { baseId, copyName } from "../../cloud/cloud-copy.ts";
 import type {
   AgentId,
   CloudBase,
@@ -9,13 +10,18 @@ import type {
   CloudWeb,
 } from "../../shared/bridge-contract.ts";
 import { BridgeFailure } from "../bridge/registry.ts";
-import { installAgent, makeBase, readBase, restBase } from "./cloud-base.ts";
+import { installAgent, makeBase, readBase, restBase, useBase } from "./cloud-base.ts";
 import { cloudProblem, problemChars } from "./cloud-problem.ts";
 import { ensureProject, findProject } from "./cloud-project.ts";
 import { deployWeb, readWeb, type WebParts } from "./cloud-web.ts";
 import type { Vercel } from "./vercel-command.ts";
 
 type Team = Pick<CloudTeam, "id" | "plan">;
+
+export interface BaseTerminal {
+  readonly args: string[];
+  readonly close: () => void;
+}
 
 const restMs = 40_000;
 const stillOn = "The base sandbox may still be on. It stops by itself within 15 minutes.";
@@ -151,6 +157,42 @@ export function createCloudSetup(vercel: Vercel, parts: WebParts, changed: () =>
         const client = await clientOf(id, signal);
         return settleBase(await installAgent(client, agent, signal, starting));
       });
+    },
+    async open(): Promise<BaseTerminal> {
+      const opened = Promise.withResolvers<BaseTerminal>();
+      start("terminal", async ({ id }, signal, starting) => {
+        const closed = Promise.withResolvers<undefined>();
+        const close = () => {
+          closed.resolve(undefined);
+        };
+        signal.addEventListener("abort", close, { once: true });
+        try {
+          const send = sender(id, signal);
+          const project = await findProject(send);
+          const client = project && createCloudClient(send, project.id);
+          const next = await useBase(client, signal, starting, async () => {
+            const args = vercel.withAccount([
+              ...["sandbox", "exec", "--interactive", "--no-extend-timeout"],
+              ...[
+                "--project",
+                project?.id ?? "",
+                "--scope",
+                id,
+                copyName({ kind: "base", id: baseId }),
+              ],
+              ...["--", "bash", "-l"],
+            ]);
+            opened.resolve({ args, close });
+            await closed.promise;
+            signal.throwIfAborted();
+          });
+          return settleBase(next);
+        } finally {
+          signal.removeEventListener("abort", close);
+          opened.reject(new BridgeFailure("failed", "The base sandbox didn't open. Try again."));
+        }
+      });
+      return opened.promise;
     },
     deploy(): void {
       start("web", async (of, signal) => {

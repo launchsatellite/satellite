@@ -167,6 +167,7 @@ describe("createTerminalSessions", () => {
         isCopy: () => false,
         status: () => undefined,
         open: (copy) => Promise.resolve(["sandbox", "exec", copy]),
+        openBase: () => Promise.reject(new Error("not asked")),
         heard: () => Promise.resolve(),
       },
       listener: Promise.resolve(options.listener),
@@ -360,12 +361,38 @@ describe("createTerminalSessions", () => {
     ).rejects.toMatchObject({ code: "refused" });
   });
 
+  it("the base sandbox's terminal opens once and tells when it closed", async () => {
+    const close = vi.fn();
+    const openBase = vi.fn(() => Promise.resolve({ args: ["sandbox", "exec"], close }));
+    const cloud = {
+      ...{ isCopy: () => false, status: () => undefined, heard: () => Promise.resolve() },
+      ...{ open: () => Promise.reject(new Error("not asked")), openBase },
+    };
+    const sessions = create({ cloud });
+    const { handlers } = sessions;
+    const { mine } = owners();
+    const asks = { program: "cloud-base", cols: 80, rows: 12 } as const;
+    await handlers["terminal.start"]({ id: terminalId(1), ...asks }, mine);
+    await expect(
+      handlers["terminal.start"]({ id: terminalId(2), ...asks }, mine),
+    ).rejects.toMatchObject({ code: "refused" });
+    expect(openBase).toHaveBeenCalledTimes(1);
+    expect(sessions.roots()).toEqual([]);
+    expect(close).not.toHaveBeenCalled();
+    await handlers["terminal.close"]({ id: terminalId(1) }, mine);
+    ptys[0]?.exit(0);
+    await vi.waitFor(() => {
+      expect(close).toHaveBeenCalled();
+    }, waitLong);
+  });
+
   it("an agent of a cloud copy opens there and hears the keys that answer it", async () => {
     const cloud = {
       isCopy: (id: string) => id === recorded,
       status: () => "needs-you" as const,
       open: vi.fn<CloudSessions["open"]>(() => Promise.resolve(["sandbox", "exec"])),
       heard: vi.fn<CloudSessions["heard"]>(() => Promise.resolve()),
+      openBase: () => Promise.reject(new Error("not asked")),
     };
     const last = fakeLast();
     const terminals = create({ cloud, last });
@@ -557,6 +584,7 @@ describe("createTerminalSessions", () => {
       const cloud = {
         ...{ isCopy: () => true, status: () => undefined },
         ...{ open, heard: () => Promise.resolve() },
+        openBase: () => Promise.reject(new Error("not asked")),
       };
       const sessions = create({ cloud, agents: [saved] });
       const { mine } = owners();

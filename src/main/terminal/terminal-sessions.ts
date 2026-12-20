@@ -95,7 +95,7 @@ type TerminalHandlers = Pick<
   | "terminal.ack"
 >;
 type StartRequest = Parameters<BridgeHandlers["terminal.start"]>[0];
-type CloudRequest = Exclude<StartRequest, { program: "sign-in" }>;
+type CloudRequest = Exclude<StartRequest, { program: "sign-in" | "cloud-base" }>;
 
 export interface WorkspaceSessions {
   countInside(folder: string): number;
@@ -105,6 +105,7 @@ export interface WorkspaceSessions {
 export interface CloudSessions {
   isCopy(projectId: string): boolean;
   open(copy: string, call: SessionOpen): Promise<string[]>;
+  openBase(): Promise<{ args: string[]; close: () => void }>;
   status(copy: string, id: string): SessionStatus | undefined;
   heard(copy: string, id: string, name: HeardKey): Promise<void>;
 }
@@ -187,7 +188,7 @@ interface SessionCore {
   closedByPage: boolean;
 }
 interface WorkspaceSession extends SessionCore {
-  readonly program: Exclude<StartRequest["program"], "sign-in" | "cloud-github">;
+  readonly program: Exclude<StartRequest["program"], "sign-in" | "cloud-github" | "cloud-base">;
   readonly workspace: WorkspaceRef;
   claudeFolder?: string | null;
 }
@@ -201,7 +202,10 @@ interface CloudSession extends SessionCore {
   readonly copy: string;
   readonly request: CloudRequest;
 }
-type Session = WorkspaceSession | SignInSession | CloudSession;
+interface BaseSession extends SessionCore {
+  readonly program: "cloud-base";
+}
+type Session = WorkspaceSession | SignInSession | CloudSession | BaseSession;
 
 const programNames = {
   ...agentNames,
@@ -210,6 +214,7 @@ const programNames = {
   "sign-in": "A sign-in",
   "cloud-github": "A cloud copy's sign-in",
   "cloud-session": "A cloud copy's session",
+  "cloud-base": "The base sandbox's terminal",
 };
 const startFailures = {
   claude:
@@ -223,6 +228,7 @@ const startFailures = {
   "sign-in": "The sign-in couldn't start. Nothing in the profile changed. Try it again.",
   "cloud-github": "The sign-in couldn't start. Nothing in the copy changed. Try it again.",
   "cloud-session": "That session couldn't open. Nothing in the copy changed. Try it again.",
+  "cloud-base": "The base sandbox's terminal couldn't open. Try it again.",
 };
 const logins: Readonly<Record<ProfileTool, readonly string[]>> = {
   claude: ["auth", "login"],
@@ -310,7 +316,7 @@ function keyHeard(status: SessionStatus | undefined, data: string): HeardKey | u
 }
 
 function isInWorkspace(session: Session): session is WorkspaceSession {
-  return session.program !== "sign-in" && !isInCloud(session);
+  return session.program !== "sign-in" && session.program !== "cloud-base" && !isInCloud(session);
 }
 
 function cloudCall(request: CloudRequest, command: SessionOpen["command"]): SessionOpen {
@@ -1024,11 +1030,19 @@ export function createTerminalSessions({
     return [nameInCopy(start.program), ...start.args];
   };
 
-  const cloudLaunch = async (session: CloudSession) => {
-    const call = cloudCall(session.request, await commandInCopy(session.request));
+  const openBase = async (session: BaseSession): Promise<string[]> => {
+    const { args, close } = await cloud.openBase();
+    void Promise.race([session.finished.promise, session.waitOver.promise]).then(close);
+    return args;
+  };
+
+  const openCopy = async ({ copy, request }: CloudSession): Promise<string[]> =>
+    cloud.open(copy, cloudCall(request, await commandInCopy(request)));
+
+  const cloudLaunch = async (session: CloudSession | BaseSession) => {
     const [command, args] = await Promise.all([
       resolveTool("vercel"),
-      cloud.open(session.copy, call),
+      session.program === "cloud-base" ? openBase(session) : openCopy(session),
     ]);
     if (command === undefined) {
       throw new BridgeFailure("refused", "Satellite can't find Vercel's command.");
@@ -1047,7 +1061,7 @@ export function createTerminalSessions({
 
   const plan = (session: Session) => {
     if (session.program === "sign-in") return signInLaunch(session);
-    return isInCloud(session) ? cloudLaunch(session) : workspaceLaunch(session);
+    return isInWorkspace(session) ? workspaceLaunch(session) : cloudLaunch(session);
   };
 
   const launch = async (session: Session, size: { cols: number; rows: number }) => {
@@ -1057,7 +1071,7 @@ export function createTerminalSessions({
     const failure = startFailures[session.program];
     const env = applyOverlay(
       applyOverlay(
-        isInCloud(session)
+        isInCloud(session) || session.program === "cloud-base"
           ? toolEnvironment("vercel", await childEnvironment())
           : claudeEnvironment(await childEnvironment()),
         overlay,
@@ -1141,12 +1155,14 @@ export function createTerminalSessions({
 
   const signingIn = (request: StartRequest) =>
     [...sessions.values()].some((other) =>
-      request.program === "cloud-github"
-        ? other.program === "cloud-github" && other.copy === request.copy
-        : request.program === "sign-in" &&
-          other.program === "sign-in" &&
-          other.profile === request.profile &&
-          other.tool === request.tool,
+      request.program === "cloud-base"
+        ? other.program === "cloud-base"
+        : request.program === "cloud-github"
+          ? other.program === "cloud-github" && other.copy === request.copy
+          : request.program === "sign-in" &&
+            other.program === "sign-in" &&
+            other.profile === request.profile &&
+            other.tool === request.tool,
     );
 
   const start = async (request: StartRequest, owner: BridgeOwner) => {
@@ -1192,11 +1208,13 @@ export function createTerminalSessions({
     const session: Session =
       request.program === "sign-in"
         ? { ...core, program: "sign-in", profile: request.profile, tool: request.tool }
-        : request.program === "cloud-github"
-          ? { ...core, program: "cloud-github", copy: request.copy, request }
-          : cloud.isCopy(request.workspace.projectId)
-            ? { ...core, program: "cloud-session", copy: request.workspace.projectId, request }
-            : { ...core, program: request.program, workspace: request.workspace };
+        : request.program === "cloud-base"
+          ? { ...core, program: "cloud-base" }
+          : request.program === "cloud-github"
+            ? { ...core, program: "cloud-github", copy: request.copy, request }
+            : cloud.isCopy(request.workspace.projectId)
+              ? { ...core, program: "cloud-session", copy: request.workspace.projectId, request }
+              : { ...core, program: request.program, workspace: request.workspace };
     sessions.set(id, session);
     watch(owner);
     try {

@@ -330,10 +330,12 @@ function VercelCard({ account, busy, ask }: { account: CloudAccount; busy: boole
 export function CloudSection({
   view,
   notify,
+  onAskLink,
   onLink,
 }: {
   view: CloudView;
   notify: Notify;
+  onAskLink: (address: string) => void;
   onLink: (address: string, description: string) => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -350,7 +352,7 @@ export function CloudSection({
         <VercelCard account={view.account} busy={busy} ask={ask} />
       </CloudCard>
       <CloudCard name="Agents" testId="cloud-agents">
-        <CloudAgents view={view} busy={busy} ask={ask} />
+        <CloudAgents view={view} busy={busy} ask={ask} onAskLink={onAskLink} notify={notify} />
       </CloudCard>
       <CloudCard name="Web app" testId="cloud-web">
         <CloudWebApp view={view} busy={busy} ask={ask} onLink={onLink} />

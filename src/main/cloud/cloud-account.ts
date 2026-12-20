@@ -360,6 +360,11 @@ export function createCloudAccount({
       isCopy: copies.isCopy,
       status: copies.status,
       heard: copies.heard,
+      async openBase() {
+        allow();
+        await recheckTeam();
+        return setup.open();
+      },
       async open(copy, call) {
         allow();
         await recheckTeam();

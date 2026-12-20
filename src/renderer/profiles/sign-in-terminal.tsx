@@ -18,9 +18,16 @@ import type { Notify } from "../ui/toast.tsx";
 type StartRequest = BridgeRequest<"terminal.start">;
 type SignIn =
   | Pick<Extract<StartRequest, { program: "sign-in" }>, "program" | "profile" | "tool">
-  | Pick<Extract<StartRequest, { program: "cloud-github" }>, "program" | "copy">;
+  | Pick<Extract<StartRequest, { program: "cloud-github" }>, "program" | "copy">
+  | Pick<Extract<StartRequest, { program: "cloud-base" }>, "program">;
+interface TerminalWords {
+  opening: string;
+  ended: string;
+  stopped: string;
+}
 interface SignInTerminalProps {
   signIn: SignIn;
+  words?: TerminalWords;
   onDone: () => void;
   onClose: () => void;
   onAskLink: (address: string) => void;
@@ -28,16 +35,19 @@ interface SignInTerminalProps {
 }
 
 const signInRows = 12;
-const opening = "Opening the sign-in";
-const stopped = "The sign-in stopped before it finished. Nothing changed, so try it again.";
-const endings: Record<SessionEnding, string> = {
+const signInWords: TerminalWords = {
+  opening: "Opening the sign-in",
   ended: "The sign-in ended.",
-  unexpected: stopped,
-  "resume-failed": stopped,
+  stopped: "The sign-in stopped before it finished. Nothing changed, so try it again.",
 };
+
+function endedWith(words: TerminalWords, ending: SessionEnding): string {
+  return ending === "ended" ? words.ended : words.stopped;
+}
 
 export function SignInTerminal({
   signIn,
+  words = signInWords,
   onDone,
   onClose,
   onAskLink,
@@ -45,8 +55,9 @@ export function SignInTerminal({
 }: SignInTerminalProps) {
   const host = useRef<HTMLDivElement>(null);
   const outward = useRef({ onDone, onAskLink, notify });
-  const [notice, setNotice] = useState<string | undefined>(opening);
+  const [notice, setNotice] = useState<string | undefined>(words.opening);
   const [asked] = useState(signIn);
+  const [said] = useState(words);
 
   useEffect(() => {
     outward.current = { onDone, onAskLink, notify };
@@ -81,7 +92,7 @@ export function SignInTerminal({
     });
     const stopExit = subscribe("terminal.exit", ({ id: from, ending }) => {
       if (from !== id) return;
-      end(endings[ending]);
+      end(endedWith(said, ending));
       outward.current.onDone();
     });
     let queue: Promise<unknown> = invoke("terminal.start", {
@@ -91,7 +102,7 @@ export function SignInTerminal({
       rows: signInRows,
     }).then((result) => {
       if (!current) return;
-      if (result.ok) setNotice((now) => (now === opening ? undefined : now));
+      if (result.ok) setNotice((now) => (now === said.opening ? undefined : now));
       else end(result.error.message);
     });
     const input = terminal.onData((data) => {
@@ -130,7 +141,7 @@ export function SignInTerminal({
       void invoke("terminal.close", { id });
       terminal.dispose();
     };
-  }, [asked]);
+  }, [asked, said]);
 
   return (
     <div data-testid="sign-in-terminal" className="flex flex-col gap-2">

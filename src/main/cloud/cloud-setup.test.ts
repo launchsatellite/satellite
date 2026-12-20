@@ -210,6 +210,28 @@ describe("setting up the cloud", () => {
     expect(broken.status()).toBe("stopped");
   });
 
+  it("holds the base open for its terminal, then reads it again and lets it sleep", async () => {
+    const { base, settled, status } = await vercelWith();
+    base.follow(mine);
+    await settled();
+    await expect(base.open()).rejects.toThrow("didn't open");
+    expect((await settled()).problem?.text).toContain("Set it up again");
+    base.setUp("fra1");
+    await settled();
+    const { args, close } = await base.open();
+    expect(args).toContain("satellite-base");
+    expect(base.view().working).toBe("terminal");
+    expect(status()).toBe("running");
+    await expect(base.open()).rejects.toThrow("still setting something up");
+    close();
+    expect(await settled()).toMatchObject({ base: { state: "ready" }, problem: null });
+    expect(status()).toBe("stopped");
+    await base.open();
+    base.follow(null);
+    await base.settled();
+    expect(status()).toBe("stopped");
+  });
+
   it("stops a base whose answer was lost, and reads it when set up again", async () => {
     const { base, requests, settled, status } = await vercelWith({ loses: true });
     base.follow(mine);
