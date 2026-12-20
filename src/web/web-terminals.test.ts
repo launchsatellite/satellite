@@ -80,7 +80,8 @@ describe("createWebTerminals", () => {
     const [socket] = sockets;
     expect(addresses).toEqual([`${pass.url}?token=${pass.token}`]);
     expect(JSON.parse(String(socket?.sent[0]))).toMatchObject({
-      ...{ type: "start", command: "node", env: [], cwd: "/vercel", cols: 80, rows: 24 },
+      ...{ type: "start", command: "node", cwd: "/vercel", cols: 80, rows: 24 },
+      env: ["TERM=xterm-256color"],
       args: ["/vercel/.satellite/kit.mjs", "open", expect.stringContaining(id)],
     });
     const bytes = new TextEncoder().encode("é");
