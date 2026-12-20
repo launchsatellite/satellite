@@ -381,14 +381,14 @@ describe("createTerminalSessions", () => {
     expect(openBase).toHaveBeenCalledTimes(1);
     expect(sessions.roots()).toEqual([]);
     expect(close).not.toHaveBeenCalled();
-    ptys[0]?.exit(130);
+    ptys[0]?.exit(1);
     await vi.waitFor(() => {
       expect(close).toHaveBeenCalled();
     }, waitLong);
     expect(sent).toHaveBeenCalledWith(expect.anything(), "terminal.exit", {
       id: terminalId(1),
-      exitCode: 130,
-      ending: "ended",
+      exitCode: 1,
+      ending: "unexpected",
     });
     await handlers["terminal.start"]({ id: terminalId(3), ...asks }, mine);
     const isClosed = openBase.mock.lastCall?.[0];

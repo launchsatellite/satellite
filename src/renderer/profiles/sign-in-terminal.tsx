@@ -8,7 +8,14 @@ import { textChunks } from "../../shared/text-chunks.ts";
 import { invoke, subscribe } from "../bridge/bridge-client.ts";
 import { linkFollow } from "../terminal/link-follow.ts";
 import { newTerminal } from "../terminal/new-terminal.ts";
-import { pastedText } from "../terminal/pasted-text.ts";
+import { PasteDialog } from "../terminal/paste-dialog.tsx";
+import {
+  checkedPasteChars,
+  endedPaste,
+  longPaste,
+  pastedText,
+  shellPaste,
+} from "../terminal/pasted-text.ts";
 import { opensLink } from "../terminal/terminal-keys.ts";
 import { terminalTheme } from "../terminal/terminal-theme.ts";
 import { Button } from "../ui/button.tsx";
@@ -58,6 +65,7 @@ export function SignInTerminal({
   const [notice, setNotice] = useState<string | undefined>(words.opening);
   const [asked] = useState(signIn);
   const [said] = useState(words);
+  const [pasting, setPasting] = useState<{ text: string; paste: () => void } | null>(null);
 
   useEffect(() => {
     outward.current = { onDone, onAskLink, notify };
@@ -115,7 +123,22 @@ export function SignInTerminal({
       if (data === null) return;
       event.preventDefault();
       event.stopPropagation();
-      terminal.paste(pastedText(data.getData("text/plain")));
+      const raw = data.getData("text/plain");
+      if (asked.program !== "cloud-base") {
+        terminal.paste(pastedText(raw));
+        return;
+      }
+      const { text, asks } = shellPaste(raw);
+      if (text === "" || terminal.options.disableStdin === true) return;
+      if (!asks) terminal.paste(text);
+      else if (text.length > checkedPasteChars) outward.current.notify(longPaste, "error");
+      else {
+        const paste = () => {
+          if (current && terminal.options.disableStdin !== true) terminal.paste(text);
+          else outward.current.notify(endedPaste, "error");
+        };
+        setPasting({ text, paste });
+      }
     };
     element.addEventListener("paste", pasteClipboard, true);
     const observer = new ResizeObserver(() => {
@@ -156,6 +179,19 @@ export function SignInTerminal({
           Close
         </Button>
       </div>
+      {pasting !== null && (
+        <PasteDialog
+          text={pasting.text}
+          returnFocusTo="close-sign-in"
+          onClose={() => {
+            setPasting(null);
+          }}
+          onConfirm={() => {
+            pasting.paste();
+            setPasting(null);
+          }}
+        />
+      )}
     </div>
   );
 }
