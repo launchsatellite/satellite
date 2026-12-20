@@ -270,7 +270,12 @@ export function createCopyFollower(api: WebApi) {
       show();
       const reply = await api.act(call);
       mine.hasEnded = true;
-      if (!heedAll(reply)) await askAnew();
+      if (heedAll(reply)) {
+        acting.delete(place);
+        show();
+      } else {
+        await askAnew();
+      }
       if (!reply.ok) await reading.get(place)?.done;
       return resultOf(reply);
     },
