@@ -411,7 +411,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const cloudNow = useCloud();
   const cloud = cloudNow ?? null;
   const cloudPlaces = useCloudPlaces(cloud, projects);
-  const { copyOf, projectOf, alone, learn } = cloudPlaces;
+  const { copyOf, projectOf, alone, signedOut, learn } = cloudPlaces;
   const places = useMemo(
     () => placesOf(projects, deck)?.concat(cloudPlaces.places),
     [projects, deck, cloudPlaces],
@@ -437,7 +437,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const pageRepo =
     openPage?.kind === "repo" ? projects?.find(({ id }) => id === openPage.projectId) : undefined;
   const pageSection = openPage?.kind === "repo" ? openPage.section : undefined;
-  const pageCopy = pageRepo && copyOf.get(pageRepo.id);
+  const pageCopy = signedOut ? undefined : pageRepo && copyOf.get(pageRepo.id);
   const cloudProject =
     openPage?.kind === "cloud-copy"
       ? projects?.find(({ id }) => id === openPage.projectId)
@@ -450,6 +450,11 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const addCloudCopy = useCallback((projectId: string) => {
     setPage({ kind: "cloud-copy", projectId });
   }, []);
+  const connectCloud = signedOut
+    ? () => {
+        setPage({ kind: "settings", section: "settings-cloud" });
+      }
+    : undefined;
   const [creating, setCreating] = useState(false);
   const [archiving, setArchiving] = useState<{
     project: ProjectView;
@@ -806,7 +811,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       learn(project.id, copy.repository);
       setCloudFront((current) => new Set(current).add(project.id));
       setLanded((count) => count + 1);
-      notify(`Cloned ${visibleText(project.name)} into ${visibleText(folder)}.`, "info");
+      notify(`Cloned ${project.name} into ${folder}.`, "info");
     });
   };
   const cancelClone = () => {
@@ -815,7 +820,8 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     });
   };
   const [askedAct, setAskedAct] = useState<AskedAct | null>(null);
-  const askedCopy = askedAct === null ? undefined : cloudPlaces.copies.get(askedAct.id);
+  const askedCopy =
+    askedAct === null || signedOut ? undefined : cloudPlaces.copies.get(askedAct.id);
   if (askedAct !== null && askedCopy === undefined) setAskedAct(null);
   const actOn = (copy: CloudCopyView, act: CloudAct, size: CloudSize | null = null) => {
     setAskedAct(null);
@@ -2705,6 +2711,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                       addCloudCopy(owner);
                     }
               }
+              onConnect={connectCloud}
             />
           )}
         </>
@@ -2806,25 +2813,26 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
         };
   const reads = (id: PanelId) => railReads && panels.isOpen(id);
   const copyOwner = copyHere && projectOf(copyHere.id);
-  const cloudPanel: PanelView | false = copyHere !== undefined && {
-    id: "cloud",
-    summary: <CloudSummary copy={copyHere} />,
-    body: railOpen && panels.isOpen("cloud") && (
-      <CloudPanel
-        copy={copyHere}
-        onAct={(one) => {
-          askAct(copyHere, one, panelHeaderId("cloud"));
-        }}
-        onSettings={
-          copyOwner === undefined
-            ? undefined
-            : () => {
-                setPage({ kind: "repo", projectId: copyOwner, section: "project-cloud" });
-              }
-        }
-      />
-    ),
-  };
+  const cloudPanel: PanelView | false = copyHere !== undefined &&
+    !signedOut && {
+      id: "cloud",
+      summary: <CloudSummary copy={copyHere} />,
+      body: railOpen && panels.isOpen("cloud") && (
+        <CloudPanel
+          copy={copyHere}
+          onAct={(one) => {
+            askAct(copyHere, one, panelHeaderId("cloud"));
+          }}
+          onSettings={
+            copyOwner === undefined
+              ? undefined
+              : () => {
+                  setPage({ kind: "repo", projectId: copyOwner, section: "project-cloud" });
+                }
+          }
+        />
+      ),
+    };
   const placePanels: readonly (PanelView | false)[] =
     changesHere === null || selectedProject === undefined || selectedWorkspace === undefined
       ? []
@@ -2981,6 +2989,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                 cloning={cloning}
                 onClone={cloneCopy}
                 onCancelClone={cancelClone}
+                onConnect={connectCloud}
                 cloudInFront={cloudInFront}
                 onSwap={swapPlace}
                 frame={frameLook}

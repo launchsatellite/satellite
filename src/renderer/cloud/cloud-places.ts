@@ -1,5 +1,13 @@
 import type { CloudCopyView, CloudView, ProjectView } from "../../shared/bridge-contract.ts";
 
+export interface SeenCopies {
+  account: string | null;
+  team: string | null;
+  list: readonly CloudCopyView[];
+}
+
+export const nothingSeen: SeenCopies = { account: null, team: null, list: [] };
+
 const asleepWorkspace: ProjectView["workspaces"][number] = {
   key: "main",
   name: null,
@@ -44,6 +52,37 @@ export function copiesOfProjects(
     else paired.set(project[0], copy);
   }
   return { paired, alone };
+}
+
+export function isSignedOut(cloud: CloudView | null): boolean {
+  const state = cloud?.account.state;
+  return state === "signed-out" || state === "signing-in";
+}
+
+export function seenAfter(seen: SeenCopies, cloud: CloudView | null): SeenCopies {
+  if (cloud?.account.state !== "connected") return seen;
+  const { account } = cloud.account;
+  const team = cloud.account.team?.id ?? null;
+  const isSame = seen.account === account && seen.team === team;
+  const list = cloud.copies.read && team !== null ? cloud.copies.list : isSame ? seen.list : [];
+  return isSame && seen.list === list ? seen : { account, team, list };
+}
+
+export function lastSeen(copy: CloudCopyView): CloudCopyView {
+  return {
+    ...copy,
+    since: 0,
+    sleepsAt: null,
+    stopsAt: null,
+    deletedAt: null,
+    setup: null,
+    variables: null,
+    github: null,
+    working: false,
+    sessions: [],
+    agents: [],
+    step: copy.state === "on" ? null : copy.step,
+  };
 }
 
 export function aloneInOrder(copies: readonly CloudCopyView[]): CloudCopyView[] {
