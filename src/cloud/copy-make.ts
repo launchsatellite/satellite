@@ -3,6 +3,7 @@ import type { AgentId } from "../shared/bridge-contract.ts";
 import { CloudRefusal, CloudTrouble, type CloudClient } from "./cloud-client.ts";
 import {
   baseId,
+  deckId,
   unknownWork,
   type CloudCopy,
   type CopyRef,
@@ -22,8 +23,17 @@ export interface NewCopy {
 }
 
 const base = { kind: "base", id: baseId } as const;
-const prepareMs = 30_000;
-const lateMs = 4000;
+export const prepareMs = 30_000;
+export const lateMs = 4000;
+export const deckChoices: NewCopy = {
+  repository: null,
+  agent: "claude",
+  size: 2,
+  quiet: "30m",
+  setup: "",
+};
+export const deckCall = { copy: deckId, repository: null, setup: "" } as const;
+export const hasDeck = "The Deck already has a cloud copy.";
 export const unstarted = "The new copy didn't start. Try again.";
 export const partLeft = "A part of it may be left in satellite-cloud on vercel.com.";
 
