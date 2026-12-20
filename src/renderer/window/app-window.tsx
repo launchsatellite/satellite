@@ -808,7 +808,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       learn(project.id, copy.repository);
       setCloudFront((current) => new Set(current).add(project.id));
       setLanded((count) => count + 1);
-      notify(`Cloned ${visibleText(project.name)} into ${visibleText(folder)}.`, "info");
+      notify(`Cloned ${project.name} into ${folder}.`, "info");
     });
   };
   const cancelClone = () => {
