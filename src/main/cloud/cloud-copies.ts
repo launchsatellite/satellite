@@ -14,6 +14,7 @@ import {
   freshCopy,
   movedOn,
   removeCopy,
+  restartCopy,
   stopCopy,
   wakeCopy,
 } from "../../cloud/copy-acts.ts";
@@ -91,6 +92,7 @@ const unreached = "Satellite couldn't reach that session. It may still run in th
 
 const actStates = {
   stop: "stopping",
+  restart: "waking",
   wake: "waking",
   remove: "removing",
   retry: "making",
@@ -335,6 +337,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     const current = isSame ? one : { ...one, report: null, problem: null };
     current.copy = fresh;
     if (act === "stop") await stopCopy(client, current, cloudProblem);
+    else if (act === "restart") await restartCopy(client, current, cloudProblem, signal);
     else if (act === "wake") await wakeCopy(client, fresh, signal);
     else if (act === "retry") await retry(client, current);
     else {

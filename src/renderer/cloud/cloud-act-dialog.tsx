@@ -37,9 +37,10 @@ export function CloudActDialog({
 }) {
   const name = visibleText(copy.repository);
   const removes = act === "remove";
+  const verb = removes ? "Remove" : act === "restart" ? "Restart" : "Stop";
   return (
     <Dialog
-      title={removes ? `Remove the cloud copy of ${name}?` : `Stop the cloud copy of ${name}?`}
+      title={`${verb} the cloud copy of ${name}?`}
       testId="cloud-act-dialog"
       returnFocusTo={returnFocusTo}
       onClose={onClose}
@@ -50,7 +51,7 @@ export function CloudActDialog({
             Cancel
           </Button>
           <Button testId="cloud-act-confirm" onClick={onConfirm}>
-            {removes ? "Remove the copy" : "Stop the copy"}
+            {`${verb} the copy`}
           </Button>
         </>
       }
@@ -70,7 +71,11 @@ export function CloudActDialog({
             </p>
           </>
         ) : (
-          <p>It keeps its files and goes to sleep.</p>
+          <p>
+            {act === "restart"
+              ? "It keeps its files, sleeps and wakes again. Its terminals and servers end."
+              : "It keeps its files and goes to sleep."}
+          </p>
         )}
       </div>
     </Dialog>

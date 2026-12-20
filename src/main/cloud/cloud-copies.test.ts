@@ -362,6 +362,22 @@ describe("cloud copies", () => {
     await reads({ state: "on", unpushed: "fix/login" });
     await copies.stop();
 
+    const again = await kept({ work: { names: ["fix/login"], more: 0 } });
+    await again.reads({ step: "ready" });
+    await again.copies.act(id, "restart", "");
+    expect(again.left()).toMatchObject({ status: "running", tags: { unpushed: "? fix/login" } });
+    const order = again.requests.map(({ path }) => path);
+    expect(order.lastIndexOf(`/v2/sandboxes/satellite-${id}`)).toBeGreaterThan(
+      order.findIndex((path) => path.endsWith("/stop")),
+    );
+    await expect(again.copies.act(id, "wake", "")).rejects.toThrow("changed meanwhile");
+    await again.copies.stop();
+
+    const held = await kept({ stopFails: true });
+    await expect(held.copies.act(id, "restart", "")).rejects.toThrow("Not now");
+    expect(held.left()).toMatchObject({ status: "running" });
+    await held.copies.stop();
+
     const unread = await kept({ unreadable: true });
     await unread.copies.act(id, "stop", "?");
     expect(unread.left()).toMatchObject({ status: "stopped", tags: { unpushed: "?" } });

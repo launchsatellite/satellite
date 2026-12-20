@@ -4,12 +4,14 @@ import { unpushedSoFar, type CloudCopy, type CopyState } from "./cloud-copy.ts";
 import { hasWorkingAgent, readReport, stopNoted } from "./copy-renewal.ts";
 import { unpushedIn, type ReadCopy } from "./unpushed-work.ts";
 
-export type CopyAct = "stop" | "wake" | "remove";
+export type CopyAct = "stop" | "restart" | "wake" | "remove";
 export type SeenCopy = Pick<CloudCopy, "id" | "state" | "session">;
 export type ActTrouble = "gone" | "changed" | "unconfirmed";
 
 const goneEveryMs = 2000;
 const goneTries = 15;
+const asleepEveryMs = 2000;
+const asleepTries = 45;
 const goneStatus = 404;
 const asleepStatus = 410;
 export const movedOn = "That copy changed meanwhile. Try again.";
@@ -57,7 +59,7 @@ async function isGone(
 }
 
 export function fitsAct(act: CopyAct, state: CopyState): boolean {
-  if (act === "stop") return state === "on";
+  if (act === "stop" || act === "restart") return state === "on";
   return act === "remove" || state === "asleep" || state === "failed";
 }
 
@@ -99,6 +101,25 @@ export async function wakeCopy(
   await client.noteUnpushed(copy, unpushedSoFar(copy.unpushed));
   signal.throwIfAborted();
   await client.wake(copy);
+}
+
+export async function restartCopy(
+  client: CloudClient,
+  one: ReadCopy,
+  said: (error: unknown) => string,
+  signal: AbortSignal,
+): Promise<void> {
+  await stopCopy(client, one, said);
+  for (let tries = 0; tries < asleepTries; tries += 1) {
+    const copy = (await client.list(signal)).find(({ id }) => id === one.copy.id);
+    if (copy === undefined) throw new ActRefusal("gone", "That copy is gone.");
+    if (fitsAct("wake", copy.state)) {
+      await wakeCopy(client, copy, signal);
+      return;
+    }
+    await delay(asleepEveryMs, undefined, { signal });
+  }
+  throw new ActRefusal("unconfirmed", "That copy is still stopping. Wake it once it's asleep.");
 }
 
 export async function removeCopy(

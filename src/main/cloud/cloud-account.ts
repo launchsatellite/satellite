@@ -315,7 +315,7 @@ export function createCloudAccount({
       },
       "cloud.act": async ({ copy, act, unpushed }) => {
         allow();
-        if (act === "wake" || act === "retry") await recheckTeam();
+        if (act === "wake" || act === "restart" || act === "retry") await recheckTeam();
         await copies.act(copy, act, unpushed);
         return {};
       },

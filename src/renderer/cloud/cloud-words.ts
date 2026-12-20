@@ -64,9 +64,10 @@ export function copyActs({ state, step, working }: CloudCopyView): CopyAct[] {
     ...(state === "failed" && step === "failed"
       ? [{ act: "retry", name: "Try again", asks: false } as const]
       : []),
-    isDown
-      ? { act: "wake", name: "Wake", asks: false }
-      : { act: "stop", name: "Stop", asks: working },
+    ...(isDown
+      ? [{ act: "wake", name: "Wake", asks: false } as const]
+      : [{ act: "stop", name: "Stop", asks: working } as const]),
+    ...(state === "on" ? [{ act: "restart", name: "Restart", asks: working } as const] : []),
     { act: "remove", name: "Remove…", asks: true },
   ];
 }
