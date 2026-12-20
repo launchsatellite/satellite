@@ -238,6 +238,9 @@ describe.skipIf(process.platform === "win32")("the script in a copy", () => {
 
     for (const refused of [
       [{ name: "PATH", value: "/tmp" }],
+      [{ name: "OPTIND", value: "a[$(touch made)]" }],
+      [{ name: "RANDOM", value: "1" }],
+      [{ name: "BASH_ARGV0", value: "x" }],
       [{ name: "A-B", value: "" }],
       [{ name: "A", value: "one\ntwo" }],
       [variables[0], variables[0]],
