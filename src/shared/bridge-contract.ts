@@ -1394,7 +1394,7 @@ export const bridgeEvents = {
   }),
 };
 
-const bridgeErrorCode = z.enum([
+export const bridgeErrorCode = z.enum([
   "unknown-channel",
   "invalid-request",
   "refused-sender",

@@ -1,0 +1,93 @@
+import type { ReactNode } from "react";
+import { visibleText } from "../shared/visible-text.ts";
+import { Button } from "../renderer/ui/button.tsx";
+import type { WebProblem } from "./web-api-client.ts";
+
+function Centred({
+  testId,
+  title,
+  text,
+  children,
+}: {
+  testId: string;
+  title: string;
+  text: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="grid flex-1 grid-rows-[minmax(24px,2fr)_auto_minmax(24px,3fr)] justify-items-center overflow-y-auto p-6 text-center">
+      <div
+        role="status"
+        data-testid={testId}
+        className="row-start-2 flex max-w-[480px] flex-col items-center gap-2"
+      >
+        <h1 className="text-[16px] font-semibold">{title}</h1>
+        <p className="text-[14px] [overflow-wrap:anywhere] text-fg2">{text}</p>
+        {children !== undefined && <div className="mt-4">{children}</div>}
+      </div>
+    </div>
+  );
+}
+
+export function LoginEnded() {
+  return (
+    <Centred
+      testId="web-login-ended"
+      title="Your Vercel login ended"
+      text="Sign in again to see your cloud copies."
+    >
+      <Button
+        size="large"
+        testId="web-sign-in"
+        onClick={() => {
+          location.reload();
+        }}
+      >
+        Sign in again
+      </Button>
+    </Centred>
+  );
+}
+
+export function WebClosed({
+  message,
+  canAsk,
+  onAgain,
+}: {
+  message: string;
+  canAsk: boolean;
+  onAgain: () => void;
+}) {
+  return (
+    <Centred testId="web-closed" title="The web app is closed" text={visibleText(message)}>
+      <Button size="large" testId="web-again" disabled={!canAsk} onClick={onAgain}>
+        Try again
+      </Button>
+    </Centred>
+  );
+}
+
+export function NoCopies() {
+  return (
+    <Centred
+      testId="web-empty"
+      title="No cloud copies yet"
+      text="Add one from a project's menu in Satellite on your computer."
+    />
+  );
+}
+
+export function ProblemBanner({ problem }: { problem: WebProblem }) {
+  if (problem.kind === "login" || problem.kind === "closed") return null;
+  return (
+    <p
+      role="status"
+      data-testid="web-banner"
+      className="flex-none border-b border-line bg-side px-4 py-2 text-center text-[12px] text-fg2"
+    >
+      {problem.kind === "limit"
+        ? "Vercel asks for a pause. This page updates again by itself."
+        : `${visibleText(problem.message)} Satellite keeps trying.`}
+    </p>
+  );
+}

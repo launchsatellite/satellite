@@ -1,25 +1,83 @@
-import { cp, mkdir, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { isBuiltin } from "node:module";
+import { join, resolve } from "node:path";
+import tailwindcss from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
 import { build, type Plugin } from "vite";
+import { webSecurityPolicy } from "../src/shared/content-security-policy.ts";
 
 const cloudWebFolder = join("out", "web");
 const headers = {
-  "Cache-Control": "no-store",
-  "Content-Security-Policy":
-    "default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  "Content-Security-Policy": webSecurityPolicy(),
   "Cross-Origin-Opener-Policy": "same-origin",
+  "Cross-Origin-Resource-Policy": "same-origin",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=(), clipboard-write=(self)",
   "Referrer-Policy": "no-referrer",
   "X-Content-Type-Options": "nosniff",
 };
 const config = {
   version: 3,
-  routes: [{ src: "/(.*)", headers, continue: true }, { handle: "filesystem" }],
+  routes: [
+    { src: "/(.*)", headers, continue: true },
+    { src: "/(?!assets/)(.*)", headers: { "Cache-Control": "no-store" }, continue: true },
+    { handle: "filesystem" },
+    { handle: "hit" },
+    {
+      src: "/assets/(.*)",
+      headers: { "Cache-Control": "private, max-age=31536000, immutable" },
+      continue: true,
+    },
+  ],
   schedules: { renew: { schedule: "*/15 * * * *", function: "renew" } },
 };
 const functions = {
   api: { maxDuration: 300, supportsResponseStreaming: true },
   renew: { maxDuration: 120, experimentalTriggers: [{ type: "schedule/v1beta" }] },
 };
+
+const scriptTag = /<script\b([^>]*)>(.*?)<\/script\s*>/gis;
+const builtScript = /\ssrc="\/assets\/[^"]+"/;
+const anyScript = /<script\b|\son[a-z]+\s*=|javascript:|\ssrcdoc\s*=/i;
+
+function refuseOtherScripts(file: string, html: string): void {
+  const rest = html.replace(scriptTag, (tag, attributes: string, body: string) =>
+    builtScript.test(attributes) && body.trim() === "" ? "" : tag,
+  );
+  if (anyScript.test(rest))
+    throw new Error(`The web app's ${file} holds a script that isn't one of its own files.`);
+}
+
+function browserOnly(): Plugin {
+  return {
+    name: "satellite-browser-only",
+    enforce: "pre",
+    resolveId(source, importer) {
+      if (!isBuiltin(source)) return null;
+      return this.error(`The web app's page can't import ${source}, asked by ${String(importer)}`);
+    },
+  };
+}
+
+async function buildPage(outDir: string): Promise<void> {
+  await build({
+    configFile: false,
+    logLevel: "warn",
+    root: join("src", "web"),
+    publicDir: false,
+    plugins: [browserOnly(), react(), tailwindcss()],
+    build: {
+      outDir: resolve(outDir),
+      emptyOutDir: true,
+      minify: true,
+      assetsInlineLimit: 0,
+      modulePreload: { polyfill: false },
+    },
+  });
+  for (const file of await readdir(outDir, { recursive: true })) {
+    if (file.endsWith(".html"))
+      refuseOtherScripts(file, await readFile(join(outDir, file), "utf8"));
+  }
+}
 
 async function buildFunction(name: string, outDir: string, settings: object): Promise<void> {
   const folder = join(outDir, "functions", `${name}.func`);
@@ -51,8 +109,7 @@ export async function buildCloudWeb(outDir: string = cloudWebFolder): Promise<vo
   for (const [name, settings] of Object.entries(functions)) {
     await buildFunction(name, outDir, settings);
   }
-  await mkdir(join(outDir, "static"), { recursive: true });
-  await cp(join("src", "web"), join(outDir, "static"), { recursive: true });
+  await buildPage(join(outDir, "static"));
   await writeFile(join(outDir, "config.json"), JSON.stringify(config));
 }
 

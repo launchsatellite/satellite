@@ -103,7 +103,7 @@ Twin is a 9 by 9 pixel planet with two rows slipping in opposite directions, lik
 - Never below 12px. At 16px and under it snaps to whole pixels.
 - One flat colour. Paper on void, void on paper, white on ultraviolet.
 - The wordmark is Funnel Display 700 in lowercase. In a lockup it sits beside Twin at the mark's height.
-- In the app Twin leads the sidebar on the Deck's tile, and the lockup appears only on the website and in the brand's own pieces.
+- In the app Twin leads the sidebar on the Deck's tile, and the lockup appears only on the website, in the web app from 700px and in the brand's own pieces. Under 700px the web app shows Twin alone.
 - In Broadcast the two rows may slip apart and close again, in pixel steps with no easing. In the app Twin holds still.
 
 The app icon is one fixed artwork. The exact Twin sits on a clear plate inside a hand-placed mosaic frame on a 17 by 17 grid, where one Twin pixel equals one mosaic block. Its map lives in BRAND.html chapter 01, and every icon size is exported from that map.
