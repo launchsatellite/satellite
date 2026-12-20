@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { CloudCopyView, CloudView } from "../../shared/bridge-contract.ts";
-import { aloneInOrder, cloudPlace, copiesOfProjects, stillReads } from "./cloud-places.ts";
+import {
+  aloneInOrder,
+  cloudPlace,
+  copiesOfProjects,
+  lastSeen,
+  stillReads,
+} from "./cloud-places.ts";
+import { isOpen } from "./cloud-words.ts";
 
 const copy: CloudCopyView = {
   id: "0b6f2d0e-6a3c-4c1e-9a52-0c8f5d3b7a11",
@@ -49,6 +56,19 @@ describe("cloud places", () => {
     const order = (list: typeof copies) => aloneInOrder(list).map(({ id }) => id);
     expect(order(copies)).toEqual(["3", "1", "2"]);
     expect(order(copies.toReversed())).toEqual(["3", "1", "2"]);
+  });
+});
+
+describe("a copy as Satellite last saw it", () => {
+  it("is never open, so nothing starts or reads in it while Vercel is signed out", () => {
+    const steps = [null, "start", "github", "clone", "setup", "ready", "failed"] as const;
+    for (const state of ["making", "on", "waking", "stopping", "asleep", "failed"] as const) {
+      for (const step of steps) {
+        const seen = lastSeen({ ...copy, state, step, working: true, since: 5, sleepsAt: 9 });
+        expect(isOpen(seen)).toBe(false);
+        expect(seen).toMatchObject({ state, working: false, since: 0, sleepsAt: null });
+      }
+    }
   });
 });
 

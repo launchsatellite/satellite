@@ -1,16 +1,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CloudCopyView, CloudView, ProjectView } from "../../shared/bridge-contract.ts";
 import { invoke } from "../bridge/bridge-client.ts";
-import { aloneInOrder, cloudPlace, copiesOfProjects } from "./cloud-places.ts";
+import {
+  aloneInOrder,
+  cloudPlace,
+  copiesOfProjects,
+  isSignedOut,
+  lastSeen,
+} from "./cloud-places.ts";
 
 export interface CloudPlaces {
   copies: ReadonlyMap<string, CloudCopyView>;
   places: readonly ProjectView[];
   copyOf: ReadonlyMap<string, CloudCopyView>;
   alone: ReadonlyMap<string, CloudCopyView>;
+  signedOut: boolean;
   learn: (projectId: string, repository: string) => void;
   projectOf: (copyId: string) => string | undefined;
 }
+
+const noCopies: readonly CloudCopyView[] = [];
 
 export function useCloudPlaces(
   cloud: CloudView | null,
@@ -18,7 +27,13 @@ export function useCloudPlaces(
 ): CloudPlaces {
   const [repositories, setRepositories] = useState<ReadonlyMap<string, string>>();
   const asked = useRef<{ readonly wanted: string }>(undefined);
-  const list = cloud?.copies.list;
+  const [seen, setSeen] = useState(noCopies);
+  const signedOut = isSignedOut(cloud);
+  if (cloud?.account.state === "connected" && cloud.copies.read && cloud.copies.list !== seen) {
+    setSeen(cloud.copies.list);
+  }
+  const frozen = useMemo(() => seen.map(lastSeen), [seen]);
+  const list = signedOut ? frozen : cloud?.copies.list;
   const wanted =
     list === undefined || list.length === 0
       ? ""
@@ -60,8 +75,9 @@ export function useCloudPlaces(
       places: copies.map(cloudPlace),
       copyOf: paired,
       alone: new Map(unpaired.map((copy) => [copy.id, copy])),
+      signedOut,
       learn,
       projectOf: (copyId) => owners.get(copyId),
     };
-  }, [list, repositories, learn]);
+  }, [list, repositories, signedOut, learn]);
 }

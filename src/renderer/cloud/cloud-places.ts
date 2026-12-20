@@ -46,6 +46,24 @@ export function copiesOfProjects(
   return { paired, alone };
 }
 
+export function isSignedOut(cloud: CloudView | null): boolean {
+  const state = cloud?.account.state;
+  return state === "signed-out" || state === "signing-in";
+}
+
+export function lastSeen(copy: CloudCopyView): CloudCopyView {
+  return {
+    ...copy,
+    since: 0,
+    sleepsAt: null,
+    stopsAt: null,
+    working: false,
+    sessions: [],
+    agents: [],
+    step: copy.state === "on" ? null : copy.step,
+  };
+}
+
 export function aloneInOrder(copies: readonly CloudCopyView[]): CloudCopyView[] {
   return copies.toSorted(
     (a, b) => a.repository.localeCompare(b.repository, "en") || (a.id < b.id ? -1 : 1),

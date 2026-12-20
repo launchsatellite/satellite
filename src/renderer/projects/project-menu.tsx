@@ -21,6 +21,7 @@ interface ProjectMenuProps {
   onAddCloudCopy: (() => void) | undefined;
   copy: CloudCopyView | undefined;
   clone: CloneAct | undefined;
+  onConnect: (() => void) | undefined;
   onCloudAct: (act: CopyAct) => void;
   onShowAgents: () => void;
   onSettings: () => void;
@@ -46,6 +47,7 @@ export function ProjectMenu({
   onAddCloudCopy,
   copy,
   clone,
+  onConnect,
   onCloudAct,
   onShowAgents,
   onSettings,
@@ -60,7 +62,8 @@ export function ProjectMenu({
   useEffect(() => {
     if (moved > 0) trigger.current?.focus();
   }, [moved]);
-  const opensPage = copy === undefined || waitingWords(copy).act === "page";
+  const opensPage =
+    copy === undefined || (onConnect === undefined && waitingWords(copy).act === "page");
   const showAgents: Item = {
     key: "agents",
     icon: "agents",
@@ -101,7 +104,7 @@ export function ProjectMenu({
   ];
   const items = cloneItem === undefined ? localItems : [cloneItem, showAgents];
   const removeLabel = clone === undefined ? "Remove the cloud copy…" : "Remove from the cloud…";
-  const acts = copy === undefined ? [] : copyActs(copy);
+  const acts = copy === undefined || onConnect !== undefined ? [] : copyActs(copy);
   const choose =
     (run: () => void, moves = false, keepsFocus = moves) =>
     () => {
@@ -181,6 +184,13 @@ export function ProjectMenu({
                   Cloud
                   <CopyReadout copy={copy} />
                 </Menu.GroupLabel>
+                {onConnect !== undefined && (
+                  <MenuItem
+                    label="Connect Vercel"
+                    testId={`menu-${testId}-cloud-connect`}
+                    onClick={choose(onConnect)}
+                  />
+                )}
                 {acts.map((one) => (
                   <MenuItem
                     key={one.act}

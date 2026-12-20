@@ -67,6 +67,7 @@ interface SidebarProps {
   cloning: string | null;
   onClone: (copy: CloudCopyView) => void;
   onCancelClone: () => void;
+  onConnect: (() => void) | undefined;
   cloudInFront: (projectId: string) => boolean;
   onSwap: (projectId: string, toCloud: boolean) => void;
   deck: ReactNode;
@@ -549,6 +550,7 @@ function ProjectRows({
   tabsFor,
   copy,
   clone,
+  onConnect,
   inCloud,
   onSwap,
 }: {
@@ -576,6 +578,7 @@ function ProjectRows({
   tabsFor: SidebarProps["tabsFor"];
   copy: CloudCopyView | undefined;
   clone: CloneAct | undefined;
+  onConnect: SidebarProps["onConnect"];
   inCloud: boolean;
   onSwap: () => void;
 }) {
@@ -752,6 +755,7 @@ function ProjectRows({
         }
         copy={copy}
         clone={clone}
+        onConnect={onConnect}
         onCloudAct={(act) => {
           if (copy !== undefined) onCloudAct(copy, act, `menu-${testId}`);
         }}
@@ -947,6 +951,7 @@ export function Sidebar({
   cloning,
   onClone,
   onCancelClone,
+  onConnect,
   cloudInFront,
   onSwap,
   deck,
@@ -1149,6 +1154,7 @@ export function Sidebar({
                         tabsFor={tabsFor}
                         copy={copy ?? copyOf.get(id)}
                         clone={cloneOf(copy)}
+                        onConnect={onConnect}
                         inCloud={copy !== undefined || cloudInFront(id)}
                         onSwap={() => {
                           onSwap(id, !cloudInFront(id));
