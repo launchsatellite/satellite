@@ -444,6 +444,37 @@ describe("the web app's function", () => {
     expect((await call(ask)).error).toEqual({ code: "copy-refused", message: "No." });
   });
 
+  it("stops waiting on a copy's read once the page stops waiting for it", async () => {
+    vi.spyOn(console, "error").mockReturnValue();
+    vercel();
+    const theirs = globalThis.fetch;
+    const reached = Promise.withResolvers<null>();
+    vi.stubGlobal("fetch", (address: URL, init: RequestInit) => {
+      if (!address.pathname.endsWith("/cmd")) return theirs(address, init);
+      reached.resolve(null);
+      return new Promise((_, reject) => {
+        init.signal?.addEventListener("abort", () => {
+          reject(new Error("The read was let go."));
+        });
+      });
+    });
+    const leaving = new AbortController();
+    const workspace = { projectId: id, workspace: "main" };
+    const find = { workspace, query: "cart" };
+    const ask = { call: "ask", copy: id, channel: "files.find", request: find };
+    const answer = POST(
+      new Request(`https://${host}/api`, {
+        method: "POST",
+        headers: new Headers(page),
+        body: JSON.stringify(ask),
+        signal: leaving.signal,
+      }),
+    );
+    await reached.promise;
+    leaving.abort();
+    expect((await answer).ok).toBe(false);
+  });
+
   it("hands out a pass only for the run that is on and only to Vercel's own host", async () => {
     vi.spyOn(console, "error").mockReturnValue();
     const { sent } = vercel();

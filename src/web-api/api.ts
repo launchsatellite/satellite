@@ -136,14 +136,14 @@ function requestInside(copy: string, request: unknown): unknown {
 async function answerOfCopy(
   client: CloudClient,
   { copy, channel, request }: Extract<WebCall, { call: "ask" }>,
+  signal: AbortSignal,
 ): Promise<unknown> {
   const session = await sessionOn(client, copy);
-  const value = await askCopy(client, session, channel, requestInside(copy, request)).catch(
-    (error: unknown) => {
-      if (channel === "processes.stop" && error instanceof CopyRefusal && error.isGone) return {};
-      throw error;
-    },
-  );
+  const inside = requestInside(copy, request);
+  const value = await askCopy(client, session, channel, inside, signal).catch((error: unknown) => {
+    if (channel === "processes.stop" && error instanceof CopyRefusal && error.isGone) return {};
+    throw error;
+  });
   if (channel !== "processes.list") return value;
   return processesOf(placeOf({ kind: copy === deckCopy ? "deck" : "project", id: copy }), value);
 }
@@ -222,7 +222,11 @@ async function tell(
   return done;
 }
 
-async function resultOf(client: CloudClient, asked: WebCall): Promise<WebAnswer<unknown>> {
+async function resultOf(
+  client: CloudClient,
+  asked: WebCall,
+  signal: AbortSignal,
+): Promise<WebAnswer<unknown>> {
   switch (asked.call) {
     case "list":
       return { ok: true, value: (await copiesOf(client)).map(shown) };
@@ -231,7 +235,7 @@ async function resultOf(client: CloudClient, asked: WebCall): Promise<WebAnswer<
       return { ok: true, value: await reportOf(client, session, asked.since) };
     }
     case "ask":
-      return { ok: true, value: await answerOfCopy(client, asked) };
+      return { ok: true, value: await answerOfCopy(client, asked, signal) };
     case "key": {
       const { id, name, since } = asked;
       return tell(client, asked.copy, (session) =>
@@ -313,7 +317,7 @@ export async function POST(request: Request): Promise<Response> {
     await behindLogin(request);
     const pass = projectPass(request.headers.get("x-vercel-oidc-token"));
     const client = clientOf(pass);
-    return answerOf(await resultOf(client, asked));
+    return answerOf(await resultOf(client, asked, request.signal));
   } catch (error) {
     const { status, code, message } = refusalOf(error);
     if (status >= 500) {

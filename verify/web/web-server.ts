@@ -88,7 +88,7 @@ async function bodyOf(request: IncomingMessage): Promise<Buffer<ArrayBuffer>> {
   return Buffer.concat(chunks);
 }
 
-async function asked(request: IncomingMessage): Promise<Request> {
+async function asked(request: IncomingMessage, signal: AbortSignal): Promise<Request> {
   const { host = "", origin } = request.headers;
   const headers = new Headers();
   for (const [name, value] of Object.entries(request.headers)) {
@@ -98,7 +98,7 @@ async function asked(request: IncomingMessage): Promise<Request> {
   headers.set("x-vercel-oidc-token", token);
   const method = request.method ?? "GET";
   const body = method === "GET" || method === "HEAD" ? null : await bodyOf(request);
-  return new Request(`https://${host}/api`, { method, headers, body });
+  return new Request(`https://${host}/api`, { method, headers, body, signal });
 }
 
 globalThis.fetch = standInFetch;
@@ -124,7 +124,11 @@ async function answer(request: IncomingMessage, response: ServerResponse): Promi
     return;
   }
   if (path === "/api") {
-    const said = await POST(await asked(request));
+    const leaving = new AbortController();
+    response.on("close", () => {
+      if (!response.writableFinished) leaving.abort();
+    });
+    const said = await POST(await asked(request, leaving.signal));
     const headers = new Headers(headersFor(path, "filesystem"));
     for (const [name, value] of said.headers) headers.set(name, value);
     response.writeHead(said.status, Object.fromEntries(headers));
