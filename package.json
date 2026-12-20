@@ -18,7 +18,7 @@
     "package": "electron-builder --publish never",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "lint": "eslint --max-warnings 0 .",
+    "lint": "node --max-old-space-size=4096 node_modules/eslint/bin/eslint.js --max-warnings 0 .",
     "typecheck": "tsc -p tsconfig.json && tsc -p src/renderer/tsconfig.json && tsc -p src/extension-view/tsconfig.json && tsc -p verify/tsconfig.json",
     "test": "vitest run",
     "verify": "node verify/cli.ts",
