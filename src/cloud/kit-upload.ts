@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { brotliCompressSync } from "node:zlib";
-import type { CloudClient, CommandResult } from "./cloud-client.ts";
+import { CloudRefusal, type CloudClient, type CommandResult } from "./cloud-client.ts";
 import { kitArguments, kitCalls, kitFile, type KitVerb } from "./kit-calls.ts";
 import type { z } from "zod";
 
@@ -32,7 +32,7 @@ export async function uploadKit(client: CloudClient, session: string, kit: Kit):
   if (result.exitCode !== 0) throw new Error("Satellite couldn't put its script into that copy.");
 }
 
-export function callKit<V extends KitVerb>(
+export async function callKit<V extends KitVerb>(
   client: CloudClient,
   session: string,
   verb: V,
@@ -40,11 +40,15 @@ export function callKit<V extends KitVerb>(
   timeoutMs: number,
   signal?: AbortSignal,
 ): Promise<CommandResult> {
-  return client.execute(session, {
+  const running = client.execute(session, {
     command: "node",
     args: [kitPath, ...kitArguments(verb, call)],
     folder: home,
     timeoutMs,
     ...(signal === undefined ? {} : { signal }),
+  });
+  return running.catch((error: unknown) => {
+    const quotes = error instanceof CloudRefusal && error.status > 0 && error.status !== 401;
+    throw quotes ? new CloudRefusal(error.status, `Error ${String(error.status)}.`) : error;
   });
 }

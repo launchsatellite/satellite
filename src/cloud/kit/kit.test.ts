@@ -7,6 +7,7 @@ import {
   readFileSync,
   realpathSync,
   renameSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -220,6 +221,7 @@ describe.skipIf(process.platform === "win32")("the script in a copy", () => {
     const before = report();
     expect(call("variables", { variables }).status).toBe(0);
     expect(report()).toMatchObject({ variables, setupCommand: "" });
+    expect(statSync(join(home, ".satellite", "variables.json")).mode & 0o777).toBe(0o600);
     expect(report().stamp).not.toBe(before.stamp);
     const folder = join(home, "projects", "shop");
     const show = `printf '%s|' "$word" "\${EMPTY-unset}" "$1" "$2" > seen.txt`;

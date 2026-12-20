@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { CloudRefusal, type CloudRequest } from "../../cloud/cloud-client.ts";
@@ -35,6 +35,8 @@ const signInCall = (id: string): SessionOpen => ({
   firstMessage: null,
 });
 const kit = { version: "a".repeat(64), packed: "cGFja2Vk" };
+
+const stampOf = (held: unknown) => createHash("sha256").update(JSON.stringify(held)).digest("hex");
 
 interface Options {
   prepares?: boolean;
@@ -97,7 +99,7 @@ function cloudWith({
     };
   };
   const report = () => ({
-    ...{ version: kitVersion, stamp: "b".repeat(64), at: 1 + idleMs, activeAt: 1 },
+    ...{ version: kitVersion, stamp: stampOf([work, sessions]), at: 1 + idleMs, activeAt: 1 },
     step: work === undefined ? "github" : "ready",
     ...{
       setup: "none",

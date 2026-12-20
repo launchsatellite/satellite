@@ -25,7 +25,7 @@ import {
   type CopyAct,
 } from "./cloud-words.ts";
 
-type Tuning = Pick<CloudCopyView, "quiet" | "keep" | "network">;
+type Tuning = Partial<Pick<CloudCopyView, "quiet" | "keep" | "network">>;
 type Answer = Promise<BridgeResult<unknown>>;
 export interface CloudSettingsProps {
   copy: CloudCopyView;
@@ -348,10 +348,12 @@ function Github({
 
 function Network({
   network,
+  opened,
   locked,
   onChange,
 }: {
   network: CloudNetwork;
+  opened: boolean;
   locked: boolean;
   onChange: (network: CloudNetwork) => Promise<boolean>;
 }) {
@@ -390,6 +392,14 @@ function Network({
           ]}
         />
       </Row>
+      {opened && (
+        <Under>
+          <p data-testid="cloud-network-opened" className="text-[12px] break-words text-fg2">
+            You chose Only listed, but Vercel reports a network Satellite reads as Anywhere. Choose
+            Only listed to put it back, then add your own hosts again.
+          </p>
+        </Under>
+      )}
       {network.kind === "listed" && (
         <>
           <Under>
@@ -499,9 +509,9 @@ export function CloudSettings({
 }: CloudSettingsProps) {
   const [busy, setBusy] = useState(false);
   const [asked, setAsked] = useState<Tuning | null>(null);
-  const { quiet, keep, network } = asked ?? copy;
+  const { quiet, keep, network } = { ...copy, ...asked };
   const asleep = copy.state === "asleep";
-  const wakesToKeep = asleep || (asked !== null && copy.state === "waking");
+  const wakesToKeep = asleep || (asked?.keep !== undefined && copy.state === "waking");
   const locked = busy || !(asleep || copy.state === "on");
   const acts = copyActs(copy);
   const run = (act: CopyAct["act"]) => {
@@ -523,10 +533,9 @@ export function CloudSettings({
     if ("error" in rest) notify(rest.error.message, "error");
     return ok;
   };
-  const tune = (change: Partial<Tuning>): Promise<boolean> => {
-    const next = { quiet: copy.quiet, keep: copy.keep, network: copy.network, ...change };
-    setAsked(next);
-    return saved(onTune(next));
+  const tune = (change: Tuning): Promise<boolean> => {
+    setAsked(change);
+    return saved(onTune(change));
   };
   return (
     <section
@@ -612,7 +621,12 @@ export function CloudSettings({
         />
       </CloudCard>
       <CloudCard name="Reach" testId="cloud-reach">
-        <Network network={network} locked={locked} onChange={(next) => tune({ network: next })} />
+        <Network
+          network={network}
+          opened={asked?.network === undefined && copy.confined && network.kind === "anywhere"}
+          locked={locked}
+          onChange={(next) => tune({ network: next })}
+        />
       </CloudCard>
       <CloudCard name="Remove" testId="cloud-remove-card">
         <Row

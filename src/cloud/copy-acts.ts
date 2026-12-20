@@ -149,13 +149,14 @@ export async function tuneCopy(
   said: (error: unknown) => string,
   signal: AbortSignal,
 ): Promise<void> {
-  if (copy.state !== "asleep" || copy.keep === asked.keep) {
+  const { keep = copy.keep } = asked;
+  if (copy.state !== "asleep" || copy.keep === keep) {
     await client.tune(copy, asked);
     return;
   }
   const tuned = await client.tune(await wake(copy), asked);
   const one = { copy: tuned, report: null, problem: null };
-  await confirmKept(client, await sleepCopy(client, one, said, signal), asked.keep);
+  await confirmKept(client, await sleepCopy(client, one, said, signal), keep);
 }
 
 export async function removeCopy(

@@ -26,6 +26,7 @@ const copy = (more: Partial<CloudCopyView> = {}): CloudCopyView => ({
     stopsAt: null,
     keep: false,
     network: { kind: "listed", hosts: [] },
+    confined: true,
     deletedAt: null,
     setup: null,
     variables: null,
