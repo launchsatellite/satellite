@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ProjectView } from "../../shared/bridge-contract.ts";
 import { repeatedNames, shownProject } from "../../shared/project-names.ts";
-import { isDeck } from "../../shared/deck.ts";
+import { inDeck } from "../../shared/deck.ts";
 import { placeName, sessionSentence, type SessionReason } from "../inbox/inbox.ts";
 import { workspaceLabel } from "../projects/use-projects.ts";
 import { Button } from "../ui/button.tsx";
@@ -41,7 +41,7 @@ function named(reason: SessionReason, projects: readonly ProjectView[]): Named |
   return {
     reason,
     label: workspaceLabel(project, workspace),
-    project: isDeck(project.id) ? "" : shownProject(project, repeatedNames(projects)),
+    project: inDeck(project.id) ? "" : shownProject(project, repeatedNames(projects)),
     agent: reason.agent,
   };
 }

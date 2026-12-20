@@ -1,5 +1,6 @@
 import type { CloudAct, CloudCopyView } from "../shared/bridge-contract.ts";
-import { minuteMs, type CloudCopy } from "./cloud-copy.ts";
+import { deckCopyId } from "../shared/deck.ts";
+import { minuteMs, type CloudCopy, type CopyRef } from "./cloud-copy.ts";
 import type { CopyReport } from "./kit-calls.ts";
 import { unpushedIn } from "./unpushed-work.ts";
 
@@ -56,14 +57,20 @@ function limitsOf({ copy, problem, quietAt: at }: ViewedCopy, free: boolean | nu
   return { stopsAt, sleepsAt: isSure ? Math.min(at, stopsAt) : stopsAt };
 }
 
+export function placeOf({ kind, id }: CopyRef): string {
+  return kind === "deck" ? deckCopyId : id;
+}
+
 export function shownCopy(
   one: ViewedCopy,
   doing: Doing | undefined,
   free: boolean | null,
 ): CloudCopyView[] {
   const { copy, report, problem, isNew } = one;
-  const { id, repository, agent, size, quiet, state, keep, network, confined, deletedAt } = copy;
-  if (copy.kind !== "project" || repository === null) return [];
+  const { agent, size, quiet, state, keep, network, confined, deletedAt } = copy;
+  const id = placeOf(copy);
+  const repository = copy.kind === "deck" ? null : copy.repository;
+  if (copy.kind !== "deck" && repository === null) return [];
   const step = report?.step ?? (isNew ? "start" : null);
   const making = state === "on" && step !== null && step !== "ready";
   const moving = movingState(doing, state);

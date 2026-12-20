@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { agentId, agentKey, type AgentId, type AgentKey } from "../shared/bridge-contract.ts";
 import type { CloudNetwork } from "../shared/cloud-choices.ts";
+import { inDeck } from "../shared/deck.ts";
 import { githubRepository } from "../shared/extensions/official.ts";
 import { visibleText } from "../shared/visible-text.ts";
 import { networkOf } from "./network.ts";
@@ -106,7 +107,8 @@ function refOf(name: string): CopyRef | undefined {
   const id = name.slice(namePrefix.length);
   if (id === baseId) return { kind: "base", id };
   if (id === deckId) return { kind: "deck", id };
-  return z.uuid().safeParse(id).success ? { kind: "project", id } : undefined;
+  const isProject = z.uuid().safeParse(id).success && !inDeck(id.toLowerCase());
+  return isProject ? { kind: "project", id } : undefined;
 }
 
 function isMark(name: string): boolean {
