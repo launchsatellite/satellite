@@ -1,0 +1,158 @@
+import { fork, type ChildProcess } from "node:child_process";
+import { mkdir, mkdtemp, realpath, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  cleanups,
+  electronBinary,
+  forceStop,
+  isStripped,
+  outputDir,
+  removeTemp,
+  shotName,
+  startTimeoutMs,
+  startWindow,
+  stopApp,
+  stopAtExit,
+  stopOnSignals,
+  withTimeout,
+  type AppSession,
+  type RunningApp,
+} from "../driver.ts";
+import { readStandInEvents } from "../stand-ins/stand-in-log.ts";
+import { standInSandboxesFile } from "../stand-ins/vercel-sandboxes.ts";
+import { loadWebScenario, type WebScenario } from "./web-scenario.ts";
+
+const repoRoot = join(import.meta.dirname, "..", "..");
+const markName = /^[a-z][a-z0-9-]{0,40}$/;
+const onlyOurs = "MAP * ~NOTFOUND, EXCLUDE 127.0.0.1";
+
+function sandboxesOf({ copies }: WebScenario): object {
+  const now = Date.now();
+  const sandboxes = copies.map(({ id, repository, settings, status, vcpus, unpushed }) => {
+    const name = `satellite-${id}`;
+    const tags = {
+      ...{ satellite: id === "deck" ? "deck" : "project", settings, unpushed },
+      ...(repository === undefined ? {} : { repository }),
+    };
+    const run = { status, currentSessionId: `ses-${name}`, createdAt: now, statusUpdatedAt: now };
+    const shape = { region: "iad1", timeout: 900_000, vcpus, networkPolicy: { mode: "deny-all" } };
+    return [name, { name, tags, ...run, ...shape }] as const;
+  });
+  return { project: true, grok: false, web: "verify", sandboxes: Object.fromEntries(sandboxes) };
+}
+
+function startServer(home: string, log: string, guarded: boolean) {
+  const server = fork(
+    join(import.meta.dirname, "web-server.ts"),
+    [join(repoRoot, "out", "web"), home, String(guarded)],
+    {
+      env: {
+        SystemRoot: process.env["SystemRoot"],
+        SATELLITE_VERIFY_LOG: log,
+        VERCEL_PROJECT_ID: "prj_verify",
+      },
+      stdio: ["ignore", 2, 2, "ipc"],
+    },
+  );
+  stopAtExit(server);
+  const started = new Promise<string>((resolve, reject) => {
+    server.once("message", (port) => {
+      resolve(`http://127.0.0.1:${JSON.stringify(port)}/`);
+    });
+    server.once("error", reject);
+    server.once("exit", (code) => {
+      reject(new Error(`the web server exited with code ${String(code)}`));
+    });
+  });
+  return { server, address: withTimeout(started, startTimeoutMs, "starting the web server") };
+}
+
+function notOnTheWeb(): Promise<never> {
+  return Promise.reject(new Error("that step needs the app, and this is a web scenario"));
+}
+
+export async function launchWeb(name: string, keep: boolean): Promise<AppSession> {
+  stopOnSignals();
+  const scenario = await loadWebScenario(name);
+  const temp = await realpath(await mkdtemp(join(tmpdir(), "satellite-verify-web-")));
+  const home = join(temp, "home");
+  const log = join(temp, "stand-ins.jsonl");
+  const consoleErrors: string[] = [];
+  const running: RunningApp = { output: "" };
+  let server: ChildProcess | undefined;
+  const close = async () => {
+    const exitedOnItsOwn = await stopApp(running);
+    if (server !== undefined) await forceStop(server);
+    const leftover = await removeTemp(temp, keep);
+    cleanups.delete(close);
+    return leftover === undefined ? { exitedOnItsOwn } : { exitedOnItsOwn, leftover };
+  };
+  cleanups.add(close);
+  try {
+    await mkdir(join(home, "vercel"), { recursive: true });
+    await writeFile(
+      join(home, "vercel", standInSandboxesFile),
+      JSON.stringify(sandboxesOf(scenario)),
+    );
+    const started = startServer(home, log, scenario.guarded);
+    server = started.server;
+    const address = await started.address;
+    const page = await startWindow(
+      {
+        file: electronBinary(),
+        args: [
+          join(import.meta.dirname, "web-browser.ts"),
+          "--remote-debugging-port=0",
+          `--user-data-dir=${join(temp, "browser")}`,
+          `--host-resolver-rules=${onlyOurs}`,
+        ],
+        cwd: temp,
+        origin: "about:blank",
+      },
+      {
+        ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !isStripped(key))),
+        SATELLITE_VERIFY_DRIVER_PID: String(process.pid),
+        SATELLITE_VERIFY_FOLDER_DIALOG: join(temp, "folder-dialog.txt"),
+      },
+      running,
+      consoleErrors,
+    );
+    await page.addInitScript(() => {
+      document.addEventListener("securitypolicyviolation", ({ violatedDirective, blockedURI }) => {
+        console.error(`The policy blocked ${blockedURI} under ${violatedDirective}`);
+      });
+    });
+    await page.goto(address);
+    await page.getByTestId("app-window").waitFor({ timeout: startTimeoutMs });
+    const shots = join(outputDir, `${name}-${new Date().toISOString().replace(/[:.]/g, "-")}`);
+    return {
+      page,
+      pid: running.child?.pid,
+      ...{ home, repo: temp, userHome: temp, gitEnv: {}, consoleErrors, close },
+      folder: () => temp,
+      mark: async (mark) => {
+        if (!markName.test(mark)) throw new Error("a mark is a short kebab-case name");
+        await writeFile(join(home, mark), "");
+      },
+      standInEvents: () => readStandInEvents(log),
+      screenshot: async (shot) => {
+        if (!shotName.test(shot)) throw new Error(`screenshot name ${shot} must be kebab-case`);
+        const path = join(shots, `${shot}.png`);
+        await mkdir(shots, { recursive: true });
+        await page.screenshot({ path });
+        return path;
+      },
+      relaunch: async () => {
+        await page.reload();
+      },
+      ...{ answerFolderDialog: notOnTheWeb, answerImageDialog: notOnTheWeb },
+      ...{ dropFolder: notOnTheWeb, drag: notOnTheWeb, openedLinks: notOnTheWeb },
+      ...{ copiedNames: notOnTheWeb, updateLog: notOnTheWeb, answerUpdates: notOnTheWeb },
+      ...{ notices: notOnTheWeb, quit: notOnTheWeb },
+    };
+  } catch (error) {
+    await close();
+    throw error;
+  }
+}
