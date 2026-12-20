@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { CloudCopyView } from "../../shared/bridge-contract.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { ageReadout } from "../processes/process-words.ts";
@@ -39,11 +40,13 @@ export function CloudPanel({
   onAct,
   onKeep,
   onSettings,
+  settings,
 }: {
   copy: CloudCopyView;
   onAct: (act: CopyAct) => void;
   onKeep: () => void;
   onSettings: (() => void) | undefined;
+  settings: ReactNode;
 }) {
   const now = useSharedNow();
   const acts = copyActs(copy, now);
@@ -116,6 +119,7 @@ export function CloudPanel({
           )}
         </div>
       )}
+      {settings}
     </div>
   );
 }

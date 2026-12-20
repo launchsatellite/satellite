@@ -9,7 +9,7 @@ export interface ReadCopy {
 }
 
 interface NotedCopy extends Pick<ReadCopy, "report" | "problem"> {
-  readonly copy: Pick<CloudCopy, "state" | "unpushed">;
+  readonly copy: Pick<CloudCopy, "kind" | "state" | "unpushed">;
 }
 
 const namedChars = 190;
@@ -20,6 +20,7 @@ function leftIn({ step, unpushed }: CopyReport): string {
 }
 
 export function unpushedIn({ copy, report, problem }: NotedCopy): string {
+  if (copy.kind === "deck") return "";
   if (report === null) {
     return copy.state === "on" ? unpushedSoFar(copy.unpushed) : copy.unpushed;
   }

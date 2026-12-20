@@ -1,4 +1,4 @@
-import { isDeck } from "../../shared/deck.ts";
+import { inDeck } from "../../shared/deck.ts";
 import { placesWords } from "../deck/deck-view.ts";
 import { useEffect, useState, type ReactNode } from "react";
 import type { ProjectView } from "../../shared/bridge-contract.ts";
@@ -72,7 +72,7 @@ const groupRank = new Map(agentGroups.map(({ group }, index) => [group, index]))
 function AgentRow({ agent, testId, now, onOpen }: Row & { now: number; onOpen: () => void }) {
   const age = now - agent.since;
   const place = agent.parent === undefined ? agent.project : `${agent.project} · ${agent.parent}`;
-  const under = isDeck(agent.ref.projectId) ? agent.session : `${place} · ${agent.session}`;
+  const under = inDeck(agent.ref.projectId) ? agent.session : `${place} · ${agent.session}`;
   const profile = useProfiles().profileOf(agent.ref.projectId);
   return (
     <li>

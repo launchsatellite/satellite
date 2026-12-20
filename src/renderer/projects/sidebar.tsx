@@ -38,7 +38,7 @@ import { plateLine } from "../deck/deck-line.ts";
 import { Plate } from "../ui/plate.tsx";
 import { cloudPlace } from "../cloud/cloud-places.ts";
 import type { CopyAct } from "../cloud/cloud-words.ts";
-import { CopyReadout, TuckedCard } from "../cloud/tucked-card.tsx";
+import { CopyReadout, CloudBadge, TuckedCard } from "../cloud/tucked-card.tsx";
 import type { SessionTab } from "../sessions/use-sessions.ts";
 
 interface SidebarProps {
@@ -271,18 +271,6 @@ function Caret({ folded }: { folded: boolean }) {
         strokeLinejoin="round"
       />
     </svg>
-  );
-}
-
-function CloudBadge({ shown, children }: { shown: boolean; children: ReactNode }) {
-  if (!shown) return children;
-  return (
-    <span className="relative flex" data-testid="cloud-badge">
-      {children}
-      <span className="absolute -right-[5px] -bottom-[4px] flex size-[14px] items-center justify-center rounded-[4px] border border-line bg-bg text-fg2">
-        <Icon name="cloud" size={9} />
-      </span>
-    </span>
   );
 }
 

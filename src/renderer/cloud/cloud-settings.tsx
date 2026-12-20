@@ -515,6 +515,7 @@ export function CloudSettings({
   const [busy, setBusy] = useState(false);
   const [asked, setAsked] = useState<Tuning | null>(null);
   const { quiet, keep, network } = { ...copy, ...asked };
+  const isDeckCopy = copy.repository === null;
   const asleep = copy.state === "asleep";
   const wakesToKeep = asleep || (asked?.keep !== undefined && copy.state === "waking");
   const locked = busy || !(asleep || copy.state === "on");
@@ -548,18 +549,20 @@ export function CloudSettings({
   return (
     <section
       id="project-cloud"
-      aria-labelledby="project-cloud-title"
+      aria-label="Cloud"
       data-testid="project-cloud"
       className="flex scroll-mt-6 flex-col gap-4"
     >
-      <h3
-        id="project-cloud-title"
-        tabIndex={-1}
-        className="font-display text-[15px] leading-5 font-bold tracking-[-0.02em] outline-none"
-      >
-        Cloud
-      </h3>
-      {deletion !== null && (
+      {!isDeckCopy && (
+        <h3
+          id="project-cloud-title"
+          tabIndex={-1}
+          className="font-display text-[15px] leading-5 font-bold tracking-[-0.02em] outline-none"
+        >
+          Cloud
+        </h3>
+      )}
+      {!isDeckCopy && deletion !== null && (
         <CloudCard name={deleted ? "Deleted" : "Deleted soon"} testId="cloud-deletion">
           <Row name={deleted ? "Its files are gone" : "Nobody used this copy"} detail={deletion}>
             {!deleted && (
@@ -594,23 +597,25 @@ export function CloudSettings({
       {!deleted && (
         <>
           <CloudCard name="Machine" testId="cloud-machine">
-            <Row
-              testId="cloud-copy-size"
-              name="Size"
-              detail={`${String(copy.size * 2)} GB of memory with ${String(copy.size)} vCPU`}
-            >
-              <Button
-                variant="secondary"
-                size="small"
-                testId="cloud-copy-resize"
-                disabled={busy || resize === undefined}
-                onClick={() => {
-                  resize?.();
-                }}
+            {!isDeckCopy && (
+              <Row
+                testId="cloud-copy-size"
+                name="Size"
+                detail={`${String(copy.size * 2)} GB of memory with ${String(copy.size)} vCPU`}
               >
-                Change size…
-              </Button>
-            </Row>
+                <Button
+                  variant="secondary"
+                  size="small"
+                  testId="cloud-copy-resize"
+                  disabled={busy || resize === undefined}
+                  onClick={() => {
+                    resize?.();
+                  }}
+                >
+                  Change size…
+                </Button>
+              </Row>
+            )}
             <Row
               testId="cloud-copy-quiet"
               name="Sleep when quiet for"
@@ -651,17 +656,19 @@ export function CloudSettings({
               />
             </Row>
           </CloudCard>
-          <CloudCard name="In the copy" testId="cloud-in-copy">
-            <Held
-              copy={copy}
-              busy={busy}
-              onWake={run("wake")}
-              onSetup={(command) => saved(onSetup(command))}
-              onVariables={(variables) => saved(onVariables(variables))}
-              onAskLink={onAskLink}
-              notify={notify}
-            />
-          </CloudCard>
+          {!isDeckCopy && (
+            <CloudCard name="In the copy" testId="cloud-in-copy">
+              <Held
+                copy={copy}
+                busy={busy}
+                onWake={run("wake")}
+                onSetup={(command) => saved(onSetup(command))}
+                onVariables={(variables) => saved(onVariables(variables))}
+                onAskLink={onAskLink}
+                notify={notify}
+              />
+            </CloudCard>
+          )}
           <CloudCard name="Reach" testId="cloud-reach">
             <Network
               network={network}
@@ -672,24 +679,26 @@ export function CloudSettings({
           </CloudCard>
         </>
       )}
-      <CloudCard name="Remove" testId="cloud-remove-card">
-        <Row
-          name="Remove the cloud copy"
-          detail="Deletes its files and the sign-ins stored in it from Vercel. It asks first."
-        >
-          <Button
-            variant="danger"
-            size="small"
-            testId="cloud-copy-remove"
-            disabled={busy || remove === undefined}
-            onClick={() => {
-              remove?.();
-            }}
+      {!isDeckCopy && (
+        <CloudCard name="Remove" testId="cloud-remove-card">
+          <Row
+            name="Remove the cloud copy"
+            detail="Deletes its files and the sign-ins stored in it from Vercel. It asks first."
           >
-            Remove…
-          </Button>
-        </Row>
-      </CloudCard>
+            <Button
+              variant="danger"
+              size="small"
+              testId="cloud-copy-remove"
+              disabled={busy || remove === undefined}
+              onClick={() => {
+                remove?.();
+              }}
+            >
+              Remove…
+            </Button>
+          </Row>
+        </CloudCard>
+      )}
     </section>
   );
 }

@@ -527,7 +527,7 @@ export const copyWorkspaces = z
 export const copySessionsLimit = 40;
 const cloudCopy = z.strictObject({
   id: z.uuid(),
-  repository: githubRepository,
+  repository: githubRepository.nullable(),
   agent: agentKey,
   size: z.int().min(1).max(64),
   quiet: cloudQuiet,
@@ -1155,6 +1155,7 @@ export const bridgeRequests = {
     }),
     response: z.strictObject({ id: z.uuid() }),
   },
+  "cloud.add-deck": { request: empty, response: z.strictObject({ id: z.uuid() }) },
   "cloud.act": {
     request: z.strictObject({
       copy: z.uuid(),

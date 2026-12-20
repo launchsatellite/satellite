@@ -22,6 +22,11 @@ describe("noticeText", () => {
     expect(noticeText([{ ...shop, workspace: null }], 1).body).toBe(
       "Claude Code is waiting for you in the main workspace in the cloud.",
     );
+    const deck = { project: "Deck", parent: null, workspace: null, deck: true } as const;
+    expect(noticeText([{ ...deck, cloud: true }], 1)).toEqual({
+      title: "Deck needs you",
+      body: "Claude Code is waiting for you in the Deck in the cloud.",
+    });
   });
 
   it("names the project for its main workspace", () => {

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import type { ProjectView } from "../../shared/bridge-contract.ts";
-import { isDeck } from "../../shared/deck.ts";
+import { inDeck } from "../../shared/deck.ts";
 import { repeatedNames, shownProject } from "../../shared/project-names.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { workspaceLabel } from "../projects/use-projects.ts";
@@ -63,7 +63,7 @@ function shownRows(rows: readonly InboxRow[], projects: readonly ProjectView[]):
           row,
           testId: `inbox-${project.name}-${workspace.name ?? "main"}`,
           label: workspaceLabel(project, workspace),
-          project: isDeck(project.id) ? "" : shownProject(project, repeated),
+          project: inDeck(project.id) ? "" : shownProject(project, repeated),
           sentence: reasonSentence(row),
         },
       ];
