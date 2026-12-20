@@ -493,6 +493,34 @@ const cloudJob = z.union([agentId, z.enum(["base", "web"])]);
 export const cloudSize = z.union([z.literal(2), z.literal(4), z.literal(8)]);
 export const cloudQuiet = z.enum(["15m", "30m", "2h"]);
 export const cloudStep = z.enum(["start", "github", "clone", "setup", "ready", "failed"]);
+export const sessionProgram = z.enum(["claude", "codex", "grok", "custom", "shell", "github"]);
+export const copySession = z.strictObject({
+  id: z.uuid(),
+  program: sessionProgram,
+  agent: agentKey.nullable(),
+  workspace: workspaceKey,
+  title: z.string().max(200),
+  state: z.enum(["running", "asleep", "ended"]),
+  status: sessionStatus,
+  failure: turnFailure.nullable(),
+  reported: z.boolean(),
+  activeAt: z.int().nonnegative(),
+  createdAt: z.int().nonnegative(),
+  places: z
+    .array(
+      z.strictObject({
+        workspace: workspaceKey,
+        active: z.boolean(),
+        at: z.int().nonnegative(),
+        file: z.string().max(4096).nullable(),
+      }),
+    )
+    .max(64),
+});
+export const copyWorkspaces = z
+  .array(workspaceView)
+  .max(bridgeLimits.workspacesPerProject + bridgeLimits.outsideWorktreesPerProject + 1);
+export const copySessionsLimit = 40;
 const cloudCopy = z.strictObject({
   id: z.uuid(),
   repository: githubRepository,
@@ -503,7 +531,10 @@ const cloudCopy = z.strictObject({
   working: z.boolean(),
   unpushed: z.string().max(200),
   step: cloudStep.nullable(),
+  since: z.int().nonnegative(),
   problem: cloudProblem.nullable(),
+  workspaces: copyWorkspaces,
+  sessions: z.array(copySession).max(copySessionsLimit),
 });
 const cloudCopies = z.strictObject({
   read: z.boolean(),
@@ -1099,6 +1130,10 @@ export const bridgeRequests = {
   },
   "cloud.act": {
     request: z.strictObject({ copy: z.uuid(), act: cloudAct, unpushed: z.string().max(200) }),
+    response: empty,
+  },
+  "cloud.end": {
+    request: z.strictObject({ copy: z.uuid(), session: terminalId }),
     response: empty,
   },
   "cloud.deploy": { request: empty, response: empty },

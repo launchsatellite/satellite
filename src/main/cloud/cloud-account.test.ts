@@ -247,6 +247,20 @@ describe("the Vercel account", () => {
     expect(found.state === "connected" && found.problem).toContain("who is on Acme");
   });
 
+  it("checks the team once for calls that come together, so none of them stops another", async () => {
+    const { handlers, open, owner, ran, team } = await account();
+    await open();
+    await team();
+    ran.length = 0;
+    const wake = () =>
+      handlers["cloud.act"]({ copy: crypto.randomUUID(), act: "wake", unpushed: "" }, owner);
+    const answers = await Promise.allSettled([wake(), wake(), wake()]);
+    for (const answer of answers) {
+      expect(answer).toMatchObject({ reason: { message: "That cloud copy isn't on this team." } });
+    }
+    expect(ran.filter(([command]) => command === "whoami")).toHaveLength(1);
+  });
+
   it("stops a call that would start a sign-in of its own", async () => {
     const { command } = await account({ signedIn: false });
     const asked = command.sender("team_mine")({ method: "GET", path: "/v2/user" });
