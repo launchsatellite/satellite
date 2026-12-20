@@ -44,6 +44,7 @@ interface TerminalViewProps {
   slot: HTMLElement | null;
   onRestart: () => void;
   onReconnect: (() => void) | undefined;
+  isAway: boolean;
   onStarted: () => void;
   onRefused: () => void;
   onTitle: (title: string | null) => void;
@@ -111,6 +112,7 @@ export function TerminalView({
   slot,
   onRestart,
   onReconnect,
+  isAway,
   onStarted,
   onRefused,
   onTitle,
@@ -401,6 +403,10 @@ export function TerminalView({
   useEffect(() => {
     noticedNow.current = noticed;
   }, [noticed]);
+
+  useEffect(() => {
+    if (noticed && isAway) onReconnect?.();
+  }, [noticed, isAway, onReconnect]);
 
   useEffect(() => {
     const target = prompt.current;

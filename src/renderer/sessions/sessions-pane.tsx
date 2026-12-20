@@ -776,6 +776,7 @@ export function SessionsPane({
                     onRestart={() => {
                       sessions.restart(tab.key);
                     }}
+                    isAway={!shown && card?.tab !== tab.key}
                     onReconnect={
                       tab.inCopy && !tab.over
                         ? () => {
