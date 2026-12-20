@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import {
   bridgeLimits,
   type AgentKey,
+  type CloudCopyView,
   type SessionEnding,
   type SessionStatus,
   type TurnFailure,
@@ -9,13 +10,14 @@ import {
   type WorkspaceRef,
 } from "../../shared/bridge-contract.ts";
 import { choiceOf, isCustomAgent, type AgentChoice } from "../agents/agent-choices.ts";
-import { subscribe } from "../bridge/bridge-client.ts";
+import { invoke, subscribe } from "../bridge/bridge-client.ts";
 import { needsSince } from "../inbox/inbox.ts";
 import { nextNeed } from "../inbox/need-order.ts";
 import type { PixelState } from "../ui/status-pixel.tsx";
 import type { Notify } from "../ui/toast.tsx";
 import { agentHere, type AgentHere, type WorkPlace } from "./agent-here.ts";
-import { sessionNames, terminalName, type Program } from "./session-names.ts";
+import { copyTabChanges } from "./copy-tabs.ts";
+import { sessionNames, terminalName, titleName, type Program } from "./session-names.ts";
 import { mostUrgent, shownStatus, type SeenTurns, type ShownStatus } from "./session-pixel.ts";
 
 interface OpenTab {
@@ -38,6 +40,10 @@ interface OpenTab {
   needsSince: number | null;
   since: number;
   firstMessage: string | undefined;
+  inCopy: boolean;
+  detached: boolean;
+  listed: boolean;
+  over: boolean;
 }
 export interface SessionTab extends Omit<OpenTab, "status"> {
   status: ShownStatus;
@@ -58,10 +64,14 @@ export interface Sessions {
   resumeQuietly: (ref: WorkspaceRef) => string | undefined;
   resumeOnClick: (ref: WorkspaceRef) => void;
   restart: (key: string) => void;
+  reconnect: (key: string) => void;
+  isCopy: (projectId: string) => boolean;
+  connected: number;
   restartProject: (projectId: string) => void;
   refused: (terminalId: string) => void;
   close: (key: string) => void;
   activate: (key: string) => void;
+  attach: (key: string) => void;
   retitle: (terminalId: string, title: string | null) => void;
   move: (key: string, before: string | null) => void;
   forgetWorkspace: (ref: WorkspaceRef) => void;
@@ -124,7 +134,38 @@ function newTab(
     needsSince: null,
     since: Date.now(),
     firstMessage: undefined,
+    inCopy: false,
+    detached: false,
+    listed: false,
+    over: false,
   };
+}
+
+function copyTab(
+  copy: string,
+  session: CloudCopyView["sessions"][number],
+  choices: readonly AgentChoice[],
+  opened: number,
+): OpenTab {
+  const { id, program, workspace, status, failure, reported, activeAt } = session;
+  const agent = session.agent ?? (program === "custom" ? null : agentOf(program));
+  const choice = choices.find((one) => one.agent === agent);
+  const name = program === "shell" ? terminalName : (choice?.name ?? "Custom agent");
+  const tab = newTab({ agent, name }, { projectId: copy, workspace }, opened, opened);
+  return {
+    ...tab,
+    ...{ terminalId: id, status, failure, reported, since: activeAt, chosen: false },
+    ...{ title: copyTitle(session), inCopy: true, detached: true, listed: true },
+  };
+}
+
+function agentOf(program: CloudCopyView["sessions"][number]["program"]): AgentKey | null {
+  return program === "claude" || program === "codex" || program === "grok" ? program : null;
+}
+
+function copyTitle({ program, title }: CloudCopyView["sessions"][number]): string | null {
+  if (program !== "claude" && program !== "codex") return null;
+  return titleName(title, program) ?? null;
 }
 
 export function turnEnded(tab: Pick<SessionTab, "status" | "failure">): boolean {
@@ -167,6 +208,8 @@ function restarted(tab: OpenTab): OpenTab {
     needsSince: null,
     since: Date.now(),
     firstMessage: undefined,
+    listed: false,
+    over: false,
   };
 }
 
@@ -204,7 +247,11 @@ function withTabMoved(state: State, key: string, before: string | null): State {
   return { ...state, tabs: rest.toSpliced(at, 0, moved) };
 }
 
-export function useSessions(notify: Notify, choices: readonly AgentChoice[]): Sessions {
+export function useSessions(
+  notify: Notify,
+  choices: readonly AgentChoice[],
+  copies: readonly CloudCopyView[],
+): Sessions {
   const [state, setState] = useState<State>({
     tabs: [],
     active: new Map(),
@@ -218,9 +265,66 @@ export function useSessions(notify: Notify, choices: readonly AgentChoice[]): Se
   const tabs = useRef(state.tabs);
   const opened = useRef(0);
   useLayoutEffect(() => {
-    count.current = state.tabs.length;
+    count.current = state.tabs.filter(({ detached }) => !detached).length;
     tabs.current = state.tabs;
   }, [state.tabs]);
+  const copyIds = useRef<ReadonlySet<string>>(new Set());
+  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    const before = copyIds.current;
+    copyIds.current = new Set(copies.map(({ id }) => id));
+    setState((current) => {
+      const { added, dropped, heard, ended } = copyTabChanges(current.tabs, before, copies, closed);
+      const isSame = (tab: OpenTab) => {
+        const { terminalId, status, failure, reported, detached, title, listed, over } = tab;
+        const session = heard.get(terminalId);
+        if (session === undefined) return over || !ended.has(terminalId);
+        return (
+          listed &&
+          !over &&
+          session.status === status &&
+          session.failure === failure &&
+          session.reported === reported &&
+          (!detached || copyTitle(session) === title)
+        );
+      };
+      if (added.length === 0 && dropped.size === 0 && current.tabs.every(isSame)) return current;
+      const kept = withoutTabs(current, ({ terminalId }) => dropped.has(terminalId));
+      const listed = kept.tabs.map((tab): OpenTab => {
+        if (isSame(tab)) return tab;
+        const session = heard.get(tab.terminalId);
+        if (session === undefined)
+          return { ...tab, status: "stopped", needsSince: null, over: true };
+        const { status, failure, reported } = session;
+        return {
+          ...tab,
+          ...{ status, failure, reported, listed: true, over: false },
+          title: tab.detached ? copyTitle(session) : tab.title,
+          needsSince: needsSince(tab, status, nextNeed),
+          since: tab.status === status ? tab.since : Date.now(),
+        };
+      });
+      const highest = Math.max(0, ...listed.map(({ opened: at }) => at));
+      const news = added.map(({ copy, session }, index) => {
+        const tab = copyTab(copy, session, choices, highest + index + 1);
+        return { ...tab, needsSince: needsSince(tab, session.status, nextNeed) };
+      });
+      const active = new Map(kept.active);
+      for (const tab of news) {
+        const place = placeOf(tab.workspace);
+        if (!active.has(place)) active.set(place, tab.key);
+      }
+      return { ...kept, tabs: [...listed, ...news], active };
+    });
+    setWork((current) => {
+      const next = new Map(current);
+      for (const { state: copyState, sessions } of copies) {
+        if (copyState !== "on") continue;
+        for (const { id, places } of sessions) next.set(id, places);
+      }
+      return next;
+    });
+  }, [copies, choices, closed]);
   useEffect(
     () =>
       subscribe("sessions.status", ({ id, status, failure, hooksOff, reported }) => {
@@ -277,7 +381,7 @@ export function useSessions(notify: Notify, choices: readonly AgentChoice[]): Se
     () =>
       subscribe("terminal.exit", ({ id, ending }) => {
         setState((current) =>
-          current.tabs.some((tab) => tab.terminalId === id && tab.ending !== ending)
+          current.tabs.some((tab) => tab.terminalId === id && !tab.inCopy && tab.ending !== ending)
             ? {
                 ...current,
                 tabs: current.tabs.map((tab) => (tab.terminalId === id ? { ...tab, ending } : tab)),
@@ -300,7 +404,11 @@ export function useSessions(notify: Notify, choices: readonly AgentChoice[]): Se
       const number = (numbers.current.get(place) ?? 0) + 1;
       numbers.current.set(place, number);
       opened.current += 1;
-      const tab = { ...newTab(choiceOf(choices, agent), ref, number, opened.current), ...launch };
+      const tab = {
+        ...newTab(choiceOf(choices, agent), ref, number, opened.current),
+        ...launch,
+        inCopy: copyIds.current.has(ref.projectId),
+      };
       setState((current) => ({
         ...current,
         tabs: [...current.tabs, tab],
@@ -330,7 +438,10 @@ export function useSessions(notify: Notify, choices: readonly AgentChoice[]): Se
       count.current += 1;
       opened.current += 1;
       quietTried.current.add(place);
-      const tab = newTab({ agent: null, name: terminalName }, ref, 0, opened.current);
+      const tab = {
+        ...newTab({ agent: null, name: terminalName }, ref, 0, opened.current),
+        inCopy: copyIds.current.has(ref.projectId),
+      };
       tabs.current = [...tabs.current, tab];
       setState((current) => ({
         ...current,
@@ -366,12 +477,38 @@ export function useSessions(notify: Notify, choices: readonly AgentChoice[]): Se
     quietTried.current.add(place);
     setState((current) => ({ ...current, quiet: new Set(current.quiet).add(place) }));
   }, []);
-  const restart = useCallback((key: string) => {
+  const endInCopy = useCallback(
+    ({ terminalId, workspace }: OpenTab) => {
+      setClosed((current) => new Set(current).add(terminalId));
+      void invoke("cloud.end", { copy: workspace.projectId, session: terminalId }).then(
+        (answer) => {
+          if (answer.ok) return;
+          setClosed((current) => new Set([...current].filter((id) => id !== terminalId)));
+          notify(answer.error.message, "error");
+        },
+      );
+    },
+    [notify],
+  );
+  const reconnect = useCallback((key: string) => {
     setState((current) => ({
       ...current,
-      tabs: current.tabs.map((tab) => (tab.key === key ? restarted(tab) : tab)),
+      tabs: current.tabs.map((tab) =>
+        tab.key === key && tab.inCopy ? { ...tab, detached: true } : tab,
+      ),
     }));
   }, []);
+  const restart = useCallback(
+    (key: string) => {
+      const old = tabs.current.find((one) => one.key === key);
+      if (old?.inCopy === true) endInCopy(old);
+      setState((current) => ({
+        ...current,
+        tabs: current.tabs.map((tab) => (tab.key === key ? restarted(tab) : tab)),
+      }));
+    },
+    [endInCopy],
+  );
   const restartProject = useCallback((projectId: string) => {
     setState((current) => ({
       ...current,
@@ -384,15 +521,36 @@ export function useSessions(notify: Notify, choices: readonly AgentChoice[]): Se
     setState((current) => ({
       ...current,
       tabs: current.tabs.map((tab) =>
-        tab.terminalId === terminalId && tab.program === "custom"
+        tab.terminalId === terminalId && tab.program === "custom" && !tab.inCopy
           ? { ...tab, status: "stopped" }
           : tab,
       ),
     }));
   }, []);
-  const close = useCallback((key: string) => {
-    setState((current) => withoutTabs(current, (tab) => tab.key === key));
-  }, []);
+  const attach = useCallback(
+    (key: string) => {
+      const tab = tabs.current.find((one) => one.key === key);
+      if (tab?.detached !== true) return;
+      if (count.current >= tabLimit) {
+        notify(tabLimitSentence, "error");
+        return;
+      }
+      count.current += 1;
+      setState((current) => ({
+        ...current,
+        tabs: current.tabs.map((one) => (one.key === key ? { ...one, detached: false } : one)),
+      }));
+    },
+    [notify],
+  );
+  const close = useCallback(
+    (key: string) => {
+      const tab = tabs.current.find((one) => one.key === key);
+      if (tab?.inCopy === true) endInCopy(tab);
+      setState((current) => withoutTabs(current, (tab) => tab.key === key));
+    },
+    [endInCopy],
+  );
   const retitle = useCallback((terminalId: string, title: string | null) => {
     setState((current) =>
       current.tabs.some((tab) => tab.terminalId === terminalId && tab.title !== title)
@@ -482,6 +640,10 @@ export function useSessions(notify: Notify, choices: readonly AgentChoice[]): Se
       refused,
       close,
       activate,
+      attach,
+      reconnect,
+      isCopy: (projectId) => copies.some(({ id }) => id === projectId),
+      connected: state.tabs.filter(({ detached }) => !detached).length,
       retitle,
       move,
       forgetWorkspace,
@@ -514,6 +676,9 @@ export function useSessions(notify: Notify, choices: readonly AgentChoice[]): Se
     refused,
     close,
     activate,
+    attach,
+    reconnect,
+    copies,
     retitle,
     move,
     forgetWorkspace,

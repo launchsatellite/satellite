@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type DragEvent, type ReactNode } from "react";
 import type {
+  CloudCopyView,
   ProjectView,
   PullRequestFound,
   WorkspaceKey,
@@ -35,6 +36,8 @@ import { holderOf } from "./workspace-groups.ts";
 import { plateRows } from "./plate-rows.ts";
 import { plateLine } from "../deck/deck-line.ts";
 import { Plate } from "../ui/plate.tsx";
+import { cloudPlace } from "../cloud/cloud-places.ts";
+import { CopyReadout, TuckedCard } from "../cloud/tucked-card.tsx";
 import type { SessionTab } from "../sessions/use-sessions.ts";
 
 interface SidebarProps {
@@ -57,6 +60,9 @@ interface SidebarProps {
   workingSince: (ref: WorkspaceRef) => number | undefined;
   unopened: (ref: WorkspaceRef) => boolean;
   tabsFor: (ref: WorkspaceRef) => readonly SessionTab[];
+  copyOf: ReadonlyMap<string, CloudCopyView>;
+  cloudInFront: (projectId: string) => boolean;
+  onSwap: (projectId: string, toCloud: boolean) => void;
   deck: ReactNode;
   inboxCount: number;
   inboxShown: boolean;
@@ -258,6 +264,18 @@ function Caret({ folded }: { folded: boolean }) {
         strokeLinejoin="round"
       />
     </svg>
+  );
+}
+
+function CloudBadge({ shown, children }: { shown: boolean; children: ReactNode }) {
+  if (!shown) return children;
+  return (
+    <span className="relative flex" data-testid="cloud-badge">
+      {children}
+      <span className="absolute -right-[5px] -bottom-[4px] flex size-[14px] items-center justify-center rounded-[4px] border border-line bg-bg text-fg2">
+        <Icon name="cloud" size={9} />
+      </span>
+    </span>
   );
 }
 
@@ -501,7 +519,7 @@ function QuietRow({
 }
 
 function ProjectRows({
-  row: { project, testId, newWorkspaceTestId, workspaceTestIds, showParent, pinned },
+  row: { project: local, testId, newWorkspaceTestId, workspaceTestIds, showParent, pinned },
   folded,
   onFold,
   selected,
@@ -522,6 +540,9 @@ function ProjectRows({
   workingSince,
   unopened,
   tabsFor,
+  copy,
+  inCloud,
+  onSwap,
 }: {
   row: ProjectRow;
   folded: boolean;
@@ -544,12 +565,20 @@ function ProjectRows({
   workingSince: SidebarProps["workingSince"];
   unopened: SidebarProps["unopened"];
   tabsFor: SidebarProps["tabsFor"];
+  copy: CloudCopyView | undefined;
+  inCloud: boolean;
+  onSwap: () => void;
 }) {
-  const name = visibleText(project.name);
+  const project = inCloud && copy !== undefined ? cloudPlace(copy) : local;
+  const name = visibleText(local.name);
   const listId = useId();
   const [mergedOpen, setMergedOpen] = useState(false);
   const missing = project.missing !== null;
   const profile = useProfiles().profileOf(project.id);
+  const other = inCloud ? local : copy && cloudPlace(copy);
+  const otherTabs =
+    other?.workspaces.flatMap(({ key }) => tabsFor({ projectId: other.id, workspace: key })) ?? [];
+  const otherMain = inCloud ? local.workspaces.find(({ key }) => key === "main") : undefined;
   const here = selected?.projectId === project.id ? selected.workspace : undefined;
   const rowFor = (each: WorkspaceView): RowProps => {
     const ref = { projectId: project.id, workspace: each.key };
@@ -558,7 +587,9 @@ function ProjectRows({
       holder: holder === undefined ? undefined : workspaceLabel(project, holder),
       project,
       workspace: each,
-      testId: workspaceTestIds[project.workspaces.indexOf(each)],
+      testId: inCloud
+        ? `cloud-${testId}-${each.key}`
+        : workspaceTestIds[project.workspaces.indexOf(each)],
       current: here === each.key,
       focus: false,
       pixel: pixelFor(project.id, each.key),
@@ -594,7 +625,10 @@ function ProjectRows({
     state === undefined || asking === undefined || asking === main
       ? undefined
       : `${state} in ${workspaceLabel(project, asking.workspace)}`;
-  const branch = main === undefined ? null : workspaceLabel(project, main.workspace);
+  const branch =
+    main === undefined || (inCloud && main.workspace.branch === null)
+      ? null
+      : workspaceLabel(project, main.workspace);
   const summary = [
     tabs.length === 0 ? undefined : plateLine(tabs).text,
     ...(main === undefined
@@ -607,7 +641,8 @@ function ProjectRows({
         : `${String(hidden.length)} workspaces folded`,
   ].filter((part) => part !== undefined);
   const label = [
-    project.name,
+    local.name,
+    inCloud ? "Cloud" : undefined,
     showParent ? project.parent : undefined,
     profile === undefined ? undefined : `${profile.name} profile`,
     missing ? "missing" : (hiddenState ?? state),
@@ -633,7 +668,7 @@ function ProjectRows({
   };
   const title = (
     <>
-      <VisibleName text={project.name} />
+      <VisibleName text={local.name} />
       {showParent && (
         <span className="ml-2 font-medium text-dim">
           <VisibleName text={project.parent} />
@@ -651,9 +686,20 @@ function ProjectRows({
         <VisibleName text={branch} />
       </span>
     );
-  const readout = main !== undefined && (
-    <ProjectReadout main={main} counted={counted} pixel={pixel} missing={missing} testId={testId} />
-  );
+  const readout =
+    inCloud && copy !== undefined && pixel === "idle" ? (
+      <CopyReadout copy={copy} />
+    ) : (
+      main !== undefined && (
+        <ProjectReadout
+          main={main}
+          counted={counted}
+          pixel={pixel}
+          missing={missing}
+          testId={testId}
+        />
+      )
+    );
   const mark = profile !== undefined && (
     <span className="pointer-events-auto relative z-[1] flex" onClick={head.onOpen}>
       <ProfileLetter name={profile.name} hue={profile.hue} testId={`mark-${testId}`} />
@@ -661,7 +707,7 @@ function ProjectRows({
   );
   const actions = (
     <span className={`flex items-center gap-[2px] ${hoverAction}`}>
-      {!missing && (
+      {!missing && !inCloud && (
         <Button
           variant="ghost"
           size="small"
@@ -670,7 +716,7 @@ function ProjectRows({
           tooltip={`New workspace in ${name}`}
           testId={newWorkspaceTestId}
           onClick={() => {
-            onNewWorkspace(project.id);
+            onNewWorkspace(local.id);
           }}
         />
       )}
@@ -681,24 +727,24 @@ function ProjectRows({
         pinned={pinned}
         onPin={onPin}
         onNewWorkspace={() => {
-          onNewWorkspace(project.id);
+          onNewWorkspace(local.id);
         }}
         onAddCloudCopy={
           onAddCloudCopy &&
           (() => {
-            onAddCloudCopy(project.id);
+            onAddCloudCopy(local.id);
           })
         }
         onShowAgents={() => {
           onShowAgents(project.id);
         }}
         onSettings={() => {
-          onAboutRepo(project);
+          onAboutRepo(local);
         }}
         onMoveUp={onMoveUp}
         onMoveDown={onMoveDown}
         onRemove={() => {
-          onRemove(project);
+          onRemove(local);
         }}
       />
     </span>
@@ -709,7 +755,7 @@ function ProjectRows({
         data-testid={testId}
         draggable
         onDragStart={(event) => {
-          event.dataTransfer.setData(projectDrag, project.id);
+          event.dataTransfer.setData(projectDrag, local.id);
           event.dataTransfer.effectAllowed = "move";
         }}
         className={`flex-none cursor-grab active:cursor-grabbing ${pinned ? "mb-[3px]" : ""}`}
@@ -724,7 +770,11 @@ function ProjectRows({
               if (event.key === "ArrowLeft") onFold(true);
               else if (event.key === "ArrowRight") onFold(false);
             }}
-            tile={<ProjectTile projectId={project.id} size={28} testId={`look-${testId}`} />}
+            tile={
+              <CloudBadge shown={inCloud}>
+                <ProjectTile projectId={local.id} size={28} testId={`look-${testId}`} />
+              </CloudBadge>
+            }
             name={title}
             end={
               <>
@@ -735,10 +785,16 @@ function ProjectRows({
               </>
             }
             line={
-              <span className="flex min-w-0 items-center gap-[6px] text-dim">
-                <Icon name="branch" size={12} />
-                {branchName("min-w-0 text-fg2")}
-              </span>
+              branch === null ? (
+                inCloud ? (
+                  "Cloud"
+                ) : null
+              ) : (
+                <span className="flex min-w-0 items-center gap-[6px] text-dim">
+                  <Icon name="branch" size={12} />
+                  {branchName("min-w-0 text-fg2")}
+                </span>
+              )
             }
             lineEnd={readout}
             lineTestId={status["data-testid"]}
@@ -772,7 +828,11 @@ function ProjectRows({
           <QuietRow
             {...head}
             current={here === "main"}
-            tile={<ProjectTile projectId={project.id} testId={`look-${testId}`} />}
+            tile={
+              <CloudBadge shown={inCloud}>
+                <ProjectTile projectId={local.id} testId={`look-${testId}`} />
+              </CloudBadge>
+            }
             name={title}
             branch={
               missing || pixel !== "idle" ? null : branchName("max-w-[45%] flex-none text-dim")
@@ -784,6 +844,18 @@ function ProjectRows({
           />
         )}
       </div>
+      {copy !== undefined && (
+        <TuckedCard
+          name={name}
+          testId={testId}
+          copy={copy}
+          cloudInFront={inCloud}
+          branch={otherMain === undefined ? null : workspaceLabel(local, otherMain)}
+          pixel={mostUrgentPixel(other?.workspaces.map(({ key }) => pixelFor(other.id, key)) ?? [])}
+          count={otherTabs.length}
+          onSwap={onSwap}
+        />
+      )}
       {(foldable || shown.length + merged.length > 0) && (
         <ul
           id={listId}
@@ -847,6 +919,9 @@ export function Sidebar({
   workingSince,
   unopened,
   tabsFor,
+  copyOf,
+  cloudInFront,
+  onSwap,
   deck,
   inboxCount,
   inboxShown,
@@ -1025,6 +1100,11 @@ export function Sidebar({
                         workingSince={workingSince}
                         unopened={unopened}
                         tabsFor={tabsFor}
+                        copy={copyOf.get(id)}
+                        inCloud={cloudInFront(id)}
+                        onSwap={() => {
+                          onSwap(id, !cloudInFront(id));
+                        }}
                       />
                     </div>
                   );

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
+  type CloudCopyView,
   interfaceLimits,
   type AgentKey,
   type CustomAgent,
@@ -129,6 +130,10 @@ import {
 } from "../workspaces/archive-merged-dialog.tsx";
 import { AddCloudCopyPage } from "../cloud/add-cloud-copy.tsx";
 import { useCloud } from "../cloud/use-cloud.ts";
+import { CloudHeader, CloudWaiting } from "../cloud/cloud-centre.tsx";
+import { isOpen } from "../cloud/cloud-words.ts";
+import { stillReads } from "../cloud/cloud-places.ts";
+import { useCloudPlaces } from "../cloud/use-cloud-places.ts";
 import { NewWorkspacePage } from "../workspaces/new-workspace-page.tsx";
 import type { PanelView } from "../rail/panel.tsx";
 import { Rail } from "../rail/rail.tsx";
@@ -184,6 +189,7 @@ const terminalLinkSentence =
   "The text in the terminal points to this address. Check it before you open it.";
 const notificationsOff = "Notifications are off. The sidebar still shows what needs you.";
 const notificationsOn = "Notifications are on for every workspace that needs you.";
+const noCopies: readonly CloudCopyView[] = [];
 const release = releasePage(satelliteVersion);
 const answerCardsOff = "Answer cards are off. Inbox still shows what needs you.";
 const answerCardsOn =
@@ -381,12 +387,20 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     [listed, pinned, pin, move],
   );
   const { deck, open: openDeck, reveal: revealDeck } = useDeck(notify);
-  const places = useMemo(() => placesOf(projects, deck), [projects, deck]);
+  const cloudNow = useCloud();
+  const cloud = cloudNow ?? null;
+  const cloudPlaces = useCloudPlaces(cloud, projects);
+  const { copyOf, projectOf } = cloudPlaces;
+  const places = useMemo(
+    () => placesOf(projects, deck)?.concat(cloudPlaces.places),
+    [projects, deck, cloudPlaces],
+  );
+  const [cloudFront, setCloudFront] = useState<ReadonlySet<string>>(new Set());
   const profileList = useProfileList(projects, notify);
   const [customAgents, setCustomAgents] = useState(saved);
   const choices = useMemo(() => agentChoices(customAgents), [customAgents]);
   const lastAgent = choiceOf(choices, state.agent);
-  const sessions = useSessions(notify, choices);
+  const sessions = useSessions(notify, choices, cloud?.copies.list ?? noCopies);
   const {
     open: openSession,
     openTerminal,
@@ -401,7 +415,6 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const [openPage, setPage] = useState<Shown | null>(null);
   const pageRepo =
     openPage?.kind === "repo" ? projects?.find(({ id }) => id === openPage.projectId) : undefined;
-  const cloud = useCloud();
   const cloudProject =
     openPage?.kind === "cloud-copy"
       ? projects?.find(({ id }) => id === openPage.projectId)
@@ -558,6 +571,8 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const selectedKey = selection?.workspace;
   const deckHere = selectedId !== undefined && isDeck(selectedId);
   const deckWaits = deckHere && deck === undefined;
+  const cloudWaits = stillReads(cloudNow);
+  const copyHere = selectedId === undefined ? undefined : cloudPlaces.copies.get(selectedId);
   useEffect(() => {
     if (!deckWaits) return;
     void openDeck().then((opened) => {
@@ -575,6 +590,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     if (places === undefined || selectedId === undefined || deckWaits) return;
     const project = places.find((listed) => listed.id === selectedId);
     if (project === undefined) {
+      if (cloudWaits) return;
       update((current) => ({ ...current, selected: null }), true);
       return;
     }
@@ -583,7 +599,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       (current) => ({ ...current, selected: { projectId: project.id, workspace: "main" } }),
       true,
     );
-  }, [places, selectedId, selectedKey, deckWaits, update]);
+  }, [places, selectedId, selectedKey, deckWaits, cloudWaits, update]);
   const allSessions = sessions.all;
   const openAgents = sessions.agents;
   const runningIn = useCallback(
@@ -616,7 +632,8 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       ),
     );
     const gone = new Map<string, { ref: WorkspaceRef; name: string | null }>();
-    for (const { workspace } of allSessions) {
+    for (const { workspace, inCopy } of allSessions) {
+      if (inCopy) continue;
       const place = `${workspace.projectId}/${workspace.workspace}`;
       if (listed.has(place) || isDeck(workspace.projectId)) continue;
       const projectListed = projects.some((project) => project.id === workspace.projectId);
@@ -664,7 +681,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   }, [sidebarShown, update]);
   const narrow = width < railFoldsBelow;
   const railFolds = narrow || tiled;
-  const nothingOpen = selection === null && !tiled;
+  const nothingOpen = (selection === null || copyHere !== undefined) && !tiled;
   const railShape: RailShape =
     nothingOpen || state.rail === "hidden"
       ? "hidden"
@@ -724,11 +741,18 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const [landed, setLanded] = useState(0);
   const choose = useCallback(
     (ref: WorkspaceRef) => {
+      const owner = projectOf(ref.projectId);
+      setCloudFront((current) => {
+        const next = new Set(current);
+        if (owner === undefined) next.delete(ref.projectId);
+        else next.add(owner);
+        return next;
+      });
       setChecking(false);
       setPage((shown) => (creating ? shown : null));
       update((current) => ({ ...current, selected: ref }), true);
     },
-    [update, creating],
+    [update, creating, projectOf],
   );
   const select = useCallback(
     (ref: WorkspaceRef) => {
@@ -737,6 +761,22 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     },
     [choose],
   );
+  const cloudInFront = (projectId: string) => {
+    const copy = copyOf.get(projectId);
+    if (copy === undefined || selectedId === projectId) return false;
+    return copy.id === selectedId || cloudFront.has(projectId);
+  };
+  const swapPlace = (projectId: string, toCloud: boolean) => {
+    const copy = copyOf.get(projectId);
+    if (copy !== undefined) select({ projectId: toCloud ? copy.id : projectId, workspace: "main" });
+  };
+  const wakeCopy = (copy: CloudCopyView) => {
+    void invoke("cloud.act", { copy: copy.id, act: "wake", unpushed: copy.unpushed }).then(
+      (answer) => {
+        if (!answer.ok) notify(answer.error.message, "error");
+      },
+    );
+  };
   const showDeck = useCallback(() => {
     setPalette(null);
     void openDeck().then((opened) => {
@@ -840,8 +880,8 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     (workspace) => workspace.key === selectedKey,
   );
   const viewContext = useMemo(
-    () => contextOf(selectedProject, selectedWorkspace),
-    [selectedProject, selectedWorkspace],
+    () => contextOf(copyHere === undefined ? selectedProject : undefined, selectedWorkspace),
+    [copyHere, selectedProject, selectedWorkspace],
   );
   const askingNow = useRef(asking);
   useEffect(() => {
@@ -855,7 +895,10 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     return true;
   }, []);
   const frameHost = useFrameHost({ onOpen: askViewLink });
-  const removable = selectedWorkspace === undefined || deckHere ? undefined : selectedProject;
+  const removable =
+    selectedWorkspace === undefined || deckHere || copyHere !== undefined
+      ? undefined
+      : selectedProject;
   const agentsOf = page?.kind === "agents" || boardShown ? onlyProject : undefined;
   const aboutRepo = pageRepo ?? agentsOf ?? removable;
   const aboutPinned = aboutRepo !== undefined && pinned.has(aboutRepo.id);
@@ -869,7 +912,9 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       : (removableGroup[removableAt + 2]?.id ?? null);
   const workspaceHome = agentsOf ?? selectedProject;
   const newWorkspaceIn = (
-    workspaceHome?.missing === null && !isDeck(workspaceHome.id)
+    workspaceHome?.missing === null &&
+    !isDeck(workspaceHome.id) &&
+    !cloudPlaces.copies.has(workspaceHome.id)
       ? workspaceHome
       : projects?.find((project) => project.missing === null)
   )?.id;
@@ -898,6 +943,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     [hereId, hereKey],
   );
   const folderHere = selectedProject?.missing === null;
+  const canStartHere = copyHere === undefined ? folderHere : isOpen(copyHere);
   const [pickedView, setPickedView] = useState<ChangesShown>("branch");
   const [noBase, setNoBase] = useState<ReadonlyMap<string, boolean>>(new Map());
   const [diffInline, setDiffInline] = useState(false);
@@ -908,9 +954,11 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     ReadonlyMap<string, { keys: readonly string[]; active: string }>
   >(new Map());
   const [fileShown, setFileShown] = useState<ShownFile | null>(null);
-  const changesHere = folderHere && !checking ? (sessionHere ?? null) : null;
+  const changesHere =
+    folderHere && !checking && copyHere === undefined ? (sessionHere ?? null) : null;
   const gitHere = deckHere ? null : changesHere;
-  const viewsOpenable = sessionHere !== undefined && folderHere && !checking;
+  const viewsOpenable =
+    sessionHere !== undefined && folderHere && !checking && copyHere === undefined;
   const shownHere = changesHere !== null;
   const hereText = changesHere === null ? null : workspacePlace(changesHere);
   const changesView: ChangesShown =
@@ -934,7 +982,10 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const agentsHere = sessionHere === undefined ? [] : sessions.agentsOf(sessionHere);
   const tabsHere = sessionHere === undefined || tiled ? agentsHere : sessions.tabsOf(sessionHere);
   const sessionsShown =
-    !checking && (tiled || (sessionHere !== undefined && (folderHere || tabsHere.length > 0)));
+    !checking &&
+    (tiled ||
+      (sessionHere !== undefined &&
+        (copyHere === undefined ? folderHere || tabsHere.length > 0 : canStartHere)));
   const seenHere = sessionsShown && page === null ? sessionHere : undefined;
   const doneHere = tabsHere
     .filter((tab) => tab.status === "done")
@@ -1903,19 +1954,19 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
             id: "session.new",
             title: `New ${lastAgent.name} session`,
             shortcut: { key: "t" },
-            available: sessionHere !== undefined && folderHere,
+            available: sessionHere !== undefined && canStartHere,
             run: newSession(lastAgent.agent),
           },
           ...choices.map(({ agent, name }) => ({
             id: `agent.${agent}` as const,
             title: `Start ${name}`,
-            available: sessionHere !== undefined && folderHere,
+            available: sessionHere !== undefined && canStartHere,
             run: newSession(agent),
           })),
           {
             id: "terminal.open",
             title: "Open the terminal",
-            available: sessionHere !== undefined && folderHere,
+            available: sessionHere !== undefined && canStartHere,
             run: () => {
               if (sessionHere === undefined) return;
               if (!openTerminal(sessionHere)) {
@@ -2364,7 +2415,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     notify,
     dismissToast,
     sessionHere,
-    folderHere,
+    canStartHere,
     activeSession,
     nextSession,
     previousSession,
@@ -2551,6 +2602,36 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
             {sidebarLead}
           </TopRow>
           <div className="min-h-0 flex-1">{centreAlone()}</div>
+        </>
+      );
+    }
+    if (copyHere !== undefined) {
+      const owner = projectOf(copyHere.id);
+      return (
+        <>
+          <CloudHeader
+            name={projects.find(({ id }) => id === owner)?.name ?? selectedProject.name}
+            workspace={selectedWorkspace}
+            copy={copyHere}
+            frame={frameLook}
+            edges={centreEdges}
+            lead={sidebarLead}
+          />
+          {!sessionsShown && (
+            <CloudWaiting
+              copy={copyHere}
+              onWake={() => {
+                wakeCopy(copyHere);
+              }}
+              onShowPage={
+                owner === undefined
+                  ? undefined
+                  : () => {
+                      addCloudCopy(owner);
+                    }
+              }
+            />
+          )}
         </>
       );
     }
@@ -2796,6 +2877,9 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                 workingSince={sessions.workingSince}
                 unopened={sessions.unopened}
                 tabsFor={sessions.agentsOf}
+                copyOf={copyOf}
+                cloudInFront={cloudInFront}
+                onSwap={swapPlace}
                 frame={frameLook}
                 frameRight={width - columns.sidebar}
                 updateVersion={updateReady}
@@ -2915,7 +2999,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                   start={sidebarLead}
                   agent={lastAgent.agent}
                   onCreated={created}
-                  full={allSessions.length >= tabLimit ? tabLimitSentence : null}
+                  full={sessions.connected >= tabLimit ? tabLimitSentence : null}
                   frame={frameLook}
                   edges={centreEdges}
                 />
@@ -2993,6 +3077,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                   notify={notify}
                   card={cardSlot}
                   onScreen={setOnScreenTabs}
+                  isCovered={!paneShown}
                 />
               </div>
               {places !== undefined && (
