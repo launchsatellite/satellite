@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { CloudRefusal, type CloudRequest } from "../../cloud/cloud-client.ts";
 import type { SessionOpen } from "../../cloud/kit-calls.ts";
@@ -91,19 +91,15 @@ function cloudWith({
       networkPolicy,
     };
   };
-  const report = () => ({
-    ...{ version: kitVersion, stamp: "b".repeat(64), at: 1 + idleMs, activeAt: 1 },
-    step: work === undefined ? "github" : "ready",
-    ...{
-      setup: "none",
-      github: null,
-      problem,
-      unpushed: work ?? null,
-      workspaces: [],
-      agents: ["claude"],
-    },
-    sessions,
-  });
+  const report = () => {
+    const said = {
+      step: work === undefined ? "github" : "ready",
+      ...{ setup: "none", github: null, problem, unpushed: work ?? null },
+      ...{ workspaces: [], agents: ["claude"], sessions },
+    };
+    const stamp = createHash("sha256").update(JSON.stringify(said)).digest("hex");
+    return { version: kitVersion, stamp, at: 1 + idleMs, activeAt: 1, ...said };
+  };
   const command = (args: readonly string[]) => {
     called.push([...args]);
     if (args.includes("prepare")) return [{ command: { exitCode: prepares ? 0 : 1 } }];

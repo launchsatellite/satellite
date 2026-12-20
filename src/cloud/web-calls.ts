@@ -1,22 +1,33 @@
 import { z } from "zod";
-import { bridgeRequests, type BridgeErrorCode } from "../shared/bridge-contract.ts";
-import { deckId, vercelId, type CloudCopy } from "./cloud-copy.ts";
+import {
+  agentKey,
+  bridgeErrorCode,
+  bridgeLimits,
+  bridgeRequests,
+} from "../shared/bridge-contract.ts";
+import { githubRepository } from "../shared/extensions/official.ts";
+import { deckId, quietTime, vercelId, type CloudCopy } from "./cloud-copy.ts";
 import { askedChannel, kitCalls } from "./kit-calls.ts";
+import { cloudHost } from "./network.ts";
 
 export type WebCall = z.output<typeof webCall>;
 export type WebCopy = Omit<CloudCopy, "installed" | "confined" | "saved">;
-export type WebCode = BridgeErrorCode | "asleep" | "changed" | "unconfirmed" | "copy-refused";
+export type WebCode = z.output<typeof webCode>;
 export type WebAnswer<T> =
   | { readonly ok: true; readonly value: T }
   | { readonly ok: false; readonly error: { readonly code: WebCode; readonly message: string } };
 
 export const webHeader = "x-satellite";
 const copy = z.union([z.uuid(), z.literal(deckId)]);
-const seen = {
-  copy,
-  state: z.enum(["on", "waking", "stopping", "asleep", "failed"]),
-  session: vercelId,
-};
+const copyState = z.enum(["on", "waking", "stopping", "asleep", "failed"]);
+const seen = { copy, state: copyState, session: vercelId };
+const webCode = z.enum([
+  ...bridgeErrorCode.options,
+  "asleep",
+  "changed",
+  "unconfirmed",
+  "copy-refused",
+]);
 
 export const webCall = z.discriminatedUnion("call", [
   z.strictObject({ call: z.literal("list") }),
@@ -38,3 +49,37 @@ export const webCall = z.discriminatedUnion("call", [
     unpushed: bridgeRequests["cloud.act"].request.shape.unpushed,
   }),
 ]);
+
+export const webCopy = z.strictObject({
+  kind: z.enum(["project", "deck"]),
+  id: copy,
+  repository: githubRepository.nullable(),
+  agent: agentKey,
+  quiet: quietTime,
+  keep: z.boolean(),
+  unpushed: z.string().max(200),
+  state: copyState,
+  session: vercelId,
+  size: z.number().positive(),
+  region: z.string().max(20),
+  network: z.discriminatedUnion("kind", [
+    z.strictObject({ kind: z.literal("anywhere") }),
+    z.strictObject({ kind: z.literal("listed"), hosts: z.array(cloudHost) }),
+  ]),
+  changedAt: z.number(),
+  limitMs: z.number(),
+  deletedAt: z.number().nullable(),
+}) satisfies z.ZodType<WebCopy>;
+
+export function webAnswer<T extends z.ZodType>(value: T) {
+  return z.discriminatedUnion("ok", [
+    z.strictObject({ ok: z.literal(true), value }),
+    z.strictObject({
+      ok: z.literal(false),
+      error: z.strictObject({
+        code: webCode,
+        message: z.string().max(bridgeLimits.messageChars),
+      }),
+    }),
+  ]);
+}

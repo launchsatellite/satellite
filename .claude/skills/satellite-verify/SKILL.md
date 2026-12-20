@@ -44,6 +44,7 @@ Steps run in order. The first failure stops the run, and its entry carries `erro
 | `paste-size=<n>` | pastes `n` generated characters, `abc…xyz0…9` repeated, up to 1000000 | the focused test id |
 | `resize=<width>x<height>` | sets the viewport size | |
 | `theme=light` or `theme=dark` | emulates the system color scheme, which also hides the theme chosen in Satellite. Without it the window shows the theme the scenario seeds, or the real system's when it seeds none | |
+| `touch=on` or `touch=off` | emulates a touch screen, so the pointer reads as coarse | |
 | `wait=<ms>` | waits, up to 60000 | |
 | `wait-for=<testid>` | waits up to 60 seconds for an element to be visible | |
 | `wait-text=<testid>:<text>` | waits up to 60 seconds until the element's inner text, or for `terminal` and `answer-card-terminal` its screen as `text` reads it, holds the text, split at the first `:`, and fails naming what it last read | |
@@ -92,6 +93,15 @@ A scenario is `verify/scenarios/<kebab-name>/scenario.json`, checked by `scenari
 - `codex` optionally holds the `version` line of the Codex stand-in. Without it `SATELLITE_CODEX` points at a path that does not exist, with `--real-claude` too, so no run ever starts a real Codex.
 - `grok` does the same for the Grok Build stand-in and `SATELLITE_GROK`, so no run ever starts a real Grok Build.
 - `vercel` optionally holds `version`, `signedIn`, `username` and `teams`, each with `name`, `slug`, `plan` and the `others` on it, and starts the app with `SATELLITE_CLOUD=1` and the stand-in in `SATELLITE_VERCEL`. `{ "missing": true }` points it at a path that does not exist. The stand-in's login waits for the mark `vercel-confirmed`. It also keeps one project and its sandboxes between runs, `verify/stand-ins/vercel-sandboxes.ts`, enough to set up the base sandbox, install agents in it, open its terminal, which ends at the first key, and add a cloud copy, whose GitHub sign-in waits for the mark `copy-signed-in` and which then holds an unpushed `fix/login`, and stop, wake and remove it. A copy reports two workspaces and keeps each session opened in it until its tab is closed, so `click=tucked-<project>` and `start-session` run a pretend agent there, and the mark `copy-cut` drops its connection while it goes on in the copy. Its rail shows one changed file, `src/cart.ts`, one commit and a `cloud.md`, the same for both workspaces, and every session in it runs `npm run dev` on port 5173. The mark `copy-asks` makes every session in it need you. The mark `copy-quiet` makes every copy 26 minutes older and as long quiet, so a Pro team's is about to sleep. `cloud-settings` starts signed out with a team of one and a shared one. `cloud-only` is the same world with the git stand-in, so removing the project leaves its copy alone, and `choose-folder=code` answers where to clone it.
+
+## The web app
+
+A scenario named `web-*` runs the built web app in a browser instead of the app, with the same steps, as in `npm run --silent verify -- web-list wait-for=web-copies resize=390x844 shot=phone`. It lives in `verify/web/scenarios/<name>.json` as `description`, `guarded`, whether Vercel's login stands in front, and `copies`, each with the `id`, `settings`, `status`, `vcpus`, `unpushed` and `repository` its sandbox carries. `web-list` has a copy in each state and one with markup in its tags, `web-empty` has none and `web-open` lost its login.
+
+- `verify/web/web-server.ts` serves `out/web/static` on a free port of `127.0.0.1` with the headers of the built `config.json`, and runs the built `api.mjs` unchanged. It stands in for what Vercel does around them. It replaces `fetch`, so `api.vercel.com` is answered by `vercel-sandboxes.ts`, adds the project's token and turns the page's `http` origin into `https`.
+- `verify/web/web-browser.ts` is the browser, Electron with one sandboxed window and no preload, under the run's own profile. No name but `127.0.0.1` resolves in it.
+- `consoleErrors` also lists whatever the page's policy blocked, so a clean run has none. A 429 or 503 the run asked for shows there as a failed load.
+- Marks change the world. `vercel-busy` answers 429, `vercel-down` 500, `login-ended` sends every request to Vercel's login and `login-back` ends that. The page reads the list once a minute, so `mark=login-ended wait=58000 wait-for=web-login-ended` reaches the ended login. `restart` reloads the page, and a step that needs the app, such as `notices`, fails.
 
 ## Stand-ins
 

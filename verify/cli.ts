@@ -16,6 +16,7 @@ import {
   type AppTarget,
 } from "./driver.ts";
 import { terminalText } from "./terminal-screen.ts";
+import { launchWeb } from "./web/web-session.ts";
 
 interface StepContext {
   session: AppSession;
@@ -51,6 +52,7 @@ interface Arguments {
   steps: Step[];
 }
 
+const webPrefix = "web-";
 const defaultSteps = ["wait-for=app-window", "tree", "shot=window"];
 const textLimit = 2000;
 const pasteLimit = 1_000_000;
@@ -232,6 +234,14 @@ function parseStep(raw: string): Step {
       }
       return step(({ session }) => session.page.emulateMedia({ colorScheme }));
     }
+    case "touch": {
+      const touch = needsValue();
+      if (touch !== "on" && touch !== "off") throw new Error("step touch needs on or off");
+      return step(async ({ session }) => {
+        const protocol = await session.page.context().newCDPSession(session.page);
+        await protocol.send("Emulation.setTouchEmulationEnabled", { enabled: touch === "on" });
+      });
+    }
     case "wait": {
       const ms = boundedInt(needsValue(), name, 0, waitLimitMs);
       return step(() => delay(ms), ms + stepTimeoutMs);
@@ -359,6 +369,9 @@ function parseArguments(argv: string[]): Arguments {
     else if (argument.startsWith("--")) throw new Error(`unknown option ${argument}`);
     else steps.push(parseStep(argument));
   }
+  if (scenario.startsWith(webPrefix) && (target.kind !== "built" || realClaude)) {
+    throw new Error("a web scenario runs only the built web app, without options but --keep");
+  }
   return {
     scenario,
     target,
@@ -429,7 +442,9 @@ async function main(): Promise<boolean> {
   }
   let session: AppSession;
   try {
-    session = await launchApp(args);
+    session = args.scenario.startsWith(webPrefix)
+      ? await launchWeb(args.scenario, args.keep)
+      : await launchApp(args);
   } catch (error) {
     return print(failed(args.scenario, "launch", error));
   }

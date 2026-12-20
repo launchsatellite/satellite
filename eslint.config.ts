@@ -56,7 +56,7 @@ export default defineConfig(
     },
   },
   {
-    files: ["src/renderer/**/*.tsx", "src/renderer/**/*.ts"],
+    files: ["src/{renderer,web}/**/*.{ts,tsx}"],
     ...reactHooks.configs.flat.recommended,
   },
   { files: ["*.config.ts"], rules: { "no-restricted-syntax": "off" } },
