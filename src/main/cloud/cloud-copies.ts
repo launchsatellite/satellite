@@ -18,8 +18,10 @@ import {
   stopCopy,
   wakeCopy,
 } from "../../cloud/copy-acts.ts";
+import { askCopy, CopyRefusal } from "../../cloud/copy-ask.ts";
 import { leaseMs, quietAt, readReport } from "../../cloud/copy-renewal.ts";
 import {
+  type AskedChannel,
   kitArguments,
   type CopyReport,
   type HeardKey,
@@ -55,6 +57,7 @@ interface ActDetails {
 interface Known extends ReadCopy {
   readonly isNew: boolean;
   quietAt: number | null;
+  client: CloudClient | null;
 }
 
 const listEveryMs = 60_000;
@@ -191,6 +194,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     const { session } = one.copy;
     if (watched.has(one)) return;
     watched.add(one);
+    one.client = client;
     const isCurrent = () => !signal.aborted && known.get(one.copy.id) === one;
     let uploaded = false;
     try {
@@ -255,7 +259,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
       const same = before?.copy.session === copy.session && copy.state === "on";
       const one = same
         ? before
-        : { copy, report: null, problem: null, isNew: false, quietAt: null };
+        : { copy, report: null, problem: null, isNew: false, quietAt: null, client: null };
       one.copy = copy;
       known.set(copy.id, one);
       if (copy.state === "on") void watch(client, one, signal);
@@ -343,7 +347,14 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
       made = true;
       making.delete(id);
       const on = { ...copy, state: "on" } as const;
-      const one: Known = { copy: on, report: null, problem: null, isNew: true, quietAt: null };
+      const one: Known = {
+        copy: on,
+        report: null,
+        problem: null,
+        isNew: true,
+        quietAt: null,
+        client: null,
+      };
       known.set(id, one);
       changed();
       void watch(client, one, signal);
@@ -542,6 +553,20 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
         ...["--project", project.id, "--scope", of.id, copyName(one.copy)],
         ...["--", "node", kitPath, ...kitArguments("open", call)],
       ]);
+    },
+    ask: async (id: string, channel: AskedChannel, request: unknown): Promise<unknown> => {
+      const one = known.get(id);
+      if (one?.client == null || one.copy.state !== "on" || one.report?.step !== "ready") {
+        throw new BridgeFailure("refused", "That copy isn't on.");
+      }
+      try {
+        return await askCopy(one.client, one.copy.session, channel, request);
+      } catch (error) {
+        throw new BridgeFailure(
+          "failed",
+          error instanceof CopyRefusal ? error.message : cloudProblem(error),
+        );
+      }
     },
     close: (id: string, session: string) => tell(id, "close", { id: session }),
     heard: (id: string, session: string, name: HeardKey) =>

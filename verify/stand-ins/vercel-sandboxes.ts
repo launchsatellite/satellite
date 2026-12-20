@@ -70,6 +70,49 @@ export function openSession(folder: string, sandbox: string, call: string): void
   ]);
 }
 
+const asked = z.object({ channel: z.string() });
+const cart = {
+  ...{ path: "src/cart.ts", from: null, letter: "M", tracked: true, kind: "text" },
+  ...{ added: 1, removed: 1, stamp: "cart-1", stamped: true },
+};
+const entry = (name: string, kind: string) => ({ name, kind, ignored: false });
+
+function answerTo(channel: string): unknown {
+  switch (channel) {
+    case "changes.list":
+      return {
+        ...{ branch: "main", settledHead: null, base: "origin/main", ahead: 1, behind: 0 },
+        conflict: null,
+        commits: {
+          ...{ entries: [{ oid: "b72219c", subject: "feat: a cart" }], more: false, recent: false },
+        },
+        changes: { kind: "files", files: [cart], more: 0, longPaths: 0, untrackedLeftOut: false },
+      };
+    case "changes.file":
+      return { kind: "text", original: "const cart = 1;\n", modified: "const cart = 2;\n" };
+    case "files.list":
+      return {
+        folders: [
+          {
+            path: "",
+            listing: {
+              ...{ state: "listed", more: 0 },
+              entries: [entry("src", "folder"), entry("cloud.md", "file")],
+            },
+          },
+        ],
+      };
+    case "files.read":
+      return { kind: "text", text: "Read in the copy\n", stamp: "cloud-1" };
+    case "files.find":
+      return { kind: "found", paths: ["cloud.md"] };
+    case "pullRequest.read":
+      return { kind: "absent", reason: "not-pushed" };
+    default:
+      return { at: 1, rows: [], more: [] };
+  }
+}
+
 function quietFor(folder: string): number {
   return existsSync(join(folder, "..", "copy-quiet")) ? 26 * 60_000 : 0;
 }
@@ -194,6 +237,14 @@ export async function answerSandboxes(
     }
     return [
       { stream: "stdout", data: JSON.stringify(reportOf(folder, running)) },
+      { command: { exitCode: 0 } },
+    ];
+  }
+  if (args.includes("ask")) {
+    await delay(300);
+    const value = answerTo(asked.parse(JSON.parse(args.at(-1) ?? "")).channel);
+    return [
+      { stream: "stdout", data: JSON.stringify({ ok: true, value }) },
       { command: { exitCode: 0 } },
     ];
   }

@@ -33,6 +33,7 @@ import { forkTerminals } from "./platform/terminal-child.ts";
 import { createTerminals, type Terminals } from "./platform/terminal-client.ts";
 import { boundedCount } from "./processes/bounded-count.ts";
 import { createProcesses, type Processes } from "./processes/processes-handlers.ts";
+import { withCopyReads } from "./cloud/copy-reads.ts";
 import { packKit, type Kit } from "../cloud/kit-upload.ts";
 import { readGithubRepository } from "./projects/github-remote.ts";
 import { createProjects, shownFolder, type Projects } from "./projects/project-list.ts";
@@ -239,6 +240,11 @@ async function start({
       ...cloud.handlers,
       ...files.handlers,
       ...pullRequests.handlers,
+      ...withCopyReads(cloud.reads, {
+        ...changes.handlers,
+        ...files.handlers,
+        ...pullRequests.handlers,
+      }),
       ...processes.handlers,
       ...linkHandlers(),
       "inbox.dismiss": (request, owner) =>

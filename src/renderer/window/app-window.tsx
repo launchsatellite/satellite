@@ -181,7 +181,7 @@ type Shown =
   | { kind: "new-workspace"; projectId: string }
   | { kind: "cloud-copy"; projectId: string };
 
-const cloudOpen: ReadonlySet<PanelId> = new Set(["cloud"]);
+const onlyCloud: ReadonlySet<PanelId> = new Set(["cloud"]);
 interface AskedAct {
   id: string;
   act: CloudAct;
@@ -976,7 +976,9 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   >(new Map());
   const [fileShown, setFileShown] = useState<ShownFile | null>(null);
   const changesHere =
-    folderHere && !checking && copyHere === undefined ? (sessionHere ?? null) : null;
+    folderHere && !checking && (copyHere === undefined || isOpen(copyHere))
+      ? (sessionHere ?? null)
+      : null;
   const gitHere = deckHere ? null : changesHere;
   const viewsOpenable =
     sessionHere !== undefined && folderHere && !checking && copyHere === undefined;
@@ -1058,7 +1060,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     (place: string) =>
       place === workspacePlace(deckRef) ||
       listedBranches.has(place) ||
-      cloudPlaces.copies.has(place),
+      cloudPlaces.copies.has(place.split("/")[0] ?? ""),
     [listedBranches, cloudPlaces],
   );
   useEffect(() => {
@@ -1134,7 +1136,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const changesIn = { branch: branchChanges, uncommitted: uncommittedChanges };
   const changes = changesIn[changesView];
   const changed = hasChanges(branchChanges, uncommittedChanges);
-  if (copyHere !== undefined && !panels.settled) panels.settle(cloudOpen);
+  if (copyHere !== undefined && hereText === null && !panels.settled) panels.settle(onlyCloud);
   if (hereText !== null && !panels.settled) {
     if (deckHere) panels.settle(openByDefault(true, false));
     else if (!mainHere) panels.settle(openByDefault(false, true));
@@ -1805,7 +1807,8 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     setArchivingMerged(null);
     focusIfLost();
   };
-  const railViewShown = railOpen && hereText !== null ? railView : undefined;
+  const railViewShown =
+    railOpen && hereText !== null && copyHere === undefined ? railView : undefined;
   const shownViews = [
     ...(viewFront !== undefined && sessionsShown && page === null ? [viewFront.key] : []),
     ...(railViewShown === undefined ? [] : [railViewShown.key]),
@@ -2771,97 +2774,97 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       />
     ),
   };
-  const panelViews: readonly (PanelView | false)[] =
-    copyHere !== undefined
-      ? [cloudPanel]
-      : changesHere === null || selectedProject === undefined || selectedWorkspace === undefined
-        ? []
-        : [
-            readyListed && {
-              id: "ready",
-              summary: <ReadySummary entry={shownEntry} />,
-              body: reads("ready") && (
-                <ReadyView
-                  key={hereText}
-                  entry={shownEntry}
-                  workspace={changesHere}
-                  onLink={askPullRequestLink}
+  const placePanels: readonly (PanelView | false)[] =
+    changesHere === null || selectedProject === undefined || selectedWorkspace === undefined
+      ? []
+      : [
+          readyListed && {
+            id: "ready",
+            summary: <ReadySummary entry={shownEntry} />,
+            body: reads("ready") && (
+              <ReadyView
+                key={hereText}
+                entry={shownEntry}
+                workspace={changesHere}
+                onLink={askPullRequestLink}
+              />
+            ),
+          },
+          changesListed && {
+            id: "changes",
+            count: changesCount,
+            summary: <ChangesSummary listed={changes} />,
+            body: reads("changes") && (
+              <ChangesView
+                key={hereText}
+                workspace={changesHere}
+                view={changesView}
+                onView={setChangesView}
+                listed={changes}
+                diff={diff}
+                opened={opened}
+                onOpen={openDiff}
+                review={review}
+              />
+            ),
+          },
+          nested.length > 0 &&
+            !deckHere && {
+              id: "worktrees",
+              count: String(nested.length),
+              summary: <WorktreesSummary needing={nestedNeeding} />,
+              body: reads("worktrees") && (
+                <WorktreesPanel
+                  project={selectedProject}
+                  worktrees={nested}
+                  pixelFor={pixelFor}
+                  pullRequestFor={pullRequestFor}
+                  hasSession={hasSession}
+                  onOpen={select}
                 />
               ),
             },
-            changesListed && {
-              id: "changes",
-              count: changesCount,
-              summary: <ChangesSummary listed={changes} />,
-              body: reads("changes") && (
-                <ChangesView
-                  key={hereText}
-                  workspace={changesHere}
-                  view={changesView}
-                  onView={setChangesView}
-                  listed={changes}
-                  diff={diff}
-                  opened={opened}
-                  onOpen={openDiff}
-                  review={review}
-                />
-              ),
-            },
-            nested.length > 0 &&
-              !deckHere && {
-                id: "worktrees",
-                count: String(nested.length),
-                summary: <WorktreesSummary needing={nestedNeeding} />,
-                body: reads("worktrees") && (
-                  <WorktreesPanel
-                    project={selectedProject}
-                    worktrees={nested}
-                    pixelFor={pixelFor}
-                    pullRequestFor={pullRequestFor}
-                    hasSession={hasSession}
-                    onOpen={select}
-                  />
-                ),
-              },
-            runningListed && {
-              id: "running",
-              count: String(processesHere.length + moreProcesses),
-              summary: <RunningSummary rows={processesHere} />,
-              body: reads("running") && (
-                <RunningPanel
-                  rows={processesHere}
-                  more={moreProcesses}
-                  sessionName={sessionName}
-                  stopping={processes.stopping}
-                  problem={stopProblem ?? processes.readProblem}
-                  onStop={processes.stop}
-                  onPort={askProcessPort}
-                />
-              ),
-            },
-            commitsListed && {
-              id: "commits",
-              count: commitsCount,
-              summary: <CommitsSummary kept={branchChanges.commits} />,
-              body: reads("commits") && <CommitsPanel kept={branchChanges.commits} />,
-            },
-            {
-              id: "files",
-              summary: uncommittedWords(selectedWorkspace.changed),
-              body: (filesShown || fileFront) && (
-                <FilesView
-                  key={hereText}
-                  workspace={changesHere}
-                  treeShown={filesShown}
-                  tabs={{ ...fileTabs, open: openFile }}
-                  list={uncommittedChanges.list}
-                  finished={finishedHere}
-                  paneHost={fileHost}
-                  onShown={setFileShown}
-                />
-              ),
-            },
-          ];
+          runningListed && {
+            id: "running",
+            count: String(processesHere.length + moreProcesses),
+            summary: <RunningSummary rows={processesHere} />,
+            body: reads("running") && (
+              <RunningPanel
+                rows={processesHere}
+                more={moreProcesses}
+                sessionName={sessionName}
+                stopping={processes.stopping}
+                problem={stopProblem ?? processes.readProblem}
+                onStop={processes.stop}
+                onPort={askProcessPort}
+              />
+            ),
+          },
+          commitsListed && {
+            id: "commits",
+            count: commitsCount,
+            summary: <CommitsSummary kept={branchChanges.commits} />,
+            body: reads("commits") && <CommitsPanel kept={branchChanges.commits} />,
+          },
+          {
+            id: "files",
+            summary: uncommittedWords(selectedWorkspace.changed),
+            body: (filesShown || fileFront) && (
+              <FilesView
+                key={hereText}
+                workspace={changesHere}
+                treeShown={filesShown}
+                tabs={{ ...fileTabs, open: openFile }}
+                list={uncommittedChanges.list}
+                finished={finishedHere}
+                paneHost={fileHost}
+                onShown={setFileShown}
+              />
+            ),
+          },
+        ];
+
+  const panelViews = [cloudPanel, ...placePanels];
 
   const content = (
     <AgentsProvider value={choices}>

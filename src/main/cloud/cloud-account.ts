@@ -4,6 +4,7 @@ import { installCommand } from "../platform/install-commands.ts";
 import type { checkVercel } from "../tools/tool-check.ts";
 import type { CloudSessions } from "../terminal/terminal-sessions.ts";
 import type { Kit } from "../../cloud/kit-upload.ts";
+import type { CopyReads } from "./copy-reads.ts";
 import { createCloudCopies } from "./cloud-copies.ts";
 import { cloudProblem, ranOut } from "./cloud-problem.ts";
 import { createCloudSetup } from "./cloud-setup.ts";
@@ -39,6 +40,7 @@ export interface CloudAccountOptions {
 export interface Cloud {
   readonly handlers: Pick<BridgeHandlers, CloudChannel>;
   readonly sessions: CloudSessions;
+  readonly reads: CopyReads;
   readonly stopAll: () => Promise<void>;
 }
 
@@ -331,6 +333,7 @@ export function createCloudAccount({
         return {};
       },
     },
+    reads: { isCopy: copies.isCopy, ask: copies.ask },
     sessions: {
       isCopy: copies.isCopy,
       status: copies.status,
