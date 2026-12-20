@@ -239,10 +239,12 @@ describe("the copies it shows", () => {
   });
 
   it("keeps Vercel's pause after an act met it and asks again by itself", async () => {
-    const { list, act } = await managed({
+    const { list, act, shown, follower } = await managed({
       act: () => Promise.resolve(no({ kind: "limit", waitMs: 120_000 })),
     });
     expect(await act("stop")).toMatchObject({ error: { code: "limit" } });
+    expect(shown()?.state).toBe("on");
+    expect(follower.read().busy.size).toBe(0);
     await vi.advanceTimersByTimeAsync(119_000);
     expect(list).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(1000);
