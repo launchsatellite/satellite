@@ -34,7 +34,13 @@ export function useCloudPlaces(
       if (asked.current !== wanted) return;
       if (found.some(([, remote]) => remote === undefined)) asked.current = "";
       setRepositories(
-        new Map(found.flatMap(([id, remote]) => (remote == null ? [] : [[id, remote]]))),
+        (known) =>
+          new Map(
+            found.flatMap(([id, remote]) => {
+              const repository = remote === undefined ? known.get(id) : remote;
+              return repository == null ? [] : [[id, repository]];
+            }),
+          ),
       );
     });
   }, [wanted, list]);

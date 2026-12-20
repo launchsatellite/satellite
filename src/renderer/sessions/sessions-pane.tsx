@@ -762,6 +762,11 @@ export function SessionsPane({
                 <CompactState tile={tile} repo={tile.repo} focused={focused} />
               )}
               <div hidden={compact} className="flex min-h-0 flex-1 flex-col">
+                {tab.detached && shown && connected >= tabLimit && (
+                  <p role="status" className="p-4 text-[13px] text-dim">
+                    {tabLimitSentence}
+                  </p>
+                )}
                 {!tab.detached && (
                   <TerminalView
                     key={tab.terminalId}
