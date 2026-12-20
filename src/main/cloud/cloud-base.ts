@@ -1,5 +1,5 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { type CloudClient } from "../../cloud/cloud-client.ts";
+import { CloudTrouble, type CloudClient } from "../../cloud/cloud-client.ts";
 import {
   baseId,
   minuteMs,
@@ -29,6 +29,9 @@ const choices: CopyChoices = {
 const machine = { size: 2, limitMs: 15 * minuteMs, network: { kind: "anywhere" } } as const;
 const versionMs = minuteMs;
 const installMs = 5 * minuteMs;
+const gone = "The base sandbox is gone. Set it up again.";
+const unread =
+  "What you added stays, but Satellite couldn't read which agents the base sandbox holds now. Open it again to read them.";
 const pollMs = 1000;
 const lateMs = 2000;
 const versionsScript = `for agent in ${agentId.options.join(" ")}; do printf '%s %s\\n' "$agent" "$(timeout 15 "$agent" --version 2>/dev/null </dev/null | head -n 1)"; done`;
@@ -104,6 +107,29 @@ export async function makeBase(
   );
 }
 
+export async function useBase(
+  client: CloudClient | undefined,
+  signal: AbortSignal,
+  starting: () => void,
+  used: () => Promise<void>,
+): Promise<CloudBase> {
+  const awake = async (): Promise<[CloudClient, CloudCopy]> => {
+    const found = client === undefined ? undefined : await find(client, signal);
+    if (client === undefined || found === undefined) throw new BridgeFailure("not-found", gone);
+    starting();
+    return [client, await client.wake(found)];
+  };
+  await awake();
+  await used();
+  try {
+    return await noteAgents(...(await awake()));
+  } catch (error) {
+    if (signal.aborted || error instanceof CloudTrouble) throw error;
+    console.error("Satellite couldn't read the base sandbox after its terminal closed", error);
+    throw new BridgeFailure("failed", unread);
+  }
+}
+
 export async function installAgent(
   client: CloudClient | undefined,
   agent: AgentId,
@@ -112,7 +138,7 @@ export async function installAgent(
 ): Promise<CloudBase> {
   const found = client === undefined ? undefined : await find(client, signal);
   if (client === undefined || found === undefined) {
-    throw new BridgeFailure("not-found", "The base sandbox is gone. Set it up again.");
+    throw new BridgeFailure("not-found", gone);
   }
   starting();
   const copy = await client.wake(found);

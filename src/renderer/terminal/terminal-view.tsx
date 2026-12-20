@@ -20,7 +20,7 @@ import { gpuRenderer } from "./gpu-renderer.ts";
 import { createHeldKeyGate } from "./held-keys.ts";
 import { linkFollow } from "./link-follow.ts";
 import { newTerminal } from "./new-terminal.ts";
-import { checkedPasteChars, pastedText, shellPaste } from "./pasted-text.ts";
+import { checkedPasteChars, endedPaste, longPaste, pastedText, shellPaste } from "./pasted-text.ts";
 import { imagePasteSequence, isShiftEnter, newlineSequence, opensLink } from "./terminal-keys.ts";
 import { terminalTheme } from "./terminal-theme.ts";
 import { TerminalWaiting } from "./terminal-waiting.tsx";
@@ -63,9 +63,6 @@ const tooManyFiles = "Drop up to 20 files at a time.";
 const unreadableFile = "Satellite couldn't read where that file came from.";
 const unsafePath =
   "Satellite can't type a path that holds a line break or another control character.";
-const longPaste =
-  "That is too much text to check before the terminal could run it. Save it to a file instead.";
-const endedPaste = "That terminal ended, so nothing was pasted.";
 
 function launchOf(agent: AgentKey | null, resume: boolean, firstMessage: string | undefined) {
   if (agent === null) return { program: "shell" } as const;

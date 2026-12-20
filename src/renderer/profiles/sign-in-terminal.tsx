@@ -8,7 +8,14 @@ import { textChunks } from "../../shared/text-chunks.ts";
 import { invoke, subscribe } from "../bridge/bridge-client.ts";
 import { linkFollow } from "../terminal/link-follow.ts";
 import { newTerminal } from "../terminal/new-terminal.ts";
-import { pastedText } from "../terminal/pasted-text.ts";
+import { PasteDialog } from "../terminal/paste-dialog.tsx";
+import {
+  checkedPasteChars,
+  endedPaste,
+  longPaste,
+  pastedText,
+  shellPaste,
+} from "../terminal/pasted-text.ts";
 import { opensLink } from "../terminal/terminal-keys.ts";
 import { terminalTheme } from "../terminal/terminal-theme.ts";
 import { Button } from "../ui/button.tsx";
@@ -18,9 +25,16 @@ import type { Notify } from "../ui/toast.tsx";
 type StartRequest = BridgeRequest<"terminal.start">;
 type SignIn =
   | Pick<Extract<StartRequest, { program: "sign-in" }>, "program" | "profile" | "tool">
-  | Pick<Extract<StartRequest, { program: "cloud-github" }>, "program" | "copy">;
+  | Pick<Extract<StartRequest, { program: "cloud-github" }>, "program" | "copy">
+  | Pick<Extract<StartRequest, { program: "cloud-base" }>, "program">;
+interface TerminalWords {
+  opening: string;
+  ended: string;
+  stopped: string;
+}
 interface SignInTerminalProps {
   signIn: SignIn;
+  words?: TerminalWords;
   onDone: () => void;
   onClose: () => void;
   onAskLink: (address: string) => void;
@@ -28,16 +42,19 @@ interface SignInTerminalProps {
 }
 
 const signInRows = 12;
-const opening = "Opening the sign-in";
-const stopped = "The sign-in stopped before it finished. Nothing changed, so try it again.";
-const endings: Record<SessionEnding, string> = {
+const signInWords: TerminalWords = {
+  opening: "Opening the sign-in",
   ended: "The sign-in ended.",
-  unexpected: stopped,
-  "resume-failed": stopped,
+  stopped: "The sign-in stopped before it finished. Nothing changed, so try it again.",
 };
+
+function endedWith(words: TerminalWords, ending: SessionEnding): string {
+  return ending === "ended" ? words.ended : words.stopped;
+}
 
 export function SignInTerminal({
   signIn,
+  words = signInWords,
   onDone,
   onClose,
   onAskLink,
@@ -45,8 +62,10 @@ export function SignInTerminal({
 }: SignInTerminalProps) {
   const host = useRef<HTMLDivElement>(null);
   const outward = useRef({ onDone, onAskLink, notify });
-  const [notice, setNotice] = useState<string | undefined>(opening);
+  const [notice, setNotice] = useState<string | undefined>(words.opening);
   const [asked] = useState(signIn);
+  const [said] = useState(words);
+  const [pasting, setPasting] = useState<{ text: string; paste: () => void } | null>(null);
 
   useEffect(() => {
     outward.current = { onDone, onAskLink, notify };
@@ -81,7 +100,7 @@ export function SignInTerminal({
     });
     const stopExit = subscribe("terminal.exit", ({ id: from, ending }) => {
       if (from !== id) return;
-      end(endings[ending]);
+      end(endedWith(said, ending));
       outward.current.onDone();
     });
     let queue: Promise<unknown> = invoke("terminal.start", {
@@ -91,7 +110,7 @@ export function SignInTerminal({
       rows: signInRows,
     }).then((result) => {
       if (!current) return;
-      if (result.ok) setNotice((now) => (now === opening ? undefined : now));
+      if (result.ok) setNotice((now) => (now === said.opening ? undefined : now));
       else end(result.error.message);
     });
     const input = terminal.onData((data) => {
@@ -104,7 +123,22 @@ export function SignInTerminal({
       if (data === null) return;
       event.preventDefault();
       event.stopPropagation();
-      terminal.paste(pastedText(data.getData("text/plain")));
+      const raw = data.getData("text/plain");
+      if (asked.program !== "cloud-base") {
+        terminal.paste(pastedText(raw));
+        return;
+      }
+      const { text, asks } = shellPaste(raw);
+      if (text === "" || terminal.options.disableStdin === true) return;
+      if (!asks) terminal.paste(text);
+      else if (text.length > checkedPasteChars) outward.current.notify(longPaste, "error");
+      else {
+        const paste = () => {
+          if (current && terminal.options.disableStdin !== true) terminal.paste(text);
+          else outward.current.notify(endedPaste, "error");
+        };
+        setPasting({ text, paste });
+      }
     };
     element.addEventListener("paste", pasteClipboard, true);
     const observer = new ResizeObserver(() => {
@@ -130,7 +164,7 @@ export function SignInTerminal({
       void invoke("terminal.close", { id });
       terminal.dispose();
     };
-  }, [asked]);
+  }, [asked, said]);
 
   return (
     <div data-testid="sign-in-terminal" className="flex flex-col gap-2">
@@ -145,6 +179,19 @@ export function SignInTerminal({
           Close
         </Button>
       </div>
+      {pasting !== null && (
+        <PasteDialog
+          text={pasting.text}
+          returnFocusTo="close-sign-in"
+          onClose={() => {
+            setPasting(null);
+          }}
+          onConfirm={() => {
+            pasting.paste();
+            setPasting(null);
+          }}
+        />
+      )}
     </div>
   );
 }

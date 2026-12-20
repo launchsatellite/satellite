@@ -5,7 +5,7 @@ import { visibleText } from "../../shared/visible-text.ts";
 
 export type Program = Exclude<
   BridgeRequest<"terminal.start">["program"],
-  "sign-in" | "cloud-github"
+  "sign-in" | "cloud-github" | "cloud-base"
 >;
 interface NamedSession {
   key: string;

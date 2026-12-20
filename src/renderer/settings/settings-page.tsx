@@ -347,7 +347,7 @@ export function SettingsPage({
             </Section>
             {cloud !== null && (
               <Section title="Cloud" testId="settings-cloud" bare>
-                <CloudSection view={cloud} notify={notify} onLink={onLink} />
+                <CloudSection view={cloud} notify={notify} onAskLink={onAskLink} onLink={onLink} />
               </Section>
             )}
             <Section title="Extensions" testId="settings-extensions">

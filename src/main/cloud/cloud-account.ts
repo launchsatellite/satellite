@@ -360,6 +360,12 @@ export function createCloudAccount({
       isCopy: copies.isCopy,
       status: copies.status,
       heard: copies.heard,
+      async openBase(isClosed: () => boolean) {
+        allow();
+        await recheckTeam();
+        if (isClosed()) throw new BridgeFailure("refused", "That terminal was closed.");
+        return setup.open();
+      },
       async open(copy, call) {
         allow();
         await recheckTeam();

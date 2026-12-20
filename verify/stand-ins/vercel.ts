@@ -72,6 +72,16 @@ else if (command === "deploy" && signedIn) {
   command === "sandbox" &&
   target === "exec" &&
   signedIn &&
+  args.at(-1)?.startsWith("bash -l") === true
+) {
+  process.stdout.write("Shell in the base sandbox\r\n$ ");
+  process.stdin.resume();
+  await new Promise((resolve) => process.stdin.once("data", resolve));
+  process.exit(0);
+} else if (
+  command === "sandbox" &&
+  target === "exec" &&
+  signedIn &&
   args.at(-1)?.includes('"program":"github"') === false
 ) {
   openSession(folder, args[args.indexOf("--") - 1] ?? "", args.at(-1) ?? "");

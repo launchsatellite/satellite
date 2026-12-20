@@ -489,7 +489,7 @@ const cloudWeb = z.discriminatedUnion("state", [
     guarded: z.boolean(),
   }),
 ]);
-const cloudJob = z.union([agentId, z.enum(["base", "web"])]);
+const cloudJob = z.union([agentId, z.enum(["base", "web", "terminal"])]);
 export const cloudSize = z.union([z.literal(2), z.literal(4), z.literal(8)]);
 export const cloudQuiet = z.enum(["15m", "30m", "2h"]);
 export const cloudStep = z.enum(["start", "github", "clone", "setup", "ready", "failed"]);
@@ -1294,6 +1294,7 @@ export const bridgeRequests = {
         cols,
         rows,
       }),
+      z.strictObject({ id: terminalId, program: z.literal("cloud-base"), cols, rows }),
       z.strictObject({
         id: terminalId,
         program: z.literal("shell"),
