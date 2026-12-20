@@ -360,6 +360,25 @@ describe("the network of a copy", () => {
     await expect(call).rejects.toMatchObject({ status: 400, message: "Error 400." });
   });
 
+  it("narrows the copy that is on even when the answer to the change is lost", async () => {
+    const open = { ...tuned, network: { kind: "anywhere" } } as const;
+    const policy = { mode: "custom", allowedDomains: [...listedHosts, "docs.acme.dev"] };
+    const run = { id: "ses_1", status: "running", createdAt: 1, timeout: 1, networkPolicy: policy };
+    const lost = client(copies, new Error("Vercel didn't answer."), { session: run });
+    await lost.cloud.list();
+    await expect(lost.cloud.tune(open, tuning)).rejects.toThrow("didn't answer");
+    expect(lost.requests[2]).toMatchObject({
+      path: "/v2/sandboxes/sessions/ses_1/network-policy",
+      body: networkPolicy(machine.network),
+    });
+    const refused = client(new CloudRefusal(400, "no"));
+    await expect(refused.cloud.tune(open, tuning)).rejects.toThrow("no");
+    const widened = client(new Error("Vercel didn't answer."));
+    const wider = widened.cloud.tune(tuned, { network: { kind: "anywhere" } });
+    await expect(wider).rejects.toThrow("didn't answer");
+    expect([refused.requests.length, widened.requests.length]).toEqual([1, 1]);
+  });
+
   it("changes a copy that is on right away, or says it kept the old network", async () => {
     const run = (networkPolicy: unknown) => ({
       session: { id: "ses_1", status: "running", createdAt: 1, timeout: 1, networkPolicy },

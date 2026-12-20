@@ -137,7 +137,7 @@ function SetupCommand({
       <Row
         testId="cloud-setup"
         name="Setup command"
-        detail={`${setupStates[setup.state]}Runs once when the copy is made. Files stay through sleep, so it doesn't run on wake.`}
+        detail={`${setupStates[setup.state]}Runs once when the copy is made. Files stay through sleep, so it runs on wake only if sleep cut it short.`}
       >
         <Button
           variant="secondary"
