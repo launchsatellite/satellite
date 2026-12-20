@@ -71,7 +71,7 @@ export interface Projects {
   >;
   store: ProjectStore;
   add: (folder: string) => Promise<ProjectView>;
-  hold: (folder: string) => () => void;
+  hold: (folder: string) => Promise<() => void>;
   flush(): Promise<void>;
 }
 
@@ -491,7 +491,7 @@ export function createProjects({
     ) {
       throw new BridgeFailure(
         "refused",
-        `Satellite is still cloning ${projectName(checked.root)}. It adds the project once it's done.`,
+        `A clone may still be writing to ${projectName(checked.root)}. Try again once it ends.`,
       );
     }
     const list = await current();
@@ -558,8 +558,30 @@ export function createProjects({
     flush: () => file.flush(),
     store,
     add: addOne,
-    hold: (folder) => {
+    hold: async (folder) => {
+      if ([...held].some((path) => samePath(path, folder))) {
+        throw new BridgeFailure(
+          "refused",
+          `An earlier clone may still be writing to ${shownFolder(folder)}. Try again once it ends.`,
+        );
+      }
       held.add(folder);
+      const list = await current().catch((error: unknown) => {
+        held.delete(folder);
+        throw error;
+      });
+      const owner = list.find(({ path, workspaces }) =>
+        [path, ...workspaces.map((workspace) => workspace.path)].some((one) =>
+          samePath(one, folder),
+        ),
+      );
+      if (owner !== undefined) {
+        held.delete(folder);
+        throw new BridgeFailure(
+          "refused",
+          `${shownFolder(folder)} already belongs to ${projectName(owner.path)} in Satellite. Choose another folder.`,
+        );
+      }
       return () => {
         held.delete(folder);
       };
