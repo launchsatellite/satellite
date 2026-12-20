@@ -27,7 +27,7 @@ import {
   type WebCode,
   type WebCopy,
 } from "../cloud/web-calls.ts";
-import { guardedBody, WebRefusal } from "./guard.ts";
+import { behindLogin, guardedBody, WebRefusal } from "./guard.ts";
 import { fetchSender, projectPass, type ProjectPass } from "./vercel-fetch.ts";
 
 const tellMs = 30_000;
@@ -194,6 +194,7 @@ async function callOf(request: Request): Promise<WebCall> {
 export async function POST(request: Request): Promise<Response> {
   try {
     const asked = await callOf(request);
+    await behindLogin(request);
     const pass = projectPass(request.headers.get("x-vercel-oidc-token"));
     const client = clientOf(pass);
     return answerOf(await resultOf(client, asked));
