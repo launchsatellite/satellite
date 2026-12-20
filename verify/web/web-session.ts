@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, realpath, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
 import {
   cleanups,
   electronBinary,
@@ -30,15 +31,17 @@ const repoRoot = join(import.meta.dirname, "..", "..");
 const markName = /^[a-z][a-z0-9-]{0,40}$/;
 const heldNothing = JSON.stringify({ setup: "", variables: [] });
 const lead = { program: "claude", agent: "claude", workspace: "main" };
+const copiedTexts = z.array(z.string());
 const onlyOurs = "MAP * ~NOTFOUND, EXCLUDE 127.0.0.1";
 
 function sandboxesOf({ copies }: WebScenario): object {
   const now = Date.now();
-  const sandboxes = copies.map(({ id, repository, settings, status, vcpus, unpushed }) => {
+  const sandboxes = copies.map(({ id, repository, agents, settings, status, vcpus, unpushed }) => {
     const name = `satellite-${id}`;
     const tags = {
-      ...{ satellite: id === "deck" ? "deck" : "project", settings, unpushed },
+      ...{ satellite: id === "deck" || id === "base" ? id : "project", settings, unpushed },
       ...(repository === undefined ? {} : { repository }),
+      ...(agents === undefined ? {} : { agents }),
     };
     const run = { status, currentSessionId: `ses-${name}`, createdAt: now, statusUpdatedAt: now };
     const snapshotExpiration = settings.includes(" keep ") ? 0 : unusedMs;
@@ -105,7 +108,7 @@ export async function launchWeb(name: string, keep: boolean): Promise<AppSession
       join(home, "vercel", standInSandboxesFile),
       JSON.stringify(sandboxesOf(scenario)),
     );
-    await writeFile(join(home, "copy-signed-in"), "");
+    if (scenario.signedIn) await writeFile(join(home, "copy-signed-in"), "");
     for (const { id, status } of scenario.copies) {
       const sandbox = `satellite-${id}`;
       if (status !== "running") continue;
@@ -138,6 +141,13 @@ export async function launchWeb(name: string, keep: boolean): Promise<AppSession
     );
     await answerTerminals(page, home, log);
     await page.addInitScript(() => {
+      const copied: string[] = [];
+      const writeText = (text: string) => {
+        copied.push(text);
+        return Promise.resolve();
+      };
+      Object.defineProperty(navigator, "clipboard", { value: { writeText } });
+      Object.defineProperty(window, "satelliteCopied", { value: copied });
       Object.defineProperty(window, "satelliteIsDriven", { value: true });
       document.addEventListener("securitypolicyviolation", ({ violatedDirective, blockedURI }) => {
         console.error(`The policy blocked ${blockedURI} under ${violatedDirective}`);
@@ -168,7 +178,11 @@ export async function launchWeb(name: string, keep: boolean): Promise<AppSession
       },
       ...{ answerFolderDialog: notOnTheWeb, answerImageDialog: notOnTheWeb },
       ...{ dropFolder: notOnTheWeb, drag: notOnTheWeb, openedLinks: notOnTheWeb },
-      ...{ copiedNames: notOnTheWeb, updateLog: notOnTheWeb, answerUpdates: notOnTheWeb },
+      copiedNames: async () =>
+        copiedTexts.parse(
+          await page.evaluate((): unknown => Reflect.get(window, "satelliteCopied")),
+        ),
+      ...{ updateLog: notOnTheWeb, answerUpdates: notOnTheWeb },
       ...{ notices: notOnTheWeb, quit: notOnTheWeb },
     };
   } catch (error) {

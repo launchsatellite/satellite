@@ -54,7 +54,12 @@ export const webCall = z.discriminatedUnion("call", [
     unpushed: bridgeRequests["cloud.act"].request.shape.unpushed,
   }),
   z.strictObject({ call: z.literal("base") }),
-  z.strictObject({ call: z.literal("add"), ...bridgeRequests["cloud.add"].request.shape }),
+  z.strictObject({
+    call: z.literal("add"),
+    ...bridgeRequests["cloud.add"].request.shape,
+    repository: githubRepository.refine((name) => !/\.git$/i.test(name)),
+  }),
+  z.strictObject({ call: z.literal("add-deck") }),
 ]);
 
 export const webPlan = z.enum(["hobby", "pro", "enterprise"]).nullable();

@@ -69,6 +69,8 @@ function vercel({
   prepares = true,
   refusesSize = false,
   lands = "",
+  hasDeck = true,
+  joinsDeck = false,
   opens = false,
 } = {}) {
   let removals = 0;
@@ -78,7 +80,7 @@ function vercel({
   const forks: { name: string; [key: string]: unknown }[] = [];
   const commands: string[][] = [];
   let left = listed;
-  let deckLeft = true;
+  let deckLeft = hasDeck;
   let now = status;
   let run = "ses_1";
   const runCommand = (args: string[]) => {
@@ -92,7 +94,9 @@ function vercel({
     if (path === "/") {
       const copies = [
         ...(left ? [{ ...sandbox("project", id, now), currentSessionId: run, vcpus }] : []),
-        ...(deckLeft ? [{ ...sandbox("deck", "deck", now), currentSessionId: run }] : []),
+        ...(deckLeft || (joinsDeck && sent.some((one) => one.endsWith("/fork")))
+          ? [{ ...sandbox("deck", "deck", now), currentSessionId: run }]
+          : []),
         ...[...bases, ...others, ...(lands === "" || removals > 1 ? forks : [])],
         ...(forks.length === 0 ? [] : joins),
       ];
@@ -265,9 +269,14 @@ describe("the web app's function", () => {
       { ...add, size: 16 },
       { ...add, quiet: "24h" },
       { ...add, setup: "x".repeat(2001) },
-      ...["a/b;rm", "../x", "a/..", "https://github.com/a/b", `a/${"b".repeat(300)}`].map(
-        (repository) => ({ ...add, repository }),
-      ),
+      ...[
+        "a/b;rm",
+        "../x",
+        "a/..",
+        "https://github.com/a/b",
+        "a/b.git",
+        `a/${"b".repeat(300)}`,
+      ].map((repository) => ({ ...add, repository })),
     ]) {
       expect((await call(body)).status, JSON.stringify(body)).toBe(400);
     }
@@ -586,6 +595,50 @@ describe("the web app's function", () => {
     expect(twice.sent.at(-1)).toMatch(/^DELETE \/satellite-/);
     expect(twice.commands).toEqual([]);
   });
+
+  it("adds the Deck once, kept and with no repository, from any base that rests", async () => {
+    const { sent, forks, commands } = vercel({
+      hasDeck: false,
+      bases: [base("stopped", "codex=1.0")],
+    });
+    const { value } = await call({ call: "add-deck" });
+    expect(value).toMatchObject({ kind: "deck", id: "deck", repository: null });
+    expect(forks[0]).toMatchObject({
+      name: "satellite-deck",
+      tags: { satellite: "deck", settings: "claude 30m keep listed", unpushed: "-" },
+    });
+    expect(JSON.parse(commands.at(-1)?.at(-1) ?? "")).toEqual({
+      ...{ copy: "deck", repository: null, setup: "" },
+    });
+    expect(sent.some((one) => one.startsWith("DELETE"))).toBe(false);
+    for (const world of [
+      {},
+      { hasDeck: false, bases: [] },
+      { hasDeck: false, bases: [base("running")] },
+    ]) {
+      const refusing = vercel(world);
+      expect((await call({ call: "add-deck" })).status).toBe(422);
+      expect(refusing.sent).toEqual(["GET /"]);
+    }
+  });
+
+  it("never removes a Deck it didn't make and removes the one it couldn't start", async () => {
+    vi.spyOn(console, "error").mockReturnValue();
+    const theirs = vercel({
+      hasDeck: false,
+      joinsDeck: true,
+      fails: "POST /satellite-base/fork",
+      code: 400,
+    });
+    expect((await call({ call: "add-deck" })).error?.message).toContain("already has");
+    expect(theirs.sent.some((one) => one.startsWith("DELETE"))).toBe(false);
+    const lost = vercel({ hasDeck: false, joinsDeck: true, fails: "POST /satellite-base/fork" });
+    expect((await call({ call: "add-deck" })).value).toMatchObject({ kind: "deck" });
+    expect(lost.sent.some((one) => one.startsWith("DELETE"))).toBe(false);
+    const broken = vercel({ hasDeck: false, prepares: false });
+    expect((await call({ call: "add-deck" })).error?.code).toBe("failed");
+    expect(broken.sent.at(-1)).toBe("DELETE /satellite-deck");
+  }, 15_000);
 
   it("removes a copy that couldn't start, and says so when it can't", async () => {
     vi.spyOn(console, "error").mockReturnValue();
