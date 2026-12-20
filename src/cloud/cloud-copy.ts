@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { agentId, agentKey, type AgentId, type AgentKey } from "../shared/bridge-contract.ts";
+import type { CloudNetwork } from "../shared/cloud-choices.ts";
 import { githubRepository } from "../shared/extensions/official.ts";
 import { visibleText } from "../shared/visible-text.ts";
-import { networkOf, type CloudNetwork } from "./network.ts";
+import { networkOf } from "./network.ts";
 
 export type CopyKind = "project" | "deck" | "base";
 export type CopyState = "on" | "waking" | "stopping" | "asleep" | "failed";

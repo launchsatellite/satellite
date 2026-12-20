@@ -1,16 +1,71 @@
 import { expect, it } from "vitest";
-import { copyReadout } from "./cloud-words.ts";
+import type { CloudCopyView } from "../../shared/bridge-contract.ts";
+import { copyVariables } from "../../shared/cloud-choices.ts";
+import { copyActs, copyReadout, deletionSentence, variableProblem } from "./cloud-words.ts";
+
+const asleep: CloudCopyView = {
+  id: "0b6f2d0e-6a3c-4c1e-9a52-0c8f5d3b7a11",
+  ...{ repository: "acme/shop", agent: "claude", size: 2, quiet: "30m", state: "asleep" },
+  ...{ working: false, unpushed: "fix/login", since: 0, sleepsAt: null, stopsAt: null },
+  ...{
+    keep: false,
+    network: { kind: "listed", hosts: [] },
+    confined: true,
+    deletedAt: null,
+    setup: null,
+  },
+  ...{ variables: null, github: null, step: null, problem: null },
+  ...{ workspaces: [], agents: [], sessions: [] },
+};
 
 it("counts down only the last five minutes before a copy sleeps", () => {
   const minute = 60_000;
   const now = 100 * minute;
   const shown = (left: number) =>
     copyReadout(
-      { state: "on", step: "ready", since: now - 72 * minute, sleepsAt: now + left },
+      {
+        state: "on",
+        step: "ready",
+        since: now - 72 * minute,
+        sleepsAt: now + left,
+        deletedAt: null,
+      },
       now,
     );
   expect(shown(5 * minute + 1)).toBe("On 1H 12M");
   expect(shown(3 * minute + 1)).toBe("Sleeps in 4M");
   expect(shown(1)).toBe("Sleeps in 1M");
   expect(shown(0)).toBe("Sleeps soon");
+});
+
+it("warns in the last week before a copy is deleted, and offers only its removal after", () => {
+  const day = 24 * 60 * 60_000;
+  const now = 100 * day;
+  const shown = (left: number) => {
+    const copy = { ...asleep, deletedAt: now + left };
+    const acts = copyActs(copy, now).map(({ act }) => act);
+    return [copyReadout(copy, now), deletionSentence(copy, now), acts] as const;
+  };
+  const usual = ["wake", "resize", "remove"];
+  expect(shown(8 * day)).toEqual(["Asleep", null, usual]);
+  const [readout, sentence, acts] = shown(7 * day);
+  expect([readout, acts]).toEqual(["Deleted in 7D", usual]);
+  expect(sentence).toContain("in 7 days");
+  expect(sentence).toContain("isn't pushed, in fix/login.");
+  expect(shown(day)[0]).toBe("Deleted in 1D");
+  expect(shown(day)[1]).toContain("within a day");
+  for (const left of [0, -day]) {
+    expect(shown(left)).toEqual(["Deleted", expect.stringContaining("are gone"), ["remove"]]);
+  }
+  const on = { ...asleep, state: "on", deletedAt: now } as const;
+  expect(deletionSentence(on, now)).toBeNull();
+});
+
+it("refuses a variable the launch needs, and a list too big for one call", () => {
+  const full = { name: "A", value: "é".repeat(2000) };
+  const many = Array.from({ length: 25 }, (_, at) => ({ ...full, name: `A${String(at)}` }));
+  expect(variableProblem({ name: "POSIXLY_CORRECT", value: "1" }, [])).toContain("its own");
+  expect(variableProblem(full, many.slice(0, 10))).toBeNull();
+  expect(variableProblem(full, many)).toContain("too much");
+  expect(copyVariables.safeParse(many).success).toBe(false);
 });

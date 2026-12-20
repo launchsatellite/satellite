@@ -1,38 +1,5 @@
 import { z } from "zod";
-
-export type CloudNetwork =
-  { readonly kind: "anywhere" } | { readonly kind: "listed"; readonly hosts: readonly string[] };
-
-const addedHostsLimit = 50;
-const hostPattern =
-  /^(?=.{4,253}$)(?:\*\.)?(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/;
-
-export const cloudHost = z.string().regex(hostPattern);
-export const addedHosts = z.array(cloudHost).max(addedHostsLimit);
-
-export const listedHosts: readonly string[] = [
-  "github.com",
-  "*.github.com",
-  "*.githubusercontent.com",
-  "anthropic.com",
-  "*.anthropic.com",
-  "claude.ai",
-  "*.claude.ai",
-  "claude.com",
-  "*.claude.com",
-  "openai.com",
-  "*.openai.com",
-  "chatgpt.com",
-  "*.chatgpt.com",
-  "x.ai",
-  "*.x.ai",
-  "grok.com",
-  "*.grok.com",
-  "registry.npmjs.org",
-  "registry.yarnpkg.com",
-  "pypi.org",
-  "files.pythonhosted.org",
-];
+import { addedHosts, listedHosts, type CloudNetwork } from "../shared/cloud-choices.ts";
 
 const closedAnswer = z.strictObject({ mode: z.literal("deny-all") });
 const listedAnswer = z.strictObject({

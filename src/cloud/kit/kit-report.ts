@@ -7,6 +7,7 @@ import { githubAccount, startMaker } from "./kit-make.ts";
 import {
   foldersOf,
   readRecord,
+  readVariables,
   recordFile,
   storedProject,
   unpushedWork,
@@ -55,6 +56,8 @@ export async function report({ since, waitMs }: KitCall<"report">): Promise<Copy
       version,
       step: record.step,
       setup: record.setupState,
+      setupCommand: record.setup,
+      variables: await readVariables(),
       problem: record.problem,
       github,
       unpushed,

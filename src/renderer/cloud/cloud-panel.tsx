@@ -3,7 +3,7 @@ import { visibleText } from "../../shared/visible-text.ts";
 import { ageReadout } from "../processes/process-words.ts";
 import { Button } from "../ui/button.tsx";
 import { useSharedNow } from "../ui/shared-now.ts";
-import { copyActs, stateNames, type CopyAct } from "./cloud-words.ts";
+import { copyActs, deletionSentence, isDeleted, stateNames, type CopyAct } from "./cloud-words.ts";
 
 function Fact({ name, value, testId }: { name: string; value: string; testId: string }) {
   return (
@@ -20,13 +20,16 @@ function Fact({ name, value, testId }: { name: string; value: string; testId: st
 }
 
 export function CloudSummary({ copy }: { copy: CloudCopyView }) {
+  const now = useSharedNow();
   return (
     <span className="truncate">
       {copy.state === "on"
         ? `On, sleeps when quiet for ${copy.quiet}`
         : copy.state === "failed" && copy.step !== null
           ? "Couldn't be made"
-          : stateNames[copy.state]}
+          : isDeleted(copy, now)
+            ? "Deleted"
+            : stateNames[copy.state]}
     </span>
   );
 }
@@ -34,12 +37,17 @@ export function CloudSummary({ copy }: { copy: CloudCopyView }) {
 export function CloudPanel({
   copy,
   onAct,
+  onKeep,
+  onSettings,
 }: {
   copy: CloudCopyView;
   onAct: (act: CopyAct) => void;
+  onKeep: () => void;
+  onSettings: (() => void) | undefined;
 }) {
   const now = useSharedNow();
-  const acts = copyActs(copy);
+  const acts = copyActs(copy, now);
+  const deletion = deletionSentence(copy, now);
   return (
     <div className="flex flex-col gap-3 px-3">
       {copy.problem !== null && (
@@ -48,6 +56,11 @@ export function CloudPanel({
           className={`text-[13px] break-words ${copy.state === "failed" ? "text-sigfg" : "text-fg2"}`}
         >
           {visibleText(copy.problem)}
+        </p>
+      )}
+      {deletion !== null && (
+        <p data-testid="cloud-panel-deletion" className="text-[13px] break-words text-fg2">
+          {deletion}
         </p>
       )}
       <dl>
@@ -71,7 +84,7 @@ export function CloudPanel({
           />
         )}
       </dl>
-      {acts.length > 0 && (
+      {(acts.length > 0 || onSettings !== undefined) && (
         <div className="flex flex-wrap gap-2">
           {acts.map((one) => (
             <Button
@@ -86,6 +99,21 @@ export function CloudPanel({
               {one.name}
             </Button>
           ))}
+          {deletion !== null && !isDeleted(copy, now) && (
+            <Button variant="secondary" size="small" testId="cloud-panel-keep" onClick={onKeep}>
+              Keep
+            </Button>
+          )}
+          {onSettings !== undefined && (
+            <Button
+              variant="secondary"
+              size="small"
+              testId="cloud-panel-settings"
+              onClick={onSettings}
+            >
+              Settings
+            </Button>
+          )}
         </div>
       )}
     </div>

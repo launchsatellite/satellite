@@ -1,10 +1,11 @@
 import { Menu } from "@base-ui/react/menu";
 import { useEffect, useRef, useState } from "react";
 import type { CloudCopyView } from "../../shared/bridge-contract.ts";
-import { copyActs, waitingWords, type CopyAct } from "../cloud/cloud-words.ts";
+import { copyActs, showsSteps, type CopyAct } from "../cloud/cloud-words.ts";
 import { CopyReadout, thisComputer } from "../cloud/tucked-card.tsx";
 import { Icon, type IconName } from "../ui/icon.tsx";
 import { MenuItem, menuLine, menuLook } from "../ui/menu.tsx";
+import { useSharedNow } from "../ui/shared-now.ts";
 
 export interface CloneAct {
   state: "free" | "here" | "elsewhere";
@@ -38,6 +39,49 @@ interface Item {
   moves?: boolean;
 }
 
+function CloudItems({
+  copy,
+  testId,
+  removeLabel,
+  onConnect,
+  onChoose,
+}: {
+  copy: CloudCopyView;
+  testId: string;
+  removeLabel: string;
+  onConnect: (() => void) | undefined;
+  onChoose: (act: CopyAct) => () => void;
+}) {
+  const now = useSharedNow();
+  const acts = onConnect === undefined ? copyActs(copy, now) : [];
+  return (
+    <Menu.Group>
+      {menuLine}
+      <Menu.GroupLabel className="flex h-7 items-center gap-2 px-2 text-[12px] text-dim">
+        <Icon name="cloud" />
+        Cloud
+        <CopyReadout copy={copy} />
+      </Menu.GroupLabel>
+      {onConnect !== undefined && (
+        <MenuItem
+          label="Connect Vercel"
+          testId={`menu-${testId}-cloud-connect`}
+          onClick={onConnect}
+        />
+      )}
+      {acts.map((one) => (
+        <MenuItem
+          key={one.act}
+          label={one.act === "remove" ? removeLabel : one.name}
+          testId={`menu-${testId}-cloud-${one.act}`}
+          danger={one.act === "remove"}
+          onClick={onChoose(one)}
+        />
+      ))}
+    </Menu.Group>
+  );
+}
+
 export function ProjectMenu({
   name,
   testId,
@@ -63,8 +107,7 @@ export function ProjectMenu({
   useEffect(() => {
     if (moved > 0) trigger.current?.focus();
   }, [moved]);
-  const opensPage =
-    copy === undefined || (onConnect === undefined && waitingWords(copy).act === "page");
+  const opensPage = copy === undefined || (onConnect === undefined && showsSteps(copy));
   const showAgents: Item = {
     key: "agents",
     icon: "agents",
@@ -110,7 +153,6 @@ export function ProjectMenu({
   ];
   const items = cloneItem === undefined ? localItems : [cloneItem, showAgents];
   const removeLabel = clone === undefined ? "Remove the cloud copy…" : "Remove from the cloud…";
-  const acts = copy === undefined || onConnect !== undefined ? [] : copyActs(copy);
   const choose =
     (run: () => void, moves = false, keepsFocus = moves) =>
     () => {
@@ -183,36 +225,21 @@ export function ProjectMenu({
               />
             ))}
             {copy !== undefined && (
-              <Menu.Group>
-                {menuLine}
-                <Menu.GroupLabel className="flex h-7 items-center gap-2 px-2 text-[12px] text-dim">
-                  <Icon name="cloud" />
-                  Cloud
-                  <CopyReadout copy={copy} />
-                </Menu.GroupLabel>
-                {onConnect !== undefined && (
-                  <MenuItem
-                    label="Connect Vercel"
-                    testId={`menu-${testId}-cloud-connect`}
-                    onClick={choose(onConnect)}
-                  />
-                )}
-                {acts.map((one) => (
-                  <MenuItem
-                    key={one.act}
-                    label={one.act === "remove" ? removeLabel : one.name}
-                    testId={`menu-${testId}-cloud-${one.act}`}
-                    danger={one.act === "remove"}
-                    onClick={choose(
-                      () => {
-                        onCloudAct(one);
-                      },
-                      false,
-                      !one.asks,
-                    )}
-                  />
-                ))}
-              </Menu.Group>
+              <CloudItems
+                copy={copy}
+                testId={testId}
+                removeLabel={removeLabel}
+                onConnect={onConnect === undefined ? undefined : choose(onConnect)}
+                onChoose={(act) =>
+                  choose(
+                    () => {
+                      onCloudAct(act);
+                    },
+                    false,
+                    !act.asks,
+                  )
+                }
+              />
             )}
             {clone === undefined && (
               <>

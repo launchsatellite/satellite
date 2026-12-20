@@ -1,4 +1,3 @@
-import { isPro } from "./cloud-words.ts";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import {
   agentId,
@@ -24,11 +23,12 @@ import { VisibleName } from "../ui/visible-name.tsx";
 import { Page } from "../window/page.tsx";
 import type { Notify } from "../ui/toast.tsx";
 import type { Frame } from "../window/top-row.tsx";
+import { isPro, quietNames, quietTimes } from "./cloud-words.ts";
 
 interface Draft {
   agent: AgentId | null;
   size: (typeof sizes)[number];
-  quiet: (typeof quiets)[number];
+  quiet: CloudCopyView["quiet"];
   setup: string;
 }
 interface AddCloudCopyProps {
@@ -52,8 +52,6 @@ type Repository =
 const addKeys = { key: "Enter", ctrlAlone: true };
 const steps = cloudStep.exclude(["failed"]).options;
 const sizes = ["2", "4", "8"] as const;
-const quiets = ["15m", "30m", "2h"] as const;
-const quietNames = { "15m": "15 minutes", "30m": "30 minutes", "2h": "2 hours" } as const;
 const note = "text-[12px] text-dim";
 
 const emptyDraft: Draft = { agent: null, size: "4", quiet: "30m", setup: "" };
@@ -286,7 +284,7 @@ function CopyForm({
           onChange={(next) => {
             onDraft({ ...draft, quiet: next });
           }}
-          options={quiets
+          options={quietTimes
             .filter((value) => pro || value !== "2h")
             .map((value) => ({
               value,

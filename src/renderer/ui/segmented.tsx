@@ -13,6 +13,7 @@ interface SegmentedProps<T extends string> {
   options: readonly SegmentedOption<T>[];
   onChange: (value: T) => void;
   wide?: boolean;
+  locked?: boolean;
 }
 
 export function Segmented<T extends string>({
@@ -21,13 +22,15 @@ export function Segmented<T extends string>({
   options,
   onChange,
   wide = false,
+  locked = false,
 }: SegmentedProps<T>) {
   return (
     <RadioGroup<T>
       aria-label={label}
       value={value}
       onValueChange={onChange}
-      className={`h-7 items-center gap-[2px] rounded-[7px] bg-hover p-[2px] ${wide ? "flex" : "inline-flex"}`}
+      readOnly={locked}
+      className={`h-7 items-center gap-[2px] rounded-[7px] bg-hover p-[2px] ${wide ? "flex" : "inline-flex"} ${locked ? "opacity-[0.38]" : ""}`}
     >
       {options.map((option) => {
         const checked = option.value === value;

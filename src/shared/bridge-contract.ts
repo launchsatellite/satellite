@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { cloudNetwork, copyVariables, setupChars } from "./cloud-choices.ts";
 import { extensionId, extensionLimits, viewIdPattern } from "./extensions/manifest.ts";
 import { githubRepository, releaseTag } from "./extensions/official.ts";
 import { glyphSeedLimit, projectHues } from "./project-glyph.ts";
@@ -286,7 +287,9 @@ const lossView = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("no-remote") }),
   z.strictObject({ kind: z.literal("unknown") }),
 ]);
-export const ghLogin = /^[A-Za-z0-9-]{1,39}$/;
+const loginText = "[A-Za-z0-9_-]{1,39}";
+export const ghLogin = new RegExp(`^${loginText}$`);
+export const ghNoreply = new RegExp(`^\\d+\\+${loginText}@users\\.noreply\\.github\\.com$`);
 export const ghHost =
   /^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*(?::\d{1,5})?$/;
 export const ghTokenVariable = z.enum([
@@ -535,6 +538,18 @@ const cloudCopy = z.strictObject({
   since: z.int().nonnegative(),
   sleepsAt: z.int().nonnegative().nullable(),
   stopsAt: z.int().nonnegative().nullable(),
+  keep: z.boolean(),
+  network: cloudNetwork,
+  confined: z.boolean(),
+  deletedAt: z.int().nonnegative().nullable(),
+  setup: z
+    .strictObject({
+      command: z.string().max(setupChars),
+      state: z.enum(["none", "running", "done", "failed"]),
+    })
+    .nullable(),
+  variables: copyVariables.nullable(),
+  github: z.strictObject({ account: z.string().regex(ghLogin).nullable() }).nullable(),
   problem: cloudProblem.nullable(),
   workspaces: copyWorkspaces,
   agents: z.array(agentId).max(agentId.options.length),
@@ -1136,7 +1151,7 @@ export const bridgeRequests = {
       agent: agentId,
       size: cloudSize,
       quiet: cloudQuiet,
-      setup: z.string().max(2000),
+      setup: z.string().max(setupChars),
     }),
     response: z.strictObject({ id: z.uuid() }),
   },
@@ -1147,6 +1162,27 @@ export const bridgeRequests = {
       unpushed: z.string().max(200),
       size: cloudSize.nullable(),
     }),
+    response: empty,
+  },
+  "cloud.tune": {
+    request: z
+      .strictObject({
+        copy: z.uuid(),
+        quiet: cloudQuiet.optional(),
+        keep: z.boolean().optional(),
+        network: cloudNetwork.optional(),
+      })
+      .refine(({ quiet, keep, network }) =>
+        [quiet, keep, network].some((one) => one !== undefined),
+      ),
+    response: empty,
+  },
+  "cloud.setup": {
+    request: z.strictObject({ copy: z.uuid(), setup: z.string().max(setupChars) }),
+    response: empty,
+  },
+  "cloud.variables": {
+    request: z.strictObject({ copy: z.uuid(), variables: copyVariables }),
     response: empty,
   },
   "cloud.end": {
