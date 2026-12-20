@@ -230,6 +230,7 @@ function changedAt(folder: string, one: z.output<typeof sandbox>): number {
 
 function statusIn(folder: string): string {
   if (existsSync(join(folder, "..", "copy-asks"))) return "needs-you";
+  if (existsSync(join(folder, "..", "copy-done"))) return "done";
   return existsSync(join(folder, "..", "copy-works")) ? "working" : "idle";
 }
 

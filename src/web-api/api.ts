@@ -138,7 +138,12 @@ async function answerOfCopy(
   { copy, channel, request }: Extract<WebCall, { call: "ask" }>,
 ): Promise<unknown> {
   const session = await sessionOn(client, copy);
-  const value = await askCopy(client, session, channel, requestInside(copy, request));
+  const value = await askCopy(client, session, channel, requestInside(copy, request)).catch(
+    (error: unknown) => {
+      if (channel === "processes.stop" && error instanceof CopyRefusal && error.isGone) return {};
+      throw error;
+    },
+  );
   if (channel !== "processes.list") return value;
   return processesOf(placeOf({ kind: copy === deckCopy ? "deck" : "project", id: copy }), value);
 }

@@ -432,6 +432,18 @@ describe("the web app's function", () => {
     expect((await call(ask)).error).toEqual({ code: "copy-refused", message: "Wait[U+202E]" });
   });
 
+  it("counts a process that already ended as stopped, and no other refusal", async () => {
+    const request = { pid: 7, started: 1 };
+    const ask = { call: "ask", copy: id, channel: "processes.stop", request };
+    const refusing = (code: string) => {
+      vercel({ prints: JSON.stringify({ ok: false, error: { code, message: "No." } }) });
+    };
+    refusing("not-found");
+    expect(await call(ask)).toMatchObject({ status: 200, ok: true });
+    refusing("failed");
+    expect((await call(ask)).error).toEqual({ code: "copy-refused", message: "No." });
+  });
+
   it("hands out a pass only for the run that is on and only to Vercel's own host", async () => {
     vi.spyOn(console, "error").mockReturnValue();
     const { sent } = vercel();

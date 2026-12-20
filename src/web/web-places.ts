@@ -61,7 +61,8 @@ export function createWebPlaces(browser: Browser, last: string | null) {
   }
   const heed = () => {
     show();
-    if (place.page === "copies" && location.hash !== "") write(copies, false);
+    const isUnread = place.page === "copies" && location.hash !== "";
+    if (isUnread || history.state === null) write(place, false);
   };
   heed();
   browser.addEventListener("popstate", heed);
@@ -83,6 +84,9 @@ export function createWebPlaces(browser: Browser, last: string | null) {
     back: () => {
       if (keptNow().hasBefore) history.back();
       else write(copies, false);
+    },
+    replace: (next: WebPlace) => {
+      write(next, false);
     },
     forget: () => {
       write(copies, false);

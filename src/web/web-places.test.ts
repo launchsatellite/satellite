@@ -80,6 +80,12 @@ describe("createWebPlaces", () => {
     expect(pages.map(({ hash }) => hash)).toEqual([""]);
   });
 
+  it("stays on the list through a reload once another tab stored a copy", () => {
+    const { browser } = browserAt("");
+    expect(createWebPlaces(browser, null).read()).toEqual({ page: "copies" });
+    expect(createWebPlaces(browser, id).read()).toEqual({ page: "copies" });
+  });
+
   it("opens the last copy on a fresh start and leaves a list reached by Back alone", () => {
     const last = { page: "copy", copy: id, workspace: "main" };
     expect(createWebPlaces(browserAt("").browser, id).read()).toEqual(last);

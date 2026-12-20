@@ -33,6 +33,7 @@ import {
 } from "../shared/bridge-contract.ts";
 import type { CopyFollower, Followed } from "./copy-follower.ts";
 import { useCopyActs } from "./use-copy-acts.ts";
+import { useSeenTurns } from "./use-seen-turns.ts";
 import { WebCopies } from "./web-copies.tsx";
 import { WebCopyPage } from "./web-copy-page.tsx";
 import { webEdges, webFrame } from "./web-frame.ts";
@@ -54,10 +55,13 @@ function onResize(listener: () => void): () => void {
   };
 }
 
-function focusSoon(testId: string): void {
+function focusSoon(...testIds: string[]): void {
   requestAnimationFrame(() => {
     if (document.activeElement !== null && document.activeElement !== document.body) return;
-    document.querySelector<HTMLElement>(`[data-testid="${testId}"]`)?.focus();
+    testIds
+      .map((id) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`))
+      .find((element) => element !== null)
+      ?.focus();
   });
 }
 
@@ -90,7 +94,7 @@ export function WebWindow({
   const { unnamed, opened, problem, pro } = followed;
   const width = useSyncExternalStore(onResize, () => window.innerWidth);
   const [kept, setKept] = useState(() => readInterface(storage));
-  const [drawer, setDrawer] = useState(false);
+  const [drawer, setDrawer] = useState<string | null>(null);
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
   const keep = useCallback((change: Partial<WebInterface>) => {
     setKept((current) => ({ ...current, ...change }));
@@ -106,10 +110,10 @@ export function WebWindow({
     () => (copyId === null ? null : { projectId: copyId, workspace: key }),
     [copyId, key],
   );
-  const { go, back, forget } = places;
+  const { go, back, forget, replace } = places;
   const select = useCallback(
     ({ projectId, workspace }: WorkspaceRef) => {
-      setDrawer(false);
+      setDrawer(null);
       go({ page: "copy", copy: projectId, workspace });
     },
     [go],
@@ -121,21 +125,30 @@ export function WebWindow({
   useEffect(() => {
     if (isGone) forget();
   }, [isGone, forget]);
+  const isMissing =
+    place.page === "copy" && isReady && here.copy.workspaces.length > 0 && place.workspace !== key;
+  useEffect(() => {
+    if (isMissing && copyId !== null) replace({ page: "copy", copy: copyId, workspace: key });
+  }, [isMissing, copyId, key, replace]);
   const isInbox = place.page === "inbox";
   useEffect(() => {
     const copy = isInbox ? readInterface(storage).copy : copyId;
     keepInterface(storage, { ...kept, copy });
   }, [kept, isInbox, copyId]);
-  const { see } = sessions;
-  useEffect(() => {
-    if (ref !== null && isReady && !document.hidden) see(ref);
-  }, [ref, isReady, see]);
+  useSeenTurns(sessions, isReady ? ref : null);
 
   const hasSidebar = width >= sidebarFrom;
   const isWide = width >= railFoldsBelow;
   const sidebarShown = hasSidebar && kept.sidebar;
   const railBeside = isWide && kept.rail && here !== undefined;
-  const drawerShown = drawer && !isWide && here !== undefined;
+  const drawerShown = drawer !== null && drawer === copyId && !isWide;
+  if (drawer !== null && !drawerShown) setDrawer(null);
+  useEffect(() => {
+    if (!drawerShown && !railBeside) return;
+    return () => {
+      focusSoon("rail-hide", "rail-show", "web-home", "inbox-page-back", "cloud-copy-open");
+    };
+  }, [drawerShown, railBeside]);
 
   const railPlace = here === undefined ? null : isReady ? `${here.copy.id}/${key}` : here.copy.id;
   const isListed = useCallback(
@@ -144,7 +157,7 @@ export function WebWindow({
   );
   const panels = useRailPanels(railPlace, isListed);
   const closeDrawer = useCallback(() => {
-    setDrawer(false);
+    setDrawer(null);
   }, []);
   const reads = useRailReads({
     place: isReady ? here : undefined,
@@ -204,7 +217,7 @@ export function WebWindow({
           available: copyId !== null,
           run: () => {
             if (isWide) keep({ rail: !railBeside });
-            else setDrawer(!drawerShown);
+            else setDrawer(drawerShown ? null : copyId);
             focusSoon(railBeside || drawerShown ? "rail-show" : "rail-hide");
           },
         },
@@ -239,7 +252,7 @@ export function WebWindow({
       acts.run(copy, act, null);
       return;
     }
-    setDrawer(false);
+    setDrawer(null);
     acts.ask({ id: copy.id, act }, returnFocusTo);
   };
   const goHome = () => {
@@ -263,7 +276,6 @@ export function WebWindow({
       label="Show the sidebar"
       tooltip="Show the sidebar"
       expanded={false}
-      controls="web-sidebar"
       testId="sidebar-show"
       className="flex-none"
     />
@@ -428,7 +440,7 @@ export function WebWindow({
           closable
           returnFocusTo="rail-show"
           onClose={() => {
-            setDrawer(false);
+            setDrawer(null);
           }}
           className="top-0 right-0 bottom-0 left-auto flex w-[min(348px,100%)] translate-x-0 flex-col rounded-none border-y-0 border-r-0 bg-win"
         >

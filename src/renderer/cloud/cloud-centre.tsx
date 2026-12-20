@@ -70,6 +70,7 @@ export function CloudHeader({
           icon="rail"
           label="Show the rail"
           tooltip="Show the rail"
+          expanded={false}
           testId="rail-show"
         />
       )}
