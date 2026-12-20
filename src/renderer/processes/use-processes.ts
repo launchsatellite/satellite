@@ -64,9 +64,9 @@ export function useProcesses({ copy, live, finished, notify }: ProcessesInput): 
   const refreshNow = useRef<() => void>(() => undefined);
   const endedAt = useRef(new Map<string, number>());
   const previous = useRef({ live, finished });
-  const copyNow = useRef(copy);
+  const visit = useRef({ copy });
   useEffect(() => {
-    copyNow.current = copy;
+    visit.current = { copy };
   }, [copy]);
   const running = live !== "";
   const [readFor, setReadFor] = useState(copy);
@@ -174,13 +174,14 @@ export function useProcesses({ copy, live, finished, notify }: ProcessesInput): 
       const key = stopKey(row);
       setProblems((current) => without(current, key));
       setStopping((current) => new Set(current).add(key));
+      const stoppedIn = visit.current;
       const target = { pid: row.pid, started: row.started };
       void (
         copy === null
           ? invoke("processes.stop", target)
           : invoke("cloud.stop-process", { copy, ...target })
       ).then((result) => {
-        if (copyNow.current !== copy) {
+        if (visit.current !== stoppedIn) {
           if (!result.ok && result.error.code !== "not-found") {
             notify(result.error.message, "error");
           }
