@@ -52,6 +52,7 @@ interface Options {
   network?: object;
   idleMs?: number;
   work?: { names: string[]; more: number };
+  sessions?: object[];
 }
 
 function cloudWith({
@@ -71,6 +72,7 @@ function cloudWith({
   network: networkPolicy = { mode: "deny-all" },
   idleMs = 0,
   work,
+  sessions = [],
 }: Options = {}) {
   const requests: CloudRequest[] = [];
   const called: string[][] = [];
@@ -100,7 +102,7 @@ function cloudWith({
       workspaces: [],
       agents: ["claude"],
     },
-    sessions: [],
+    sessions,
   });
   const command = (args: readonly string[]) => {
     called.push([...args]);
@@ -486,6 +488,35 @@ describe("cloud copies", () => {
     await expect(copies.open(id, call)).rejects.toThrow("went to sleep");
     await expect(copies.close(id, id)).rejects.toThrow("may still run");
     expect(called.filter((args) => args.includes("close"))).toHaveLength(1);
+    await copies.stop();
+  });
+
+  it("says which sessions wait for you, until one is dismissed, and names the question a key answers", async () => {
+    const asking = {
+      ...{ id, program: "claude", agent: "claude", workspace: "main", title: "", since: 7 },
+      ...{ state: "running", status: "needs-you", failure: null, reported: true },
+      ...{ activeAt: 1, createdAt: 1, places: [] },
+    };
+    const shell = { ...asking, id: randomUUID(), program: "shell", agent: null };
+    const { copies, called, follow, make, shown } = cloudWith({
+      work: { names: [], more: 0 },
+      sessions: [asking, shell],
+    });
+    make(`satellite-${id}`, {
+      tags: { satellite: "project", repository: "acme/shop", settings: "claude 30m expire listed" },
+    });
+    await follow("hobby");
+    await vi.waitFor(() => {
+      expect(shown()?.step).toBe("ready");
+    });
+    const workspace = { projectId: id, workspace: "main" };
+    expect(copies.needing()).toEqual([{ session: id, workspace, reason: "claude" }]);
+    await copies.heard(id, id, "AnswerKey");
+    const key = called.find((args) => args.includes("key"));
+    expect(JSON.parse(key?.at(-1) ?? "")).toEqual({ id, name: "AnswerKey", since: 7 });
+    expect(copies.holds(id)).toBe(true);
+    copies.dismiss(id);
+    expect(copies.needing()).toEqual([]);
     await copies.stop();
   });
 

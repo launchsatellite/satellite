@@ -152,11 +152,21 @@ function quietFor(folder: string): number {
   return existsSync(join(folder, "..", "copy-quiet")) ? 26 * 60_000 : 0;
 }
 
+function asksIn(folder: string): boolean {
+  return existsSync(join(folder, "..", "copy-asks"));
+}
+
 function reportOf(folder: string, sandbox: string) {
   const isReady = existsSync(join(folder, "..", "copy-signed-in"));
   const sessions = sessionsIn(folder, sandbox).map((one) => ({
-    ...{ ...one, title: "", state: "running", status: "idle", failure: null },
-    ...{ reported: true, activeAt: 1, createdAt: 1, places: [] },
+    ...{
+      ...one,
+      title: "",
+      state: "running",
+      status: asksIn(folder) ? "needs-you" : "idle",
+      failure: null,
+    },
+    ...{ reported: true, since: 1, activeAt: 1, createdAt: 1, places: [] },
   }));
   const report = {
     ...{

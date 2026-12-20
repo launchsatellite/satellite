@@ -38,9 +38,13 @@ import type {
   CloudTeam,
   CloudView,
   SessionStatus,
+  WorkspaceRef,
 } from "../../shared/bridge-contract.ts";
+import { needsYou } from "../../shared/needs-you.ts";
 import { BridgeFailure } from "../bridge/registry.ts";
 import { createReadQueue } from "../changes/read-queue.ts";
+import type { NoticeSubject } from "../inbox/notice-text.ts";
+import type { Needing } from "../inbox/notices.ts";
 import { cloudProblem } from "./cloud-problem.ts";
 import { findProject } from "./cloud-project.ts";
 import type { Vercel } from "./vercel-command.ts";
@@ -181,6 +185,14 @@ function shownCopy(one: Known, act: CloudAct | undefined, free: boolean): CloudC
   ];
 }
 
+function listsPlace(report: CopyReport | null | undefined, workspace: string): boolean {
+  return workspace === "main" || report?.workspaces.some(({ key }) => key === workspace) === true;
+}
+
+export interface CopyNeeding extends Omit<Needing, "owner"> {
+  readonly session: string;
+}
+
 export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, changed: () => void) {
   let team: Team | null = null;
   let following = new AbortController();
@@ -192,6 +204,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
   const unwanted = new Set<string>();
   const jobs = new Set<Promise<void>>();
   const acting = new Map<string, CloudAct>();
+  const dismissed = new Set<string>();
   let looks = 0;
 
   const clientOf = async (id: string, signal: AbortSignal): Promise<CloudClient | undefined> => {
@@ -611,8 +624,41 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
       }
     },
     close: (id: string, session: string) => tell(id, "close", { id: session }),
-    heard: (id: string, session: string, name: HeardKey) =>
-      tell(id, "key", { id: session, name }).catch(() => undefined),
+    heard: async (id: string, session: string, name: HeardKey): Promise<void> => {
+      const since = known.get(id)?.report?.sessions.find((one) => one.id === session)?.since;
+      if (since === undefined) return;
+      await tell(id, "key", { id: session, name, since }).catch(() => undefined);
+    },
+    needing(): CopyNeeding[] {
+      const waiting = [...known.values()].flatMap(({ copy, report }) =>
+        copy.state !== "on"
+          ? []
+          : (report?.sessions ?? []).flatMap(({ id, program, workspace, status }) =>
+              needsYou(status) &&
+              listsPlace(report, workspace) &&
+              program !== "shell" &&
+              program !== "github"
+                ? [{ session: id, workspace: { projectId: copy.id, workspace }, reason: program }]
+                : [],
+            ),
+      );
+      const asking = new Set(waiting.map(({ session }) => session));
+      for (const session of dismissed) if (!asking.has(session)) dismissed.delete(session);
+      return waiting.filter(({ session }) => !dismissed.has(session));
+    },
+    dismiss(session: string): void {
+      dismissed.add(session);
+      changed();
+    },
+    holds: (session: string): boolean =>
+      [...known.values()].some(({ report }) => report?.sessions.some(({ id }) => id === session)),
+    subject: ({ projectId, workspace }: WorkspaceRef): NoticeSubject | undefined => {
+      const one = known.get(projectId);
+      const found = one?.report?.workspaces.find(({ key }) => key === workspace);
+      const project = one?.copy.repository?.split("/")[1];
+      if (project === undefined || !listsPlace(one?.report, workspace)) return undefined;
+      return { project, parent: null, workspace: found?.name ?? null, cloud: true };
+    },
     add(asked: Asked, region: string): string {
       const of = team;
       if (of === null) throw new BridgeFailure("refused", "Connect Vercel and pick a team first.");

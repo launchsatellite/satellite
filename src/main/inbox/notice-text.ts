@@ -8,6 +8,7 @@ export interface NoticeSubject {
   parent: string | null;
   workspace: string | null;
   deck?: true;
+  cloud?: true;
 }
 export interface NoticeText {
   title: string;
@@ -28,7 +29,8 @@ export function noticeText(
       body: "Open Satellite to answer them in Inbox.",
     };
   }
-  const { workspace, parent, deck } = subjects[0];
+  const { workspace, parent, deck, cloud } = subjects[0];
+  const where = cloud === true ? " in the cloud" : "";
   if (deck === true) {
     return {
       title: `${deckName} needs you`,
@@ -44,7 +46,7 @@ export function noticeText(
       body:
         reason === "pull-request"
           ? "The pull request in the main workspace needs you."
-          : `${waitingNames[reason]} is waiting for you in the main workspace.`,
+          : `${waitingNames[reason]} is waiting for you in the main workspace${where}.`,
     };
   }
   return {
@@ -52,6 +54,6 @@ export function noticeText(
     body:
       reason === "pull-request"
         ? `The pull request needs you in ${project}.`
-        : `${waitingNames[reason]} is waiting for you in ${project}.`,
+        : `${waitingNames[reason]} is waiting for you in ${project}${where}.`,
   };
 }

@@ -504,6 +504,7 @@ export const copySession = z.strictObject({
   status: sessionStatus,
   failure: turnFailure.nullable(),
   reported: z.boolean(),
+  since: z.int().nonnegative(),
   activeAt: z.int().nonnegative(),
   createdAt: z.int().nonnegative(),
   places: z

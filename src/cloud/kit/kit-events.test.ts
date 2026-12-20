@@ -40,11 +40,28 @@ describe.skipIf(process.platform === "win32")("what a session's events say", () 
 
   it("takes an answered, declined or interrupted turn from the keys a terminal heard", () => {
     const asked = [{ name: "UserPromptSubmit" }, { name: "PermissionRequest", agent: "" }];
-    const after = (name: string) => story(...asked, { name }).state.status;
+    const after = (name: string) => story(...asked, { name, since: 2 }).state.status;
     expect([after("AnswerKey"), after("DeclineKey")]).toEqual(["working", "idle"]);
-    const interrupted = story({ name: "UserPromptSubmit" }, edited, { name: "Interrupted" });
+    const interrupted = story({ name: "UserPromptSubmit" }, edited, {
+      name: "Interrupted",
+      since: 1,
+    });
     expect(interrupted.state.status).toBe("idle");
     expect(interrupted.places.map(({ active }) => active)).toEqual([false]);
+  });
+
+  it("keeps a newer question when the key that answered an older one comes late", () => {
+    const ask = { name: "PermissionRequest", agent: "" };
+    const late = story(
+      ...[{ name: "UserPromptSubmit" }, ask, edited, ask],
+      ...[{ name: "AnswerKey", since: 2 }],
+    );
+    expect(late).toMatchObject({ since: 4, state: { status: "needs-you" } });
+    const second = story(
+      ...[{ name: "UserPromptSubmit" }, ask, ask],
+      ...[{ name: "AnswerKey", since: 2 }],
+    );
+    expect(second).toMatchObject({ since: 3, state: { status: "needs-you" } });
   });
 
   it("skips lines it can't read, such as one cut off by a stop", () => {

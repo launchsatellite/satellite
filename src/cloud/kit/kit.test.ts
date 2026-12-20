@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 import { copyReport, kitArguments, type KitVerb } from "../kit-calls.ts";
+import { storyOf } from "./kit-events.ts";
 
 const kit = fileURLToPath(new URL("./kit.ts", import.meta.url));
 const copy = "0b6f2d0e-6a3c-4c1e-9a52-0c8f5d3b7a11";
@@ -205,12 +206,13 @@ describe.skipIf(process.platform === "win32")("the script in a copy", () => {
     const line = { at: 1, conversation: null, event: { name: "PostToolUse", agent: "" } };
     const long = `${JSON.stringify(asked)}\n${`${JSON.stringify(line)}\n`.repeat(9000)}`;
     writeFileSync(events, long);
-    expect(call("key", { id: copy, name: "AnswerKey" }).status).toBe(0);
+    expect(call("key", { id: copy, name: "Interrupted", since: 1 }).status).toBe(0);
     const kept = readFileSync(events, "utf8").split("\n");
     expect(kept.length).toBeLessThan(600);
     expect(kept[0]).toContain("UserPromptSubmit");
     expect(kept[0]).toContain(copy);
-    expect(kept.at(-2)).toContain("AnswerKey");
+    expect(kept.at(-2)).toContain("Interrupted");
+    expect(storyOf(kept.join("\n"), "main", []).state.status).toBe("idle");
   }, 60_000);
 
   it("answers only the requests it lists", () => {

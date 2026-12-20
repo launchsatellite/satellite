@@ -16,7 +16,7 @@ const report = {
 };
 const session = {
   ...{ id, program: "claude", agent: "claude", workspace: "main", title: "", failure: null },
-  ...{ reported: true, activeAt: 1, createdAt: 1, places: [] },
+  ...{ reported: true, since: 1, activeAt: 1, createdAt: 1, places: [] },
 };
 const on = { copy: id, state: "on", session: "ses_1" };
 const asleep = { ...on, state: "asleep" };
@@ -189,7 +189,7 @@ describe("the web app's function", () => {
       { call: "list" },
       { call: "report", copy: id, since: null },
       { call: "ask", copy: id, channel: "processes.list", request: {} },
-      { call: "key", copy: id, id, name: "AnswerKey" },
+      { call: "key", copy: id, id, name: "AnswerKey", since: 1 },
       { call: "close", copy: id, id },
       { call: "pass", copy: id },
       { call: "stop", ...asleep },

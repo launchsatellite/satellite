@@ -4,7 +4,15 @@ import { copyTabChanges } from "./copy-tabs.ts";
 
 const session = (id: string, more: object = {}): CloudCopyView["sessions"][number] => ({
   ...{ id, program: "claude", agent: "claude", workspace: "main", title: "", state: "running" },
-  ...{ status: "working", failure: null, reported: false, activeAt: 1, createdAt: 1, places: [] },
+  ...{
+    status: "working",
+    failure: null,
+    reported: false,
+    since: 1,
+    activeAt: 1,
+    createdAt: 1,
+    places: [],
+  },
   ...more,
 });
 const copy = (more: Partial<CloudCopyView> = {}): CloudCopyView => ({

@@ -14,6 +14,16 @@ describe("noticeText", () => {
     });
   });
 
+  it("says when the work is in the cloud", () => {
+    const shop = { project: "shop", parent: null, cloud: true } as const;
+    expect(noticeText([{ ...shop, workspace: "checkout" }], 1).body).toBe(
+      "Claude Code is waiting for you in shop in the cloud.",
+    );
+    expect(noticeText([{ ...shop, workspace: null }], 1).body).toBe(
+      "Claude Code is waiting for you in the main workspace in the cloud.",
+    );
+  });
+
   it("names the project for its main workspace", () => {
     expect(noticeText([{ project: "repo", parent: null, workspace: null }], 1)).toEqual({
       title: "repo needs you",

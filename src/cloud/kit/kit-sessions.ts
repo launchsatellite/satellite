@@ -294,8 +294,8 @@ export async function hearHook(id: string, name: string, body: string): Promise<
   await logEvent(id, heard.event, heard.sessionId);
 }
 
-export async function hearKey({ id, name }: KitCall<"key">): Promise<void> {
-  await logEvent(id, { name }, null);
+export async function hearKey({ id, name, since }: KitCall<"key">): Promise<void> {
+  await logEvent(id, { name, since }, null);
 }
 
 export async function listen(id: string): Promise<void> {
@@ -351,6 +351,7 @@ export async function readSessions(folders: readonly WorkspaceFolder[]): Promise
         status: pane === undefined ? "stopped" : silent ? "idle" : story.state.status,
         failure: story.state.failure ?? null,
         reported: story.reported,
+        since: story.since,
         activeAt,
         createdAt: record.createdAt,
         places: pane === undefined ? [] : [...story.places],
