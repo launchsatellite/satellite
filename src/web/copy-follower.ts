@@ -299,6 +299,13 @@ export function createCopyFollower(api: WebApi) {
     show();
   };
 
+  const placeNamed = (name: string): string | undefined =>
+    [...(known ?? [])].find(([, { copy }]) =>
+      name === deckId
+        ? copy.kind === "deck"
+        : copy.repository?.toLowerCase() === name.toLowerCase(),
+    )?.[0];
+
   const askAnew = async (): Promise<void> => {
     const isShut = problem?.kind === "login" || problem?.kind === "closed";
     if (shown.signal.aborted || isShut || heldUntil > Date.now()) return;
@@ -367,6 +374,12 @@ export function createCopyFollower(api: WebApi) {
       }
       if (!heedAll(reply)) await askAnew();
       const isLost = reply.problem.kind === "failed";
+      const found = isLost ? placeNamed(name) : undefined;
+      if (found !== undefined) {
+        adding = null;
+        show();
+        return { ok: true, value: { id: found } };
+      }
       if (isLost && problem === null && !shown.signal.aborted) askIn(frontAgainMs);
       const said = `${problemSentence(reply.problem)}${isLost ? lost : ""}`;
       adding = { name, problem: said };
