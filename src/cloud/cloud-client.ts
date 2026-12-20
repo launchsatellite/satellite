@@ -11,6 +11,7 @@ import {
   type CopyChoices,
   type CopySize,
   type CopyRef,
+  type QuietTime,
 } from "./cloud-copy.ts";
 import type { CloudNetwork } from "../shared/cloud-choices.ts";
 import { isWithin, networkOf, networkPolicy } from "./network.ts";
@@ -31,8 +32,10 @@ export interface CopyMachine {
   readonly network: CloudNetwork;
   readonly variables?: Readonly<Record<string, string>>;
 }
-export interface CopyTuning extends Pick<CopyChoices, "quiet" | "keep"> {
-  readonly network: CloudNetwork;
+export interface CopyTuning {
+  readonly quiet?: QuietTime | undefined;
+  readonly keep?: boolean | undefined;
+  readonly network?: CloudNetwork | undefined;
 }
 export interface CopyCommand {
   readonly command: string;
@@ -176,6 +179,10 @@ function retention(keep: boolean): object {
     snapshotExpiration: expiration,
     keepLastSnapshots: { count: 1, expiration, deleteEvicted: true },
   };
+}
+
+function chosenNetwork({ confined }: CloudCopy): CloudNetwork {
+  return confined ? { kind: "listed", hosts: [] } : { kind: "anywhere" };
 }
 
 function shape(ref: CopyRef, choices: CopyChoices, machine: CopyMachine): object {
@@ -359,10 +366,8 @@ export function createCloudClient(send: CloudSend, projectId: string = cloudProj
       if (!open && isWithin(woken.network, copy.network)) return woken;
       return giveUp(wider, "stopped", () => stop(woken.session));
     },
-    async tune(
-      copy: CopyRef & CopyChoices,
-      { quiet, keep, network }: CopyTuning,
-    ): Promise<CloudCopy> {
+    async tune(copy: CloudCopy, { quiet, keep, network }: CopyTuning): Promise<CloudCopy> {
+      const choices = { ...copy, quiet: quiet ?? copy.quiet, keep: keep ?? copy.keep };
       const tuned = await changed(
         copy,
         await send({
@@ -370,16 +375,16 @@ export function createCloudClient(send: CloudSend, projectId: string = cloudProj
           path: sandboxPath(copy),
           query: { projectId },
           body: {
-            networkPolicy: networkPolicy(network),
-            tags: copyTags(copy, { ...copy, quiet, keep }, network),
-            ...retention(keep),
+            tags: copyTags(copy, choices, network ?? chosenNetwork(copy)),
+            ...(network === undefined ? {} : { networkPolicy: networkPolicy(network) }),
+            ...(keep === undefined ? {} : retention(keep)),
           },
         }),
       );
-      if (!isWithin(tuned.network, network)) {
+      if (!isWithin(tuned.network, network ?? copy.network)) {
         return giveUp(wider, "stopped", () => stop(tuned.session));
       }
-      if (tuned.state === "on" || tuned.state === "waking") {
+      if (network !== undefined && (tuned.state === "on" || tuned.state === "waking")) {
         await confineRun(tuned.session, network);
       }
       return tuned;
@@ -396,14 +401,11 @@ export function createCloudClient(send: CloudSend, projectId: string = cloudProj
       );
     },
     async noteUnpushed(copy: CloudCopy, unpushed: string): Promise<void> {
-      const network: CloudNetwork = copy.confined
-        ? { kind: "listed", hosts: [] }
-        : { kind: "anywhere" };
       await send({
         method: "PATCH",
         path: sandboxPath(copy),
         query: { projectId },
-        body: { tags: copyTags(copy, { ...copy, unpushed }, network) },
+        body: { tags: copyTags(copy, { ...copy, unpushed }, chosenNetwork(copy)) },
       });
     },
     remove,

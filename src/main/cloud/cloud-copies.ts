@@ -111,6 +111,7 @@ function shownMaking(id: string, { asked, problem }: Making): CloudCopyView {
   const never = {
     ...{ sleepsAt: null, stopsAt: null, deletedAt: null, keep: false, setup: null },
     ...{ variables: null, github: null, network: { kind: "listed", hosts: [] } as const },
+    confined: true,
   };
   return {
     id,
@@ -179,14 +180,14 @@ function newReads(): Pick<Known, "inSlot" | "finding"> {
 
 function shownCopy(one: Known, doing: Doing | undefined, free: boolean): CloudCopyView[] {
   const { copy, report, problem, isNew } = one;
-  const { id, repository, agent, size, quiet, state, keep, network, deletedAt } = copy;
+  const { id, repository, agent, size, quiet, state, keep, network, confined, deletedAt } = copy;
   if (copy.kind !== "project" || repository === null) return [];
   const step = report?.step ?? (isNew ? "start" : null);
   const making = state === "on" && step !== null && step !== "ready";
   const moving = movingState(doing, state);
   return [
     {
-      ...{ id, repository, agent, size, quiet, keep, network, deletedAt },
+      ...{ id, repository, agent, size, quiet, keep, network, confined, deletedAt },
       ...heldIn(report),
       state: moving ?? (making ? (step === "failed" ? "failed" : "making") : state),
       working: report?.sessions.some(({ status }) => status === "working") ?? false,
@@ -584,7 +585,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
           if (asked.quiet === "2h" && quiet !== "2h" && isFree(plan)) {
             throw new BridgeFailure("refused", needsPro);
           }
-          return state === "asleep" && keep !== asked.keep ? "keep" : "change";
+          return state === "asleep" && keep !== (asked.keep ?? keep) ? "keep" : "change";
         },
         async (of, one, signal) => {
           const client = await reach(of, signal);

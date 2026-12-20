@@ -84,8 +84,7 @@ export function CloudCopies({ view, busy, ask }: { view: CloudView; busy: boolea
               disabled={busy}
               testId="cloud-keep"
               onClick={() => {
-                const { id, quiet, network } = copy;
-                ask(() => invoke("cloud.tune", { copy: id, quiet, network, keep: true }));
+                ask(() => invoke("cloud.tune", { copy: copy.id, keep: true }));
               }}
             >
               Keep

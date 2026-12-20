@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { CloudRefusal, createCloudClient, type CloudRequest } from "./cloud-client.ts";
-import { copyName, type CopyChoices } from "./cloud-copy.ts";
+import { copyName, type CloudCopy, type CopyChoices } from "./cloud-copy.ts";
 import { listedHosts } from "../shared/cloud-choices.ts";
+import { callKit } from "./kit-upload.ts";
 import { networkOf, networkPolicy } from "./network.ts";
 
 const id = "0b6f2d0e-6a3c-4c1e-9a52-0c8f5d3b7a11";
@@ -14,7 +15,6 @@ const choices: CopyChoices = {
   keep: false,
   unpushed: "",
 };
-const tuned = { ...choices, kind: "project", id, installed: { claude: "2.1.0" } } as const;
 const machine = {
   size: 4,
   region: "fra1",
@@ -52,6 +52,11 @@ function client(...answers: unknown[]) {
 }
 
 const on = { sandbox: record() };
+const tuned: CloudCopy = {
+  ...{ ...choices, ...copy, installed: { claude: "2.1.0" }, state: "on", session: "ses_1" },
+  ...{ size: 4, region: "fra1", network: machine.network, confined: true, changedAt: 1 },
+  ...{ limitMs: 1, deletedAt: null, saved: null },
+};
 const tuning = { quiet: "30m", keep: false, network: machine.network } as const;
 const copies = {
   sandboxes: [record({ currentSnapshotId: "snap_1" })],
@@ -327,6 +332,27 @@ describe("the network of a copy", () => {
     const seen = { ...copy, network: { kind: "anywhere" } } as const;
     await expect(client(listed, "").cloud.wake(seen)).rejects.toThrow("stopped");
     expect(await client(anywhere).cloud.wake(seen)).toMatchObject({ confined: false });
+  });
+
+  it("never writes back a network that reads as open when only the quiet time changes", async () => {
+    const open = { mode: "allow-all" };
+    const { cloud, requests } = client({ sandbox: record({ networkPolicy: open }) });
+    await cloud.tune({ ...tuned, network: { kind: "anywhere" } }, { quiet: "15m" });
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.body).toEqual({
+      tags: {
+        ...{ satellite: "project", settings: "claude 15m expire listed", agents: "claude=2.1.0" },
+        ...{ repository: "acme/shop", unpushed: "-" },
+      },
+    });
+  });
+
+  it("leaves out Vercel's own words when it refuses a call that carries values", async () => {
+    const { cloud } = client(copies, new CloudRefusal(400, "Invalid args TOKEN=hunter2"));
+    await cloud.list();
+    const variables = [{ name: "TOKEN", value: "hunter2" }];
+    const call = callKit(cloud, "ses_1", "variables", { variables }, 1000);
+    await expect(call).rejects.toMatchObject({ status: 400, message: "Error 400." });
   });
 
   it("changes a copy that is on right away, or says it kept the old network", async () => {

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
@@ -242,6 +242,12 @@ export async function answerSandboxes(
     writeFileSync(file, JSON.stringify(state));
     return answer;
   };
+  const wide = join(folder, "..", "copy-wide");
+  if (existsSync(wide)) {
+    rmSync(wide);
+    for (const one of Object.values(state.sandboxes)) one["networkPolicy"] = { mode: "allow-all" };
+    keep({});
+  }
   if (path === "/v11/projects" && method === "POST") {
     state.project = true;
     return keep(project);

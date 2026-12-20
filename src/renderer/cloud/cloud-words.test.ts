@@ -6,7 +6,13 @@ const asleep: CloudCopyView = {
   id: "0b6f2d0e-6a3c-4c1e-9a52-0c8f5d3b7a11",
   ...{ repository: "acme/shop", agent: "claude", size: 2, quiet: "30m", state: "asleep" },
   ...{ working: false, unpushed: "fix/login", since: 0, sleepsAt: null, stopsAt: null },
-  ...{ keep: false, network: { kind: "listed", hosts: [] }, deletedAt: null, setup: null },
+  ...{
+    keep: false,
+    network: { kind: "listed", hosts: [] },
+    confined: true,
+    deletedAt: null,
+    setup: null,
+  },
   ...{ variables: null, github: null, step: null, problem: null },
   ...{ workspaces: [], agents: [], sessions: [] },
 };

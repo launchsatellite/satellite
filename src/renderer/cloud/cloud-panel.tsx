@@ -20,13 +20,16 @@ function Fact({ name, value, testId }: { name: string; value: string; testId: st
 }
 
 export function CloudSummary({ copy }: { copy: CloudCopyView }) {
+  const now = useSharedNow();
   return (
     <span className="truncate">
       {copy.state === "on"
         ? `On, sleeps when quiet for ${copy.quiet}`
         : copy.state === "failed" && copy.step !== null
           ? "Couldn't be made"
-          : stateNames[copy.state]}
+          : isDeleted(copy, now)
+            ? "Deleted"
+            : stateNames[copy.state]}
     </span>
   );
 }

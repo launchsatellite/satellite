@@ -538,6 +538,7 @@ const cloudCopy = z.strictObject({
   stopsAt: z.int().nonnegative().nullable(),
   keep: z.boolean(),
   network: cloudNetwork,
+  confined: z.boolean(),
   deletedAt: z.int().nonnegative().nullable(),
   setup: z
     .strictObject({
@@ -1162,12 +1163,16 @@ export const bridgeRequests = {
     response: empty,
   },
   "cloud.tune": {
-    request: z.strictObject({
-      copy: z.uuid(),
-      quiet: cloudQuiet,
-      keep: z.boolean(),
-      network: cloudNetwork,
-    }),
+    request: z
+      .strictObject({
+        copy: z.uuid(),
+        quiet: cloudQuiet.optional(),
+        keep: z.boolean().optional(),
+        network: cloudNetwork.optional(),
+      })
+      .refine(({ quiet, keep, network }) =>
+        [quiet, keep, network].some((one) => one !== undefined),
+      ),
     response: empty,
   },
   "cloud.setup": {
