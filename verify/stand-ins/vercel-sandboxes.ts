@@ -15,9 +15,17 @@ const made = z.object({
   name: z.string(),
   region: z.string(),
   timeout: z.number(),
+  snapshotExpiration: z.number(),
   tags: z.record(z.string(), z.string()),
 });
+const policy = z.object({ allow: z.array(z.string()) });
+const held = z.object({
+  setup: z.string(),
+  variables: z.array(z.object({ name: z.string(), value: z.string() })),
+});
 const changed = z.object({
+  networkPolicy: z.unknown().optional(),
+  snapshotExpiration: z.number().optional(),
   tags: z.record(z.string(), z.string()).optional(),
   resources: z.object({ vcpus: z.number() }).optional(),
 });
@@ -28,6 +36,7 @@ const project = {
   ssoProtection: { deploymentType: "all" },
 };
 const runName = /^\/v2\/sandboxes\/sessions\/ses-(satellite-[a-z0-9-]+)(\/[a-z-]+)?$/;
+const snapshotName = /^\/v2\/sandboxes\/snapshots\/snap-(satellite-[a-z0-9-]+)$/;
 const sandboxName = /^\/v2\/sandboxes\/(satellite-[a-z0-9-]+)(\/fork)?$/;
 const opened = z.object({
   id: z.string(),
@@ -68,6 +77,22 @@ export function openSession(folder: string, sandbox: string, call: string): void
     ...sessionsIn(folder, sandbox).filter(({ id }) => id !== one.id),
     one,
   ]);
+}
+
+function heldFile(folder: string, sandbox: string): string {
+  return join(folder, `stand-in-held-${sandbox}.json`);
+}
+
+function heldIn(folder: string, sandbox: string): z.output<typeof held> {
+  const file = heldFile(folder, sandbox);
+  return existsSync(file)
+    ? held.parse(JSON.parse(readFileSync(file, "utf8")))
+    : { setup: "", variables: [] };
+}
+
+function hold(folder: string, sandbox: string, call: string): void {
+  const next = { ...heldIn(folder, sandbox), ...held.partial().parse(JSON.parse(call)) };
+  writeFileSync(heldFile(folder, sandbox), JSON.stringify(next));
 }
 
 const asked = z.object({
@@ -175,11 +200,11 @@ function reportOf(folder: string, sandbox: string) {
       activeAt: 1,
       step: isReady ? "ready" : "github",
       setup: "none",
-      setupCommand: "npm ci",
-      variables: [],
+      setupCommand: heldIn(folder, sandbox).setup,
+      variables: heldIn(folder, sandbox).variables,
     },
     ...{
-      github: null,
+      github: isReady ? { account: "octocat" } : null,
       problem: null,
       workspaces: isReady ? workspaces : [],
       agents: ["claude", "codex"],
@@ -236,16 +261,24 @@ export async function answerSandboxes(
   }
   const [, named, fork] = sandboxName.exec(path) ?? [];
   if (path === "/v3/sandboxes" || fork !== undefined) {
-    const { name, region, timeout, tags } = made.parse(body());
+    const { name, region, timeout, tags, snapshotExpiration } = made.parse(body());
     const times = { createdAt: Date.now(), statusUpdatedAt: Date.now() };
     const networkPolicy = fork === undefined ? { mode: "allow-all" } : { mode: "deny-all" };
     const one = {
-      ...{ name, region, timeout, tags, ...times, vcpus: 2, networkPolicy },
+      ...{ name, region, timeout, tags, snapshotExpiration, ...times, vcpus: 2, networkPolicy },
       ...{ status: "running", currentSessionId: `ses-${name}` },
     };
     state.sandboxes[name] = one;
     if (fork !== undefined) await delay(700);
     return keep({ sandbox: one });
+  }
+  const [, kept] = snapshotName.exec(path) ?? [];
+  if (kept !== undefined) {
+    const of = state.sandboxes[kept];
+    if (of === undefined) return undefined;
+    const given = Number(of["snapshotExpiration"]);
+    const ends = given === 0 ? {} : { expiresAt: Number(of["statusUpdatedAt"]) + given };
+    return { snapshot: { status: "created", ...ends } };
   }
   const [, running, action] = runName.exec(path) ?? [];
   const one = state.sandboxes[named ?? running ?? ""];
@@ -258,15 +291,22 @@ export async function answerSandboxes(
       return keep({});
     }
     if (method === "PATCH") {
-      const { tags, resources } = changed.parse(body());
+      const { tags, resources, networkPolicy, snapshotExpiration } = changed.parse(body());
+      const { data: listed } = policy.safeParse(networkPolicy);
       if (tags !== undefined) one.tags = tags;
       if (resources !== undefined) one["vcpus"] = resources.vcpus;
-    } else one["status"] = "running";
+      if (snapshotExpiration !== undefined) one["snapshotExpiration"] = snapshotExpiration;
+      if (networkPolicy !== undefined) {
+        one["networkPolicy"] =
+          listed === undefined ? networkPolicy : { mode: "custom", allowedDomains: listed.allow };
+      }
+    } else Object.assign(one, { status: "running", statusUpdatedAt: Date.now() });
     return keep({ sandbox: one });
   }
   const run = { id: one["currentSessionId"], status: "running", createdAt: 1, timeout: 900_000 };
   if (action === "/stop") {
-    one["status"] = "stopped";
+    const currentSnapshotId = `snap-${one.name}`;
+    Object.assign(one, { status: "stopped", statusUpdatedAt: Date.now(), currentSnapshotId });
     await delay(1500);
     return keep({ session: run });
   }
@@ -306,6 +346,9 @@ export async function answerSandboxes(
     return [{ stream: "stdout", data: "{}" }, { command: { exitCode: 0 } }];
   }
   const script = args.at(-1) ?? "";
+  if (["prepare", "setup", "variables"].some((verb) => args.includes(verb))) {
+    hold(folder, running, script);
+  }
   await delay(700);
   if (script.includes("--version")) {
     const grok = state.grok ? "grok 2.0.25 (stand-in)" : "";

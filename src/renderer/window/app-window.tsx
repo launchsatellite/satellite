@@ -134,6 +134,7 @@ import {
 import { AddCloudCopyPage } from "../cloud/add-cloud-copy.tsx";
 import { useCloud } from "../cloud/use-cloud.ts";
 import { CloudHeader, CloudWaiting } from "../cloud/cloud-centre.tsx";
+import { CloudSettings } from "../cloud/cloud-settings.tsx";
 import { CloudPanel, CloudSummary } from "../cloud/cloud-panel.tsx";
 import { isOpen, isPro, type CopyAct } from "../cloud/cloud-words.ts";
 import { CloudActDialog } from "../cloud/cloud-act-dialog.tsx";
@@ -178,7 +179,7 @@ type Shown =
   | { kind: "profile"; id: string | null; key: string }
   | { kind: "agents" }
   | { kind: "inbox" }
-  | { kind: "repo"; projectId: string }
+  | { kind: "repo"; projectId: string; section?: string }
   | { kind: "new-workspace"; projectId: string }
   | { kind: "cloud-copy"; projectId: string };
 
@@ -434,6 +435,8 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const [openPage, setPage] = useState<Shown | null>(null);
   const pageRepo =
     openPage?.kind === "repo" ? projects?.find(({ id }) => id === openPage.projectId) : undefined;
+  const pageSection = openPage?.kind === "repo" ? openPage.section : undefined;
+  const pageCopy = pageRepo && copyOf.get(pageRepo.id);
   const cloudProject =
     openPage?.kind === "cloud-copy"
       ? projects?.find(({ id }) => id === openPage.projectId)
@@ -2780,6 +2783,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
           },
         };
   const reads = (id: PanelId) => railReads && panels.isOpen(id);
+  const copyOwner = copyHere && projectOf(copyHere.id);
   const cloudPanel: PanelView | false = copyHere !== undefined && {
     id: "cloud",
     summary: <CloudSummary copy={copyHere} />,
@@ -2789,6 +2793,13 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
         onAct={(one) => {
           askAct(copyHere, one, panelHeaderId("cloud"));
         }}
+        onSettings={
+          copyOwner === undefined
+            ? undefined
+            : () => {
+                setPage({ kind: "repo", projectId: copyOwner, section: "project-cloud" });
+              }
+        }
       />
     ),
   };
@@ -3015,7 +3026,27 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                 />
               ) : pageRepo !== undefined ? (
                 <ProjectSettings
-                  key={pageRepo.id}
+                  key={`${pageRepo.id}/${pageSection ?? ""}`}
+                  section={pageSection}
+                  cloud={
+                    pageCopy !== undefined && (
+                      <CloudSettings
+                        key={pageCopy.id}
+                        copy={pageCopy}
+                        pro={isPro(cloud)}
+                        onAct={(act) => {
+                          askAct(pageCopy, act, "cloud-machine");
+                        }}
+                        onTune={(tuning) => invoke("cloud.tune", { copy: pageCopy.id, ...tuning })}
+                        onSetup={(setup) => invoke("cloud.setup", { copy: pageCopy.id, setup })}
+                        onVariables={(variables) =>
+                          invoke("cloud.variables", { copy: pageCopy.id, variables })
+                        }
+                        onAskLink={askTerminalLink}
+                        notify={notify}
+                      />
+                    )
+                  }
                   project={pageRepo}
                   sessions={runningHere(pageRepo, openAgents, () => 0).sessions}
                   onShowAgents={() => {

@@ -1,4 +1,13 @@
 import type { CloudAct, CloudCopyView, CloudView } from "../../shared/bridge-contract.ts";
+import {
+  addedHosts,
+  cloudHost,
+  isListedHost,
+  isRefusedVariable,
+  variableName,
+  variablesLimit,
+  type CopyVariable,
+} from "../../shared/cloud-choices.ts";
 import { ageReadout } from "../processes/process-words.ts";
 
 const steps: Record<NonNullable<CloudCopyView["step"]>, string> = {
@@ -26,12 +35,35 @@ export const stateNames: Record<CloudCopyView["state"], string> = {
   failed: "Couldn't start",
   removing: "Removing",
 };
+export const quietTimes = ["15m", "30m", "2h"] as const;
+export const quietNames = { "15m": "15 minutes", "30m": "30 minutes", "2h": "2 hours" } as const;
 const minuteMs = 60_000;
 const soonMs = 5 * minuteMs;
 
 export function isPro(cloud: CloudView | null | undefined): boolean {
   const plan = cloud?.account.state === "connected" ? cloud.account.team?.plan : undefined;
   return plan === "pro" || plan === "enterprise";
+}
+
+export function variableProblem(name: string, all: readonly CopyVariable[]): string | null {
+  if (!variableName.safeParse(name).success) {
+    return "A name starts with a letter or _ and holds only letters, digits and _.";
+  }
+  if (isRefusedVariable(name)) return `The copy needs its own ${name}, so it can't be set here.`;
+  const isNew = !all.some((one) => one.name === name);
+  return isNew && all.length >= variablesLimit
+    ? `A copy holds at most ${String(variablesLimit)} variables. Remove one first.`
+    : null;
+}
+
+export function hostProblem(host: string, hosts: readonly string[]): string | null {
+  if (!cloudHost.safeParse(host).success) {
+    return "Type a host such as docs.acme.dev, without https or a path.";
+  }
+  if (isListedHost(host) || hosts.includes(host)) return "The copy already reaches that host.";
+  return addedHosts.safeParse([...hosts, host]).success
+    ? null
+    : "A copy holds at most 50 added hosts. Remove one first.";
 }
 
 export function isOpen({ state, step }: CloudCopyView): boolean {

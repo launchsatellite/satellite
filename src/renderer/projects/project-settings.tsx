@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useLayoutEffect, useState, type ReactNode } from "react";
 import type { ProjectView } from "../../shared/bridge-contract.ts";
 import { defaultHue, glyphSeedLimit, type ProjectHue } from "../../shared/project-glyph.ts";
 import { visibleText } from "../../shared/visible-text.ts";
@@ -20,6 +20,8 @@ interface ProjectSettingsProps {
   onShowAgents: () => void;
   onRemove: () => void;
   profile: ReactNode;
+  cloud: ReactNode;
+  section: string | undefined;
   onBack: () => void;
   frame: Frame;
   edges: { left: number; right: number };
@@ -267,12 +269,17 @@ export function ProjectSettings({
   onShowAgents,
   onRemove,
   profile,
+  cloud,
+  section,
   onBack,
   frame,
   edges,
   start,
 }: ProjectSettingsProps) {
   const branch = project.workspaces.find(({ key }) => key === "main")?.branch ?? null;
+  useLayoutEffect(() => {
+    if (section !== undefined) document.getElementById(section)?.scrollIntoView({ block: "start" });
+  }, [section]);
   return (
     <Page
       parent={{ name: project.name, onOpen: onShowAgents }}
@@ -284,7 +291,9 @@ export function ProjectSettings({
       onBack={onBack}
       frame={frame}
       edges={edges}
-      focusFirst="[data-testid='project-settings-back']"
+      focusFirst={
+        section === undefined ? "[data-testid='project-settings-back']" : `#${section}-title`
+      }
       start={start}
     >
       <IconSection project={project} />
@@ -317,6 +326,7 @@ export function ProjectSettings({
         </dl>
       </Section>
       {profile}
+      {cloud}
       <section
         aria-label="Remove this project"
         className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-6"

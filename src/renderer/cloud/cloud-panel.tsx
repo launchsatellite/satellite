@@ -34,9 +34,11 @@ export function CloudSummary({ copy }: { copy: CloudCopyView }) {
 export function CloudPanel({
   copy,
   onAct,
+  onSettings,
 }: {
   copy: CloudCopyView;
   onAct: (act: CopyAct) => void;
+  onSettings: (() => void) | undefined;
 }) {
   const now = useSharedNow();
   const acts = copyActs(copy);
@@ -71,7 +73,7 @@ export function CloudPanel({
           />
         )}
       </dl>
-      {acts.length > 0 && (
+      {(acts.length > 0 || onSettings !== undefined) && (
         <div className="flex flex-wrap gap-2">
           {acts.map((one) => (
             <Button
@@ -86,6 +88,16 @@ export function CloudPanel({
               {one.name}
             </Button>
           ))}
+          {onSettings !== undefined && (
+            <Button
+              variant="secondary"
+              size="small"
+              testId="cloud-panel-settings"
+              onClick={onSettings}
+            >
+              Settings
+            </Button>
+          )}
         </div>
       )}
     </div>
