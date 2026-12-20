@@ -254,9 +254,14 @@ describe.skipIf(process.platform === "win32")("the script in a copy", () => {
     call("make", {});
     const email = () => git(home, "config", "--global", "user.email").trim();
     expect(email()).toBe("583231+octocat@users.noreply.github.com");
-    writeFileSync(join(home, "user.json"), '{"id":7,"login":"acme-dev","name":null}');
-    expect(call("account", {}).status).toBe(0);
-    expect(email()).toBe("7+acme-dev@users.noreply.github.com");
+    for (const [id, login] of [
+      [8, "octo_acme"],
+      [7, "acme-dev"],
+    ] as const) {
+      writeFileSync(join(home, "user.json"), JSON.stringify({ id, login, name: null }));
+      expect(call("account", {}).status).toBe(0);
+      expect(email()).toBe(`${String(id)}+${login}@users.noreply.github.com`);
+    }
     git(home, "config", "--global", "user.email", "me@acme.example");
     call("account", {});
     expect(email()).toBe("me@acme.example");

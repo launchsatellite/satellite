@@ -3,7 +3,7 @@ import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
-import { ghLogin } from "../../shared/bridge-contract.ts";
+import { ghLogin, ghNoreply } from "../../shared/bridge-contract.ts";
 import { parseGhAuthStatus } from "../../main/tools/gh-auth.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { problemChars, type KitCall } from "../kit-calls.ts";
@@ -39,7 +39,6 @@ const signInFiles = [
   ".config/git/config",
 ];
 const claudeSignInKeys = ["primaryApiKey", "oauthAccount", "customApiKeyResponses"];
-const ownAddress = /^\d+\+[A-Za-z0-9-]+@users\.noreply\.github\.com$/;
 const npmKept = /^\s*(?:prefix|cache)\s*=/;
 const cloneMs = 60 * 60_000;
 const setupMs = 60 * 60_000;
@@ -61,7 +60,7 @@ export async function githubAccount(): Promise<{ account: string | null } | null
 async function nameCommits(): Promise<void> {
   const email = await run("git", ["config", "--global", "user.email"]);
   const address = email.stdout.trim();
-  if (address !== "" && !ownAddress.test(address)) return;
+  if (address !== "" && !ghNoreply.test(address)) return;
   const answer = await run("gh", ["api", "user"], { timeoutMs: 20_000 });
   let parsed: unknown;
   try {

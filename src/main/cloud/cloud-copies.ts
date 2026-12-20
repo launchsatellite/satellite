@@ -235,7 +235,9 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
       return sender({ ...request, signal: AbortSignal.any(signals) });
     };
     const project = await findProject(send);
-    return project === undefined ? undefined : createCloudClient(send, project.id);
+    const undoSend: CloudSend = (request) =>
+      sender({ ...request, signal: AbortSignal.timeout(undoMs) });
+    return project === undefined ? undefined : createCloudClient(send, project.id, undoSend);
   };
 
   const watch = async (client: CloudClient, one: Known, signal: AbortSignal): Promise<void> => {

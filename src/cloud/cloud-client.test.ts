@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { CloudRefusal, createCloudClient, type CloudRequest } from "./cloud-client.ts";
+import {
+  CloudRefusal,
+  createCloudClient,
+  type CloudRequest,
+  type CloudSend,
+} from "./cloud-client.ts";
 import { copyName, type CloudCopy, type CopyChoices } from "./cloud-copy.ts";
 import { listedHosts } from "../shared/cloud-choices.ts";
 import { callKit } from "./kit-upload.ts";
@@ -42,13 +47,13 @@ function client(...answers: unknown[]) {
   const texts = answers.map((answer) =>
     typeof answer === "string" ? answer : JSON.stringify(answer),
   );
-  const cloud = createCloudClient((request) => {
+  const send: CloudSend = (request) => {
     requests.push(request);
     const answer = answers[requests.length - 1];
     if (answer instanceof Error) return Promise.reject(answer);
     return Promise.resolve(texts[requests.length - 1] ?? "{}");
-  });
-  return { cloud, requests };
+  };
+  return { cloud: createCloudClient(send), send, requests };
 }
 
 const on = { sandbox: record() };
@@ -369,13 +374,18 @@ describe("the network of a copy", () => {
     await expect(
       client(on, run({ mode: "allow-all" }), "").cloud.tune(tuned, tuning),
     ).rejects.toThrow("stopped");
-    const widened = client(on, new CloudRefusal(500, "busy"));
-    await expect(widened.cloud.tune(tuned, tuning)).rejects.toThrow("kept its old network");
-    expect(widened.requests).toHaveLength(2);
-    const narrowed = client(on, new CloudRefusal(500, "busy"), "");
-    const open = { ...tuned, network: { kind: "anywhere" } } as const;
-    await expect(narrowed.cloud.tune(open, tuning)).rejects.toThrow("so Satellite stopped it");
-    expect(narrowed.requests[2]?.path).toBe("/v2/sandboxes/sessions/ses_1/stop");
+    const busy = new CloudRefusal(500, "busy");
+    const within = client(on, busy, run(kept));
+    await expect(within.cloud.tune(tuned, tuning)).rejects.toThrow("kept its old network");
+    expect(within.requests).toHaveLength(3);
+    for (const answer of [run({ mode: "allow-all" }), run(undefined), "", busy]) {
+      const unsure = client(on, busy, answer);
+      const stops: string[] = [];
+      const undo: CloudSend = ({ path }) => Promise.resolve(String(stops.push(path)));
+      const cloud = createCloudClient(unsure.send, undefined, undo);
+      await expect(cloud.tune(tuned, tuning)).rejects.toThrow("so Satellite stopped it");
+      expect(stops).toEqual(["/v2/sandboxes/sessions/ses_1/stop"]);
+    }
     const slept = client(on, new CloudRefusal(410, "stopped"));
     expect(await slept.cloud.tune(tuned, tuning)).toMatchObject({ id });
   });

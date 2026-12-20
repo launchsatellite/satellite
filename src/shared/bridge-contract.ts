@@ -287,7 +287,9 @@ const lossView = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("no-remote") }),
   z.strictObject({ kind: z.literal("unknown") }),
 ]);
-export const ghLogin = /^[A-Za-z0-9_-]{1,39}$/;
+const loginText = "[A-Za-z0-9_-]{1,39}";
+export const ghLogin = new RegExp(`^${loginText}$`);
+export const ghNoreply = new RegExp(`^\\d+\\+${loginText}@users\\.noreply\\.github\\.com$`);
 export const ghHost =
   /^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*(?::\d{1,5})?$/;
 export const ghTokenVariable = z.enum([
