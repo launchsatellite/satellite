@@ -5,6 +5,8 @@ import {
   cloudPlace,
   copiesOfProjects,
   lastSeen,
+  nothingSeen,
+  seenAfter,
   stillReads,
 } from "./cloud-places.ts";
 import { isOpen } from "./cloud-words.ts";
@@ -69,6 +71,40 @@ describe("a copy as Satellite last saw it", () => {
         expect(seen).toMatchObject({ state, working: false, since: 0, sleepsAt: null });
       }
     }
+  });
+});
+
+describe("the copies kept for when Vercel is signed out", () => {
+  const cloud = (
+    account: CloudView["account"],
+    list: readonly CloudCopyView[] | null,
+  ): CloudView => ({
+    ...{ account, base: { state: "none" }, web: { state: "none" }, working: null, problem: null },
+    copies: { read: list !== null, problem: null, list: [...(list ?? [])] },
+  });
+  const connected = (account: string, id: string | null): CloudView["account"] => ({
+    ...{ state: "connected", account, teams: [], problem: null },
+    team:
+      id === null
+        ? null
+        : { id, name: id, plan: "pro", others: [], more: 0, people: null, trusted: true },
+  });
+  const signedOut = cloud({ state: "signed-out", problem: null }, null);
+  const kept = (...views: CloudView[]) => views.reduce(seenAfter, nothingSeen).list;
+  const mine = cloud(connected("octocat", "team_1"), [copy]);
+
+  it("outlast a plain sign-out, which passes through the same team unread", () => {
+    expect(kept(mine, cloud(connected("octocat", "team_1"), null), signedOut)).toEqual([copy]);
+  });
+
+  it("are the new team's after a switch, and nobody's when that one is never read", () => {
+    const other = { ...copy, id: "1b6f2d0e-6a3c-4c1e-9a52-0c8f5d3b7a11" };
+    const unread = cloud(connected("octocat", "team_2"), null);
+    const read = cloud(connected("octocat", "team_2"), [other]);
+    expect(kept(mine, unread, read, signedOut)).toEqual([other]);
+    expect(kept(mine, unread, signedOut)).toEqual([]);
+    expect(kept(mine, cloud(connected("octocat", null), [copy]), signedOut)).toEqual([]);
+    expect(kept(mine, cloud(connected("hubot", "team_1"), null), signedOut)).toEqual([]);
   });
 });
 

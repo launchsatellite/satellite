@@ -7,6 +7,8 @@ import {
   copiesOfProjects,
   isSignedOut,
   lastSeen,
+  nothingSeen,
+  seenAfter,
 } from "./cloud-places.ts";
 
 export interface CloudPlaces {
@@ -19,20 +21,17 @@ export interface CloudPlaces {
   projectOf: (copyId: string) => string | undefined;
 }
 
-const noCopies: readonly CloudCopyView[] = [];
-
 export function useCloudPlaces(
   cloud: CloudView | null,
   projects: readonly ProjectView[] | undefined,
 ): CloudPlaces {
   const [repositories, setRepositories] = useState<ReadonlyMap<string, string>>();
   const asked = useRef<{ readonly wanted: string }>(undefined);
-  const [seen, setSeen] = useState(noCopies);
+  const [seen, setSeen] = useState(nothingSeen);
   const signedOut = isSignedOut(cloud);
-  if (cloud?.account.state === "connected" && cloud.copies.read && cloud.copies.list !== seen) {
-    setSeen(cloud.copies.list);
-  }
-  const frozen = useMemo(() => seen.map(lastSeen), [seen]);
+  const seenNow = seenAfter(seen, cloud);
+  if (seenNow !== seen) setSeen(seenNow);
+  const frozen = useMemo(() => seenNow.list.map(lastSeen), [seenNow]);
   const list = signedOut ? frozen : cloud?.copies.list;
   const wanted =
     list === undefined || list.length === 0
