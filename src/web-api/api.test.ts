@@ -71,6 +71,7 @@ function vercel({
   lands = "",
   hasDeck = true,
   joinsDeck = false,
+  deckNetwork = { mode: "deny-all" },
   opens = false,
 } = {}) {
   let removals = 0;
@@ -95,7 +96,7 @@ function vercel({
       const copies = [
         ...(left ? [{ ...sandbox("project", id, now), currentSessionId: run, vcpus }] : []),
         ...(deckLeft || (joinsDeck && sent.some((one) => one.endsWith("/fork")))
-          ? [{ ...sandbox("deck", "deck", now), currentSessionId: run }]
+          ? [{ ...sandbox("deck", "deck", now), currentSessionId: run, networkPolicy: deckNetwork }]
           : []),
         ...[...bases, ...others, ...(lands === "" || removals > 1 ? forks : [])],
         ...(forks.length === 0 ? [] : joins),
@@ -638,6 +639,23 @@ describe("the web app's function", () => {
     const broken = vercel({ hasDeck: false, prepares: false });
     expect((await call({ call: "add-deck" })).error?.code).toBe("failed");
     expect(broken.sent.at(-1)).toBe("DELETE /satellite-deck");
+  }, 15_000);
+
+  it("refuses a Deck found on a wider network after a lost answer, and leaves it alone", async () => {
+    for (const deckNetwork of [
+      { mode: "allow-all" },
+      { mode: "custom", allowedDomains: ["github.com", "files.example.com"] },
+    ]) {
+      const { sent, commands } = vercel({
+        ...{ hasDeck: false, joinsDeck: true, deckNetwork },
+        fails: "POST /satellite-base/fork",
+      });
+      const { status, error } = await call({ call: "add-deck" });
+      expect([status, error?.code]).toEqual([422, "refused"]);
+      expect(error?.message).toContain("wider network");
+      expect(sent.filter((one) => !one.startsWith("GET"))).toEqual(["POST /satellite-base/fork"]);
+      expect(commands).toEqual([]);
+    }
   }, 15_000);
 
   it("removes a copy that couldn't start, and says so when it can't", async () => {

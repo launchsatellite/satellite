@@ -3,7 +3,8 @@ import { githubRepository } from "../shared/extensions/official.ts";
 const textChars = 500;
 const address =
   /^(?:(?:https?:\/\/)?(?:www\.)?github\.com\/|(?:ssh:\/\/)?git@(?:ssh\.)?github\.com(?::\d{1,5}\/|[:/]))([^/\s?#]+\/[^/\s?#]+)(?:[/?#]\S*)?$/i;
-const oneTimeCode = /(?<![A-Z0-9-])[A-Z0-9]{4}-[A-Z0-9]{4}(?![A-Z0-9-])/g;
+const codeLine = /one-time code/i;
+const oneTimeCode = /(?<![A-Z0-9-])[A-Z0-9]{4}-[A-Z0-9]{4}(?![A-Z0-9-])/;
 
 export function repositoryFrom(text: string): string | null {
   const said = text.trim();
@@ -12,6 +13,7 @@ export function repositoryFrom(text: string): string | null {
   return githubRepository.safeParse(name).data ?? null;
 }
 
-export function oneTimeCodeIn(text: string): string | null {
-  return text.match(oneTimeCode)?.at(-1) ?? null;
+export function oneTimeCodeIn(printed: string): string | null {
+  const said = printed.split("\n").find((line) => codeLine.test(line));
+  return said?.split(codeLine).at(1)?.match(oneTimeCode)?.[0] ?? null;
 }

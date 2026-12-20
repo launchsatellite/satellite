@@ -50,11 +50,24 @@ describe("repositoryFrom", () => {
 });
 
 describe("oneTimeCodeIn", () => {
-  it("copies only a whole code, the newest one", () => {
-    const said = "! First copy your one-time code: 1111-AAAA\nand then 4F2A-9C1E\nOpen it";
-    expect(oneTimeCodeIn(said)).toBe("4F2A-9C1E");
-    for (const text of ["", "4f2a-9c1e", "X4F2A-9C1E", "4F2A-9C1E-0000", "rm -rf ABCD-12"]) {
-      expect(oneTimeCodeIn(text), text).toBeNull();
+  it("copies the code GitHub's sign-in gave and none printed around it", () => {
+    const real = "! First copy your one-time code: 4F2A-9C1E";
+    for (const text of [
+      real,
+      `${real}\nOpen this URL\nEVIL-0001`,
+      `${real}\n! First copy your one-time code: EVIL-0001`,
+      `EVIL-0001\n${real}`,
+      `EVIL-0001 ${real} EVIL-0002`,
+      "! One-time code (4F2A-9C1E) copied to clipboard",
+    ]) {
+      expect(oneTimeCodeIn(text), text).toBe("4F2A-9C1E");
     }
+  });
+
+  it("copies nothing that isn't a whole code on that line", () => {
+    for (const said of ["", "4f2a-9c1e", "X4F2A-9C1E", "4F2A-9C1E-0000", "rm ABCD-12"]) {
+      expect(oneTimeCodeIn(`Your one-time code: ${said}\nEVIL-0001`), said).toBeNull();
+    }
+    expect(oneTimeCodeIn("4F2A-9C1E")).toBeNull();
   });
 });

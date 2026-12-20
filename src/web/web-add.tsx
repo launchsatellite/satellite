@@ -47,8 +47,8 @@ export function WebAdd({
 }) {
   const fieldId = useId();
   const listed = copies ?? [];
-  const copyOf = (name: string, among = listed) =>
-    name === deckId ? among.find(({ repository }) => repository === null) : copyFor(among, name);
+  const copyOf = (name: string) =>
+    name === deckId ? listed.find(({ repository }) => repository === null) : copyFor(listed, name);
   const isAdding = adding?.problem === null;
   const [base, setBase] = useState<BridgeResult<WebBase> | null>(null);
   const [draft, setDraft] = useState(emptyDraft);
@@ -107,9 +107,7 @@ export function WebAdd({
     void ask().then((answer) => {
       if (answer.ok) return;
       if (places.read().page === "add") places.keepAdding(null);
-      else if (copyOf(name, follower.read().copies ?? []) === undefined) {
-        notify(answer.error.message, "error");
-      }
+      else notify(answer.error.message, "error");
     });
   };
 
