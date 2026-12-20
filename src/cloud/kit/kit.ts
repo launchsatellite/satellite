@@ -2,9 +2,9 @@ import { text } from "node:stream/consumers";
 import type { z } from "zod";
 import { kitCalls, type KitCall, type KitVerb } from "../kit-calls.ts";
 import { ask } from "./kit-ask.ts";
-import { makeFolders } from "./kit-folders.ts";
-import { make, prepare, repeatSetup } from "./kit-make.ts";
-import { foldersOf, readRecord, storedProject } from "./kit-project.ts";
+import { makeFolders, writeJson } from "./kit-folders.ts";
+import { make, prepare, repeatSetup, useAccount } from "./kit-make.ts";
+import { foldersOf, readRecord, storedProject, variablesFile } from "./kit-project.ts";
 import { report } from "./kit-report.ts";
 import { closeSession, hearHook, hearKey, listen, openSession } from "./kit-sessions.ts";
 
@@ -12,6 +12,8 @@ const schemas: { [V in KitVerb]: z.ZodType<KitCall<V>> } = kitCalls;
 const verbs: { [V in KitVerb]: (call: KitCall<V>) => Promise<unknown> } = {
   prepare,
   setup: ({ setup }) => repeatSetup(setup),
+  variables: ({ variables }) => writeJson(variablesFile, variables),
+  account: useAccount,
   make,
   report,
   ask,

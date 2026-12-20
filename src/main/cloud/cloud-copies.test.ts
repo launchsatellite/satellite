@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import { CloudRefusal, type CloudRequest } from "../../cloud/cloud-client.ts";
 import type { SessionOpen } from "../../cloud/kit-calls.ts";
 import { createCloudCopies } from "./cloud-copies.ts";
@@ -35,6 +36,10 @@ const signInCall = (id: string): SessionOpen => ({
 });
 const kit = { version: "a".repeat(64), packed: "cGFja2Vk" };
 
+const stampOf = (held: unknown) => createHash("sha256").update(JSON.stringify(held)).digest("hex");
+
+const unusedMs = 30 * 24 * 3_600_000;
+
 interface Options {
   prepares?: boolean;
   hangs?: boolean;
@@ -44,6 +49,9 @@ interface Options {
   forkFails?: boolean;
   noteFails?: boolean;
   savedStatus?: string;
+  savedUntil?: number;
+  sleepsOnTune?: boolean;
+  refusesNetwork?: boolean;
   wakesOpen?: boolean;
   stopFails?: boolean;
   afterStop?: object;
@@ -64,6 +72,9 @@ function cloudWith({
   forkFails = false,
   noteFails = false,
   savedStatus = "deleted",
+  savedUntil,
+  sleepsOnTune = false,
+  refusesNetwork = false,
   wakesOpen = false,
   stopFails = false,
   afterStop = {},
@@ -79,6 +90,11 @@ function cloudWith({
   let held: { path: string; late: Promise<void> } | undefined;
   let base: object[] = [];
   let sandbox: Record<string, unknown> | null = null;
+  let savedEnds: number | undefined;
+  const save = (until?: number) => {
+    const given = Number(sandbox?.["snapshotExpiration"] ?? 0);
+    savedEnds = until ?? (given === 0 ? undefined : startedAt + given);
+  };
   const make = (name: string, body: object) => {
     const times = { createdAt: 1, statusUpdatedAt: startedAt, currentSessionId: "ses_1" };
     sandbox = {
@@ -90,16 +106,23 @@ function cloudWith({
       ...times,
       networkPolicy,
     };
+    save();
   };
-  const report = () => {
-    const said = {
-      step: work === undefined ? "github" : "ready",
-      ...{ setup: "none", github: null, problem, unpushed: work ?? null },
-      ...{ workspaces: [], agents: ["claude"], sessions },
-    };
-    const stamp = createHash("sha256").update(JSON.stringify(said)).digest("hex");
-    return { version: kitVersion, stamp, at: 1 + idleMs, activeAt: 1, ...said };
-  };
+  const report = () => ({
+    ...{ version: kitVersion, stamp: stampOf([work, sessions]), at: 1 + idleMs, activeAt: 1 },
+    step: work === undefined ? "github" : "ready",
+    ...{
+      setup: "none",
+      setupCommand: "npm ci",
+      variables: [{ name: "LOG_LEVEL", value: "debug" }],
+      github: null,
+      problem,
+      unpushed: work ?? null,
+      workspaces: [],
+      agents: ["claude"],
+    },
+    sessions,
+  });
   const command = (args: readonly string[]) => {
     called.push([...args]);
     if (args.includes("prepare")) return [{ command: { exitCode: prepares ? 0 : 1 } }];
@@ -130,16 +153,27 @@ function cloudWith({
     }
     if (method === "PATCH") {
       if (noteFails) throw new CloudRefusal(500, "Try later.");
-      const networkPolicy = sandbox?.["networkPolicy"];
+      const isTuned = body !== undefined && "networkPolicy" in body && !refusesNetwork;
+      const networkPolicy = isTuned ? { mode: "deny-all" } : sandbox?.["networkPolicy"];
       sandbox = { ...sandbox, ...body, networkPolicy };
+      if (sleepsOnTune) sandbox = { ...sandbox, status: "stopped" };
       return [{ sandbox }];
     }
     if (path.endsWith("/stop")) {
       if (stopFails) throw new CloudRefusal(500, "Not now.");
       sandbox = { ...sandbox, status: "stopped", ...afterStop };
+      save(savedUntil);
       return [{}];
     }
-    if (path.includes("/snapshots/")) return [{ snapshot: { status: savedStatus } }];
+    if (path.endsWith("/network-policy")) {
+      const run = { id: sandbox?.["currentSessionId"], status: "running", createdAt: 1 };
+      return [{ session: { ...run, timeout: 1, networkPolicy: sandbox?.["networkPolicy"] } }];
+    }
+    if (path.includes("/snapshots/")) {
+      return [
+        { snapshot: { status: sandbox === null ? savedStatus : "created", expiresAt: savedEnds } },
+      ];
+    }
     if (path.startsWith("/v2/sandboxes/satellite-")) {
       const network = wakesOpen ? { networkPolicy: { mode: "allow-all" } } : {};
       sandbox = { ...sandbox, ...network, status: "running", currentSessionId: "ses_2" };
@@ -381,11 +415,12 @@ describe("cloud copies", () => {
 
   const id = "0b6f2d0e-6a3c-4c1e-9a52-0c8f5d3b7a11";
   const kept = async (options: Options, unpushed = "-") => {
-    const cloud = cloudWith({ work: { names: [], more: 0 }, ...options });
+    const cloud = cloudWith({ startedAt: Date.now(), work: { names: [], more: 0 }, ...options });
     const tags = { satellite: "project", settings: "claude 30m expire listed", unpushed };
     cloud.make(`satellite-${id}`, {
       tags: { ...tags, repository: "acme/shop" },
       currentSnapshotId: "snap_1",
+      snapshotExpiration: unusedMs,
     });
     await cloud.follow();
     const reads = (wanted: object) =>
@@ -475,7 +510,7 @@ describe("cloud copies", () => {
     const { copies, called, reads, left, make } = await kept({});
     await reads({ step: "ready" });
     const call = { ...signInCall(id), program: "claude", agent: "claude" } as const;
-    await expect(copies.open(id, signInCall(id))).rejects.toThrow("isn't waiting");
+    expect((await copies.open(id, signInCall(id))).at(-1)).toContain("github");
     const opened = await copies.open(id, call);
     expect(JSON.parse(opened.at(-1) ?? "")).toEqual(call);
     await copies.close(id, id);
@@ -542,6 +577,109 @@ describe("cloud copies", () => {
     await neverSlept.copies.act(id, "remove", "");
     expect(neverSlept.left()).toBeNull();
     await neverSlept.copies.stop();
+  });
+
+  const listed = { kind: "listed", hosts: [] } as const;
+  const keepOn = { quiet: "15m", keep: true, network: listed } as const;
+
+  it("wakes a sleeping copy to keep its files, then says so only once Vercel confirms it", async () => {
+    const asleep = { state: "stopped", work: { names: ["fix/login"], more: 0 } };
+    const { copies, shown, left, requests } = await kept({ ...asleep, savedStatus: "created" });
+    requests.length = 0;
+    const tuned = copies.tune(id, keepOn);
+    expect(shown()).toMatchObject({ state: "waking" });
+    await tuned;
+    const steps = requests
+      .filter(({ path }) => path !== "/v2/sandboxes" && !path.startsWith("/v9/"))
+      .map(({ method, path, body }) => {
+        const sent = JSON.stringify(body ?? {});
+        if (method !== "PATCH") return path.replace(/^.*\//, "");
+        return sent.includes("snapshotExpiration") ? "tune" : "note";
+      });
+    expect(steps.filter((step) => step !== "cmd")).toEqual([
+      ...["snap_1", "note", `satellite-${id}`, "tune", "network-policy"],
+      ...["note", "stop", "note", "snap_1", "snap_1"],
+    ]);
+    expect(shown()).toMatchObject({ state: "asleep", keep: true, quiet: "15m", deletedAt: null });
+    expect(left()).toMatchObject({ snapshotExpiration: 0, tags: { unpushed: "fix/login" } });
+    await copies.tune(id, { ...keepOn, keep: false });
+    expect(shown()?.keep).toBe(false);
+    expect(shown()?.deletedAt).toBeGreaterThan(Date.now());
+    await copies.stop();
+
+    for (const [keep, savedUntil] of [
+      [true, Date.now() + unusedMs],
+      [false, 9],
+    ] as const) {
+      const unsure = await kept({ ...asleep, savedUntil });
+      const tags = { tags: unsure.left()?.["tags"], currentSnapshotId: "snap_1" };
+      unsure.make(`satellite-${id}`, { ...tags, snapshotExpiration: keep ? unusedMs : 0 });
+      unsure.copies.follow(null);
+      await unsure.follow();
+      const tuned = unsure.copies.tune(id, { keep });
+      await expect(tuned).rejects.toThrow("set your earlier choice again");
+      const before = keep ? "expire" : "keep";
+      expect(unsure.left()).toMatchObject({
+        snapshotExpiration: keep ? unusedMs : 0,
+        tags: { settings: `claude 30m ${before} listed` },
+      });
+      expect(unsure.shown()).toMatchObject({ keep: false, deletedAt: savedUntil });
+      await unsure.copies.stop();
+    }
+  });
+
+  it("shows how long a sleeping copy is kept from its files, and confirms one that fell asleep", async () => {
+    const wrong = await kept({ state: "stopped" });
+    const tags = { ...z.record(z.string(), z.string()).parse(wrong.left()?.["tags"]) };
+    const body = { currentSnapshotId: "snap_1", snapshotExpiration: unusedMs };
+    wrong.make(`satellite-${id}`, {
+      ...body,
+      tags: { ...tags, settings: "claude 30m keep listed" },
+    });
+    wrong.copies.follow(null);
+    await wrong.follow();
+    expect(wrong.shown()?.keep).toBe(false);
+    expect(wrong.shown()?.deletedAt).toBeGreaterThan(Date.now());
+    await wrong.copies.tune(id, { keep: true });
+    expect(wrong.shown()).toMatchObject({ state: "asleep", keep: true, deletedAt: null });
+    await wrong.copies.stop();
+
+    const dozed = await kept({ sleepsOnTune: true });
+    await dozed.reads({ step: "ready" });
+    const tuned = dozed.copies.tune(id, { keep: true });
+    await expect(tuned).rejects.toThrow("set your earlier choice again");
+    expect(dozed.left()).toMatchObject({ snapshotExpiration: unusedMs });
+    await dozed.copies.stop();
+  });
+
+  it("changes quiet time and network without waking a copy, and refuses one that moved", async () => {
+    const quiet = { ...keepOn, keep: false };
+    const { copies, left, requests } = await kept({ state: "stopped" });
+    await copies.tune(id, quiet);
+    expect(left()).toMatchObject({
+      status: "stopped",
+      tags: { settings: "claude 15m expire listed" },
+    });
+    expect(requests.some(({ query }) => query?.["resume"] !== undefined)).toBe(false);
+    await expect(copies.tune(id, { ...quiet, quiet: "2h" })).rejects.toThrow("Pro plan");
+    await expect(copies.setUp(id, "npm ci")).rejects.toThrow("Wake it first");
+    await copies.stop();
+
+    const moved = await kept({});
+    await moved.reads({ step: "ready", setup: { command: "npm ci", state: "none" } });
+    await moved.copies.keepVariables(id, [{ name: "CI", value: "1" }]);
+    const sent = moved.called.find((args) => args.includes("variables"))?.at(-1);
+    expect(JSON.parse(sent ?? "")).toEqual({ variables: [{ name: "CI", value: "1" }] });
+    moved.make(`satellite-${id}`, { tags: moved.left()?.["tags"], status: "stopped" });
+    moved.requests.length = 0;
+    await expect(moved.copies.tune(id, quiet)).rejects.toThrow("changed meanwhile");
+    expect(moved.requests.some(({ method }) => method === "PATCH")).toBe(false);
+    await moved.copies.stop();
+
+    const wide = await kept({ network: { mode: "allow-all" }, refusesNetwork: true });
+    await expect(wide.copies.tune(id, quiet)).rejects.toThrow("wider network");
+    expect(wide.left()).toMatchObject({ status: "stopped" });
+    await wide.copies.stop();
   });
 
   it("keeps an action and its result when a list from before it arrives late", async () => {

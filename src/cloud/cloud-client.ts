@@ -11,8 +11,10 @@ import {
   type CopyChoices,
   type CopySize,
   type CopyRef,
+  type QuietTime,
 } from "./cloud-copy.ts";
-import { isWithin, networkOf, networkPolicy, type CloudNetwork } from "./network.ts";
+import type { CloudNetwork } from "../shared/cloud-choices.ts";
+import { isWithin, networkOf, networkPolicy } from "./network.ts";
 
 export interface CloudRequest {
   readonly method: "GET" | "POST" | "PATCH" | "DELETE";
@@ -29,6 +31,11 @@ export interface CopyMachine {
   readonly limitMs: number;
   readonly network: CloudNetwork;
   readonly variables?: Readonly<Record<string, string>>;
+}
+export interface CopyTuning {
+  readonly quiet?: QuietTime | undefined;
+  readonly keep?: boolean | undefined;
+  readonly network?: CloudNetwork | undefined;
 }
 export interface CopyCommand {
   readonly command: string;
@@ -63,6 +70,9 @@ export class CloudRefusal extends Error {
 }
 
 export class CloudTrouble extends Error {}
+
+const isRefusal = (error: unknown) =>
+  error instanceof CloudRefusal && error.status >= 400 && error.status < 500;
 
 class Unconfirmed extends Error {
   readonly session: string | undefined;
@@ -174,6 +184,10 @@ function retention(keep: boolean): object {
   };
 }
 
+function chosenNetwork({ confined }: CloudCopy): CloudNetwork {
+  return confined ? { kind: "listed", hosts: [] } : { kind: "anywhere" };
+}
+
 function shape(ref: CopyRef, choices: CopyChoices, machine: CopyMachine): object {
   return {
     name: copyName(ref),
@@ -189,7 +203,11 @@ function shape(ref: CopyRef, choices: CopyChoices, machine: CopyMachine): object
   };
 }
 
-export function createCloudClient(send: CloudSend, projectId: string = cloudProject) {
+export function createCloudClient(
+  send: CloudSend,
+  projectId: string = cloudProject,
+  undoSend: CloudSend = send,
+) {
   const runs = new Set<string>();
   const saves = new Set<string>();
   const sandboxPath = (ref: CopyRef) => `${sandboxes}/${copyName(ref)}`;
@@ -205,9 +223,9 @@ export function createCloudClient(send: CloudSend, projectId: string = cloudProj
     return `${sandboxes}/sessions/${session}`;
   };
 
-  const stop = async (session: string): Promise<boolean> => {
+  const stopBy = async (session: string, by: CloudSend): Promise<boolean> => {
     try {
-      await send({ method: "POST", path: `${runPath(session)}/stop`, body: {} });
+      await by({ method: "POST", path: `${runPath(session)}/stop`, body: {} });
       return true;
     } catch (error) {
       if (!(error instanceof CloudRefusal && error.status === stoppedStatus)) throw error;
@@ -215,8 +233,11 @@ export function createCloudClient(send: CloudSend, projectId: string = cloudProj
     }
   };
 
-  const remove = async (ref: CopyRef): Promise<void> => {
-    await send({
+  const stop = (session: string) => stopBy(session, send);
+  const stopNow = (session: string) => stopBy(session, undoSend);
+
+  const drop = async (ref: CopyRef, by: CloudSend): Promise<void> => {
+    await by({
       method: "DELETE",
       path: sandboxPath(ref),
       query: { projectId, deleteOrphanSnapshots: "true" },
@@ -253,9 +274,11 @@ export function createCloudClient(send: CloudSend, projectId: string = cloudProj
       copy = copyFrom(ref, text);
     } catch (error) {
       if (!(error instanceof Unconfirmed)) throw error;
-      return giveUp(unconfirmed, "removed", () => remove(ref));
+      return giveUp(unconfirmed, "removed", () => drop(ref, undoSend));
     }
-    return isWithin(copy.network, asked) ? copy : giveUp(wider, "removed", () => remove(ref));
+    return isWithin(copy.network, asked)
+      ? copy
+      : giveUp(wider, "removed", () => drop(ref, undoSend));
   };
 
   const changed = async (ref: CopyRef, text: string): Promise<CloudCopy> => {
@@ -264,7 +287,7 @@ export function createCloudClient(send: CloudSend, projectId: string = cloudProj
     } catch (error) {
       if (!(error instanceof Unconfirmed) || error.session === undefined) throw error;
       const { session } = error;
-      return giveUp(unconfirmed, "stopped", () => stop(session));
+      return giveUp(unconfirmed, "stopped", () => stopNow(session));
     }
   };
 
@@ -278,15 +301,25 @@ export function createCloudClient(send: CloudSend, projectId: string = cloudProj
       });
     } catch (error) {
       if (error instanceof CloudRefusal && error.status === stoppedStatus) return;
+      const kept = await send({ method: "GET", path: runPath(session) }).then(
+        runNetwork,
+        (): CloudNetwork => ({ kind: "anywhere" }),
+      );
+      if (isWithin(kept, asked) && isWithin(asked, kept)) return;
+      if (!isWithin(kept, asked)) {
+        return giveUp(
+          "Vercel didn't confirm that the copy that is on has the new network",
+          "stopped",
+          () => stopNow(session),
+        );
+      }
       throw new CloudTrouble(
-        "The copy that is on kept its old network. Stop it and start it again.",
-        {
-          cause: error,
-        },
+        "The copy that is on kept its old network. Stop it and wake it to use the new one.",
+        { cause: error },
       );
     }
     if (!isWithin(runNetwork(answer), asked)) {
-      await giveUp(wider, "stopped", () => stop(session));
+      await giveUp(wider, "stopped", () => stopNow(session));
     }
   };
 
@@ -353,36 +386,37 @@ export function createCloudClient(send: CloudSend, projectId: string = cloudProj
       const woken = await changed(copy, answer);
       const open = woken.confined && woken.network.kind === "anywhere";
       if (!open && isWithin(woken.network, copy.network)) return woken;
-      return giveUp(wider, "stopped", () => stop(woken.session));
+      return giveUp(wider, "stopped", () => stopNow(woken.session));
     },
-    async change(
-      ref: CopyRef,
-      choices: CopyChoices,
-      machine: Pick<CopyMachine, "size" | "region" | "limitMs" | "network">,
-    ): Promise<CloudCopy> {
-      const copy = await changed(
-        ref,
-        await send({
+    async tune(copy: CloudCopy, { quiet, keep, network }: CopyTuning): Promise<CloudCopy> {
+      const choices = { ...copy, quiet: quiet ?? copy.quiet, keep: keep ?? copy.keep };
+      const narrows = network !== undefined && !isWithin(copy.network, network);
+      const runs = copy.state === "on" || copy.state === "waking";
+      let tuned: CloudCopy;
+      try {
+        const answer = await send({
           method: "PATCH",
-          path: sandboxPath(ref),
+          path: sandboxPath(copy),
           query: { projectId },
           body: {
-            timeout: machine.limitMs,
-            resources: resources(machine.size),
-            region: machine.region,
-            networkPolicy: networkPolicy(machine.network),
-            tags: copyTags(ref, choices, machine.network),
-            ...retention(choices.keep),
+            tags: copyTags(copy, choices, network ?? chosenNetwork(copy)),
+            ...(network === undefined ? {} : { networkPolicy: networkPolicy(network) }),
+            ...(keep === undefined ? {} : retention(keep)),
           },
-        }),
-      );
-      if (!isWithin(copy.network, machine.network)) {
-        return giveUp(wider, "stopped", () => stop(copy.session));
+        });
+        tuned = await changed(copy, answer);
+      } catch (error) {
+        const settled = isRefusal(error) || error instanceof CloudTrouble;
+        if (narrows && runs && !settled) await confineRun(copy.session, network);
+        throw error;
       }
-      if (copy.state === "on" || copy.state === "waking") {
-        await confineRun(copy.session, machine.network);
+      if (!isWithin(tuned.network, network ?? copy.network)) {
+        return giveUp(wider, "stopped", () => stopNow(tuned.session));
       }
-      return copy;
+      if (network !== undefined && (tuned.state === "on" || tuned.state === "waking")) {
+        await confineRun(tuned.session, network);
+      }
+      return tuned;
     },
     async resize(ref: CopyRef, size: CopySize): Promise<CloudCopy> {
       return changed(
@@ -396,17 +430,14 @@ export function createCloudClient(send: CloudSend, projectId: string = cloudProj
       );
     },
     async noteUnpushed(copy: CloudCopy, unpushed: string): Promise<void> {
-      const network: CloudNetwork = copy.confined
-        ? { kind: "listed", hosts: [] }
-        : { kind: "anywhere" };
       await send({
         method: "PATCH",
         path: sandboxPath(copy),
         query: { projectId },
-        body: { tags: copyTags(copy, { ...copy, unpushed }, network) },
+        body: { tags: copyTags(copy, { ...copy, unpushed }, chosenNetwork(copy)) },
       });
     },
-    remove,
+    remove: (ref: CopyRef): Promise<void> => drop(ref, send),
     async savedUntil(saved: string): Promise<number | null> {
       if (!saves.has(saved)) throw new Error("Those aren't files of a copy Satellite read.");
       const { snapshot } = parsed(

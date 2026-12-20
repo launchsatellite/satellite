@@ -71,8 +71,10 @@ async function readVersions(client: CloudClient, session: string): Promise<Insta
 
 async function noteAgents(client: CloudClient, copy: CloudCopy): Promise<CloudBase> {
   const installed = await readVersions(client, copy.session);
-  const { region } = copy;
-  return shown(await client.change(ref, { ...choices, installed }, { ...machine, region }));
+  const { quiet, keep } = choices;
+  return shown(
+    await client.tune({ ...copy, installed }, { quiet, keep, network: machine.network }),
+  );
 }
 
 export async function readBase(client: CloudClient, signal: AbortSignal): Promise<CloudBase> {

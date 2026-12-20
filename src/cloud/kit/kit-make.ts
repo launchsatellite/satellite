@@ -3,6 +3,7 @@ import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
+import { ghLogin, ghNoreply } from "../../shared/bridge-contract.ts";
 import { parseGhAuthStatus } from "../../main/tools/gh-auth.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { problemChars, type KitCall } from "../kit-calls.ts";
@@ -16,7 +17,14 @@ import {
   projectsFolder,
   sessionsFolder,
 } from "./kit-folders.ts";
-import { readRecord, recordFile, writeRecord, type CopyRecord } from "./kit-project.ts";
+import {
+  readRecord,
+  readVariables,
+  recordFile,
+  variablesFile,
+  writeRecord,
+  type CopyRecord,
+} from "./kit-project.ts";
 import { run, runIntoLog } from "./kit-run.ts";
 
 const signInFiles = [
@@ -39,7 +47,7 @@ const makerLock = join(kitHome, "make.lock");
 const setupLog = join(kitHome, "setup.log");
 const account = z.object({
   id: z.int().positive(),
-  login: z.string().regex(/^[A-Za-z0-9-]{1,39}$/),
+  login: z.string().regex(ghLogin),
   name: z.string().max(200).nullable(),
 });
 
@@ -49,22 +57,35 @@ export async function githubAccount(): Promise<{ account: string | null } | null
   return read.state === "signed-in" ? { account: read.account } : null;
 }
 
+function parsedJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
 async function nameCommits(): Promise<void> {
   const email = await run("git", ["config", "--global", "user.email"]);
-  if (email.stdout.trim() !== "") return;
+  const address = email.stdout.trim();
+  if (address !== "" && !ghNoreply.test(address)) return;
   const answer = await run("gh", ["api", "user"], { timeoutMs: 20_000 });
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(answer.stdout);
-  } catch {
+  const user = account.safeParse(parsedJson(answer.stdout));
+  if (!user.success) {
+    if (address === "") return;
+    await run("git", ["config", "--global", "--unset", "user.name"]);
+    await run("git", ["config", "--global", "--unset", "user.email"]);
     return;
   }
-  const user = account.safeParse(parsed);
-  if (!user.success) return;
   const { id, login, name } = user.data;
   await run("git", ["config", "--global", "user.name", name ?? login]);
-  const address = `${String(id)}+${login}@users.noreply.github.com`;
-  await run("git", ["config", "--global", "user.email", address]);
+  const next = `${String(id)}+${login}@users.noreply.github.com`;
+  await run("git", ["config", "--global", "user.email", next]);
+}
+
+export async function useAccount(): Promise<void> {
+  await run("gh", ["auth", "setup-git", "--hostname", "github.com"]);
+  await nameCommits();
 }
 
 export function startMaker(record: CopyRecord): void {
@@ -98,6 +119,7 @@ function withoutClaudeSignIn(text: string): string {
 
 async function startFresh(): Promise<void> {
   await dropFolder(recordFile);
+  await dropFolder(variablesFile);
   for (const file of signInFiles) await dropFolder(join(home, file));
   await rewrite(join(home, ".claude.json"), withoutClaudeSignIn);
   await rewrite(join(home, ".npmrc"), (text) =>
@@ -167,8 +189,7 @@ export async function make(): Promise<void> {
   const { repository } = record;
   if (record.step === "github") {
     while ((await githubAccount()) === null) await delay(signInPollMs);
-    await run("gh", ["auth", "setup-git", "--hostname", "github.com"]);
-    await nameCommits();
+    await useAccount();
     await move({ step: "clone" });
   }
   if (record.step === "clone") {
@@ -195,6 +216,7 @@ export async function make(): Promise<void> {
       folder: projectFolder(repository),
       timeoutMs: setupMs,
       log: setupLog,
+      variables: await readVariables(),
     });
     await move({ step: "ready", setupState: exitCode === 0 ? "done" : "failed" });
   }

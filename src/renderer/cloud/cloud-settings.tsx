@@ -1,0 +1,664 @@
+import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
+import type { BridgeResult, CloudCopyView } from "../../shared/bridge-contract.ts";
+import {
+  setupChars,
+  variableChars,
+  type CloudNetwork,
+  type CopyVariable,
+} from "../../shared/cloud-choices.ts";
+import { visibleText } from "../../shared/visible-text.ts";
+import { SignInTerminal } from "../profiles/sign-in-terminal.tsx";
+import { Button } from "../ui/button.tsx";
+import { Input } from "../ui/input.tsx";
+import { Segmented } from "../ui/segmented.tsx";
+import type { Notify } from "../ui/toast.tsx";
+import { VisibleName } from "../ui/visible-name.tsx";
+import { CloudCard, Row } from "./cloud-card.tsx";
+import {
+  copyActs,
+  hostProblem,
+  isOpen,
+  quietNames,
+  quietTimes,
+  variableProblem,
+  waitingWords,
+  type CopyAct,
+} from "./cloud-words.ts";
+
+type Tuning = Partial<Pick<CloudCopyView, "quiet" | "keep" | "network">>;
+type Answer = Promise<BridgeResult<unknown>>;
+export interface CloudSettingsProps {
+  copy: CloudCopyView;
+  pro: boolean;
+  onAct: (act: CopyAct) => void;
+  onTune: (tuning: Tuning) => Answer;
+  onSetup: (command: string) => Answer;
+  onVariables: (variables: CopyVariable[]) => Answer;
+  onAskLink: (address: string) => void;
+  notify: Notify;
+}
+
+const plainField = {
+  spellCheck: false,
+  autoComplete: "off",
+  autoCapitalize: "off",
+} as const;
+const stillSaving = "Satellite is still working on this copy. Try again in a moment.";
+const setupStates = {
+  none: "",
+  running: "Running now. ",
+  done: "",
+  failed: "The last run failed. ",
+} as const;
+
+function onEnter(run: () => void) {
+  return (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+    event.preventDefault();
+    run();
+  };
+}
+
+function Under({ children }: { children: ReactNode }) {
+  return <div className="flex flex-col gap-2 px-4 pb-3">{children}</div>;
+}
+
+function Listed({
+  name,
+  value,
+  removeLabel,
+  testId,
+  disabled,
+  onRemove,
+}: {
+  name: string;
+  value?: string;
+  removeLabel: string;
+  testId: string;
+  disabled: boolean;
+  onRemove: () => void;
+}) {
+  return (
+    <li
+      data-testid={testId}
+      className="flex min-h-9 items-center gap-3 border-t border-line px-4 py-1 font-mono text-[12px]"
+    >
+      <span className="min-w-0 flex-1 break-all text-fg select-text">
+        <VisibleName text={name} />
+      </span>
+      {value !== undefined && (
+        <span className="max-w-[50%] min-w-0 break-all text-dim select-text">
+          <VisibleName text={value} />
+        </span>
+      )}
+      <Button
+        variant="ghost"
+        size="small"
+        icon="close"
+        label={removeLabel}
+        tooltip={removeLabel}
+        disabled={disabled}
+        testId={`${testId}-remove`}
+        onClick={onRemove}
+      />
+    </li>
+  );
+}
+
+function Problem({ id, text }: { id: string; text: string | null }) {
+  return (
+    <p id={id} role="alert" className="text-[12px] break-words text-danger empty:hidden">
+      {text}
+    </p>
+  );
+}
+
+function SetupCommand({
+  setup,
+  busy,
+  onRun,
+}: {
+  setup: NonNullable<CloudCopyView["setup"]>;
+  busy: boolean;
+  onRun: (command: string) => Promise<boolean>;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const changed = draft !== null && draft !== setup.command;
+  const command = changed ? draft : setup.command;
+  const hides = visibleText(command) !== command;
+  const idle = busy || setup.state === "running" || (command === "" && !changed);
+  const run = () => {
+    if (idle) return;
+    void onRun(command).then((saved) => {
+      if (saved) setDraft(null);
+    });
+  };
+  return (
+    <>
+      <Row
+        testId="cloud-setup"
+        name="Setup command"
+        detail={`${setupStates[setup.state]}Runs once when the copy is made. Files stay through sleep, so it runs on wake only if sleep cut it short.`}
+      >
+        <Button
+          variant="secondary"
+          size="small"
+          testId="cloud-setup-run"
+          disabled={idle}
+          onClick={run}
+        >
+          {!changed ? "Run again" : command === "" ? "Clear" : "Save and run"}
+        </Button>
+      </Row>
+      <Under>
+        <Input
+          {...plainField}
+          testId="cloud-setup-command"
+          aria-label="Setup command"
+          className="w-full font-mono"
+          value={command}
+          maxLength={setupChars}
+          readOnly={busy}
+          onKeyDown={onEnter(run)}
+          onChange={(event) => {
+            setDraft(event.target.value);
+          }}
+        />
+        {hides && (
+          <p
+            data-testid="cloud-setup-revealed"
+            className="font-mono text-[12px] break-all text-dim select-text"
+          >
+            <VisibleName text={command} />
+          </p>
+        )}
+      </Under>
+    </>
+  );
+}
+
+function Variables({
+  variables,
+  busy,
+  onSave,
+}: {
+  variables: readonly CopyVariable[];
+  busy: boolean;
+  onSave: (variables: CopyVariable[]) => Promise<boolean>;
+}) {
+  const problemId = useId();
+  const [draft, setDraft] = useState<CopyVariable | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const close = () => {
+    setDraft(null);
+    setProblem(null);
+  };
+  const add = () => {
+    if (draft === null) return;
+    const wrong = busy ? stillSaving : variableProblem(draft, variables);
+    setProblem(wrong);
+    if (wrong !== null) return;
+    void onSave([...variables.filter(({ name }) => name !== draft.name), draft]).then((saved) => {
+      if (saved) close();
+    });
+  };
+  return (
+    <>
+      <Row
+        testId="cloud-variables"
+        name="Variables"
+        detail="Passed to the setup command and to every session that starts from now on. Sessions that run keep theirs. Agents can read them, so keep real secrets out."
+      >
+        {draft === null && (
+          <Button
+            variant="secondary"
+            size="small"
+            testId="cloud-variable-add"
+            disabled={busy}
+            onClick={() => {
+              setDraft({ name: "", value: "" });
+            }}
+          >
+            Add
+          </Button>
+        )}
+      </Row>
+      {draft !== null && (
+        <Under>
+          <div
+            className="flex flex-wrap items-center gap-2"
+            onKeyDown={(event) => {
+              if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              event.stopPropagation();
+              close();
+            }}
+          >
+            <Input
+              {...plainField}
+              testId="cloud-variable-name"
+              aria-label="Name"
+              aria-describedby={problemId}
+              placeholder="LOG_LEVEL"
+              autoFocus
+              className="min-w-[140px] flex-1 font-mono"
+              value={draft.name}
+              maxLength={100}
+              readOnly={busy}
+              onKeyDown={onEnter(add)}
+              onChange={(event) => {
+                setDraft({ ...draft, name: event.target.value });
+              }}
+            />
+            <Input
+              {...plainField}
+              testId="cloud-variable-value"
+              aria-label="Value"
+              placeholder="debug"
+              className="min-w-[140px] flex-1 font-mono"
+              value={draft.value}
+              maxLength={variableChars}
+              readOnly={busy}
+              onKeyDown={onEnter(add)}
+              onChange={(event) => {
+                setDraft({ ...draft, value: event.target.value });
+              }}
+            />
+            <Button variant="ghost" size="small" testId="cloud-variable-cancel" onClick={close}>
+              Cancel
+            </Button>
+            <Button size="small" testId="cloud-variable-save" disabled={busy} onClick={add}>
+              Save
+            </Button>
+          </div>
+          <Problem id={problemId} text={problem} />
+        </Under>
+      )}
+      {variables.length > 0 && (
+        <ul aria-label="Variables">
+          {variables.map(({ name, value }) => (
+            <Listed
+              key={name}
+              name={name}
+              value={value}
+              removeLabel={`Remove ${name}`}
+              testId={`cloud-variable-${name}`}
+              disabled={busy}
+              onRemove={() => {
+                void onSave(variables.filter((one) => one.name !== name));
+              }}
+            />
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+function Github({
+  copy,
+  onAskLink,
+  notify,
+}: {
+  copy: CloudCopyView;
+  onAskLink: (address: string) => void;
+  notify: Notify;
+}) {
+  const [open, setOpen] = useState(false);
+  const { github } = copy;
+  return (
+    <>
+      <Row
+        testId="cloud-copy-account"
+        pixel={github === null ? "idle" : "done"}
+        name="GitHub"
+        detail={
+          github === null ? (
+            "Not signed in"
+          ) : github.account === null ? (
+            "Signed in through gh"
+          ) : (
+            <>
+              Signed in through gh as <VisibleName text={github.account} />
+            </>
+          )
+        }
+      >
+        {!open && (
+          <Button
+            variant="secondary"
+            size="small"
+            testId="cloud-copy-github"
+            onClick={() => {
+              setOpen(true);
+            }}
+          >
+            {github === null ? "Sign in" : "Change"}
+          </Button>
+        )}
+      </Row>
+      {open && (
+        <Under>
+          <p className="text-[12px] text-dim">
+            Git in the copy uses the account you sign in with. New commits carry its name, unless
+            you set an email of your own there.
+          </p>
+          <SignInTerminal
+            signIn={{ program: "cloud-github", copy: copy.id }}
+            onDone={() => undefined}
+            onClose={() => {
+              setOpen(false);
+            }}
+            onAskLink={onAskLink}
+            notify={notify}
+          />
+        </Under>
+      )}
+    </>
+  );
+}
+
+function Network({
+  network,
+  opened,
+  locked,
+  onChange,
+}: {
+  network: CloudNetwork;
+  opened: boolean;
+  locked: boolean;
+  onChange: (network: CloudNetwork) => Promise<boolean>;
+}) {
+  const problemId = useId();
+  const [draft, setDraft] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
+  const hosts = network.kind === "listed" ? network.hosts : [];
+  const add = () => {
+    const host = draft.trim().toLowerCase();
+    if (host === "") return;
+    const wrong = locked ? stillSaving : hostProblem(host, hosts);
+    setProblem(wrong);
+    if (wrong !== null) return;
+    void onChange({ kind: "listed", hosts: [...hosts, host] }).then((saved) => {
+      if (saved) setDraft("");
+    });
+  };
+  return (
+    <>
+      <Row
+        testId="cloud-network"
+        name="Network"
+        detail="Only listed reaches your agents, GitHub, the npm and Python registries and the hosts you add. Anywhere lets whatever runs in the copy send your code and its sign-ins to any address."
+      >
+        <Segmented
+          label="Network"
+          value={network.kind}
+          locked={locked}
+          onChange={(kind) => {
+            setProblem(null);
+            void onChange(kind === "anywhere" ? { kind } : { kind, hosts: [] });
+          }}
+          options={[
+            { value: "listed", label: "Only listed", testId: "cloud-network-listed" },
+            { value: "anywhere", label: "Anywhere", testId: "cloud-network-anywhere" },
+          ]}
+        />
+      </Row>
+      {opened && (
+        <Under>
+          <p data-testid="cloud-network-opened" className="text-[12px] break-words text-fg2">
+            You chose Only listed, but Vercel reports a network Satellite reads as Anywhere. Choose
+            Only listed to put it back, then add your own hosts again.
+          </p>
+        </Under>
+      )}
+      {network.kind === "listed" && (
+        <>
+          <Under>
+            <div className="flex items-center gap-2">
+              <Input
+                {...plainField}
+                testId="cloud-host"
+                aria-label="Host to add"
+                aria-describedby={problemId}
+                placeholder="docs.acme.dev"
+                className="min-w-0 flex-1 font-mono"
+                value={draft}
+                maxLength={253}
+                readOnly={locked}
+                onKeyDown={onEnter(add)}
+                onChange={(event) => {
+                  setDraft(event.target.value);
+                }}
+              />
+              <Button
+                variant="secondary"
+                size="small"
+                testId="cloud-host-add"
+                disabled={locked || draft.trim() === ""}
+                onClick={add}
+              >
+                Add host
+              </Button>
+            </div>
+            <Problem id={problemId} text={problem} />
+          </Under>
+          {hosts.length > 0 && (
+            <ul aria-label="Added hosts">
+              {hosts.map((host) => (
+                <Listed
+                  key={host}
+                  name={host}
+                  removeLabel={`Remove ${host}`}
+                  testId={`cloud-host-${host}`}
+                  disabled={locked}
+                  onRemove={() => {
+                    void onChange({ kind: "listed", hosts: hosts.filter((one) => one !== host) });
+                  }}
+                />
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
+function Held({
+  copy,
+  busy,
+  onWake,
+  onSetup,
+  onVariables,
+  onAskLink,
+  notify,
+}: {
+  copy: CloudCopyView;
+  busy: boolean;
+  onWake: (() => void) | undefined;
+  onSetup: (command: string) => Promise<boolean>;
+  onVariables: (variables: CopyVariable[]) => Promise<boolean>;
+  onAskLink: (address: string) => void;
+  notify: Notify;
+}) {
+  if (!isOpen(copy) || copy.setup === null || copy.variables === null) {
+    return (
+      <Row
+        testId="cloud-held"
+        name="Setup command, variables and GitHub"
+        detail={
+          onWake === undefined
+            ? waitingWords(copy).text
+            : "They're kept in the copy, so wake it to see or change them."
+        }
+      >
+        {onWake !== undefined && (
+          <Button variant="secondary" size="small" testId="cloud-held-wake" onClick={onWake}>
+            Wake
+          </Button>
+        )}
+      </Row>
+    );
+  }
+  return (
+    <>
+      <SetupCommand setup={copy.setup} busy={busy} onRun={onSetup} />
+      <Variables variables={copy.variables} busy={busy} onSave={onVariables} />
+      <Github copy={copy} onAskLink={onAskLink} notify={notify} />
+    </>
+  );
+}
+
+export function CloudSettings({
+  copy,
+  pro,
+  onAct,
+  onTune,
+  onSetup,
+  onVariables,
+  onAskLink,
+  notify,
+}: CloudSettingsProps) {
+  const [busy, setBusy] = useState(false);
+  const [asked, setAsked] = useState<Tuning | null>(null);
+  const { quiet, keep, network } = { ...copy, ...asked };
+  const asleep = copy.state === "asleep";
+  const wakesToKeep = asleep || (asked?.keep !== undefined && copy.state === "waking");
+  const locked = busy || !(asleep || copy.state === "on");
+  const acts = copyActs(copy);
+  const run = (act: CopyAct["act"]) => {
+    const found = acts.find((one) => one.act === act);
+    return (
+      found &&
+      (() => {
+        onAct(found);
+      })
+    );
+  };
+  const resize = run("resize");
+  const remove = run("remove");
+  const saved = async (answer: Answer): Promise<boolean> => {
+    setBusy(true);
+    const { ok, ...rest } = await answer;
+    setBusy(false);
+    setAsked(null);
+    if ("error" in rest) notify(rest.error.message, "error");
+    return ok;
+  };
+  const tune = (change: Tuning): Promise<boolean> => {
+    setAsked(change);
+    return saved(onTune(change));
+  };
+  return (
+    <section
+      id="project-cloud"
+      aria-labelledby="project-cloud-title"
+      data-testid="project-cloud"
+      className="flex scroll-mt-6 flex-col gap-4"
+    >
+      <h3
+        id="project-cloud-title"
+        tabIndex={-1}
+        className="font-display text-[15px] leading-5 font-bold tracking-[-0.02em] outline-none"
+      >
+        Cloud
+      </h3>
+      <CloudCard name="Machine" testId="cloud-machine">
+        <Row
+          testId="cloud-copy-size"
+          name="Size"
+          detail={`${String(copy.size * 2)} GB of memory with ${String(copy.size)} vCPU`}
+        >
+          <Button
+            variant="secondary"
+            size="small"
+            testId="cloud-copy-resize"
+            disabled={busy || resize === undefined}
+            onClick={() => {
+              resize?.();
+            }}
+          >
+            Change size…
+          </Button>
+        </Row>
+        <Row
+          testId="cloud-copy-quiet"
+          name="Sleep when quiet for"
+          detail="Quiet means no agent at work and nothing printed"
+        >
+          <Segmented
+            label="Sleep when quiet for"
+            value={quiet}
+            locked={locked}
+            onChange={(next) => {
+              void tune({ quiet: next });
+            }}
+            options={quietTimes
+              .filter((value) => pro || value !== "2h" || quiet === "2h")
+              .map((value) => ({
+                value,
+                label: quietNames[value],
+                testId: `cloud-copy-quiet-${value}`,
+              }))}
+          />
+        </Row>
+        <Row
+          testId="cloud-copy-keep"
+          name="When unused for 30 days"
+          detail={`Delete ends it with its files and sign-ins. Keep holds them until you remove it.${wakesToKeep ? " Changing this wakes the copy for a moment, so Vercel saves its files that way." : ""}`}
+        >
+          <Segmented
+            label="When unused for 30 days"
+            value={keep ? "keep" : "delete"}
+            locked={locked}
+            onChange={(next) => {
+              void tune({ keep: next === "keep" });
+            }}
+            options={[
+              { value: "delete", label: "Delete", testId: "cloud-copy-delete" },
+              { value: "keep", label: "Keep", testId: "cloud-copy-kept" },
+            ]}
+          />
+        </Row>
+      </CloudCard>
+      <CloudCard name="In the copy" testId="cloud-in-copy">
+        <Held
+          copy={copy}
+          busy={busy}
+          onWake={run("wake")}
+          onSetup={(command) => saved(onSetup(command))}
+          onVariables={(variables) => saved(onVariables(variables))}
+          onAskLink={onAskLink}
+          notify={notify}
+        />
+      </CloudCard>
+      <CloudCard name="Reach" testId="cloud-reach">
+        <Network
+          network={network}
+          opened={asked?.network === undefined && copy.confined && network.kind === "anywhere"}
+          locked={locked}
+          onChange={(next) => tune({ network: next })}
+        />
+      </CloudCard>
+      <CloudCard name="Remove" testId="cloud-remove-card">
+        <Row
+          name="Remove the cloud copy"
+          detail="Deletes its files and the sign-ins stored in it from Vercel. It asks first."
+        >
+          <Button
+            variant="danger"
+            size="small"
+            testId="cloud-copy-remove"
+            disabled={busy || remove === undefined}
+            onClick={() => {
+              remove?.();
+            }}
+          >
+            Remove…
+          </Button>
+        </Row>
+      </CloudCard>
+    </section>
+  );
+}

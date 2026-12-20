@@ -5,10 +5,10 @@ import {
   bridgeLimits,
   bridgeRequests,
 } from "../shared/bridge-contract.ts";
+import { cloudHost } from "../shared/cloud-choices.ts";
 import { githubRepository } from "../shared/extensions/official.ts";
 import { deckId, quietTime, vercelId, type CloudCopy } from "./cloud-copy.ts";
 import { askedChannel, kitCalls } from "./kit-calls.ts";
-import { cloudHost } from "./network.ts";
 
 export type WebCall = z.output<typeof webCall>;
 export type WebCopy = Omit<CloudCopy, "installed" | "confined" | "saved">;

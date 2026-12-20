@@ -11,6 +11,7 @@ const token = `head.${claims.toString("base64url")}.c2lnbmF0dXJl`;
 const pass = { url: "wss://abc.vercel.run/", token: "p".repeat(32) };
 const report = {
   ...{ version: "1", stamp: "a".repeat(64), at: 1, activeAt: 1, step: "ready", setup: "none" },
+  ...{ setupCommand: "", variables: [] },
   ...{ github: null, problem: null, workspaces: [], agents: [], sessions: [] },
   unpushed: { names: ["fix/login"], more: 0 },
 };

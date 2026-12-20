@@ -7,6 +7,7 @@ import {
   readFileSync,
   realpathSync,
   renameSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -23,7 +24,7 @@ const prepared = { copy, repository: "acme/shop", setup: "echo made > made.txt" 
 const gh = `#!/bin/sh
 case "$1 $2" in
   "auth status") echo "  Logged in to github.com account octocat (keyring)" ;;
-  "api user") echo '{"id":583231,"login":"octocat","name":null}' ;;
+  "api user") cat "$HOME/user.json" 2>/dev/null || echo '{"id":583231,"login":"octocat","name":null}' ;;
   "repo clone") git clone -q "$SEED" "$4" ;;
 esac
 `;
@@ -60,6 +61,15 @@ function machine() {
     copyReport.parse(JSON.parse(call("report", { since: null, waitMs: 0 }).stdout));
   return { home, env, git, call, report };
 }
+
+const tmux = `#!/bin/bash
+[[ " $* " == *" new-session "* ]] || exit 1
+while [[ $1 != -- ]]; do [[ $1 == -c ]] && cd "$2"; shift; done
+shift
+words=()
+for word in "$@"; do [[ $word == ";" ]] && break; words+=("$word"); done
+exec env -i HOME="$HOME" PATH="$PATH" "\${words[@]}"
+`;
 
 describe.skipIf(process.platform === "win32")("the script in a copy", () => {
   it("clones, runs the setup and shows the project with its worktrees", () => {
@@ -195,6 +205,72 @@ describe.skipIf(process.platform === "win32")("the script in a copy", () => {
     writeFileSync(join(home, ".satellite", "copy.json"), "{}");
     expect(call("prepare", prepared).stderr).toContain("can't read");
     expect(left()).toBe(signIns.length);
+  }, 60_000);
+
+  it("hands variables to the setup and to new sessions as they are, and only good ones", () => {
+    const { home, call, report } = machine();
+    writeFileSync(join(home, "bin", "tmux"), tmux, { mode: 0o755 });
+    writeFileSync(join(home, ".bash_profile"), 'PATH="$HOME/bin:$PATH"\n');
+    const value = '$(touch made) `id` "q" \\ ; é';
+    const variables = [
+      { name: "word", value },
+      { name: "EMPTY", value: "" },
+    ];
+    call("prepare", { ...prepared, setup: "" });
+    call("make", {});
+    const before = report();
+    expect(call("variables", { variables }).status).toBe(0);
+    expect(report()).toMatchObject({ variables, setupCommand: "" });
+    expect(statSync(join(home, ".satellite", "variables.json")).mode & 0o777).toBe(0o600);
+    expect(report().stamp).not.toBe(before.stamp);
+    const folder = join(home, "projects", "shop");
+    const show = `printf '%s|' "$word" "\${EMPTY-unset}" "$1" "$2" > seen.txt`;
+    call("setup", { setup: show });
+    call("make", {});
+    expect(readFileSync(join(folder, "seen.txt"), "utf8")).toBe(`${value}||||`);
+    const open = {
+      ...{ id: copy, program: "custom", agent: `custom:${copy}`, workspace: "main" },
+      ...{ command: ["bash", "-c", show, "agent", "", "two words"], firstMessage: null },
+    };
+    call("open", open);
+    expect(readFileSync(join(folder, "seen.txt"), "utf8")).toBe(`${value}|||two words|`);
+    expect(existsSync(join(folder, "made"))).toBe(false);
+
+    for (const refused of [
+      [{ name: "PATH", value: "/tmp" }],
+      [{ name: "OPTIND", value: "a[$(touch made)]" }],
+      [{ name: "RANDOM", value: "1" }],
+      [{ name: "BASH_ARGV0", value: "x" }],
+      [{ name: "A-B", value: "" }],
+      [{ name: "A", value: "one\ntwo" }],
+      [variables[0], variables[0]],
+    ]) {
+      expect(call("variables", { variables: refused }).status).toBe(1);
+    }
+    writeFileSync(join(home, ".satellite", "variables.json"), '[{"name":"PATH","value":"/tmp"}]');
+    expect(report().variables).toEqual([]);
+  }, 60_000);
+
+  it("names commits after the account you change to, forgets it when the new one is unknown, and leaves a name of your own", () => {
+    const { home, git, call } = machine();
+    call("prepare", { ...prepared, setup: "" });
+    call("make", {});
+    const email = () => git(home, "config", "--global", "user.email").trim();
+    expect(email()).toBe("583231+octocat@users.noreply.github.com");
+    for (const [id, login] of [
+      [8, "octo_acme"],
+      [7, "acme-dev"],
+    ] as const) {
+      writeFileSync(join(home, "user.json"), JSON.stringify({ id, login, name: null }));
+      expect(call("account", {}).status).toBe(0);
+      expect(email()).toBe(`${String(id)}+${login}@users.noreply.github.com`);
+    }
+    writeFileSync(join(home, "user.json"), "not an account");
+    call("account", {});
+    expect(() => email()).toThrow();
+    git(home, "config", "--global", "user.email", "me@acme.example");
+    call("account", {});
+    expect(email()).toBe("me@acme.example");
   }, 60_000);
 
   it("keeps a long turn's events short without losing the turn", () => {
