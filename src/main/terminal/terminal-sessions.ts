@@ -27,7 +27,7 @@ import {
   type LostProcess,
 } from "../platform/session-process.ts";
 import type { Terminal, Terminals } from "../platform/terminal-client.ts";
-import { findProgram, wordThatRunsRequest } from "../platform/saved-program.ts";
+import { findProgram, nameInCopy, wordThatRunsRequest } from "../platform/saved-program.ts";
 import { windowsPty } from "../platform/windows-pty.ts";
 import {
   applyOverlay,
@@ -1013,9 +1013,7 @@ export function createTerminalSessions({
   const commandInCopy = async (request: CloudRequest): Promise<SessionOpen["command"]> => {
     if (request.program !== "custom") return null;
     const saved = await agents.get(request.agent);
-    if (saved === undefined) {
-      throw new BridgeFailure("refused", "That agent isn't in Settings any more.");
-    }
+    if (saved === undefined) return null;
     const start = customStart(saved, false, request.firstMessage);
     if ("problem" in start) throw new BridgeFailure("refused", start.problem);
     const running =
@@ -1023,7 +1021,7 @@ export function createTerminalSessions({
         ? undefined
         : await wordThatRunsRequest(saved.message ?? [], messageWord);
     if (running !== undefined) throw new BridgeFailure("refused", runsRequest(running));
-    return [start.program, ...start.args];
+    return [nameInCopy(start.program), ...start.args];
   };
 
   const cloudLaunch = async (session: CloudSession) => {

@@ -2,7 +2,7 @@ import { mkdtemp, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { programProblem, wordThatRunsRequest } from "./saved-program.ts";
+import { nameInCopy, programProblem, wordThatRunsRequest } from "./saved-program.ts";
 
 describe("programProblem", () => {
   it.each([
@@ -90,6 +90,11 @@ describe("wordThatRunsRequest", () => {
     [[String.raw`C:\Tools\agent.exe`, word], "win32"],
   ] as const)("takes %j on %s", async (command, platform) => {
     expect(await wordThatRunsRequest(command, word, platform)).toBeUndefined();
+  });
+
+  it("names a saved program as a cloud copy finds it", () => {
+    expect(nameInCopy("/opt/tools/aider", "darwin")).toBe("aider");
+    expect(nameInCopy("C:\\Tools\\Aider.exe", "win32")).toBe("Aider");
   });
 
   it.skipIf(process.platform === "win32")("follows a link to a shell", async () => {
