@@ -22,6 +22,7 @@ import { visibleText } from "../../shared/visible-text.ts";
 import { type CopySession, type KitCall } from "../kit-calls.ts";
 import { hookName, logEvent, readStory } from "./kit-events.ts";
 import { dropFolder, home, kitHome, readJson, sessionsFolder, writeJson } from "./kit-folders.ts";
+import { readVariables } from "./kit-project.ts";
 import { run } from "./kit-run.ts";
 
 type Open = KitCall<"open">;
@@ -65,7 +66,9 @@ unbind-key -q -n MouseDown3Pane
 unbind-key -q -n M-MouseDown3Pane
 set-hook -g session-closed "run-shell -b 'sleep 10 && ! tmux -L satellite has-session -t =#{hook_session_name} 2>/dev/null && touch ${sessionsFolder}/#{hook_session_name}/ended 2>/dev/null || true'"
 `;
-const startFromFile = 'mapfile -d "" -t words < "$1"; exec "${words[@]}"';
+const startFromFile =
+  'while IFS= read -r -d "" word; do set -- "$@" "$word"; done < "$1"; shift; unset word; while [[ -n $1 ]]; do export "$1"; shift; done; shift; exec "$@"';
+const signInThenUse = 'gh auth login --hostname github.com --git-protocol https && exec "$@"';
 const paneFormat = [
   "#{session_name}",
   "#{pane_pid}",
@@ -191,7 +194,10 @@ async function launchOf(call: Open, resumed: boolean): Promise<string[]> {
     case "custom":
       return call.command ?? [];
     case "github":
-      return ["gh", "auth", "login", "--hostname", "github.com", "--git-protocol", "https"];
+      return [
+        ...["bash", "-c", signInThenUse, "satellite"],
+        ...[process.execPath, process.argv[1] ?? "", "account", "{}"],
+      ];
     case "shell":
       return ["bash", "-l"];
   }
@@ -234,7 +240,9 @@ export async function openSession(
     }
     await logEvent(call.id, { name: "Unreported" }, null);
     await dropFolder(endedFile(call.id));
-    await writeFile(launchFile(call.id), launch.map((word) => `${word}\0`).join(""), {
+    const variables = call.program === "github" ? [] : await readVariables();
+    const words = [...variables.map(({ name, value }) => `${name}=${value}`), "", ...launch];
+    await writeFile(launchFile(call.id), words.map((word) => `${word}\0`).join(""), {
       mode: 0o600,
     });
     const started = await run(

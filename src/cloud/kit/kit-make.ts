@@ -16,7 +16,14 @@ import {
   projectsFolder,
   sessionsFolder,
 } from "./kit-folders.ts";
-import { readRecord, recordFile, writeRecord, type CopyRecord } from "./kit-project.ts";
+import {
+  readRecord,
+  readVariables,
+  recordFile,
+  variablesFile,
+  writeRecord,
+  type CopyRecord,
+} from "./kit-project.ts";
 import { run, runIntoLog } from "./kit-run.ts";
 
 const signInFiles = [
@@ -31,6 +38,7 @@ const signInFiles = [
   ".config/git/config",
 ];
 const claudeSignInKeys = ["primaryApiKey", "oauthAccount", "customApiKeyResponses"];
+const ownAddress = /^\d+\+[A-Za-z0-9-]+@users\.noreply\.github\.com$/;
 const npmKept = /^\s*(?:prefix|cache)\s*=/;
 const cloneMs = 60 * 60_000;
 const setupMs = 60 * 60_000;
@@ -51,7 +59,8 @@ export async function githubAccount(): Promise<{ account: string | null } | null
 
 async function nameCommits(): Promise<void> {
   const email = await run("git", ["config", "--global", "user.email"]);
-  if (email.stdout.trim() !== "") return;
+  const address = email.stdout.trim();
+  if (address !== "" && !ownAddress.test(address)) return;
   const answer = await run("gh", ["api", "user"], { timeoutMs: 20_000 });
   let parsed: unknown;
   try {
@@ -63,8 +72,13 @@ async function nameCommits(): Promise<void> {
   if (!user.success) return;
   const { id, login, name } = user.data;
   await run("git", ["config", "--global", "user.name", name ?? login]);
-  const address = `${String(id)}+${login}@users.noreply.github.com`;
-  await run("git", ["config", "--global", "user.email", address]);
+  const next = `${String(id)}+${login}@users.noreply.github.com`;
+  await run("git", ["config", "--global", "user.email", next]);
+}
+
+export async function useAccount(): Promise<void> {
+  await run("gh", ["auth", "setup-git", "--hostname", "github.com"]);
+  await nameCommits();
 }
 
 export function startMaker(record: CopyRecord): void {
@@ -98,6 +112,7 @@ function withoutClaudeSignIn(text: string): string {
 
 async function startFresh(): Promise<void> {
   await dropFolder(recordFile);
+  await dropFolder(variablesFile);
   for (const file of signInFiles) await dropFolder(join(home, file));
   await rewrite(join(home, ".claude.json"), withoutClaudeSignIn);
   await rewrite(join(home, ".npmrc"), (text) =>
@@ -167,8 +182,7 @@ export async function make(): Promise<void> {
   const { repository } = record;
   if (record.step === "github") {
     while ((await githubAccount()) === null) await delay(signInPollMs);
-    await run("gh", ["auth", "setup-git", "--hostname", "github.com"]);
-    await nameCommits();
+    await useAccount();
     await move({ step: "clone" });
   }
   if (record.step === "clone") {
@@ -195,6 +209,7 @@ export async function make(): Promise<void> {
       folder: projectFolder(repository),
       timeoutMs: setupMs,
       log: setupLog,
+      variables: await readVariables(),
     });
     await move({ step: "ready", setupState: exitCode === 0 ? "done" : "failed" });
   }

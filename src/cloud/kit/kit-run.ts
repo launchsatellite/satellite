@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { open } from "node:fs/promises";
+import type { CopyVariable } from "../../shared/cloud-choices.ts";
 
 export interface RunResult {
   readonly exitCode: number;
@@ -60,13 +61,22 @@ export function run(
 export async function runIntoLog(
   command: string,
   args: readonly string[],
-  options: { folder: string; timeoutMs: number; log: string },
+  options: {
+    folder: string;
+    timeoutMs: number;
+    log: string;
+    variables: readonly CopyVariable[];
+  },
 ): Promise<number> {
   const log = await open(options.log, "w", 0o600);
   try {
     return await new Promise((resolve) => {
       const child = spawn(command, args, {
         cwd: options.folder,
+        env: {
+          ...process.env,
+          ...Object.fromEntries(options.variables.map(({ name, value }) => [name, value])),
+        },
         detached: true,
         stdio: ["ignore", log.fd, log.fd],
       });

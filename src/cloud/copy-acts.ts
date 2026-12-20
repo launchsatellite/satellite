@@ -1,6 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { CloudRefusal, type CloudClient } from "./cloud-client.ts";
-import { unpushedSoFar, type CloudCopy, type CopyState } from "./cloud-copy.ts";
+import { CloudRefusal, type CloudClient, type CopyTuning } from "./cloud-client.ts";
+import { minuteMs, unpushedSoFar, type CloudCopy, type CopyState } from "./cloud-copy.ts";
 import { hasWorkingAgent, readReport, stopNoted } from "./copy-renewal.ts";
 import { unpushedIn, type ReadCopy } from "./unpushed-work.ts";
 
@@ -12,6 +12,7 @@ const goneEveryMs = 3000;
 const goneTries = 60;
 const asleepEveryMs = 2000;
 const asleepTries = 45;
+const savedWithinMs = 24 * 60 * minuteMs;
 const goneStatus = 404;
 const asleepStatus = 410;
 export const movedOn = "That copy changed meanwhile. Try again.";
@@ -98,10 +99,10 @@ export async function wakeCopy(
   client: CloudClient,
   copy: CloudCopy,
   signal: AbortSignal,
-): Promise<void> {
+): Promise<CloudCopy> {
   await client.noteUnpushed(copy, unpushedSoFar(copy.unpushed));
   signal.throwIfAborted();
-  await client.wake(copy);
+  return client.wake(copy);
 }
 
 export async function sleepCopy(
@@ -122,6 +123,39 @@ export async function sleepCopy(
     await delay(asleepEveryMs, undefined, { signal });
   }
   throw new ActRefusal("unconfirmed", "That copy is still stopping. Wake it once it's asleep.");
+}
+
+async function confirmKept(client: CloudClient, copy: CloudCopy, keep: boolean): Promise<void> {
+  const { saved, deletedAt } = copy;
+  const until = saved === null ? undefined : await client.savedUntil(saved);
+  const isRight = keep
+    ? until === null
+    : typeof until === "number" &&
+      deletedAt !== null &&
+      Math.abs(until - deletedAt) < savedWithinMs;
+  if (!isRight) {
+    throw new ActRefusal(
+      "unconfirmed",
+      "Vercel hasn't confirmed how long it keeps that copy's files. Wake it, then choose again.",
+    );
+  }
+}
+
+export async function tuneCopy(
+  client: CloudClient,
+  copy: CloudCopy,
+  asked: CopyTuning,
+  wake: (copy: CloudCopy) => Promise<CloudCopy>,
+  said: (error: unknown) => string,
+  signal: AbortSignal,
+): Promise<void> {
+  if (copy.state !== "asleep" || copy.keep === asked.keep) {
+    await client.tune(copy, asked);
+    return;
+  }
+  const tuned = await client.tune(await wake(copy), asked);
+  const one = { copy: tuned, report: null, problem: null };
+  await confirmKept(client, await sleepCopy(client, one, said, signal), asked.keep);
 }
 
 export async function removeCopy(

@@ -6,8 +6,9 @@ import {
   createCloudClient,
   type CloudClient,
   type CloudSend,
+  type CopyTuning,
 } from "../../cloud/cloud-client.ts";
-import { copyName, minuteMs, unknownWork } from "../../cloud/cloud-copy.ts";
+import { copyName, minuteMs, unknownWork, type CloudCopy } from "../../cloud/cloud-copy.ts";
 import {
   ActRefusal,
   fitsAct,
@@ -16,6 +17,7 @@ import {
   removeCopy,
   sleepCopy,
   stopCopy,
+  tuneCopy,
   wakeCopy,
 } from "../../cloud/copy-acts.ts";
 import { askCopy, CopyRefusal } from "../../cloud/copy-ask.ts";
@@ -40,6 +42,7 @@ import type {
   SessionStatus,
   WorkspaceRef,
 } from "../../shared/bridge-contract.ts";
+import type { CopyVariable } from "../../shared/cloud-choices.ts";
 import { needsYou } from "../../shared/needs-you.ts";
 import { BridgeFailure } from "../bridge/registry.ts";
 import { createReadQueue } from "../changes/read-queue.ts";
@@ -51,6 +54,7 @@ import type { Vercel } from "./vercel-command.ts";
 
 type Team = Pick<CloudTeam, "id" | "plan">;
 type Asked = BridgeRequest<"cloud.add">;
+type Doing = CloudAct | "keep" | "change";
 interface Making {
   readonly asked: Asked;
   readonly problem: string | null;
@@ -104,7 +108,10 @@ function shownMaking(id: string, { asked, problem }: Making): CloudCopyView {
     agents: [],
     sessions: [],
   };
-  const never = { sleepsAt: null, stopsAt: null };
+  const never = {
+    ...{ sleepsAt: null, stopsAt: null, deletedAt: null, keep: false, setup: null },
+    ...{ variables: null, github: null, network: { kind: "listed", hosts: [] } as const },
+  };
   return {
     id,
     repository,
@@ -139,7 +146,22 @@ const actStates = {
   wake: "waking",
   remove: "removing",
   retry: "making",
+  keep: "waking",
 } as const;
+
+function movingState(
+  doing: Doing | undefined,
+  state: CloudCopyView["state"],
+): CloudCopyView["state"] | undefined {
+  if (doing === undefined || doing === "change") return undefined;
+  return doing === "resize" && state === "asleep" ? undefined : actStates[doing];
+}
+
+function heldIn(report: CopyReport | null): Pick<CloudCopyView, "setup" | "variables" | "github"> {
+  if (report === null) return { setup: null, variables: null, github: null };
+  const { setup: state, setupCommand: command, variables, github } = report;
+  return { setup: { command, state }, variables, github };
+}
 
 function limitsOf({ copy, problem, quietAt: at }: Known, free: boolean) {
   if (copy.state !== "on" || copy.changedAt === 0) return { sleepsAt: null, stopsAt: null };
@@ -155,27 +177,22 @@ function newReads(): Pick<Known, "inSlot" | "finding"> {
   };
 }
 
-function shownCopy(one: Known, act: CloudAct | undefined, free: boolean): CloudCopyView[] {
+function shownCopy(one: Known, doing: Doing | undefined, free: boolean): CloudCopyView[] {
   const { copy, report, problem, isNew } = one;
-  const { id, repository, agent, size, quiet, state } = copy;
+  const { id, repository, agent, size, quiet, state, keep, network, deletedAt } = copy;
   if (copy.kind !== "project" || repository === null) return [];
   const step = report?.step ?? (isNew ? "start" : null);
   const making = state === "on" && step !== null && step !== "ready";
+  const moving = movingState(doing, state);
   return [
     {
-      ...{ id, repository, agent, size, quiet },
-      state:
-        act !== undefined && !(act === "resize" && state === "asleep")
-          ? actStates[act]
-          : making
-            ? step === "failed"
-              ? "failed"
-              : "making"
-            : state,
+      ...{ id, repository, agent, size, quiet, keep, network, deletedAt },
+      ...heldIn(report),
+      state: moving ?? (making ? (step === "failed" ? "failed" : "making") : state),
       working: report?.sessions.some(({ status }) => status === "working") ?? false,
       unpushed: unpushedIn(one),
       since: copy.changedAt,
-      ...(act === undefined ? limitsOf(one, free) : { sleepsAt: null, stopsAt: null }),
+      ...(moving === undefined ? limitsOf(one, free) : { sleepsAt: null, stopsAt: null }),
       workspaces: report?.workspaces ?? [],
       agents: report?.agents ?? [],
       sessions: report?.sessions.filter(({ program }) => program !== "github") ?? [],
@@ -204,7 +221,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
   const watched = new Set<Known>();
   const unwanted = new Set<string>();
   const jobs = new Set<Promise<void>>();
-  const acting = new Map<string, CloudAct>();
+  const acting = new Map<string, Doing>();
   const dismissed = new Map<string, number>();
   let looks = 0;
 
@@ -417,6 +434,12 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     if (exitCode !== 0) throw new BridgeFailure("failed", "The copy didn't try again.");
   };
 
+  const reach = async (of: Team, limit: AbortSignal): Promise<CloudClient> => {
+    const found = await clientOf(of.id, limit);
+    if (found === undefined) throw new BridgeFailure("not-found", "That copy is gone.");
+    return found;
+  };
+
   const perform = async (
     of: Team,
     one: Known,
@@ -424,12 +447,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     { unpushed, size }: ActDetails,
     signal: AbortSignal,
   ) => {
-    const reach = async (limit: AbortSignal): Promise<CloudClient> => {
-      const found = await clientOf(of.id, limit);
-      if (found === undefined) throw new BridgeFailure("not-found", "That copy is gone.");
-      return found;
-    };
-    const client = await reach(act === "wake" ? AbortSignal.timeout(undoMs) : signal);
+    const client = await reach(of, act === "wake" ? AbortSignal.timeout(undoMs) : signal);
     const fresh = await freshCopy(client, one.copy, act === "remove", signal);
     const isSame = fresh.session === one.copy.session;
     const current = isSame ? one : { ...one, report: null, problem: null };
@@ -437,13 +455,13 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     if (act === "stop") await stopCopy(client, current, cloudProblem);
     else if (act === "restart") {
       const asleep = await sleepCopy(client, current, cloudProblem, signal);
-      await wakeCopy(await reach(AbortSignal.timeout(undoMs)), asleep, signal);
+      await wakeCopy(await reach(of, AbortSignal.timeout(undoMs)), asleep, signal);
     } else if (act === "resize") {
       if (size === null) throw new BridgeFailure("refused", "Choose a size first.");
       const isOn = fresh.state === "on";
       const asleep = isOn ? await sleepCopy(client, current, cloudProblem, signal) : fresh;
       const sized = await client.resize(asleep, size);
-      if (isOn) await wakeCopy(await reach(AbortSignal.timeout(undoMs)), sized, signal);
+      if (isOn) await wakeCopy(await reach(of, AbortSignal.timeout(undoMs)), sized, signal);
     } else if (act === "wake") await wakeCopy(client, fresh, signal);
     else if (act === "retry") await retry(client, current);
     else {
@@ -452,19 +470,64 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     }
   };
 
-  const runAct = async (
-    of: Team,
-    one: Known,
-    act: CloudAct,
-    asked: ActDetails,
-    signal: AbortSignal,
-  ) => {
-    try {
-      await perform(of, one, act, asked, signal);
-    } finally {
+  const alone = async (
+    id: string,
+    plan: (one: Known, of: Team) => Doing,
+    work: (of: Team, one: Known, signal: AbortSignal) => Promise<void>,
+  ): Promise<void> => {
+    const of = team;
+    const one = known.get(id);
+    if (of === null || one === undefined) {
+      throw new BridgeFailure("not-found", "That cloud copy isn't on this team.");
+    }
+    if (acting.has(id)) {
+      throw new BridgeFailure("limit", "Satellite is still working on that copy.");
+    }
+    acting.set(id, plan(one, of));
+    changed();
+    const { signal } = following;
+    const job = work(of, one, signal).finally(async () => {
       if (!signal.aborted) await lookAgain(of, signal);
+    });
+    const settled = job.catch(() => undefined);
+    jobs.add(settled);
+    try {
+      await job;
+    } catch (error) {
+      if (error instanceof BridgeFailure) throw error;
+      throw error instanceof ActRefusal
+        ? new BridgeFailure(troubles[error.trouble], error.message)
+        : new BridgeFailure("failed", cloudProblem(error));
+    } finally {
+      jobs.delete(settled);
+      acting.delete(id);
+      changed();
     }
   };
+
+  const save = <V extends "setup" | "variables">(
+    id: string,
+    verb: V,
+    call: z.input<(typeof kitCalls)[V]>,
+  ): Promise<void> =>
+    alone(
+      id,
+      ({ copy, report }) => {
+        if (copy.state !== "on" || report?.step !== "ready") {
+          throw new BridgeFailure("refused", "That copy isn't on. Wake it first.");
+        }
+        return "change";
+      },
+      async (of, one, signal) => {
+        const client = await reach(of, signal);
+        const { session } = await freshCopy(client, one.copy, false, signal);
+        const { exitCode } = await callKit(client, session, verb, call, prepareMs);
+        if (exitCode !== 0) {
+          throw new BridgeFailure("failed", "That copy couldn't take the change. Try again.");
+        }
+        one.report = await readReport(client, session).catch(() => one.report);
+      },
+    );
 
   const tell = async <V extends "close" | "key">(
     id: string,
@@ -496,46 +559,43 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
   };
 
   return {
-    async act(
+    act: (
       id: string,
       act: CloudAct,
       unpushed: string,
       size: CloudSize | null = null,
-    ): Promise<void> {
-      const of = team;
-      const one = known.get(id);
-      if (of === null || one === undefined) {
-        throw new BridgeFailure("not-found", "That cloud copy isn't on this team.");
-      }
-      if (acting.has(id)) {
-        throw new BridgeFailure("limit", "Satellite is still working on that copy.");
-      }
-      const { state } = one.copy;
-      const fits =
-        act === "retry" ? state === "on" && one.report?.step === "failed" : fitsAct(act, state);
-      if (!fits) throw new BridgeFailure("refused", movedOn);
-      if (size === 8 && isFree(of.plan)) throw new BridgeFailure("refused", needsPro);
-      acting.set(id, act);
-      changed();
-      const job = runAct(of, one, act, { unpushed, size }, following.signal);
-      const settled = job.then(
-        () => undefined,
-        () => undefined,
-      );
-      jobs.add(settled);
-      try {
-        await job;
-      } catch (error) {
-        if (error instanceof BridgeFailure) throw error;
-        throw error instanceof ActRefusal
-          ? new BridgeFailure(troubles[error.trouble], error.message)
-          : new BridgeFailure("failed", cloudProblem(error));
-      } finally {
-        jobs.delete(settled);
-        acting.delete(id);
-        changed();
-      }
-    },
+    ): Promise<void> =>
+      alone(
+        id,
+        ({ copy: { state }, report }, { plan }) => {
+          const fits =
+            act === "retry" ? state === "on" && report?.step === "failed" : fitsAct(act, state);
+          if (!fits) throw new BridgeFailure("refused", movedOn);
+          if (size === 8 && isFree(plan)) throw new BridgeFailure("refused", needsPro);
+          return act;
+        },
+        (of, one, signal) => perform(of, one, act, { unpushed, size }, signal),
+      ),
+    tune: (id: string, asked: CopyTuning): Promise<void> =>
+      alone(
+        id,
+        ({ copy: { state, quiet, keep } }, { plan }) => {
+          if (state !== "on" && state !== "asleep") throw new BridgeFailure("refused", movedOn);
+          if (asked.quiet === "2h" && quiet !== "2h" && isFree(plan)) {
+            throw new BridgeFailure("refused", needsPro);
+          }
+          return state === "asleep" && keep !== asked.keep ? "keep" : "change";
+        },
+        async (of, one, signal) => {
+          const client = await reach(of, signal);
+          const fresh = await freshCopy(client, one.copy, false, signal);
+          const wake = async (copy: CloudCopy) =>
+            wakeCopy(await reach(of, AbortSignal.timeout(undoMs)), copy, signal);
+          await tuneCopy(client, fresh, asked, wake, cloudProblem, signal);
+        },
+      ),
+    setUp: (id: string, setup: string) => save(id, "setup", { setup }),
+    keepVariables: (id: string, variables: CopyVariable[]) => save(id, "variables", { variables }),
     view: (): CloudView["copies"] => ({
       read,
       problem,
@@ -568,12 +628,12 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
         throw new BridgeFailure("refused", "That copy is asleep. Wake it first.");
       }
       const step = one.report?.step;
-      const isReady = call.program === "github" ? step === "github" : step === "ready";
+      const isReady = step === "ready" || (call.program === "github" && step === "github");
       if (!isReady) {
         throw new BridgeFailure(
           "refused",
           call.program === "github"
-            ? "That copy isn't waiting for a GitHub sign-in."
+            ? "That copy isn't ready for a GitHub sign-in yet."
             : "That copy isn't ready yet.",
         );
       }

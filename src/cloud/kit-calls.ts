@@ -9,6 +9,7 @@ import {
   sessionProgram,
   workspaceKey,
 } from "../shared/bridge-contract.ts";
+import { copyVariables, setupChars } from "../shared/cloud-choices.ts";
 import { githubRepository } from "../shared/extensions/official.ts";
 
 export type KitVerb = keyof typeof kitCalls;
@@ -36,7 +37,6 @@ export const askedChannel = z.enum([
 
 export const problemChars = 300;
 export const unpushedNames = 50;
-const setupChars = 2000;
 const time = z.int().nonnegative();
 const stamp = z.string().regex(/^[0-9a-f]{64}$/);
 const commandWords = z.array(z.string().max(4096)).min(1).max(101);
@@ -50,6 +50,8 @@ export const kitCalls = {
     setup: z.string().max(setupChars).nullable(),
   }),
   setup: z.strictObject({ setup: z.string().max(setupChars) }),
+  variables: z.strictObject({ variables: copyVariables }),
+  account: z.strictObject({}),
   report: z.strictObject({ since: stamp.nullable(), waitMs: z.int().min(0).max(reportWaitMs) }),
   open: z
     .strictObject({
@@ -80,6 +82,8 @@ export const copyReport = z.object({
   activeAt: time,
   step: copyStep,
   setup: z.enum(["none", "running", "done", "failed"]),
+  setupCommand: z.string().max(setupChars),
+  variables: copyVariables,
   github: z.strictObject({ account: z.string().max(39).nullable() }).nullable(),
   problem: z.string().max(problemChars).nullable(),
   unpushed: z

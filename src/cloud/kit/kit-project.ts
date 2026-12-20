@@ -9,12 +9,13 @@ import { readWorkspaces } from "../../main/workspaces/workspace-reads.ts";
 import type { WorkspaceFolder } from "../../main/workspaces/worktree-nesting.ts";
 import { listWorktrees } from "../../main/workspaces/worktree-list.ts";
 import { bridgeLimits, type WorkspaceView } from "../../shared/bridge-contract.ts";
+import { copyVariables, setupChars, type CopyVariable } from "../../shared/cloud-choices.ts";
 import { deckId, isDeck } from "../../shared/deck.ts";
 import { githubRepository } from "../../shared/extensions/official.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { shownWorktreeName } from "../../shared/workspace-name.ts";
 import { copyId, problemChars, unpushedNames, type CopyReport } from "../kit-calls.ts";
-import { kitHome, projectFolder, readExisting, writeJson } from "./kit-folders.ts";
+import { kitHome, projectFolder, readExisting, readJson, writeJson } from "./kit-folders.ts";
 import { run } from "./kit-run.ts";
 
 export type CopyRecord = z.output<typeof copyRecord>;
@@ -22,12 +23,13 @@ export type CopyRecord = z.output<typeof copyRecord>;
 const copyRecord = z.object({
   copy: copyId,
   repository: githubRepository.nullable(),
-  setup: z.string().max(2000),
+  setup: z.string().max(setupChars),
   step: z.enum(["github", "clone", "setup", "ready", "failed"]),
   setupState: z.enum(["none", "running", "done", "failed"]),
   problem: z.string().max(problemChars).nullable(),
 });
 export const recordFile = join(kitHome, "copy.json");
+export const variablesFile = join(kitHome, "variables.json");
 const nameChars = 255;
 const gitMs = 30_000;
 const detachedName = "detached";
@@ -39,6 +41,10 @@ export function readRecord(): Promise<CopyRecord | undefined> {
 
 export function writeRecord(record: CopyRecord): Promise<void> {
   return writeJson(recordFile, record);
+}
+
+export async function readVariables(): Promise<CopyVariable[]> {
+  return (await readJson(variablesFile, copyVariables)) ?? [];
 }
 
 export function folderKey(path: string): string {

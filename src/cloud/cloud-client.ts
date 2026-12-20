@@ -12,7 +12,8 @@ import {
   type CopySize,
   type CopyRef,
 } from "./cloud-copy.ts";
-import { isWithin, networkOf, networkPolicy, type CloudNetwork } from "./network.ts";
+import type { CloudNetwork } from "../shared/cloud-choices.ts";
+import { isWithin, networkOf, networkPolicy } from "./network.ts";
 
 export interface CloudRequest {
   readonly method: "GET" | "POST" | "PATCH" | "DELETE";
@@ -29,6 +30,9 @@ export interface CopyMachine {
   readonly limitMs: number;
   readonly network: CloudNetwork;
   readonly variables?: Readonly<Record<string, string>>;
+}
+export interface CopyTuning extends Pick<CopyChoices, "quiet" | "keep"> {
+  readonly network: CloudNetwork;
 }
 export interface CopyCommand {
   readonly command: string;
@@ -355,34 +359,30 @@ export function createCloudClient(send: CloudSend, projectId: string = cloudProj
       if (!open && isWithin(woken.network, copy.network)) return woken;
       return giveUp(wider, "stopped", () => stop(woken.session));
     },
-    async change(
-      ref: CopyRef,
-      choices: CopyChoices,
-      machine: Pick<CopyMachine, "size" | "region" | "limitMs" | "network">,
+    async tune(
+      copy: CopyRef & CopyChoices,
+      { quiet, keep, network }: CopyTuning,
     ): Promise<CloudCopy> {
-      const copy = await changed(
-        ref,
+      const tuned = await changed(
+        copy,
         await send({
           method: "PATCH",
-          path: sandboxPath(ref),
+          path: sandboxPath(copy),
           query: { projectId },
           body: {
-            timeout: machine.limitMs,
-            resources: resources(machine.size),
-            region: machine.region,
-            networkPolicy: networkPolicy(machine.network),
-            tags: copyTags(ref, choices, machine.network),
-            ...retention(choices.keep),
+            networkPolicy: networkPolicy(network),
+            tags: copyTags(copy, { ...copy, quiet, keep }, network),
+            ...retention(keep),
           },
         }),
       );
-      if (!isWithin(copy.network, machine.network)) {
-        return giveUp(wider, "stopped", () => stop(copy.session));
+      if (!isWithin(tuned.network, network)) {
+        return giveUp(wider, "stopped", () => stop(tuned.session));
       }
-      if (copy.state === "on" || copy.state === "waking") {
-        await confineRun(copy.session, machine.network);
+      if (tuned.state === "on" || tuned.state === "waking") {
+        await confineRun(tuned.session, network);
       }
-      return copy;
+      return tuned;
     },
     async resize(ref: CopyRef, size: CopySize): Promise<CloudCopy> {
       return changed(

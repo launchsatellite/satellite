@@ -175,6 +175,8 @@ function reportOf(folder: string, sandbox: string) {
       activeAt: 1,
       step: isReady ? "ready" : "github",
       setup: "none",
+      setupCommand: "npm ci",
+      variables: [],
     },
     ...{
       github: null,

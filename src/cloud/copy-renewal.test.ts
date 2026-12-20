@@ -38,6 +38,7 @@ async function renewed(minutes: number, { refuses = false, breaks = false, sleep
   };
   const report = {
     ...{ version: "1", stamp: "a".repeat(64), step: "ready", setup: "none", problem: null },
+    ...{ setupCommand: "", variables: [] },
     ...{ github: null, unpushed: { names: ["fix/login"], more: 0 }, workspaces: [], agents: [] },
     ...quietFor(minutes),
   };

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { CloudRefusal, createCloudClient, type CloudRequest } from "./cloud-client.ts";
 import { copyName, type CopyChoices } from "./cloud-copy.ts";
-import { listedHosts, networkOf, networkPolicy } from "./network.ts";
+import { listedHosts } from "../shared/cloud-choices.ts";
+import { networkOf, networkPolicy } from "./network.ts";
 
 const id = "0b6f2d0e-6a3c-4c1e-9a52-0c8f5d3b7a11";
 const copy = { kind: "project", id } as const;
@@ -12,6 +14,7 @@ const choices: CopyChoices = {
   keep: false,
   unpushed: "",
 };
+const tuned = { ...choices, kind: "project", id, installed: { claude: "2.1.0" } } as const;
 const machine = {
   size: 4,
   region: "fra1",
@@ -49,6 +52,7 @@ function client(...answers: unknown[]) {
 }
 
 const on = { sandbox: record() };
+const tuning = { quiet: "30m", keep: false, network: machine.network } as const;
 const copies = {
   sandboxes: [record({ currentSnapshotId: "snap_1" })],
   pagination: { next: null },
@@ -125,7 +129,7 @@ describe("the copies in an account", () => {
     const { cloud, requests } = client(on, on, asleep, on, "");
     await cloud.create(copy, choices, machine);
     await cloud.fork({ kind: "base", id: "base" }, copy, choices, machine);
-    await cloud.change(copy, choices, machine);
+    await cloud.tune(tuned, tuning);
     await cloud.wake({ ...copy, network: machine.network });
     await cloud.remove(copy);
     expect(requests[0]?.body).toMatchObject({ projectId: "satellite-cloud" });
@@ -143,14 +147,19 @@ describe("the copies in an account", () => {
 
   it("keeps one saved state for 30 days, or with no end when kept", async () => {
     const { cloud, requests } = client(asleep, asleep);
-    await cloud.change(copy, choices, machine);
-    expect(requests[0]?.body).toMatchObject({ resources: { vcpus: 4, memory: 8192 } });
-    await cloud.change(copy, { ...choices, keep: true }, machine);
+    await cloud.tune(tuned, tuning);
+    await cloud.tune(tuned, { ...tuning, quiet: "15m", keep: true });
     const days = 30 * 24 * 3_600_000;
     expect(requests.map(({ body }) => body)).toMatchObject([
       { snapshotExpiration: days, keepLastSnapshots: { count: 1, expiration: days } },
       { snapshotExpiration: 0, keepLastSnapshots: { count: 1, expiration: 0 } },
     ]);
+    const { tags, ...rest } = z.looseObject({ tags: z.unknown() }).parse(requests[1]?.body);
+    expect(tags).toEqual({
+      ...{ satellite: "project", settings: "claude 15m keep listed", repository: "acme/shop" },
+      ...{ unpushed: "-", agents: "claude=2.1.0" },
+    });
+    for (const left of ["timeout", "resources", "region"]) expect(rest).not.toHaveProperty(left);
   });
 });
 
@@ -258,7 +267,7 @@ describe("the network of a copy", () => {
       "stopped",
     );
     const changed = client(answer, "");
-    await expect(changed.cloud.change(copy, choices, machine)).rejects.toThrow("stopped");
+    await expect(changed.cloud.tune(tuned, tuning)).rejects.toThrow("stopped");
     for (const { requests } of [woken, changed]) {
       expect(requests.at(-1)?.path).toBe("/v2/sandboxes/sessions/ses_1/stop");
     }
@@ -281,7 +290,7 @@ describe("the network of a copy", () => {
       "confirm that copy, so Satellite stopped it",
     );
     const altered = client(untagged, "");
-    await expect(altered.cloud.change(copy, choices, machine)).rejects.toThrow("stopped it");
+    await expect(altered.cloud.tune(tuned, tuning)).rejects.toThrow("stopped it");
     for (const { requests } of [woken, altered]) {
       expect(requests).toHaveLength(2);
       expect(requests[1]?.path).toBe("/v2/sandboxes/sessions/ses_1/stop");
@@ -292,7 +301,7 @@ describe("the network of a copy", () => {
     "stops a copy that is on when its new network can't be read from %s",
     async (answer) => {
       const { cloud, requests } = client(on, answer, "");
-      await expect(cloud.change(copy, choices, machine)).rejects.toThrow("stopped it");
+      await expect(cloud.tune(tuned, tuning)).rejects.toThrow("stopped it");
       expect(requests.at(-1)?.path).toBe("/v2/sandboxes/sessions/ses_1/stop");
     },
   );
@@ -326,18 +335,18 @@ describe("the network of a copy", () => {
     });
     const kept = { mode: "custom", allowedDomains: [...listedHosts, "docs.acme.dev"] };
     const applied = client(on, run(kept));
-    await applied.cloud.change(copy, choices, machine);
+    await applied.cloud.tune(tuned, tuning);
     expect(applied.requests[1]).toMatchObject({
       path: "/v2/sandboxes/sessions/ses_1/network-policy",
       body: networkPolicy(machine.network),
     });
     await expect(
-      client(on, run({ mode: "allow-all" }), "").cloud.change(copy, choices, machine),
+      client(on, run({ mode: "allow-all" }), "").cloud.tune(tuned, tuning),
     ).rejects.toThrow("stopped");
     await expect(
-      client(on, new CloudRefusal(500, "busy")).cloud.change(copy, choices, machine),
+      client(on, new CloudRefusal(500, "busy")).cloud.tune(tuned, tuning),
     ).rejects.toThrow("kept its old network");
     const slept = client(on, new CloudRefusal(410, "stopped"));
-    expect(await slept.cloud.change(copy, choices, machine)).toMatchObject({ id });
+    expect(await slept.cloud.tune(tuned, tuning)).toMatchObject({ id });
   });
 });

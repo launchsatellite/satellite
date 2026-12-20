@@ -37,6 +37,9 @@ type CloudChannel =
   | "cloud.repository"
   | "cloud.add"
   | "cloud.act"
+  | "cloud.tune"
+  | "cloud.setup"
+  | "cloud.variables"
   | "cloud.end";
 export interface CloudAccountOptions {
   readonly shown: boolean;
@@ -351,6 +354,24 @@ export function createCloudAccount({
         allow();
         if (act !== "stop" && act !== "remove") await recheckTeam();
         await copies.act(copy, act, unpushed, size);
+        return {};
+      },
+      "cloud.tune": async ({ copy, ...asked }) => {
+        allow();
+        await recheckTeam();
+        await copies.tune(copy, asked);
+        return {};
+      },
+      "cloud.setup": async ({ copy, setup: command }) => {
+        allow();
+        await recheckTeam();
+        await copies.setUp(copy, command);
+        return {};
+      },
+      "cloud.variables": async ({ copy, variables }) => {
+        allow();
+        await recheckTeam();
+        await copies.keepVariables(copy, variables);
         return {};
       },
       "cloud.end": async ({ copy, session }) => {
