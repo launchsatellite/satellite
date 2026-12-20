@@ -273,6 +273,20 @@ describe("createProjects", () => {
     expect(await readFile(join(home, "projects.json"), "utf8")).toBe(saved);
   });
 
+  it("adds no folder a clone still holds", async () => {
+    const { base, home } = await repoWithWorkspace();
+    const other = join(base, "other");
+    await mkdir(other);
+    await run("git", ["init", "-q", "-b", "main", other]);
+    const { handlers, hold } = projectsIn(home);
+    const release = hold(other);
+    await expect(handlers["projects.drop"]({ path: other }, owner)).rejects.toThrow(
+      "still cloning",
+    );
+    release();
+    await expect(handlers["projects.drop"]({ path: other }, owner)).resolves.toBeDefined();
+  });
+
   it("keeps healthy projects healthy while folders hang, and bounds the hung reads", async () => {
     const base = await mkdtemp(join(tmpdir(), "satellite-project-hung-"));
     const stuck = ["a", "b", "c"].map((name) => join(base, name));
