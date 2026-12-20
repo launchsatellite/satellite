@@ -37,7 +37,11 @@ function browserAt(hash: string, state: unknown = null) {
     },
     addEventListener: (_: string, listener: () => void) => heard.add(listener),
   };
-  return { browser, pages, back };
+  const arrive = (page: { hash: string; state: unknown }) => {
+    pages.push(page);
+    for (const listener of heard) listener();
+  };
+  return { browser, pages, back, arrive };
 }
 
 describe("placeIn", () => {
@@ -90,6 +94,21 @@ describe("createWebPlaces", () => {
     places.uncover();
     places.back();
     expect(places.read()).toEqual(main);
+  });
+
+  it("steps back from a covered place reached with nothing open, after a reload or Forward", () => {
+    const covered = { workspace: "main", hasBefore: true, isCovered: true };
+    const reloaded = browserAt(`#${id}`, covered);
+    createWebPlaces(reloaded.browser, null);
+    expect(reloaded.back).toHaveBeenCalledOnce();
+    const { browser, back, arrive } = browserAt("");
+    const places = createWebPlaces(browser, null);
+    places.go({ page: "copy", copy: id, workspace: "main" });
+    arrive({ hash: `#${id}`, state: covered });
+    expect(back).toHaveBeenCalledOnce();
+    places.cover();
+    arrive({ hash: `#${id}`, state: covered });
+    expect(back).toHaveBeenCalledOnce();
   });
 
   it("clears an address it can't read", () => {

@@ -2,14 +2,17 @@
 
 @source "../renderer";
 
-@custom-variant phone (@media (width < 700px));
+@custom-variant phone (@media (width < 700px), (height < 500px));
+@custom-variant touch (@media (pointer: coarse));
 
 @layer base {
-  @media (width < 700px) {
+  @media (width < 700px), (height < 500px) {
     html {
       overscroll-behavior: none;
     }
+  }
 
+  @media (pointer: coarse) {
     button:not([role="switch"], [role="checkbox"]) {
       min-width: 44px;
       min-height: 44px;
@@ -18,9 +21,7 @@
     :is([role="menuitem"], [role="option"]) {
       min-height: 44px;
     }
-  }
 
-  @media (pointer: coarse) {
     html {
       touch-action: manipulation;
     }

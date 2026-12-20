@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { WebPlaces } from "./web-places.ts";
 
-export const phone = "(width < 700px)";
+export const phone = "(width < 700px), (height < 500px)";
 
 export function useBackCloses(places: WebPlaces, isOpen: boolean, onClose: () => void): void {
   const close = useRef(onClose);

@@ -34,7 +34,7 @@ export function KeyStrip() {
       role="toolbar"
       aria-label="Keys for the terminal"
       data-testid="key-strip"
-      className="flex flex-none border-t border-line bg-win px-1"
+      className="flex flex-none overflow-x-auto overscroll-x-contain border-t border-line bg-win px-1 [scrollbar-width:none]"
       onPointerDown={(event) => {
         event.preventDefault();
       }}
@@ -52,7 +52,7 @@ export function KeyStrip() {
           onClick={() => {
             press(one);
           }}
-          className="group flex h-12 min-w-0 flex-1 touch-manipulation items-center px-[3px] select-none"
+          className="group flex h-12 min-w-11 flex-1 touch-manipulation items-center px-[3px] select-none"
         >
           <span className="grid h-9 flex-1 place-items-center rounded-[8px] border border-ctl bg-bg font-mono text-[12px] font-medium text-fg2 group-active:bg-sel group-active:text-fg">
             {one.face}

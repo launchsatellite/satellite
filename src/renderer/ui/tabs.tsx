@@ -169,7 +169,7 @@ export function Tab({
             root.current?.querySelector<HTMLElement>("[role='tab']")?.focus();
             closeTab();
           }}
-          className={`group/close flex size-6 flex-none items-center rounded-[4px] text-dim outline-none ${selected ? "" : "opacity-0 group-hover:opacity-100 phone:hidden"}`}
+          className={`group/close flex size-6 flex-none items-center rounded-[4px] text-dim outline-none ${selected ? "" : "opacity-0 touch:opacity-100 group-hover:opacity-100 phone:hidden"}`}
         >
           <span className="flex size-5 items-center justify-center rounded-[4px] group-hover/close:bg-fg/20 group-hover/close:text-fg group-focus-visible/close:outline-2 group-focus-visible/close:outline-offset-2 group-focus-visible/close:outline-accent">
             <Icon name="close" size={12} />
