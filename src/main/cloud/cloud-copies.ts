@@ -162,7 +162,7 @@ function movingState(
 function heldIn(report: CopyReport | null): Pick<CloudCopyView, "setup" | "variables" | "github"> {
   if (report === null) return { setup: null, variables: null, github: null };
   const { setup: state, setupCommand: command, variables, github } = report;
-  return { setup: { command, state }, variables, github };
+  return { setup: command === null ? null : { command, state }, variables, github };
 }
 
 function limitsOf({ copy, problem, quietAt: at }: Known, free: boolean) {
