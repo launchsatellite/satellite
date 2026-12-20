@@ -132,6 +132,7 @@ import { AddCloudCopyPage } from "../cloud/add-cloud-copy.tsx";
 import { useCloud } from "../cloud/use-cloud.ts";
 import { CloudHeader, CloudWaiting } from "../cloud/cloud-centre.tsx";
 import { isOpen } from "../cloud/cloud-words.ts";
+import { stillReads } from "../cloud/cloud-places.ts";
 import { useCloudPlaces } from "../cloud/use-cloud-places.ts";
 import { NewWorkspacePage } from "../workspaces/new-workspace-page.tsx";
 import type { PanelView } from "../rail/panel.tsx";
@@ -386,7 +387,8 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     [listed, pinned, pin, move],
   );
   const { deck, open: openDeck, reveal: revealDeck } = useDeck(notify);
-  const cloud = useCloud();
+  const cloudNow = useCloud();
+  const cloud = cloudNow ?? null;
   const cloudPlaces = useCloudPlaces(cloud, projects);
   const { copyOf, projectOf } = cloudPlaces;
   const places = useMemo(
@@ -569,6 +571,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const selectedKey = selection?.workspace;
   const deckHere = selectedId !== undefined && isDeck(selectedId);
   const deckWaits = deckHere && deck === undefined;
+  const cloudWaits = stillReads(cloudNow);
   const copyHere = selectedId === undefined ? undefined : cloudPlaces.copies.get(selectedId);
   useEffect(() => {
     if (!deckWaits) return;
@@ -587,6 +590,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     if (places === undefined || selectedId === undefined || deckWaits) return;
     const project = places.find((listed) => listed.id === selectedId);
     if (project === undefined) {
+      if (cloudWaits) return;
       update((current) => ({ ...current, selected: null }), true);
       return;
     }
@@ -595,7 +599,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       (current) => ({ ...current, selected: { projectId: project.id, workspace: "main" } }),
       true,
     );
-  }, [places, selectedId, selectedKey, deckWaits, update]);
+  }, [places, selectedId, selectedKey, deckWaits, cloudWaits, update]);
   const allSessions = sessions.all;
   const openAgents = sessions.agents;
   const runningIn = useCallback(
@@ -939,6 +943,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     [hereId, hereKey],
   );
   const folderHere = selectedProject?.missing === null;
+  const canStartHere = copyHere === undefined ? folderHere : isOpen(copyHere);
   const [pickedView, setPickedView] = useState<ChangesShown>("branch");
   const [noBase, setNoBase] = useState<ReadonlyMap<string, boolean>>(new Map());
   const [diffInline, setDiffInline] = useState(false);
@@ -980,7 +985,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     !checking &&
     (tiled ||
       (sessionHere !== undefined &&
-        (copyHere === undefined ? folderHere || tabsHere.length > 0 : isOpen(copyHere))));
+        (copyHere === undefined ? folderHere || tabsHere.length > 0 : canStartHere)));
   const seenHere = sessionsShown && page === null ? sessionHere : undefined;
   const doneHere = tabsHere
     .filter((tab) => tab.status === "done")
@@ -1949,19 +1954,19 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
             id: "session.new",
             title: `New ${lastAgent.name} session`,
             shortcut: { key: "t" },
-            available: sessionHere !== undefined && folderHere,
+            available: sessionHere !== undefined && canStartHere,
             run: newSession(lastAgent.agent),
           },
           ...choices.map(({ agent, name }) => ({
             id: `agent.${agent}` as const,
             title: `Start ${name}`,
-            available: sessionHere !== undefined && folderHere,
+            available: sessionHere !== undefined && canStartHere,
             run: newSession(agent),
           })),
           {
             id: "terminal.open",
             title: "Open the terminal",
-            available: sessionHere !== undefined && folderHere,
+            available: sessionHere !== undefined && canStartHere,
             run: () => {
               if (sessionHere === undefined) return;
               if (!openTerminal(sessionHere)) {
@@ -2410,7 +2415,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     notify,
     dismissToast,
     sessionHere,
-    folderHere,
+    canStartHere,
     activeSession,
     nextSession,
     previousSession,
@@ -3072,6 +3077,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                   notify={notify}
                   card={cardSlot}
                   onScreen={setOnScreenTabs}
+                  isCovered={!paneShown}
                 />
               </div>
               {places !== undefined && (

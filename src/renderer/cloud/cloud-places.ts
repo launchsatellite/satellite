@@ -1,4 +1,4 @@
-import type { CloudCopyView, ProjectView } from "../../shared/bridge-contract.ts";
+import type { CloudCopyView, CloudView, ProjectView } from "../../shared/bridge-contract.ts";
 
 const asleepWorkspace: ProjectView["workspaces"][number] = {
   key: "main",
@@ -44,4 +44,11 @@ export function copiesOfProjects(
     else paired.set(project[0], copy);
   }
   return { paired, alone };
+}
+
+export function stillReads(cloud: CloudView | null | undefined): boolean {
+  if (cloud == null) return cloud === undefined;
+  const { account, copies } = cloud;
+  if (account.state === "connected") return account.team !== null && !copies.read;
+  return account.state === "reading";
 }

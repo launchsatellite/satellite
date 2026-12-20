@@ -74,7 +74,7 @@ else if (command === "deploy" && signedIn) {
   signedIn &&
   args.at(-1)?.includes('"program":"github"') === false
 ) {
-  openSession(folder, args.at(-1) ?? "");
+  openSession(folder, args[args.indexOf("--") - 1] ?? "", args.at(-1) ?? "");
   process.stdout.write("Agent in the cloud copy\r\n> ");
   process.stdin.resume();
   const cut = join(process.env["SATELLITE_HOME"] ?? "", "copy-cut");

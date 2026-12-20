@@ -13,6 +13,6 @@ export function githubRepositoryOf(address: string): string | null {
 export async function readGithubRepository(folder: string): Promise<string | null> {
   const run = await runTool("git", ["-C", folder, "remote", "get-url", "origin"], {
     timeoutMs: gitReadTimeoutMs,
-  }).catch(() => undefined);
+  });
   return run?.exitCode === 0 ? githubRepositoryOf(run.stdout) : null;
 }

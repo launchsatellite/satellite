@@ -107,6 +107,7 @@ interface SessionsPaneProps {
   notify: Notify;
   card: { tab: string; slot: HTMLElement } | null;
   onScreen: (tabs: string) => void;
+  isCovered: boolean;
 }
 
 const updateFixes: Record<AgentId, InstallFix> = {
@@ -452,6 +453,7 @@ export function SessionsPane({
   notify,
   card,
   onScreen,
+  isCovered,
 }: SessionsPaneProps) {
   const fileFront = tiled === null && files.front && files.active !== null;
   const diffFront = tiled === null && files.diff?.front === true;
@@ -583,7 +585,8 @@ export function SessionsPane({
   const { attach, connected } = sessions;
   const waiting = byOpening
     .filter(
-      ({ key, detached }) => detached && (key === card?.tab || shownKeys.split(" ").includes(key)),
+      ({ key, detached }) =>
+        detached && (key === card?.tab || (!isCovered && shownKeys.split(" ").includes(key))),
     )
     .map(({ key }) => key)
     .join(" ");
@@ -776,7 +779,7 @@ export function SessionsPane({
                     onRestart={() => {
                       sessions.restart(tab.key);
                     }}
-                    isAway={!shown && card?.tab !== tab.key}
+                    isAway={(!shown || isCovered) && card?.tab !== tab.key}
                     onReconnect={
                       tab.inCopy && !tab.over
                         ? () => {

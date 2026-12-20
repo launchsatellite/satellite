@@ -50,23 +50,26 @@ const workspaces = [
   },
 ];
 
-function sessionsIn(folder: string): z.output<typeof opened>[] {
-  const file = join(folder, "stand-in-sessions.json");
+function sessionsIn(folder: string, sandbox: string): z.output<typeof opened>[] {
+  const file = join(folder, `stand-in-sessions-${sandbox}.json`);
   return existsSync(file) ? z.array(opened).parse(JSON.parse(readFileSync(file, "utf8"))) : [];
 }
 
-function keepSessions(folder: string, sessions: z.output<typeof opened>[]): void {
-  writeFileSync(join(folder, "stand-in-sessions.json"), JSON.stringify(sessions));
+function keepSessions(folder: string, sandbox: string, sessions: z.output<typeof opened>[]): void {
+  writeFileSync(join(folder, `stand-in-sessions-${sandbox}.json`), JSON.stringify(sessions));
 }
 
-export function openSession(folder: string, call: string): void {
+export function openSession(folder: string, sandbox: string, call: string): void {
   const one = opened.parse(JSON.parse(call));
-  keepSessions(folder, [...sessionsIn(folder).filter(({ id }) => id !== one.id), one]);
+  keepSessions(folder, sandbox, [
+    ...sessionsIn(folder, sandbox).filter(({ id }) => id !== one.id),
+    one,
+  ]);
 }
 
-function reportOf(folder: string) {
+function reportOf(folder: string, sandbox: string) {
   const isReady = existsSync(join(folder, "..", "copy-signed-in"));
-  const sessions = sessionsIn(folder).map((one) => ({
+  const sessions = sessionsIn(folder, sandbox).map((one) => ({
     ...{ ...one, title: "", state: "running", status: "idle", failure: null },
     ...{ reported: true, activeAt: 1, createdAt: 1, places: [] },
   }));
@@ -154,17 +157,17 @@ export async function answerSandboxes(
   if (action === "/network-policy") {
     return { session: { ...run, networkPolicy: one["networkPolicy"] } };
   }
-  if (action !== "/cmd") return undefined;
+  if (action !== "/cmd" || running === undefined) return undefined;
   const { args } = command.parse(body());
   if (one["status"] === "stopped") return undefined;
   if (args.includes("report")) {
     const asked = args.at(-1) ?? "";
     await delay(100);
-    for (let waits = 0; waits < 14 && asked.includes(reportOf(folder).stamp); waits += 1) {
+    for (let waits = 0; waits < 14 && asked.includes(reportOf(folder, running).stamp); waits += 1) {
       await delay(100);
     }
     return [
-      { stream: "stdout", data: JSON.stringify(reportOf(folder)) },
+      { stream: "stdout", data: JSON.stringify(reportOf(folder, running)) },
       { command: { exitCode: 0 } },
     ];
   }
@@ -172,7 +175,8 @@ export async function answerSandboxes(
     const { id } = opened.pick({ id: true }).parse(JSON.parse(args.at(-1) ?? ""));
     keepSessions(
       folder,
-      sessionsIn(folder).filter((one) => one.id !== id),
+      running,
+      sessionsIn(folder, running).filter((one) => one.id !== id),
     );
     return [{ stream: "stdout", data: "{}" }, { command: { exitCode: 0 } }];
   }

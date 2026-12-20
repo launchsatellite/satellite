@@ -305,9 +305,10 @@ export function useSessions(
         };
       });
       const highest = Math.max(0, ...listed.map(({ opened: at }) => at));
-      const news = added.map(({ copy, session }, index) =>
-        copyTab(copy, session, choices, highest + index + 1),
-      );
+      const news = added.map(({ copy, session }, index) => {
+        const tab = copyTab(copy, session, choices, highest + index + 1);
+        return { ...tab, needsSince: needsSince(tab, session.status, nextNeed) };
+      });
       const active = new Map(kept.active);
       for (const tab of news) {
         const place = placeOf(tab.workspace);

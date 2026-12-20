@@ -28,13 +28,13 @@ export function useCloudPlaces(
     void Promise.all(
       ids.map(async (projectId) => {
         const answer = await invoke("cloud.repository", { projectId });
-        if (!answer.ok) asked.current = "";
-        return [projectId, answer.ok ? answer.value.repository : null] as const;
+        return [projectId, answer.ok ? answer.value.repository : undefined] as const;
       }),
     ).then((found) => {
-      if (asked.current !== wanted && asked.current !== "") return;
+      if (asked.current !== wanted) return;
+      if (found.some(([, remote]) => remote === undefined)) asked.current = "";
       setRepositories(
-        new Map(found.flatMap(([id, remote]) => (remote === null ? [] : [[id, remote]]))),
+        new Map(found.flatMap(([id, remote]) => (remote == null ? [] : [[id, remote]]))),
       );
     });
   }, [wanted, list]);

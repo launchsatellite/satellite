@@ -213,7 +213,7 @@ export function SettingsPage({
   fallback,
 }: SettingsPageProps) {
   const credited = curatedTheme(theme);
-  const cloud = useCloud();
+  const cloud = useCloud() ?? null;
   const shownSections = sections.filter(
     ({ testId }) => testId !== "settings-cloud" || cloud !== null,
   );

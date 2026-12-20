@@ -20,7 +20,7 @@ function copyFacts({ program, status, reported, listed }: SessionTab): CloseFact
   return {
     midTask: status === "working" || status === "needs-you",
     unseen: program !== "shell" && !isKnown,
-    processes: program === "shell" ? null : 0,
+    processes: null,
   };
 }
 
