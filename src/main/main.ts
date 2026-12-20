@@ -391,6 +391,7 @@ function assemble(home: string): Parts {
     home,
     choose: (repository) => chooseCloneFolder(mainWindow(), repository),
     add: projects.add,
+    hold: projects.hold,
     run: runTool,
   });
   const cloud = createCloudAccount({
