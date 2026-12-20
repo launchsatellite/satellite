@@ -78,7 +78,7 @@ export async function undoCopy(
       if (!(error instanceof CloudRefusal && error.status === 404)) throw error;
     }
   }
-  if (!isUnsure) return;
+  if (!isUnsure || ref.kind === "deck") return;
   if (!(await client.list()).some(({ id }) => id === ref.id)) throw new CloudTrouble(partLeft);
   await client.remove(ref);
 }
