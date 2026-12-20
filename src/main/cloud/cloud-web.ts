@@ -26,6 +26,8 @@ type Plan = CloudTeam["plan"];
 
 const deployMs = 5 * 60_000;
 const configFile = "config.json";
+const apiConfigFile = "functions/api.func/.vc-config.json";
+const apiConfig = z.looseObject({ environment: z.record(z.string(), z.string()).optional() });
 const config = z.looseObject({
   schedules: z.object({ renew: z.looseObject({ schedule: z.string() }) }),
 });
@@ -74,6 +76,10 @@ async function webBuild(
       const known = config.parse(JSON.parse(content.toString("utf8")));
       const often = plan === "pro" || plan === "enterprise";
       known.schedules.renew.schedule = often ? "*/5 * * * *" : "*/15 * * * *";
+      content = Buffer.from(JSON.stringify(known));
+    } else if (path === apiConfigFile && plan !== null) {
+      const known = apiConfig.parse(JSON.parse(content.toString("utf8")));
+      known.environment = { ...known.environment, SATELLITE_PLAN: plan };
       content = Buffer.from(JSON.stringify(known));
     }
     files.set(path, content);

@@ -1,4 +1,4 @@
-import { bridgeRequests } from "../shared/bridge-contract.ts";
+import { agentId, bridgeRequests } from "../shared/bridge-contract.ts";
 import {
   CloudRefusal,
   CloudTrouble,
@@ -6,32 +6,42 @@ import {
   type CloudClient,
   type CommandResult,
 } from "../cloud/cloud-client.ts";
-import type { CloudCopy, CopyState } from "../cloud/cloud-copy.ts";
+import type { CloudCopy, CopySize, CopyState } from "../cloud/cloud-copy.ts";
 import {
   ActRefusal,
   fitsAct,
   freshCopy,
+  isFree,
   movedOn,
+  needsPro,
   removeCopy,
+  resizeCopy,
+  restartCopy,
+  retryCopy,
   stopCopy,
   wakeCopy,
   type ActTrouble,
 } from "../cloud/copy-acts.ts";
 import { askCopy, CopyRefusal } from "../cloud/copy-ask.ts";
 import { readReport } from "../cloud/copy-renewal.ts";
-import { callKit } from "../cloud/kit-upload.ts";
+import type { CopyReport } from "../cloud/kit-calls.ts";
+import { callKit, lacksKit, uploadKit } from "../cloud/kit-upload.ts";
 import {
   webCall,
+  webPlan,
   type WebAnswer,
+  type WebBase,
   type WebCall,
   type WebCode,
   type WebCopy,
 } from "../cloud/web-calls.ts";
+import { addCopy } from "./add-copy.ts";
 import { behindLogin, guardedBody, WebRefusal } from "./guard.ts";
 import { fetchSender, projectPass, type ProjectPass } from "./vercel-fetch.ts";
 
 const tellMs = 30_000;
 const actMs = 180_000;
+const lateNames: ReadonlySet<string> = new Set(["TimeoutError", "AbortError"]);
 const gone = "That copy is gone.";
 const done = { ok: true, value: null } as const;
 const troubles: Readonly<Record<ActTrouble, readonly [number, WebCode]>> = {
@@ -62,10 +72,10 @@ function clientOf(pass: ProjectPass): CloudClient {
 
 function shown(copy: CloudCopy): WebCopy {
   const { kind, id, repository, agent, quiet, keep, unpushed, state, session } = copy;
-  const { size, region, network, changedAt, limitMs, deletedAt } = copy;
+  const { size, region, network, confined, changedAt, limitMs, deletedAt } = copy;
   return {
     ...{ kind, id, repository, agent, quiet, keep, unpushed, state, session },
-    ...{ size, region, network, changedAt, limitMs, deletedAt },
+    ...{ size, region, network, confined, changedAt, limitMs, deletedAt },
   };
 }
 
@@ -80,6 +90,36 @@ async function sessionOn(client: CloudClient, id: string): Promise<string> {
   return copy.session;
 }
 
+function planNow(): WebBase["plan"] {
+  return webPlan.catch(null).parse(process.env["SATELLITE_PLAN"]);
+}
+
+function checkPlan(size: CopySize, quiet?: CloudCopy["quiet"]): void {
+  if (isFree(planNow()) && (size === 8 || quiet === "2h")) {
+    throw new WebRefusal(422, "refused", needsPro);
+  }
+}
+
+async function baseOf(client: CloudClient): Promise<WebBase> {
+  const base = (await client.list()).find(({ kind }) => kind === "base");
+  const agents = agentId.options.filter((agent) => base?.installed[agent] !== undefined);
+  return { ready: agents.length > 0, agents, plan: planNow() };
+}
+
+async function reportOf(
+  client: CloudClient,
+  session: string,
+  since: string | null,
+): Promise<CopyReport> {
+  try {
+    return await readReport(client, session, since);
+  } catch (error) {
+    if (!(error instanceof CloudTrouble) || !(await lacksKit(client, session))) throw error;
+    await uploadKit(client, session, satelliteKit);
+    return readReport(client, session, since);
+  }
+}
+
 function unread(): string {
   return "That copy's report couldn't be read.";
 }
@@ -89,13 +129,35 @@ async function act(
   asked: Extract<WebCall, { state: CopyState }>,
 ): Promise<WebAnswer<null>> {
   const { call, copy: id, state, session } = asked;
-  if (!fitsAct(call, state)) throw new ActRefusal("changed", movedOn);
+  const fits = call === "retry" ? state === "on" : fitsAct(call, state);
+  if (!fits) throw new ActRefusal("changed", movedOn);
+  if (call === "resize") checkPlan(asked.size);
   const signal = AbortSignal.timeout(actMs);
   const copy = await freshCopy(client, { id, state, session }, call === "remove", signal);
   const one = { copy, report: null, problem: null };
-  if (call === "stop") await stopCopy(client, one, unread);
-  else if (call === "wake") await wakeCopy(client, copy, signal);
-  else await removeCopy(client, one, asked.unpushed, unread, signal);
+  const wake = (asleep: CloudCopy) => wakeCopy(client, asleep, signal);
+  switch (call) {
+    case "stop":
+      await stopCopy(client, one, unread);
+      break;
+    case "wake":
+      await wake(copy);
+      break;
+    case "restart":
+      await restartCopy(client, one, wake, unread, signal);
+      break;
+    case "resize":
+      await resizeCopy(client, one, asked.size, wake, unread, signal);
+      break;
+    case "retry":
+      if ((await readReport(client, copy.session)).step !== "failed") {
+        throw new ActRefusal("changed", movedOn);
+      }
+      await retryCopy(client, copy);
+      break;
+    case "remove":
+      await removeCopy(client, one, asked.unpushed, unread, signal);
+  }
   return done;
 }
 
@@ -115,7 +177,7 @@ async function resultOf(client: CloudClient, asked: WebCall): Promise<WebAnswer<
       return { ok: true, value: (await copiesOf(client)).map(shown) };
     case "report": {
       const session = await sessionOn(client, asked.copy);
-      return { ok: true, value: await readReport(client, session, asked.since) };
+      return { ok: true, value: await reportOf(client, session, asked.since) };
     }
     case "ask":
       return {
@@ -143,8 +205,18 @@ async function resultOf(client: CloudClient, asked: WebCall): Promise<WebAnswer<
       const session = await sessionOn(client, asked.copy);
       return { ok: true, value: await client.terminalPass(session) };
     }
+    case "base":
+      return { ok: true, value: await baseOf(client) };
+    case "add": {
+      checkPlan(asked.size, asked.quiet);
+      const copy = await addCopy(client, asked, isFree(planNow()), satelliteKit);
+      return { ok: true, value: shown(copy) };
+    }
     case "stop":
     case "wake":
+    case "restart":
+    case "resize":
+    case "retry":
     case "remove":
       return act(client, asked);
   }
@@ -166,7 +238,7 @@ function refusalOf(error: unknown): WebRefusal {
     }
     return new WebRefusal(502, "failed", "Vercel refused that. Try again.");
   }
-  if (error instanceof Error && error.name === "TimeoutError") {
+  if (error instanceof Error && lateNames.has(error.name)) {
     return new WebRefusal(504, "failed", "Vercel didn't answer in time.");
   }
   return new WebRefusal(502, "failed", "Satellite couldn't finish that with Vercel. Try again.");

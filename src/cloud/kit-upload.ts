@@ -10,6 +10,7 @@ export interface Kit {
 }
 
 const uploadMs = 30_000;
+const lookMs = 10_000;
 const chunkChars = 60_000;
 const unpack = `const{mkdirSync,renameSync,writeFileSync}=require("node:fs"),{dirname}=require("node:path");const[to,...parts]=process.argv.slice(1);mkdirSync(dirname(to),{recursive:true,mode:448});const next=to+"."+process.pid;writeFileSync(next,require("node:zlib").brotliDecompressSync(Buffer.from(parts.join(""),"base64")),{mode:384});renameSync(next,to)`;
 
@@ -28,6 +29,15 @@ export async function uploadKit(client: CloudClient, session: string, kit: Kit):
     timeoutMs: uploadMs,
   });
   if (result.exitCode !== 0) throw new Error("Satellite couldn't put its script into that copy.");
+}
+
+export async function lacksKit(client: CloudClient, session: string): Promise<boolean> {
+  const { exitCode } = await client.execute(session, {
+    command: "test",
+    args: ["-e", kitPath],
+    timeoutMs: lookMs,
+  });
+  return exitCode === 1;
 }
 
 export async function callKit<V extends KitVerb>(

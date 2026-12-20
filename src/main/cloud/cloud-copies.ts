@@ -13,10 +13,14 @@ import {
   ActRefusal,
   fitsAct,
   freshCopy,
+  isFree,
   movedOn,
+  needsPro,
   removeCopy,
+  resizeCopy,
+  restartCopy,
+  retryCopy,
   savedEnd,
-  sleepCopy,
   stopCopy,
   tuneCopy,
   wakeCopy,
@@ -94,10 +98,6 @@ function refused(error: unknown, status: number): boolean {
   return error instanceof CloudRefusal && error.status === status;
 }
 
-function isFree(plan: CloudTeam["plan"]): boolean {
-  return plan !== "pro" && plan !== "enterprise";
-}
-
 function shownMaking(id: string, { asked, problem }: Making): CloudCopyView {
   const { repository, agent, size, quiet } = asked;
   const state = problem === null ? "making" : "failed";
@@ -128,7 +128,6 @@ function shownMaking(id: string, { asked, problem }: Making): CloudCopyView {
   };
 }
 
-const needsPro = "That size or quiet time needs Vercel's Pro plan.";
 const unreached = "Satellite couldn't reach that session. It may still run in the copy.";
 
 function newReads(): Pick<Known, "inSlot" | "finding"> {
@@ -379,17 +378,16 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     }
   };
 
-  const retry = async (client: CloudClient, { copy }: Known): Promise<void> => {
-    const call = { copy: copy.id, repository: copy.repository, setup: null };
-    const { exitCode } = await callKit(client, copy.session, "prepare", call, prepareMs);
-    if (exitCode !== 0) throw new BridgeFailure("failed", "The copy didn't try again.");
-  };
-
   const reach = async (of: Team, limit: AbortSignal): Promise<CloudClient> => {
     const found = await clientOf(of.id, limit);
     if (found === undefined) throw new BridgeFailure("not-found", "That copy is gone.");
     return found;
   };
+
+  const waker =
+    (of: Team, reader: CloudClient, signal: AbortSignal) =>
+    async (copy: CloudCopy): Promise<CloudCopy> =>
+      wakeCopy(await reach(of, AbortSignal.timeout(undoMs)), copy, signal, reader);
 
   const perform = async (
     of: Team,
@@ -405,16 +403,12 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     current.copy = fresh;
     if (act === "stop") await stopCopy(client, current, cloudProblem);
     else if (act === "restart") {
-      const asleep = await sleepCopy(client, current, cloudProblem, signal);
-      await wakeCopy(await reach(of, AbortSignal.timeout(undoMs)), asleep, signal, client);
+      await restartCopy(client, current, waker(of, client, signal), cloudProblem, signal);
     } else if (act === "resize") {
       if (size === null) throw new BridgeFailure("refused", "Choose a size first.");
-      const isOn = fresh.state === "on";
-      const asleep = isOn ? await sleepCopy(client, current, cloudProblem, signal) : fresh;
-      const sized = await client.resize(asleep, size);
-      if (isOn) await wakeCopy(await reach(of, AbortSignal.timeout(undoMs)), sized, signal, client);
+      await resizeCopy(client, current, size, waker(of, client, signal), cloudProblem, signal);
     } else if (act === "wake") await wakeCopy(client, fresh, signal);
-    else if (act === "retry") await retry(client, current);
+    else if (act === "retry") await retryCopy(client, fresh);
     else {
       await removeCopy(client, current, unpushed, cloudProblem, signal);
       known.delete(fresh.id);
@@ -541,9 +535,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
         async (of, one, signal) => {
           const client = await reach(of, signal);
           const fresh = await freshCopy(client, one.copy, false, signal);
-          const wake = async (copy: CloudCopy) =>
-            wakeCopy(await reach(of, AbortSignal.timeout(undoMs)), copy, signal, client);
-          await tuneCopy(client, fresh, asked, wake, cloudProblem, signal);
+          await tuneCopy(client, fresh, asked, waker(of, client, signal), cloudProblem, signal);
         },
       ),
     setUp: (id: string, setup: string) => save(id, "setup", { setup }),

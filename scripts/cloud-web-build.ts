@@ -4,7 +4,9 @@ import { join, resolve } from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { build, type Plugin } from "vite";
+import { packKit, type Kit } from "../src/cloud/kit-upload.ts";
 import { webSecurityPolicy } from "../src/shared/content-security-policy.ts";
+import { buildCloudKit } from "./cloud-kit-build.ts";
 
 const cloudWebFolder = join("out", "web");
 const headers = {
@@ -87,13 +89,19 @@ async function buildPage(outDir: string): Promise<void> {
   }
 }
 
-async function buildFunction(name: string, outDir: string, settings: object): Promise<void> {
+async function buildFunction(
+  name: string,
+  outDir: string,
+  settings: object,
+  kit: Kit,
+): Promise<void> {
   const folder = join(outDir, "functions", `${name}.func`);
   const handler = `${name}.mjs`;
   await build({
     configFile: false,
     logLevel: "warn",
     publicDir: false,
+    define: { satelliteKit: JSON.stringify(kit) },
     ssr: { noExternal: true },
     build: {
       ssr: `src/web-api/${name}.ts`,
@@ -112,20 +120,20 @@ async function buildFunction(name: string, outDir: string, settings: object): Pr
   );
 }
 
-export async function buildCloudWeb(outDir: string = cloudWebFolder): Promise<void> {
+export async function buildCloudWeb(kit: Kit, outDir: string = cloudWebFolder): Promise<void> {
   await rm(outDir, { recursive: true, force: true });
   for (const [name, settings] of Object.entries(functions)) {
-    await buildFunction(name, outDir, settings);
+    await buildFunction(name, outDir, settings, kit);
   }
   await buildPage(join(outDir, "static"));
   await writeFile(join(outDir, "config.json"), JSON.stringify(config));
 }
 
-export function cloudWeb(): Plugin {
+export function cloudParts(): Plugin {
   return {
-    name: "satellite-cloud-web",
+    name: "satellite-cloud-parts",
     async closeBundle() {
-      await buildCloudWeb();
+      await buildCloudWeb(packKit(await buildCloudKit()));
     },
   };
 }

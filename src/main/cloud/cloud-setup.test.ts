@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import { CloudRefusal, type CloudRequest } from "../../cloud/cloud-client.ts";
 import { createCloudSetup } from "./cloud-setup.ts";
 
@@ -11,12 +12,16 @@ interface Sandbox {
   [key: string]: unknown;
 }
 
+const apiConfig = join("functions", "api.func", ".vc-config.json");
+
 async function webFolder(): Promise<string> {
   const folder = await mkdtemp(join(tmpdir(), "satellite-web-"));
   await mkdir(join(folder, "static"));
   await writeFile(join(folder, "static", "page.html"), "hello");
   const schedules = { renew: { schedule: "*/15 * * * *", function: "renew" } };
   await writeFile(join(folder, "config.json"), JSON.stringify({ version: 3, schedules }));
+  await mkdir(join(folder, "functions", "api.func"), { recursive: true });
+  await writeFile(join(folder, apiConfig), JSON.stringify({ handler: "api.mjs" }));
   return folder;
 }
 
@@ -41,7 +46,7 @@ async function vercelWith({
 } = {}) {
   const folder = await webFolder();
   let deploys = 0;
-  const deployed: { uid: string; version: string; config: string }[] = [];
+  const deployed: { uid: string; version: string; config: string; api: string }[] = [];
   const requests: CloudRequest[] = [];
   const held = { scripts: Promise.resolve() };
   let project: { id: string; name: string; ssoProtection: { deploymentType: string } } | null =
@@ -128,6 +133,7 @@ async function vercelWith({
           uid: `dpl_${String(deploys++)}`,
           version,
           config: await readFile(join(output, "config.json"), "utf8"),
+          api: await readFile(join(output, apiConfig), "utf8"),
         });
         if (fails && deployed.length > 1) throw new Error("no answer");
         return { exitCode: 0, stdout: "", stderr: "" };
@@ -302,6 +308,9 @@ describe("setting up the cloud", () => {
     base.deploy();
     expect((await settled()).web).toMatchObject({ current: true });
     expect(deployed.map(({ config }) => config)).toEqual([expect.stringContaining("*/5 * * * *")]);
+    expect(deployed.map(({ api }) => z.unknown().parse(JSON.parse(api)))).toEqual([
+      { handler: "api.mjs", environment: { SATELLITE_PLAN: "pro" } },
+    ]);
   });
 
   it("removes a web app unless every address proves guarded", async () => {

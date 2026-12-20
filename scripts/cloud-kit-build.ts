@@ -1,9 +1,10 @@
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { build, type Plugin } from "vite";
+import { build } from "vite";
 
 const cloudKitFolder = join("out", "cloud");
 
-export async function buildCloudKit(outDir: string = cloudKitFolder): Promise<void> {
+export async function buildCloudKit(outDir: string = cloudKitFolder): Promise<Buffer> {
   await build({
     configFile: false,
     logLevel: "warn",
@@ -18,13 +19,5 @@ export async function buildCloudKit(outDir: string = cloudKitFolder): Promise<vo
       rollupOptions: { output: { format: "es", entryFileNames: "kit.mjs", codeSplitting: false } },
     },
   });
-}
-
-export function cloudKit(): Plugin {
-  return {
-    name: "satellite-cloud-kit",
-    async closeBundle() {
-      await buildCloudKit();
-    },
-  };
+  return readFile(join(outDir, "kit.mjs"));
 }

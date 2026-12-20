@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { POST } from "./api.ts";
 
@@ -26,6 +26,17 @@ const sandbox = (kind: string, name: string, status: string) => ({
   ...{ networkPolicy: { mode: "deny-all" }, currentSnapshotId: `snap_${name}` },
   tags: { satellite: kind, settings: "claude 30m expire listed", unpushed: "fix/old" },
 });
+const base = (status: string, agents = "claude=2.1.353") => {
+  const one = sandbox("base", "base", status);
+  return { ...one, region: "fra1", tags: { ...one.tags, agents } };
+};
+const kit = { version: "b".repeat(64), packed: "cGFja2Vk" };
+const add = {
+  ...{ call: "add", repository: "acme/new", agent: "claude", size: 2, quiet: "30m" },
+  setup: "npm ci",
+};
+const patch = `PATCH /satellite-${id}`;
+const wakes = `GET /satellite-${id} resume`;
 const page = {
   host,
   origin: `https://${host}`,
@@ -49,16 +60,34 @@ function vercel({
   url = pass.url,
   listed = true,
   login = "https://vercel.com/sso-api?url=x",
+  bases = [base("stopped")],
+  others = new Array<object>(),
+  joins = new Array<object>(),
+  moves = false,
+  hasKit = true,
+  prepares = true,
 } = {}) {
   const sent: string[] = [];
   const notes: unknown[] = [];
+  const forks: { name: string; [key: string]: unknown }[] = [];
+  const commands: string[][] = [];
   let left = listed;
+  let now = status;
+  let run = "ses_1";
+  const runCommand = (args: string[]) => {
+    commands.push(args);
+    if (args[0] === "-e" && args[1] === "/vercel/.satellite/kit.mjs") return hasKit ? 0 : 1;
+    if (args[0] === "-e") hasKit = true;
+    else if (args[1] === "prepare") return prepares ? 0 : 1;
+    return hasKit ? 0 : 1;
+  };
   const answer = (path: string) => {
     if (path === "/") {
       const copies = [
-        ...(left ? [sandbox("project", id, status)] : []),
+        ...(left ? [{ ...sandbox("project", id, now), currentSessionId: run }] : []),
         sandbox("deck", "deck", status),
-        sandbox("base", "base", "running"),
+        ...[...bases, ...others, ...forks],
+        ...(forks.length === 0 ? [] : joins),
       ];
       return { sandboxes: copies, pagination: { next: null } };
     }
@@ -67,7 +96,8 @@ function vercel({
       const isRemoved = sent.some((one) => one.startsWith("DELETE"));
       return { snapshot: { status: isRemoved ? "deleted" : "created" } };
     }
-    return { sandbox: sandbox("project", id, "running") };
+    if (path.endsWith("/fork")) return { sandbox: forks.at(-1) };
+    return { sandbox: { ...sandbox("project", id, "running"), currentSessionId: run } };
   };
   vi.stubGlobal("fetch", (address: URL, init: { method: string; body?: string }) => {
     if (address.host !== "api.vercel.com") {
@@ -85,16 +115,37 @@ function vercel({
       const error = { message: `acme-team ${token}` };
       return Promise.resolve(Response.json({ error }, { status: code }));
     }
-    if (init.method === "DELETE") left = false;
+    const body = z
+      .looseObject({ args: z.array(z.string()).catch([]) })
+      .parse(JSON.parse(init.body ?? "{}"));
+    if (path.endsWith("/stop")) {
+      now = "stopped";
+      if (moves) run = "ses_9";
+    }
+    if (address.searchParams.has("resume")) [now, run] = ["running", "ses_2"];
+    if (path.endsWith("/fork")) {
+      const made = { ...sandbox("project", id, "running"), currentSessionId: "ses_3" };
+      forks.push({
+        ...made,
+        ...body,
+        name: String(body["name"]),
+        networkPolicy: made.networkPolicy,
+      });
+    }
+    if (init.method === "DELETE") {
+      if (path === `/satellite-${id}`) left = false;
+      else forks.length = 0;
+    }
     if (init.method === "PATCH") notes.push(JSON.parse(init.body ?? ""));
-    const lines = [{ stream: "stdout", data: prints }, { command: { exitCode: 0 } }];
-    return Promise.resolve(
-      path.endsWith("/cmd")
-        ? new Response(lines.map((line) => JSON.stringify(line)).join("\n"))
-        : Response.json(answer(path)),
-    );
+    if (!path.endsWith("/cmd")) return Promise.resolve(Response.json(answer(path)));
+    const exitCode = runCommand(body.args);
+    const lines = [
+      ...(exitCode === 0 ? [{ stream: "stdout", data: prints }] : []),
+      { command: { exitCode } },
+    ];
+    return Promise.resolve(new Response(lines.map((line) => JSON.stringify(line)).join("\n")));
   });
-  return { sent, notes };
+  return { sent, notes, forks, commands };
 }
 
 async function call(body: unknown, changed: Record<string, string | null> = {}, method = "POST") {
@@ -116,6 +167,10 @@ async function call(body: unknown, changed: Record<string, string | null> = {}, 
   expect(whole).not.toMatch(/acme-team|c2lnbmF0dXJl/);
   return { status: answer.status, ...said.parse(JSON.parse(whole)) };
 }
+
+beforeEach(() => {
+  vi.stubGlobal("satelliteKit", kit);
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -174,8 +229,29 @@ describe("the web app's function", () => {
       { call: "remove", ...on, unpushed: "x".repeat(201) },
       { call: "ask", copy: id, channel: "projects.list", request: {} },
       { call: "ask", copy: id, channel: "files.read", request: { path: "a" } },
+      { call: "restart", copy: id },
+      { call: "restart", ...on, copy: "base" },
+      { call: "resize", ...on },
+      { call: "resize", ...on, size: 3 },
+      { call: "resize", ...on, size: "4" },
+      { call: "retry", ...on, setup: "npm ci" },
+      { call: "base", copy: "base" },
+      { ...add, id },
+      { ...add, region: "iad1" },
+      { ...add, network: { kind: "anywhere" } },
+      { ...add, agent: "bash" },
+      { ...add, size: 16 },
+      { ...add, quiet: "24h" },
+      { ...add, setup: "x".repeat(2001) },
+      ...["a/b;rm", "../x", "a/..", "https://github.com/a/b", `a/${"b".repeat(300)}`].map(
+        (repository) => ({ ...add, repository }),
+      ),
     ]) {
-      expect((await call(body)).status).toBe(400);
+      expect((await call(body)).status, JSON.stringify(body)).toBe(400);
+    }
+    for (const body of [add, { call: "resize", ...on, size: 4 }]) {
+      expect((await call(body, { origin: "https://evil.example" })).status).toBe(403);
+      expect((await call(body, { "x-satellite": null })).status).toBe(403);
     }
     expect(sent).toEqual([]);
   });
@@ -199,6 +275,12 @@ describe("the web app's function", () => {
       { call: "stop", ...asleep },
       { call: "wake", ...on },
       { call: "wake", ...asleep, session: "ses_0" },
+      { call: "base" },
+      { call: "restart", ...on },
+      { call: "restart", ...asleep },
+      { call: "resize", ...on, size: 4 },
+      { call: "retry", ...on },
+      { call: "retry", ...asleep },
     ]) {
       await call(body);
     }
@@ -213,7 +295,6 @@ describe("the web app's function", () => {
     const stop = { call: "stop", ...on };
     const { sent, notes } = vercel();
     expect((await call(stop)).status).toBe(200);
-    const patch = `PATCH /satellite-${id}`;
     expect(sent.filter((one) => one === patch || one.endsWith("/stop"))).toEqual([
       patch,
       "POST /sessions/ses_1/stop",
@@ -334,5 +415,162 @@ describe("the web app's function", () => {
       vercel({ url });
       expect(await call({ call: "pass", copy: "deck" })).toMatchObject({ status: 502, ok: false });
     }
+  });
+
+  it("restarts and resizes by a noted stop, then wakes the same copy", async () => {
+    const restarted = vercel();
+    expect((await call({ call: "restart", ...on })).status).toBe(200);
+    const acts = (sent: string[]) =>
+      sent.filter((one) => [patch, wakes].includes(one) || one.endsWith("/stop"));
+    const stop = "POST /sessions/ses_1/stop";
+    expect(acts(restarted.sent)).toEqual([patch, stop, patch, patch, wakes]);
+
+    const resized = vercel();
+    expect((await call({ call: "resize", ...on, size: 4 })).status).toBe(200);
+    expect(acts(resized.sent)).toEqual([patch, stop, patch, patch, patch, wakes]);
+    const resources = { resources: { vcpus: 4, memory: 8192 } };
+    expect(resized.notes.filter((one) => JSON.stringify(one).includes("vcpus"))).toEqual([
+      resources,
+    ]);
+
+    const sleeping = vercel({ status: "stopped" });
+    expect((await call({ call: "resize", ...asleep, size: 4 })).status).toBe(200);
+    expect(sleeping.notes).toEqual([resources]);
+    expect(sleeping.sent).not.toContain(wakes);
+  });
+
+  it("wakes nothing when a copy it restarts or resizes moved", async () => {
+    for (const body of [
+      { call: "restart", ...on },
+      { call: "resize", ...on, size: 4 },
+    ]) {
+      const stale = vercel();
+      expect((await call({ ...body, session: "ses_0" })).error?.code).toBe("changed");
+      expect(stale.sent).toEqual(["GET /"]);
+      const { sent, notes } = vercel({ moves: true });
+      expect((await call(body)).error?.code).toBe("changed");
+      expect(sent).not.toContain(wakes);
+      expect(JSON.stringify(notes)).not.toContain("vcpus");
+    }
+  });
+
+  it("tries a clone again only in a copy whose clone failed", async () => {
+    const retry = { call: "retry", ...on };
+    const ready = vercel();
+    expect((await call(retry)).error?.code).toBe("changed");
+    expect(ready.commands.some((args) => args[1] === "prepare")).toBe(false);
+    const failed = vercel({ prints: JSON.stringify({ ...report, step: "failed" }) });
+    expect((await call(retry)).status).toBe(200);
+    expect(failed.commands.at(-1)?.[1]).toBe("prepare");
+  });
+
+  it("puts its script back only into a copy that has none, and only once", async () => {
+    vi.spyOn(console, "error").mockReturnValue();
+    const ask = { call: "report", copy: id, since: null };
+    const bare = vercel({ hasKit: false });
+    expect((await call(ask)).status).toBe(200);
+    expect(bare.commands.map((args) => args.includes(kit.packed))).toEqual([
+      ...[false, false, true, false],
+    ]);
+    const hostile = vercel({ prints: "nonsense" });
+    expect((await call(ask)).error?.code).toBe("failed");
+    expect(hostile.commands.some((args) => args.includes(kit.packed))).toBe(false);
+  });
+
+  it("says what a new copy can start from, with no plan unless the deploy named one", async () => {
+    vercel();
+    const ready = { ready: true, agents: ["claude"], plan: null };
+    expect((await call({ call: "base" })).value).toEqual(ready);
+    vi.stubEnv("SATELLITE_PLAN", "pro");
+    expect((await call({ call: "base" })).value).toEqual({ ...ready, plan: "pro" });
+    vercel({ bases: [] });
+    expect((await call({ call: "base" })).value).toMatchObject({ ready: false, agents: [] });
+  });
+
+  it("gives an unknown or Hobby plan no 8 vCPU, no 2 hours and a 45 minute run", async () => {
+    for (const plan of ["", "hobby", "gold"]) {
+      vi.stubEnv("SATELLITE_PLAN", plan);
+      const { sent, forks } = vercel();
+      for (const body of [
+        { call: "resize", ...on, size: 8 },
+        { ...add, size: 8 },
+        { ...add, quiet: "2h" },
+      ]) {
+        const { status, error } = await call(body);
+        expect([status, error?.code]).toEqual([422, "refused"]);
+      }
+      expect(sent.every((one) => one === "GET /")).toBe(true);
+      expect((await call(add)).status).toBe(200);
+      expect(forks[0]?.["timeout"]).toBe(45 * 60_000);
+    }
+    vi.stubEnv("SATELLITE_PLAN", "pro");
+    const { forks } = vercel();
+    expect((await call({ ...add, size: 8, quiet: "2h" })).status).toBe(200);
+    expect(forks[0]).toMatchObject({ timeout: 20 * 60_000, resources: { vcpus: 8 } });
+  });
+
+  it("adds a copy from the base, behind the listed network, under an id of its own", async () => {
+    const { sent, forks, commands } = vercel();
+    const { value } = await call(add);
+    const [made] = forks;
+    expect(sent.filter((one) => one.endsWith("/fork"))).toEqual(["POST /satellite-base/fork"]);
+    expect(made).toMatchObject({
+      region: "fra1",
+      tags: {
+        ...{ satellite: "project", repository: "acme/new", unpushed: "?" },
+        settings: "claude 30m expire listed",
+      },
+    });
+    expect(made?.name).toMatch(/^satellite-[0-9a-f-]{36}$/);
+    expect(made?.name).not.toBe(`satellite-${id}`);
+    expect(value).toMatchObject({ kind: "project", repository: "acme/new", state: "on" });
+    expect(JSON.parse(commands.at(-1)?.at(-1) ?? "")).toEqual({
+      ...{ copy: made?.name.replace("satellite-", ""), repository: "acme/new", setup: "npm ci" },
+    });
+  });
+
+  it("adds nothing without a resting base that holds the agent, twice, or past 20", async () => {
+    const other = (repository: string) => {
+      const one = sandbox("project", crypto.randomUUID(), "stopped");
+      return { ...one, tags: { ...one.tags, repository } };
+    };
+    for (const world of [
+      { bases: [] },
+      { bases: [base("stopped", "")] },
+      { bases: [base("stopped", "codex=0.179.0")] },
+      { bases: [base("running")] },
+      { others: [other("ACME/New")] },
+      { others: Array.from({ length: 19 }, (_, at) => other(`acme/r${String(at)}`)) },
+    ]) {
+      const { sent } = vercel(world);
+      const { status, error } = await call(add);
+      expect([status, error?.code]).toEqual([422, "refused"]);
+      expect(sent).toEqual(["GET /"]);
+    }
+    const twice = vercel({ joins: [other("acme/new")] });
+    expect((await call(add)).error?.message).toContain("at the same time");
+    expect(twice.sent.at(-1)).toMatch(/^DELETE \/satellite-/);
+    expect(twice.commands).toEqual([]);
+  });
+
+  it("removes a copy that couldn't start, and says so when it can't", async () => {
+    vi.spyOn(console, "error").mockReturnValue();
+    for (const world of [{ prepares: false }, { fails: "POST /satellite-base/fork" }]) {
+      const { sent } = vercel(world);
+      expect(await call(add)).toMatchObject({
+        ...{
+          status: 502,
+          error: { code: "failed", message: "The new copy didn't start. Try again." },
+        },
+      });
+      expect(sent.at(-1)).toMatch(/^DELETE \/satellite-[0-9a-f-]{36}$/);
+    }
+    const late = vercel({ failsAfter: "POST /satellite-base/fork", code: 404 });
+    expect((await call(add)).error?.code).toBe("failed");
+    expect(late.sent.filter((one) => one.startsWith("DELETE"))).toHaveLength(2);
+    vercel({ failsAfter: "POST /satellite-base/fork" });
+    const left = await call(add);
+    expect(left.error?.code).toBe("unconfirmed");
+    expect(left.error?.message).toContain("may be left in satellite-cloud");
   });
 });
