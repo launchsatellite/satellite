@@ -1,30 +1,18 @@
-import { useState } from "react";
-import type { CloudAct, CloudCopyView, CloudSize } from "../shared/bridge-contract.ts";
-import { invoke } from "../renderer/bridge/bridge-client.ts";
 import { CloudCard, Row } from "../renderer/cloud/cloud-card.tsx";
 import { stateNames } from "../renderer/cloud/cloud-words.ts";
-import { CopyRows, type AskedAct } from "../renderer/cloud/copy-rows.tsx";
-import type { CopyFollower, Followed } from "./copy-follower.ts";
+import { CopyRows } from "../renderer/cloud/copy-rows.tsx";
+import type { Followed } from "./copy-follower.ts";
+import type { CopyActs } from "./use-copy-acts.ts";
 
 export function WebCopies({
-  follower,
   followed: { copies, unnamed, busy, pro },
-  onProblem,
+  acts,
+  onOpen,
 }: {
-  follower: CopyFollower;
   followed: Followed;
-  onProblem: (message: string) => void;
+  acts: CopyActs;
+  onOpen: (id: string) => void;
 }) {
-  const [asked, setAsked] = useState<AskedAct | null>(null);
-  const run = async ({ id, unpushed }: CloudCopyView, act: CloudAct, size: CloudSize | null) => {
-    const answer = await invoke("cloud.act", { copy: id, act, unpushed, size });
-    if (answer.ok) return;
-    onProblem(answer.error.message);
-    const now = follower.read().copies?.find((copy) => copy.id === id);
-    if (act === "remove" && now !== undefined && now.unpushed !== unpushed) {
-      setAsked((other) => other ?? { id, act });
-    }
-  };
   return (
     <section className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto w-full max-w-[640px] px-4 py-6">
@@ -33,11 +21,12 @@ export function WebCopies({
             copies={copies ?? []}
             pro={pro}
             isBusy={(id) => busy.has(id)}
-            asked={asked}
+            asked={acts.asked}
             computer="your computer"
             returnFocusTo="web-copies"
-            onAsk={setAsked}
-            onAct={(copy, act, size) => void run(copy, act, size)}
+            onAsk={acts.ask}
+            onAct={acts.run}
+            onOpen={onOpen}
           />
           {unnamed.map(({ id, state, size, quiet }) => (
             <Row

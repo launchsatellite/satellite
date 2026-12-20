@@ -35,6 +35,8 @@ function apiWith(changed: Partial<WebApi>): WebApi {
     report: () => Promise.resolve({ ok: true, value: reportWith() }),
     base: () => Promise.resolve({ ok: true, value: { ready: true, agents: [], plan: "pro" } }),
     act: () => Promise.resolve({ ok: true, value: null }),
+    pass: () => Promise.resolve(no(failed)),
+    tell: () => Promise.resolve({ ok: true, value: null }),
     ...changed,
   };
 }

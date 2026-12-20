@@ -1,0 +1,296 @@
+import { z } from "zod";
+import { copyHome, kitArguments, kitPath } from "../cloud/kit-calls.ts";
+import type { TerminalPass } from "../cloud/terminal-pass.ts";
+import {
+  bridgeEvents,
+  bridgeLimits,
+  type BridgeEventName,
+  type BridgeEventPayload,
+  type BridgeRequest,
+  type BridgeResponse,
+  type BridgeResult,
+  type SessionEnding,
+} from "../shared/bridge-contract.ts";
+import { keyHeard } from "../shared/heard-keys.ts";
+import { textChunks } from "../shared/text-chunks.ts";
+import type { CopyFollower } from "./copy-follower.ts";
+import type { WebApi, WebReply } from "./web-api-client.ts";
+
+export type Emit = <E extends BridgeEventName>(event: E, payload: BridgeEventPayload<E>) => void;
+export type WebSocketLike = Pick<WebSocket, "binaryType" | "send" | "close" | "addEventListener">;
+type Outcome = "open" | "asleep" | "login" | "failed";
+interface Terminal {
+  readonly id: string;
+  readonly place: string;
+  readonly isClaude: boolean;
+  readonly args: readonly string[];
+  readonly closed: AbortController;
+  cols: number;
+  rows: number;
+  session: string | null;
+  socket: WebSocketLike | null;
+  isOpen: boolean;
+  isDialing: boolean;
+  openedAt: number;
+  tries: number;
+  waits: ReturnType<typeof setTimeout> | undefined;
+  unread: number;
+  isTelling: boolean;
+}
+
+const openMs = 10_000;
+const redialMs = [1000, 3000, 10_000];
+const steadyMs = 30_000;
+const hiddenMs = 5 * 60_000;
+const unreadChars = 8 * 1024 * 1024;
+const controlChars = 1024;
+const exitFrame = z.object({
+  type: z.literal("exit"),
+  code: bridgeEvents["terminal.exit"].shape.exitCode,
+});
+const sentences: Readonly<Record<Exclude<Outcome, "open">, string>> = {
+  asleep: "That copy is asleep. Wake it first.",
+  login: "Your Vercel login ended. Sign in again.",
+  failed: "That terminal couldn't open. Nothing in the copy changed. Try it again.",
+};
+
+function refused(code: "refused" | "limit", message: string): BridgeResult<never> {
+  return { ok: false, error: { code, message } };
+}
+
+function addressOf({ url, token }: TerminalPass): string {
+  const address = new URL(url);
+  address.searchParams.set("token", token);
+  return address.href;
+}
+
+function exitOf(text: string): number | undefined {
+  if (text.length > controlChars) return undefined;
+  try {
+    return exitFrame.safeParse(JSON.parse(text)).data?.code;
+  } catch {
+    return undefined;
+  }
+}
+
+function refusalOf(reply: WebReply<unknown>): Exclude<Outcome, "open"> {
+  if (reply.ok || reply.problem.kind === "failed" || reply.problem.kind === "limit") {
+    return "failed";
+  }
+  if (reply.problem.kind !== "refused") return "login";
+  const { code } = reply.problem;
+  return code === "asleep" || code === "not-found" ? "asleep" : "failed";
+}
+
+export function createWebTerminals(
+  copies: Pick<CopyFollower, "running" | "lookAgain">,
+  api: Pick<WebApi, "pass" | "tell">,
+  openSocket: (address: string) => WebSocketLike,
+  emit: Emit,
+  isDriven: boolean,
+) {
+  const open = new Map<string, Terminal>();
+  let isShown = true;
+  let hiding: ReturnType<typeof setTimeout> | undefined;
+
+  const isLive = (one: Terminal): boolean => open.get(one.id) === one;
+
+  const letGo = (one: Terminal) => {
+    const { socket } = one;
+    one.socket = null;
+    one.isOpen = false;
+    socket?.close();
+  };
+
+  const drop = (one: Terminal) => {
+    open.delete(one.id);
+    one.closed.abort();
+    clearTimeout(one.waits);
+    letGo(one);
+  };
+
+  const end = (one: Terminal, exitCode: number, ending: SessionEnding) => {
+    drop(one);
+    emit("terminal.exit", { id: one.id, exitCode, ending });
+  };
+
+  const hear = (one: Terminal, text: string) => {
+    for (const data of textChunks(text, bridgeLimits.terminalOutputChars)) {
+      one.unread += data.length;
+      emit("terminal.data", { id: one.id, data });
+    }
+    if (one.unread > unreadChars) end(one, 1, "unexpected");
+  };
+
+  const connect = (one: Terminal, pass: TerminalPass): Promise<Outcome> => {
+    const { promise, resolve } = Promise.withResolvers<Outcome>();
+    let socket: WebSocketLike;
+    try {
+      socket = openSocket(addressOf(pass));
+    } catch {
+      return Promise.resolve("failed");
+    }
+    const isMine = () => one.socket === socket;
+    const late = setTimeout(() => {
+      if (isMine()) letGo(one);
+      resolve("failed");
+    }, openMs);
+    const decoder = new TextDecoder();
+    one.socket = socket;
+    socket.binaryType = "arraybuffer";
+    socket.addEventListener("open", () => {
+      clearTimeout(late);
+      if (!isMine()) return;
+      const { args, cols, rows } = one;
+      const start = { type: "start", command: "node", args, env: [], cwd: copyHome, cols, rows };
+      socket.send(JSON.stringify(start));
+      Object.assign(one, { isOpen: true, openedAt: Date.now() });
+      resolve("open");
+    });
+    socket.addEventListener("message", ({ data }: MessageEvent<unknown>) => {
+      if (!isMine()) return;
+      if (data instanceof ArrayBuffer) hear(one, decoder.decode(data, { stream: true }));
+      else if (typeof data === "string") {
+        const code = exitOf(data);
+        if (code !== undefined) end(one, code, "ended");
+      }
+    });
+    socket.addEventListener("close", () => {
+      clearTimeout(late);
+      resolve("failed");
+      if (!isMine()) return;
+      const wasOpen = one.isOpen;
+      letGo(one);
+      if (!wasOpen) return;
+      if (Date.now() - one.openedAt > steadyMs) one.tries = 0;
+      redial(one);
+    });
+    return promise;
+  };
+
+  const dial = async (one: Terminal): Promise<Outcome> => {
+    const copy = copies.running(one.place);
+    if (copy === null || copy.isBusy || (one.session ?? copy.session) !== copy.session) {
+      return "asleep";
+    }
+    one.session = copy.session;
+    one.isDialing = true;
+    const reply = await api.pass(copy.id, one.closed.signal);
+    const outcome = !isLive(one) || !reply.ok ? refusalOf(reply) : await connect(one, reply.value);
+    one.isDialing = false;
+    if (outcome === "asleep" && isLive(one)) copies.lookAgain();
+    return outcome;
+  };
+
+  const dialAgain = async (one: Terminal) => {
+    if (!isShown || one.isDialing || one.socket !== null) return;
+    const outcome = await dial(one);
+    if (!isLive(one) || outcome === "open") return;
+    if (outcome === "failed") redial(one);
+    else end(one, 1, "unexpected");
+  };
+
+  const redial = (one: Terminal) => {
+    clearTimeout(one.waits);
+    if (!isShown) return;
+    const wait = redialMs[one.tries];
+    if (wait === undefined) {
+      end(one, 1, "unexpected");
+      return;
+    }
+    one.tries += 1;
+    one.waits = setTimeout(() => void dialAgain(one), wait);
+  };
+
+  const tellKey = (one: Terminal, data: string) => {
+    if (!one.isClaude || one.isTelling) return;
+    const copy = copies.running(one.place);
+    const session = copy?.sessions.find(({ id }) => id === one.id);
+    const name = keyHeard(session?.status, data);
+    if (copy === null || session === undefined || name === undefined) return;
+    one.isTelling = true;
+    const { id, since } = session;
+    void api.tell({ call: "key", copy: copy.id, id, name, since }).finally(() => {
+      one.isTelling = false;
+    });
+  };
+
+  return {
+    start: async (
+      request: BridgeRequest<"terminal.start">,
+    ): Promise<BridgeResult<BridgeResponse<"terminal.start">>> => {
+      if (
+        request.program === "sign-in" ||
+        request.program === "cloud-base" ||
+        request.program === "cloud-github"
+      ) {
+        return refused("refused", "The web app can't do that.");
+      }
+      const { id, program, workspace, cols, rows } = request;
+      if (open.has(id)) return refused("refused", "That terminal is already running.");
+      if (open.size >= bridgeLimits.terminals) {
+        return refused("limit", "Too many terminals are open here. Close one first.");
+      }
+      const call = {
+        ...{ id, program, command: null, workspace: workspace.workspace },
+        agent: program === "custom" ? request.agent : program === "shell" ? null : program,
+        firstMessage: "firstMessage" in request ? (request.firstMessage ?? null) : null,
+      };
+      const one: Terminal = {
+        ...{ id, place: workspace.projectId, isClaude: program === "claude", cols, rows },
+        args: [kitPath, ...kitArguments("open", call)],
+        closed: new AbortController(),
+        ...{ session: null, socket: null, isOpen: false, isDialing: false, openedAt: 0 },
+        ...{ tries: 0, waits: undefined, unread: 0, isTelling: false },
+      };
+      open.set(id, one);
+      const outcome = await dial(one);
+      if (isLive(one) && outcome !== "open") {
+        drop(one);
+        return refused("refused", sentences[outcome]);
+      }
+      return { ok: true, value: { windowsPty: null, driven: isDriven } };
+    },
+    write: ({ id, data }: BridgeRequest<"terminal.write">) => {
+      const one = open.get(id);
+      if (one?.isOpen !== true) return;
+      tellKey(one, data);
+      one.socket?.send(new TextEncoder().encode(data));
+    },
+    resize: ({ id, cols, rows }: BridgeRequest<"terminal.resize">) => {
+      const one = open.get(id);
+      if (one === undefined) return;
+      Object.assign(one, { cols, rows });
+      if (one.isOpen) one.socket?.send(JSON.stringify({ type: "resize", cols, rows }));
+    },
+    ack: ({ id, chars }: BridgeRequest<"terminal.ack">) => {
+      const one = open.get(id);
+      if (one !== undefined) one.unread = Math.max(0, one.unread - chars);
+    },
+    close: ({ id }: BridgeRequest<"terminal.close">) => {
+      const one = open.get(id);
+      if (one !== undefined) drop(one);
+    },
+    look: () => {
+      for (const one of [...open.values()]) {
+        if (one.session === null) continue;
+        if (copies.running(one.place)?.session !== one.session) end(one, 1, "unexpected");
+      }
+    },
+    seen: (visible: boolean) => {
+      clearTimeout(hiding);
+      isShown = visible;
+      if (!visible) {
+        hiding = setTimeout(() => {
+          for (const one of open.values()) letGo(one);
+        }, hiddenMs);
+        return;
+      }
+      for (const one of open.values()) {
+        if (one.socket !== null || one.isDialing || one.session === null) continue;
+        one.tries = 0;
+        void dialAgain(one);
+      }
+    },
+  };
+}

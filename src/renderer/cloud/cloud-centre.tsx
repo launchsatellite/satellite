@@ -87,7 +87,7 @@ export function CloudWaiting({
 }: {
   copy: CloudCopyView;
   onAct: (act: CopyAct) => void;
-  onKeep: () => void;
+  onKeep: (() => void) | undefined;
   onShowPage: (() => void) | undefined;
   pageLabel?: string | undefined;
   onConnect: (() => void) | undefined;
@@ -128,7 +128,7 @@ export function CloudWaiting({
             >
               {act === "wake" ? "Wake the copy" : "Remove the copy…"}
             </Button>
-            {act === "wake" && deletionSentence(copy, now) !== null && (
+            {act === "wake" && onKeep !== undefined && deletionSentence(copy, now) !== null && (
               <Button variant="secondary" size="large" testId="cloud-waiting-keep" onClick={onKeep}>
                 Keep the copy
               </Button>

@@ -1,0 +1,226 @@
+import { useCallback, useMemo, useState } from "react";
+import { OfferedAgentsProvider, useAgentChoices } from "../renderer/agents/agents-context.tsx";
+import { agentIn, choiceOf, choicesIn } from "../renderer/agents/agent-choices.ts";
+import { CloudActDialog } from "../renderer/cloud/cloud-act-dialog.tsx";
+import { CloudHeader, CloudWaiting } from "../renderer/cloud/cloud-centre.tsx";
+import { cloudPlace } from "../renderer/cloud/cloud-places.ts";
+import { createCommandRegistry } from "../renderer/commands/command-registry.ts";
+import { CommandsProvider } from "../renderer/commands/commands-context.tsx";
+import { CloseSessionDialog } from "../renderer/sessions/close-session-dialog.tsx";
+import { LinkDialog } from "../renderer/sessions/link-dialog.tsx";
+import type { CentreFiles } from "../renderer/sessions/session-tabs.tsx";
+import { SessionsPane } from "../renderer/sessions/sessions-pane.tsx";
+import { useCloseSession } from "../renderer/sessions/use-close-session.ts";
+import { tabLimitSentence, type Sessions } from "../renderer/sessions/use-sessions.ts";
+import { PasteDialog } from "../renderer/terminal/paste-dialog.tsx";
+import { Button } from "../renderer/ui/button.tsx";
+import { DeckTile } from "../renderer/ui/deck-tile.tsx";
+import type { Notify } from "../renderer/ui/toast.tsx";
+import type { AgentKey, CloudCopyView } from "../shared/bridge-contract.ts";
+import { visibleText } from "../shared/visible-text.ts";
+import type { CopyActs } from "./use-copy-acts.ts";
+
+const frame = { shown: { frame: "native", fullScreen: false }, covered: false } as const;
+const edges = { left: 0, right: 0 };
+const nothing = () => undefined;
+const noFiles: CentreFiles = {
+  ...{ paths: [], active: null, front: false, onActivate: nothing, onClose: nothing, diff: null },
+  views: {
+    ...{ open: [], offered: [], front: null },
+    ...{ onOpen: nothing, onActivate: nothing, onClose: nothing },
+  },
+};
+
+function CopySessions({
+  copy,
+  sessions,
+  notify,
+}: {
+  copy: CloudCopyView;
+  sessions: Sessions;
+  notify: Notify;
+}) {
+  const { id, agents } = copy;
+  const here = useMemo(() => ({ projectId: id, workspace: "main" }) as const, [id]);
+  const choices = useAgentChoices();
+  const offered = useMemo(() => choicesIn(choices, agents), [choices, agents]);
+  const [used, setUsed] = useState<AgentKey>(copy.agent);
+  const agent = agentIn(offered, choiceOf(choices, used));
+  const closing = useCloseSession(sessions);
+  const [link, setLink] = useState<string | null>(null);
+  const [pasting, setPasting] = useState<{ text: string; paste: () => void } | null>(null);
+  const askPaste = useCallback((text: string, paste: () => void) => {
+    setPasting({ text, paste });
+  }, []);
+  const { open, openTerminal } = sessions;
+  const registry = useMemo(() => {
+    const opens = (run: () => boolean) => () => {
+      if (!run()) notify(tabLimitSentence, "error");
+    };
+    const starts = (one: AgentKey) => opens(() => open(here, one, false));
+    return createCommandRegistry([
+      {
+        ...{ id: "session.new", title: `New ${agent.name} session`, available: true },
+        run: starts(agent.agent),
+      },
+      ...offered.map(({ agent: one, name }) => ({
+        ...{ id: `agent.${one}` as const, title: `Start ${name}`, available: true },
+        run: starts(one),
+      })),
+      {
+        ...{ id: "terminal.open", title: "Open the terminal", available: true },
+        run: opens(() => openTerminal(here)),
+      },
+    ]);
+  }, [agent, offered, here, open, openTerminal, notify]);
+  const { question } = closing;
+  return (
+    <CommandsProvider registry={registry}>
+      <div className="flex min-h-0 flex-1 flex-col">
+        <OfferedAgentsProvider value={offered}>
+          <SessionsPane
+            agent={agent.agent}
+            onAgentUsed={setUsed}
+            sessions={sessions}
+            selected={here}
+            {...{ holder: null, lead: null, tiled: null, card: null }}
+            files={noFiles}
+            fileHost={nothing}
+            {...{ diffPane: null, viewPane: null }}
+            onSessionsFront={nothing}
+            closing={closing.checking}
+            onCloseSession={closing.ask}
+            onMoveSession={sessions.move}
+            resumeAllowed={false}
+            onAskLink={setLink}
+            onAskPaste={askPaste}
+            notify={notify}
+            onScreen={nothing}
+            isCovered={false}
+          />
+        </OfferedAgentsProvider>
+      </div>
+      {link !== null && (
+        <LinkDialog
+          key={link}
+          address={link}
+          description="The text in the terminal points to this address. Check it before you open it."
+          onClose={() => {
+            setLink(null);
+          }}
+          notify={notify}
+        />
+      )}
+      {pasting !== null && (
+        <PasteDialog
+          text={pasting.text}
+          returnFocusTo="terminal"
+          onClose={() => {
+            setPasting(null);
+          }}
+          onConfirm={() => {
+            pasting.paste();
+            setPasting(null);
+          }}
+        />
+      )}
+      {question !== null && (
+        <CloseSessionDialog
+          key={question.tab.terminalId}
+          program={question.tab.program}
+          agentName={question.tab.agentName}
+          name={question.tab.name}
+          place={undefined}
+          facts={question.facts}
+          onClose={closing.cancel}
+          onConfirm={closing.confirm}
+        />
+      )}
+    </CommandsProvider>
+  );
+}
+
+export function WebCopyPage({
+  copy,
+  isOpened,
+  pro,
+  sessions,
+  acts,
+  notify,
+  onBack,
+}: {
+  copy: CloudCopyView;
+  isOpened: boolean;
+  pro: boolean;
+  sessions: Sessions;
+  acts: CopyActs;
+  notify: Notify;
+  onBack: () => void;
+}) {
+  const { asked } = acts;
+  const { name, workspaces } = cloudPlace(copy);
+  const [main] = workspaces;
+  if (main === undefined) return null;
+  return (
+    <>
+      <CloudHeader
+        name={name}
+        tile={copy.repository === null && <DeckTile size={14} />}
+        workspace={main}
+        copy={copy}
+        railHidden={false}
+        frame={frame}
+        edges={edges}
+        lead={
+          <Button
+            variant="ghost"
+            size="small"
+            icon="arrow-left"
+            label="Back to your cloud copies"
+            testId="web-back"
+            onClick={onBack}
+          />
+        }
+      />
+      {isOpened && copy.problem !== null && (
+        <p
+          role="status"
+          data-testid="web-copy-problem"
+          className="flex-none border-b border-line bg-side px-4 py-2 text-center text-[12px] text-fg2"
+        >
+          {visibleText(copy.problem)}
+        </p>
+      )}
+      {isOpened ? (
+        <CopySessions copy={copy} sessions={sessions} notify={notify} />
+      ) : (
+        <CloudWaiting
+          copy={copy}
+          onAct={({ act, asks }) => {
+            if (asks) acts.ask({ id: copy.id, act });
+            else acts.run(copy, act, null);
+          }}
+          onKeep={undefined}
+          onShowPage={undefined}
+          onConnect={undefined}
+        />
+      )}
+      {asked?.id === copy.id && (
+        <CloudActDialog
+          copy={copy}
+          act={asked.act}
+          pro={pro}
+          computer="your computer"
+          returnFocusTo="cloud-header"
+          onClose={() => {
+            acts.ask(null);
+          }}
+          onConfirm={(size) => {
+            acts.ask(null);
+            acts.run(copy, asked.act, size);
+          }}
+        />
+      )}
+    </>
+  );
+}

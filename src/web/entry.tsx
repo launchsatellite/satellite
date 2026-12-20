@@ -11,9 +11,19 @@ const rootElement = document.getElementById("root");
 if (rootElement === null) throw new Error("The root element is missing from index.html");
 
 const follower = createCopyFollower(webApi);
-Object.defineProperty(window, "satellite", { value: createWebBridge(follower) });
+const { bridge, seen } = createWebBridge(
+  follower,
+  webApi,
+  (address) => new WebSocket(address),
+  (address) => {
+    window.open(address, "_blank", "noopener,noreferrer");
+  },
+  Object.hasOwn(window, "satelliteIsDriven"),
+);
+Object.defineProperty(window, "satellite", { value: bridge });
 const follow = () => {
   follower.seen(!document.hidden);
+  seen(!document.hidden);
 };
 document.addEventListener("visibilitychange", follow);
 follow();

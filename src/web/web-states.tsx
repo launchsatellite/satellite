@@ -29,6 +29,20 @@ function Centred({
   );
 }
 
+function SignIn({ size }: { size: "small" | "large" }) {
+  return (
+    <Button
+      size={size}
+      testId="web-sign-in"
+      onClick={() => {
+        location.reload();
+      }}
+    >
+      Sign in again
+    </Button>
+  );
+}
+
 export function LoginEnded() {
   return (
     <Centred
@@ -36,15 +50,7 @@ export function LoginEnded() {
       title="Your Vercel login ended"
       text="Sign in again to see your cloud copies."
     >
-      <Button
-        size="large"
-        testId="web-sign-in"
-        onClick={() => {
-          location.reload();
-        }}
-      >
-        Sign in again
-      </Button>
+      <SignIn size="large" />
     </Centred>
   );
 }
@@ -74,6 +80,19 @@ export function NoCopies() {
       title="No cloud copies yet"
       text="Add one from a project's menu in Satellite on your computer."
     />
+  );
+}
+
+export function LoginBanner() {
+  return (
+    <div
+      role="status"
+      data-testid="web-login-banner"
+      className="flex flex-none flex-wrap items-center justify-center gap-3 border-b border-line bg-side px-4 py-2 text-[12px] text-fg2"
+    >
+      Your Vercel login ended. Open terminals keep working.
+      <SignIn size="small" />
+    </div>
   );
 }
 

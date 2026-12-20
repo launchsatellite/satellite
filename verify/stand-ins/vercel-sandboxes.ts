@@ -91,6 +91,16 @@ export function openSession(folder: string, sandbox: string, call: string): void
   ]);
 }
 
+export function putToSleep(folder: string, sandbox: string): void {
+  const file = join(folder, standInSandboxesFile);
+  const state = saved.parse(JSON.parse(readFileSync(file, "utf8")));
+  Object.assign(state.sandboxes[sandbox] ?? {}, {
+    ...{ status: "stopped", statusUpdatedAt: Date.now(), currentSnapshotId: `snap-${sandbox}` },
+    savedFor: state.sandboxes[sandbox]?.["snapshotExpiration"],
+  });
+  writeFileSync(file, JSON.stringify(state));
+}
+
 export function heldFile(folder: string, sandbox: string): string {
   return join(folder, `stand-in-held-${sandbox}.json`);
 }
@@ -355,6 +365,10 @@ export async function answerSandboxes(
   }
   if (action === "/network-policy") {
     return { session: { ...run, networkPolicy: one["networkPolicy"] } };
+  }
+  if (action === "/interactive" && running !== undefined) {
+    const pass = { url: `wss://${running}.vercel.run/`, token: "stand-in-pass-for-one-terminal" };
+    return one["status"] === "running" ? pass : undefined;
   }
   if (action !== "/cmd" || running === undefined) return undefined;
   const { args } = command.parse(body());

@@ -15,6 +15,7 @@ import {
 } from "./cloud-copy.ts";
 import type { CloudNetwork } from "../shared/cloud-choices.ts";
 import { isWithin, networkOf, networkPolicy } from "./network.ts";
+import { terminalPass, type TerminalPass } from "./terminal-pass.ts";
 
 export interface CloudRequest {
   readonly method: "GET" | "POST" | "PATCH" | "DELETE";
@@ -55,10 +56,6 @@ export interface CopyRun {
   readonly endsAt: number;
   readonly running: boolean;
 }
-export interface TerminalPass {
-  readonly url: string;
-  readonly token: string;
-}
 export type CloudClient = ReturnType<typeof createCloudClient>;
 
 export class CloudRefusal extends Error {
@@ -86,7 +83,6 @@ const pagesLimit = 20;
 const goneStatus = 404;
 const outputChars = 8 * 1024 * 1024;
 const sandboxes = "/v2/sandboxes";
-const terminalUrl = /^wss:\/\/[a-z0-9-]+\.vercel\.run\//;
 const wider = "Vercel gave this copy a wider network than you chose";
 const unconfirmed = "Satellite couldn't confirm that copy";
 const listed = z.object({
@@ -110,10 +106,6 @@ const namedAnswer = z.object({
 const runAnswer = z.object({ session: runRecord });
 const savedAnswer = z.object({
   snapshot: z.object({ status: z.string(), expiresAt: z.number().optional() }),
-});
-const passAnswer = z.object({
-  url: z.string().max(2048).regex(terminalUrl),
-  token: z.string().regex(/^[A-Za-z0-9._~-]{16,512}$/),
 });
 const commandLine = z.union([
   z.object({ command: z.object({ exitCode: z.int().nullable() }) }),
@@ -472,7 +464,7 @@ export function createCloudClient(
     },
     async terminalPass(session: string): Promise<TerminalPass> {
       return parsed(
-        passAnswer,
+        terminalPass,
         await send({ method: "POST", path: `${runPath(session)}/interactive`, body: {} }),
       );
     },
