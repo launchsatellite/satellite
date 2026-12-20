@@ -305,6 +305,7 @@ export function createCloudClient(
         runNetwork,
         (): CloudNetwork => ({ kind: "anywhere" }),
       );
+      if (isWithin(kept, asked) && isWithin(asked, kept)) return;
       if (!isWithin(kept, asked)) {
         return giveUp(
           "Vercel didn't confirm that the copy that is on has the new network",
@@ -389,22 +390,26 @@ export function createCloudClient(
     },
     async tune(copy: CloudCopy, { quiet, keep, network }: CopyTuning): Promise<CloudCopy> {
       const choices = { ...copy, quiet: quiet ?? copy.quiet, keep: keep ?? copy.keep };
-      const answer = await send({
-        method: "PATCH",
-        path: sandboxPath(copy),
-        query: { projectId },
-        body: {
-          tags: copyTags(copy, choices, network ?? chosenNetwork(copy)),
-          ...(network === undefined ? {} : { networkPolicy: networkPolicy(network) }),
-          ...(keep === undefined ? {} : retention(keep)),
-        },
-      }).catch(async (error: unknown) => {
-        const narrows = network !== undefined && !isWithin(copy.network, network);
-        const runs = copy.state === "on" || copy.state === "waking";
-        if (narrows && runs && !isRefusal(error)) await confineRun(copy.session, network);
+      const narrows = network !== undefined && !isWithin(copy.network, network);
+      const runs = copy.state === "on" || copy.state === "waking";
+      let tuned: CloudCopy;
+      try {
+        const answer = await send({
+          method: "PATCH",
+          path: sandboxPath(copy),
+          query: { projectId },
+          body: {
+            tags: copyTags(copy, choices, network ?? chosenNetwork(copy)),
+            ...(network === undefined ? {} : { networkPolicy: networkPolicy(network) }),
+            ...(keep === undefined ? {} : retention(keep)),
+          },
+        });
+        tuned = await changed(copy, answer);
+      } catch (error) {
+        const settled = isRefusal(error) || error instanceof CloudTrouble;
+        if (narrows && runs && !settled) await confineRun(copy.session, network);
         throw error;
-      });
-      const tuned = await changed(copy, answer);
+      }
       if (!isWithin(tuned.network, network ?? copy.network)) {
         return giveUp(wider, "stopped", () => stopNow(tuned.session));
       }
