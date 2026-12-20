@@ -45,6 +45,7 @@ interface Options {
   savedStatus?: string;
   wakesOpen?: boolean;
   stopFails?: boolean;
+  afterStop?: object;
   unreadable?: boolean;
   work?: { names: string[]; more: number };
 }
@@ -60,6 +61,7 @@ function cloudWith({
   savedStatus = "deleted",
   wakesOpen = false,
   stopFails = false,
+  afterStop = {},
   unreadable = false,
   work,
 }: Options = {}) {
@@ -122,7 +124,7 @@ function cloudWith({
     }
     if (path.endsWith("/stop")) {
       if (stopFails) throw new CloudRefusal(500, "Not now.");
-      sandbox = { ...sandbox, status: "stopped" };
+      sandbox = { ...sandbox, status: "stopped", ...afterStop };
       return [{}];
     }
     if (path.includes("/snapshots/")) return [{ snapshot: { status: savedStatus } }];
@@ -372,6 +374,16 @@ describe("cloud copies", () => {
     );
     await expect(again.copies.act(id, "wake", "")).rejects.toThrow("changed meanwhile");
     await again.copies.stop();
+
+    for (const [afterStop, said] of [
+      [{ currentSessionId: "ses_2" }, "changed meanwhile"],
+      [{ status: "failed" }, "saving it failed"],
+    ] as const) {
+      const other = await kept({ afterStop });
+      await expect(other.copies.act(id, "restart", "")).rejects.toThrow(said);
+      expect(other.left()?.["status"]).not.toBe("running");
+      await other.copies.stop();
+    }
 
     const held = await kept({ stopFails: true });
     await expect(held.copies.act(id, "restart", "")).rejects.toThrow("Not now");

@@ -779,6 +779,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   };
   const [askedAct, setAskedAct] = useState<AskedAct | null>(null);
   const askedCopy = askedAct === null ? undefined : cloudPlaces.copies.get(askedAct.id);
+  if (askedAct !== null && askedCopy === undefined) setAskedAct(null);
   const actOn = (copy: CloudCopyView, act: CloudAct) => {
     setAskedAct(null);
     void invoke("cloud.act", { copy: copy.id, act, unpushed: copy.unpushed }).then((answer) => {
@@ -1416,6 +1417,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     closing.question !== null ||
     asking !== null ||
     pasting !== null ||
+    askedAct !== null ||
     creating;
   const liveTerminals = allSessions
     .filter((tab) => tab.status !== "stopped")

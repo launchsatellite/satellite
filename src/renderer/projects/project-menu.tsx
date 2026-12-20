@@ -1,7 +1,7 @@
 import { Menu } from "@base-ui/react/menu";
 import { useEffect, useRef, useState } from "react";
 import type { CloudCopyView } from "../../shared/bridge-contract.ts";
-import { copyActs, type CopyAct } from "../cloud/cloud-words.ts";
+import { copyActs, waitingWords, type CopyAct } from "../cloud/cloud-words.ts";
 import { CopyReadout } from "../cloud/tucked-card.tsx";
 import { Icon, type IconName } from "../ui/icon.tsx";
 import { MenuItem, menuLine, menuLook } from "../ui/menu.tsx";
@@ -53,6 +53,7 @@ export function ProjectMenu({
   useEffect(() => {
     if (moved > 0) trigger.current?.focus();
   }, [moved]);
+  const opensPage = copy === undefined || waitingWords(copy).act === "page";
   const items: Item[] = [
     {
       key: "new-workspace",
@@ -60,13 +61,13 @@ export function ProjectMenu({
       label: "New workspace",
       run: missing ? undefined : onNewWorkspace,
     },
-    ...(onAddCloudCopy === undefined || copy !== undefined
+    ...(onAddCloudCopy === undefined || !opensPage
       ? []
       : [
           {
             key: "cloud",
             icon: "cloud",
-            label: "Add a cloud copy",
+            label: copy === undefined ? "Add a cloud copy" : "Show its cloud steps",
             run: missing ? undefined : onAddCloudCopy,
           } as const,
         ]),
@@ -77,7 +78,7 @@ export function ProjectMenu({
   ];
   const acts = copy === undefined ? [] : copyActs(copy);
   const choose =
-    (run: () => void, moves = false) =>
+    (run: () => void, moves = false, keepsFocus = moves) =>
     () => {
       chosen.current = moves
         ? () => {
@@ -85,7 +86,7 @@ export function ProjectMenu({
             setMoved((count) => count + 1);
           }
         : run;
-      returnsFocus.current = moves;
+      returnsFocus.current = keepsFocus;
     };
   return (
     <Menu.Root
@@ -153,9 +154,13 @@ export function ProjectMenu({
                     label={one.act === "remove" ? "Remove the cloud copy…" : one.name}
                     testId={`menu-${testId}-cloud-${one.act}`}
                     danger={one.act === "remove"}
-                    onClick={choose(() => {
-                      onCloudAct(one);
-                    })}
+                    onClick={choose(
+                      () => {
+                        onCloudAct(one);
+                      },
+                      false,
+                      !one.asks,
+                    )}
                   />
                 ))}
               </Menu.Group>

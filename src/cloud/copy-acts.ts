@@ -113,7 +113,11 @@ export async function sleepCopy(
   for (let tries = 0; tries < asleepTries; tries += 1) {
     const copy = (await client.list(signal)).find(({ id }) => id === one.copy.id);
     if (copy === undefined) throw new ActRefusal("gone", "That copy is gone.");
-    if (fitsAct("wake", copy.state)) return copy;
+    if (copy.session !== one.copy.session) throw new ActRefusal("changed", movedOn);
+    if (copy.state === "asleep") return copy;
+    if (copy.state === "failed") {
+      throw new ActRefusal("unconfirmed", "That copy stopped, but Vercel says saving it failed.");
+    }
     await delay(asleepEveryMs, undefined, { signal });
   }
   throw new ActRefusal("unconfirmed", "That copy is still stopping. Wake it once it's asleep.");
