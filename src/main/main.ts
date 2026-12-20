@@ -389,7 +389,7 @@ function assemble(home: string): Parts {
   const clone = createProjectClone({
     shown: isCloudShown,
     home,
-    choose: () => chooseCloneFolder(mainWindow()),
+    choose: (repository) => chooseCloneFolder(mainWindow(), repository),
     add: projects.add,
     run: runTool,
   });

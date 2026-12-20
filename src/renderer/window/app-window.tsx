@@ -793,9 +793,9 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     const copy = copyOf.get(projectId);
     if (copy !== undefined) select({ projectId: toCloud ? copy.id : projectId, workspace: "main" });
   };
-  const [cloning, setCloning] = useState<string | null>(null);
+  const [cloning, setCloning] = useState<{ id: string; name: string } | null>(null);
   const cloneCopy = (copy: CloudCopyView) => {
-    setCloning(copy.id);
+    setCloning({ id: copy.id, name: cloudPlace(copy).name });
     void clone(copy.repository).then((cloned) => {
       setCloning(null);
       if (cloned === undefined) return;

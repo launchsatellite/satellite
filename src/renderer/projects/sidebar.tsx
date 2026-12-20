@@ -64,7 +64,7 @@ interface SidebarProps {
   tabsFor: (ref: WorkspaceRef) => readonly SessionTab[];
   copyOf: ReadonlyMap<string, CloudCopyView>;
   alone: ReadonlyMap<string, CloudCopyView>;
-  cloning: string | null;
+  cloning: { id: string; name: string } | null;
   onClone: (copy: CloudCopyView) => void;
   onCancelClone: () => void;
   cloudInFront: (projectId: string) => boolean;
@@ -972,7 +972,8 @@ export function Sidebar({
   const rows = projectRows([...listed, ...[...alone.values()].map(cloudPlace)], pinned);
   const cloneOf = (copy: CloudCopyView | undefined): CloneAct | undefined =>
     copy && {
-      state: cloning === null ? "free" : cloning === copy.id ? "here" : "elsewhere",
+      state: cloning === null ? "free" : cloning.id === copy.id ? "here" : "elsewhere",
+      orphan: cloning === null || alone.has(cloning.id) ? null : cloning.name,
       onStart: () => {
         onClone(copy);
       },
