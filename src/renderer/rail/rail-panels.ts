@@ -1,4 +1,12 @@
-export const panelIds = ["ready", "changes", "worktrees", "running", "commits", "files"] as const;
+export const panelIds = [
+  "cloud",
+  "ready",
+  "changes",
+  "worktrees",
+  "running",
+  "commits",
+  "files",
+] as const;
 export type PanelId = (typeof panelIds)[number];
 
 const usual: ReadonlySet<PanelId> = new Set(["ready", "changes", "files"]);

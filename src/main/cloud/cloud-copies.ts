@@ -18,7 +18,7 @@ import {
   stopCopy,
   wakeCopy,
 } from "../../cloud/copy-acts.ts";
-import { leaseMs, readReport } from "../../cloud/copy-renewal.ts";
+import { leaseMs, quietAt, readReport } from "../../cloud/copy-renewal.ts";
 import {
   kitArguments,
   type CopyReport,
@@ -32,6 +32,7 @@ import type {
   BridgeRequest,
   CloudAct,
   CloudCopyView,
+  CloudSize,
   CloudTeam,
   CloudView,
   SessionStatus,
@@ -47,8 +48,13 @@ interface Making {
   readonly asked: Asked;
   readonly problem: string | null;
 }
+interface ActDetails {
+  readonly unpushed: string;
+  readonly size: CloudSize | null;
+}
 interface Known extends ReadCopy {
   readonly isNew: boolean;
+  quietAt: number | null;
 }
 
 const listEveryMs = 60_000;
@@ -58,6 +64,8 @@ const prepareMs = 30_000;
 const undoMs = 40_000;
 const lateMs = 4000;
 const hobbyLimitMs = 45 * minuteMs;
+const proLimitMs = 24 * 60 * minuteMs;
+const sameMs = 5000;
 const goneStatus = 404;
 const asleepStatus = 410;
 const troubles = { gone: "not-found", changed: "refused", unconfirmed: "failed" } as const;
@@ -75,7 +83,19 @@ function shownMaking(id: string, { asked, problem }: Making): CloudCopyView {
   const { repository, agent, size, quiet } = asked;
   const state = problem === null ? "making" : "failed";
   const nothing = { working: false, unpushed: "", since: 0, workspaces: [], sessions: [] };
-  return { id, repository, agent, size, quiet, state, step: "start", problem, ...nothing };
+  const never = { sleepsAt: null, stopsAt: null };
+  return {
+    id,
+    repository,
+    agent,
+    size,
+    quiet,
+    state,
+    step: "start",
+    problem,
+    ...nothing,
+    ...never,
+  };
 }
 
 function problemOf(report: CopyReport | null): string | null {
@@ -88,17 +108,26 @@ function problemOf(report: CopyReport | null): string | null {
   return said;
 }
 
+const needsPro = "That size or quiet time needs Vercel's Pro plan.";
 const unreached = "Satellite couldn't reach that session. It may still run in the copy.";
 
 const actStates = {
   stop: "stopping",
   restart: "waking",
+  resize: "waking",
   wake: "waking",
   remove: "removing",
   retry: "making",
 } as const;
 
-function shownCopy(one: Known, act: CloudAct | undefined): CloudCopyView[] {
+function limitsOf({ copy, problem, quietAt: at }: Known, free: boolean) {
+  if (copy.state !== "on" || copy.changedAt === 0) return { sleepsAt: null, stopsAt: null };
+  const stopsAt = copy.changedAt + (free ? hobbyLimitMs : proLimitMs);
+  const isSure = !free && at !== null && problem === null;
+  return { stopsAt, sleepsAt: isSure ? Math.min(at, stopsAt) : stopsAt };
+}
+
+function shownCopy(one: Known, act: CloudAct | undefined, free: boolean): CloudCopyView[] {
   const { copy, report, problem, isNew } = one;
   const { id, repository, agent, size, quiet, state } = copy;
   if (copy.kind !== "project" || repository === null) return [];
@@ -108,7 +137,7 @@ function shownCopy(one: Known, act: CloudAct | undefined): CloudCopyView[] {
     {
       ...{ id, repository, agent, size, quiet },
       state:
-        act !== undefined
+        act !== undefined && !(act === "resize" && state === "asleep")
           ? actStates[act]
           : making
             ? step === "failed"
@@ -118,6 +147,7 @@ function shownCopy(one: Known, act: CloudAct | undefined): CloudCopyView[] {
       working: report?.sessions.some(({ status }) => status === "working") ?? false,
       unpushed: unpushedIn(one),
       since: copy.changedAt,
+      ...(act === undefined ? limitsOf(one, free) : { sleepsAt: null, stopsAt: null }),
       workspaces: report?.workspaces ?? [],
       sessions: report?.sessions.filter(({ program }) => program !== "github") ?? [],
       step,
@@ -165,7 +195,14 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
             continue;
           }
           if (!isCurrent()) return;
-          if (next.stamp !== one.report?.stamp || one.problem !== null) {
+          const { quiet, changedAt } = one.copy;
+          const at = quietAt(quiet, changedAt, next, Date.now());
+          const moved =
+            at === null || one.quietAt === null
+              ? at !== one.quietAt
+              : Math.abs(at - one.quietAt) > sameMs;
+          if (moved || next.stamp !== one.report?.stamp || one.problem !== null) {
+            one.quietAt = at;
             one.report = next;
             one.problem = null;
             changed();
@@ -208,7 +245,9 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
       if (making.has(copy.id)) continue;
       const before = known.get(copy.id);
       const same = before?.copy.session === copy.session && copy.state === "on";
-      const one = same ? before : { copy, report: null, problem: null, isNew: false };
+      const one = same
+        ? before
+        : { copy, report: null, problem: null, isNew: false, quietAt: null };
       one.copy = copy;
       known.set(copy.id, one);
       if (copy.state === "on") void watch(client, one, signal);
@@ -296,7 +335,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
       made = true;
       making.delete(id);
       const on = { ...copy, state: "on" } as const;
-      const one: Known = { copy: on, report: null, problem: null, isNew: true };
+      const one: Known = { copy: on, report: null, problem: null, isNew: true, quietAt: null };
       known.set(id, one);
       changed();
       void watch(client, one, signal);
@@ -326,7 +365,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     of: Team,
     one: Known,
     act: CloudAct,
-    unpushed: string,
+    { unpushed, size }: ActDetails,
     signal: AbortSignal,
   ) => {
     const reach = async (limit: AbortSignal): Promise<CloudClient> => {
@@ -343,6 +382,12 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     else if (act === "restart") {
       const asleep = await sleepCopy(client, current, cloudProblem, signal);
       await wakeCopy(await reach(AbortSignal.timeout(undoMs)), asleep, signal);
+    } else if (act === "resize") {
+      if (size === null) throw new BridgeFailure("refused", "Choose a size first.");
+      const isOn = fresh.state === "on";
+      const asleep = isOn ? await sleepCopy(client, current, cloudProblem, signal) : fresh;
+      const sized = await client.resize(asleep, size);
+      if (isOn) await wakeCopy(await reach(AbortSignal.timeout(undoMs)), sized, signal);
     } else if (act === "wake") await wakeCopy(client, fresh, signal);
     else if (act === "retry") await retry(client, current);
     else {
@@ -355,11 +400,11 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     of: Team,
     one: Known,
     act: CloudAct,
-    unpushed: string,
+    asked: ActDetails,
     signal: AbortSignal,
   ) => {
     try {
-      await perform(of, one, act, unpushed, signal);
+      await perform(of, one, act, asked, signal);
     } finally {
       if (!signal.aborted) await lookAgain(of, signal);
     }
@@ -395,7 +440,12 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
   };
 
   return {
-    async act(id: string, act: CloudAct, unpushed: string): Promise<void> {
+    async act(
+      id: string,
+      act: CloudAct,
+      unpushed: string,
+      size: CloudSize | null = null,
+    ): Promise<void> {
       const of = team;
       const one = known.get(id);
       if (of === null || one === undefined) {
@@ -408,9 +458,10 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
       const fits =
         act === "retry" ? state === "on" && one.report?.step === "failed" : fitsAct(act, state);
       if (!fits) throw new BridgeFailure("refused", movedOn);
+      if (size === 8 && isFree(of.plan)) throw new BridgeFailure("refused", needsPro);
       acting.set(id, act);
       changed();
-      const job = runAct(of, one, act, unpushed, following.signal);
+      const job = runAct(of, one, act, { unpushed, size }, following.signal);
       const settled = job.then(
         () => undefined,
         () => undefined,
@@ -433,7 +484,9 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
       read,
       problem,
       list: [
-        ...[...known.values()].flatMap((one) => shownCopy(one, acting.get(one.copy.id))),
+        ...[...known.values()].flatMap((one) =>
+          shownCopy(one, acting.get(one.copy.id), team === null || isFree(team.plan)),
+        ),
         ...[...making].map(([id, one]) => shownMaking(id, one)),
       ],
     }),
@@ -490,7 +543,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
       if (of === null) throw new BridgeFailure("refused", "Connect Vercel and pick a team first.");
       if (!read) throw new BridgeFailure("limit", "Satellite is still reading your cloud copies.");
       if (isFree(of.plan) && (asked.size === 8 || asked.quiet === "2h")) {
-        throw new BridgeFailure("refused", "That size or quiet time needs Vercel's Pro plan.");
+        throw new BridgeFailure("refused", needsPro);
       }
       if ([...making.values()].some((one) => one.problem === null)) {
         throw new BridgeFailure("limit", "Satellite is still making another copy. Try again soon.");

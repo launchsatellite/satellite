@@ -17,7 +17,10 @@ const made = z.object({
   timeout: z.number(),
   tags: z.record(z.string(), z.string()),
 });
-const changed = z.object({ tags: z.record(z.string(), z.string()) });
+const changed = z.object({
+  tags: z.record(z.string(), z.string()).optional(),
+  resources: z.object({ vcpus: z.number() }).optional(),
+});
 const command = z.object({ args: z.array(z.string()) });
 const project = {
   id: "prj_verify",
@@ -67,6 +70,10 @@ export function openSession(folder: string, sandbox: string, call: string): void
   ]);
 }
 
+function quietFor(folder: string): number {
+  return existsSync(join(folder, "..", "copy-quiet")) ? 26 * 60_000 : 0;
+}
+
 function reportOf(folder: string, sandbox: string) {
   const isReady = existsSync(join(folder, "..", "copy-signed-in"));
   const sessions = sessionsIn(folder, sandbox).map((one) => ({
@@ -74,7 +81,13 @@ function reportOf(folder: string, sandbox: string) {
     ...{ reported: true, activeAt: 1, createdAt: 1, places: [] },
   }));
   const report = {
-    ...{ version: "0", at: 1, activeAt: 1, step: isReady ? "ready" : "github", setup: "none" },
+    ...{
+      version: "0",
+      at: 1 + quietFor(folder),
+      activeAt: 1,
+      step: isReady ? "ready" : "github",
+      setup: "none",
+    },
     ...{ github: null, problem: null, workspaces: isReady ? workspaces : [], sessions },
     unpushed: isReady ? { names: ["fix/login"], more: 0 } : null,
   };
@@ -119,7 +132,11 @@ export async function answerSandboxes(
     return keep({});
   }
   if (path === "/v2/sandboxes") {
-    return { sandboxes: Object.values(state.sandboxes), pagination: { next: null } };
+    const sandboxes = Object.values(state.sandboxes).map((one) => ({
+      ...one,
+      statusUpdatedAt: Number(one["statusUpdatedAt"]) - quietFor(folder),
+    }));
+    return { sandboxes, pagination: { next: null } };
   }
   const [, named, fork] = sandboxName.exec(path) ?? [];
   if (path === "/v3/sandboxes" || fork !== undefined) {
@@ -144,8 +161,11 @@ export async function answerSandboxes(
       );
       return keep({});
     }
-    if (method === "PATCH") one.tags = changed.parse(body()).tags;
-    else one["status"] = "running";
+    if (method === "PATCH") {
+      const { tags, resources } = changed.parse(body());
+      if (tags !== undefined) one.tags = tags;
+      if (resources !== undefined) one["vcpus"] = resources.vcpus;
+    } else one["status"] = "running";
     return keep({ sandbox: one });
   }
   const run = { id: one["currentSessionId"], status: "running", createdAt: 1, timeout: 900_000 };

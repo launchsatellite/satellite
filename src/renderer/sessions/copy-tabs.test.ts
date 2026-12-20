@@ -14,6 +14,8 @@ const copy = (more: Partial<CloudCopyView> = {}): CloudCopyView => ({
     working: false,
     unpushed: "",
     since: 0,
+    sleepsAt: null,
+    stopsAt: null,
     step: "ready",
     problem: null,
     workspaces: [],

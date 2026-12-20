@@ -1,4 +1,4 @@
-import type { CloudAct, CloudCopyView } from "../../shared/bridge-contract.ts";
+import type { CloudAct, CloudCopyView, CloudView } from "../../shared/bridge-contract.ts";
 import { ageReadout } from "../processes/process-words.ts";
 
 const steps: Record<NonNullable<CloudCopyView["step"]>, string> = {
@@ -17,13 +17,36 @@ const states = {
   removing: "Removing",
 };
 
+export const stateNames: Record<CloudCopyView["state"], string> = {
+  making: "Being made",
+  on: "On",
+  waking: "Waking",
+  stopping: "Stopping",
+  asleep: "Asleep",
+  failed: "Couldn't start",
+  removing: "Removing",
+};
+const minuteMs = 60_000;
+const soonMs = 5 * minuteMs;
+
+export function isPro(cloud: CloudView | null | undefined): boolean {
+  const plan = cloud?.account.state === "connected" ? cloud.account.team?.plan : undefined;
+  return plan === "pro" || plan === "enterprise";
+}
+
 export function isOpen({ state, step }: CloudCopyView): boolean {
   return state === "on" && step === "ready";
 }
 
-export function copyReadout(copy: CloudCopyView, now: number): string {
+export function copyReadout(
+  copy: Pick<CloudCopyView, "state" | "step" | "since" | "sleepsAt">,
+  now: number,
+): string {
   if (copy.state === "making") return copy.step === null ? "Starting" : steps[copy.step];
   if (copy.state !== "on") return states[copy.state];
+  const left = copy.sleepsAt === null ? Infinity : copy.sleepsAt - now;
+  if (left <= 0) return "Sleeps soon";
+  if (left <= soonMs) return `Sleeps in ${String(Math.ceil(left / minuteMs))}M`;
   return copy.since === 0 ? "On" : `On ${ageReadout(Math.max(0, now - copy.since))}`;
 }
 
@@ -68,6 +91,9 @@ export function copyActs({ state, step, working }: CloudCopyView): CopyAct[] {
       ? [{ act: "wake", name: "Wake", asks: false } as const]
       : [{ act: "stop", name: "Stop", asks: working } as const]),
     ...(state === "on" ? [{ act: "restart", name: "Restart", asks: working } as const] : []),
+    ...(state === "on" || state === "asleep"
+      ? [{ act: "resize", name: "Change size…", asks: true } as const]
+      : []),
     { act: "remove", name: "Remove…", asks: true },
   ];
 }

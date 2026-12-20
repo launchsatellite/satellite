@@ -11,6 +11,7 @@ export interface PanelView {
 }
 
 const names: Record<PanelId, string> = {
+  cloud: "Cloud",
   ready: "Ready",
   changes: "Changes",
   worktrees: "Worktrees",

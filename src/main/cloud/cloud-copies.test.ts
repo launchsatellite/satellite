@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { CloudRefusal, type CloudRequest } from "../../cloud/cloud-client.ts";
 import type { SessionOpen } from "../../cloud/kit-calls.ts";
@@ -47,6 +48,9 @@ interface Options {
   stopFails?: boolean;
   afterStop?: object;
   unreadable?: boolean;
+  startedAt?: number;
+  network?: object;
+  idleMs?: number;
   work?: { names: string[]; more: number };
 }
 
@@ -63,6 +67,9 @@ function cloudWith({
   stopFails = false,
   afterStop = {},
   unreadable = false,
+  startedAt = 1,
+  network: networkPolicy = { mode: "deny-all" },
+  idleMs = 0,
   work,
 }: Options = {}) {
   const requests: CloudRequest[] = [];
@@ -71,8 +78,7 @@ function cloudWith({
   let base: object[] = [];
   let sandbox: Record<string, unknown> | null = null;
   const make = (name: string, body: object) => {
-    const times = { createdAt: 1, statusUpdatedAt: 1, currentSessionId: "ses_1" };
-    const networkPolicy = { mode: "deny-all" };
+    const times = { createdAt: 1, statusUpdatedAt: startedAt, currentSessionId: "ses_1" };
     sandbox = {
       vcpus: 4,
       region: "fra1",
@@ -84,7 +90,7 @@ function cloudWith({
     };
   };
   const report = () => ({
-    ...{ version: kitVersion, stamp: "b".repeat(64), at: 1, activeAt: 1 },
+    ...{ version: kitVersion, stamp: "b".repeat(64), at: 1 + idleMs, activeAt: 1 },
     step: work === undefined ? "github" : "ready",
     ...{ setup: "none", github: null, problem, unpushed: work ?? null, workspaces: [] },
     sessions: [],
@@ -119,7 +125,8 @@ function cloudWith({
     }
     if (method === "PATCH") {
       if (noteFails) throw new CloudRefusal(500, "Try later.");
-      sandbox = { ...sandbox, ...body };
+      const networkPolicy = sandbox?.["networkPolicy"];
+      sandbox = { ...sandbox, ...body, networkPolicy };
       return [{ sandbox }];
     }
     if (path.endsWith("/stop")) {
@@ -166,8 +173,8 @@ function cloudWith({
     () => undefined,
   );
   const shown = () => copies.view().list[0];
-  const follow = async () => {
-    copies.follow(mine);
+  const follow = async (plan: "hobby" | "pro" = "hobby") => {
+    copies.follow({ ...mine, plan });
     await vi.waitFor(() => {
       expect(copies.view().read).toBe(true);
     });
@@ -203,6 +210,37 @@ function cloudWith({
 }
 
 describe("cloud copies", () => {
+  it("says when a quiet copy sleeps, and never later than its plan allows", async () => {
+    const minute = 60_000;
+    const now = Date.now();
+    for (const [plan, onFor, idle, sleepsIn, stopsIn] of [
+      ["pro", 40, 27, 3, 1400],
+      ["pro", 1438, 5, 2, 2],
+      ["hobby", 41, 27, 4, 4],
+    ] as const) {
+      const startedAt = now - onFor * minute;
+      const { copies, follow, make, shown } = cloudWith({
+        ...{ startedAt, idleMs: idle * minute, work: { names: [], more: 0 } },
+      });
+      make(`satellite-${randomUUID()}`, {
+        tags: {
+          satellite: "project",
+          repository: "acme/shop",
+          settings: "claude 30m expire listed",
+        },
+      });
+      await follow(plan);
+      await vi.waitFor(() => {
+        expect(shown()?.step).toBe("ready");
+      });
+      expect(shown()?.stopsAt).toBe(now + stopsIn * minute);
+      const left = (shown()?.sleepsAt ?? 0) - now;
+      expect(Math.round(left / minute)).toBe(sleepsIn);
+      copies.follow(null);
+      await copies.stop();
+    }
+  });
+
   it("makes one from the base, behind the listed network, and follows its steps", async () => {
     const { copies, follow, requests, called, shown, make, left } = cloudWith();
     await follow();
@@ -374,6 +412,28 @@ describe("cloud copies", () => {
     );
     await expect(again.copies.act(id, "wake", "")).rejects.toThrow("changed meanwhile");
     await again.copies.stop();
+
+    for (const [state, after] of [
+      ["running", "running"],
+      ["stopped", "stopped"],
+    ] as const) {
+      const sized = await kept({ state, work: { names: ["fix/login"], more: 0 } });
+      if (state === "running") await sized.reads({ step: "ready" });
+      await expect(sized.copies.act(id, "resize", "", 8)).rejects.toThrow("Pro plan");
+      await sized.copies.act(id, "resize", "", 2);
+      expect(sized.left()).toMatchObject({
+        status: after,
+        resources: { vcpus: 2, memory: 4096 },
+      });
+      expect(sized.requests.some(({ path }) => path.endsWith("/stop"))).toBe(state === "running");
+      await sized.copies.stop();
+    }
+    const opened = await kept({ state: "stopped", network: { mode: "allow-all" } });
+    await opened.copies.act(id, "resize", "", 2);
+    expect(opened.left()).toMatchObject({ tags: { settings: "claude 30m expire listed" } });
+    await expect(opened.copies.act(id, "wake", "")).rejects.toThrow("wider network");
+    expect(opened.left()).toMatchObject({ status: "stopped" });
+    await opened.copies.stop();
 
     for (const [afterStop, said] of [
       [{ currentSessionId: "ses_2" }, "changed meanwhile"],

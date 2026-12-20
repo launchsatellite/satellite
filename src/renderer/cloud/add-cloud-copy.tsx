@@ -1,3 +1,4 @@
+import { isPro } from "./cloud-words.ts";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import {
   agentId,
@@ -54,11 +55,6 @@ const sizes = ["2", "4", "8"] as const;
 const quiets = ["15m", "30m", "2h"] as const;
 const quietNames = { "15m": "15 minutes", "30m": "30 minutes", "2h": "2 hours" } as const;
 const note = "text-[12px] text-dim";
-
-function isPro(cloud: CloudView): boolean {
-  const plan = cloud.account.state === "connected" ? cloud.account.team?.plan : undefined;
-  return plan === "pro" || plan === "enterprise";
-}
 
 const emptyDraft: Draft = { agent: null, size: "4", quiet: "30m", setup: "" };
 const stateSentences: Partial<Record<CloudCopyView["state"], string>> = {

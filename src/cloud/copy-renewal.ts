@@ -9,16 +9,25 @@ export const leaseMs = 20 * minuteMs;
 const reportChars = 2 * 1024 * 1024;
 const reportMs = 30_000;
 
+export function quietAt(
+  quiet: CloudCopy["quiet"],
+  startedAt: number,
+  report: Pick<CopyReport, "at" | "activeAt" | "sessions" | "setup" | "step">,
+  now: number,
+): number | null {
+  if (report.step === "clone" || report.setup === "running" || hasWorkingAgent(report)) return null;
+  const idleMs = Math.max(0, report.at - report.activeAt);
+  return Math.max(startedAt, now - idleMs) + quietMs[quiet];
+}
+
 export function renewalOf(
   quiet: CloudCopy["quiet"],
   run: { readonly startedAt: number; readonly endsAt: number },
   report: Pick<CopyReport, "at" | "activeAt" | "sessions" | "setup" | "step">,
   now: number,
 ): Renewal {
-  const works = report.step === "clone" || report.setup === "running" || hasWorkingAgent(report);
-  const idleMs = Math.max(0, report.at - report.activeAt);
-  const lastWork = Math.max(run.startedAt, now - idleMs);
-  if (!works && now - lastWork >= quietMs[quiet]) return { kind: "stop" };
+  const sleepsAt = quietAt(quiet, run.startedAt, report, now);
+  if (sleepsAt !== null && now >= sleepsAt) return { kind: "stop" };
   return { kind: "extend", ms: Math.max(0, leaseMs - (run.endsAt - now)) };
 }
 

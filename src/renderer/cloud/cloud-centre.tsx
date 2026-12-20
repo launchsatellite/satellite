@@ -1,3 +1,4 @@
+import { CommandButton } from "../commands/commands-context.tsx";
 import type { ReactNode } from "react";
 import type { CloudCopyView, WorkspaceView } from "../../shared/bridge-contract.ts";
 import { visibleText } from "../../shared/visible-text.ts";
@@ -12,6 +13,7 @@ export function CloudHeader({
   name,
   workspace,
   copy,
+  railHidden,
   frame,
   edges,
   lead,
@@ -19,6 +21,7 @@ export function CloudHeader({
   name: string;
   workspace: WorkspaceView;
   copy: CloudCopyView;
+  railHidden: boolean;
   frame: Frame;
   edges: { left: number; right: number };
   lead: ReactNode;
@@ -55,6 +58,17 @@ export function CloudHeader({
         Cloud
         <CopyReadout copy={copy} />
       </span>
+      {railHidden && (
+        <CommandButton
+          command="rail.toggle"
+          variant="ghost"
+          size="small"
+          icon="rail"
+          label="Show the rail"
+          tooltip="Show the rail"
+          testId="rail-show"
+        />
+      )}
     </TopRow>
   );
 }
