@@ -8,6 +8,10 @@ export interface ReadCopy {
   problem: string | null;
 }
 
+interface NotedCopy extends Pick<ReadCopy, "report" | "problem"> {
+  readonly copy: Pick<CloudCopy, "state" | "unpushed">;
+}
+
 const namedChars = 190;
 
 function leftIn({ step, unpushed }: CopyReport): string {
@@ -15,7 +19,7 @@ function leftIn({ step, unpushed }: CopyReport): string {
   return isUncloned ? "" : visibleText(unpushedTag(unpushed)).slice(0, namedChars);
 }
 
-export function unpushedIn({ copy, report, problem }: ReadCopy): string {
+export function unpushedIn({ copy, report, problem }: NotedCopy): string {
   if (report === null) {
     return copy.state === "on" ? unpushedSoFar(copy.unpushed) : copy.unpushed;
   }

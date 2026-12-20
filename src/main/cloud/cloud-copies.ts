@@ -8,7 +8,7 @@ import {
   type CloudSend,
   type CopyTuning,
 } from "../../cloud/cloud-client.ts";
-import { copyName, minuteMs, unknownWork, type CloudCopy } from "../../cloud/cloud-copy.ts";
+import { copyName, unknownWork, type CloudCopy } from "../../cloud/cloud-copy.ts";
 import {
   ActRefusal,
   fitsAct,
@@ -22,17 +22,20 @@ import {
   wakeCopy,
 } from "../../cloud/copy-acts.ts";
 import { askCopy, CopyRefusal } from "../../cloud/copy-ask.ts";
-import { leaseMs, quietAt, readReport } from "../../cloud/copy-renewal.ts";
+import { quietAt } from "../../cloud/copy-quiet.ts";
+import { leaseMs, readReport } from "../../cloud/copy-renewal.ts";
+import { hobbyLimitMs, shownCopy, type Doing } from "../../cloud/copy-view.ts";
 import {
   type AskedChannel,
   kitArguments,
+  kitPath,
   type CopyReport,
   type HeardKey,
   type kitCalls,
   type SessionOpen,
 } from "../../cloud/kit-calls.ts";
-import { callKit, kitPath, uploadKit, type Kit } from "../../cloud/kit-upload.ts";
-import { unpushedIn, type ReadCopy } from "../../cloud/unpushed-work.ts";
+import { callKit, uploadKit, type Kit } from "../../cloud/kit-upload.ts";
+import type { ReadCopy } from "../../cloud/unpushed-work.ts";
 import type {
   BridgeRequest,
   CloudAct,
@@ -55,7 +58,6 @@ import type { Vercel } from "./vercel-command.ts";
 
 type Team = Pick<CloudTeam, "id" | "plan">;
 type Asked = BridgeRequest<"cloud.add">;
-type Doing = CloudAct | "keep" | "change";
 interface Making {
   readonly asked: Asked;
   readonly problem: string | null;
@@ -82,8 +84,6 @@ const pauseMs = 1000;
 const prepareMs = 30_000;
 const undoMs = 40_000;
 const lateMs = 4000;
-const hobbyLimitMs = 45 * minuteMs;
-const proLimitMs = 24 * 60 * minuteMs;
 const sameMs = 5000;
 const goneStatus = 404;
 const asleepStatus = 410;
@@ -128,80 +128,14 @@ function shownMaking(id: string, { asked, problem }: Making): CloudCopyView {
   };
 }
 
-function problemOf(report: CopyReport | null): string | null {
-  if (report === null) return null;
-  const said = report.problem === "" ? null : report.problem;
-  if (report.step === "failed") return said ?? "This copy couldn't clone its repository.";
-  if (report.setup === "failed") {
-    return "The setup command failed. The copy is ready without what it should have set up.";
-  }
-  return said;
-}
-
 const needsPro = "That size or quiet time needs Vercel's Pro plan.";
 const unreached = "Satellite couldn't reach that session. It may still run in the copy.";
-
-const actStates = {
-  stop: "stopping",
-  restart: "waking",
-  resize: "waking",
-  wake: "waking",
-  remove: "removing",
-  retry: "making",
-  keep: "waking",
-} as const;
-
-function movingState(
-  doing: Doing | undefined,
-  state: CloudCopyView["state"],
-): CloudCopyView["state"] | undefined {
-  if (doing === undefined || doing === "change") return undefined;
-  return doing === "resize" && state === "asleep" ? undefined : actStates[doing];
-}
-
-function heldIn(report: CopyReport | null): Pick<CloudCopyView, "setup" | "variables" | "github"> {
-  if (report === null) return { setup: null, variables: null, github: null };
-  const { setup: state, setupCommand: command, variables, github } = report;
-  return { setup: { command, state }, variables, github };
-}
-
-function limitsOf({ copy, problem, quietAt: at }: Known, free: boolean) {
-  if (copy.state !== "on" || copy.changedAt === 0) return { sleepsAt: null, stopsAt: null };
-  const stopsAt = copy.changedAt + (free ? hobbyLimitMs : proLimitMs);
-  const isSure = !free && at !== null && problem === null;
-  return { stopsAt, sleepsAt: isSure ? Math.min(at, stopsAt) : stopsAt };
-}
 
 function newReads(): Pick<Known, "inSlot" | "finding"> {
   return {
     inSlot: createReadQueue(readSlots, readsWaiting, queueFull),
     finding: new AbortController(),
   };
-}
-
-function shownCopy(one: Known, doing: Doing | undefined, free: boolean): CloudCopyView[] {
-  const { copy, report, problem, isNew } = one;
-  const { id, repository, agent, size, quiet, state, keep, network, confined, deletedAt } = copy;
-  if (copy.kind !== "project" || repository === null) return [];
-  const step = report?.step ?? (isNew ? "start" : null);
-  const making = state === "on" && step !== null && step !== "ready";
-  const moving = movingState(doing, state);
-  return [
-    {
-      ...{ id, repository, agent, size, quiet, keep, network, confined, deletedAt },
-      ...heldIn(report),
-      state: moving ?? (making ? (step === "failed" ? "failed" : "making") : state),
-      working: report?.sessions.some(({ status }) => status === "working") ?? false,
-      unpushed: unpushedIn(one),
-      since: copy.changedAt,
-      ...(moving === undefined ? limitsOf(one, free) : { sleepsAt: null, stopsAt: null }),
-      workspaces: report?.workspaces ?? [],
-      agents: report?.agents ?? [],
-      sessions: report?.sessions.filter(({ program }) => program !== "github") ?? [],
-      step,
-      problem: problem ?? problemOf(report),
-    },
-  ];
 }
 
 function listsPlace(report: CopyReport | null | undefined, workspace: string): boolean {

@@ -1,7 +1,8 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { CloudRefusal, type CloudClient, type CopyTuning } from "./cloud-client.ts";
 import { minuteMs, unpushedSoFar, type CloudCopy, type CopyState } from "./cloud-copy.ts";
-import { hasWorkingAgent, readReport, stopNoted } from "./copy-renewal.ts";
+import { hasWorkingAgent } from "./copy-quiet.ts";
+import { readReport, stopNoted } from "./copy-renewal.ts";
 import { unpushedIn, type ReadCopy } from "./unpushed-work.ts";
 
 export type CopyAct = "stop" | "restart" | "resize" | "wake" | "remove";
