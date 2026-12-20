@@ -138,7 +138,7 @@ import { CloudSettings } from "../cloud/cloud-settings.tsx";
 import { CloudPanel, CloudSummary } from "../cloud/cloud-panel.tsx";
 import { isOpen, isPro, type CopyAct } from "../cloud/cloud-words.ts";
 import { CloudActDialog } from "../cloud/cloud-act-dialog.tsx";
-import { stillReads } from "../cloud/cloud-places.ts";
+import { cloudPlace, stillReads } from "../cloud/cloud-places.ts";
 import { useCloudPlaces } from "../cloud/use-cloud-places.ts";
 import { NewWorkspacePage } from "../workspaces/new-workspace-page.tsx";
 import type { PanelView } from "../rail/panel.tsx";
@@ -361,6 +361,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     projects: listed,
     add,
     drop,
+    clone,
     remove,
     move,
     upsertWorkspace,
@@ -410,7 +411,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const cloudNow = useCloud();
   const cloud = cloudNow ?? null;
   const cloudPlaces = useCloudPlaces(cloud, projects);
-  const { copyOf, projectOf } = cloudPlaces;
+  const { copyOf, projectOf, alone, learn } = cloudPlaces;
   const places = useMemo(
     () => placesOf(projects, deck)?.concat(cloudPlaces.places),
     [projects, deck, cloudPlaces],
@@ -794,6 +795,24 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const swapPlace = (projectId: string, toCloud: boolean) => {
     const copy = copyOf.get(projectId);
     if (copy !== undefined) select({ projectId: toCloud ? copy.id : projectId, workspace: "main" });
+  };
+  const [cloning, setCloning] = useState<{ id: string; name: string } | null>(null);
+  const cloneCopy = (copy: CloudCopyView) => {
+    setCloning({ id: copy.id, name: cloudPlace(copy).name });
+    void clone(copy.repository).then((cloned) => {
+      setCloning(null);
+      if (cloned === undefined) return;
+      const { project, folder } = cloned;
+      learn(project.id, copy.repository);
+      setCloudFront((current) => new Set(current).add(project.id));
+      setLanded((count) => count + 1);
+      notify(`Cloned ${visibleText(project.name)} into ${visibleText(folder)}.`, "info");
+    });
+  };
+  const cancelClone = () => {
+    void invoke("cloud.clone-cancel", {}).then((answer) => {
+      if (!answer.ok) notify(answer.error.message, "error");
+    });
   };
   const [askedAct, setAskedAct] = useState<AskedAct | null>(null);
   const askedCopy = askedAct === null ? undefined : cloudPlaces.copies.get(askedAct.id);
@@ -1638,21 +1657,24 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       ? 0
       : nested.filter(({ key }) => pixelFor(hereId, key) === "needs-you").length;
   const switcher = useMemo<SwitcherItem[]>(() => {
-    const listed = projects ?? [];
+    const listed = [...(projects ?? []), ...[...alone.values()].map(cloudPlace)];
     const repeated = repeatedNames(listed);
     return listed
       .filter((project) => project.missing === null)
       .flatMap((project) =>
         project.workspaces.map((workspace) => ({
           ref: { projectId: project.id, workspace: workspace.key },
-          label: workspaceLabel(project, workspace),
+          label:
+            workspace.branch === null && alone.has(project.id)
+              ? "Cloud"
+              : workspaceLabel(project, workspace),
           testKey: workspace.name ?? "main",
           project: project.name,
           parent: shownParent(project, repeated),
           pixel: pixelFor(project.id, workspace.key),
         })),
       );
-  }, [pixelFor, projects]);
+  }, [pixelFor, projects, alone]);
   const agents = useMemo(
     () => agentList(sessions.listed, places ?? [], pullRequestFor, pullRequests.needing),
     [sessions.listed, places, pullRequestFor, pullRequests.needing],
@@ -2955,6 +2977,10 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                 unopened={sessions.unopened}
                 tabsFor={sessions.agentsOf}
                 copyOf={copyOf}
+                alone={alone}
+                cloning={cloning}
+                onClone={cloneCopy}
+                onCancelClone={cancelClone}
                 cloudInFront={cloudInFront}
                 onSwap={swapPlace}
                 frame={frameLook}
@@ -3363,6 +3389,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
             <PasteDialog
               text={pasting.text}
               onClose={closePaste}
+              returnFocusTo="terminal"
               onConfirm={() => {
                 pasting.paste();
                 closePaste();
@@ -3421,7 +3448,12 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     </AgentsProvider>
   );
   return (
-    <LooksProvider projects={projects} notify={notify}>
+    <LooksProvider
+      projects={projects}
+      copies={cloudPlaces.places}
+      ownerOf={projectOf}
+      notify={notify}
+    >
       <ProfilesProvider value={profileList}>{content}</ProfilesProvider>
     </LooksProvider>
   );

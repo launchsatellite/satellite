@@ -7,7 +7,7 @@ import { StatusPixel, type PixelState } from "../ui/status-pixel.tsx";
 import { VisibleName } from "../ui/visible-name.tsx";
 import { copyReadout } from "./cloud-words.ts";
 
-const thisComputer = navigator.userAgent.includes("Mac") ? "This Mac" : "This computer";
+export const thisComputer = navigator.userAgent.includes("Mac") ? "This Mac" : "This computer";
 
 export function CopyReadout({ copy }: { copy: CloudCopyView }) {
   const now = useSharedNow();

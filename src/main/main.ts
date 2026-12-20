@@ -12,7 +12,12 @@ import { noticeSubject } from "./inbox/notice-subject.ts";
 import { createNotices, type Needing, type Notices } from "./inbox/notices.ts";
 import { cutWithElectron } from "./looks/icon-image.ts";
 import { createLooks, type Looks } from "./looks/project-looks.ts";
-import { chooseFolder, chooseImage, chooseProfileFolder } from "./platform/folder-dialog.ts";
+import {
+  chooseCloneFolder,
+  chooseFolder,
+  chooseImage,
+  chooseProfileFolder,
+} from "./platform/folder-dialog.ts";
 import { emptyOverlay, overlayLines, profileOverlay } from "./profiles/profile-environment.ts";
 import { createProfileHandlers, sessionForgetter } from "./profiles/profile-handlers.ts";
 import { createStatusReader } from "./profiles/profile-status.ts";
@@ -36,6 +41,7 @@ import { createProcesses, type Processes } from "./processes/processes-handlers.
 import { withCopyReads } from "./cloud/copy-reads.ts";
 import { packKit, type Kit } from "../cloud/kit-upload.ts";
 import { readGithubRepository } from "./projects/github-remote.ts";
+import { createProjectClone, type ProjectClone } from "./projects/project-clone.ts";
 import { createProjects, shownFolder, type Projects } from "./projects/project-list.ts";
 import { createPullRequests, type PullRequests } from "./pull-request/pull-request-reads.ts";
 import { startHookListener, type HookListener } from "./sessions/hook-listener.ts";
@@ -53,6 +59,7 @@ import {
   quitBoundMs,
   type TerminalSessions,
 } from "./terminal/terminal-sessions.ts";
+import { runTool } from "./platform/tools.ts";
 import { checkCodexAlone, checkGrokAlone, checkTools, checkVercel } from "./tools/tool-check.ts";
 import {
   appOrigin,
@@ -102,6 +109,7 @@ interface Parts {
   agents: SavedAgents;
   changes: Changes;
   cloud: ReturnType<typeof createCloudAccount>;
+  clone: ProjectClone;
   deck: Pick<BridgeHandlers, "deck.prepare" | "deck.reveal">;
   extensions: Extensions;
   files: Files;
@@ -158,6 +166,7 @@ async function start({
   agents,
   changes,
   cloud,
+  clone,
   deck,
   extensions,
   files,
@@ -238,6 +247,7 @@ async function start({
       }),
       ...changes.handlers,
       ...cloud.handlers,
+      ...clone.handlers,
       ...files.handlers,
       ...pullRequests.handlers,
       ...withCopyReads(cloud.reads, {
@@ -375,8 +385,16 @@ function assemble(home: string): Parts {
   };
   const agents = createSavedAgents({ home, confirm: askToConfirm });
   let kit: Promise<Kit> | undefined;
+  const isCloudShown = process.env["SATELLITE_CLOUD"] === "1";
+  const clone = createProjectClone({
+    shown: isCloudShown,
+    home,
+    choose: (repository) => chooseCloneFolder(mainWindow(), repository),
+    add: projects.add,
+    run: runTool,
+  });
   const cloud = createCloudAccount({
-    shown: process.env["SATELLITE_CLOUD"] === "1",
+    shown: isCloudShown,
     vercel: createVercel(home),
     settings: createCloudSettings(home),
     kit: () =>
@@ -467,6 +485,7 @@ function assemble(home: string): Parts {
     agents,
     changes,
     cloud,
+    clone,
     deck: deckHandlers(home, () => {
       if (deckOpened) return;
       deckOpened = true;

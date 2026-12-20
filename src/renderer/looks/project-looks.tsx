@@ -28,6 +28,8 @@ interface Looks {
 }
 interface LooksProviderProps {
   projects: readonly ProjectView[] | undefined;
+  copies: readonly ProjectView[];
+  ownerOf: (copyId: string) => string | undefined;
   notify: Notify;
   children: ReactNode;
 }
@@ -46,7 +48,7 @@ export function defaultFace(name: string): ProjectFace {
   return { name, hue: defaultHue(name), seed: 0, image: null };
 }
 
-export function LooksProvider({ projects, notify, children }: LooksProviderProps) {
+export function LooksProvider({ projects, copies, ownerOf, notify, children }: LooksProviderProps) {
   const [looks, setLooks] = useState<ReadonlyMap<string, ProjectLook>>(new Map());
   const [loaded, setLoaded] = useState(false);
   const clock = useRef(0);
@@ -96,9 +98,13 @@ export function LooksProvider({ projects, notify, children }: LooksProviderProps
     () => ({
       loaded,
       faceOf: (projectId) => {
-        const project = projects?.find(({ id }) => id === projectId);
-        if (project === undefined) return undefined;
-        const look = looks.get(projectId);
+        const owner = ownerOf(projectId) ?? projectId;
+        const project = projects?.find(({ id }) => id === owner);
+        if (project === undefined) {
+          const copy = copies.find(({ id }) => id === projectId);
+          return copy && defaultFace(copy.name);
+        }
+        const look = looks.get(owner);
         return look === undefined ? defaultFace(project.name) : { ...look, name: project.name };
       },
       save: (projectId, hue, seed) => {
@@ -137,7 +143,7 @@ export function LooksProvider({ projects, notify, children }: LooksProviderProps
         });
       },
     }),
-    [projects, looks, loaded, confirm, keep, notify],
+    [projects, copies, ownerOf, looks, loaded, confirm, keep, notify],
   );
   return <LooksContext.Provider value={value}>{children}</LooksContext.Provider>;
 }

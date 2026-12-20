@@ -1,0 +1,5 @@
+{
+  "description": "A web app whose Vercel login was turned off, so its function answers nobody.",
+  "guarded": false,
+  "copies": []
+}

@@ -2,10 +2,16 @@ import { Menu } from "@base-ui/react/menu";
 import { useEffect, useRef, useState } from "react";
 import type { CloudCopyView } from "../../shared/bridge-contract.ts";
 import { copyActs, waitingWords, type CopyAct } from "../cloud/cloud-words.ts";
-import { CopyReadout } from "../cloud/tucked-card.tsx";
+import { CopyReadout, thisComputer } from "../cloud/tucked-card.tsx";
 import { Icon, type IconName } from "../ui/icon.tsx";
 import { MenuItem, menuLine, menuLook } from "../ui/menu.tsx";
 
+export interface CloneAct {
+  state: "free" | "here" | "elsewhere";
+  orphan: string | null;
+  onStart: () => void;
+  onCancel: () => void;
+}
 interface ProjectMenuProps {
   name: string;
   testId: string;
@@ -15,6 +21,7 @@ interface ProjectMenuProps {
   onNewWorkspace: () => void;
   onAddCloudCopy: (() => void) | undefined;
   copy: CloudCopyView | undefined;
+  clone: CloneAct | undefined;
   onCloudAct: (act: CopyAct) => void;
   onShowAgents: () => void;
   onSettings: () => void;
@@ -39,6 +46,7 @@ export function ProjectMenu({
   onNewWorkspace,
   onAddCloudCopy,
   copy,
+  clone,
   onCloudAct,
   onShowAgents,
   onSettings,
@@ -54,7 +62,28 @@ export function ProjectMenu({
     if (moved > 0) trigger.current?.focus();
   }, [moved]);
   const opensPage = copy === undefined || waitingWords(copy).act === "page";
-  const items: Item[] = [
+  const showAgents: Item = {
+    key: "agents",
+    icon: "agents",
+    label: "Show its agents",
+    run: onShowAgents,
+  };
+  const cloneItem: Item | undefined =
+    clone &&
+    (clone.state === "here" || clone.orphan !== null
+      ? {
+          key: "clone-cancel",
+          icon: "close",
+          label: clone.orphan === null ? "Cancel the clone" : `Cancel the clone of ${clone.orphan}`,
+          run: clone.onCancel,
+        }
+      : {
+          key: "clone",
+          icon: "computer",
+          label: `Clone to ${thisComputer.replace("This", "this")}…`,
+          run: clone.state === "free" ? clone.onStart : undefined,
+        });
+  const localItems: Item[] = [
     {
       key: "new-workspace",
       icon: "plus",
@@ -71,11 +100,13 @@ export function ProjectMenu({
             run: missing ? undefined : onAddCloudCopy,
           } as const,
         ]),
-    { key: "agents", icon: "agents", label: "Show its agents", run: onShowAgents },
+    showAgents,
     { key: "settings", icon: "settings", label: "Project settings", run: onSettings },
     { key: "up", label: "Move up", run: onMoveUp, moves: true },
     { key: "down", label: "Move down", run: onMoveDown, moves: true },
   ];
+  const items = cloneItem === undefined ? localItems : [cloneItem, showAgents];
+  const removeLabel = clone === undefined ? "Remove the cloud copy…" : "Remove from the cloud…";
   const acts = copy === undefined ? [] : copyActs(copy);
   const choose =
     (run: () => void, moves = false, keepsFocus = moves) =>
@@ -124,12 +155,16 @@ export function ProjectMenu({
             finalFocus={() => returnsFocus.current}
             className={menuLook}
           >
-            <MenuItem
-              label={pinned ? "Unpin" : "Pin"}
-              testId={`menu-${testId}-pin`}
-              onClick={choose(onPin)}
-            />
-            {menuLine}
+            {clone === undefined && (
+              <>
+                <MenuItem
+                  label={pinned ? "Unpin" : "Pin"}
+                  testId={`menu-${testId}-pin`}
+                  onClick={choose(onPin)}
+                />
+                {menuLine}
+              </>
+            )}
             {items.map(({ key, icon, label, run, moves }) => (
               <MenuItem
                 key={key}
@@ -137,7 +172,11 @@ export function ProjectMenu({
                 label={label}
                 testId={`menu-${testId}-${key}`}
                 disabled={run === undefined}
-                onClick={run === undefined ? () => undefined : choose(run, moves)}
+                onClick={
+                  run === undefined
+                    ? () => undefined
+                    : choose(run, moves, moves ?? key.startsWith("clone"))
+                }
               />
             ))}
             {copy !== undefined && (
@@ -151,7 +190,7 @@ export function ProjectMenu({
                 {acts.map((one) => (
                   <MenuItem
                     key={one.act}
-                    label={one.act === "remove" ? "Remove the cloud copy…" : one.name}
+                    label={one.act === "remove" ? removeLabel : one.name}
                     testId={`menu-${testId}-cloud-${one.act}`}
                     danger={one.act === "remove"}
                     onClick={choose(
@@ -165,13 +204,17 @@ export function ProjectMenu({
                 ))}
               </Menu.Group>
             )}
-            {menuLine}
-            <MenuItem
-              label="Remove this project…"
-              testId={`menu-${testId}-remove`}
-              danger
-              onClick={choose(onRemove)}
-            />
+            {clone === undefined && (
+              <>
+                {menuLine}
+                <MenuItem
+                  label="Remove this project…"
+                  testId={`menu-${testId}-remove`}
+                  danger
+                  onClick={choose(onRemove)}
+                />
+              </>
+            )}
           </Menu.Popup>
         </Menu.Positioner>
       </Menu.Portal>
