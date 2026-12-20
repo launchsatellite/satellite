@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { CloudRefusal, type CloudSend } from "../cloud/cloud-client.ts";
 import { vercelId } from "../cloud/cloud-copy.ts";
+import { boundedText } from "./bounded-text.ts";
 
 export interface ProjectPass {
   readonly token: string;
@@ -22,6 +23,10 @@ export function projectPass(header: unknown): ProjectPass {
   const token = tokenShape.parse(header);
   const payload = Buffer.from(token.split(".")[1] ?? "", "base64url").toString("utf8");
   const { project_id: project, owner_id: team } = claims.parse(JSON.parse(payload));
+  const own = process.env["VERCEL_PROJECT_ID"];
+  if (own !== undefined && own !== "" && own !== project) {
+    throw new Error("That token belongs to another project.");
+  }
   return { token, project, team };
 }
 
@@ -30,23 +35,6 @@ function reasonOf(text: string): string {
     return refusal.parse(JSON.parse(text)).error.message;
   } catch {
     return "Vercel refused that.";
-  }
-}
-
-async function boundedText(answer: Response): Promise<string> {
-  const reader: ReadableStreamDefaultReader<Uint8Array> | undefined = answer.body?.getReader();
-  const decoder = new TextDecoder();
-  let text = "";
-  let size = 0;
-  for (;;) {
-    const part = await reader?.read();
-    if (part === undefined || part.done) return text + decoder.decode();
-    size += part.value.byteLength;
-    if (size > answerBytes) {
-      await reader?.cancel();
-      throw new Error("Vercel answered with more than Satellite reads.");
-    }
-    text += decoder.decode(part.value, { stream: true });
   }
 }
 
@@ -65,7 +53,8 @@ export function fetchSender({ token, team }: ProjectPass, fetcher = fetch): Clou
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       signal: signal === undefined ? limit : AbortSignal.any([signal, limit]),
     });
-    const text = await boundedText(answer);
+    const text = await boundedText(answer.body, answerBytes);
+    if (text === undefined) throw new Error("Vercel answered with more than Satellite reads.");
     if (!answer.ok) throw new CloudRefusal(answer.status, reasonOf(text));
     return text;
   };
