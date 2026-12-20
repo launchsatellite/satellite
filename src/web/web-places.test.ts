@@ -74,6 +74,12 @@ describe("createWebPlaces", () => {
     expect(pages).toHaveLength(1);
   });
 
+  it("clears an address it can't read", () => {
+    const { browser, pages } = browserAt("#<img src=x>");
+    expect(createWebPlaces(browser, id).read()).toEqual({ page: "copies" });
+    expect(pages.map(({ hash }) => hash)).toEqual([""]);
+  });
+
   it("opens the last copy on a fresh start and leaves a list reached by Back alone", () => {
     const last = { page: "copy", copy: id, workspace: "main" };
     expect(createWebPlaces(browserAt("").browser, id).read()).toEqual(last);

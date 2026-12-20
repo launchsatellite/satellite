@@ -59,7 +59,12 @@ export function createWebPlaces(browser: Browser, last: string | null) {
   if (location.hash === "" && last !== null && history.state === null) {
     write({ page: "copy", copy: last, workspace: "main" }, false);
   }
-  browser.addEventListener("popstate", show);
+  const heed = () => {
+    show();
+    if (place.page === "copies" && location.hash !== "") write(copies, false);
+  };
+  heed();
+  browser.addEventListener("popstate", heed);
 
   return {
     read: (): WebPlace => place,
