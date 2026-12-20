@@ -73,7 +73,11 @@ export async function addCopy(
     return copy;
   } catch (error) {
     await undoCopy(client, ref, isUnsure).catch(() => {
-      throw new ActRefusal("unconfirmed", `The new copy didn't start. ${partLeft}`);
+      const told = error instanceof CloudTrouble && error.message !== unstarted;
+      throw new ActRefusal(
+        "unconfirmed",
+        told ? error.message : `The new copy didn't start. ${partLeft}`,
+      );
     });
     if (error instanceof WebRefusal || error instanceof CloudTrouble) throw error;
     throw new CloudTrouble(unstarted);

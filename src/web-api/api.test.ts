@@ -69,6 +69,7 @@ function vercel({
   prepares = true,
   refusesSize = false,
   lands = "",
+  opens = false,
 } = {}) {
   let removals = 0;
   let vcpus = 2;
@@ -137,7 +138,7 @@ function vercel({
         ...made,
         ...body,
         name: String(body["name"]),
-        networkPolicy: made.networkPolicy,
+        networkPolicy: opens ? { mode: "allow-all" } : made.networkPolicy,
       });
     }
     const refuses = (status: number) =>
@@ -605,6 +606,14 @@ describe("the web app's function", () => {
     const lost = await call(add);
     expect(lost.error?.code).toBe("unconfirmed");
     expect(lost.error?.message).toContain("may be left in satellite-cloud");
+  });
+
+  it("says a copy on a wider network may still run when it can't be removed", async () => {
+    vi.spyOn(console, "error").mockReturnValue();
+    vercel({ failsAfter: "POST /satellite-base/fork", opens: true });
+    const { error } = await call(add);
+    expect(error?.code).toBe("unconfirmed");
+    expect(error?.message).toContain("may still be running");
   });
 
   it("says a copy is asleep when it stopped and didn't start again", async () => {
