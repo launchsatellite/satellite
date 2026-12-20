@@ -71,6 +71,9 @@ export class CloudRefusal extends Error {
 
 export class CloudTrouble extends Error {}
 
+const isRefusal = (error: unknown) =>
+  error instanceof CloudRefusal && error.status >= 400 && error.status < 500;
+
 class Unconfirmed extends Error {
   readonly session: string | undefined;
   constructor(session: string | undefined) {
@@ -386,19 +389,22 @@ export function createCloudClient(
     },
     async tune(copy: CloudCopy, { quiet, keep, network }: CopyTuning): Promise<CloudCopy> {
       const choices = { ...copy, quiet: quiet ?? copy.quiet, keep: keep ?? copy.keep };
-      const tuned = await changed(
-        copy,
-        await send({
-          method: "PATCH",
-          path: sandboxPath(copy),
-          query: { projectId },
-          body: {
-            tags: copyTags(copy, choices, network ?? chosenNetwork(copy)),
-            ...(network === undefined ? {} : { networkPolicy: networkPolicy(network) }),
-            ...(keep === undefined ? {} : retention(keep)),
-          },
-        }),
-      );
+      const answer = await send({
+        method: "PATCH",
+        path: sandboxPath(copy),
+        query: { projectId },
+        body: {
+          tags: copyTags(copy, choices, network ?? chosenNetwork(copy)),
+          ...(network === undefined ? {} : { networkPolicy: networkPolicy(network) }),
+          ...(keep === undefined ? {} : retention(keep)),
+        },
+      }).catch(async (error: unknown) => {
+        const narrows = network !== undefined && !isWithin(copy.network, network);
+        const runs = copy.state === "on" || copy.state === "waking";
+        if (narrows && runs && !isRefusal(error)) await confineRun(copy.session, network);
+        throw error;
+      });
+      const tuned = await changed(copy, answer);
       if (!isWithin(tuned.network, network ?? copy.network)) {
         return giveUp(wider, "stopped", () => stopNow(tuned.session));
       }
