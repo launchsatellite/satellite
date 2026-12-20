@@ -48,6 +48,7 @@ interface RailReadsInput {
   readonly onCentre: () => void;
 }
 
+const findPauseMs = 400;
 const nothing = () => undefined;
 const noPlaces: readonly WorkspaceRef[] = [];
 const noneElsewhere: ReadonlyMap<string, string> = new Map();
@@ -203,7 +204,7 @@ export function useRailReads({
 
   const [finding, setFinding] = useState<string | null>(null);
   const isFinding = finding !== null && finding === hereText;
-  const search = useFileSearch(here, isFinding);
+  const search = useFileSearch(here, isFinding, findPauseMs);
   const find = useCallback(() => {
     onCentre();
     setFinding(hereText);
