@@ -18,12 +18,12 @@ const headers = {
 const config = {
   version: 3,
   routes: [
-    { src: "/(.*)", headers, continue: true },
-    { src: "/(?!assets/)(.*)", headers: { "Cache-Control": "no-store" }, continue: true },
+    { src: "^/(.*)$", headers, continue: true },
+    { src: "^/(?!assets/)(.*)$", headers: { "Cache-Control": "no-store" }, continue: true },
     { handle: "filesystem" },
     { handle: "hit" },
     {
-      src: "/assets/(.*)",
+      src: "^/assets/(.*)$",
       headers: { "Cache-Control": "private, max-age=31536000, immutable" },
       continue: true,
     },
@@ -37,14 +37,22 @@ const functions = {
 
 const scriptTag = /<script\b([^>]*)>(.*?)<\/script\s*>/gis;
 const builtScript = /\ssrc="\/assets\/[^"]+"/;
-const anyScript = /<script\b|\son[a-z]+\s*=|javascript:|\ssrcdoc\s*=/i;
+const anySource = /[\s/"']src\s*=/gi;
+const anyScript =
+  /<script\b|[\s/"']on[a-z]+\s*=|javascript:|[\s/"']srcdoc\s*=|<meta\b[^>]*http-equiv\s*=\s*["']?\s*refresh/i;
 
 function refuseOtherScripts(file: string, html: string): void {
-  const rest = html.replace(scriptTag, (tag, attributes: string, body: string) =>
-    builtScript.test(attributes) && body.trim() === "" ? "" : tag,
-  );
+  const rest = html.replace(scriptTag, (tag, attributes: string, body: string) => {
+    const isOwn =
+      builtScript.test(attributes) &&
+      attributes.match(anySource)?.length === 1 &&
+      body.trim() === "";
+    return isOwn ? `<built${attributes}>` : tag;
+  });
   if (anyScript.test(rest))
-    throw new Error(`The web app's ${file} holds a script that isn't one of its own files.`);
+    throw new Error(
+      `The web app's ${file} holds a script that isn't one of its own files, or a refresh.`,
+    );
 }
 
 function browserOnly(): Plugin {

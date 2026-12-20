@@ -25,11 +25,11 @@ export function waitAfter(
     case "closed":
       return null;
     case "limit":
-      return problem.waitMs;
     case "refused":
     case "failed": {
       const longest = Math.min(firstRetryMs * 2 ** (failures - 1), listEveryMs);
-      return (longest * (1 + roll)) / 2;
+      const wait = (longest * (1 + roll)) / 2;
+      return problem.kind === "limit" ? Math.max(problem.waitMs, wait) : wait;
     }
   }
 }
@@ -43,7 +43,7 @@ export function createCopyFollower(
   let next: ReturnType<typeof setTimeout> | undefined;
   let hiding: ReturnType<typeof setTimeout> | undefined;
   let failures = 0;
-  let pausedUntil = 0;
+  let heldUntil = 0;
 
   const show = (changed: Partial<Followed>) => {
     followed = { ...followed, ...changed };
@@ -60,8 +60,8 @@ export function createCopyFollower(
     asking = undefined;
     failures = reply.ok ? 0 : failures + 1;
     const problem = reply.ok ? null : reply.problem;
-    if (problem?.kind === "limit") pausedUntil = Date.now() + problem.waitMs;
     const wait = waitAfter(problem, failures, Math.random());
+    heldUntil = problem === null ? 0 : Date.now() + (wait ?? 0);
     if (wait !== null) askIn(wait);
     show(reply.ok ? { copies: reply.value, problem } : { problem });
   };
@@ -96,7 +96,7 @@ export function createCopyFollower(
           asking = undefined;
         }, hiddenMs);
       } else if (followed.problem?.kind !== "closed") {
-        askIn(Math.max(0, pausedUntil - Date.now()));
+        askIn(Math.max(0, heldUntil - Date.now()));
       }
     },
   };

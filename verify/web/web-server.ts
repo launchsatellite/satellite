@@ -66,14 +66,13 @@ function headersFor(path: string, phase: "filesystem" | "hit"): Record<string, s
   let current = "";
   for (const route of routes) {
     if ("handle" in route) current = route.handle;
-    else if ((current === "" || (current === "hit" && phase === "hit")) && matches(route.src, path))
+    else if (
+      (current === "" || (current === "hit" && phase === "hit")) &&
+      new RegExp(route.src).test(path)
+    )
       Object.assign(headers, route.headers);
   }
   return headers;
-}
-
-function matches(pattern: string, path: string): boolean {
-  return new RegExp(`^${pattern}$`).test(path);
 }
 
 async function bodyOf(request: IncomingMessage): Promise<Buffer<ArrayBuffer>> {
@@ -114,7 +113,7 @@ for (const entry of await readdir(root, { recursive: true, withFileTypes: true }
   if (!entry.isFile()) continue;
   const file = join(entry.parentPath, entry.name);
   const path = file.slice(root.length).split(sep).join("/");
-  files.set(path === "/index.html" ? "/" : path, await readFile(file));
+  files.set(path, await readFile(file));
 }
 
 async function answer(request: IncomingMessage, response: ServerResponse): Promise<void> {
@@ -131,12 +130,13 @@ async function answer(request: IncomingMessage, response: ServerResponse): Promi
     response.end(Buffer.from(await said.arrayBuffer()));
     return;
   }
-  const file = files.get(path);
+  const name = path === "/" ? "/index.html" : path;
+  const file = files.get(name);
   if (file === undefined) {
     response.writeHead(404, headersFor(path, "filesystem")).end("Not found");
     return;
   }
-  const type = types[extname(path === "/" ? "/index.html" : path)] ?? "application/octet-stream";
+  const type = types[extname(name)] ?? "application/octet-stream";
   response.writeHead(200, { ...headersFor(path, "hit"), "content-type": type }).end(file);
 }
 

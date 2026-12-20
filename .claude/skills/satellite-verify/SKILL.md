@@ -101,8 +101,7 @@ A scenario named `web-*` runs the built web app in a browser instead of the app,
 - `verify/web/web-server.ts` serves `out/web/static` on a free port of `127.0.0.1` with the headers of the built `config.json`, and runs the built `api.mjs` unchanged. It stands in for what Vercel does around them. It replaces `fetch`, so `api.vercel.com` is answered by `vercel-sandboxes.ts`, adds the project's token and turns the page's `http` origin into `https`.
 - `verify/web/web-browser.ts` is the browser, Electron with one sandboxed window and no preload, under the run's own profile. No name but `127.0.0.1` resolves in it.
 - `consoleErrors` also lists whatever the page's policy blocked, so a clean run has none. A 429 or 503 the run asked for shows there as a failed load.
-- Marks change the world. `vercel-busy` answers 429, `vercel-down` 500, `login-ended` sends every request to Vercel's login and `login-back` ends that. `restart` reloads the page, and a step that needs the app, such as `notices`, fails.
-- A terminal's socket can be answered with Playwright's `routeWebSocket`, which works in this browser under the page's policy.
+- Marks change the world. `vercel-busy` answers 429, `vercel-down` 500, `login-ended` sends every request to Vercel's login and `login-back` ends that. The page reads the list once a minute, so `mark=login-ended wait=58000 wait-for=web-login-ended` reaches the ended login. `restart` reloads the page, and a step that needs the app, such as `notices`, fails.
 
 ## Stand-ins
 

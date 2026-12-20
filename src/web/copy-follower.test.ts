@@ -21,6 +21,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe("waitAfter", () => {
@@ -29,6 +30,12 @@ describe("waitAfter", () => {
       2000, 4000, 8000, 32_000, 60_000, 60_000,
     ]);
     expect(waitAfter(failed, 3, 0)).toBe(4000);
+  });
+
+  it("backs off from a pause of no length and keeps a longer one", () => {
+    const limit = (waitMs: number) => ({ kind: "limit", waitMs }) as const;
+    expect(waitAfter(limit(1000), 5, 1)).toBe(32_000);
+    expect(waitAfter(limit(120_000), 5, 1)).toBe(120_000);
   });
 });
 
@@ -102,6 +109,21 @@ describe("createCopyFollower", () => {
     expect(list).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(1000);
     expect(list).toHaveBeenCalledTimes(2);
+  });
+
+  it("waits out a backoff however often the page is shown again", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(1);
+    const { list, follower } = followed(no(failed));
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(list).toHaveBeenCalledTimes(2);
+    for (let times = 0; times < 5; times += 1) {
+      follower.seen(false);
+      follower.seen(true);
+      await vi.advanceTimersByTimeAsync(700);
+    }
+    expect(list).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(list).toHaveBeenCalledTimes(3);
   });
 
   it("keeps the last list on screen while it can't be read", async () => {
