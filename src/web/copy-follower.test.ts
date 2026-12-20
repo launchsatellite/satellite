@@ -371,6 +371,13 @@ describe("adding a copy", () => {
     expect(follower.read().copies).toHaveLength(2);
   });
 
+  it("takes a copy the list already shows for the one whose answer was lost", async () => {
+    const { follower, world } = await managed({ add: () => Promise.resolve(no(failed)) });
+    world.copies = [copy, other];
+    expect(await follower.add(asked)).toEqual({ ok: true, value: { id: other.id } });
+    expect(follower.read().adding).toBeNull();
+  });
+
   it("says only the function's own words when it refused", async () => {
     const refusal = { kind: "refused", code: "refused", message: "No base." } as const;
     const { follower } = await managed({ add: () => Promise.resolve(no(refusal)) });
