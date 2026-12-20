@@ -115,7 +115,7 @@ export function storyOf(
   let at = 0;
   let since = 0;
   const move = (next: SessionState, when: number) => {
-    const asks = next.status === "needs-you" && next.askers !== state.askers;
+    const asks = next.askers.length > state.askers.length;
     if (next.status !== state.status || asks) since = when;
     state = next;
   };

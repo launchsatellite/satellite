@@ -64,6 +64,12 @@ describe.skipIf(process.platform === "win32")("what a session's events say", () 
     expect(second).toMatchObject({ since: 3, state: { status: "needs-you" } });
   });
 
+  it("takes the key of a question while a subagent's tools finish beside it", () => {
+    const beside = [{ name: "UserPromptSubmit" }, { name: "PermissionRequest", agent: "" }, edited];
+    expect(story(...beside)).toMatchObject({ since: 2, state: { status: "needs-you" } });
+    expect(story(...beside, { name: "AnswerKey", since: 2 }).state.status).toBe("working");
+  });
+
   it("skips lines it can't read, such as one cut off by a stop", () => {
     const text = `nonsense\n${JSON.stringify({ at: 1, conversation, event: { name: "UserPromptSubmit" } })}\n{"at":2,"ev`;
     expect(storyOf(text, "main", folders).state.status).toBe("working");

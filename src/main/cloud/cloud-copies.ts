@@ -191,6 +191,7 @@ function listsPlace(report: CopyReport | null | undefined, workspace: string): b
 
 export interface CopyNeeding extends Omit<Needing, "owner"> {
   readonly session: string;
+  readonly since: number;
 }
 
 export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, changed: () => void) {
@@ -204,7 +205,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
   const unwanted = new Set<string>();
   const jobs = new Set<Promise<void>>();
   const acting = new Map<string, CloudAct>();
-  const dismissed = new Set<string>();
+  const dismissed = new Map<string, number>();
   let looks = 0;
 
   const clientOf = async (id: string, signal: AbortSignal): Promise<CloudClient | undefined> => {
@@ -631,27 +632,41 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     },
     needing(): CopyNeeding[] {
       const waiting = [...known.values()].flatMap(({ copy, report }) =>
-        copy.state !== "on"
+        copy.state !== "on" || report?.step !== "ready"
           ? []
-          : (report?.sessions ?? []).flatMap(({ id, program, workspace, status }) =>
+          : report.sessions.flatMap(({ id, program, workspace, state, status, since }) =>
+              state === "running" &&
               needsYou(status) &&
               listsPlace(report, workspace) &&
               program !== "shell" &&
               program !== "github"
-                ? [{ session: id, workspace: { projectId: copy.id, workspace }, reason: program }]
+                ? [
+                    {
+                      session: id,
+                      since,
+                      workspace: { projectId: copy.id, workspace },
+                      reason: program,
+                    },
+                  ]
                 : [],
             ),
       );
       const asking = new Set(waiting.map(({ session }) => session));
-      for (const session of dismissed) if (!asking.has(session)) dismissed.delete(session);
-      return waiting.filter(({ session }) => !dismissed.has(session));
+      for (const session of dismissed.keys()) if (!asking.has(session)) dismissed.delete(session);
+      return waiting.filter(({ session, since }) => dismissed.get(session) !== since);
     },
-    dismiss(session: string): void {
-      dismissed.add(session);
+    dismiss: (session: string): boolean => {
+      const one = [...known.values()]
+        .flatMap(({ report }) => report?.sessions ?? [])
+        .find(({ id }) => id === session);
+      if (one === undefined) return false;
+      dismissed.set(session, one.since);
       changed();
+      return true;
     },
-    holds: (session: string): boolean =>
-      [...known.values()].some(({ report }) => report?.sessions.some(({ id }) => id === session)),
+    forgetDismissed: () => {
+      dismissed.clear();
+    },
     subject: ({ projectId, workspace }: WorkspaceRef): NoticeSubject | undefined => {
       const one = known.get(projectId);
       const found = one?.report?.workspaces.find(({ key }) => key === workspace);

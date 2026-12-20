@@ -12,6 +12,7 @@ import {
 import { choiceOf, isCustomAgent, type AgentChoice } from "../agents/agent-choices.ts";
 import { invoke, subscribe } from "../bridge/bridge-client.ts";
 import { needsSince } from "../inbox/inbox.ts";
+import { needsYou } from "../../shared/needs-you.ts";
 import { nextNeed } from "../inbox/need-order.ts";
 import type { PixelState } from "../ui/status-pixel.tsx";
 import type { Notify } from "../ui/toast.tsx";
@@ -38,6 +39,7 @@ interface OpenTab {
   hooksOff: boolean;
   reported: boolean;
   needsSince: number | null;
+  askedAt: number | null;
   since: number;
   firstMessage: string | undefined;
   inCopy: boolean;
@@ -132,6 +134,7 @@ function newTab(
     hooksOff: false,
     reported: false,
     needsSince: null,
+    askedAt: null,
     since: Date.now(),
     firstMessage: undefined,
     inCopy: false,
@@ -154,7 +157,15 @@ function copyTab(
   const tab = newTab({ agent, name }, { projectId: copy, workspace }, opened, opened);
   return {
     ...tab,
-    ...{ terminalId: id, status, failure, reported, since: activeAt, chosen: false },
+    ...{
+      terminalId: id,
+      status,
+      failure,
+      reported,
+      since: activeAt,
+      chosen: false,
+      askedAt: session.since,
+    },
     ...{ title: copyTitle(session), inCopy: true, detached: true, listed: true },
   };
 }
@@ -285,6 +296,7 @@ export function useSessions(
           session.status === status &&
           session.failure === failure &&
           session.reported === reported &&
+          (!needsYou(status) || session.since === tab.askedAt) &&
           (!detached || copyTitle(session) === title)
         );
       };
@@ -300,7 +312,12 @@ export function useSessions(
           ...tab,
           ...{ status, failure, reported, listed: true, over: false },
           title: tab.detached ? copyTitle(session) : tab.title,
-          needsSince: needsSince(tab, status, nextNeed),
+          needsSince: needsSince(
+            session.since === tab.askedAt ? tab : { status, needsSince: null },
+            status,
+            nextNeed,
+          ),
+          askedAt: session.since,
           since: tab.status === status ? tab.since : Date.now(),
         };
       });

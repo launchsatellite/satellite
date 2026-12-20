@@ -498,7 +498,7 @@ describe("cloud copies", () => {
       ...{ activeAt: 1, createdAt: 1, places: [] },
     };
     const shell = { ...asking, id: randomUUID(), program: "shell", agent: null };
-    const { copies, called, follow, make, shown } = cloudWith({
+    const { copies, called, follow, make, setWork, shown } = cloudWith({
       work: { names: [], more: 0 },
       sessions: [asking, shell],
     });
@@ -510,13 +510,18 @@ describe("cloud copies", () => {
       expect(shown()?.step).toBe("ready");
     });
     const workspace = { projectId: id, workspace: "main" };
-    expect(copies.needing()).toEqual([{ session: id, workspace, reason: "claude" }]);
+    expect(copies.needing()).toEqual([{ session: id, since: 7, workspace, reason: "claude" }]);
     await copies.heard(id, id, "AnswerKey");
     const key = called.find((args) => args.includes("key"));
     expect(JSON.parse(key?.at(-1) ?? "")).toEqual({ id, name: "AnswerKey", since: 7 });
-    expect(copies.holds(id)).toBe(true);
-    copies.dismiss(id);
+    expect(copies.dismiss(randomUUID())).toBe(false);
+    expect(copies.dismiss(id)).toBe(true);
     expect(copies.needing()).toEqual([]);
+    asking.since = 9;
+    setWork({ names: ["fix/login"], more: 0 });
+    await vi.waitFor(() => {
+      expect(copies.needing()).toHaveLength(1);
+    }, 5000);
     await copies.stop();
   });
 

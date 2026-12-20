@@ -55,8 +55,8 @@ export interface Cloud {
   readonly sessions: CloudSessions;
   readonly reads: CopyReads;
   readonly inbox: {
-    dismiss(session: string): boolean;
-    subject(ref: WorkspaceRef): NoticeSubject | undefined;
+    readonly dismiss: (session: string) => boolean;
+    readonly subject: (ref: WorkspaceRef) => NoticeSubject | undefined;
   };
   readonly stopAll: () => Promise<void>;
 }
@@ -259,7 +259,9 @@ export function createCloudAccount({
           watching.add(owner);
           owner.onGone(() => {
             watching.delete(owner);
-            if (watching.size === 0) onNeeding([]);
+            if (watching.size > 0) return;
+            copies.forgetDismissed();
+            onNeeding([]);
           });
         }
         if (account.state !== "signing-in" && !reading && !signingOut && !stopped) {
@@ -373,11 +375,7 @@ export function createCloudAccount({
       },
     },
     inbox: {
-      dismiss(session) {
-        const isHeld = copies.holds(session);
-        if (isHeld) copies.dismiss(session);
-        return isHeld;
-      },
+      dismiss: copies.dismiss,
       subject: copies.subject,
     },
     reads: { isCopy: copies.isCopy, ask: copies.ask },
