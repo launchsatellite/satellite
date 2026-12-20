@@ -147,7 +147,8 @@ export function createWebTerminals(
       clearTimeout(late);
       if (!isMine()) return;
       const { args, cols, rows } = one;
-      const start = { type: "start", command: "node", args, env: [], cwd: copyHome, cols, rows };
+      const env = ["TERM=xterm-256color"];
+      const start = { type: "start", command: "node", args, env, cwd: copyHome, cols, rows };
       socket.send(JSON.stringify(start));
       Object.assign(one, { isOpen: true, openedAt: Date.now() });
       resolve("open");

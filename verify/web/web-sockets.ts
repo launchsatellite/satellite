@@ -9,7 +9,11 @@ import { openSession, putToSleep } from "../stand-ins/vercel-sandboxes.ts";
 const sockets = /^wss:\/\/satellite-[a-z0-9-]+\.vercel\.run\//;
 const size = { cols: z.int().min(1), rows: z.int().min(1) };
 const startFrame = z.strictObject({
-  ...{ type: z.literal("start"), command: z.literal("node"), env: z.tuple([]) },
+  ...{
+    type: z.literal("start"),
+    command: z.literal("node"),
+    env: z.tuple([z.literal("TERM=xterm-256color")]),
+  },
   ...{ args: z.tuple([z.literal(kitPath), z.literal("open"), z.string()]) },
   ...{ cwd: z.literal(copyHome), ...size },
 });
