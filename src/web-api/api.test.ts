@@ -47,6 +47,7 @@ function vercel({
   code = 500,
   url = pass.url,
   listed = true,
+  login = "https://vercel.com/sso-api?url=x",
 } = {}) {
   const sent: string[] = [];
   const notes: unknown[] = [];
@@ -65,6 +66,10 @@ function vercel({
     return { sandbox: sandbox("project", id, "running") };
   };
   vi.stubGlobal("fetch", (address: URL, init: { method: string; body?: string }) => {
+    if (address.host !== "api.vercel.com") {
+      const headers = { location: login };
+      return Promise.resolve(new Response(null, login === "" ? {} : { status: 302, headers }));
+    }
     const path = address.pathname.replace("/v2/sandboxes", "") || "/";
     const request = `${init.method} ${path}${address.searchParams.has("resume") ? " resume" : ""}`;
     const breaks =
@@ -114,6 +119,17 @@ afterEach(() => {
 });
 
 describe("the web app's function", () => {
+  it("stops before it reaches Vercel when its own address asks strangers for no login", async () => {
+    vi.spyOn(console, "error").mockReturnValue();
+    for (const [n, login] of ["", "https://evil.example/sso-api"].entries()) {
+      const { sent } = vercel({ login });
+      const open = `open-${String(n)}.vercel.app`;
+      const answer = await call({ call: "list" }, { host: open, origin: `https://${open}` });
+      expect([answer.status, answer.error?.code]).toEqual([503, "refused"]);
+      expect(sent).toEqual([]);
+    }
+  });
+
   it("refuses anything but its own page's request before it reaches Vercel", async () => {
     const { sent } = vercel();
     const list = { call: "list" };
