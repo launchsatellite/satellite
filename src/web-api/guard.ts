@@ -24,6 +24,7 @@ function isOwnPage({ headers }: Request): boolean {
   const site = headers.get("sec-fetch-site");
   return (
     host !== null &&
+    URL.parse(`https://${host}`)?.host === host &&
     headers.get("origin") === `https://${host}` &&
     (site === null || site === "same-origin") &&
     headers.get(webHeader) === "1"
@@ -59,7 +60,7 @@ export async function behindLogin({ headers }: Request): Promise<void> {
     throw new WebRefusal(
       503,
       "refused",
-      "Satellite couldn't see your Vercel login in front of this page, so it stopped. Check Deployment Protection on vercel.com.",
+      "Satellite couldn't see your Vercel login in front of this page, so it stopped. Try again, and if it stays, check Deployment Protection on vercel.com.",
     );
   }
   proven.set(host, Date.now() + provenMs);

@@ -68,6 +68,7 @@ function vercel({
   vi.stubGlobal("fetch", (address: URL, init: { method: string; body?: string }) => {
     if (address.host !== "api.vercel.com") {
       const headers = { location: login };
+      if (login === "down") return Promise.reject(new Error("no answer"));
       return Promise.resolve(new Response(null, login === "" ? {} : { status: 302, headers }));
     }
     const path = address.pathname.replace("/v2/sandboxes", "") || "/";
@@ -121,7 +122,15 @@ afterEach(() => {
 describe("the web app's function", () => {
   it("stops before it reaches Vercel when its own address asks strangers for no login", async () => {
     vi.spyOn(console, "error").mockReturnValue();
-    for (const [n, login] of ["", "https://evil.example/sso-api"].entries()) {
+    const odd = ["guarded.app/.open.app", "guarded.app?.open.app", "guarded.app#x", "@guarded.app"];
+    for (const at of odd) {
+      const { sent } = vercel();
+      expect((await call({ call: "list" }, { host: at, origin: `https://${at}` })).status).toBe(
+        403,
+      );
+      expect(sent).toEqual([]);
+    }
+    for (const [n, login] of ["", "https://evil.example/sso-api", "down"].entries()) {
       const { sent } = vercel({ login });
       const open = `open-${String(n)}.vercel.app`;
       const answer = await call({ call: "list" }, { host: open, origin: `https://${open}` });
