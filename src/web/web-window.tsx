@@ -19,11 +19,14 @@ import { workspaceLabel } from "../renderer/projects/use-projects.ts";
 import { holderOf } from "../renderer/projects/workspace-groups.ts";
 import { openByDefault, panelHeaderId, type PanelId } from "../renderer/rail/rail-panels.ts";
 import { useRailPanels } from "../renderer/rail/use-rail-panels.ts";
-import { liveIn, turnEnded, useSessions } from "../renderer/sessions/use-sessions.ts";
-import { Button } from "../renderer/ui/button.tsx";
+import {
+  liveIn,
+  tabLimitSentence,
+  turnEnded,
+  useSessions,
+} from "../renderer/sessions/use-sessions.ts";
 import { DialogShell } from "../renderer/ui/dialog.tsx";
 import type { Notify } from "../renderer/ui/toast.tsx";
-import { Twin } from "../renderer/ui/twin.tsx";
 import { railFoldsBelow } from "../renderer/window/columns.ts";
 import { TopRow } from "../renderer/window/top-row.tsx";
 import {
@@ -32,6 +35,9 @@ import {
   type WorkspaceRef,
 } from "../shared/bridge-contract.ts";
 import type { CopyFollower, Followed } from "./copy-follower.ts";
+import { PhoneCopyBar, PhoneCopySheet } from "./phone-copy.tsx";
+import { PhoneProjects } from "./phone-projects.tsx";
+import { useBackCloses } from "./use-back-closes.ts";
 import { useCopyActs } from "./use-copy-acts.ts";
 import { WebCopies } from "./web-copies.tsx";
 import { WebCopyPage } from "./web-copy-page.tsx";
@@ -90,6 +96,7 @@ export function WebWindow({
   const width = useSyncExternalStore(onResize, () => window.innerWidth);
   const [kept, setKept] = useState(() => readInterface(storage));
   const [drawer, setDrawer] = useState(false);
+  const [sheet, setSheet] = useState(false);
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
   const keep = useCallback((change: Partial<WebInterface>) => {
     setKept((current) => ({ ...current, ...change }));
@@ -135,6 +142,17 @@ export function WebWindow({
   const sidebarShown = hasSidebar && kept.sidebar;
   const railBeside = isWide && kept.rail && here !== undefined;
   const drawerShown = drawer && !isWide && here !== undefined;
+
+  const sheetShown = sheet && !hasSidebar && here !== undefined;
+  useBackCloses(places, drawerShown || sheetShown || acts.asked !== null, () => {
+    setDrawer(false);
+    setSheet(false);
+    acts.ask(null);
+  });
+  useEffect(() => {
+    const isTouch = !hasSidebar && matchMedia("(pointer: coarse)").matches;
+    document.documentElement.toggleAttribute("data-keeps-focus", isTouch);
+  }, [hasSidebar]);
 
   const railPlace = here === undefined ? null : isReady ? `${here.copy.id}/${key}` : here.copy.id;
   const isListed = useCallback(
@@ -216,34 +234,27 @@ export function WebWindow({
       return;
     }
     setDrawer(false);
+    setSheet(false);
     acts.ask({ id: copy.id, act }, returnFocusTo);
   };
   const goHome = () => {
     go({ page: "copies" });
   };
-  const start: ReactNode = !hasSidebar ? (
-    <Button
-      variant="ghost"
-      size="small"
-      icon="arrow-left"
-      label="Back to your cloud copies"
-      testId="web-back"
-      onClick={back}
-    />
-  ) : sidebarShown ? null : (
-    <CommandButton
-      command="sidebar.toggle"
-      variant="ghost"
-      size="small"
-      icon="sidebar"
-      label="Show the sidebar"
-      tooltip="Show the sidebar"
-      expanded={false}
-      controls="web-sidebar"
-      testId="sidebar-show"
-      className="flex-none"
-    />
-  );
+  const start: ReactNode =
+    !hasSidebar || sidebarShown ? null : (
+      <CommandButton
+        command="sidebar.toggle"
+        variant="ghost"
+        size="small"
+        icon="sidebar"
+        label="Show the sidebar"
+        tooltip="Show the sidebar"
+        expanded={false}
+        controls="web-sidebar"
+        testId="sidebar-show"
+        className="flex-none"
+      />
+    );
   const held = here && holderOf(here.project.workspaces, here.workspace);
   const holder =
     here === undefined || held === undefined
@@ -341,7 +352,7 @@ export function WebWindow({
               onBack={back}
               frame={webFrame}
               edges={webEdges}
-              start={hasSidebar ? start : null}
+              start={start}
             />
           )}
           {here !== undefined && ref !== null && (
@@ -352,6 +363,20 @@ export function WebWindow({
               isOpened={isReady}
               railHidden={!railBeside}
               start={start}
+              bar={
+                hasSidebar ? undefined : (
+                  <PhoneCopyBar
+                    copy={here.copy}
+                    project={here.project}
+                    workspace={here.workspace}
+                    onBack={back}
+                    onMore={() => {
+                      setSheet(true);
+                    }}
+                  />
+                )
+              }
+              places={places}
               held={{ holder, lead }}
               sessions={sessions}
               onAct={(act) => {
@@ -360,7 +385,15 @@ export function WebWindow({
               notify={notify}
             />
           )}
-          {isList && (
+          {isList && !hasSidebar && (
+            <PhoneProjects
+              followed={followed}
+              inboxCount={inboxCount(inbox, listed)}
+              sessions={sessions}
+              onSelect={select}
+            />
+          )}
+          {isList && hasSidebar && (
             <>
               {!sidebarShown && (
                 <TopRow
@@ -370,7 +403,7 @@ export function WebWindow({
                   pad={[16, 10]}
                   className="h-12 gap-2 border-b border-line"
                 >
-                  {hasSidebar ? start : <Twin height={18} />}
+                  {start}
                 </TopRow>
               )}
               {copies.length + unnamed.length === 0 ? (
@@ -406,10 +439,33 @@ export function WebWindow({
           onClose={() => {
             setDrawer(false);
           }}
-          className="top-0 right-0 bottom-0 left-auto flex w-[min(348px,100%)] translate-x-0 flex-col rounded-none border-y-0 border-r-0 bg-win"
+          className="top-0 right-0 bottom-0 left-auto flex w-[min(348px,100%)] translate-x-0 flex-col rounded-none border-y-0 border-r-0 bg-win pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] phone:w-[calc(100%-44px)]"
         >
           {rail}
         </DialogShell>
+      )}
+      {sheetShown && ref !== null && (
+        <PhoneCopySheet
+          copy={here.copy}
+          name={here.project.name}
+          onNewSession={
+            isReady
+              ? () => {
+                  setSheet(false);
+                  if (!sessions.open(ref, here.copy.agent, false)) {
+                    notify(tabLimitSentence, "error");
+                  }
+                }
+              : undefined
+          }
+          onAct={(act) => {
+            setSheet(false);
+            askAct(here.copy, act, "phone-more");
+          }}
+          onClose={() => {
+            setSheet(false);
+          }}
+        />
       )}
       {askedCopy !== undefined && acts.asked !== null && !isList && (
         <CloudActDialog

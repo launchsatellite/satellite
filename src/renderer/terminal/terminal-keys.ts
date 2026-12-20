@@ -10,6 +10,7 @@ export function isShiftEnter(event: KeyboardEvent): boolean {
 }
 
 export function opensLink(event: MouseEvent): boolean {
+  if (matchMedia("(pointer: coarse)").matches) return true;
   return keyboardPlatform() === "mac" ? event.metaKey : event.ctrlKey;
 }
 

@@ -18,8 +18,9 @@ const copyId = z.uuid();
 const kept = z.object({
   workspace: workspaceKey.catch("main"),
   hasBefore: z.boolean().catch(false),
+  isCovered: z.boolean().catch(false),
 });
-const nothingKept = { workspace: "main", hasBefore: false } as const;
+const nothingKept = { workspace: "main", hasBefore: false, isCovered: false } as const;
 const copies: WebPlace = { page: "copies" };
 
 export function placeIn(hash: string, workspace: WorkspaceKey): WebPlace {
@@ -47,9 +48,9 @@ export function createWebPlaces(browser: Browser, last: string | null) {
     for (const listener of listeners) listener();
   };
 
-  const write = (next: WebPlace, isNew: boolean) => {
+  const write = (next: WebPlace, isNew: boolean, isCovered = false) => {
     const workspace = next.page === "copy" ? next.workspace : "main";
-    const state = { workspace, hasBefore: isNew || keptNow().hasBefore };
+    const state = { workspace, hasBefore: isNew || keptNow().hasBefore, isCovered };
     const address = `${location.pathname}${hashOf(next)}`;
     if (isNew) history.pushState(state, "", address);
     else history.replaceState(state, "", address);
@@ -64,6 +65,7 @@ export function createWebPlaces(browser: Browser, last: string | null) {
     if (place.page === "copies" && location.hash !== "") write(copies, false);
   };
   heed();
+  if (keptNow().isCovered) write(place, false);
   browser.addEventListener("popstate", heed);
 
   return {
@@ -78,7 +80,14 @@ export function createWebPlaces(browser: Browser, last: string | null) {
       const isSame =
         hashOf(next) === hashOf(place) &&
         (next.page !== "copy" || place.page !== "copy" || next.workspace === place.workspace);
-      if (!isSame) write(next, true);
+      if (!isSame) write(next, !keptNow().isCovered);
+    },
+    isCovered: () => keptNow().isCovered,
+    cover: () => {
+      if (!keptNow().isCovered) write(place, true, true);
+    },
+    uncover: () => {
+      if (keptNow().isCovered) history.back();
     },
     back: () => {
       if (keptNow().hasBefore) history.back();

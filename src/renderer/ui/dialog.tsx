@@ -218,7 +218,7 @@ export function Dialog({
       returnFocusTo={returnFocusTo}
       labelledBy={titleId}
       describedBy={description === undefined ? undefined : descriptionId}
-      className="flex max-h-[calc(100%-24vh)] w-[min(480px,calc(100%-32px))] flex-col"
+      className="flex max-h-[calc(100%-24vh)] w-[min(480px,calc(100%-32px))] flex-col phone:top-auto phone:bottom-0 phone:left-0 phone:max-h-[88%] phone:w-full phone:translate-x-0 phone:rounded-b-none phone:border-x-0 phone:border-b-0"
     >
       <div className="px-[18px] pt-4 pb-[6px]">
         <h2 id={titleId} className="text-[17px] font-semibold break-words">
@@ -233,7 +233,7 @@ export function Dialog({
       <div className="mr-1 flex min-h-0 flex-col gap-[14px] overflow-y-auto py-4 pr-1 pl-[18px] [scrollbar-gutter:stable]">
         {children}
       </div>
-      <div className="flex items-center justify-end gap-2 border-t border-line bg-side px-[18px] py-3">
+      <div className="flex items-center justify-end gap-2 border-t border-line bg-side px-[18px] py-3 phone:flex-col-reverse phone:items-stretch phone:pb-[calc(12px+env(safe-area-inset-bottom))]">
         {footer}
       </div>
     </DialogShell>
