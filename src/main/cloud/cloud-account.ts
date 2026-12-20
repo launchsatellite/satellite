@@ -5,6 +5,7 @@ import {
   type CloudView,
   type ProcessRow,
 } from "../../shared/bridge-contract.ts";
+import { pageSignal } from "../bridge/page-signal.ts";
 import { BridgeFailure, type BridgeHandlers, type BridgeOwner } from "../bridge/registry.ts";
 import { installCommand } from "../platform/install-commands.ts";
 import type { checkVercel } from "../tools/tool-check.ts";
@@ -338,8 +339,8 @@ export function createCloudAccount({
         await copies.close(copy, session);
         return {};
       },
-      "cloud.processes": async ({ copy }) => {
-        const value = await copies.ask(copy, "processes.list", {});
+      "cloud.processes": async ({ copy }, owner) => {
+        const value = await copies.ask(copy, "processes.list", {}, pageSignal(owner));
         const { at, rows, more } = bridgeRequests["processes.list"].response.parse(value);
         return { at, rows: rows.map(withoutLinks), more };
       },

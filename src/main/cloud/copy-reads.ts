@@ -1,11 +1,12 @@
 import type { AskedChannel } from "../../cloud/kit-calls.ts";
 import { bridgeRequests, type BridgeResponse } from "../../shared/bridge-contract.ts";
+import { pageSignal } from "../bridge/page-signal.ts";
 import type { BridgeHandler, BridgeHandlers } from "../bridge/registry.ts";
 
 type ReadChannel = Exclude<AskedChannel, "processes.list" | "processes.stop">;
 export interface CopyReads {
   isCopy(projectId: string): boolean;
-  ask(copy: string, channel: ReadChannel, request: unknown): Promise<unknown>;
+  ask(copy: string, channel: ReadChannel, request: unknown, page: AbortSignal): Promise<unknown>;
 }
 
 const answers: { [C in ReadChannel]: (value: unknown) => BridgeResponse<C> } = {
@@ -26,7 +27,7 @@ function readWhereItLives<C extends ReadChannel>(
   return async (request, owner) => {
     const { projectId } = request.workspace;
     if (!cloud.isCopy(projectId)) return here(request, owner);
-    return answers[channel](await cloud.ask(projectId, channel, request));
+    return answers[channel](await cloud.ask(projectId, channel, request, pageSignal(owner)));
   };
 }
 

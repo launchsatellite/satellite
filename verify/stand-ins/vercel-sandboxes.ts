@@ -70,20 +70,44 @@ export function openSession(folder: string, sandbox: string, call: string): void
   ]);
 }
 
-const asked = z.object({ channel: z.string() });
+const asked = z.object({
+  channel: z.string(),
+  request: z.object({ pid: z.int().optional(), started: z.number().optional() }),
+});
 const cart = {
   ...{ path: "src/cart.ts", from: null, letter: "M", tracked: true, kind: "text" },
   ...{ added: 1, removed: 1, stamp: "cart-1", stamped: true },
 };
 const entry = (name: string, kind: string) => ({ name, kind, ignored: false });
 
-function processesIn(folder: string, sandbox: string): object[] {
+function stoppedFile(folder: string, sandbox: string, session: string): string {
+  return join(folder, `stand-in-stopped-${sandbox}-${session}`);
+}
+
+function processesIn(folder: string, sandbox: string) {
   const projectId = sandbox.replace("satellite-", "");
-  return sessionsIn(folder, sandbox).map(({ id, workspace: key }, index) => ({
+  const all = sessionsIn(folder, sandbox).map(({ id, workspace: key }, index) => ({
     ...{ workspace: { projectId, workspace: key }, session: id, pid: 100 + index, started: 1 },
     ...{ command: "npm run dev", cut: false },
     ports: [{ port: 5173, url: "http://127.0.0.1:5173/" }],
   }));
+  return all.filter(({ session }) => !existsSync(stoppedFile(folder, sandbox, session)));
+}
+
+function stopProcess(
+  folder: string,
+  sandbox: string,
+  { pid, started }: z.output<typeof asked>["request"],
+): object {
+  const row = processesIn(folder, sandbox).find(
+    (one) => one.pid === pid && one.started === started,
+  );
+  if (row === undefined) {
+    const error = { code: "not-found", message: "That process already ended." };
+    return { ok: false, error };
+  }
+  writeFileSync(stoppedFile(folder, sandbox, row.session), "");
+  return { ok: true, value: {} };
 }
 
 function answerTo(channel: string, rows: () => object[]): unknown {
@@ -253,12 +277,12 @@ export async function answerSandboxes(
   }
   if (args.includes("ask")) {
     await delay(300);
-    const { channel } = asked.parse(JSON.parse(args.at(-1) ?? ""));
-    const value = answerTo(channel, () => processesIn(folder, running));
-    return [
-      { stream: "stdout", data: JSON.stringify({ ok: true, value }) },
-      { command: { exitCode: 0 } },
-    ];
+    const { channel, request } = asked.parse(JSON.parse(args.at(-1) ?? ""));
+    const answer =
+      channel === "processes.stop"
+        ? stopProcess(folder, running, request)
+        : { ok: true, value: answerTo(channel, () => processesIn(folder, running)) };
+    return [{ stream: "stdout", data: JSON.stringify(answer) }, { command: { exitCode: 0 } }];
   }
   if (args.includes("close")) {
     const { id } = opened.pick({ id: true }).parse(JSON.parse(args.at(-1) ?? ""));
