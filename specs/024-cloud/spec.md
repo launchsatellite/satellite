@@ -66,7 +66,7 @@ Nothing of this exists for a person who never opens Settings, Cloud. Local proje
 | A short limit renewed only while there is work | A long limit and a timer that stops it | A timer that fails leaves a machine on. A renewal that fails lets it sleep. |
 | A private scheduled function renews | Your computer renews, or a public address with a secret | The computer is the part that sleeps. A private function has no address to call and no secret to keep. |
 | Deleting a copy after 30 unused days through Vercel's expiry, with a warning and Keep | Keeping every copy for ever, or a cleanup of Satellite's own | A forgotten copy holds sign-ins and costs storage, and an expiry still works when nothing of Satellite runs. |
-| Warning about a shared team | Refusing it | Who you trust is your call. On Vercel everyone in a team reaches its sandboxes, so the card says what that means. |
+| Warning about a shared team | Refusing it | Who you trust is your call. On Vercel everyone in a team reaches its sandboxes, so the card says what that means. Anyone who can open the web app fully controls every copy, people with a Viewer role and outside accounts whose access request was approved included. |
 | The other place tucked under the plate | Two plates, or a line per place | A project is one thing. Two plates double the list and a line per place crowds it. |
 | Only listed hosts at first | The whole internet | It narrows where an agent misled by something it read can send your code. GitHub and the registries can still receive it. |
 | A responsive web app | Store apps | One build covers every screen and updates with Satellite. |
@@ -96,7 +96,7 @@ A Satellite feature is accepted on macOS, Windows and Linux. Scenarios run again
 - [ ] Changes, files, diffs, the pull request, worktrees and running processes of a copy show in the rail. Proof, a verify scenario.
 - [ ] A copy with work is renewed, a quiet one is stopped, and one the function never reaches sleeps at its limit. Proof, unit tests and a run on a real account.
 - [ ] Deploy refuses to finish when any address answers a stranger with anything but Vercel's login or when the project holds a bypass secret, a shareable link, an exception or a trusted source of another project. Proof, unit tests and a run on a real account.
-- [ ] Every web function refuses a request from another origin, without its header, with a method other than its own or with a body its schema doesn't allow. Proof, tests.
+- [ ] The web app's public function refuses a request from another origin, without its header, with a method other than its own or with a body its schema doesn't allow, and the scheduled one has no address. Proof, tests and a run on a real account.
 - [ ] The web app works at the three widths, with the key strip on a touch keyboard. Proof, browser runs at each width and a phone.
 - [ ] A sign-in left in the base by mistake is gone from a new copy. Proof, a test of the step that makes one.
 - [ ] Remove names unpushed work, then deletes the sandbox and its snapshots and confirms both are gone. Proof, a verify scenario and a run on a real account.
