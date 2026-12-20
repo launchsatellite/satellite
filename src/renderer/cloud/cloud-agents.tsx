@@ -137,6 +137,10 @@ interface CloudAgentsProps {
   notify: Notify;
 }
 
+function showWhole(element: HTMLElement | null) {
+  element?.scrollIntoView({ block: "nearest" });
+}
+
 function BaseRow({
   region,
   working,
@@ -177,7 +181,7 @@ function BaseRow({
         )}
       </Row>
       {open && (
-        <div className="border-t border-line px-4 py-3">
+        <div ref={showWhole} className="border-t border-line px-4 py-3">
           <SignInTerminal
             signIn={{ program: "cloud-base" }}
             words={baseWords}
