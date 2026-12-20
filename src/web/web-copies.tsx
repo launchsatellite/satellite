@@ -15,7 +15,7 @@ export function WebCopies({
 }) {
   return (
     <section className="min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto w-full max-w-[640px] px-4 py-6">
+      <div className="mx-auto w-full max-w-[680px] px-4 py-6">
         <CloudCard name="Cloud copies" testId="web-copies">
           <CopyRows
             copies={copies ?? []}

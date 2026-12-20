@@ -107,6 +107,18 @@ describe("createWebTerminals", () => {
     expect(socket?.close).toHaveBeenCalledOnce();
   });
 
+  it("ends a line that floods the page faster than it draws", async () => {
+    const { sockets, heard, terminals } = await opened();
+    const [socket] = sockets;
+    const flood = new Uint8Array(6 * 1024 * 1024).fill(97).buffer;
+    socket?.says(flood);
+    for (let acks = 0; acks < 96; acks += 1) terminals.ack({ id, chars: 65_536 });
+    socket?.says(flood);
+    expect(exits(heard)).toBe(false);
+    socket?.says(flood);
+    expect(exits(heard)).toBe(true);
+  });
+
   it("dials a dropped line again after 1, 3 and 10 seconds, then gives up", async () => {
     const { sockets, heard, asked } = await opened();
     for (const [index, wait] of [1000, 3000, 10_000].entries()) {
