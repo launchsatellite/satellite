@@ -15,6 +15,7 @@ interface DeckHeaderProps {
   processes: number;
   onShowProcesses: () => void;
   onReveal: () => void;
+  onAddCloud: (() => void) | undefined;
   railHidden: boolean;
   frame: Frame;
   edges: { left: number; right: number };
@@ -26,6 +27,7 @@ export function DeckHeader({
   processes,
   onShowProcesses,
   onReveal,
+  onAddCloud,
   railHidden,
   frame,
   edges,
@@ -98,6 +100,14 @@ export function DeckHeader({
                   testId="deck-reveal"
                   onClick={onReveal}
                 />
+                {onAddCloud !== undefined && (
+                  <MenuItem
+                    icon="cloud"
+                    label="Add a cloud copy"
+                    testId="deck-add-cloud"
+                    onClick={onAddCloud}
+                  />
+                )}
               </Menu.Popup>
             </Menu.Positioner>
           </Menu.Portal>
