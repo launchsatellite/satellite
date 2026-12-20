@@ -121,6 +121,7 @@ export async function launchWeb(name: string, keep: boolean): Promise<AppSession
         args: [
           join(import.meta.dirname, "web-browser.ts"),
           "--remote-debugging-port=0",
+          "--force-device-scale-factor=1",
           `--user-data-dir=${join(temp, "browser")}`,
           `--host-resolver-rules=${onlyOurs}`,
         ],

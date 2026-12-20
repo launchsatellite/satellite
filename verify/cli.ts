@@ -117,6 +117,34 @@ async function waitForState(page: Page, testId: string, state: string): Promise<
   }
 }
 
+async function touch(page: Page, testId: string, distance: number): Promise<void> {
+  const box = await page.getByTestId(testId).first().boundingBox();
+  if (box === null) throw new Error(`${testId} is not on screen`);
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  const protocol = await page.context().newCDPSession(page);
+  const move = (type: "touchStart" | "touchMove" | "touchEnd", down: number) =>
+    protocol.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: type === "touchEnd" ? [] : [{ x, y: y + down }],
+    });
+  await move("touchStart", 0);
+  if (distance !== 0) {
+    for (let part = 1; part <= 10; part += 1) await move("touchMove", (distance * part) / 10);
+  }
+  await move("touchEnd", distance);
+}
+
+function coverBottom(covered: number): void {
+  const viewport = window.visualViewport;
+  if (viewport === null) return;
+  Object.defineProperty(viewport, "height", {
+    configurable: true,
+    get: () => window.innerHeight - covered,
+  });
+  viewport.dispatchEvent(new Event("resize"));
+}
+
 async function paste(page: Page, text: string): Promise<string> {
   const target = await pasteIntoFocus(page, text);
   if (target === undefined) throw new Error(noFocus);
@@ -242,6 +270,40 @@ function parseStep(raw: string): Step {
         await protocol.send("Emulation.setTouchEmulationEnabled", { enabled: touch === "on" });
       });
     }
+    case "tap": {
+      const testId = needsValue();
+      return step(async ({ session }) => {
+        await touch(session.page, testId, 0);
+      });
+    }
+    case "swipe": {
+      const [testId = "", distance = ""] = needsValue().split(":");
+      const pixels = boundedInt(distance, name, -2000, 2000);
+      return step(async ({ session }) => {
+        await touch(session.page, testId, pixels);
+      });
+    }
+    case "keyboard": {
+      const height = boundedInt(needsValue(), name, 0, 2000);
+      return step(({ session }) => session.page.evaluate(coverBottom, height));
+    }
+    case "safe-area": {
+      const [top = "", bottom = ""] = needsValue().split(",");
+      const insets = {
+        top: boundedInt(top, name, 0, 200),
+        bottom: boundedInt(bottom, name, 0, 200),
+      };
+      return step(async ({ session }) => {
+        const protocol = await session.page.context().newCDPSession(session.page);
+        await protocol.send("Emulation.setSafeAreaInsetsOverride", { insets });
+      });
+    }
+    case "back":
+      return step(({ session }) =>
+        session.page.evaluate(() => {
+          history.back();
+        }),
+      );
     case "wait": {
       const ms = boundedInt(needsValue(), name, 0, waitLimitMs);
       return step(() => delay(ms), ms + stepTimeoutMs);
