@@ -106,6 +106,7 @@ const deckChoices: Asked = {
   quiet: "30m",
   setup: "",
 };
+const deckCall = { copy: deck.id, repository: null, setup: "" } as const;
 const hasDeck = "The Deck already has a cloud copy.";
 
 function placeOf({ kind, id }: CopyRef): string {
@@ -114,10 +115,6 @@ function placeOf({ kind, id }: CopyRef): string {
 
 function refOf(place: string): CopyRef {
   return isDeckCopy(place) ? deck : { kind: "project", id: place };
-}
-
-function hasPlace({ kind, id }: CopyRef): boolean {
-  return kind === "deck" || (kind === "project" && !isDeckCopy(id));
 }
 
 function refused(error: unknown, status: number): boolean {
@@ -280,6 +277,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     one.client = client;
     const isCurrent = () => !signal.aborted && known.get(placeOf(one.copy)) === one;
     let uploaded = false;
+    let prepared = false;
     try {
       while (isCurrent()) {
         try {
@@ -311,6 +309,12 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
             await uploadKit(client, session, await kit()).catch(() => undefined);
             continue;
           }
+          const { kind, network } = one.copy;
+          if (!prepared && kind === "deck" && one.report === null && network.kind === "listed") {
+            prepared = true;
+            await callKit(client, session, "prepare", deckCall, prepareMs).catch(() => undefined);
+            continue;
+          }
           one.problem = cloudProblem(error);
           changed();
           await delay(againMs, undefined, { signal });
@@ -339,7 +343,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     const mine = looks;
     const isLatest = () => !signal.aborted && mine === looks;
     const earlier = [...known.keys()];
-    const listed = (await client.list(signal)).filter(hasPlace);
+    const listed = (await client.list(signal)).filter(({ kind }) => kind !== "base");
     const found = await Promise.all(listed.map((copy) => asSaved(client, copy)));
     if (!isLatest()) return;
     for (const id of earlier) if (!found.some((copy) => placeOf(copy) === id)) known.delete(id);

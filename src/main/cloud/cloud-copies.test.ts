@@ -94,6 +94,7 @@ function cloudWith({
   let base: object[] = [];
   let sandbox: Record<string, unknown> | null = null;
   let savedEnds: number | undefined;
+  let prepared = true;
   const save = (until?: number) => {
     const given = Number(sandbox?.["snapshotExpiration"] ?? 0);
     savedEnds = until ?? (given === 0 ? undefined : startedAt + given);
@@ -128,7 +129,11 @@ function cloudWith({
   });
   const command = (args: readonly string[]) => {
     called.push([...args]);
-    if (args.includes("prepare")) return [{ command: { exitCode: prepares ? 0 : 1 } }];
+    if (args.includes("prepare")) {
+      prepared = prepares;
+      return [{ command: { exitCode: prepares ? 0 : 1 } }];
+    }
+    if (args.includes("report") && !prepared) return [{ command: { exitCode: 1 } }];
     if (unreadable || !args.includes("report")) return [{ command: { exitCode: 0 } }];
     return [{ stream: "stdout", data: JSON.stringify(report()) }, { command: { exitCode: 0 } }];
   };
@@ -145,6 +150,7 @@ function cloudWith({
     if (path.endsWith("/fork") && body !== undefined && "name" in body) {
       if (forkFails === true) throw new CloudRefusal(500, "Too slow.");
       make(String(body.name), body);
+      prepared = false;
       if (forkFails !== false) throw new CloudRefusal(forkFails === "taken" ? 409 : 0, "No.");
       return [{ sandbox }];
     }
@@ -240,8 +246,8 @@ function cloudWith({
       release();
     };
   };
-  const shareFilesWithBase = () => {
-    base = [{ ...sandbox, name: "satellite-base", tags: { satellite: "base" } }];
+  const shareFilesWithBase = (name = "satellite-base", satellite = "base") => {
+    base = [{ ...sandbox, name, tags: { satellite } }];
   };
   return {
     setWork,
@@ -664,7 +670,46 @@ describe("cloud copies", () => {
         expect(raced.shown()).toMatchObject({ id: deckCopyId, state: "making", step: "github" });
       });
       expect(raced.requests.some(({ method }) => method === "DELETE")).toBe(false);
+      expect(raced.called.filter((args) => args.includes("prepare"))).toHaveLength(1);
       await raced.copies.stop();
+    }
+  });
+
+  it("prepares no Deck copy whose network is wider than asked", async () => {
+    const network = { mode: "allow-all" };
+    const { copies, follow, shown, called } = cloudWith({ forkFails: "late", network });
+    await follow();
+    copies.addDeck("fra1");
+    await vi.waitFor(() => {
+      expect(shown()?.problem).toContain("report couldn't be read");
+    });
+    expect(called.some((args) => args.includes("prepare"))).toBe(false);
+    await copies.stop();
+  });
+
+  it("takes no project's sandbox under an id of the Deck's, and still opens the Deck's copy", async () => {
+    for (const taken of [deckId, deckCopyId, deckId.toUpperCase()]) {
+      const { copies, follow, make, shown, shareFilesWithBase } = cloudWith({
+        work: { names: [], more: 0 },
+      });
+      make(`satellite-${taken}`, {
+        tags: { ...deckTags, satellite: "project", repository: "acme/shop" },
+      });
+      await follow();
+      expect(copies.view().list).toEqual([]);
+      expect(copies.isCopy(taken)).toBe(false);
+      shareFilesWithBase(`satellite-${taken}`, "project");
+      make("satellite-deck", { tags: deckTags });
+      copies.follow(null);
+      await follow();
+      await vi.waitFor(() => {
+        expect(shown()).toMatchObject({ id: deckCopyId, step: "ready" });
+      });
+      expect(copies.view().list).toHaveLength(1);
+      const opened = await copies.open(deckCopyId, { ...signInCall(id), program: "shell" });
+      expect(opened).toContain("satellite-deck");
+      await copies.close(deckCopyId, id);
+      await copies.stop();
     }
   });
 
