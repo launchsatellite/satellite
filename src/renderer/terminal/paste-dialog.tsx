@@ -7,15 +7,16 @@ interface PasteDialogProps {
   text: string;
   onClose: () => void;
   onConfirm: () => void;
+  returnFocusTo: string;
 }
 
-export function PasteDialog({ text, onClose, onConfirm }: PasteDialogProps) {
+export function PasteDialog({ text, onClose, onConfirm, returnFocusTo }: PasteDialogProps) {
   return (
     <Dialog
       title="Paste this into the terminal?"
       description="Some of its characters can act as keys and run commands before you press Enter. This is all of it, with each tab as [U+0009]."
       testId="paste-dialog"
-      returnFocusTo={["terminal"]}
+      returnFocusTo={returnFocusTo}
       onClose={onClose}
       closable
       footer={
