@@ -94,7 +94,7 @@ describe("wordThatRunsRequest", () => {
 
   it("names a saved program as a cloud copy finds it", () => {
     expect(nameInCopy("/opt/tools/aider", "darwin")).toBe("aider");
-    expect(nameInCopy("C:\\Tools\\Aider.exe", "win32")).toBe("Aider");
+    expect(nameInCopy("C:\\Tools\\Aider.exe", "win32")).toBe("aider");
   });
 
   it.skipIf(process.platform === "win32")("follows a link to a shell", async () => {

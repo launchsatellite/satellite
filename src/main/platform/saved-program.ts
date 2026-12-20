@@ -50,7 +50,7 @@ export async function findProgram(program: string): Promise<string | undefined> 
 
 export function nameInCopy(program: string, platform: NodeJS.Platform = process.platform): string {
   const name = pathsOf(platform).basename(program);
-  return platform === "win32" ? name.replace(/\.(?:exe|com)$/i, "") : name;
+  return platform === "win32" ? name.toLowerCase().replace(/\.(?:exe|com)$/, "") : name;
 }
 
 function programName(program: string, platform: NodeJS.Platform): string {
