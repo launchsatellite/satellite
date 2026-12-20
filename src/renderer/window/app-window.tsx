@@ -1661,7 +1661,10 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       .flatMap((project) =>
         project.workspaces.map((workspace) => ({
           ref: { projectId: project.id, workspace: workspace.key },
-          label: workspaceLabel(project, workspace),
+          label:
+            workspace.branch === null && alone.has(project.id)
+              ? "Cloud"
+              : workspaceLabel(project, workspace),
           testKey: workspace.name ?? "main",
           project: project.name,
           parent: shownParent(project, repeated),
