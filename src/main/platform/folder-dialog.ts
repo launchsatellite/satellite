@@ -13,6 +13,11 @@ const profileFolderOptions: OpenDialogOptions = {
   title: "Choose a folder for this profile",
   buttonLabel: "Choose",
 };
+const cloneFolderOptions: OpenDialogOptions = {
+  properties: ["openDirectory", "createDirectory"],
+  title: "Choose where to clone",
+  buttonLabel: "Clone here",
+};
 const imageOptions: OpenDialogOptions = {
   properties: ["openFile"],
   title: "Choose an icon",
@@ -49,6 +54,10 @@ export function chooseProfileFolder(
   window: BrowserWindow | undefined,
 ): Promise<string | undefined> {
   return choose(window, profileFolderOptions, "SATELLITE_VERIFY_PROFILE_DIALOG");
+}
+
+export function chooseCloneFolder(window: BrowserWindow | undefined): Promise<string | undefined> {
+  return choose(window, cloneFolderOptions, "SATELLITE_VERIFY_FOLDER_DIALOG");
 }
 
 export function chooseImage(window: BrowserWindow | undefined): Promise<string | undefined> {

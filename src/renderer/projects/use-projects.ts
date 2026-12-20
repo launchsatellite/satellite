@@ -21,6 +21,7 @@ export function useProjects(notify: Notify): {
   projects: ProjectView[] | undefined;
   add: () => Promise<WorkspaceRef | undefined>;
   drop: (path: string) => Promise<WorkspaceRef | undefined>;
+  clone: (repository: string) => Promise<{ project: ProjectView; folder: string } | undefined>;
   remove: (projectId: string) => Promise<number | undefined>;
   move: (projectId: string, before: string | null) => void;
   upsertWorkspace: (projectId: string, workspace: WorkspaceView) => void;
@@ -122,6 +123,19 @@ export function useProjects(notify: Notify): {
     },
     [notify, added],
   );
+  const clone = useCallback(
+    async (repository: string) => {
+      const result = await invoke("cloud.clone", { repository });
+      if (!result.ok) {
+        notify(result.error.message, "error");
+        return undefined;
+      }
+      if (result.value.outcome === "canceled") return undefined;
+      added(result.value.project);
+      return result.value;
+    },
+    [notify, added],
+  );
   const remove = useCallback(
     async (projectId: string) => {
       if (removing.current.has(projectId)) return undefined;
@@ -187,5 +201,5 @@ export function useProjects(notify: Notify): {
     },
     [notify],
   );
-  return { projects, add, drop, remove, move, upsertWorkspace, dropWorkspace, refresh };
+  return { projects, add, drop, clone, remove, move, upsertWorkspace, dropWorkspace, refresh };
 }

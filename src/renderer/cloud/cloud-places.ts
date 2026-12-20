@@ -46,6 +46,12 @@ export function copiesOfProjects(
   return { paired, alone };
 }
 
+export function aloneInOrder(copies: readonly CloudCopyView[]): CloudCopyView[] {
+  return copies.toSorted(
+    (a, b) => a.repository.localeCompare(b.repository, "en") || (a.id < b.id ? -1 : 1),
+  );
+}
+
 export function stillReads(cloud: CloudView | null | undefined): boolean {
   if (cloud == null) return cloud === undefined;
   const { account, copies } = cloud;

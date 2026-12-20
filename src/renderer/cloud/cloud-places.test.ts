@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CloudCopyView, CloudView } from "../../shared/bridge-contract.ts";
-import { cloudPlace, copiesOfProjects, stillReads } from "./cloud-places.ts";
+import { aloneInOrder, cloudPlace, copiesOfProjects, stillReads } from "./cloud-places.ts";
 
 const copy: CloudCopyView = {
   id: "0b6f2d0e-6a3c-4c1e-9a52-0c8f5d3b7a11",
@@ -41,6 +41,14 @@ describe("cloud places", () => {
     );
     expect([...paired].map(([id, one]) => [id, one.id])).toEqual([["shop", copy.id]]);
     expect(alone).toHaveLength(1);
+  });
+
+  it("keeps the cloud-only copies in one order however Vercel lists them", () => {
+    const named = (id: string, repository: string) => ({ ...copy, id, repository });
+    const copies = [named("2", "acme/shop"), named("1", "acme/shop"), named("3", "acme/api")];
+    const order = (list: typeof copies) => aloneInOrder(list).map(({ id }) => id);
+    expect(order(copies)).toEqual(["3", "1", "2"]);
+    expect(order(copies.toReversed())).toEqual(["3", "1", "2"]);
   });
 });
 

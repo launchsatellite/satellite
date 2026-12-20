@@ -27,7 +27,7 @@ import { repeatedNames, shownParent } from "../../shared/project-names.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { checksState, readoutLabel } from "../pull-request/pull-request-words.ts";
 import { useProfiles } from "../profiles/use-profiles.tsx";
-import { ProjectMenu } from "./project-menu.tsx";
+import { ProjectMenu, type CloneAct } from "./project-menu.tsx";
 import { readsReady, rowPixel, rowReadout } from "./row-readout.ts";
 import { ageReadout, countLabel } from "../processes/process-words.ts";
 import { counted, uncommittedLabel } from "./worktree-words.ts";
@@ -63,6 +63,10 @@ interface SidebarProps {
   unopened: (ref: WorkspaceRef) => boolean;
   tabsFor: (ref: WorkspaceRef) => readonly SessionTab[];
   copyOf: ReadonlyMap<string, CloudCopyView>;
+  alone: ReadonlyMap<string, CloudCopyView>;
+  cloning: string | null;
+  onClone: (copy: CloudCopyView) => void;
+  onCancelClone: () => void;
   cloudInFront: (projectId: string) => boolean;
   onSwap: (projectId: string, toCloud: boolean) => void;
   deck: ReactNode;
@@ -544,6 +548,7 @@ function ProjectRows({
   unopened,
   tabsFor,
   copy,
+  clone,
   inCloud,
   onSwap,
 }: {
@@ -570,6 +575,7 @@ function ProjectRows({
   unopened: SidebarProps["unopened"];
   tabsFor: SidebarProps["tabsFor"];
   copy: CloudCopyView | undefined;
+  clone: CloneAct | undefined;
   inCloud: boolean;
   onSwap: () => void;
 }) {
@@ -647,6 +653,7 @@ function ProjectRows({
   const label = [
     local.name,
     inCloud ? "Cloud" : undefined,
+    clone?.state === "here" ? "cloning" : undefined,
     showParent ? project.parent : undefined,
     profile === undefined ? undefined : `${profile.name} profile`,
     missing ? "missing" : (hiddenState ?? state),
@@ -691,7 +698,11 @@ function ProjectRows({
       </span>
     );
   const readout =
-    inCloud && copy !== undefined && pixel === "idle" ? (
+    clone?.state === "here" && pixel === "idle" ? (
+      <span data-testid="clone-readout" className="font-pixel text-[11px] text-dim uppercase">
+        Cloning
+      </span>
+    ) : inCloud && copy !== undefined && pixel === "idle" ? (
       <CopyReadout copy={copy} />
     ) : (
       main !== undefined && (
@@ -740,6 +751,7 @@ function ProjectRows({
           })
         }
         copy={copy}
+        clone={clone}
         onCloudAct={(act) => {
           if (copy !== undefined) onCloudAct(copy, act, `menu-${testId}`);
         }}
@@ -761,12 +773,12 @@ function ProjectRows({
     <>
       <div
         data-testid={testId}
-        draggable
+        draggable={clone === undefined}
         onDragStart={(event) => {
           event.dataTransfer.setData(projectDrag, local.id);
           event.dataTransfer.effectAllowed = "move";
         }}
-        className={`flex-none cursor-grab active:cursor-grabbing ${pinned ? "mb-[3px]" : ""}`}
+        className={`flex-none ${clone === undefined ? "cursor-grab active:cursor-grabbing" : ""} ${pinned ? "mb-[3px]" : ""}`}
       >
         {pinned ? (
           <Plate
@@ -843,16 +855,18 @@ function ProjectRows({
             }
             name={title}
             branch={
-              missing || pixel !== "idle" ? null : branchName("max-w-[45%] flex-none text-dim")
+              clone !== undefined || missing || pixel !== "idle"
+                ? null
+                : branchName("max-w-[45%] flex-none text-dim")
             }
-            readout={(missing || pixel !== "idle") && readout}
+            readout={(clone !== undefined || missing || pixel !== "idle") && readout}
             status={status}
             mark={mark}
             actions={actions}
           />
         )}
       </div>
-      {copy !== undefined && (
+      {copy !== undefined && clone === undefined && (
         <TuckedCard
           name={name}
           testId={testId}
@@ -929,6 +943,10 @@ export function Sidebar({
   unopened,
   tabsFor,
   copyOf,
+  alone,
+  cloning,
+  onClone,
+  onCancelClone,
   cloudInFront,
   onSwap,
   deck,
@@ -950,10 +968,24 @@ export function Sidebar({
       return next;
     });
   };
-  const rows = projectRows(projects ?? [], pinned);
+  const listed = projects ?? [];
+  const rows = projectRows([...listed, ...[...alone.values()].map(cloudPlace)], pinned);
+  const cloneOf = (copy: CloudCopyView | undefined): CloneAct | undefined =>
+    copy && {
+      state: cloning === null ? "free" : cloning === copy.id ? "here" : "elsewhere",
+      onStart: () => {
+        onClone(copy);
+      },
+      onCancel: onCancelClone,
+    };
+  const aloneRows = rows.filter(({ project }) => alone.has(project.id));
   const groups: ProjectGroup[] = [
     { pinned: true, label: "Pinned", rows: rows.filter((row) => row.pinned) },
-    { pinned: false, label: "Projects", rows: rows.filter((row) => !row.pinned) },
+    {
+      pinned: false,
+      label: "Projects",
+      rows: rows.filter((row) => !row.pinned && !aloneRows.includes(row)),
+    },
   ];
   const dropHandlers = (
     group: ProjectGroup,
@@ -972,8 +1004,8 @@ export function Sidebar({
       event.preventDefault();
       endDrag();
       const spot = dropSpot(group, indexAt(event), moved);
-      const listed = rows.some(({ project }) => project.id === moved);
-      if (listed && spot !== undefined) onMove(moved, spot.before, spot.pinned);
+      const isListed = listed.some(({ id }) => id === moved);
+      if (isListed && spot !== undefined) onMove(moved, spot.before, spot.pinned);
     },
   });
   const endDrag = () => {
@@ -1039,6 +1071,8 @@ export function Sidebar({
         {groups
           .filter((group) => !group.pinned || group.rows.length > 0 || dragging)
           .map((group) => {
+            const shown = group.pinned ? group.rows : [...group.rows, ...aloneRows];
+            const locals = group.rows.length;
             const landsAt = (before: string | null) =>
               dropAt?.pinned === group.pinned && dropAt.before === before
                 ? "border-accent"
@@ -1066,13 +1100,14 @@ export function Sidebar({
                     />
                   )}
                 </div>
-                {!group.pinned && projects?.length === 0 && (
+                {!group.pinned && projects?.length === 0 && alone.size === 0 && (
                   <p data-testid="no-projects" className="px-2 py-1 text-[13px] text-dim">
                     No projects yet
                   </p>
                 )}
-                {group.rows.map((row, index) => {
+                {shown.map((row, index) => {
                   const { id } = row.project;
+                  const copy = alone.get(id);
                   const move = (to: number) => () => {
                     onMove(id, group.rows[to]?.project.id ?? null, group.pinned);
                   };
@@ -1080,8 +1115,10 @@ export function Sidebar({
                     <div
                       key={id}
                       data-testid={`${row.testId}-group`}
-                      className={`flex flex-col gap-px border-t-2 ${landsAt(id)}`}
-                      {...dropHandlers(group, (event) => index + (isLowerHalf(event) ? 1 : 0))}
+                      className={`flex flex-col gap-px border-t-2 ${index > locals ? "border-transparent" : landsAt(copy === undefined ? id : null)}`}
+                      {...dropHandlers(group, (event) =>
+                        Math.min(locals, index + (isLowerHalf(event) ? 1 : 0)),
+                      )}
                     >
                       <ProjectRows
                         row={row}
@@ -1092,7 +1129,7 @@ export function Sidebar({
                         selected={selected}
                         onSelect={onSelect}
                         onNewWorkspace={onNewWorkspace}
-                        onAddCloudCopy={onAddCloudCopy}
+                        onAddCloudCopy={copy === undefined ? onAddCloudCopy : undefined}
                         onCloudAct={onCloudAct}
                         onShowAgents={onShowAgents}
                         onAboutRepo={onAboutRepo}
@@ -1101,7 +1138,7 @@ export function Sidebar({
                           onPin(id, !group.pinned);
                         }}
                         onMoveUp={index === 0 ? undefined : move(index - 1)}
-                        onMoveDown={index === group.rows.length - 1 ? undefined : move(index + 2)}
+                        onMoveDown={index >= locals - 1 ? undefined : move(index + 2)}
                         onArchive={onArchive}
                         focus={id === focusProjectId}
                         pixelFor={pixelFor}
@@ -1110,8 +1147,9 @@ export function Sidebar({
                         workingSince={workingSince}
                         unopened={unopened}
                         tabsFor={tabsFor}
-                        copy={copyOf.get(id)}
-                        inCloud={cloudInFront(id)}
+                        copy={copy ?? copyOf.get(id)}
+                        clone={cloneOf(copy)}
+                        inCloud={copy !== undefined || cloudInFront(id)}
                         onSwap={() => {
                           onSwap(id, !cloudInFront(id));
                         }}
@@ -1119,7 +1157,10 @@ export function Sidebar({
                     </div>
                   );
                 })}
-                <div aria-hidden="true" className={`h-0 border-t-2 ${landsAt(null)}`} />
+                <div
+                  aria-hidden="true"
+                  className={`h-0 border-t-2 ${locals < shown.length ? "border-transparent" : landsAt(null)}`}
+                />
               </nav>
             );
           })}

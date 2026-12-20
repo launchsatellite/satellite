@@ -34,7 +34,7 @@ export const worktreeAddMs = 300_000;
 export const ignoredListMs = 30_000;
 export const worktreeRemoveMs = 120_000;
 
-const safeConfig = [
+export const safeConfig = [
   "-c",
   "core.fsmonitor=",
   "-c",

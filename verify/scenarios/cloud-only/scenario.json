@@ -1,0 +1,72 @@
+{
+  "description": "A repo with one commit on main, a signed out stand-in vercel and a stand-in git that clones that repo for any GitHub address, so a cloud copy can be left on its own and cloned here.",
+  "repo": [
+    {
+      "write": {
+        "path": "README.md",
+        "content": "# Verify repo\n"
+      }
+    },
+    {
+      "git": ["init", "-b", "main"]
+    },
+    {
+      "git": ["add", "."]
+    },
+    {
+      "git": ["commit", "-m", "first commit"]
+    },
+    {
+      "git": ["remote", "add", "origin", "https://github.com/acme/shop.git"]
+    }
+  ],
+  "home": [
+    {
+      "path": "interface.json",
+      "content": "{\"version\":5,\"selected\":null,\"columns\":{\"left\":248,\"right\":440},\"sidebar\":\"shown\",\"theme\":\"light\",\"notifications\":true,\"guideSeen\":true,\"files\":[]}"
+    }
+  ],
+  "folders": [{ "name": "code", "steps": [] }],
+  "gitStandIn": true,
+  "workspaces": [],
+  "gh": [
+    {
+      "args": ["--version"],
+      "stdout": "gh version 2.99.0 (stand-in)\n"
+    },
+    {
+      "args": ["auth", "status", "--active"],
+      "stdout": "github.com\n  ✓ Logged in to github.com account octo-verify (keyring)\n  - Active account: true\n"
+    }
+  ],
+  "claude": {
+    "version": "2.1.78 (Claude Code stand-in)",
+    "script": [
+      {
+        "print": "Claude Code stand-in\r\n"
+      },
+      {
+        "print": "> "
+      }
+    ]
+  },
+  "vercel": {
+    "version": "69.4.0",
+    "signedIn": false,
+    "username": "octocat",
+    "teams": [
+      {
+        "name": "octocat",
+        "slug": "octocat",
+        "plan": "hobby",
+        "others": []
+      },
+      {
+        "name": "Acme",
+        "slug": "acme",
+        "plan": "pro",
+        "others": ["Ada", "Grace", "Linus"]
+      }
+    ]
+  }
+}
