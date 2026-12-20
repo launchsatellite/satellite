@@ -1,5 +1,8 @@
 import { Menu } from "@base-ui/react/menu";
 import { useEffect, useRef, useState } from "react";
+import type { CloudCopyView } from "../../shared/bridge-contract.ts";
+import { copyActs, waitingWords, type CopyAct } from "../cloud/cloud-words.ts";
+import { CopyReadout } from "../cloud/tucked-card.tsx";
 import { Icon, type IconName } from "../ui/icon.tsx";
 import { MenuItem, menuLine, menuLook } from "../ui/menu.tsx";
 
@@ -11,6 +14,8 @@ interface ProjectMenuProps {
   onPin: () => void;
   onNewWorkspace: () => void;
   onAddCloudCopy: (() => void) | undefined;
+  copy: CloudCopyView | undefined;
+  onCloudAct: (act: CopyAct) => void;
   onShowAgents: () => void;
   onSettings: () => void;
   onMoveUp: (() => void) | undefined;
@@ -33,6 +38,8 @@ export function ProjectMenu({
   onPin,
   onNewWorkspace,
   onAddCloudCopy,
+  copy,
+  onCloudAct,
   onShowAgents,
   onSettings,
   onMoveUp,
@@ -46,6 +53,7 @@ export function ProjectMenu({
   useEffect(() => {
     if (moved > 0) trigger.current?.focus();
   }, [moved]);
+  const opensPage = copy === undefined || waitingWords(copy).act === "page";
   const items: Item[] = [
     {
       key: "new-workspace",
@@ -53,13 +61,13 @@ export function ProjectMenu({
       label: "New workspace",
       run: missing ? undefined : onNewWorkspace,
     },
-    ...(onAddCloudCopy === undefined
+    ...(onAddCloudCopy === undefined || !opensPage
       ? []
       : [
           {
             key: "cloud",
             icon: "cloud",
-            label: "Add a cloud copy",
+            label: copy === undefined ? "Add a cloud copy" : "Show its cloud steps",
             run: missing ? undefined : onAddCloudCopy,
           } as const,
         ]),
@@ -68,8 +76,9 @@ export function ProjectMenu({
     { key: "up", label: "Move up", run: onMoveUp, moves: true },
     { key: "down", label: "Move down", run: onMoveDown, moves: true },
   ];
+  const acts = copy === undefined ? [] : copyActs(copy);
   const choose =
-    (run: () => void, moves = false) =>
+    (run: () => void, moves = false, keepsFocus = moves) =>
     () => {
       chosen.current = moves
         ? () => {
@@ -77,7 +86,7 @@ export function ProjectMenu({
             setMoved((count) => count + 1);
           }
         : run;
-      returnsFocus.current = moves;
+      returnsFocus.current = keepsFocus;
     };
   return (
     <Menu.Root
@@ -131,6 +140,31 @@ export function ProjectMenu({
                 onClick={run === undefined ? () => undefined : choose(run, moves)}
               />
             ))}
+            {copy !== undefined && (
+              <Menu.Group>
+                {menuLine}
+                <Menu.GroupLabel className="flex h-7 items-center gap-2 px-2 text-[12px] text-dim">
+                  <Icon name="cloud" />
+                  Cloud
+                  <CopyReadout copy={copy} />
+                </Menu.GroupLabel>
+                {acts.map((one) => (
+                  <MenuItem
+                    key={one.act}
+                    label={one.act === "remove" ? "Remove the cloud copy…" : one.name}
+                    testId={`menu-${testId}-cloud-${one.act}`}
+                    danger={one.act === "remove"}
+                    onClick={choose(
+                      () => {
+                        onCloudAct(one);
+                      },
+                      false,
+                      !one.asks,
+                    )}
+                  />
+                ))}
+              </Menu.Group>
+            )}
             {menuLine}
             <MenuItem
               label="Remove this project…"

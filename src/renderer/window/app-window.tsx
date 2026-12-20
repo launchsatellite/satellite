@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
+  type CloudAct,
   type CloudCopyView,
   interfaceLimits,
   type AgentKey,
@@ -132,6 +133,7 @@ import { AddCloudCopyPage } from "../cloud/add-cloud-copy.tsx";
 import { useCloud } from "../cloud/use-cloud.ts";
 import { CloudHeader, CloudWaiting } from "../cloud/cloud-centre.tsx";
 import { isOpen } from "../cloud/cloud-words.ts";
+import { CloudActDialog } from "../cloud/cloud-act-dialog.tsx";
 import { stillReads } from "../cloud/cloud-places.ts";
 import { useCloudPlaces } from "../cloud/use-cloud-places.ts";
 import { NewWorkspacePage } from "../workspaces/new-workspace-page.tsx";
@@ -177,6 +179,11 @@ type Shown =
   | { kind: "new-workspace"; projectId: string }
   | { kind: "cloud-copy"; projectId: string };
 
+interface AskedAct {
+  id: string;
+  act: CloudAct;
+  returnFocusTo: string;
+}
 interface AppWindowProps {
   initial: InterfaceState;
   frame: WindowFrame | null;
@@ -770,12 +777,14 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     const copy = copyOf.get(projectId);
     if (copy !== undefined) select({ projectId: toCloud ? copy.id : projectId, workspace: "main" });
   };
-  const wakeCopy = (copy: CloudCopyView) => {
-    void invoke("cloud.act", { copy: copy.id, act: "wake", unpushed: copy.unpushed }).then(
-      (answer) => {
-        if (!answer.ok) notify(answer.error.message, "error");
-      },
-    );
+  const [askedAct, setAskedAct] = useState<AskedAct | null>(null);
+  const askedCopy = askedAct === null ? undefined : cloudPlaces.copies.get(askedAct.id);
+  if (askedAct !== null && askedCopy === undefined) setAskedAct(null);
+  const actOn = (copy: CloudCopyView, act: CloudAct) => {
+    setAskedAct(null);
+    void invoke("cloud.act", { copy: copy.id, act, unpushed: copy.unpushed }).then((answer) => {
+      if (!answer.ok) notify(answer.error.message, "error");
+    });
   };
   const showDeck = useCallback(() => {
     setPalette(null);
@@ -1408,6 +1417,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     closing.question !== null ||
     asking !== null ||
     pasting !== null ||
+    askedAct !== null ||
     creating;
   const liveTerminals = allSessions
     .filter((tab) => tab.status !== "stopped")
@@ -2621,7 +2631,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
             <CloudWaiting
               copy={copyHere}
               onWake={() => {
-                wakeCopy(copyHere);
+                actOn(copyHere, "wake");
               }}
               onShowPage={
                 owner === undefined
@@ -2865,6 +2875,10 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                 onShowAgents={showProjectAgents}
                 onNewWorkspace={newWorkspace}
                 onAddCloudCopy={cloud === null ? undefined : addCloudCopy}
+                onCloudAct={(copy, { act, asks }, returnFocusTo) => {
+                  if (asks) setAskedAct({ id: copy.id, act, returnFocusTo });
+                  else actOn(copy, act);
+                }}
                 onAboutRepo={openAbout}
                 onRemove={removeFromWindow}
                 onArchive={askArchive}
@@ -3261,6 +3275,19 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
               onConfirm={() => {
                 pasting.paste();
                 closePaste();
+              }}
+            />
+          )}
+          {askedAct !== null && askedCopy !== undefined && (
+            <CloudActDialog
+              copy={askedCopy}
+              act={askedAct.act}
+              returnFocusTo={askedAct.returnFocusTo}
+              onClose={() => {
+                setAskedAct(null);
+              }}
+              onConfirm={() => {
+                actOn(askedCopy, askedAct.act);
               }}
             />
           )}

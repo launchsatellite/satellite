@@ -14,6 +14,7 @@ import {
   freshCopy,
   movedOn,
   removeCopy,
+  sleepCopy,
   stopCopy,
   wakeCopy,
 } from "../../cloud/copy-acts.ts";
@@ -91,6 +92,7 @@ const unreached = "Satellite couldn't reach that session. It may still run in th
 
 const actStates = {
   stop: "stopping",
+  restart: "waking",
   wake: "waking",
   remove: "removing",
   retry: "making",
@@ -327,15 +329,21 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     unpushed: string,
     signal: AbortSignal,
   ) => {
-    const limit = act === "wake" ? AbortSignal.timeout(undoMs) : signal;
-    const client = await clientOf(of.id, limit);
-    if (client === undefined) throw new BridgeFailure("not-found", "That copy is gone.");
+    const reach = async (limit: AbortSignal): Promise<CloudClient> => {
+      const found = await clientOf(of.id, limit);
+      if (found === undefined) throw new BridgeFailure("not-found", "That copy is gone.");
+      return found;
+    };
+    const client = await reach(act === "wake" ? AbortSignal.timeout(undoMs) : signal);
     const fresh = await freshCopy(client, one.copy, act === "remove", signal);
     const isSame = fresh.session === one.copy.session;
     const current = isSame ? one : { ...one, report: null, problem: null };
     current.copy = fresh;
     if (act === "stop") await stopCopy(client, current, cloudProblem);
-    else if (act === "wake") await wakeCopy(client, fresh, signal);
+    else if (act === "restart") {
+      const asleep = await sleepCopy(client, current, cloudProblem, signal);
+      await wakeCopy(await reach(AbortSignal.timeout(undoMs)), asleep, signal);
+    } else if (act === "wake") await wakeCopy(client, fresh, signal);
     else if (act === "retry") await retry(client, current);
     else {
       await removeCopy(client, current, unpushed, cloudProblem, signal);

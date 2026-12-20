@@ -45,6 +45,7 @@ interface Options {
   savedStatus?: string;
   wakesOpen?: boolean;
   stopFails?: boolean;
+  afterStop?: object;
   unreadable?: boolean;
   work?: { names: string[]; more: number };
 }
@@ -60,6 +61,7 @@ function cloudWith({
   savedStatus = "deleted",
   wakesOpen = false,
   stopFails = false,
+  afterStop = {},
   unreadable = false,
   work,
 }: Options = {}) {
@@ -122,7 +124,7 @@ function cloudWith({
     }
     if (path.endsWith("/stop")) {
       if (stopFails) throw new CloudRefusal(500, "Not now.");
-      sandbox = { ...sandbox, status: "stopped" };
+      sandbox = { ...sandbox, status: "stopped", ...afterStop };
       return [{}];
     }
     if (path.includes("/snapshots/")) return [{ snapshot: { status: savedStatus } }];
@@ -362,6 +364,32 @@ describe("cloud copies", () => {
     await reads({ state: "on", unpushed: "fix/login" });
     await copies.stop();
 
+    const again = await kept({ work: { names: ["fix/login"], more: 0 } });
+    await again.reads({ step: "ready" });
+    await again.copies.act(id, "restart", "");
+    expect(again.left()).toMatchObject({ status: "running", tags: { unpushed: "? fix/login" } });
+    const order = again.requests.map(({ path }) => path);
+    expect(order.lastIndexOf(`/v2/sandboxes/satellite-${id}`)).toBeGreaterThan(
+      order.findIndex((path) => path.endsWith("/stop")),
+    );
+    await expect(again.copies.act(id, "wake", "")).rejects.toThrow("changed meanwhile");
+    await again.copies.stop();
+
+    for (const [afterStop, said] of [
+      [{ currentSessionId: "ses_2" }, "changed meanwhile"],
+      [{ status: "failed" }, "saving it failed"],
+    ] as const) {
+      const other = await kept({ afterStop });
+      await expect(other.copies.act(id, "restart", "")).rejects.toThrow(said);
+      expect(other.left()?.["status"]).not.toBe("running");
+      await other.copies.stop();
+    }
+
+    const held = await kept({ stopFails: true });
+    await expect(held.copies.act(id, "restart", "")).rejects.toThrow("Not now");
+    expect(held.left()).toMatchObject({ status: "running" });
+    await held.copies.stop();
+
     const unread = await kept({ unreadable: true });
     await unread.copies.act(id, "stop", "?");
     expect(unread.left()).toMatchObject({ status: "stopped", tags: { unpushed: "?" } });
@@ -446,5 +474,19 @@ describe("cloud copies", () => {
     await expect(woken).rejects.toThrow();
     expect(left()).toMatchObject({ status: "stopped" });
     await copies.stop();
+
+    const again = await kept({ wakesOpen: true });
+    await again.reads({ step: "ready" });
+    const wakeLate = again.hold(`/v2/sandboxes/satellite-${id}`);
+    const restarted = again.copies.act(id, "restart", "");
+    await vi.waitFor(() => {
+      const { path, method } = again.requests.at(-1) ?? {};
+      expect([method, path]).toEqual(["GET", `/v2/sandboxes/satellite-${id}`]);
+    });
+    again.copies.follow(null);
+    wakeLate();
+    await expect(restarted).rejects.toThrow();
+    expect(again.left()).toMatchObject({ status: "stopped" });
+    await again.copies.stop();
   });
 });
