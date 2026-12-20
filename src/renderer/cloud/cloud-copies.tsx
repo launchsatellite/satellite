@@ -43,7 +43,7 @@ export function CloudCopies({ view, busy, ask }: { view: CloudView; busy: boolea
         <Row
           name={
             read
-              ? "No cloud copies yet. Add one from a project's menu"
+              ? "No cloud copies yet. Add one from the Deck's or a project's menu"
               : view.account.state === "connected"
                 ? "Reading your cloud copies"
                 : "Your cloud copies show here once Vercel is connected"

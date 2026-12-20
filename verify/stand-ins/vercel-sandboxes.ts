@@ -303,7 +303,8 @@ export async function answerSandboxes(
     };
     state.sandboxes[name] = one;
     if (fork !== undefined) await delay(700);
-    return keep({ sandbox: one });
+    keep({});
+    return existsSync(join(folder, "..", "copy-lost")) ? undefined : { sandbox: one };
   }
   const [, kept] = snapshotName.exec(path) ?? [];
   if (kept !== undefined) {
@@ -318,6 +319,7 @@ export async function answerSandboxes(
   if (one === undefined) return undefined;
   if (named !== undefined) {
     if (method === "DELETE") {
+      rmSync(heldFile(folder, named), { force: true });
       state.sandboxes = Object.fromEntries(
         Object.entries(state.sandboxes).filter(([name]) => name !== named),
       );
@@ -350,6 +352,9 @@ export async function answerSandboxes(
   if (action !== "/cmd" || running === undefined) return undefined;
   const { args } = command.parse(body());
   if (one["status"] === "stopped") return undefined;
+  if (args.includes("report") && !existsSync(heldFile(folder, running))) {
+    return [{ command: { exitCode: 1 } }];
+  }
   if (args.includes("report")) {
     const asked = args.at(-1) ?? "";
     await delay(100);
