@@ -527,6 +527,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     id: string,
     verb: V,
     call: z.input<(typeof kitCalls)[V]>,
+    held: Partial<CopyReport> = {},
   ): Promise<void> =>
     alone(
       id,
@@ -543,7 +544,8 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
         if (exitCode !== 0) {
           throw new BridgeFailure("failed", "That copy couldn't take the change. Try again.");
         }
-        one.report = await readReport(client, session).catch(() => one.report);
+        const fresh = await readReport(client, session).catch(() => null);
+        one.report = fresh ?? (one.report && { ...one.report, ...held });
       },
     );
 
@@ -613,7 +615,8 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
         },
       ),
     setUp: (id: string, setup: string) => save(id, "setup", { setup }),
-    keepVariables: (id: string, variables: CopyVariable[]) => save(id, "variables", { variables }),
+    keepVariables: (id: string, variables: CopyVariable[]) =>
+      save(id, "variables", { variables }, { variables }),
     view: (): CloudView["copies"] => ({
       read,
       problem,
