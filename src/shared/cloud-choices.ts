@@ -47,16 +47,34 @@ const refusedVariables: ReadonlySet<string> = new Set([
   "LD_PRELOAD",
   "LD_LIBRARY_PATH",
   "NODE_OPTIONS",
-  "BASH_ENV",
   "ENV",
+  "POSIXLY_CORRECT",
+  "BASH",
+  "BASHOPTS",
+  "BASHPID",
+  "SHELLOPTS",
+  "SHLVL",
+  "IFS",
+  "_",
   "UID",
   "EUID",
   "PPID",
-  "BASHOPTS",
-  "BASH_VERSINFO",
-  "POSIXLY_CORRECT",
-  "SHELLOPTS",
+  "GROUPS",
+  "FUNCNAME",
+  "DIRSTACK",
+  "PIPESTATUS",
+  "LINENO",
+  "SECONDS",
+  "RANDOM",
+  "SRANDOM",
+  "EPOCHSECONDS",
+  "EPOCHREALTIME",
+  "HISTCMD",
+  "OPTIND",
+  "OPTARG",
+  "OPTERR",
 ]);
+const refusedPrefixes = ["BASH_", "COMP_", "READLINE_"];
 
 export const setupChars = 2000;
 export const variableName = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,99}$/);
@@ -81,7 +99,7 @@ export function fitsVariables(all: readonly CopyVariable[]): boolean {
 }
 
 export function isRefusedVariable(name: string): boolean {
-  return refusedVariables.has(name);
+  return refusedVariables.has(name) || refusedPrefixes.some((prefix) => name.startsWith(prefix));
 }
 
 export function isListedHost(host: string): boolean {

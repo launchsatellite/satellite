@@ -11,7 +11,7 @@ import {
   type BornFolder,
 } from "../platform/file-system.ts";
 import { isFullyQualified, isInsidePath, realpathOrUndefined } from "../platform/paths.ts";
-import { ToolStopped, type runTool } from "../platform/tools.ts";
+import { AbandonedRun, ToolStopped, type runTool } from "../platform/tools.ts";
 import { safeConfig } from "../workspaces/git-command.ts";
 import { shownFolder } from "./project-list.ts";
 
@@ -20,6 +20,7 @@ interface CloneOptions {
   home: string;
   choose: (repository: string) => Promise<string | undefined>;
   add: (folder: string) => Promise<ProjectView>;
+  hold: (folder: string) => Promise<() => void>;
   run: typeof runTool;
 }
 export interface ProjectClone {
@@ -29,6 +30,9 @@ export interface ProjectClone {
 interface OwnFolder {
   path: string;
   identity: BornFolder;
+}
+interface Writing {
+  ended: Promise<void>;
 }
 type Ending = "cloned" | "refused" | "unwritten" | "missing" | "stopped" | "unknown";
 
@@ -69,10 +73,22 @@ async function removeFolder({ path, identity }: OwnFolder): Promise<boolean> {
   );
 }
 
-export function createProjectClone({ shown, home, choose, add, run }: CloneOptions): ProjectClone {
+export function createProjectClone({
+  shown,
+  home,
+  choose,
+  add,
+  hold,
+  run,
+}: CloneOptions): ProjectClone {
   let current: { stop: AbortController; done: Promise<unknown> } | undefined;
   let isClosed = false;
-  const runClone = async (address: string, path: string, signal: AbortSignal): Promise<Ending> => {
+  const runClone = async (
+    address: string,
+    path: string,
+    signal: AbortSignal,
+    writing: Writing,
+  ): Promise<Ending> => {
     try {
       const ended = await run(
         "git",
@@ -85,30 +101,25 @@ export function createProjectClone({ shown, home, choose, add, run }: CloneOptio
       return (await readdir(path)).length === 0 ? "refused" : "unwritten";
     } catch (error) {
       console.error("Git did not finish a clone", error);
+      if (error instanceof AbandonedRun) writing.ended = error.exited;
       return error instanceof ToolStopped ? "stopped" : "unknown";
     }
   };
-  const clone = async (
+  const fill = async (
     repository: string,
+    parent: string,
+    name: string,
     signal: AbortSignal,
-  ): Promise<BridgeResponse<"cloud.clone">> => {
-    const name = repository.split("/")[1] ?? "";
-    if (!isSafeFileName(name) || name.toLowerCase() === ".git" || name.endsWith(".")) {
-      throw refuse(`A folder can't be named ${name} here, so clone it in a terminal.`);
-    }
+    writing: Writing,
+  ): Promise<OwnFolder | undefined> => {
     const isCanceled = () => signal.aborted;
-    const chosen = await choose(repository);
-    if (chosen === undefined || isCanceled()) return { outcome: "canceled" };
-    const parent = isFullyQualified(chosen) ? await realpathOrUndefined(chosen) : undefined;
-    if (parent === undefined) throw refuse("That folder no longer exists. Choose another one.");
-    if (isInsidePath(await realpath(home), parent)) {
-      throw refuse("That folder belongs to Satellite itself. Choose another one.");
-    }
     const folder = await makeFolder(parent, name);
     const place = shownFolder(folder.path);
-    let ending = await runClone(`https://github.com/${repository}.git`, folder.path, signal);
+    let ending: Ending = isCanceled()
+      ? "stopped"
+      : await runClone(`https://github.com/${repository}.git`, folder.path, signal, writing);
     if (ending === "refused" && !isCanceled()) {
-      ending = await runClone(`git@github.com:${repository}.git`, folder.path, signal);
+      ending = await runClone(`git@github.com:${repository}.git`, folder.path, signal, writing);
     }
     if (ending !== "cloned" || isCanceled()) {
       if (ending === "unknown" || !(await removeFolder(folder))) {
@@ -116,7 +127,7 @@ export function createProjectClone({ shown, home, choose, add, run }: CloneOptio
           `The clone stopped, and Satellite left ${place} because something may still use it. Delete that folder before you clone again.`,
         );
       }
-      if (isCanceled()) return { outcome: "canceled" };
+      if (isCanceled()) return undefined;
       if (ending === "missing") {
         throw new BridgeFailure(
           "tool-missing",
@@ -132,8 +143,36 @@ export function createProjectClone({ shown, home, choose, add, run }: CloneOptio
         `Git couldn't clone ${repository}. Check the network and that ${thisComputer} is signed in to GitHub, or clone it in a terminal and use Add a project.`,
       );
     }
+    return folder;
+  };
+  const clone = async (
+    repository: string,
+    signal: AbortSignal,
+  ): Promise<BridgeResponse<"cloud.clone">> => {
+    const name = repository.split("/")[1] ?? "";
+    if (!isSafeFileName(name) || name.toLowerCase() === ".git" || name.endsWith(".")) {
+      throw refuse(`A folder can't be named ${name} here, so clone it in a terminal.`);
+    }
+    const chosen = await choose(repository);
+    if (chosen === undefined || signal.aborted) return { outcome: "canceled" };
+    const parent = isFullyQualified(chosen) ? await realpathOrUndefined(chosen) : undefined;
+    if (parent === undefined) throw refuse("That folder no longer exists. Choose another one.");
+    if (isInsidePath(await realpath(home), parent)) {
+      throw refuse("That folder belongs to Satellite itself. Choose another one.");
+    }
+    const release = await hold(join(parent, name));
+    const writing: Writing = { ended: Promise.resolve() };
+    const cloned = await fill(repository, parent, name, signal, writing).finally(() => {
+      void writing.ended.finally(release);
+    });
+    await writing.ended;
+    if (cloned === undefined) return { outcome: "canceled" };
+    const place = shownFolder(cloned.path);
+    if (!sameBornFolder(await bornFolder(cloned.path), cloned.identity)) {
+      throw refuse(`Something else took ${place} while it was cloned, so Satellite didn't add it.`);
+    }
     try {
-      return { outcome: "cloned", project: await add(folder.path), folder: place };
+      return { outcome: "cloned", project: await add(cloned.path), folder: place };
     } catch (error) {
       const reason = error instanceof BridgeFailure ? error.message : "Use Add a project for it.";
       throw refuse(`${name} is cloned into ${place}, but Satellite couldn't add it. ${reason}`);
