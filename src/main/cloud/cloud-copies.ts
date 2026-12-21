@@ -10,7 +10,14 @@ import {
   type CloudSend,
   type CopyTuning,
 } from "../../cloud/cloud-client.ts";
-import { fitsAct, isFree, movedOn, needsPro } from "../../cloud/act-rules.ts";
+import {
+  fitsAct,
+  isFree,
+  isOtherRun,
+  movedOn,
+  needsPro,
+  type CopyRun,
+} from "../../cloud/act-rules.ts";
 import { copyName, type CloudCopy, type CopyRef } from "../../cloud/cloud-copy.ts";
 import {
   ActRefusal,
@@ -505,16 +512,19 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     }
   };
 
-  const save = <V extends "setup" | "variables">(
+  const save = async <V extends "setup" | "variables">(
     id: string,
     verb: V,
     call: z.input<(typeof kitCalls)[V]>,
     seen: Parameters<typeof checkHeld>[2],
+    run: CopyRun,
     held: Partial<CopyReport> = {},
-  ): Promise<void> =>
-    alone(
+  ): Promise<{ unread?: true }> => {
+    const answer: { unread?: true } = { unread: true };
+    await alone(
       id,
       ({ copy, report }) => {
+        if (isOtherRun(copy, run)) throw new BridgeFailure("refused", movedOn);
         if (copy.state !== "on" || report?.step !== "ready") {
           throw new BridgeFailure("refused", "That copy isn't on. Wake it first.");
         }
@@ -529,9 +539,12 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
           throw new BridgeFailure("failed", "That copy couldn't take the change. Try again.");
         }
         const fresh = await readReport(client, session).catch(() => null);
+        if (fresh !== null) delete answer.unread;
         one.report = fresh ?? (one.report && { ...one.report, ...held });
       },
     );
+    return answer;
+  };
 
   const tell = async <V extends "close" | "key">(
     id: string,
@@ -609,11 +622,13 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
         },
         (of, one, signal) => perform(of, one, act, { unpushed, size, madeAt }, signal),
       ),
-    tune: (id: string, asked: CopyTuning): Promise<void> =>
+    tune: (id: string, asked: CopyTuning, run?: CopyRun): Promise<void> =>
       alone(
         id,
-        ({ copy: { state, quiet, keep } }, { plan }) => {
-          if (state !== "on" && state !== "asleep") throw new BridgeFailure("refused", movedOn);
+        ({ copy }, { plan }) => {
+          const { state, quiet, keep } = copy;
+          const isOn = state === "on" || state === "asleep";
+          if (!isOn || isOtherRun(copy, run)) throw new BridgeFailure("refused", movedOn);
           if (asked.quiet === "2h" && quiet !== "2h" && isFree(plan)) {
             throw new BridgeFailure("refused", needsPro);
           }
@@ -625,10 +640,10 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
           await tuneCopy(client, fresh, asked, waker(of, client, signal), cloudProblem, signal);
         },
       ),
-    setUp: (id: string, setup: string, seenSetup: string) =>
-      save(id, "setup", { setup }, { setup: seenSetup }),
-    keepVariables: (id: string, variables: CopyVariable[], seenVariables: string) =>
-      save(id, "variables", { variables }, { variables: seenVariables }, { variables }),
+    setUp: (id: string, setup: string, seenSetup: string, run: CopyRun) =>
+      save(id, "setup", { setup }, { setup: seenSetup }, run),
+    keepVariables: (id: string, variables: CopyVariable[], seenVariables: string, run: CopyRun) =>
+      save(id, "variables", { variables }, { variables: seenVariables }, run, { variables }),
     view: (): CloudView["copies"] => ({
       read,
       problem,

@@ -1,4 +1,4 @@
-import { fitsAct, isFree, movedOn } from "../cloud/act-rules.ts";
+import { fitsAct, isFree, isOtherRun, movedOn, type CopyRun } from "../cloud/act-rules.ts";
 import { deckId, minuteMs } from "../cloud/cloud-copy.ts";
 import { quietAt } from "../cloud/copy-quiet.ts";
 import { isWithin, newNetwork, widerDeck } from "../cloud/network.ts";
@@ -8,6 +8,7 @@ import { hasFilesGone } from "../shared/cloud-choices.ts";
 import type {
   BridgeErrorCode,
   BridgeRequest,
+  BridgeResponse,
   BridgeResult,
   CloudCopyView,
 } from "../shared/bridge-contract.ts";
@@ -52,6 +53,8 @@ interface Reading {
 }
 type ActRequest = BridgeRequest<"cloud.act">;
 type Answer = Promise<BridgeResult<Record<string, never>>>;
+type SaveAnswer = Promise<BridgeResult<BridgeResponse<"cloud.setup">>>;
+
 type Planned = Pick<Acting, "doing"> & { readonly call: WebActCall };
 
 const listEveryMs = minuteMs;
@@ -405,13 +408,25 @@ export function createCopyFollower(api: WebApi) {
 
   const inside =
     (
+      run: CopyRun,
       callIn: (seen: { copy: string; state: "on"; session: string; madeAt: number }) => WebActCall,
     ) =>
-    ({ copy: { id, kind, state, session, madeAt }, report }: Known): Planned | string => {
+    ({ copy, report }: Known): Planned | string => {
+      const { id, kind, state, session, madeAt } = copy;
       if (kind === "deck") return cantDo;
+      if (isOtherRun(copy, run)) return movedOn;
       if (state !== "on" || report?.step !== "ready") return "That copy isn't on. Wake it first.";
       return { doing: "change", call: callIn({ copy: id, state, session, madeAt }) };
     };
+
+  const save = async (place: string, plan: (one: Known) => Planned | string): SaveAnswer => {
+    const begun = Date.now();
+    const answer = await perform(place, plan);
+    if (!answer.ok) return answer;
+    const now = known?.get(place);
+    const isRead = now !== undefined && now.report !== null && now.readAt >= begun;
+    return { ok: true, value: isRead ? {} : { unread: true } };
+  };
 
   const running = (place: string, isSigningIn = false): RunningCopy | null => {
     const one = known?.get(place);
@@ -435,22 +450,23 @@ export function createCopyFollower(api: WebApi) {
         const call = callOf(copy, request);
         return call === undefined ? cantDo : { doing: request.act, call };
       }),
-    tune: ({ copy: place, ...asked }: BridgeRequest<"cloud.tune">): Answer =>
-      perform(place, ({ copy: { id, state, session, madeAt, keep } }) => {
-        if (!fitsAct("tune", state)) return movedOn;
+    tune: ({ copy: place, run, ...asked }: BridgeRequest<"cloud.tune">): Answer =>
+      perform(place, ({ copy }) => {
+        const { id, state, session, madeAt, keep } = copy;
+        if (!fitsAct("tune", state) || isOtherRun(copy, run)) return movedOn;
         const wakes = state === "asleep" && keep !== (asked.keep ?? keep);
         const call = { call: "tune", copy: id, state, session, madeAt, ...asked } as const;
         return { doing: wakes ? "keep" : "change", call };
       }),
-    setUp: ({ copy, ...asked }: BridgeRequest<"cloud.setup">): Answer =>
-      perform(
+    setUp: ({ copy, run, ...asked }: BridgeRequest<"cloud.setup">): SaveAnswer =>
+      save(
         copy,
-        inside((seen) => ({ call: "setup", ...seen, ...asked })),
+        inside(run, (seen) => ({ call: "setup", ...seen, ...asked })),
       ),
-    keepVariables: ({ copy, ...asked }: BridgeRequest<"cloud.variables">): Answer =>
-      perform(
+    keepVariables: ({ copy, run, ...asked }: BridgeRequest<"cloud.variables">): SaveAnswer =>
+      save(
         copy,
-        inside((seen) => ({ call: "variables", ...seen, ...asked })),
+        inside(run, (seen) => ({ call: "variables", ...seen, ...asked })),
       ),
     base: async (): Promise<BridgeResult<WebBase>> => {
       const reply = await readBase();

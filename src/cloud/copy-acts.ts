@@ -291,11 +291,11 @@ export async function tuneCopy(
     if (error instanceof ActRefusal || isAnswer) throw error;
     const now = await client.list(signal).then(
       (all) => all.find((one) => one.id === copy.id),
-      () => null,
+      () => undefined,
     );
-    if (now === null) throw new LeftAwake(error);
-    if (now === undefined || now.session === copy.session) throw error;
-    return stopAgain(client, now, said, error);
+    const isWoken = now?.madeAt === copy.madeAt && now.session !== copy.session;
+    if (isWoken && (now.state === "on" || now.state === "waking")) throw new LeftAwake(error);
+    throw error;
   });
   let slept: CloudCopy;
   try {

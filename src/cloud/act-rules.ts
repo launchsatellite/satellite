@@ -19,3 +19,15 @@ export function fitsAct(act: CopyAct, state: CopyState): boolean {
   if (act === "resize" || act === "tune") return state === "on" || state === "asleep";
   return act === "remove" || state === "asleep" || state === "failed";
 }
+
+export interface CopyRun {
+  readonly madeAt: number;
+  readonly since: number;
+}
+
+export function isOtherRun(
+  { madeAt, changedAt }: { readonly madeAt: number; readonly changedAt: number },
+  run: CopyRun | undefined,
+): boolean {
+  return run !== undefined && (madeAt !== run.madeAt || changedAt !== run.since);
+}
