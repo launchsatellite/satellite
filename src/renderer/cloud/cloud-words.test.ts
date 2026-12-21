@@ -59,6 +59,10 @@ it("says the Deck's copy holds the only files, and tries again only what was nev
   const failed = { ...deck, state: "failed" } as const;
   expect(waitingWords({ ...failed, step: "start" }, 0).act).toBe("page");
   expect(waitingWords({ ...failed, step: "failed" }, 0).act).toBe("remove");
+  expect(waitingWords({ ...failed, step: "ready" }, 0)).toEqual({
+    text: "This copy couldn't start.",
+    act: "wake",
+  });
   expect(copyActs({ ...failed, step: "failed" }).map(({ act }) => act)).not.toContain("retry");
   expect(waitingWords({ ...deck, state: "making", step: "github" }, 0).act).toBeNull();
 });
