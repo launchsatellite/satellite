@@ -8,7 +8,7 @@ Agents stop when the laptop closes, and away from the desk there is no way to se
 
 ## Scope
 
-Nothing of this exists for a person who never opens Settings, Cloud. Local projects work as they do today, with no account and no network of Satellite's own. The change that finishes this spec updates Hold no credentials, Leave the repository alone and Local first in `SATELLITE.md` to say what the cloud adds.
+Until a person connects Vercel in Settings, Cloud, nothing of this runs and Satellite reaches no network of its own. Settings shows the Cloud section and a project's menu offers Add a cloud copy, which leads there. Local projects work as they do today, with no account and no network of Satellite's own. The change that finishes this spec updates Hold no credentials, Leave the repository alone and Local first in `SATELLITE.md` to say what the cloud adds.
 
 ### Connecting Vercel
 
