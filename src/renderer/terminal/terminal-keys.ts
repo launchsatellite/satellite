@@ -9,7 +9,14 @@ export function isShiftEnter(event: KeyboardEvent): boolean {
   );
 }
 
+let opensOnPlainClick = (): boolean => false;
+
+export function openLinksOnPlainClick(when: () => boolean): void {
+  opensOnPlainClick = when;
+}
+
 export function opensLink(event: MouseEvent): boolean {
+  if (opensOnPlainClick()) return true;
   return keyboardPlatform() === "mac" ? event.metaKey : event.ctrlKey;
 }
 

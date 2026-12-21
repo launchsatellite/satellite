@@ -3,7 +3,9 @@ import { LooksProvider } from "../renderer/looks/project-looks.tsx";
 import { cloudPlace } from "../renderer/cloud/cloud-places.ts";
 import { Toast, type Notify, type ToastAction, type ToastTone } from "../renderer/ui/toast.tsx";
 import { Twin } from "../renderer/ui/twin.tsx";
+import { KeyStrip } from "./key-strip.tsx";
 import type { CopyFollower } from "./copy-follower.ts";
+import { useSoftKeyboard } from "./soft-keyboard.ts";
 import type { WebPlaces } from "./web-places.ts";
 import { LoginEnded, ProblemBanner, WebClosed } from "./web-states.tsx";
 import { WebWindow } from "./web-window.tsx";
@@ -50,9 +52,9 @@ function Centre({
   }
   return (
     <>
-      <header className="flex h-12 flex-none items-center gap-2 border-b border-line px-4">
+      <header className="flex h-12 flex-none items-center gap-2 border-b border-line px-4 phone:h-13 phone:border-b-0">
         <Twin height={18} />
-        <span className="font-display text-[18px] font-bold max-[699px]:sr-only">satellite</span>
+        <span className="font-display text-[18px] font-bold phone:sr-only">satellite</span>
       </header>
       <main className="flex min-h-0 flex-1 flex-col">
         {problem?.kind === "login" ? (
@@ -84,12 +86,23 @@ export function WebPage({ follower, places }: { follower: CopyFollower; places: 
   const notify = useCallback<Notify>((message, tone, action) => {
     setSaid({ message, tone, action });
   }, []);
+  const keyboard = useSoftKeyboard();
   return (
     <div
       data-testid="app-window"
+      style={
+        keyboard === null
+          ? undefined
+          : {
+              height: keyboard.height,
+              paddingBottom: 0,
+              transform: `translateY(${String(keyboard.top)}px)`,
+            }
+      }
       className="flex h-dvh flex-col bg-win pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] text-fg"
     >
       <Centre follower={follower} places={places} notify={notify} />
+      {keyboard?.isInTerminal === true && <KeyStrip />}
       <div role="status" data-stays-live="" className="absolute">
         {said !== null && (
           <Toast message={said.message} tone={said.tone} action={said.action} onDismiss={dismiss} />

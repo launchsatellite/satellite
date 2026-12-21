@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { createWebPlaces, placeIn } from "./web-places.ts";
+import { createWebPlaces, placeIn, type WebPlace } from "./web-places.ts";
 
 const id = "0b6f2d0e-6a3c-4c1e-9a52-0c8f5d3b7a11";
 const worktree = "3c9d7a42-5e18-4b6f-8d21-7f0a9b4c6e52";
 
-function browserAt(hash: string, state: unknown = null) {
+function browserAt(hash: string, state: unknown = null, isLate = false) {
   const pages = [{ hash, state }];
   const heard = new Set<() => void>();
   const at = () => pages.at(-1) ?? { hash: "", state: null };
@@ -12,9 +12,14 @@ function browserAt(hash: string, state: unknown = null) {
     hash: address.includes("#") ? address.slice(address.indexOf("#")) : "",
     state: next,
   });
-  const back = vi.fn(() => {
+  const late: (() => void)[] = [];
+  const step = () => {
     pages.pop();
     for (const listener of heard) listener();
+  };
+  const back = vi.fn(() => {
+    if (isLate) late.push(step);
+    else step();
   });
   const browser = {
     location: {
@@ -37,7 +42,14 @@ function browserAt(hash: string, state: unknown = null) {
     },
     addEventListener: (_: string, listener: () => void) => heard.add(listener),
   };
-  return { browser, pages, back };
+  const arrive = (page: { hash: string; state: unknown }) => {
+    pages.push(page);
+    for (const listener of heard) listener();
+  };
+  const land = () => {
+    for (const one of late.splice(0)) one();
+  };
+  return { browser, pages, back, arrive, land };
 }
 
 describe("placeIn", () => {
@@ -72,6 +84,57 @@ describe("createWebPlaces", () => {
     expect(places.read()).toEqual({ page: "copies" });
     expect(back).not.toHaveBeenCalled();
     expect(pages).toHaveLength(1);
+  });
+
+  it("takes Back on a covered place as closing what covers it, and never returns to that", () => {
+    const { browser, pages } = browserAt("");
+    const places = createWebPlaces(browser, null);
+    const main: WebPlace = { page: "copy", copy: id, workspace: "main" };
+    places.go(main);
+    places.cover();
+    places.cover();
+    expect(pages).toHaveLength(3);
+    places.back();
+    expect([places.read(), places.isCovered()]).toEqual([main, false]);
+    places.cover();
+    places.go({ ...main, workspace: worktree });
+    expect(places.isCovered()).toBe(false);
+    places.uncover();
+    places.back();
+    expect(places.read()).toEqual(main);
+  });
+
+  it("keeps a cover opened while the Back that closed the one before is still on its way", () => {
+    const { browser, pages, land } = browserAt("", null, true);
+    const places = createWebPlaces(browser, null);
+    places.cover();
+    places.uncover();
+    places.cover();
+    const seen: boolean[] = [];
+    places.subscribe(() => seen.push(places.isCovered()));
+    land();
+    expect(places.isCovered()).toBe(true);
+    expect(pages).toHaveLength(2);
+    expect(seen).not.toContain(false);
+    places.uncover();
+    land();
+    expect(places.isCovered()).toBe(false);
+    expect(pages).toHaveLength(1);
+  });
+
+  it("steps back from a covered place reached with nothing open, after a reload or Forward", () => {
+    const covered = { workspace: "main", hasBefore: true, isCovered: true };
+    const reloaded = browserAt(`#${id}`, covered);
+    createWebPlaces(reloaded.browser, null);
+    expect(reloaded.back).toHaveBeenCalledOnce();
+    const { browser, back, arrive } = browserAt("");
+    const places = createWebPlaces(browser, null);
+    places.go({ page: "copy", copy: id, workspace: "main" });
+    arrive({ hash: `#${id}`, state: covered });
+    expect(back).toHaveBeenCalledOnce();
+    places.cover();
+    arrive({ hash: `#${id}`, state: covered });
+    expect(back).toHaveBeenCalledOnce();
   });
 
   it("clears an address it can't read", () => {

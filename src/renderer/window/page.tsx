@@ -156,7 +156,7 @@ export function Page({
         left={edges.left}
         right={edges.right}
         pad={[16, 10]}
-        className="h-12 min-w-0 gap-[10px] border-b border-line"
+        className="h-12 min-w-0 gap-[10px] border-b border-line phone:h-13 phone:gap-1 phone:bg-win"
       >
         {start}
         <Button
@@ -169,7 +169,7 @@ export function Page({
           disabled={leave === undefined}
           onClick={onBack}
           testId={`${testId}-back`}
-          className="flex-none"
+          className="flex-none phone:-ml-2 phone:[&_svg]:size-5"
         />
         <Breadcrumb parent={parent} here={here} />
         {end !== undefined && (
@@ -182,9 +182,9 @@ export function Page({
       {bar}
       <div className="min-h-0 flex-1 overflow-y-auto">
         {below === undefined ? (
-          <div className="mx-auto flex w-full max-w-[760px] flex-col gap-4 px-8 pt-8 pb-12">
+          <div className="mx-auto flex w-full max-w-[760px] flex-col gap-4 px-8 pt-8 pb-12 phone:px-4 phone:pt-5">
             <div className="flex flex-col gap-1">
-              <h2 className="font-display text-[22px] leading-7 font-bold tracking-[-0.02em]">
+              <h2 className="font-display text-[22px] leading-7 font-bold tracking-[-0.02em] phone:sr-only">
                 {title}
               </h2>
               {lead !== undefined && <p className="text-[13px] text-fg2">{lead}</p>}

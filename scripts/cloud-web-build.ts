@@ -73,7 +73,6 @@ async function buildPage(outDir: string): Promise<void> {
     configFile: false,
     logLevel: "warn",
     root: join("src", "web"),
-    publicDir: false,
     plugins: [browserOnly(), react(), tailwindcss()],
     build: {
       outDir: resolve(outDir),

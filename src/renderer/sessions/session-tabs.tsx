@@ -107,7 +107,7 @@ export function SessionTabs({
       ?.parentElement?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [value, activeAt]);
   return (
-    <div className="flex h-9 flex-none items-center gap-1 border-b border-line px-2">
+    <div className="flex h-9 flex-none items-center gap-1 border-b border-line px-2 touch:min-h-12 phone:h-13 phone:gap-0">
       <Tabs
         label="Sessions, the terminal, open files and the diff"
         value={value}

@@ -5,6 +5,7 @@ import {
   useState,
   type ComponentProps,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { OfferedAgentsProvider, useAgentChoices } from "../renderer/agents/agents-context.tsx";
 import { agentIn, choiceOf, choicesIn } from "../renderer/agents/agent-choices.ts";
@@ -24,7 +25,9 @@ import { DeckTile } from "../renderer/ui/deck-tile.tsx";
 import type { Notify } from "../renderer/ui/toast.tsx";
 import type { AgentKey, CloudCopyView, WorkspaceRef } from "../shared/bridge-contract.ts";
 import { visibleText } from "../shared/visible-text.ts";
+import { useBackCloses } from "./use-back-closes.ts";
 import { webEdges, webFrame } from "./web-frame.ts";
+import type { WebPlaces } from "./web-places.ts";
 
 export type HeldPlace = Pick<ComponentProps<typeof SessionsPane>, "holder" | "lead">;
 
@@ -41,13 +44,17 @@ function CopySessions({
   copy: { id, agent: first, agents },
   here,
   held,
+  places,
   sessions,
+  newSessionRef,
   notify,
 }: {
   copy: CloudCopyView;
   here: WorkspaceRef;
   held: HeldPlace;
+  places: WebPlaces;
   sessions: Sessions;
+  newSessionRef: RefObject<(() => void) | null>;
   notify: Notify;
 }) {
   const choices = useAgentChoices();
@@ -95,7 +102,18 @@ function CopySessions({
       },
     ]);
   }, [agent, offered, here, open, openTerminal, notify]);
+  useEffect(() => {
+    newSessionRef.current = registry.get("session.new")?.run ?? null;
+    return () => {
+      newSessionRef.current = null;
+    };
+  }, [registry, newSessionRef]);
   const { question } = closing;
+  useBackCloses(places, link !== null || pasting !== null || question !== null, () => {
+    setLink(null);
+    setPasting(null);
+    closing.cancel();
+  });
   return (
     <CommandsProvider registry={registry}>
       <div className="flex min-h-0 flex-1 flex-col">
@@ -169,8 +187,11 @@ export function WebCopyPage({
   isOpened,
   railHidden,
   start,
+  bar,
+  places,
   held,
   sessions,
+  newSessionRef,
   onAct,
   notify,
 }: {
@@ -179,8 +200,11 @@ export function WebCopyPage({
   isOpened: boolean;
   railHidden: boolean;
   start: ReactNode;
+  bar: ReactNode;
+  places: WebPlaces;
   held: HeldPlace;
   sessions: Sessions;
+  newSessionRef: RefObject<(() => void) | null>;
   onAct: (act: CopyAct) => void;
   notify: Notify;
 }) {
@@ -189,16 +213,18 @@ export function WebCopyPage({
   if (workspace === undefined) return null;
   return (
     <>
-      <CloudHeader
-        name={name}
-        tile={copy.repository === null && <DeckTile size={14} />}
-        workspace={workspace}
-        copy={copy}
-        railHidden={railHidden}
-        frame={webFrame}
-        edges={webEdges}
-        lead={start}
-      />
+      {bar ?? (
+        <CloudHeader
+          name={name}
+          tile={copy.repository === null && <DeckTile size={14} />}
+          workspace={workspace}
+          copy={copy}
+          railHidden={railHidden}
+          frame={webFrame}
+          edges={webEdges}
+          lead={start}
+        />
+      )}
       {isOpened && copy.problem !== null && (
         <p
           role="status"
@@ -209,7 +235,15 @@ export function WebCopyPage({
         </p>
       )}
       {isOpened ? (
-        <CopySessions copy={copy} here={here} held={held} sessions={sessions} notify={notify} />
+        <CopySessions
+          copy={copy}
+          here={here}
+          held={held}
+          places={places}
+          sessions={sessions}
+          newSessionRef={newSessionRef}
+          notify={notify}
+        />
       ) : (
         <CloudWaiting
           copy={copy}

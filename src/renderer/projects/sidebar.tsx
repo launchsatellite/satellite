@@ -113,14 +113,15 @@ interface DropSpot {
 
 const projectDrag = "application/x-satellite-project";
 const hoverAction =
-  "opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 group-has-[[data-popup-open]]:opacity-100";
-const caretReveal = "opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100";
+  "opacity-0 touch:opacity-100 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 group-has-[[data-popup-open]]:opacity-100";
+const caretReveal =
+  "opacity-0 touch:opacity-100 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100";
 const hoverDrop =
-  "group-hover:hidden group-has-[:focus-visible]:hidden group-has-[[data-popup-open]]:hidden";
+  "touch:hidden group-hover:hidden group-has-[:focus-visible]:hidden group-has-[[data-popup-open]]:hidden";
 const actionRoom =
-  "group-hover:min-w-[52px] group-has-[:focus-visible]:min-w-[52px] group-has-[[data-popup-open]]:min-w-[52px]";
+  "touch:min-w-[52px] group-hover:min-w-[52px] group-has-[:focus-visible]:min-w-[52px] group-has-[[data-popup-open]]:min-w-[52px]";
 const actionRoomFolding =
-  "group-hover:min-w-[74px] group-has-[:focus-visible]:min-w-[74px] group-has-[[data-popup-open]]:min-w-[74px]";
+  "touch:min-w-[74px] group-hover:min-w-[74px] group-has-[:focus-visible]:min-w-[74px] group-has-[[data-popup-open]]:min-w-[74px]";
 const stateTones: Partial<Record<PixelState, string>> = {
   "needs-you": "text-sigfg",
   done: "text-lilacfg",
@@ -214,7 +215,7 @@ function Readout({
     <span
       data-testid={testId === undefined ? undefined : `${testId}-meta`}
       aria-hidden="true"
-      className={`ml-auto flex flex-none items-center pl-2 font-pixel text-[11px] text-dim uppercase ${givesWay ? "group-hover:invisible group-has-[:focus-visible]:invisible" : ""}`}
+      className={`ml-auto flex flex-none items-center pl-2 font-pixel text-[11px] text-dim uppercase ${givesWay ? "touch:invisible group-hover:invisible group-has-[:focus-visible]:invisible" : ""}`}
     >
       {shown}
     </span>
@@ -326,7 +327,7 @@ function WorkspaceRow({
   const tone = workspace.key === "main" ? "text-dim" : "text-fg2";
   return (
     <div
-      className={`group relative flex h-7 items-center gap-[6px] pr-2 whitespace-nowrap text-[13px] ${indented ? "pl-[37px]" : "pl-[18px]"} ${archivable ? "hover:pr-8 has-[:focus-visible]:pr-8" : ""} ${current ? "text-fg" : tone} ${rowLook(current)}`}
+      className={`group relative flex h-7 items-center touch:h-11 gap-[6px] pr-2 whitespace-nowrap text-[13px] ${indented ? "pl-[37px]" : "pl-[18px]"} ${archivable ? "hover:pr-8 has-[:focus-visible]:pr-8" : ""} ${current ? "text-fg" : tone} ${rowLook(current)}`}
     >
       <Tooltip text={summary === "" ? undefined : summary}>
         <button
@@ -485,7 +486,7 @@ function QuietRow({
 }) {
   return (
     <div
-      className={`group relative flex h-7 items-center gap-2 px-[11px] text-[13px] whitespace-nowrap ${current ? "text-fg" : "text-fg2"} ${rowLook(current)}`}
+      className={`group relative flex h-7 items-center touch:h-11 gap-2 px-[11px] text-[13px] whitespace-nowrap ${current ? "text-fg" : "text-fg2"} ${rowLook(current)}`}
     >
       <Tooltip text={tooltip}>
         <button
@@ -746,7 +747,11 @@ export function ProjectRows({
                 </span>
               )
             }
-            lineEnd={readout}
+            lineEnd={
+              readout && (
+                <span className={foldable ? "touch:mr-[88px]" : "touch:mr-[44px]"}>{readout}</span>
+              )
+            }
             lineTestId={status["data-testid"]}
             lineState={status["data-state"]}
             actions={
