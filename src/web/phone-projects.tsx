@@ -17,6 +17,7 @@ import { Twin } from "../renderer/ui/twin.tsx";
 import { VisibleName } from "../renderer/ui/visible-name.tsx";
 import { WorkspaceIcon } from "../renderer/ui/workspace-icon.tsx";
 import type { CloudCopyView, WorkspaceRef } from "../shared/bridge-contract.ts";
+import { repeatedNames, shownParent } from "../shared/project-names.ts";
 import { visibleText } from "../shared/visible-text.ts";
 import type { Followed } from "./copy-follower.ts";
 import { PhoneBar, PhoneCommand } from "./phone-bar.tsx";
@@ -24,13 +25,15 @@ import { NoCopies } from "./web-states.tsx";
 
 interface PlateProps {
   readonly copy: CloudCopyView;
+  readonly repeated: ReadonlySet<string>;
   readonly sessions: Sessions;
   readonly onSelect: (ref: WorkspaceRef) => void;
 }
 
-function Plate({ copy, sessions, onSelect }: PlateProps) {
+function Plate({ copy, repeated, sessions, onSelect }: PlateProps) {
   const now = useSharedNow();
   const project = cloudPlace(copy);
+  const parent = shownParent(project, repeated);
   const tabs = sessions.agents.filter(({ workspace }) => workspace.projectId === copy.id);
   const pixel = mostUrgent(tabs.map(({ status }) => status));
   const { text, needs } =
@@ -45,7 +48,7 @@ function Plate({ copy, sessions, onSelect }: PlateProps) {
       <button
         type="button"
         data-testid="phone-project"
-        aria-label={[project.name, state, text, stateNames[copy.state]]
+        aria-label={[project.name, parent, state, text, stateNames[copy.state]]
           .filter((part) => part !== undefined)
           .map(visibleText)
           .join(", ")}
@@ -61,6 +64,11 @@ function Plate({ copy, sessions, onSelect }: PlateProps) {
           className={`min-w-0 truncate text-[15px] leading-5 font-semibold ${dims ? "text-dim" : "text-fg"}`}
         >
           <VisibleName text={project.name} />
+          {parent !== undefined && (
+            <span className="ml-2 font-medium text-dim">
+              <VisibleName text={parent} />
+            </span>
+          )}
         </span>
         <span className="flex items-center gap-[6px] justify-self-end font-pixel text-[11px] text-dim">
           {tabs.length > 0 && (
@@ -121,13 +129,14 @@ export function PhoneProjects({
 }: {
   followed: Followed;
   inboxCount: number;
-} & Omit<PlateProps, "copy">) {
+} & Omit<PlateProps, "copy" | "repeated">) {
   const commands = useCommands();
   const all = copies ?? [];
   const listed = [
     ...all.filter(({ repository }) => repository === null),
     ...aloneInOrder(all.filter(({ repository }) => repository !== null)),
   ];
+  const repeated = repeatedNames(listed.map(cloudPlace));
   const waiting = inboxCount === 0 ? "nothing waiting" : `${String(inboxCount)} waiting`;
   return (
     <>
@@ -167,7 +176,7 @@ export function PhoneProjects({
       >
         <ul aria-label="Projects" className="flex flex-col gap-2">
           {listed.map((copy) => (
-            <Plate key={copy.id} copy={copy} {...plate} />
+            <Plate key={copy.id} copy={copy} repeated={repeated} {...plate} />
           ))}
         </ul>
         {unnamed.map(({ id, state, size, quiet }) => (
