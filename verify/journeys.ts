@@ -44,6 +44,7 @@ export interface Journey {
   run(session: AppSession): Promise<void>;
   then?: readonly Journey[];
   skip?: string;
+  builtOnly?: string;
 }
 interface Outcome {
   failure?: string;
@@ -183,8 +184,9 @@ async function runWithParts(journey: Journey, target: AppTarget): Promise<Outcom
   let failure: string | undefined;
   for (const [index, part] of [journey, ...(journey.then ?? [])].entries()) {
     if (failure !== undefined) break;
-    if (part.skip !== undefined) {
-      skipped.push(`${part.scenario}, ${part.skip}`);
+    const skip = part.skip ?? (target.kind === "packaged" ? part.builtOnly : undefined);
+    if (skip !== undefined) {
+      skipped.push(`${part.scenario}, ${skip}`);
       continue;
     }
     const outcome = await runJourney(part, target);

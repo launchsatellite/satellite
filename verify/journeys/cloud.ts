@@ -18,6 +18,7 @@ async function chipReads(session: AppSession, state: RegExp, when: string): Prom
 export const cloudJourney: Journey = {
   name: "cloud",
   scenario: "cloud-settings",
+  builtOnly: "a packaged app proves its web app's login on the real address",
   async run(session) {
     const { page } = session;
     await page.getByTestId("sidebar-settings").click();
