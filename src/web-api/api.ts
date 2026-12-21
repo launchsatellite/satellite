@@ -19,6 +19,7 @@ import { fitsAct, isFree, movedOn, needsPro } from "../cloud/act-rules.ts";
 import {
   ActRefusal,
   asSaved,
+  checkHeld,
   freshCopy,
   LeftAwake,
   removeCopy,
@@ -249,16 +250,18 @@ async function act(
       await retryCopy(client, copy);
       break;
     case "tune": {
-      const { quiet, keep, network } = asked;
+      const { quiet, keep, network, seenNetwork } = asked;
       if (quiet !== copy.quiet) checkPlan(undefined, quiet);
-      await tuneCopy(client, copy, { quiet, keep, network }, wake, unread, signal);
+      await tuneCopy(client, copy, { quiet, keep, network, seenNetwork }, wake, unread, signal);
       break;
     }
     case "setup":
+      await checkHeld(client, session, { setup: asked.seenSetup });
       await change(callKit(client, session, call, { setup: asked.setup }, changeMs, signal));
       break;
     case "variables": {
-      const { variables } = asked;
+      const { variables, seenVariables } = asked;
+      await checkHeld(client, session, { variables: seenVariables });
       await change(callKit(client, session, call, { variables }, changeMs, signal));
       break;
     }

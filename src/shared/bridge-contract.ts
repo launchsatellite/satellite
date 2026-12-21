@@ -1,5 +1,12 @@
 import { z } from "zod";
-import { cloudNetwork, copyVariables, setupChars } from "./cloud-choices.ts";
+import {
+  cloudNetwork,
+  copyVariables,
+  isSeenNetwork,
+  setupChars,
+  setupCommand,
+  variablesStamp,
+} from "./cloud-choices.ts";
 import { extensionId, extensionLimits, viewIdPattern } from "./extensions/manifest.ts";
 import { githubRepository, releaseTag } from "./extensions/official.ts";
 import { glyphSeedLimit, projectHues } from "./project-glyph.ts";
@@ -1161,7 +1168,7 @@ export const bridgeRequests = {
       agent: agentId,
       size: cloudSize,
       quiet: cloudQuiet,
-      setup: z.string().max(setupChars),
+      setup: setupCommand,
     }),
     response: z.strictObject({ id: z.uuid() }),
   },
@@ -1184,16 +1191,22 @@ export const bridgeRequests = {
         quiet: cloudQuiet.optional(),
         keep: z.boolean().optional(),
         network: cloudNetwork.optional(),
+        seenNetwork: cloudNetwork.optional(),
       })
-      .refine(tunesSomething),
+      .refine(tunesSomething)
+      .refine(isSeenNetwork),
     response: empty,
   },
   "cloud.setup": {
-    request: z.strictObject({ copy: z.uuid(), setup: z.string().max(setupChars) }),
+    request: z.strictObject({ copy: z.uuid(), setup: setupCommand, seenSetup: setupCommand }),
     response: empty,
   },
   "cloud.variables": {
-    request: z.strictObject({ copy: z.uuid(), variables: copyVariables }),
+    request: z.strictObject({
+      copy: z.uuid(),
+      variables: copyVariables,
+      seenVariables: variablesStamp,
+    }),
     response: empty,
   },
   "cloud.end": {

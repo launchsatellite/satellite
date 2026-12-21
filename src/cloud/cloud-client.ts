@@ -37,6 +37,7 @@ export interface CopyTuning {
   readonly quiet?: QuietTime | undefined;
   readonly keep?: boolean | undefined;
   readonly network?: CloudNetwork | undefined;
+  readonly seenNetwork?: CloudNetwork | undefined;
 }
 export interface CopyCommand {
   readonly command: string;

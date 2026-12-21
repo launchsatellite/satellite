@@ -1,5 +1,5 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { filesGoneAt } from "../shared/cloud-choices.ts";
+import { filesGoneAt, isSameNetwork, stampOf } from "../shared/cloud-choices.ts";
 import { movedOn, sizeMoved, unpushedMoved } from "./act-rules.ts";
 import {
   CloudRefusal,
@@ -255,7 +255,13 @@ export async function tuneCopy(
   said: (error: unknown) => string,
   signal: AbortSignal,
 ): Promise<void> {
-  const { keep } = asked;
+  const { keep, network, seenNetwork } = asked;
+  if (
+    network !== undefined &&
+    (seenNetwork === undefined || !isSameNetwork(copy.network, seenNetwork))
+  ) {
+    throw new ActRefusal("changed", movedOn);
+  }
   if (keep === undefined) {
     await client.tune(copy, asked);
     return;
@@ -311,4 +317,17 @@ export async function removeCopy(
     "unconfirmed",
     "Vercel hasn't confirmed that every file is gone. Check satellite-cloud on vercel.com.",
   );
+}
+
+export async function checkHeld(
+  client: CloudClient,
+  session: string,
+  held: { readonly setup: string } | { readonly variables: string },
+): Promise<void> {
+  const report = await readReport(client, session);
+  const isSame =
+    "setup" in held
+      ? (report.setupCommand ?? "") === held.setup
+      : (await stampOf(report.variables ?? [])) === held.variables;
+  if (!isSame) throw new ActRefusal("changed", movedOn);
 }

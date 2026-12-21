@@ -1,4 +1,5 @@
 import type { ComponentProps } from "react";
+import { stampOf } from "../../shared/cloud-choices.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { invoke } from "../bridge/bridge-client.ts";
 import { Page } from "../window/page.tsx";
@@ -11,13 +12,27 @@ type CopySettingsProps = Omit<
 >;
 
 export function CopySettings(props: CopySettingsProps) {
-  const copy = props.copy.id;
+  const { id: copy, network, setup, variables } = props.copy;
   return (
     <CloudSettings
       {...props}
-      onTune={(tuning) => invoke("cloud.tune", { copy, ...tuning })}
-      onSetup={(setup) => invoke("cloud.setup", { copy, setup })}
-      onVariables={(variables) => invoke("cloud.variables", { copy, variables })}
+      onTune={(tuning) =>
+        invoke("cloud.tune", {
+          copy,
+          ...tuning,
+          ...(tuning.network === undefined ? {} : { seenNetwork: network }),
+        })
+      }
+      onSetup={(command) =>
+        invoke("cloud.setup", { copy, setup: command, seenSetup: setup?.command ?? "" })
+      }
+      onVariables={async (next) =>
+        invoke("cloud.variables", {
+          copy,
+          variables: next,
+          seenVariables: await stampOf(variables ?? []),
+        })
+      }
     />
   );
 }

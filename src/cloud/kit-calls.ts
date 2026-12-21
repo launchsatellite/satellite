@@ -10,7 +10,7 @@ import {
   sessionProgram,
   workspaceKey,
 } from "../shared/bridge-contract.ts";
-import { copyVariables, setupChars } from "../shared/cloud-choices.ts";
+import { copyVariables, setupChars, setupCommand } from "../shared/cloud-choices.ts";
 import { githubRepository } from "../shared/extensions/official.ts";
 
 export type KitVerb = keyof typeof kitCalls;
@@ -51,9 +51,9 @@ export const kitCalls = {
   prepare: z.strictObject({
     copy: copyId,
     repository: githubRepository.nullable(),
-    setup: z.string().max(setupChars).nullable(),
+    setup: setupCommand.nullable(),
   }),
-  setup: z.strictObject({ setup: z.string().max(setupChars) }),
+  setup: z.strictObject({ setup: setupCommand }),
   variables: z.strictObject({ variables: copyVariables }),
   account: z.strictObject({}),
   report: z.strictObject({ since: stamp.nullable(), waitMs: z.int().min(0).max(reportWaitMs) }),

@@ -7,7 +7,7 @@ import {
   bridgeRequests,
   tunesSomething,
 } from "../shared/bridge-contract.ts";
-import { cloudHost } from "../shared/cloud-choices.ts";
+import { cloudHost, isSeenNetwork } from "../shared/cloud-choices.ts";
 import { githubRepository } from "../shared/extensions/official.ts";
 import { copySize, deckId, quietTime, vercelId, type CloudCopy } from "./cloud-copy.ts";
 import { askedChannel, kitCalls } from "./kit-calls.ts";
@@ -69,7 +69,8 @@ export const webCall = z.discriminatedUnion("call", [
       call: z.literal("tune"),
       ...seen,
     })
-    .refine(tunesSomething),
+    .refine(tunesSomething)
+    .refine(isSeenNetwork),
   z.strictObject({
     ...bridgeRequests["cloud.setup"].request.shape,
     ...{ call: z.literal("setup"), state: copyState, session: vercelId, madeAt },
