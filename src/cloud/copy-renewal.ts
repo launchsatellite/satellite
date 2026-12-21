@@ -1,5 +1,6 @@
 import { CloudRefusal, type CloudClient, CloudTrouble } from "./cloud-client.ts";
-import { minuteMs, quietMs, unpushedSoFar, unpushedTag, type CloudCopy } from "./cloud-copy.ts";
+import { minuteMs, unpushedSoFar, unpushedTag, type CloudCopy } from "./cloud-copy.ts";
+import { quietAt } from "./copy-quiet.ts";
 import { copyReport, reportWaitMs, type CopyReport } from "./kit-calls.ts";
 import { callKit } from "./kit-upload.ts";
 
@@ -8,17 +9,6 @@ export type Renewal = { readonly kind: "stop" } | { readonly kind: "extend"; rea
 export const leaseMs = 20 * minuteMs;
 const reportChars = 2 * 1024 * 1024;
 const reportMs = 30_000;
-
-export function quietAt(
-  quiet: CloudCopy["quiet"],
-  startedAt: number,
-  report: Pick<CopyReport, "at" | "activeAt" | "sessions" | "setup" | "step">,
-  now: number,
-): number | null {
-  if (report.step === "clone" || report.setup === "running" || hasWorkingAgent(report)) return null;
-  const idleMs = Math.max(0, report.at - report.activeAt);
-  return Math.max(startedAt, now - idleMs) + quietMs[quiet];
-}
 
 export function renewalOf(
   quiet: CloudCopy["quiet"],
@@ -65,10 +55,6 @@ async function note(client: CloudClient, copy: CloudCopy, unpushed: string): Pro
   if (unpushed === copy.unpushed) return;
   const latest = (await client.list()).find(({ session }) => session === copy.session);
   if (latest !== undefined) await client.noteUnpushed(latest, unpushed);
-}
-
-export function hasWorkingAgent({ sessions }: Pick<CopyReport, "sessions">): boolean {
-  return sessions.some((one) => one.state === "running" && one.status === "working");
 }
 
 export async function stopNoted(

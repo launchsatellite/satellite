@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkedLink } from "./link-check.ts";
+import { checkedLink } from "./checked-link.ts";
 
 describe("checkedLink", () => {
   it("opens only web addresses", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { processRow } from "../../shared/bridge-contract.ts";
-import { checkedLink } from "../terminal/link-check.ts";
+import { checkedLink } from "../../shared/checked-link.ts";
 import { portUrl } from "./port-address.ts";
 
 describe("portUrl", () => {

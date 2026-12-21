@@ -10,6 +10,12 @@ import {
   type WorkspaceRef,
 } from "../../shared/bridge-contract.ts";
 import { agentNames } from "../../shared/agent-names.ts";
+import {
+  answersQuestion,
+  declinesQuestion,
+  interruptsTurn,
+  keyHeard,
+} from "../../shared/heard-keys.ts";
 import { needsYou } from "../../shared/needs-you.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { messageWord } from "../agents/agent-question.ts";
@@ -60,9 +66,6 @@ import {
 } from "../sessions/status-reports.ts";
 import { drivenByVerify } from "../window/verification.ts";
 import {
-  answersQuestion,
-  declinesQuestion,
-  interruptsTurn,
   mainThread,
   nextState,
   primaryClick,
@@ -306,13 +309,6 @@ function isUnseen(session: Session): boolean {
 
 function isInCloud(session: Session): session is CloudSession {
   return session.program === "cloud-github" || session.program === "cloud-session";
-}
-
-function keyHeard(status: SessionStatus | undefined, data: string): HeardKey | undefined {
-  if (status === "working" && interruptsTurn(data)) return "Interrupted";
-  if (status !== "needs-you") return undefined;
-  if (declinesQuestion(data)) return "DeclineKey";
-  return answersQuestion(data) ? "AnswerKey" : undefined;
 }
 
 function isInWorkspace(session: Session): session is WorkspaceSession {

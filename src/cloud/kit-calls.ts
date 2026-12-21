@@ -22,7 +22,9 @@ export type HeardKey = z.output<typeof kitCalls.key>["name"];
 export type CopySession = CopyReport["sessions"][number];
 export type AskedChannel = z.output<typeof askedChannel>;
 
+export const copyHome = "/vercel";
 export const kitFile = ".satellite/kit.mjs";
+export const kitPath = `${copyHome}/${kitFile}`;
 export const reportWaitMs = 25_000;
 export const askedChannel = z.enum([
   "changes.list",
