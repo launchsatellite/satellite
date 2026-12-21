@@ -1,6 +1,6 @@
 # 024 Cloud
 
-Status **Done** · Depends on **002, 003, 004, 005, 006, 007, 008, 009, 012, 014, 015, 016, 022, 023**
+Status **In progress** · Depends on **002, 003, 004, 005, 006, 007, 008, 009, 012, 014, 015, 016, 022, 023**
 
 ## Why
 
@@ -101,4 +101,4 @@ A Satellite feature is accepted on macOS, Windows and Linux. Scenarios run again
 - [x] A sign-in left in the base by mistake is gone from a new copy. Proof, a test of the step that makes one.
 - [x] Remove names unpushed work, then deletes the sandbox and its snapshots and confirms both are gone. Proof, the real window against the stand-in and runs on a real account.
 
-Not proven, the web app on real phones and in Safari, its home screen icon, Vercel's own command on Windows and Linux, and the base terminal's cut at 15 minutes on a real account.
+It stays In progress until these are proven, the web app on real phones and in Safari, its home screen icon, Vercel's own command on Windows and Linux, and the base terminal's cut at 15 minutes on a real account.
