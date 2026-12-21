@@ -1408,6 +1408,7 @@ export const bridgeEvents = {
       .max(2 ** 32 - 1),
     ending: sessionEnding,
   }),
+  "terminal.line": z.strictObject({ id: terminalId, open: z.boolean() }),
   "sessions.status": z.strictObject({
     id: terminalId,
     status: sessionStatus,

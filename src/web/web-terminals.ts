@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { copyHome, kitArguments, kitPath } from "../cloud/kit-calls.ts";
+import { copyHome, kitArguments, kitPath, type KitCall } from "../cloud/kit-calls.ts";
 import type { TerminalPass } from "../cloud/terminal-pass.ts";
 import {
   bridgeEvents,
@@ -13,17 +13,18 @@ import {
 } from "../shared/bridge-contract.ts";
 import { keyHeard } from "../shared/heard-keys.ts";
 import { textChunks } from "../shared/text-chunks.ts";
-import type { CopyFollower } from "./copy-follower.ts";
+import type { CopyFollower, RunningCopy } from "./copy-follower.ts";
 import type { WebApi, WebReply } from "./web-api-client.ts";
 
 export type Emit = <E extends BridgeEventName>(event: E, payload: BridgeEventPayload<E>) => void;
 export type WebSocketLike = Pick<WebSocket, "binaryType" | "send" | "close" | "addEventListener">;
-type Outcome = "open" | "asleep" | "changed" | "login" | "failed";
+type Outcome = "open" | "busy" | "asleep" | "changed" | "login" | "failed";
 interface Terminal {
   readonly id: string;
   readonly place: string;
   readonly isClaude: boolean;
   readonly isSignIn: boolean;
+  readonly firstArgs: readonly string[];
   readonly args: readonly string[];
   readonly closed: AbortController;
   cols: number;
@@ -31,6 +32,7 @@ interface Terminal {
   session: string | null;
   socket: WebSocketLike | null;
   isOpen: boolean;
+  hasStarted: boolean;
   isDialing: boolean;
   openedAt: number;
   tries: number;
@@ -41,6 +43,7 @@ interface Terminal {
 
 const openMs = 10_000;
 const redialMs = [1000, 3000, 10_000];
+const busyMs = 1000;
 const steadyMs = 30_000;
 const hiddenMs = 5 * 60_000;
 const unreadChars = 8 * 1024 * 1024;
@@ -50,6 +53,7 @@ const exitFrame = z.object({
   code: bridgeEvents["terminal.exit"].shape.exitCode,
 });
 const sentences: Readonly<Record<Exclude<Outcome, "open">, string>> = {
+  busy: "Satellite is still working on that copy. Try again in a moment.",
   asleep: "That copy is asleep. Wake it first.",
   changed: "That copy restarted meanwhile. Try again in a moment.",
   login: "Your Vercel login ended. Sign in again.",
@@ -87,20 +91,33 @@ function refusalOf(reply: WebReply<unknown>): Exclude<Outcome, "open"> {
 
 type KitRequest = Exclude<BridgeRequest<"terminal.start">, { program: "sign-in" | "cloud-base" }>;
 
-function openedBy(request: KitRequest): Pick<Terminal, "place" | "isSignIn" | "args"> {
+function openedBy(
+  request: KitRequest,
+  listedIn: (place: string) => RunningCopy["sessions"] | undefined,
+): Pick<Terminal, "place" | "isSignIn" | "firstArgs" | "args"> {
+  const argsOf = (call: KitCall<"open">) => [kitPath, ...kitArguments("open", call)];
   if (request.program === "cloud-github") {
     const { copy: id } = request;
     const call = { id, program: "github", agent: null, workspace: "main" } as const;
-    const args = kitArguments("open", { ...call, command: null, firstMessage: null });
-    return { place: id, isSignIn: true, args: [kitPath, ...args] };
+    const fresh = { ...call, command: null, firstMessage: null };
+    return {
+      ...{ place: id, isSignIn: true, firstArgs: argsOf(fresh) },
+      args: argsOf({ ...fresh, attach: true }),
+    };
   }
   const { id, program, workspace } = request;
-  const args = kitArguments("open", {
-    ...{ id, program, command: null, workspace: workspace.workspace },
+  const call = {
+    ...{ id, program, command: null, workspace: workspace.workspace, firstMessage: null },
     agent: program === "custom" ? request.agent : program === "shell" ? null : program,
-    firstMessage: "firstMessage" in request ? (request.firstMessage ?? null) : null,
-  });
-  return { place: workspace.projectId, isSignIn: false, args: [kitPath, ...args] };
+  };
+  const listed = listedIn(workspace.projectId)?.find((one) => one.id === id);
+  const firstMessage =
+    listed === undefined && "firstMessage" in request ? (request.firstMessage ?? null) : null;
+  const attach = argsOf({ ...call, attach: true });
+  return {
+    ...{ place: workspace.projectId, isSignIn: false, args: attach },
+    firstArgs: listed?.state === "running" ? attach : argsOf({ ...call, firstMessage }),
+  };
 }
 
 export function createWebTerminals(
@@ -117,10 +134,11 @@ export function createWebTerminals(
   const isLive = (one: Terminal): boolean => open.get(one.id) === one;
 
   const letGo = (one: Terminal) => {
-    const { socket } = one;
+    const { socket, isOpen } = one;
     one.socket = null;
     one.isOpen = false;
     socket?.close();
+    if (isOpen && isLive(one)) emit("terminal.line", { id: one.id, open: false });
   };
 
   const drop = (one: Terminal) => {
@@ -165,17 +183,21 @@ export function createWebTerminals(
     socket.addEventListener("open", () => {
       clearTimeout(late);
       if (!isMine()) return;
-      const { args, cols, rows } = one;
+      const { hasStarted, cols, rows } = one;
+      const args = hasStarted ? one.args : one.firstArgs;
       const env = ["TERM=xterm-256color"];
       const start = { type: "start", command: "node", args, env, cwd: copyHome, cols, rows };
       socket.send(JSON.stringify(start));
-      Object.assign(one, { isOpen: true, openedAt: Date.now() });
+      Object.assign(one, { isOpen: true, hasStarted: true, openedAt: Date.now() });
+      emit("terminal.line", { id: one.id, open: true });
       resolve("open");
     });
     socket.addEventListener("message", ({ data }: MessageEvent<unknown>) => {
       if (!isMine()) return;
-      if (data instanceof ArrayBuffer) hear(one, decoder.decode(data, { stream: true }));
-      else if (typeof data === "string") {
+      if (data instanceof ArrayBuffer) {
+        if (data.byteLength > unreadChars) end(one, 1, "unexpected");
+        else hear(one, decoder.decode(data, { stream: true }));
+      } else if (typeof data === "string") {
         const code = exitOf(data);
         if (code !== undefined) end(one, code, "ended");
       }
@@ -195,9 +217,9 @@ export function createWebTerminals(
 
   const dial = async (one: Terminal): Promise<Outcome> => {
     const copy = copies.running(one.place, one.isSignIn);
-    if (copy === null || copy.isBusy || (one.session ?? copy.session) !== copy.session) {
-      return "asleep";
-    }
+    if (copy === null) return "asleep";
+    if ((one.session ?? copy.session) !== copy.session) return "asleep";
+    if (copy.isBusy) return "busy";
     one.session = copy.session;
     one.isDialing = true;
     const reply = await api.pass(copy.id, copy.session, one.closed.signal);
@@ -211,7 +233,8 @@ export function createWebTerminals(
     if (!isShown || one.isDialing || one.socket !== null) return;
     const outcome = await dial(one);
     if (!isLive(one) || outcome === "open") return;
-    if (outcome === "failed") redial(one);
+    if (outcome === "busy") one.waits = setTimeout(() => void dialAgain(one), busyMs);
+    else if (outcome === "failed") redial(one);
     else end(one, 1, "unexpected");
   };
 
@@ -235,9 +258,11 @@ export function createWebTerminals(
     if (copy === null || session === undefined || name === undefined) return;
     one.isTelling = true;
     const { id, since } = session;
-    void api.tell({ call: "key", copy: copy.id, id, name, since }).finally(() => {
-      one.isTelling = false;
-    });
+    void api
+      .tell({ call: "key", copy: copy.id, session: copy.session, id, name, since })
+      .finally(() => {
+        one.isTelling = false;
+      });
   };
 
   return {
@@ -253,12 +278,15 @@ export function createWebTerminals(
         return refused("limit", "Too many terminals are open here. Close one first.");
       }
       const one: Terminal = {
-        ...{ id, cols, rows, isClaude: request.program === "claude", ...openedBy(request) },
+        ...{ id, cols, rows, isClaude: request.program === "claude" },
+        ...openedBy(request, (place) => copies.running(place)?.sessions),
         closed: new AbortController(),
-        ...{ session: null, socket: null, isOpen: false, isDialing: false, openedAt: 0 },
+        ...{ session: null, socket: null, isOpen: false, hasStarted: false },
+        ...{ isDialing: false, openedAt: 0 },
         ...{ tries: 0, waits: undefined, unread: 0, isTelling: false },
       };
       open.set(id, one);
+      emit("terminal.line", { id, open: false });
       const outcome = await dial(one);
       if (isLive(one) && outcome !== "open") {
         drop(one);

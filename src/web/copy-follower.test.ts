@@ -258,6 +258,31 @@ describe("the copies it shows", () => {
     expect(list.mock.calls.length).toBeLessThan(5);
   });
 
+  it("asks a front copy whose report fails ever less often, up to once a minute", async () => {
+    const report = vi.fn(() => Promise.resolve<WebReply<CopyReport>>(no(failed)));
+    const { follower } = await managed({ report });
+    follower.follow(id);
+    await vi.advanceTimersByTimeAsync(0);
+    report.mockClear();
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(report.mock.calls.length).toBeGreaterThan(8);
+    expect(report.mock.calls.length).toBeLessThan(16);
+  });
+
+  it("closes a session only in an opened copy with no act running, in the run it shows", async () => {
+    const session = "5d1f2a3b-3c1e-4c55-9a0e-7b1f0c524c5d";
+    const tell = vi.fn(() => Promise.resolve<WebReply<null>>({ ok: true, value: null }));
+    const unread = await managed({ tell, report: () => Promise.resolve(no(failed)) });
+    expect((await unread.follower.end(id, session)).ok).toBe(false);
+    const acted = Promise.withResolvers<WebReply<null>>();
+    const { follower, act } = await managed({ tell, act: () => acted.promise });
+    expect(await follower.end(id, session)).toEqual({ ok: true, value: {} });
+    expect(tell.mock.calls).toEqual([[{ call: "close", copy: id, session: "ses_1", id: session }]]);
+    void act("stop");
+    expect((await follower.end(id, session)).ok).toBe(false);
+    expect(tell).toHaveBeenCalledOnce();
+  });
+
   it("keeps Vercel's pause after an act met it and asks again by itself", async () => {
     const { list, act, shown, follower } = await managed({
       act: () => Promise.resolve(no({ kind: "limit", waitMs: 120_000 })),

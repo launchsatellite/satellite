@@ -15,7 +15,7 @@ const session = {
 } satisfies RunningCopy["sessions"][number];
 const copy: RunningCopy = { id: place, session: "ses_1", isBusy: false, sessions: [session] };
 const start = {
-  ...{ id, program: "claude", resume: false, cols: 80, rows: 24 },
+  ...{ id, program: "claude", resume: false, firstMessage: "Fix the cart", cols: 80, rows: 24 },
   workspace: { projectId: place, workspace: "main" },
 } satisfies BridgeRequest<"terminal.start">;
 
@@ -58,12 +58,18 @@ function world() {
   return { state, sockets, addresses, heard, asked, tell, lookAgain, terminals };
 }
 
-async function opened() {
+async function opened(isListed = true) {
   const all = world();
+  if (!isListed) all.state.copy = { ...copy, sessions: [] };
   const answer = all.terminals.start(start);
   await vi.advanceTimersByTimeAsync(0);
+  expect(all.heard).toEqual([["terminal.line", { id, open: false }]]);
   all.sockets[0]?.dispatchEvent(new Event("open"));
   expect(await answer).toMatchObject({ ok: true });
+  expect(all.heard.splice(0)).toEqual([
+    ["terminal.line", { id, open: false }],
+    ["terminal.line", { id, open: true }],
+  ]);
   return all;
 }
 
@@ -163,6 +169,49 @@ describe("createWebTerminals", () => {
     expect(drawn).toBeLessThan(230);
   });
 
+  it("ends a line on one frame larger than it may hold unread, before reading it", async () => {
+    const { sockets, heard } = await opened();
+    sockets[0]?.says(new Uint8Array(8 * 1024 * 1024 + 1).buffer);
+    expect(heard).toEqual([["terminal.exit", { id, exitCode: 1, ending: "unexpected" }]]);
+  });
+
+  it("takes no keys while the line is down and sends no first message twice", async () => {
+    const { sockets, heard, terminals } = await opened(false);
+    const said = (socket: FakeSocket | undefined) => String(socket?.sent[0]);
+    expect(said(sockets[0])).toContain("Fix the cart");
+    drop(sockets[0]);
+    expect(heard).toEqual([["terminal.line", { id, open: false }]]);
+    terminals.write({ id, data: "y" });
+    await vi.advanceTimersByTimeAsync(1000);
+    sockets[1]?.dispatchEvent(new Event("open"));
+    expect(heard.at(-1)).toEqual(["terminal.line", { id, open: true }]);
+    expect(said(sockets[1])).not.toContain("Fix the cart");
+    expect(said(sockets[0])).not.toContain('\\"attach\\":true');
+    expect(said(sockets[1])).toContain('\\"attach\\":true');
+    expect(sockets[1]?.sent).toHaveLength(1);
+  });
+
+  it("waits for an act on its copy to end before it dials again", async () => {
+    const { state, sockets, heard, asked } = await opened();
+    state.copy = { ...copy, isBusy: true };
+    drop(sockets[0]);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(asked).toHaveBeenCalledOnce();
+    expect(exits(heard)).toBe(false);
+    state.copy = copy;
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(asked).toHaveBeenCalledTimes(2);
+  });
+
+  it("says a busy copy is busy, not asleep", async () => {
+    const { state, terminals } = world();
+    state.copy = { ...copy, isBusy: true };
+    expect(await terminals.start(start)).toMatchObject({
+      ok: false,
+      error: { message: "Satellite is still working on that copy. Try again in a moment." },
+    });
+  });
+
   it("dials a dropped line again after 1, 3 and 10 seconds, then gives up", async () => {
     const { sockets, heard, asked } = await opened();
     for (const [index, wait] of [1000, 3000, 10_000].entries()) {
@@ -226,8 +275,35 @@ describe("createWebTerminals", () => {
     terminals.write({ id, data: "\r" });
     terminals.write({ id, data: "\r" });
     expect(tell.mock.calls).toEqual([
-      [{ call: "key", copy: place, id, name: "AnswerKey", since: 7 }],
+      [{ call: "key", copy: place, session: "ses_1", id, name: "AnswerKey", since: 7 }],
     ]);
+  });
+
+  it("only attaches when a tab that closed starts again for a session still listed", async () => {
+    const { state, sockets, terminals } = await opened(false);
+    expect(String(sockets[0]?.sent[0])).toContain("Fix the cart");
+    expect(String(sockets[0]?.sent[0])).not.toContain("attach");
+    terminals.close({ id });
+    state.copy = copy;
+    const again = terminals.start(start);
+    await vi.advanceTimersByTimeAsync(0);
+    sockets[1]?.dispatchEvent(new Event("open"));
+    expect(await again).toMatchObject({ ok: true });
+    const frame = String(sockets[1]?.sent[0]);
+    expect(frame).toContain('\\"attach\\":true');
+    expect(frame).not.toContain("Fix the cart");
+  });
+
+  it("resumes a session listed asleep without its first message", async () => {
+    const all = world();
+    all.state.copy = { ...copy, sessions: [{ ...session, state: "asleep" }] };
+    const started = all.terminals.start(start);
+    await vi.advanceTimersByTimeAsync(0);
+    all.sockets[0]?.dispatchEvent(new Event("open"));
+    expect(await started).toMatchObject({ ok: true });
+    const frame = String(all.sockets[0]?.sent[0]);
+    expect(frame).not.toContain("attach");
+    expect(frame).not.toContain("Fix the cart");
   });
 
   it("asks for no second pass once its tab closed", async () => {
