@@ -14,6 +14,7 @@ import type { checkVercel } from "../tools/tool-check.ts";
 import type { CloudSessions } from "../terminal/terminal-sessions.ts";
 import type { Kit } from "../../cloud/kit-upload.ts";
 import { processesOf } from "../../cloud/copy-ask.ts";
+import { CloudRefusal } from "../../cloud/cloud-client.ts";
 import type { CopyReads } from "./copy-reads.ts";
 import { createCloudCopies } from "./cloud-copies.ts";
 import { cloudProblem, ranOut } from "./cloud-problem.ts";
@@ -95,7 +96,8 @@ export function createCloudAccount({
 }: CloudAccountOptions): Cloud {
   const watching = new Set<BridgeOwner>();
   const running = new Set<Promise<unknown>>();
-  let account: CloudAccount = { state: "reading" };
+  let looks = vercel.wasConnected();
+  let account: CloudAccount = looks ? { state: "reading" } : { state: "signed-out", problem: null };
   let task = new AbortController();
   let reading = false;
   let signingOut = false;
@@ -149,9 +151,12 @@ export function createCloudAccount({
     if (tool.state === "too-old") return { ...tool, fix: installCommand("vercel") };
     if (tool.state !== "ready") return tool;
     signal.throwIfAborted();
-    const who = await vercel.run(["whoami", "--format", "json"], { timeoutMs: answerMs, signal });
+    const who = await vercel.whoami(signal).catch((error: unknown) => {
+      if (error instanceof CloudRefusal && error.status === 401) return null;
+      throw error;
+    });
     if (who === undefined) return { state: "missing", fix: installCommand("vercel") };
-    if (!isSignedIn(who.stdout)) return { state: "signed-out", problem: null };
+    if (who === null || !isSignedIn(who.stdout)) return { state: "signed-out", problem: null };
     return readAccount(vercel, await settings.load(), signal);
   };
 
@@ -166,6 +171,11 @@ export function createCloudAccount({
     }
     if (signal.aborted) return;
     reading = false;
+    if (next.state === "connected" || next.state === "signed-out") {
+      await vercel.keepConnected(next.state === "connected").catch((error: unknown) => {
+        console.error("Satellite could not note the Vercel connection", error);
+      });
+    }
     show(next);
   };
 
@@ -268,7 +278,9 @@ export function createCloudAccount({
 
   return {
     handlers: {
-      "cloud.state": (_request, owner) => {
+      "cloud.state": ({ look }, owner) => {
+        const isFirst = look === true && !looks;
+        if (look === true) looks = true;
         if (!watching.has(owner)) {
           watching.add(owner);
           owner.onGone(() => {
@@ -278,14 +290,15 @@ export function createCloudAccount({
             onNeeding([]);
           });
         }
-        if (account.state !== "signing-in" && !reading && !signingOut && !stopped) {
-          if (unread.has(account.state)) show({ state: "reading" });
+        if (looks && account.state !== "signing-in" && !reading && !signingOut && !stopped) {
+          if (isFirst || unread.has(account.state)) show({ state: "reading" });
           void refresh(begin());
         }
         return Promise.resolve(view());
       },
       "cloud.connect": async () => {
         allow();
+        looks = true;
         if (account.state !== "signing-in") {
           paceBrowser();
           void signIn(begin());

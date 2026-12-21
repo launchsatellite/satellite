@@ -10,7 +10,7 @@ import {
 import { visibleText } from "../../shared/visible-text.ts";
 import { BridgeFailure } from "../../shared/bridge-failure.ts";
 import type { CloudSettings } from "./cloud-settings.ts";
-import type { Vercel } from "./vercel-command.ts";
+import type { VercelRuns } from "./vercel-command.ts";
 
 type Connected = Extract<CloudAccount, { state: "connected" }>;
 type Member = z.output<typeof member>;
@@ -149,7 +149,7 @@ async function readTeam(
 }
 
 export async function readAccount(
-  vercel: Vercel,
+  vercel: VercelRuns,
   settings: CloudSettings,
   signal: AbortSignal,
 ): Promise<Connected> {

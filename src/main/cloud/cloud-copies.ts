@@ -80,7 +80,7 @@ import type { NoticeSubject } from "../inbox/notice-text.ts";
 import type { Needing } from "../inbox/notices.ts";
 import { cloudProblem } from "./cloud-problem.ts";
 import { findProject } from "./cloud-project.ts";
-import type { Vercel } from "./vercel-command.ts";
+import type { VercelRuns } from "./vercel-command.ts";
 
 type Team = Pick<CloudTeam, "id" | "plan">;
 type AskedProject = BridgeRequest<"cloud.add">;
@@ -195,7 +195,11 @@ function titlesOf(report: CopyReport | null): string {
   return JSON.stringify(shown ?? []);
 }
 
-export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, changed: () => void) {
+export function createCloudCopies(
+  vercel: VercelRuns,
+  kit: () => Promise<Kit>,
+  changed: () => void,
+) {
   let team: Team | null = null;
   let following = new AbortController();
   let read = false;

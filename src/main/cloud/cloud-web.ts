@@ -16,7 +16,7 @@ import {
   isProtected,
   type CloudProject,
 } from "./cloud-project.ts";
-import type { Vercel } from "./vercel-command.ts";
+import type { VercelRuns } from "./vercel-command.ts";
 
 export interface WebParts {
   readonly folder: string;
@@ -164,7 +164,7 @@ export async function readWeb(
 }
 
 async function upload(
-  vercel: Vercel,
+  vercel: VercelRuns,
   project: string,
   { id, plan }: Pick<CloudTeam, "id" | "plan">,
   folder: string,
@@ -214,7 +214,7 @@ async function proven(
 }
 
 export async function deployWeb(
-  vercel: Vercel,
+  vercel: VercelRuns,
   sender: (signal: AbortSignal) => CloudSend,
   team: Pick<CloudTeam, "id" | "plan">,
   parts: WebParts,

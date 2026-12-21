@@ -239,7 +239,7 @@ export function CloudAgents({ view, busy, ask, onAskLink, notify }: CloudAgentsP
             disabled={busy}
             testId="cloud-base-again"
             onClick={() => {
-              ask(() => invoke("cloud.state", {}));
+              ask(() => invoke("cloud.state", { look: true }));
             }}
           >
             Check again

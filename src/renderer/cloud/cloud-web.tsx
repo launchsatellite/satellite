@@ -81,7 +81,7 @@ export function CloudWebApp({
               disabled={busy}
               testId="cloud-web-again"
               onClick={() => {
-                ask(() => invoke("cloud.state", {}));
+                ask(() => invoke("cloud.state", { look: true }));
               }}
             >
               Check again

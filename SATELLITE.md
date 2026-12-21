@@ -178,7 +178,7 @@ A helper asks once in a system question, Turn on followed by its name, with its 
 
 ## Cloud
 
-Satellite Cloud lets a project live in the cloud as well, as one Vercel Sandbox in your own Vercel account, so its agents keep working while your computer sleeps and you can follow them from any browser. Satellite reaches Vercel only once you connect it in Settings, Cloud, through Vercel's own command. Everything Satellite makes there sits in one project, `satellite-cloud`, in the team you pick, and the card says who else on that team could open your copies.
+Satellite Cloud lets a project live in the cloud as well, as one Vercel Sandbox in your own Vercel account, so its agents keep working while your computer sleeps and you can follow them from any browser. Satellite runs nothing of it until you open Settings, Cloud, and reaches Vercel only once you connect there through Vercel's own command. Everything Satellite makes there sits in one project, `satellite-cloud`, in the team you pick, and the card says who else on that team could open your copies.
 
 One base sandbox holds the agents and tools every copy starts from. A copy clones its repository after `gh` signs in inside it, runs your setup command once and opens the lead agent, which signs in on its own. It sleeps after a quiet time you choose, keeps every file while asleep and wakes only when you open it. A copy unused for 30 days is deleted with its files and sign-ins, unless you turn on Keep. Its other place tucks under the project's plate, and the centre, the rail and Inbox work as for a local workspace.
 

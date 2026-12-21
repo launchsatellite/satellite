@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type {
   CloudView,
   CloudAccount,
@@ -184,7 +184,7 @@ function VercelCard({ account, busy, ask }: { account: CloudAccount; busy: boole
       disabled={busy}
       testId="cloud-again"
       onClick={() => {
-        ask(() => invoke("cloud.state", {}));
+        ask(() => invoke("cloud.state", { look: true }));
       }}
     >
       Check again
@@ -333,6 +333,18 @@ export function CloudSection({
   onLink: (address: string, description: string) => void;
 }) {
   const [busy, setBusy] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const seen = new IntersectionObserver((entries) => {
+      if (!entries.some(({ isIntersecting }) => isIntersecting)) return;
+      seen.disconnect();
+      void invoke("cloud.state", { look: true });
+    });
+    if (root.current !== null) seen.observe(root.current);
+    return () => {
+      seen.disconnect();
+    };
+  }, []);
   const ask: Ask = (call) => {
     setBusy(true);
     void call().then((answer) => {
@@ -341,7 +353,7 @@ export function CloudSection({
     });
   };
   return (
-    <div className="flex flex-col gap-6">
+    <div ref={root} className="flex flex-col gap-6">
       <CloudCard name="Vercel" testId="cloud-vercel">
         <VercelCard account={view.account} busy={busy} ask={ask} />
       </CloudCard>

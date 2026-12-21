@@ -14,7 +14,7 @@ import { installAgent, makeBase, readBase, restBase, useBase } from "./cloud-bas
 import { cloudProblem, problemChars } from "./cloud-problem.ts";
 import { ensureProject, findProject } from "./cloud-project.ts";
 import { deployWeb, readWeb, type WebParts } from "./cloud-web.ts";
-import type { Vercel } from "./vercel-command.ts";
+import type { VercelRuns } from "./vercel-command.ts";
 
 type Team = Pick<CloudTeam, "id" | "plan">;
 
@@ -32,7 +32,7 @@ function unread(error: unknown): { state: "unread"; problem: string } {
 
 const baseShell = "bash -l; exit 0";
 
-export function createCloudSetup(vercel: Vercel, parts: WebParts, changed: () => void) {
+export function createCloudSetup(vercel: VercelRuns, parts: WebParts, changed: () => void) {
   let team: Team | null = null;
   let unsure = false;
   let base: CloudBase = { state: "closed" };

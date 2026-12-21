@@ -28,14 +28,15 @@ function untilAborted(options: RunOptions | undefined): Promise<ToolRun> {
   });
 }
 
-async function account({ signedIn = true } = {}) {
-  const home = await mkdtemp(join(tmpdir(), "satellite-cloud-"));
+async function account({ signedIn = true, at = "" } = {}) {
+  const home = at === "" ? await mkdtemp(join(tmpdir(), "satellite-cloud-")) : at;
   const team: Member[] = [me, { uid: "u2", username: "ada" }];
   const vercel = {
     signedIn,
     acme: team,
     missing: 0,
     refused: false,
+    startsLogin: false,
     leaving: Promise.resolve(),
   };
   const confirmed = Promise.withResolvers<undefined>();
@@ -56,6 +57,10 @@ async function account({ signedIn = true } = {}) {
     ran.push(args);
     const [command, path] = args;
     if (command === "whoami") {
+      if (vercel.startsLogin) {
+        options?.onOutput?.(visit, "stderr");
+        return untilAborted(options);
+      }
       return vercel.signedIn
         ? ok({ username: "octocat" })
         : { ...ok({ loggedIn: false }), exitCode: 1 };
@@ -95,6 +100,7 @@ async function account({ signedIn = true } = {}) {
     return ok({});
   };
   const command = createVercel(home, runner);
+  const check = vi.fn(() => Promise.resolve({ state: "ready", version: "69.4.0" } as const));
   const clock = { now: 0 };
   const { handlers, stopAll } = createCloudAccount({
     now: () => (clock.now += 2000),
@@ -103,7 +109,7 @@ async function account({ signedIn = true } = {}) {
     kit: () => Promise.resolve({ version: "a".repeat(64), packed: "" }),
     repositoryOf: () => Promise.resolve("acme/shop"),
     web: { folder: home, isGuarded: () => Promise.resolve(true) },
-    check: () => Promise.resolve({ state: "ready", version: "69.4.0" }),
+    check,
     onNeeding: () => undefined,
     openAddress: (address) => {
       opened.push(address);
@@ -115,7 +121,8 @@ async function account({ signedIn = true } = {}) {
     onGone: () => undefined,
     emit: (_event: string, view: unknown) => views.push(bridgeEvents["cloud.changed"].parse(view)),
   };
-  const open = () => handlers["cloud.state"]({}, owner);
+  const open = () => handlers["cloud.state"]({ look: true }, owner);
+  const glance = () => handlers["cloud.state"]({}, owner);
   const reach = (state: CloudView["account"]["state"]) =>
     vi.waitFor(() => {
       const last = views.at(-1)?.account;
@@ -127,6 +134,9 @@ async function account({ signedIn = true } = {}) {
     return found.state === "connected" ? found.team : null;
   };
   return {
+    home,
+    check,
+    glance,
     clock,
     command,
     confirmed,
@@ -144,6 +154,26 @@ async function account({ signedIn = true } = {}) {
 }
 
 describe("the Vercel account", () => {
+  it("runs nothing before Settings, Cloud opens, unless this Satellite connected before", async () => {
+    const first = await account();
+    expect((await first.glance()).account).toEqual({ state: "signed-out", problem: null });
+    expect([first.ran, first.check.mock.calls]).toEqual([[], []]);
+    await first.open();
+    await first.team();
+    first.stopAll();
+    const again = await account({ at: first.home });
+    await again.glance();
+    await again.team();
+    expect(again.ran[0]).toEqual(["whoami", "--format", "json"]);
+    again.vercel.signedIn = false;
+    await again.open();
+    await again.reach("signed-out");
+    again.stopAll();
+    const later = await account({ at: first.home });
+    await later.glance();
+    expect([later.ran, later.check.mock.calls]).toEqual([[], []]);
+  });
+
   it("shows the code, opens its page again when asked and connects once it is confirmed", async () => {
     const { confirmed, handlers, open, opened, owner, reach, team } = await account({
       signedIn: false,
@@ -268,5 +298,12 @@ describe("the Vercel account", () => {
     const { command } = await account({ signedIn: false });
     const asked = command.sender("team_mine")({ method: "GET", path: "/v2/user" });
     await expect(asked).rejects.toMatchObject({ status: 401 });
+  });
+
+  it("reads a whoami that starts a sign-in of its own as signed out", async () => {
+    const { open, reach, vercel } = await account();
+    vercel.startsLogin = true;
+    await open();
+    await reach("signed-out");
   });
 });
