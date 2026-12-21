@@ -55,6 +55,7 @@ const listEveryMs = minuteMs;
 const reportEveryMs = 55_000;
 const frontPauseMs = 1000;
 const frontAgainMs = 10_000;
+const frontLongestMs = minuteMs;
 const quickMs = 1000;
 const frontQuickMs = 3000;
 const firstRetryMs = 2000;
@@ -156,6 +157,7 @@ export function createCopyFollower(api: WebApi) {
   let next: ReturnType<typeof setTimeout> | undefined;
   let hiding: ReturnType<typeof setTimeout> | undefined;
   let failures = 0;
+  let frontFailures = 0;
   let moves = 0;
   let heldUntil = 0;
   let planning = false;
@@ -247,8 +249,10 @@ export function createCopyFollower(api: WebApi) {
       reading.delete(place);
       if (place !== front) return;
       const isRead = known?.get(place)?.report !== null;
+      frontFailures = isRead ? 0 : frontFailures + 1;
       const pauseMs = Date.now() - begun < quickMs ? frontQuickMs : frontPauseMs;
-      frontNext = setTimeout(followFront, isRead ? pauseMs : frontAgainMs);
+      const againMs = Math.min(frontAgainMs * 2 ** (frontFailures - 1), frontLongestMs);
+      frontNext = setTimeout(followFront, isRead ? pauseMs : againMs);
     });
     reading.set(place, { stop, done });
   };
@@ -396,6 +400,14 @@ export function createCopyFollower(api: WebApi) {
       return { doing: "change", call: callIn({ copy: id, state, session, madeAt }) };
     };
 
+  const running = (place: string, isSigningIn = false): RunningCopy | null => {
+    const one = known?.get(place);
+    if (one?.copy.state !== "on" || !(one.hasOpened || isSigningIn)) return null;
+    const { id, session } = one.copy;
+    const sessions = one.report?.sessions ?? [];
+    return { id, session, isBusy: isAway(place), sessions };
+  };
+
   return {
     read: (): Followed => followed,
     subscribe: (listener: () => void) => {
@@ -467,17 +479,12 @@ export function createCopyFollower(api: WebApi) {
       show();
       return refused(reply.problem.kind === "limit" ? "limit" : "failed", said);
     },
-    running: (place: string, isSigningIn = false): RunningCopy | null => {
-      const one = known?.get(place);
-      if (one?.copy.state !== "on" || !(one.hasOpened || isSigningIn)) return null;
-      const { id, session } = one.copy;
-      const sessions = one.report?.sessions ?? [];
-      return { id, session, isBusy: isAway(place), sessions };
-    },
-    end: async (place: string, session: string): Answer => {
-      const one = known?.get(place);
-      if (one?.copy.state !== "on") return refused("refused", "That copy isn't on.");
-      return resultOf(await api.tell({ call: "close", copy: one.copy.id, id: session }));
+    running,
+    end: async (place: string, id: string): Answer => {
+      const copy = running(place);
+      if (copy === null) return refused("refused", "That copy isn't on.");
+      if (copy.isBusy) return refused("limit", "Satellite is still working on that copy.");
+      return resultOf(await api.tell({ call: "close", copy: copy.id, session: copy.session, id }));
     },
     whileShown: (): AbortSignal => shown.signal,
     heard: (reply: WebReply<unknown>) => {
@@ -488,6 +495,7 @@ export function createCopyFollower(api: WebApi) {
       if (place === front) return;
       if (front !== null) stopReading(front);
       front = place;
+      frontFailures = 0;
       followFront();
     },
     again: () => {

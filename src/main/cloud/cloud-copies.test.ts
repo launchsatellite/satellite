@@ -129,7 +129,12 @@ function cloudWith({
     save();
   };
   const report = () => ({
-    ...{ version: kitVersion, stamp: stampOf([work, sessions]), at: 1 + idleMs, activeAt: 1 },
+    ...{
+      version: kitVersion,
+      stamp: stampOf([work, sessions.map((one) => ({ ...one, title: "" }))]),
+      at: 1 + idleMs,
+      activeAt: 1,
+    },
     step: work === undefined ? "github" : "ready",
     ...{
       setup: "none",
@@ -602,6 +607,33 @@ describe("cloud copies", () => {
     await vi.waitFor(() => {
       expect(copies.needing()).toHaveLength(1);
     }, 5000);
+    await copies.stop();
+  });
+
+  it("shows a session's new name, which leaves the report's stamp as it was, and no spinner frame", async () => {
+    const working = {
+      ...{ id, program: "claude", agent: "claude", workspace: "main", title: "Fixing", since: 7 },
+      ...{ state: "running", status: "working", failure: null, reported: true },
+      ...{ activeAt: 1, createdAt: 1, places: [] },
+    };
+    const { copies, follow, make, shown } = cloudWith({
+      work: { names: [], more: 0 },
+      sessions: [working],
+    });
+    make(`satellite-${id}`, {
+      tags: { satellite: "project", repository: "acme/shop", settings: "claude 30m expire listed" },
+    });
+    await follow("hobby");
+    await vi.waitFor(() => {
+      expect(shown()?.sessions.map(({ title }) => title)).toEqual(["Fixing"]);
+    });
+    working.title = "Testing";
+    await vi.waitFor(() => {
+      expect(shown()?.sessions.map(({ title }) => title)).toEqual(["Testing"]);
+    }, 5000);
+    working.title = "\u2802 Testing";
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+    expect(shown()?.sessions.map(({ title }) => title)).toEqual(["Testing"]);
     await copies.stop();
   });
 

@@ -344,8 +344,8 @@ describe("the web app's function", () => {
       { call: "list" },
       { call: "report", copy: id, session: "ses_1", since: null },
       { call: "ask", copy: id, channel: "processes.list", request: {} },
-      { call: "key", copy: id, id, name: "AnswerKey", since: 1 },
-      { call: "close", copy: id, id },
+      { call: "key", copy: id, session: "ses_1", id, name: "AnswerKey", since: 1 },
+      { call: "close", copy: id, session: "ses_1", id },
       { call: "pass", copy: id, session: "ses_1" },
       { call: "stop", ...asleep },
       { call: "wake", ...on },
@@ -489,6 +489,21 @@ describe("the web app's function", () => {
     const late = await call({ call: "pass", copy: id, session: "ses_0" });
     expect([late.status, late.error?.code]).toEqual([409, "changed"]);
     expect(sent).toEqual(["GET /"]);
+  });
+
+  it("tells a key or a close only to the run the page holds", async () => {
+    for (const body of [
+      { call: "key", copy: id, session: "ses_1", id, name: "AnswerKey", since: 1 },
+      { call: "close", copy: id, session: "ses_1", id },
+    ]) {
+      const late = vercel();
+      const moved = await call({ ...body, session: "ses_0" });
+      expect([moved.status, moved.error?.code]).toEqual([409, "changed"]);
+      expect(late.sent).toEqual(["GET /"]);
+      const { sent } = vercel();
+      expect((await call(body)).ok).toBe(true);
+      expect(sent.some((one) => one.endsWith("/cmd"))).toBe(true);
+    }
   });
 
   it("keeps the token and Vercel's own words out of answers and logs", async () => {
