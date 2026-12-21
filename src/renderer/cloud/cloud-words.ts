@@ -171,6 +171,9 @@ export function waitingWords(
       return { text: "Removing this copy and its files.", act: null };
     case "failed":
       if (isDeleted(copy)) return { text: goneWords, act: "remove" };
+      if (copy.repository === null && copy.step === "ready") {
+        return { text: "This copy couldn't start.", act: "wake" };
+      }
       if (copy.repository === null && copy.step !== null) {
         const act = copy.step === "start" ? "page" : "remove";
         return { text: "The Deck's cloud copy couldn't be made.", act };

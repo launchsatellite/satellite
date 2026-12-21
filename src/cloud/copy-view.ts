@@ -77,6 +77,7 @@ export function shownCopy(
   return [
     {
       ...{ id, repository, agent, size, quiet, keep, network, confined, deletedAt },
+      madeAt: copy.madeAt,
       ...heldIn(report),
       state: moving ?? (making ? (step === "failed" ? "failed" : "making") : state),
       working: report?.sessions.some(({ status }) => status === "working") ?? false,

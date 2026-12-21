@@ -52,21 +52,25 @@ function mayStillLand(error: unknown): boolean {
   return !(error instanceof CloudRefusal && error.status >= 400 && error.status < 500);
 }
 
-async function undo(client: CloudClient, ref: CopyRef, isUnsure: boolean): Promise<void> {
+async function undo(
+  client: CloudClient,
+  ref: CopyRef,
+  madeAt: number | null,
+  isUnsure: boolean,
+): Promise<void> {
   for (const waitMs of [0, lateMs]) {
     await delay(waitMs);
     try {
-      await client.remove(ref);
+      await client.remove(ref, madeAt);
       return;
     } catch (error) {
       if (!(error instanceof CloudRefusal && error.status === 404)) throw error;
     }
   }
   if (!isUnsure) return;
-  if (!(await client.list()).some(({ id }) => id === ref.id)) {
-    throw new CloudTrouble(`${unstarted} Vercel may still make it.`);
-  }
-  await client.remove(ref);
+  const late = (await client.list()).find(({ id }) => id === ref.id);
+  if (late === undefined) throw new CloudTrouble(`${unstarted} Vercel may still make it.`);
+  await client.remove(ref, late.madeAt);
 }
 
 export async function addCopy(
@@ -81,6 +85,7 @@ export async function addCopy(
   if (problem !== undefined) throw refused(problem);
   const ref = { kind: "project", id: randomUUID() } as const;
   let isUnsure = false;
+  let madeAt: number | null = null;
   try {
     const forking = client.fork(
       base,
@@ -95,6 +100,7 @@ export async function addCopy(
       isUnsure = !(error instanceof CloudTrouble) && mayStillLand(error);
       throw error;
     });
+    madeAt = copy.madeAt;
     const others = (await client.list()).filter(({ id }) => id !== ref.id);
     if (roomProblem(others, repository) !== undefined) {
       throw refused("Another copy was made at the same time. Look at your list, then try again.");
@@ -105,12 +111,15 @@ export async function addCopy(
     if (exitCode !== 0) throw new CloudTrouble(`${unstarted} Try again.`);
     return copy;
   } catch (error) {
-    await undo(client, ref, isUnsure).catch(() => {
-      throw new ActRefusal(
-        "unconfirmed",
-        `${unstarted} A part of it may be left in satellite-cloud on vercel.com.`,
-      );
-    });
+    const trouble = error instanceof CloudTrouble ? error : undefined;
+    if (trouble?.undone !== true) {
+      await undo(client, ref, madeAt ?? trouble?.madeAt ?? null, isUnsure).catch(() => {
+        throw new ActRefusal(
+          "unconfirmed",
+          `${unstarted} A part of it may be left in satellite-cloud on vercel.com.`,
+        );
+      });
+    }
     if (error instanceof WebRefusal || error instanceof CloudTrouble) throw error;
     throw new CloudTrouble(`${unstarted} Try again.`);
   }
