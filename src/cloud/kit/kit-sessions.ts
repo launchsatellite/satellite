@@ -219,12 +219,12 @@ export async function openSession(
   const folder =
     call.program === "github" ? home : folders.find(({ key }) => key === call.workspace)?.path;
   if (folder === undefined) throw new Error("That worktree is gone from this copy.");
-  await writeFile(configFile, tmuxConfig, { mode: 0o600 });
   const open = (await panes()).has(call.id);
   const known = await readJson(recordFile(call.id), sessionRecord);
   if (call.attach === true && (!open || known === undefined)) {
     throw new Error("That session was closed, so Satellite didn't start it again.");
   }
+  await writeFile(configFile, tmuxConfig, { mode: 0o600 });
   const command = call.command ?? known?.command ?? null;
   if (!open) {
     if (call.program === "custom" && command === null) {
