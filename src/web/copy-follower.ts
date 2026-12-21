@@ -84,9 +84,9 @@ function resultOf(reply: WebReply<null>): BridgeResult<Record<string, never>> {
 
 function callOf(
   { id, kind, state, session }: WebCopy,
-  { act, unpushed, size }: ActRequest,
+  { act, unpushed, size, madeAt }: ActRequest,
 ): WebActCall | undefined {
-  const seen = { copy: id, state, session };
+  const seen = { copy: id, state, session, madeAt };
   switch (act) {
     case "resize":
       return size === null ? undefined : { call: act, ...seen, size };

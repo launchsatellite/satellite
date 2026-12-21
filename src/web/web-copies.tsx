@@ -16,13 +16,18 @@ export function WebCopies({
   onProblem: (message: string) => void;
 }) {
   const [asked, setAsked] = useState<AskedAct | null>(null);
-  const run = async ({ id, unpushed }: CloudCopyView, act: CloudAct, size: CloudSize | null) => {
-    const answer = await invoke("cloud.act", { copy: id, act, unpushed, size });
+  const run = async (
+    { id, unpushed, madeAt }: CloudCopyView,
+    act: CloudAct,
+    size: CloudSize | null,
+  ) => {
+    if (madeAt === null) return;
+    const answer = await invoke("cloud.act", { copy: id, act, unpushed, size, madeAt });
     if (answer.ok) return;
     onProblem(answer.error.message);
     const now = follower.read().copies?.find((copy) => copy.id === id);
     if (act === "remove" && now !== undefined && now.unpushed !== unpushed) {
-      setAsked((other) => other ?? { id, act });
+      setAsked((other) => other ?? { id, act, madeAt });
     }
   };
   return (

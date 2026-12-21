@@ -32,6 +32,7 @@ export interface CloudCopy extends CopyRef, CopyChoices {
   readonly network: CloudNetwork;
   readonly confined: boolean;
   readonly changedAt: number;
+  readonly madeAt: number;
   readonly limitMs: number;
   readonly deletedAt: number | null;
   readonly saved: string | null;
@@ -190,6 +191,7 @@ export function copyOf(record: z.output<typeof sandboxRecord>): CloudCopy | unde
     network: networkOf(record.networkPolicy),
     confined: network !== "anywhere",
     changedAt,
+    madeAt: record.createdAt,
     limitMs: record.timeout ?? 5 * minuteMs,
     deletedAt: state === "asleep" && unused > 0 ? changedAt + unused : null,
     saved: record.currentSnapshotId ?? null,

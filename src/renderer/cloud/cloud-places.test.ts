@@ -19,6 +19,7 @@ const copy: CloudCopyView = {
   size: 2,
   quiet: "30m",
   state: "asleep",
+  madeAt: 1,
   working: false,
   unpushed: "",
   since: 0,
