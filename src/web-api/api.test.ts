@@ -25,7 +25,10 @@ const asleep = { ...on, state: "asleep" };
 const sandbox = (kind: string, name: string, status: string) => ({
   ...{ name: `satellite-${name}`, status, currentSessionId: "ses_1", createdAt: 1 },
   ...{ networkPolicy: { mode: "deny-all" }, currentSnapshotId: `snap_${name}` },
-  tags: { satellite: kind, settings: "claude 30m expire listed", unpushed: "fix/old" },
+  tags: {
+    ...{ satellite: kind, settings: "claude 30m expire listed", unpushed: "fix/old" },
+    ...(kind === "project" ? { repository: "acme/shop" } : {}),
+  },
 });
 const base = (status: string, agents = "claude=2.1.353") => {
   const one = sandbox("base", "base", status);
@@ -591,13 +594,26 @@ describe("the web app's function", () => {
       expect(sent.at(-1)).toMatch(/^DELETE \/satellite-[0-9a-f-]{36}$/);
     }
     const late = vercel({ failsAfter: "POST /satellite-base/fork", code: 404 });
-    expect((await call(add)).error?.code).toBe("failed");
+    expect((await call(add)).error?.code).toBe("unconfirmed");
     expect(late.sent.filter((one) => /^GET \/satellite-[0-9a-f-]{36}$/.test(one))).toHaveLength(2);
     expect(late.sent.filter((one) => one.startsWith("DELETE"))).toEqual([]);
     vercel({ failsAfter: "POST /satellite-base/fork" });
     const left = await call(add);
     expect(left.error?.code).toBe("unconfirmed");
     expect(left.error?.message).toContain("may be left in satellite-cloud");
+  });
+
+  it("cleans up nothing after a fork Vercel refused, and passes its pause on", async () => {
+    vi.spyOn(console, "error").mockReturnValue();
+    for (const [code, answer] of [
+      [429, "limit"],
+      [422, "failed"],
+    ] as const) {
+      const { sent } = vercel({ fails: "POST /satellite-base/fork", code });
+      expect((await call(add)).error?.code).toBe(answer);
+      expect(sent.filter((one) => one.startsWith("DELETE"))).toEqual([]);
+      expect(sent.at(-1)).toBe("POST /satellite-base/fork");
+    }
   });
 
   it("finds a copy that landed after Vercel lost its answer, or says one may be left", async () => {

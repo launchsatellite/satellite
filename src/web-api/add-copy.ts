@@ -67,7 +67,7 @@ async function undo(
       if (!(error instanceof CloudRefusal && error.status === 404)) throw error;
     }
   }
-  if (!isUnsure) return;
+  if (!isUnsure && madeAt === null) return;
   const late = (await client.list()).find(({ id }) => id === ref.id);
   if (late === undefined) throw new CloudTrouble(`${unstarted} Vercel may still make it.`);
   await client.remove(ref, late.madeAt);
@@ -111,6 +111,10 @@ export async function addCopy(
     if (exitCode !== 0) throw new CloudTrouble(`${unstarted} Try again.`);
     return copy;
   } catch (error) {
+    if (error instanceof CloudRefusal && error.status < 500 && madeAt === null) {
+      if (error.status === 429) throw error;
+      throw new CloudTrouble(`${unstarted} Try again.`);
+    }
     const trouble = error instanceof CloudTrouble ? error : undefined;
     if (trouble?.undone !== true) {
       await undo(client, ref, madeAt ?? trouble?.madeAt ?? null, isUnsure).catch(() => {

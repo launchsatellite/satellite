@@ -173,6 +173,7 @@ export async function retryCopy(
   client: CloudClient,
   { id, repository, session }: CloudCopy,
 ): Promise<void> {
+  if (repository === null) throw new ActRefusal("changed", movedOn);
   const call = { copy: id, repository, setup: null };
   const { exitCode } = await callKit(client, session, "prepare", call, prepareMs);
   if (exitCode !== 0) throw new CloudTrouble("The copy didn't try again.");
