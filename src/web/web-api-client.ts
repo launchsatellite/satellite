@@ -26,7 +26,11 @@ export type WebActCall = Extract<
 >;
 export interface WebApi {
   readonly list: (signal: AbortSignal) => Promise<WebReply<readonly WebCopy[]>>;
-  readonly report: (copy: string, signal: AbortSignal) => Promise<WebReply<CopyReport>>;
+  readonly report: (
+    copy: string,
+    session: string,
+    signal: AbortSignal,
+  ) => Promise<WebReply<CopyReport>>;
   readonly base: (signal: AbortSignal) => Promise<WebReply<WebBase>>;
   readonly act: (asked: WebActCall) => Promise<WebReply<null>>;
 }
@@ -109,8 +113,8 @@ async function callWeb<T>(
 
 export const webApi: WebApi = {
   list: (signal: AbortSignal) => callWeb({ call: "list" }, listed, within(signal, readMs)),
-  report: (copy: string, signal: AbortSignal) =>
-    callWeb({ call: "report", copy, since: null }, copyReport, within(signal, readMs)),
+  report: (copy: string, session: string, signal: AbortSignal) =>
+    callWeb({ call: "report", copy, session, since: null }, copyReport, within(signal, readMs)),
   base: (signal: AbortSignal) => callWeb({ call: "base" }, webBase, within(signal, readMs)),
   act: (asked: WebActCall) => callWeb(asked, z.null(), AbortSignal.timeout(actMs)),
 };

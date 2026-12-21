@@ -44,6 +44,7 @@ const kit = { version: "a".repeat(64), packed: "cGFja2Vk" };
 const stampOf = (held: unknown) => createHash("sha256").update(JSON.stringify(held)).digest("hex");
 
 const unusedMs = 30 * 24 * 3_600_000;
+const resized = z.object({ resources: z.object({ vcpus: z.number() }) });
 
 interface Options {
   prepares?: boolean;
@@ -178,7 +179,9 @@ function cloudWith({
       if (noteFails) throw new CloudRefusal(500, "Try later.");
       const isTuned = body !== undefined && "networkPolicy" in body && !refusesNetwork;
       const networkPolicy = isTuned ? { mode: "deny-all" } : sandbox?.["networkPolicy"];
-      sandbox = { ...sandbox, ...body, networkPolicy };
+      const wanted = resized.safeParse(body).data;
+      const sized = wanted === undefined ? {} : { vcpus: wanted.resources.vcpus };
+      sandbox = { ...sandbox, ...body, ...sized, networkPolicy };
       if (sleepsOnTune) sandbox = { ...sandbox, status: "stopped" };
       return [{ sandbox }];
     }

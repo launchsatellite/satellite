@@ -156,7 +156,7 @@ export function createCopyFollower(api: WebApi) {
     problem = said;
     const wait = waitAfter(said, failures, Math.random());
     heldUntil = Date.now() + (wait ?? 0);
-    if (wait === null) clearTimeout(next);
+    if (wait === null || shown.signal.aborted) clearTimeout(next);
     else askIn(wait);
   };
 
@@ -170,11 +170,16 @@ export function createCopyFollower(api: WebApi) {
   };
 
   const read = async (place: string, { id, session }: WebCopy, signal: AbortSignal) => {
-    const reply = await api.report(id, signal);
+    const reply = await api.report(id, session, signal);
     const one = known?.get(place);
     if (signal.aborted || heedAll(reply)) return;
     if (known === null || one?.copy.session !== session || one.copy.state !== "on") return;
     const now = Date.now();
+    if (!reply.ok && reply.problem.kind === "refused" && reply.problem.code === "changed") {
+      known = new Map(known).set(place, { ...one, readAt: now });
+      void askAnew();
+      return;
+    }
     const { quiet, changedAt } = one.copy;
     const heard = reply.ok
       ? {
@@ -235,7 +240,9 @@ export function createCopyFollower(api: WebApi) {
     if (asking !== mine) return;
     asking = undefined;
     if (!reply.ok) {
-      heed(reply.problem);
+      const held = heldUntil - Date.now();
+      if (problem?.kind === "limit" && held > 0) askIn(held);
+      else heed(reply.problem);
       show();
       return;
     }

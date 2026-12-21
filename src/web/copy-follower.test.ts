@@ -360,4 +360,58 @@ describe("the copies it shows", () => {
     });
     expect(sent).not.toHaveBeenCalled();
   });
+
+  it("drops a report from another run and lists again", async () => {
+    const report = vi.fn(() =>
+      Promise.resolve(no({ kind: "refused", code: "changed", message: movedOn })),
+    );
+    const { list, shown } = await managed({ report });
+    expect(report).toHaveBeenCalledWith(id, "ses_1", expect.anything());
+    expect(list).toHaveBeenCalledTimes(2);
+    expect(report).toHaveBeenCalledTimes(1);
+    expect(shown()).toMatchObject({ step: null, problem: null });
+  });
+
+  it("keeps an act's pause when a list asked before it fails", async () => {
+    const lists: ((reply: WebReply<readonly WebCopy[]>) => void)[] = [];
+    let asked = 0;
+    const list = vi.fn(() => {
+      asked += 1;
+      return asked === 1
+        ? Promise.resolve({ ok: true, value: [copy] } as const)
+        : new Promise<WebReply<readonly WebCopy[]>>((resolve) => lists.push(resolve));
+    });
+    const sent = vi.fn(() => Promise.resolve(no({ kind: "limit", waitMs: 120_000 })));
+    const follower = createCopyFollower(apiWith({ list, act: sent }));
+    follower.seen(true);
+    await vi.advanceTimersByTimeAsync(60_000);
+    const stop = { copy: id, act: "stop", unpushed: "", size: null, madeAt: 1, since: 1 } as const;
+    await follower.act(stop);
+    lists[0]?.(no(failed));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await follower.act(stop)).toMatchObject({ error: { code: "limit" } });
+    expect(sent).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(119_000);
+    expect(list).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(list).toHaveBeenCalledTimes(3);
+  });
+
+  it("asks nothing while hidden after an act met Vercel's pause, and again once shown", async () => {
+    const ends: ((reply: WebReply<null>) => void)[] = [];
+    const { list, act, follower } = await managed({
+      act: () => new Promise((resolve) => ends.push(resolve)),
+    });
+    const stopping = act("stop");
+    follower.seen(false);
+    await vi.advanceTimersByTimeAsync(30_000);
+    ends[0]?.(no({ kind: "limit", waitMs: 60_000 }));
+    expect(await stopping).toMatchObject({ error: { code: "limit" } });
+    expect(follower.read().busy.size).toBe(0);
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(list).toHaveBeenCalledTimes(1);
+    follower.seen(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(list).toHaveBeenCalledTimes(2);
+  });
 });

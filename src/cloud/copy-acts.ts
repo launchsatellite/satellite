@@ -1,6 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { filesGoneAt } from "../shared/cloud-choices.ts";
-import { movedOn, unpushedMoved } from "./act-rules.ts";
+import { movedOn, sizeMoved, unpushedMoved } from "./act-rules.ts";
 import {
   CloudRefusal,
   CloudTrouble,
@@ -84,7 +84,7 @@ export async function freshCopy(
       ? new ActRefusal("unconfirmed", unlisted)
       : new ActRefusal("gone", "That copy is gone.");
   }
-  const isOther = fresh.madeAt !== seen.madeAt || (!isRemoval && fresh.session !== seen.session);
+  const isOther = fresh.madeAt !== seen.madeAt || fresh.session !== seen.session;
   if (fresh.state !== seen.state || isOther) {
     throw new ActRefusal("changed", movedOn);
   }
@@ -167,7 +167,8 @@ export async function resizeCopy(
   const asleep = isOn ? await sleepCopy(client, one, said, signal) : one.copy;
   const sized = await client.resize(asleep, size);
   if (sized.madeAt !== one.copy.madeAt) throw new ActRefusal("changed", movedOn);
-  if (isOn) await wake(sized);
+  if (sized.size !== size) throw new ActRefusal("changed", sizeMoved);
+  if (isOn && (await wake(sized)).size !== size) throw new ActRefusal("changed", sizeMoved);
 }
 
 export async function retryCopy(
