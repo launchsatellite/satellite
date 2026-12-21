@@ -3,7 +3,6 @@ import { CopyProblem, CopyProgress } from "../renderer/cloud/add-cloud-copy.tsx"
 import { copyActs, type CopyAct } from "../renderer/cloud/cloud-words.ts";
 import { LinkDialog } from "../renderer/sessions/link-dialog.tsx";
 import { Button } from "../renderer/ui/button.tsx";
-import { useSharedNow } from "../renderer/ui/shared-now.ts";
 import type { Notify } from "../renderer/ui/toast.tsx";
 import type { CloudCopyView } from "../shared/bridge-contract.ts";
 import { oneTimeCodeIn } from "./github-text.ts";
@@ -21,7 +20,6 @@ export function WebCopySteps({
   onAct: (act: CopyAct) => void;
   notify: Notify;
 }) {
-  const now = useSharedNow();
   const [link, setLink] = useState<string | null>(null);
   useBackCloses(places, link !== null, () => {
     setLink(null);
@@ -43,7 +41,7 @@ export function WebCopySteps({
   };
   const offered =
     copy.state === "failed"
-      ? copyActs(copy, now).filter(({ act }) => act === "retry" || act === "remove")
+      ? copyActs(copy).filter(({ act }) => act === "retry" || act === "remove")
       : [];
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
