@@ -251,6 +251,28 @@ describe.skipIf(process.platform === "win32")("the script in a copy", () => {
     expect(report().variables).toEqual([]);
   }, 60_000);
 
+  it("keeps a session's title out of the report's stamp and still answers it", () => {
+    const { home, call, report } = machine();
+    const panes = `#!/bin/bash
+if [[ " $* " == *" list-panes "* && -f $HOME/title ]]; then printf '${copy}\\t1\\t1\\t1\\t%s\\n' "$(cat "$HOME/title")"; exit 0; fi
+${tmux.slice(tmux.indexOf("\n") + 1)}`;
+    writeFileSync(join(home, "bin", "tmux"), panes, { mode: 0o755 });
+    writeFileSync(join(home, ".bash_profile"), 'PATH="$HOME/bin:$PATH"\n');
+    call("prepare", { ...prepared, setup: "" });
+    call("make", {});
+    const open = {
+      ...{ id: copy, program: "custom", agent: `custom:${copy}`, workspace: "main" },
+      ...{ command: ["true"], firstMessage: null },
+    };
+    call("open", open);
+    writeFileSync(join(home, "title"), "Working one");
+    const before = report();
+    writeFileSync(join(home, "title"), "Working two");
+    const after = report();
+    expect(after.sessions.map(({ title }) => title)).toEqual(["Working two"]);
+    expect(after.stamp).toBe(before.stamp);
+  }, 60_000);
+
   it("names commits after the account you change to, forgets it when the new one is unknown, and leaves a name of your own", () => {
     const { home, git, call } = machine();
     call("prepare", { ...prepared, setup: "" });
