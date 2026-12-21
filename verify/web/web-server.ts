@@ -64,6 +64,10 @@ async function standInFetch(input: string | URL | Request, init?: RequestInit): 
     () => body,
     resume,
   );
+  const isMade = method === "POST" && /\/(?:fork|sandboxes)$/.test(address.pathname);
+  if (found === undefined && isMade && isMarked("copy-lost")) {
+    return new Response("lost", { status: 502 });
+  }
   if (found === undefined) {
     return Response.json({ error: { message: "Not Found" } }, { status: 404 });
   }

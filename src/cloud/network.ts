@@ -1,6 +1,10 @@
 import { z } from "zod";
 import { addedHosts, listedHosts, type CloudNetwork } from "../shared/cloud-choices.ts";
 
+export const newNetwork: CloudNetwork = { kind: "listed", hosts: [] };
+export const widerDeck =
+  "The Deck has a cloud copy with a wider network than Satellite asked for, so it was left as it is. Check its network or remove it.";
+
 const closedAnswer = z.strictObject({ mode: z.literal("deny-all") });
 const listedAnswer = z.strictObject({
   mode: z.literal("custom"),

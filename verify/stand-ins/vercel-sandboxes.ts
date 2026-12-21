@@ -119,7 +119,9 @@ function heldIn(folder: string, sandbox: string): z.output<typeof held> {
 }
 
 function hold(folder: string, sandbox: string, call: string): void {
-  const next = { ...heldIn(folder, sandbox), ...held.partial().parse(JSON.parse(call)) };
+  const said = Object.entries(z.record(z.string(), z.unknown()).parse(JSON.parse(call)));
+  const given = Object.fromEntries(said.filter(([, value]) => value !== null));
+  const next = { ...heldIn(folder, sandbox), ...held.partial().parse(given) };
   writeFileSync(heldFile(folder, sandbox), JSON.stringify(next));
 }
 

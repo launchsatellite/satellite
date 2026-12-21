@@ -1,6 +1,7 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { isFree } from "../cloud/act-rules.ts";
 import { deckId } from "../cloud/cloud-copy.ts";
+import { isWithin, newNetwork } from "../cloud/network.ts";
 import type { WebBase } from "../cloud/web-calls.ts";
 import { invoke } from "../renderer/bridge/bridge-client.ts";
 import {
@@ -86,7 +87,9 @@ export function WebAdd({
     };
   }, [cut, follower, places]);
 
-  const made = wanted === null || isAdding ? undefined : copyOf(wanted)?.id;
+  const found = wanted === null || isAdding ? undefined : copyOf(wanted);
+  const isSafe = wanted !== deckId || (found !== undefined && isWithin(found.network, newNetwork));
+  const made = isSafe ? found?.id : undefined;
   useEffect(() => {
     if (made !== undefined) places.swap({ page: "copy", copy: made, workspace: "main" });
   }, [made, places]);
@@ -105,7 +108,7 @@ export function WebAdd({
     setWanted(name);
     places.keepAdding(name);
     void ask().then((answer) => {
-      if (answer.ok) return;
+      if (answer.ok || follower.read().adding?.isUnsure === true) return;
       if (places.read().page === "add") places.keepAdding(null);
       else notify(answer.error.message, "error");
     });
@@ -212,7 +215,7 @@ export function WebAdd({
             add(repository, () => invoke("cloud.add", { repository, ...choices }));
           }}
         />
-        {copyOf(deckId) === undefined && (
+        {(copyOf(deckId) === undefined || deckProblem !== null) && (
           <div className="mt-2 border-t border-line pt-6">
             <Field
               label="The Deck"
@@ -221,7 +224,7 @@ export function WebAdd({
               <Button
                 variant="secondary"
                 testId="web-add-deck"
-                disabled={isBusy}
+                disabled={isBusy || copyOf(deckId) !== undefined}
                 onClick={() => {
                   add(deckId, () => invoke("cloud.add-deck", {}));
                 }}

@@ -31,11 +31,11 @@ import {
   wakeCopy,
   type ActTrouble,
 } from "../cloud/copy-acts.ts";
-import { deckCall, newNetwork, prepareMs } from "../cloud/copy-make.ts";
+import { deckCall, prepareMs } from "../cloud/copy-make.ts";
 import { askCopy, CopyRefusal, processesOf } from "../cloud/copy-ask.ts";
 import { placeOf } from "../cloud/copy-view.ts";
 import { readReport, UnpreparedCopy } from "../cloud/copy-renewal.ts";
-import { isWithin } from "../cloud/network.ts";
+import { isWithin, newNetwork } from "../cloud/network.ts";
 import type { CopyReport } from "../cloud/kit-calls.ts";
 import { callKit, lacksKit, uploadKit } from "../cloud/kit-upload.ts";
 import {
@@ -124,6 +124,8 @@ async function baseOf(client: CloudClient): Promise<WebBase> {
   return { ready: agents.length > 0, agents, plan: planNow() };
 }
 
+const unfinished = "This copy didn't finish setting up. Try again, or remove it.";
+
 async function reportOf(
   client: CloudClient,
   { kind, network, session }: CloudCopy,
@@ -148,10 +150,23 @@ async function reportOf(
       failed = trouble(error);
     }
   }
+  if (kind === "project" && failed instanceof UnpreparedCopy) {
+    throw new WebRefusal(409, "unprepared", unfinished);
+  }
   const isDeck = kind === "deck" && isWithin(network, newNetwork);
   if (!isDeck || !(failed instanceof UnpreparedCopy)) throw failed;
   await callKit(client, session, "prepare", deckCall, prepareMs);
   return read();
+}
+
+async function isStuck(client: CloudClient, session: string): Promise<boolean> {
+  return readReport(client, session).then(
+    ({ step }) => step === "failed",
+    (error: unknown) => {
+      if (error instanceof UnpreparedCopy) return true;
+      throw error;
+    },
+  );
 }
 
 function requestInside(copy: string, request: unknown): unknown {
@@ -236,9 +251,7 @@ async function act(
       );
       break;
     case "retry":
-      if ((await readReport(client, copy.session)).step !== "failed") {
-        throw new ActRefusal("changed", movedOn);
-      }
+      if (!(await isStuck(client, copy.session))) throw new ActRefusal("changed", movedOn);
       await retryCopy(client, copy);
       break;
     case "tune": {
