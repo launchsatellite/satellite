@@ -407,7 +407,10 @@ export async function answerSandboxes(
   const { args } = command.parse(body());
   if (one["status"] === "stopped") return undefined;
   if (args.includes("report") && !existsSync(heldFile(folder, running))) {
-    return [{ command: { exitCode: 1 } }];
+    return [
+      { stream: "stderr", data: "This copy isn't prepared yet.\n" },
+      { command: { exitCode: 1 } },
+    ];
   }
   if (args.includes("report")) {
     const asked = args.at(-1) ?? "";
