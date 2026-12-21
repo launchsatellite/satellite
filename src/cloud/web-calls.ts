@@ -33,6 +33,7 @@ const webCode = z.enum([
   "copy-refused",
 ]);
 
+export const addedRepository = githubRepository.refine((name) => !/\.git$/i.test(name));
 export const webCall = z.discriminatedUnion("call", [
   z.strictObject({ call: z.literal("list") }),
   z.strictObject({
@@ -80,7 +81,7 @@ export const webCall = z.discriminatedUnion("call", [
   z.strictObject({
     call: z.literal("add"),
     ...bridgeRequests["cloud.add"].request.shape,
-    repository: githubRepository.refine((name) => !/\.git$/i.test(name)),
+    repository: addedRepository,
   }),
   z.strictObject({ call: z.literal("add-deck") }),
 ]);

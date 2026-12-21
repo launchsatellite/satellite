@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { deckCopyId, deckId } from "../shared/deck.ts";
 import { sizeMoved } from "../cloud/act-rules.ts";
+import { deckId as deckCopy } from "../cloud/cloud-copy.ts";
 import { POST } from "./api.ts";
 
 vi.mock("node:timers/promises", () => ({ setTimeout: () => Promise.resolve() }));
@@ -80,6 +81,7 @@ function vercel({
   joinsDeck = false,
   deckNetwork = { mode: "deny-all" },
   opens = false,
+  unread = "",
 } = {}) {
   let removals = 0;
   let vcpus = 2;
@@ -92,8 +94,14 @@ function vercel({
   let deckLeft = hasDeck;
   let now = status;
   let run = "ses_1";
+  let says = "";
   const runCommand = (args: string[]) => {
     commands.push(args);
+    says = "";
+    if (args[1] === "report" && unread !== "" && !commands.some((one) => one[1] === "prepare")) {
+      says = unread;
+      return 1;
+    }
     if (args[0] === "-e" && args[1] === "/vercel/.satellite/kit.mjs") return hasKit ? 0 : 1;
     if (args[0] === "-e") hasKit = true;
     else if (args[1] === "prepare") return prepares ? 0 : 1;
@@ -191,6 +199,7 @@ function vercel({
     const exitCode = runCommand(body.args);
     const lines = [
       ...(exitCode === 0 ? [{ stream: "stdout", data: prints }] : []),
+      ...(says === "" ? [] : [{ stream: "stderr", data: `${says}\n` }]),
       { command: { exitCode } },
     ];
     return Promise.resolve(new Response(lines.map((line) => JSON.stringify(line)).join("\n")));
@@ -731,6 +740,34 @@ describe("the web app's function", () => {
     const broken = vercel({ hasDeck: false, prepares: false });
     expect((await call({ call: "add-deck" })).error?.code).toBe("failed");
     expect(broken.sent.at(-1)).toBe("DELETE /satellite-deck");
+  }, 15_000);
+
+  it("prepares a Deck's copy again only when its script says it isn't prepared", async () => {
+    const ask = { call: "report", copy: deckCopy, session: "ses_1", since: null };
+    const fresh = vercel({ unread: "This copy isn't prepared yet." });
+    expect((await call(ask)).status).toBe(200);
+    expect(fresh.commands.filter((args) => args[1] === "prepare")).toHaveLength(1);
+    for (const world of [
+      { unread: "Satellite can't read what this copy holds." },
+      {
+        unread: "This copy isn't prepared yet.",
+        deckNetwork: { mode: "custom", allowedDomains: ["github.com", "files.example.com"] },
+      },
+    ]) {
+      const { commands } = vercel(world);
+      expect((await call(ask)).error?.code).not.toBeUndefined();
+      expect(commands.some((args) => args[1] === "prepare")).toBe(false);
+    }
+  });
+
+  it("passes Vercel's pause on for the Deck's fork, and says a lost Deck may be left", async () => {
+    const paused = vercel({ hasDeck: false, fails: "POST /satellite-base/fork", code: 429 });
+    expect((await call({ call: "add-deck" })).error?.code).toBe("limit");
+    expect(paused.sent.filter((one) => one === "GET /")).toHaveLength(1);
+    vercel({ hasDeck: false, fails: "POST /satellite-base/fork" });
+    const lost = await call({ call: "add-deck" });
+    expect(lost.error?.code).toBe("unconfirmed");
+    expect(lost.error?.message).toContain("may be left in satellite-cloud");
   }, 15_000);
 
   it("refuses a Deck found on a wider network after a lost answer, and leaves it alone", async () => {
