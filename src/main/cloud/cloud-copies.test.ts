@@ -5,7 +5,7 @@ import { CloudRefusal, type CloudRequest } from "../../cloud/cloud-client.ts";
 import type { SessionOpen } from "../../cloud/kit-calls.ts";
 import { stampOf as variablesStampOf } from "../../shared/cloud-choices.ts";
 import { deckCopyId, deckId } from "../../shared/deck.ts";
-import { createCloudCopies } from "./cloud-copies.ts";
+import { createCloudCopies, pauseOf } from "./cloud-copies.ts";
 
 const clock = vi.hoisted((): { minute: () => void } => ({ minute: () => undefined }));
 vi.mock("node:timers/promises", async (original) => {
@@ -1093,5 +1093,17 @@ describe("cloud copies", () => {
     await expect(restarted).rejects.toThrow();
     expect(again.left()).toMatchObject({ status: "stopped" });
     await again.copies.stop();
+  });
+});
+
+describe("pauseOf", () => {
+  it("doubles the wait after each 429 up to five minutes, and keeps Vercel's own when longer", () => {
+    const busy = new CloudRefusal(429, "Too many requests.");
+    expect([1, 2, 3, 4, 5].map((limits) => pauseOf(busy, limits, 10_000))).toEqual([
+      20_000, 40_000, 80_000, 160_000, 300_000,
+    ]);
+    expect(pauseOf(new CloudRefusal(429, "Slow down.", 120_000), 1, 10_000)).toBe(120_000);
+    expect(pauseOf(new CloudRefusal(429, "Slow down.", 3_600_000), 1, 10_000)).toBe(300_000);
+    expect(pauseOf(new CloudRefusal(500, "Down."), 3, 10_000)).toBe(10_000);
   });
 });
