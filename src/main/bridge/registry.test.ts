@@ -1062,7 +1062,12 @@ describe("createBridgeRouter", () => {
       ["cloud.tune", { copy, network: { kind: "listed", hosts: ["https://acme.dev/x"] } }],
       ["cloud.tune", { copy, network: { kind: "anywhere", hosts: ["acme.dev"] } }],
       ["cloud.setup", { copy, setup: "x".repeat(setupChars + 1) }],
-      ["cloud.setup", { copy, setup: "npm ci", run: true }],
+      ["cloud.setup", { copy, setup: "npm ci", seenSetup: "", run: true }],
+      ["cloud.setup", { copy, setup: "npm ci" }],
+      ["cloud.setup", { copy, setup: "a\0b", seenSetup: "" }],
+      ["cloud.tune", { copy, network: { kind: "anywhere" } }],
+      ["cloud.variables", { copy, variables: [one] }],
+      ["cloud.variables", { copy, variables: [one], seenVariables: "debug" }],
       ["cloud.variables", { copy, variables: [one, one] }],
       ["cloud.variables", { copy, variables: [{ name: "PATH", value: "/tmp" }] }],
       ["cloud.variables", { copy, variables: [{ name: "OPTIND", value: "a[$(id)]" }] }],
@@ -1075,9 +1080,9 @@ describe("createBridgeRouter", () => {
       expect(result, channel).toMatchObject({ ok: false, error: { code: "invalid-request" } });
     }
     noHandlerRan(handlers);
-    expect(await route("cloud.variables", { copy, variables: [one] }, owner)).toMatchObject({
-      ok: true,
-    });
+    const seenVariables = "0".repeat(64);
+    const kept = await route("cloud.variables", { copy, variables: [one], seenVariables }, owner);
+    expect(kept).toMatchObject({ ok: true });
   });
 
   it("refuses a files request that names more, longer or other than the contract allows", async () => {

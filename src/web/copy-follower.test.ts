@@ -9,6 +9,7 @@ import type { WebActCall, WebApi, WebProblem, WebReply } from "./web-api-client.
 const none: WebReply<readonly WebCopy[]> = { ok: true, value: [] };
 const no = (problem: WebProblem) => ({ ok: false, problem }) as const;
 const id = "0b6f2d0e-6a3c-4c1e-9a52-0c8f5d3b7a11";
+const stamp = "0".repeat(64);
 const copy = {
   ...{ kind: "project", id, repository: "acme/shop", agent: "claude", quiet: "30m", keep: false },
   ...{ unpushed: "old/branch", state: "on", session: "ses_1", size: 2, region: "iad1" },
@@ -333,15 +334,25 @@ describe("the copies it shows", () => {
     });
     follower.follow(id);
     await vi.advanceTimersByTimeAsync(2000);
-    const kept = follower.keepVariables({ copy: id, variables });
+    const kept = follower.keepVariables({ copy: id, variables, seenVariables: stamp });
     await vi.advanceTimersByTimeAsync(0);
     expect(sent).toEqual([
-      { call: "variables", copy: id, state: "on", session: "ses_1", madeAt: 1, variables },
+      {
+        call: "variables",
+        copy: id,
+        state: "on",
+        session: "ses_1",
+        madeAt: 1,
+        variables,
+        seenVariables: stamp,
+      },
     ]);
     expect(follower.read().opened.has(id)).toBe(true);
     expect(follower.running(id)?.isBusy).toBe(false);
     expect(shown()).toMatchObject({ state: "on", step: "ready", variables: [] });
-    expect(await follower.setUp({ copy: id, setup: "npm ci" })).toMatchObject({ ok: false });
+    expect(await follower.setUp({ copy: id, setup: "npm ci", seenSetup: "" })).toMatchObject({
+      ok: false,
+    });
     asked.length = 0;
     ended.resolve({ ok: true, value: null });
     expect(await kept).toEqual({ ok: true, value: {} });
@@ -355,8 +366,9 @@ describe("the copies it shows", () => {
     const states = [];
     for (const asked of [{ quiet: "15m" }, { keep: false }, { keep: true }] as const) {
       const { follower, shown } = await managed({ act }, [asleep]);
-      expect((await follower.setUp({ copy: id, setup: "npm ci" })).ok).toBe(false);
-      expect((await follower.keepVariables({ copy: id, variables: [] })).ok).toBe(false);
+      expect((await follower.setUp({ copy: id, setup: "npm ci", seenSetup: "" })).ok).toBe(false);
+      const empty = { copy: id, variables: [], seenVariables: stamp };
+      expect((await follower.keepVariables(empty)).ok).toBe(false);
       void follower.tune({ copy: id, ...asked });
       states.push(shown()?.state);
     }

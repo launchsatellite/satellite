@@ -1,10 +1,19 @@
-import { forceScheme, showTheme } from "../renderer/ui/shown-theme.ts";
+import { forceScheme, onThemeChange, showTheme } from "../renderer/ui/shown-theme.ts";
 import type { ThemeChoice } from "../shared/bridge-contract.ts";
 import { themeSource } from "../shared/themes/curated-themes.ts";
 
 const darkMedia = "(prefers-color-scheme: dark)";
 const media = { system: darkMedia, dark: "all", light: "not all" } as const;
 const darkRules: CSSMediaRule[] = [];
+let isPainting = false;
+
+function paintBar(): void {
+  const color = getComputedStyle(document.body).backgroundColor;
+  for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
+    meta.removeAttribute("media");
+    meta.setAttribute("content", color);
+  }
+}
 
 function findDarkRules(): void {
   for (const sheet of document.styleSheets) {
@@ -25,4 +34,7 @@ export function showWebTheme(choice: ThemeChoice): void {
   for (const rule of darkRules) rule.media.mediaText = media[scheme];
   forceScheme(scheme === "system" ? undefined : scheme);
   showTheme(choice);
+  if (!isPainting) onThemeChange(paintBar);
+  isPainting = true;
+  paintBar();
 }

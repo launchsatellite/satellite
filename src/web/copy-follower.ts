@@ -442,15 +442,15 @@ export function createCopyFollower(api: WebApi) {
         const call = { call: "tune", copy: id, state, session, madeAt, ...asked } as const;
         return { doing: wakes ? "keep" : "change", call };
       }),
-    setUp: ({ copy, setup }: BridgeRequest<"cloud.setup">): Answer =>
+    setUp: ({ copy, ...asked }: BridgeRequest<"cloud.setup">): Answer =>
       perform(
         copy,
-        inside((seen) => ({ call: "setup", ...seen, setup })),
+        inside((seen) => ({ call: "setup", ...seen, ...asked })),
       ),
-    keepVariables: ({ copy, variables }: BridgeRequest<"cloud.variables">): Answer =>
+    keepVariables: ({ copy, ...asked }: BridgeRequest<"cloud.variables">): Answer =>
       perform(
         copy,
-        inside((seen) => ({ call: "variables", ...seen, variables })),
+        inside((seen) => ({ call: "variables", ...seen, ...asked })),
       ),
     base: async (): Promise<BridgeResult<WebBase>> => {
       const reply = await readBase();

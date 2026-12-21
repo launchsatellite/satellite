@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
+import { stampOf } from "../shared/cloud-choices.ts";
 import { deckCopyId, deckId } from "../shared/deck.ts";
 import { sizeMoved } from "../cloud/act-rules.ts";
 import { deckId as deckCopy } from "../cloud/cloud-copy.ts";
@@ -23,6 +24,8 @@ const session = {
   ...{ reported: true, since: 1, activeAt: 1, createdAt: 1, places: [] },
 };
 const on = { copy: id, state: "on", session: "ses_1", madeAt: 1 };
+const seenNone = await stampOf([]);
+const closed = { kind: "listed", hosts: [] };
 const asleep = { ...on, state: "asleep" };
 const sandbox = (kind: string, name: string, status: string) => ({
   ...{ name: `satellite-${name}`, status, currentSessionId: "ses_1", createdAt: 1 },
@@ -82,6 +85,8 @@ function vercel({
   deckNetwork = { mode: "deny-all" },
   opens = false,
   unread = "",
+  startsAt = 0,
+  wakeLost = false,
 } = {}) {
   let removals = 0;
   let vcpus = 2;
@@ -153,6 +158,13 @@ function vercel({
       (fails !== "" && request.startsWith(fails)) ||
       (failsAfter !== "" && sent.some((one) => one.startsWith(failsAfter)));
     sent.push(request);
+    if (startsAt > 0 && sent.filter((one) => one === "GET /").length === startsAt) {
+      [now, run] = ["running", "ses_7"];
+    }
+    if (wakeLost && address.searchParams.has("resume")) {
+      [now, run] = ["running", "ses_2"];
+      return Promise.resolve(Response.json({ error: { message: "lost" } }, { status: 500 }));
+    }
     if (breaks) {
       const error = { message: `acme-team ${token}` };
       return Promise.resolve(Response.json({ error }, { status: code }));
@@ -305,7 +317,12 @@ describe("the web app's function", () => {
       { call: "tune", ...on, network: { kind: "anywhere", hosts: [] } },
       { call: "setup", copy: id, setup: "npm ci" },
       { call: "setup", ...on, copy: "deck", setup: "npm ci" },
-      { call: "setup", ...on, setup: "x".repeat(2001) },
+      { call: "setup", ...on, setup: "x".repeat(2001), seenSetup: "" },
+      { call: "setup", ...on, setup: "npm ci" },
+      { call: "setup", ...on, setup: "npm ci\0rm", seenSetup: "" },
+      { call: "tune", ...on, network: closed },
+      { call: "variables", ...on, variables: [] },
+      { call: "variables", ...on, variables: [], seenVariables: "A" },
       { call: "variables", ...on, copy: "deck", variables: [] },
       { call: "variables", ...on, variables: [{ name: "PATH", value: "/tmp" }] },
       { call: "variables", ...on, variables: [{ name: "A=B", value: "" }] },
@@ -328,11 +345,12 @@ describe("the web app's function", () => {
     ]) {
       expect((await call(body)).status, JSON.stringify(body)).toBe(400);
     }
-    const wide = { call: "tune", ...on, network: { kind: "anywhere" } };
+    const wide = { call: "tune", ...on, network: { kind: "anywhere" }, seenNetwork: closed };
     const variables = [{ name: "A", value: "b" }];
     for (const body of [
-      ...[add, { call: "resize", ...on, size: 4 }, wide, { call: "setup", ...on, setup: "npm ci" }],
-      { call: "variables", ...on, variables },
+      ...[add, { call: "resize", ...on, size: 4 }, wide],
+      { call: "setup", ...on, setup: "npm ci", seenSetup: "" },
+      { call: "variables", ...on, variables, seenVariables: seenNone },
     ]) {
       expect((await call(body, { origin: "https://evil.example" })).status).toBe(403);
       expect((await call(body, { "x-satellite": null })).status).toBe(403);
@@ -942,7 +960,6 @@ describe("the web app's function", () => {
   it("lists a sleeping copy with the day Vercel deletes its files, or as kept", async () => {
     const until = Date.UTC(2027, 0, 1);
     for (const [world, said] of [
-      [{ until }, { keep: false, deletedAt: until }],
       [{}, { keep: true, deletedAt: null }],
       [
         { fails: "GET /snapshots", code: 404 },
@@ -961,6 +978,15 @@ describe("the web app's function", () => {
       expect((await call({ call: "list" })).value).toMatchObject([said, said]);
       expect(sent).toHaveLength(3);
     }
+    const dated = { keep: false, deletedAt: until };
+    const ends = vercel({ status: "stopped", until });
+    expect((await call({ call: "list" })).value).toMatchObject([dated, dated]);
+    expect((await call({ call: "list" })).value).toMatchObject([dated, dated]);
+    expect(ends.sent.filter((one) => one.startsWith("GET /snapshots/"))).toHaveLength(2);
+    vi.spyOn(Date, "now").mockReturnValue(until);
+    const later = vercel({ status: "stopped" });
+    await call({ call: "list" });
+    expect(later.sent).toHaveLength(3);
     const awake = vercel();
     await call({ call: "list" });
     expect(awake.sent).toEqual(["GET /"]);
@@ -968,10 +994,10 @@ describe("the web app's function", () => {
 
   it("changes nothing in a copy that moved to another run or state", async () => {
     const changes = [
-      { call: "tune", network: { kind: "anywhere" } },
+      { call: "tune", network: { kind: "anywhere" }, seenNetwork: closed },
       { call: "tune", keep: true },
-      { call: "setup", setup: "npm ci" },
-      { call: "variables", variables: [{ name: "A", value: "b" }] },
+      { call: "setup", setup: "npm ci", seenSetup: "" },
+      { call: "variables", variables: [{ name: "A", value: "b" }], seenVariables: seenNone },
     ];
     for (const change of changes) {
       for (const [world, seen] of [
@@ -998,9 +1024,27 @@ describe("the web app's function", () => {
     expect(free.sent).toEqual(["GET /"]);
     const open = vercel();
     const network = { kind: "listed", hosts: ["docs.acme.dev"] };
-    await call({ call: "tune", ...on, network });
+    await call({ call: "tune", ...on, network, seenNetwork: closed });
     expect(open.sent).toContain("POST /sessions/ses_1/network-policy");
     expect(JSON.stringify(open.notes)).toContain("docs.acme.dev");
+  });
+
+  it("refuses a change made from a page that saw another network, setup or variables", async () => {
+    const seenOther = { kind: "listed", hosts: ["docs.acme.dev"] };
+    const variables = [{ name: "A", value: "b" }];
+    for (const body of [
+      { call: "tune", ...on, network: { kind: "anywhere" }, seenNetwork: seenOther },
+      { call: "tune", ...on, network: closed, seenNetwork: { kind: "anywhere" } },
+      { call: "setup", ...on, setup: "make", seenSetup: "npm ci" },
+      { call: "variables", ...on, variables, seenVariables: await stampOf(variables) },
+    ]) {
+      const { sent, commands } = vercel();
+      expect((await call(body)).error?.code, JSON.stringify(body)).toBe("changed");
+      expect(sent.some((one) => one.startsWith("PATCH") || one.endsWith("network-policy"))).toBe(
+        false,
+      );
+      expect(commands.every((args) => args[1] === "report")).toBe(true);
+    }
   });
 
   it("wakes a sleeping copy for Keep, stops it and confirms its files stay", async () => {
@@ -1010,6 +1054,24 @@ describe("the web app's function", () => {
     expect(sent.indexOf("POST /sessions/ses_2/stop")).toBeGreaterThan(sent.indexOf(wakes));
     expect(sent).toContain(`GET /snapshots/snap_${id}`);
     expect(JSON.stringify(notes)).toContain('"snapshotExpiration":0');
+  });
+
+  it("keeps a sleeping copy only in the run the page saw, and stops a wake whose answer was lost", async () => {
+    const until = Date.now() + 1e9;
+    const moved = vercel({ status: "stopped", until, startsAt: 2 });
+    expect((await call({ call: "tune", ...asleep, keep: true })).error?.code).toBe("changed");
+    expect(moved.sent).not.toContain(wakes);
+    const lost = vercel({ status: "stopped", until, wakeLost: true });
+    const answer = await call({ call: "tune", ...asleep, keep: true });
+    expect([answer.status, answer.error?.code]).toEqual([502, "failed"]);
+    expect(answer.error?.message).not.toContain("awake");
+    expect(lost.sent).toContain("POST /sessions/ses_2/stop");
+    for (const code of [409, 500]) {
+      const refused = vercel({ status: "stopped", until, fails: wakes, code });
+      expect((await call({ call: "tune", ...asleep, keep: true })).ok).toBe(false);
+      expect(refused.sent.filter((one) => one.endsWith("/stop"))).toEqual([]);
+      expect(refused.sent.filter((one) => one === "GET /")).toHaveLength(code === 500 ? 3 : 2);
+    }
   });
 
   it("stops a copy it woke for Keep when a later step fails, or says that it's awake", async () => {
@@ -1041,17 +1103,18 @@ describe("the web app's function", () => {
       value: "\u00e9".repeat(1600),
     }));
     const kept = vercel();
-    expect((await call({ call: "variables", ...on, variables })).value).toBeNull();
-    expect(kept.commands).toHaveLength(1);
-    expect(kept.commands[0]?.[1]).toBe("variables");
-    expect(JSON.parse(kept.commands[0]?.[2] ?? "")).toEqual({ variables });
+    const asked = { call: "variables", ...on, variables, seenVariables: seenNone };
+    expect((await call(asked)).value).toBeNull();
+    expect(kept.commands.map((args) => args[1])).toEqual(["report", "variables"]);
+    expect(JSON.parse(kept.commands[1]?.[2] ?? "")).toEqual({ variables });
     const ran = vercel();
-    expect((await call({ call: "setup", ...on, setup: "npm ci" })).status).toBe(200);
-    expect(ran.commands[0]?.slice(1)).toEqual(["setup", JSON.stringify({ setup: "npm ci" })]);
+    expect((await call({ call: "setup", ...on, setup: "npm ci", seenSetup: "" })).status).toBe(200);
+    expect(ran.commands[1]?.slice(1)).toEqual(["setup", JSON.stringify({ setup: "npm ci" })]);
     const secret = [{ name: "A", value: "hunter-2" }];
     for (const world of [{ hasKit: false }, { fails: "POST /sessions/ses_1/cmd", code: 400 }]) {
       vercel(world);
-      const { status, error } = await call({ call: "variables", ...on, variables: secret });
+      const asked = { call: "variables", ...on, variables: secret, seenVariables: seenNone };
+      const { status, error } = await call(asked);
       expect([status, error?.code]).toEqual([502, "failed"]);
       expect(error?.message).not.toContain("hunter");
     }

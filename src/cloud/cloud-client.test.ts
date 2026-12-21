@@ -197,11 +197,14 @@ describe("when a copy is deleted", () => {
       { snapshot: { status: "created", expiresAt: 7 } },
       { snapshot: { status: "created" } },
       { snapshot: { status: "deleted" } },
+      ...[0, -1, 1.5].map((expiresAt) => ({ snapshot: { status: "created", expiresAt } })),
     );
     await cloud.list();
     expect(await cloud.savedUntil("snap_1")).toBe(7);
     expect(await cloud.savedUntil("snap_1")).toBeNull();
     await expect(cloud.savedUntil("snap_1")).rejects.toThrow("gone");
+    for (let tries = 0; tries < 3; tries += 1)
+      await expect(cloud.savedUntil("snap_1")).rejects.toThrow();
   });
 });
 

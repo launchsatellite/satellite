@@ -19,6 +19,7 @@ import { fitsAct, isFree, movedOn, needsPro } from "../cloud/act-rules.ts";
 import {
   ActRefusal,
   asSaved,
+  checkHeld,
   freshCopy,
   LeftAwake,
   removeCopy,
@@ -58,6 +59,8 @@ const lateNames: ReadonlySet<string> = new Set(["TimeoutError", "AbortError"]);
 const gone = "That copy is gone.";
 const placed = z.looseObject({ workspace: z.looseObject({ projectId: z.string() }) });
 const done = { ok: true, value: null } as const;
+const savedReads = 4;
+const savedEnds = new Map<string, number>();
 const troubles: Readonly<Record<ActTrouble, readonly [number, WebCode]>> = {
   gone: [404, "not-found"],
   changed: [409, "changed"],
@@ -91,6 +94,30 @@ function shown(copy: CloudCopy): WebCopy {
     ...{ kind, id, repository, agent, quiet, keep, unpushed, state, session },
     ...{ size, region, network, confined, changedAt, madeAt, limitMs, deletedAt },
   };
+}
+
+async function savedEndOf(
+  client: CloudClient,
+  copy: CloudCopy,
+): Promise<number | null | undefined> {
+  const now = Date.now();
+  for (const [saved, end] of savedEnds) if (end <= now) savedEnds.delete(saved);
+  const known = copy.saved === null ? undefined : savedEnds.get(copy.saved);
+  if (known !== undefined) return known;
+  const end = await savedEnd(client, copy);
+  if (copy.saved !== null && typeof end === "number" && end > now) savedEnds.set(copy.saved, end);
+  return end;
+}
+
+async function withSaved(client: CloudClient, copies: readonly CloudCopy[]): Promise<CloudCopy[]> {
+  const read = [...copies];
+  const waiting = copies.entries();
+  const reader = async () => {
+    for (const [at, copy] of waiting)
+      read[at] = await asSaved(copy, (one) => savedEndOf(client, one));
+  };
+  await Promise.all(Array.from({ length: savedReads }, reader));
+  return read;
 }
 
 async function copiesOf(client: CloudClient): Promise<CloudCopy[]> {
@@ -255,16 +282,18 @@ async function act(
       await retryCopy(client, copy);
       break;
     case "tune": {
-      const { quiet, keep, network } = asked;
+      const { quiet, keep, network, seenNetwork } = asked;
       if (quiet !== copy.quiet) checkPlan(undefined, quiet);
-      await tuneCopy(client, copy, { quiet, keep, network }, wake, unread, signal);
+      await tuneCopy(client, copy, { quiet, keep, network, seenNetwork }, wake, unread, signal);
       break;
     }
     case "setup":
+      await checkHeld(client, session, { setup: asked.seenSetup });
       await change(callKit(client, session, call, { setup: asked.setup }, changeMs, signal));
       break;
     case "variables": {
-      const { variables } = asked;
+      const { variables, seenVariables } = asked;
+      await checkHeld(client, session, { variables: seenVariables });
       await change(callKit(client, session, call, { variables }, changeMs, signal));
       break;
     }
@@ -301,9 +330,8 @@ async function tell(
 async function resultOf(client: CloudClient, asked: WebCall): Promise<WebAnswer<unknown>> {
   switch (asked.call) {
     case "list": {
-      const copies = await copiesOf(client);
-      const saved = copies.map((copy) => asSaved(copy, (one) => savedEnd(client, one)));
-      return { ok: true, value: (await Promise.all(saved)).map(shown) };
+      const copies = await withSaved(client, await copiesOf(client));
+      return { ok: true, value: copies.map(shown) };
     }
     case "report": {
       const copy = await copyOn(client, asked.copy);

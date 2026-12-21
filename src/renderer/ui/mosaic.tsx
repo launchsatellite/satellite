@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { onThemeChange } from "./shown-theme.ts";
 
 type Tile = readonly [fill: string | null, glyph: string, glyphAlpha: number, signal: boolean];
 
@@ -149,7 +150,6 @@ export function Mosaic() {
     const host = canvas?.parentElement;
     if (!canvas || !host) return;
     const still = matchMedia("(prefers-reduced-motion: reduce)");
-    const dark = matchMedia("(prefers-color-scheme: dark)");
     let step = 0;
     let timer: number | undefined;
     let scene: Scene | undefined;
@@ -188,7 +188,7 @@ export function Mosaic() {
     const themes = new MutationObserver(remeasure);
     themes.observe(document.documentElement, { attributes: true });
     host.addEventListener("scroll", remeasure, { capture: true, passive: true });
-    dark.addEventListener("change", remeasure);
+    const stopTheme = onThemeChange(remeasure);
     still.addEventListener("change", schedule);
     document.addEventListener("visibilitychange", schedule);
     void document.fonts.ready.then(remeasure);
@@ -202,7 +202,7 @@ export function Mosaic() {
       themes.disconnect();
       density?.removeEventListener("change", watchDensity);
       host.removeEventListener("scroll", remeasure, { capture: true });
-      dark.removeEventListener("change", remeasure);
+      stopTheme();
       still.removeEventListener("change", schedule);
       document.removeEventListener("visibilitychange", schedule);
     };

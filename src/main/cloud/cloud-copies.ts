@@ -15,6 +15,7 @@ import { copyName, type CloudCopy, type CopyRef } from "../../cloud/cloud-copy.t
 import {
   ActRefusal,
   asSaved,
+  checkHeld,
   freshCopy,
   LeftAwake,
   removeCopy,
@@ -508,6 +509,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     id: string,
     verb: V,
     call: z.input<(typeof kitCalls)[V]>,
+    seen: Parameters<typeof checkHeld>[2],
     held: Partial<CopyReport> = {},
   ): Promise<void> =>
     alone(
@@ -521,6 +523,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
       async (of, one, signal) => {
         const client = await reach(of, signal);
         const { session } = await freshCopy(client, one.copy, false, signal);
+        await checkHeld(client, session, seen);
         const { exitCode } = await callKit(client, session, verb, call, prepareMs);
         if (exitCode !== 0) {
           throw new BridgeFailure("failed", "That copy couldn't take the change. Try again.");
@@ -622,9 +625,10 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
           await tuneCopy(client, fresh, asked, waker(of, client, signal), cloudProblem, signal);
         },
       ),
-    setUp: (id: string, setup: string) => save(id, "setup", { setup }),
-    keepVariables: (id: string, variables: CopyVariable[]) =>
-      save(id, "variables", { variables }, { variables }),
+    setUp: (id: string, setup: string, seenSetup: string) =>
+      save(id, "setup", { setup }, { setup: seenSetup }),
+    keepVariables: (id: string, variables: CopyVariable[], seenVariables: string) =>
+      save(id, "variables", { variables }, { variables: seenVariables }, { variables }),
     view: (): CloudView["copies"] => ({
       read,
       problem,
