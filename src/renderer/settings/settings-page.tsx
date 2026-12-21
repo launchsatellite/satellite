@@ -194,12 +194,18 @@ export function SettingsPage({
   );
   const [current, setCurrent] = useState<string>(section ?? sections[0].testId);
   const [opening] = useState(section);
+  const reached = useRef(false);
   const back = useRef<HTMLDivElement>(null);
+  const hasCloud = cloud !== null;
   usePageEscape(onClose);
   useReturnFocus(back, "button", fallback);
   useLayoutEffect(() => {
-    if (opening !== undefined) document.getElementById(opening)?.scrollIntoView({ block: "start" });
-  }, [opening]);
+    if (opening === undefined || reached.current) return;
+    const target = document.getElementById(opening);
+    if (target === null) return;
+    reached.current = true;
+    target.scrollIntoView({ block: "start" });
+  }, [opening, hasCloud]);
   return (
     <div
       data-testid="settings-page"
