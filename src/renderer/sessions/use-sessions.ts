@@ -428,7 +428,9 @@ export function useSessions(
       count.current += 1;
       const place = placeOf(ref);
       quietTried.current.add(place);
-      const number = (numbers.current.get(place) ?? 0) + 1;
+      const taken = tabs.current.filter((tab) => placeOf(tab.workspace) === place);
+      const number =
+        Math.max(numbers.current.get(place) ?? 0, ...taken.map((tab) => tab.number)) + 1;
       numbers.current.set(place, number);
       opened.current += 1;
       const tab = {
