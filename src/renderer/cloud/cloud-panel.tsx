@@ -1,7 +1,9 @@
 import type { CloudCopyView } from "../../shared/bridge-contract.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { ageReadout } from "../processes/process-words.ts";
+import { panelHeaderId } from "../rail/rail-panels.ts";
 import { Button } from "../ui/button.tsx";
+import { focusOnLeave } from "../ui/focus-on-leave.ts";
 import { useSharedNow } from "../ui/shared-now.ts";
 import { copyActs, deletionSentence, isDeleted, stateNames, type CopyAct } from "./cloud-words.ts";
 
@@ -20,15 +22,14 @@ function Fact({ name, value, testId }: { name: string; value: string; testId: st
 }
 
 export function CloudSummary({ copy }: { copy: CloudCopyView }) {
-  const now = useSharedNow();
   return (
     <span className="truncate">
       {copy.state === "on"
         ? `On, sleeps when quiet for ${copy.quiet}`
-        : copy.state === "failed" && copy.step !== null
-          ? "Couldn't be made"
-          : isDeleted(copy, now)
-            ? "Deleted"
+        : isDeleted(copy)
+          ? "Deleted"
+          : copy.state === "failed" && copy.step !== null
+            ? "Couldn't be made"
             : stateNames[copy.state]}
     </span>
   );
@@ -46,7 +47,7 @@ export function CloudPanel({
   onSettings: () => void;
 }) {
   const now = useSharedNow();
-  const acts = copyActs(copy, now);
+  const acts = copyActs(copy);
   const deletion = deletionSentence(copy, now);
   return (
     <div className="flex flex-col gap-3 px-3">
@@ -98,10 +99,15 @@ export function CloudPanel({
             {one.name}
           </Button>
         ))}
-        {deletion !== null && !isDeleted(copy, now) && (
-          <Button variant="secondary" size="small" testId="cloud-panel-keep" onClick={onKeep}>
-            Keep
-          </Button>
+        {deletion !== null && !isDeleted(copy) && (
+          <span
+            ref={focusOnLeave(() => document.getElementById(panelHeaderId("cloud")))}
+            className="contents"
+          >
+            <Button variant="secondary" size="small" testId="cloud-panel-keep" onClick={onKeep}>
+              Keep
+            </Button>
+          </span>
         )}
         <Button variant="secondary" size="small" testId="cloud-panel-settings" onClick={onSettings}>
           Settings

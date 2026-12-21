@@ -62,7 +62,7 @@ export function CloudCopies({ view, busy, ask }: { view: CloudView; busy: boolea
               : `${stateNames[copy.state]}. ${visibleText(copy.problem)}`
           }
         >
-          {copyActs(copy, now).map(({ act, name, asks }) => (
+          {copyActs(copy).map(({ act, name, asks }) => (
             <Button
               key={act}
               variant="secondary"
@@ -77,7 +77,7 @@ export function CloudCopies({ view, busy, ask }: { view: CloudView; busy: boolea
               {name}
             </Button>
           ))}
-          {deletionSentence(copy, now) !== null && !isDeleted(copy, now) && (
+          {deletionSentence(copy, now) !== null && !isDeleted(copy) && (
             <Button
               variant="secondary"
               size="small"
