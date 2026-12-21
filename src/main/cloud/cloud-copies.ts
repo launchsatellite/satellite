@@ -43,7 +43,7 @@ import type {
   SessionStatus,
   WorkspaceRef,
 } from "../../shared/bridge-contract.ts";
-import type { CopyVariable } from "../../shared/cloud-choices.ts";
+import { filesGoneAt, hasFilesGone, type CopyVariable } from "../../shared/cloud-choices.ts";
 import { needsYou } from "../../shared/needs-you.ts";
 import { BridgeFailure } from "../bridge/registry.ts";
 import { createReadQueue } from "../changes/read-queue.ts";
@@ -465,6 +465,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     signal: AbortSignal,
   ) => {
     const client = await reach(of, act === "wake" ? AbortSignal.timeout(undoMs) : signal);
+    const toldGone = hasFilesGone(one.copy);
     const fresh = await freshCopy(client, one.copy, act === "remove", signal);
     const isSame = fresh.session === one.copy.session;
     const current = isSame ? one : { ...one, report: null, problem: null };
@@ -472,16 +473,19 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     if (act === "stop") await stopCopy(client, current, cloudProblem);
     else if (act === "restart") {
       const asleep = await sleepCopy(client, current, cloudProblem, signal);
-      await wakeCopy(await reach(of, AbortSignal.timeout(undoMs)), asleep, signal);
+      await wakeCopy(await reach(of, AbortSignal.timeout(undoMs)), asleep, signal, client);
     } else if (act === "resize") {
       if (size === null) throw new BridgeFailure("refused", "Choose a size first.");
       const isOn = fresh.state === "on";
       const asleep = isOn ? await sleepCopy(client, current, cloudProblem, signal) : fresh;
       const sized = await client.resize(asleep, size);
-      if (isOn) await wakeCopy(await reach(of, AbortSignal.timeout(undoMs)), sized, signal);
+      if (isOn) await wakeCopy(await reach(of, AbortSignal.timeout(undoMs)), sized, signal, client);
     } else if (act === "wake") await wakeCopy(client, fresh, signal);
     else if (act === "retry") await retry(client, current);
     else {
+      if (toldGone && (await savedEnd(client, fresh).catch(() => undefined)) !== filesGoneAt) {
+        throw new ActRefusal("changed", movedOn);
+      }
       await removeCopy(client, current, unpushed, cloudProblem, signal);
       known.delete(fresh.id);
     }
@@ -610,7 +614,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
           const client = await reach(of, signal);
           const fresh = await freshCopy(client, one.copy, false, signal);
           const wake = async (copy: CloudCopy) =>
-            wakeCopy(await reach(of, AbortSignal.timeout(undoMs)), copy, signal);
+            wakeCopy(await reach(of, AbortSignal.timeout(undoMs)), copy, signal, client);
           await tuneCopy(client, fresh, asked, wake, cloudProblem, signal);
         },
       ),

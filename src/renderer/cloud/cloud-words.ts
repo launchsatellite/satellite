@@ -4,11 +4,13 @@ import {
   cloudHost,
   isListedHost,
   fitsVariables,
+  hasFilesGone,
   isRefusedVariable,
   variableName,
   variablesLimit,
   type CopyVariable,
 } from "../../shared/cloud-choices.ts";
+import { visibleText } from "../../shared/visible-text.ts";
 import { ageReadout } from "../processes/process-words.ts";
 
 const steps: Record<NonNullable<CloudCopyView["step"]>, string> = {
@@ -40,6 +42,8 @@ export const quietTimes = ["15m", "30m", "2h"] as const;
 export const quietNames = { "15m": "15 minutes", "30m": "30 minutes", "2h": "2 hours" } as const;
 const minuteMs = 60_000;
 const soonMs = 5 * minuteMs;
+const dayMs = 24 * 60 * minuteMs;
+const warnedMs = 7 * dayMs;
 
 export function isPro(cloud: CloudView | null | undefined): boolean {
   const plan = cloud?.account.state === "connected" ? cloud.account.team?.plan : undefined;
@@ -71,15 +75,64 @@ export function hostProblem(host: string, hosts: readonly string[]): string | nu
     : "A copy holds at most 50 added hosts. Remove one first.";
 }
 
+export function unpushedSentence(unpushed: string): string {
+  if (unpushed === "") return "Everything it committed is pushed.";
+  const parts = unpushed.split(" ");
+  const rest = parts.find((part) => part.startsWith("~"))?.slice(1);
+  const names = parts.filter((part) => part !== "?" && !part.startsWith("~")).map(visibleText);
+  const more =
+    rest === undefined
+      ? []
+      : [names.length === 0 ? `${rest} ${rest === "1" ? "place" : "places"}` : `${rest} more`];
+  const places = [...(names.length === 0 ? [] : [names.join(", ")]), ...more].join(" and ");
+  const named = `It holds work that isn't pushed, in ${places}.`;
+  if (parts.includes("?")) {
+    return places === ""
+      ? "Satellite can't tell whether it holds work that isn't pushed."
+      : `${named} That's from its last check, so it can hold more.`;
+  }
+  return places === "" ? "It holds work that isn't pushed." : named;
+}
+
+const goneWords =
+  "Vercel deleted this copy's files and sign-ins. Remove it, then add a new one when you need it.";
+
+function daysLeft({ state, deletedAt }: Pick<CloudCopyView, "state" | "deletedAt">, now: number) {
+  const left = state !== "asleep" || deletedAt === null ? Infinity : deletedAt - now;
+  return left > warnedMs ? null : Math.max(0, Math.ceil(left / dayMs));
+}
+
+export function isDeleted(copy: Pick<CloudCopyView, "state" | "deletedAt">): boolean {
+  return (copy.state === "asleep" || copy.state === "failed") && hasFilesGone(copy);
+}
+
+export function deletionSentence(
+  copy: Pick<CloudCopyView, "state" | "deletedAt" | "unpushed">,
+  now: number,
+): string | null {
+  if (isDeleted(copy)) return goneWords;
+  const days = daysLeft(copy, now);
+  if (days === null) return null;
+  const unpushed = unpushedSentence(copy.unpushed);
+  if (days === 0) {
+    return `Nobody used this copy for 30 days, so Vercel may have deleted its files and sign-ins. ${unpushed} Waking it starts the 30 days again if they're still there.`;
+  }
+  const when = days === 1 ? "within a day" : `in ${String(days)} days`;
+  return `Vercel deletes this copy ${when}, with its files and sign-ins, since nobody used it. ${unpushed} Waking it starts the 30 days again.`;
+}
+
 export function isOpen({ state, step }: CloudCopyView): boolean {
   return state === "on" && step === "ready";
 }
 
 export function copyReadout(
-  copy: Pick<CloudCopyView, "state" | "step" | "since" | "sleepsAt">,
+  copy: Pick<CloudCopyView, "state" | "step" | "since" | "sleepsAt" | "deletedAt">,
   now: number,
 ): string {
   if (copy.state === "making") return copy.step === null ? "Starting" : steps[copy.step];
+  if (isDeleted(copy)) return "Deleted";
+  const days = daysLeft(copy, now);
+  if (days !== null) return days === 0 ? "Deleted soon" : `Deleted in ${String(days)}D`;
   if (copy.state !== "on") return states[copy.state];
   const left = copy.sleepsAt === null ? Infinity : copy.sleepsAt - now;
   if (left <= 0) return "Sleeps soon";
@@ -87,10 +140,20 @@ export function copyReadout(
   return copy.since === 0 ? "On" : `On ${ageReadout(Math.max(0, now - copy.since))}`;
 }
 
-export function waitingWords(copy: CloudCopyView): { text: string; act: "wake" | "page" | null } {
+export function showsSteps({ state, step }: CloudCopyView): boolean {
+  return state === "making" || (state === "failed" && step !== null);
+}
+
+export function waitingWords(
+  copy: CloudCopyView,
+  now: number,
+): { text: string; act: "wake" | "page" | "remove" | null } {
   switch (copy.state) {
     case "asleep":
-      return { text: "Asleep, with every file kept.", act: "wake" };
+      return {
+        text: deletionSentence(copy, now) ?? "Asleep, with every file kept.",
+        act: isDeleted(copy) ? "remove" : "wake",
+      };
     case "waking":
       return { text: "Waking. This takes a few seconds.", act: null };
     case "stopping":
@@ -98,6 +161,7 @@ export function waitingWords(copy: CloudCopyView): { text: string; act: "wake" |
     case "removing":
       return { text: "Removing this copy and its files.", act: null };
     case "failed":
+      if (isDeleted(copy)) return { text: goneWords, act: "remove" };
       return copy.step === null
         ? { text: "This copy couldn't start.", act: "wake" }
         : { text: "This copy couldn't clone its repository.", act: "page" };
@@ -116,7 +180,10 @@ export interface CopyAct {
   readonly asks: boolean;
 }
 
-export function copyActs({ state, step, working }: CloudCopyView): CopyAct[] {
+export function copyActs(copy: CloudCopyView): CopyAct[] {
+  const { state, step, working } = copy;
+  const remove = { act: "remove", name: "Remove…", asks: true } as const;
+  if (isDeleted(copy)) return [remove];
   const isMoving = state === "waking" || state === "stopping" || state === "removing";
   if (isMoving || ((state === "making" || state === "failed") && step === "start")) return [];
   const isDown = state === "asleep" || (state === "failed" && step === null);
@@ -131,6 +198,6 @@ export function copyActs({ state, step, working }: CloudCopyView): CopyAct[] {
     ...(state === "on" || state === "asleep"
       ? [{ act: "resize", name: "Change size…", asks: true } as const]
       : []),
-    { act: "remove", name: "Remove…", asks: true },
+    remove,
   ];
 }

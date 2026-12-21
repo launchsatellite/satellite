@@ -1,19 +1,80 @@
 import { expect, it } from "vitest";
+import type { CloudCopyView } from "../../shared/bridge-contract.ts";
 import { copyVariables } from "../../shared/cloud-choices.ts";
-import { copyReadout, variableProblem } from "./cloud-words.ts";
+import {
+  copyActs,
+  copyReadout,
+  deletionSentence,
+  variableProblem,
+  waitingWords,
+} from "./cloud-words.ts";
+
+const asleep: CloudCopyView = {
+  id: "0b6f2d0e-6a3c-4c1e-9a52-0c8f5d3b7a11",
+  ...{ repository: "acme/shop", agent: "claude", size: 2, quiet: "30m", state: "asleep" },
+  ...{ working: false, unpushed: "fix/login", since: 0, sleepsAt: null, stopsAt: null },
+  ...{
+    keep: false,
+    network: { kind: "listed", hosts: [] },
+    confined: true,
+    deletedAt: null,
+    setup: null,
+  },
+  ...{ variables: null, github: null, step: null, problem: null },
+  ...{ workspaces: [], agents: [], sessions: [] },
+};
 
 it("counts down only the last five minutes before a copy sleeps", () => {
   const minute = 60_000;
   const now = 100 * minute;
   const shown = (left: number) =>
     copyReadout(
-      { state: "on", step: "ready", since: now - 72 * minute, sleepsAt: now + left },
+      {
+        state: "on",
+        step: "ready",
+        since: now - 72 * minute,
+        sleepsAt: now + left,
+        deletedAt: null,
+      },
       now,
     );
   expect(shown(5 * minute + 1)).toBe("On 1H 12M");
   expect(shown(3 * minute + 1)).toBe("Sleeps in 4M");
   expect(shown(1)).toBe("Sleeps in 1M");
   expect(shown(0)).toBe("Sleeps soon");
+});
+
+it("warns in the last week before a copy is deleted, and offers only its removal once Vercel says so", () => {
+  const day = 24 * 60 * 60_000;
+  const now = 100 * day;
+  const shown = (copy: CloudCopyView) => {
+    const acts = copyActs(copy).map(({ act }) => act);
+    return [copyReadout(copy, now), deletionSentence(copy, now), acts] as const;
+  };
+  const left = (ms: number) => shown({ ...asleep, deletedAt: now + ms });
+  const usual = ["wake", "resize", "remove"];
+  expect(left(8 * day)).toEqual(["Asleep", null, usual]);
+  const [readout, sentence, acts] = left(7 * day);
+  expect([readout, acts]).toEqual(["Deleted in 7D", usual]);
+  expect(sentence).toContain("in 7 days");
+  expect(sentence).toContain("isn't pushed, in fix/login.");
+  expect(left(day)[0]).toBe("Deleted in 1D");
+  expect(left(day)[1]).toContain("within a day");
+  for (const ms of [0, -day]) {
+    const [soon, maybe, still] = left(ms);
+    expect([soon, still]).toEqual(["Deleted soon", usual]);
+    expect(maybe).toContain("may have deleted");
+    expect(maybe).toContain("isn't pushed, in fix/login.");
+  }
+  for (const state of ["asleep", "failed"] as const) {
+    const gone = { ...asleep, state, deletedAt: 0 };
+    expect(shown(gone)).toEqual(["Deleted", expect.stringContaining("deleted"), ["remove"]]);
+    expect(waitingWords(gone, now).act).toBe("remove");
+  }
+  const failed = { ...asleep, state: "failed", deletedAt: now - day } as const;
+  expect(shown(failed)).toEqual(["Off", null, ["wake", "remove"]]);
+  const on = { ...asleep, state: "on", deletedAt: 0 } as const;
+  expect(deletionSentence(on, now)).toBeNull();
 });
 
 it("refuses a variable the launch needs, and a list too big for one call", () => {

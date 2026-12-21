@@ -50,6 +50,7 @@ interface Options {
   noteFails?: boolean;
   savedStatus?: string;
   savedUntil?: number;
+  losesFiles?: boolean;
   sleepsOnTune?: boolean;
   refusesNetwork?: boolean;
   wakesOpen?: boolean;
@@ -73,6 +74,7 @@ function cloudWith({
   noteFails = false,
   savedStatus = "deleted",
   savedUntil,
+  losesFiles = false,
   sleepsOnTune = false,
   refusesNetwork = false,
   wakesOpen = false,
@@ -171,7 +173,12 @@ function cloudWith({
     }
     if (path.includes("/snapshots/")) {
       return [
-        { snapshot: { status: sandbox === null ? savedStatus : "created", expiresAt: savedEnds } },
+        {
+          snapshot: {
+            status: sandbox === null || losesFiles ? savedStatus : "created",
+            expiresAt: savedEnds,
+          },
+        },
       ];
     }
     if (path.startsWith("/v2/sandboxes/satellite-")) {
@@ -221,6 +228,9 @@ function cloudWith({
   const setWork = (next: typeof work) => {
     work = next;
   };
+  const keepFiles = () => {
+    losesFiles = false;
+  };
   const hold = (path: string) => {
     let release: () => void = () => undefined;
     const late = new Promise<void>((resolve) => {
@@ -236,6 +246,7 @@ function cloudWith({
   };
   return {
     setWork,
+    keepFiles,
     hold,
     shareFilesWithBase,
     follow,
@@ -597,7 +608,7 @@ describe("cloud copies", () => {
         return sent.includes("snapshotExpiration") ? "tune" : "note";
       });
     expect(steps.filter((step) => step !== "cmd")).toEqual([
-      ...["snap_1", "note", `satellite-${id}`, "tune", "network-policy"],
+      ...["snap_1", "snap_1", "note", `satellite-${id}`, "tune", "network-policy"],
       ...["note", "stop", "note", "snap_1", "snap_1"],
     ]);
     expect(shown()).toMatchObject({ state: "asleep", keep: true, quiet: "15m", deletedAt: null });
@@ -626,6 +637,41 @@ describe("cloud copies", () => {
       expect(unsure.shown()).toMatchObject({ keep: false, deletedAt: savedUntil });
       await unsure.copies.stop();
     }
+  });
+
+  it("wakes no copy whose files Vercel says are gone, and leaves a past date to Vercel", async () => {
+    const lost = await kept({ savedStatus: "deleted", losesFiles: true });
+    await lost.copies.act(id, "stop", "");
+    lost.requests.length = 0;
+    await expect(lost.copies.act(id, "wake", "")).rejects.toThrow("files are gone");
+    const resumes = ({ query }: CloudRequest) => query?.["resume"] !== undefined;
+    expect(lost.requests.some(resumes)).toBe(false);
+    expect(lost.requests.filter(({ path }) => path.endsWith("/snap_1"))).toHaveLength(2);
+    expect(lost.shown()?.deletedAt).toBe(0);
+    await lost.copies.stop();
+
+    const late = await kept({ savedUntil: 9 });
+    await late.copies.act(id, "stop", "");
+    expect(late.shown()?.deletedAt).toBe(9);
+    late.requests.length = 0;
+    await late.copies.act(id, "wake", "");
+    expect(late.requests.some(resumes)).toBe(true);
+    await late.copies.stop();
+  });
+
+  it("removes a copy shown as deleted only while Vercel still says its files are gone", async () => {
+    const work = { names: ["fix/login"], more: 0 };
+    const back = await kept({ state: "stopped", work, losesFiles: true }, "fix/login");
+    expect(back.shown()?.deletedAt).toBe(0);
+    back.keepFiles();
+    await expect(back.copies.act(id, "remove", "fix/login")).rejects.toThrow("changed meanwhile");
+    expect(back.left()).not.toBeNull();
+    await back.copies.stop();
+
+    const gone = await kept({ state: "stopped", work, losesFiles: true }, "fix/login");
+    await gone.copies.act(id, "remove", "fix/login");
+    expect(gone.left()).toBeNull();
+    await gone.copies.stop();
   });
 
   it("shows how long a sleeping copy is kept from its files, and confirms one that fell asleep", async () => {

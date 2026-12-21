@@ -63,7 +63,10 @@ function vercel({
       return { sandboxes: copies, pagination: { next: null } };
     }
     if (path.endsWith("/interactive")) return { ...pass, url };
-    if (path.startsWith("/snapshots/")) return { snapshot: { status: "deleted" } };
+    if (path.startsWith("/snapshots/")) {
+      const isRemoved = sent.some((one) => one.startsWith("DELETE"));
+      return { snapshot: { status: isRemoved ? "deleted" : "created" } };
+    }
     return { sandbox: sandbox("project", id, "running") };
   };
   vi.stubGlobal("fetch", (address: URL, init: { method: string; body?: string }) => {

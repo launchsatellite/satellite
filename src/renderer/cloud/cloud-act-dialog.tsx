@@ -4,27 +4,10 @@ import { visibleText } from "../../shared/visible-text.ts";
 import { Button } from "../ui/button.tsx";
 import { Dialog } from "../ui/dialog.tsx";
 import { Segmented } from "../ui/segmented.tsx";
+import { useSharedNow } from "../ui/shared-now.ts";
+import { deletionSentence, isDeleted, unpushedSentence } from "./cloud-words.ts";
 
 const cloudSizes: readonly CloudSize[] = [2, 4, 8];
-
-export function unpushedSentence(unpushed: string): string {
-  if (unpushed === "") return "Everything it committed is pushed.";
-  const parts = unpushed.split(" ");
-  const rest = parts.find((part) => part.startsWith("~"))?.slice(1);
-  const names = parts.filter((part) => part !== "?" && !part.startsWith("~")).map(visibleText);
-  const more =
-    rest === undefined
-      ? []
-      : [names.length === 0 ? `${rest} ${rest === "1" ? "place" : "places"}` : `${rest} more`];
-  const places = [...(names.length === 0 ? [] : [names.join(", ")]), ...more].join(" and ");
-  const named = `It holds work that isn't pushed, in ${places}.`;
-  if (parts.includes("?")) {
-    return places === ""
-      ? "Satellite can't tell whether it holds work that isn't pushed."
-      : `${named} That's from its last check, so it can hold more.`;
-  }
-  return places === "" ? "It holds work that isn't pushed." : named;
-}
 
 export function CloudActDialog({
   copy,
@@ -41,6 +24,7 @@ export function CloudActDialog({
   onClose: () => void;
   onConfirm: (size: CloudSize | null) => void;
 }) {
+  const now = useSharedNow();
   const name = visibleText(copy.repository);
   const removes = act === "remove";
   const resizes = act === "resize";
@@ -91,7 +75,9 @@ export function CloudActDialog({
         )}
         {removes ? (
           <>
-            <p data-testid="cloud-act-unpushed">{unpushedSentence(copy.unpushed)}</p>
+            <p data-testid="cloud-act-unpushed">
+              {isDeleted(copy) ? deletionSentence(copy, now) : unpushedSentence(copy.unpushed)}
+            </p>
             <p>
               Its files and the sign-ins stored in it are deleted from Vercel for good. The project
               on this computer stays as it is.

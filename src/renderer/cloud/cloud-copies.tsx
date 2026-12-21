@@ -8,10 +8,11 @@ import type {
 import { visibleText } from "../../shared/visible-text.ts";
 import { invoke } from "../bridge/bridge-client.ts";
 import { Button } from "../ui/button.tsx";
+import { useSharedNow } from "../ui/shared-now.ts";
 import type { PixelState } from "../ui/status-pixel.tsx";
 import { CloudActDialog } from "./cloud-act-dialog.tsx";
 import { Row, type Ask } from "./cloud-card.tsx";
-import { copyActs, isPro, stateNames } from "./cloud-words.ts";
+import { copyActs, deletionSentence, isDeleted, isPro, stateNames } from "./cloud-words.ts";
 
 interface Asked {
   id: string;
@@ -24,6 +25,7 @@ function pixelOf({ state, working }: CloudCopyView): PixelState {
 }
 
 export function CloudCopies({ view, busy, ask }: { view: CloudView; busy: boolean; ask: Ask }) {
+  const now = useSharedNow();
   const [asked, setAsked] = useState<Asked | null>(null);
   const { read, problem, list } = view.copies;
   const askedCopy = list.find(({ id }) => id === asked?.id);
@@ -55,7 +57,8 @@ export function CloudCopies({ view, busy, ask }: { view: CloudView; busy: boolea
           name={visibleText(copy.repository)}
           detail={
             copy.problem === null
-              ? `${stateNames[copy.state]}. ${String(copy.size)} vCPU, sleeps when quiet for ${copy.quiet}.`
+              ? (deletionSentence(copy, now) ??
+                `${stateNames[copy.state]}. ${String(copy.size)} vCPU, sleeps when quiet for ${copy.quiet}.`)
               : `${stateNames[copy.state]}. ${visibleText(copy.problem)}`
           }
         >
@@ -74,6 +77,19 @@ export function CloudCopies({ view, busy, ask }: { view: CloudView; busy: boolea
               {name}
             </Button>
           ))}
+          {deletionSentence(copy, now) !== null && !isDeleted(copy) && (
+            <Button
+              variant="secondary"
+              size="small"
+              disabled={busy}
+              testId="cloud-keep"
+              onClick={() => {
+                ask(() => invoke("cloud.tune", { copy: copy.id, keep: true }));
+              }}
+            >
+              Keep
+            </Button>
+          )}
         </Row>
       ))}
       {asked !== null && askedCopy !== undefined && (
