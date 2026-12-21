@@ -7,6 +7,7 @@ const copy: CloudCopy = {
   ...{ agent: "claude", quiet: "30m", keep: false, unpushed: "-", installed: {}, state: "on" },
   ...{ session: "ses_1", size: 2, region: "iad1", network: { kind: "listed", hosts: [] } },
   ...{ confined: true, changedAt: minuteMs, limitMs: minuteMs, deletedAt: null, saved: null },
+  madeAt: minuteMs,
 };
 
 describe("shownCopy", () => {
