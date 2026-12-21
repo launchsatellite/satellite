@@ -5,12 +5,13 @@ const id = "0b6f2d0e-6a3c-4c1e-9a52-0c8f5d3b7a11";
 const worktree = "3c9d7a42-5e18-4b6f-8d21-7f0a9b4c6e52";
 
 function browserAt(hash: string, state: unknown = null) {
-  const pages = [{ hash, state }];
+  const pages = [{ hash, state, address: "" }];
   const heard = new Set<() => void>();
-  const at = () => pages.at(-1) ?? { hash: "", state: null };
+  const at = () => pages.at(-1) ?? { hash: "", state: null, address: "" };
   const pageOf = (next: unknown, address: string) => ({
     hash: address.includes("#") ? address.slice(address.indexOf("#")) : "",
     state: next,
+    address,
   });
   const back = vi.fn(() => {
     pages.pop();
@@ -19,6 +20,7 @@ function browserAt(hash: string, state: unknown = null) {
   const browser = {
     location: {
       pathname: "/",
+      search: "?from=octocat",
       get hash() {
         return at().hash;
       },
@@ -38,7 +40,7 @@ function browserAt(hash: string, state: unknown = null) {
     addEventListener: (_: string, listener: () => void) => heard.add(listener),
   };
   const arrive = (page: { hash: string; state: unknown }) => {
-    pages.push(page);
+    pages.push({ ...page, address: "" });
     for (const listener of heard) listener();
   };
   return { browser, pages, back, arrive };
@@ -76,6 +78,18 @@ describe("createWebPlaces", () => {
     expect(places.read()).toEqual({ page: "copy", copy: id, workspace: "main" });
     places.back();
     expect(places.read()).toEqual({ page: "copies" });
+  });
+
+  it("keeps the address's query on every place it writes", () => {
+    const { browser, pages } = browserAt("");
+    const places = createWebPlaces(browser, null);
+    places.go({ page: "copy", copy: id, workspace: "main" });
+    places.keepAdding(null);
+    places.go({ page: "inbox" });
+    expect(pages.slice(1).map(({ address }) => address)).toEqual([
+      `/?from=octocat#${id}`,
+      "/?from=octocat#inbox",
+    ]);
   });
 
   it("goes to the list, never out of the page, from a place opened by its address", () => {
