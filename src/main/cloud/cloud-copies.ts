@@ -239,7 +239,6 @@ export function createCloudCopies(
       while (isCurrent()) {
         try {
           const next = await readReport(client, session, one.report?.stamp);
-          limits = 0;
           if (!uploaded && next.version !== (await kit()).version) {
             uploaded = true;
             await uploadKit(client, session, await kit());
@@ -259,10 +258,18 @@ export function createCloudCopies(
             one.problem = null;
             changed();
           }
+          limits = 0;
           await delay(pauseMs, undefined, { signal });
         } catch (error) {
           if (!isCurrent()) return;
           if (refused(error, asleepStatus) || refused(error, goneStatus)) return;
+          if (refused(error, limitStatus)) {
+            limits += 1;
+            one.problem = cloudProblem(error);
+            changed();
+            await delay(pauseOf(error, limits, againMs), undefined, { signal });
+            continue;
+          }
           if (!uploaded) {
             uploaded = true;
             await uploadKit(client, session, await kit(), "if-missing").catch(() => undefined);
@@ -276,8 +283,7 @@ export function createCloudCopies(
           }
           one.problem = cloudProblem(error);
           changed();
-          limits = refused(error, limitStatus) ? limits + 1 : 0;
-          await delay(pauseOf(error, limits, againMs), undefined, { signal });
+          await delay(againMs, undefined, { signal });
         }
       }
     } catch (error) {

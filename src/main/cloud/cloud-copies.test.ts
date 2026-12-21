@@ -53,6 +53,7 @@ const unusedMs = 30 * 24 * 3_600_000;
 const resized = z.object({ resources: z.object({ vcpus: z.number() }) });
 
 interface Options {
+  busy?: boolean;
   prepares?: boolean;
   replacedWhilePreparing?: boolean;
   hangs?: boolean;
@@ -78,6 +79,7 @@ interface Options {
 }
 
 function cloudWith({
+  busy = false,
   prepares = true,
   replacedWhilePreparing = false,
   hangs = false,
@@ -161,6 +163,7 @@ function cloudWith({
       prepared = prepares;
       return [{ command: { exitCode: prepares ? 0 : 1 } }];
     }
+    if (args.includes("report") && busy) throw new CloudRefusal(429, "Too many requests.");
     if (args.includes("report") && !prepared) return [{ command: { exitCode: 1 } }];
     if (unreadable || !args.includes("report")) return [{ command: { exitCode: 0 } }];
     return [{ stream: "stdout", data: JSON.stringify(report()) }, { command: { exitCode: 0 } }];
@@ -424,6 +427,23 @@ describe("cloud copies", () => {
       expect(shown()).toMatchObject({ step: "github" });
     });
     expect(called.filter((args) => args.includes(kit.packed))).toHaveLength(1);
+    await copies.stop();
+  });
+
+  it("waits out a 429 before it puts its script back or prepares anything", async () => {
+    const { copies, called, make, shown } = cloudWith({ busy: true });
+    make("satellite-0b6f2d0e-6a3c-4c1e-9a52-0c8f5d3b7a11", {
+      tags: { satellite: "project", settings: "claude 30m expire listed", repository: "acme/shop" },
+    });
+    copies.follow(mine);
+    await vi.waitFor(() => {
+      expect(shown()?.problem).toBeTruthy();
+    });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(called.filter((args) => args.includes("report"))).toHaveLength(1);
+    expect(called.filter((args) => args.includes(kit.packed) || args.includes("prepare"))).toEqual(
+      [],
+    );
     await copies.stop();
   });
 
