@@ -1,6 +1,6 @@
 import { CloudRefusal, CloudTrouble } from "../../cloud/cloud-client.ts";
 import { visibleText } from "../../shared/visible-text.ts";
-import { BridgeFailure } from "../bridge/registry.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
 import { AbandonedRun, ToolStopped } from "../platform/tools.ts";
 
 export const problemChars = 300;

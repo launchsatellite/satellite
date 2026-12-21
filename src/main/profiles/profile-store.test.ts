@@ -14,7 +14,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { BridgeFailure } from "../bridge/registry.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
 import type { StoredProject } from "../projects/projects-file.ts";
 import { bridgeRequests } from "../../shared/bridge-contract.ts";
 import { createProfileStore, noticeFor, type ProfileDraft } from "./profile-store.ts";

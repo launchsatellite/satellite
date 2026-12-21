@@ -7,7 +7,7 @@ import {
   extensionVersion,
 } from "../../shared/extensions/manifest.ts";
 import { githubRepository, releaseTag } from "../../shared/extensions/official.ts";
-import { BridgeFailure } from "../bridge/registry.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
 import { isMissing } from "../platform/file-system.ts";
 import { isFullyQualified } from "../platform/paths.ts";
 import { createJsonWriter, readJsonFile, type JsonReadOutcome } from "../state/json-file.ts";

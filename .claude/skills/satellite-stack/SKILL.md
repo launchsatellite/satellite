@@ -43,7 +43,7 @@ Names are `<feature>.<verb>`. In this order.
    },
    ```
 
-2. **Handler.** In the feature folder, typed `BridgeHandler<"x.y">`, or `Pick<BridgeHandlers, ...>` for a group. `BridgeHandler`, `BridgeHandlers`, `BridgeOwner` and `BridgeFailure` live in `src/main/bridge/registry.ts`. It gets the parsed request and the page's `BridgeOwner`. Throw `BridgeFailure(code, sentence)` for an outcome the user sees. The code is one of the `bridgeErrorCode` enum in the contract, and a new kind of outcome adds its code there. Any other throw is logged and answered `failed`. Anything the handler starts for a page ends in `owner.onGone(...)`, and anything it holds for one page answers `not-found` to every other page.
+2. **Handler.** In the feature folder, typed `BridgeHandler<"x.y">`, or `Pick<BridgeHandlers, ...>` for a group. `BridgeHandler`, `BridgeHandlers` and `BridgeOwner` live in `src/main/bridge/registry.ts`, and `BridgeFailure` in `src/shared/bridge-failure.ts`, beside `read-queue.ts` with the four slots and their bounded queue, so the web app's reads share both. It gets the parsed request and the page's `BridgeOwner`. Throw `BridgeFailure(code, sentence)` for an outcome the user sees. The code is one of the `bridgeErrorCode` enum in the contract, and a new kind of outcome adds its code there. Any other throw is logged and answered `failed`. Anything the handler starts for a page ends in `owner.onGone(...)`, and anything it holds for one page answers `not-found` to every other page.
 
    ```ts
    throw new BridgeFailure("not-found", "That terminal is not running.");

@@ -1,7 +1,7 @@
 import type { z } from "zod";
 import type { AskedChannel } from "../cloud/kit-calls.ts";
-import { BridgeFailure } from "../main/bridge/registry.ts";
-import { createReadQueue } from "../main/changes/read-queue.ts";
+import { BridgeFailure } from "../shared/bridge-failure.ts";
+import { createReadQueue } from "../shared/read-queue.ts";
 import {
   bridgeRequests,
   type BridgeErrorCode,

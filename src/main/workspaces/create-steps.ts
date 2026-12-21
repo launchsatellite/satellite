@@ -4,7 +4,7 @@ import { lstat, mkdir, open, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { StartChoice, StartView } from "../../shared/bridge-contract.ts";
 import { isBranchName, isStartRef } from "../../shared/workspace-name.ts";
-import { BridgeFailure } from "../bridge/registry.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
 import {
   errorCode,
   folderIdentity,

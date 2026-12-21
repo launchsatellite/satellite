@@ -5,7 +5,8 @@ import type {
   FileSides,
   WorkspaceRef,
 } from "../../shared/bridge-contract.ts";
-import { BridgeFailure, type BridgeHandlers, type BridgeOwner } from "../bridge/registry.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
+import type { BridgeHandlers, BridgeOwner } from "../bridge/registry.ts";
 import type { ToolRun } from "../platform/tools.ts";
 import { gitReadMs, storedObjects, runGit } from "../workspaces/git-command.ts";
 import { samePath } from "../platform/paths.ts";
@@ -23,7 +24,7 @@ import {
 import { readCommits } from "./commit-list.ts";
 import { conflictCheck, knownConflict, type ConflictCheck } from "./conflict-check.ts";
 import { asGitStores, readBlobSide, readWorktreeSide, type SideRead } from "./file-sides.ts";
-import { createReadQueue } from "./read-queue.ts";
+import { createReadQueue } from "../../shared/read-queue.ts";
 
 export interface Changes {
   handlers: Pick<BridgeHandlers, "changes.list" | "changes.file">;

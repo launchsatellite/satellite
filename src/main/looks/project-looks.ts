@@ -8,7 +8,8 @@ import {
   projectHues,
   type ProjectHue,
 } from "../../shared/project-glyph.ts";
-import { BridgeFailure, type BridgeHandlers } from "../bridge/registry.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
+import type { BridgeHandlers } from "../bridge/registry.ts";
 import { shownProjectName, type ProjectStore } from "../projects/project-list.ts";
 import { projectLimit, type StoredProject } from "../projects/projects-file.ts";
 import { createJsonWriter, readJsonFile, type JsonReadOutcome } from "../state/json-file.ts";

@@ -1,7 +1,8 @@
 import { lstat } from "node:fs/promises";
 import { join } from "node:path";
 import { deckId, isDeck } from "../../shared/deck.ts";
-import { BridgeFailure, type BridgeHandlers } from "../bridge/registry.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
+import type { BridgeHandlers } from "../bridge/registry.ts";
 import { revealInFolder } from "../platform/browser.ts";
 import { errorCode } from "../platform/file-system.ts";
 import { shownFolder, type ProjectStore } from "../projects/project-list.ts";

@@ -5,7 +5,8 @@ import { basename, dirname, join } from "node:path";
 import type { BrowserWindow } from "electron";
 import type { ProjectView, WorkspaceView } from "../../shared/bridge-contract.ts";
 import { movedBefore } from "../../shared/project-order.ts";
-import { BridgeFailure, type BridgeHandlers } from "../bridge/registry.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
+import type { BridgeHandlers } from "../bridge/registry.ts";
 import { isDevicePath, isInsidePath, isNetworkPath, samePath } from "../platform/paths.ts";
 import { userHomeFolder } from "../platform/satellite-home.ts";
 import {

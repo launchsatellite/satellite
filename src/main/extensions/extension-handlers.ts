@@ -12,7 +12,8 @@ import {
   type ManifestRead,
 } from "../../shared/extensions/manifest.ts";
 import { officialFrom } from "../../shared/extensions/official.ts";
-import { BridgeFailure, type BridgeHandlers, type BridgeOwner } from "../bridge/registry.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
+import type { BridgeHandlers, BridgeOwner } from "../bridge/registry.ts";
 import { isDeck } from "../../shared/deck.ts";
 import { revealInFolder } from "../platform/browser.ts";
 import { nonBlocking, noFollow, readUpTo } from "../platform/file-system.ts";

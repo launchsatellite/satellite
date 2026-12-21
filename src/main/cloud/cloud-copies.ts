@@ -74,8 +74,8 @@ import type {
 import { filesGoneAt, hasFilesGone, type CopyVariable } from "../../shared/cloud-choices.ts";
 import { deckCopyId, deckId, deckName, isDeckCopy } from "../../shared/deck.ts";
 import { needsYou } from "../../shared/needs-you.ts";
-import { BridgeFailure } from "../bridge/registry.ts";
-import { createReadQueue } from "../changes/read-queue.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
+import { createReadQueue } from "../../shared/read-queue.ts";
 import type { NoticeSubject } from "../inbox/notice-text.ts";
 import type { Needing } from "../inbox/notices.ts";
 import { cloudProblem } from "./cloud-problem.ts";

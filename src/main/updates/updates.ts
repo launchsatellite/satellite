@@ -3,7 +3,8 @@ import {
   type UpdateFailure,
   type UpdateState,
 } from "../../shared/bridge-contract.ts";
-import { BridgeFailure, type BridgeHandlers, type BridgeOwner } from "../bridge/registry.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
+import type { BridgeHandlers, BridgeOwner } from "../bridge/registry.ts";
 import type { AppUpdater, UpdaterEvents } from "../platform/app-updater.ts";
 
 export interface Clock {

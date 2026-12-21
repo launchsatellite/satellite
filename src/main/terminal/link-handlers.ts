@@ -1,6 +1,7 @@
 import { linkRefusal } from "../../shared/bridge-contract.ts";
 import { openInBrowser } from "../platform/browser.ts";
-import { BridgeFailure, type BridgeHandlers } from "../bridge/registry.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
+import type { BridgeHandlers } from "../bridge/registry.ts";
 import { checkedLink } from "../../shared/checked-link.ts";
 
 const openGapMs = 1000;

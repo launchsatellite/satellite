@@ -8,7 +8,7 @@ import {
   type CloudTeam,
 } from "../../shared/bridge-contract.ts";
 import { visibleText } from "../../shared/visible-text.ts";
-import { BridgeFailure } from "../bridge/registry.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
 import type { CloudSettings } from "./cloud-settings.ts";
 import type { Vercel } from "./vercel-command.ts";
 

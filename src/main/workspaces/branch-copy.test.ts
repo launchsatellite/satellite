@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPageOwners } from "../bridge/page-owners.ts";
-import { BridgeFailure } from "../bridge/registry.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
 import { copyText } from "../platform/clipboard.ts";
 import type { ProjectStore } from "../projects/project-list.ts";
 import { isCopyable, isShellSafe } from "./branch-copy.ts";

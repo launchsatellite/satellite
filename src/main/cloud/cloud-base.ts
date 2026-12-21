@@ -15,7 +15,7 @@ import {
   type CloudBase,
   type CloudRegion,
 } from "../../shared/bridge-contract.ts";
-import { BridgeFailure } from "../bridge/registry.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
 import { cloudInstallCommand } from "../platform/install-commands.ts";
 
 const ref: CopyRef = { kind: "base", id: baseId };

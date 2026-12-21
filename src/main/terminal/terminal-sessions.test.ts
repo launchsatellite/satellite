@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { bridgeEvents, type WorkspaceRef } from "../../shared/bridge-contract.ts";
 import type { SavedAgent } from "../agents/saved-agents.ts";
 import { createPageOwners } from "../bridge/page-owners.ts";
-import { BridgeFailure } from "../bridge/registry.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
 import { endHeld, isGone } from "../platform/session-process.ts";
 import { nameInCopy } from "../platform/saved-program.ts";
 import { createTerminals, type Terminal, type Terminals } from "../platform/terminal-client.ts";

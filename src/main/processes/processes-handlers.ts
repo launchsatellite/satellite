@@ -4,7 +4,8 @@ import {
   type ProcessRow,
   type WorkspaceRef,
 } from "../../shared/bridge-contract.ts";
-import { BridgeFailure, type BridgeHandlers, type BridgeOwner } from "../bridge/registry.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
+import type { BridgeHandlers, BridgeOwner } from "../bridge/registry.ts";
 import { type ListeningPort, readListeningPorts } from "../platform/listening-ports.ts";
 import { type ProcessEntry, readCommands, readProcessTable } from "../platform/process-table.ts";
 import { endSubtree, StopNotConfirmed, StopRefused } from "../platform/process-tree.ts";

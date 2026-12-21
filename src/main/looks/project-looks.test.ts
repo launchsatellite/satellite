@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { defaultHue } from "../../shared/project-glyph.ts";
-import { BridgeFailure } from "../bridge/registry.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
 import type { StoredProject } from "../projects/projects-file.ts";
 import { createLooks } from "./project-looks.ts";
 

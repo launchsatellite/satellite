@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { MessageBoxOptions } from "electron";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { BridgeFailure } from "../bridge/registry.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
 import { findProgram } from "../platform/saved-program.ts";
 import { createSavedAgents } from "./saved-agents.ts";
 

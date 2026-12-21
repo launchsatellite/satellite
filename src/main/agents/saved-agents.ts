@@ -10,7 +10,8 @@ import {
   type CustomAgent,
 } from "../../shared/bridge-contract.ts";
 import { visibleText } from "../../shared/visible-text.ts";
-import { BridgeFailure, type BridgeHandlers } from "../bridge/registry.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
+import type { BridgeHandlers } from "../bridge/registry.ts";
 import { findProgram, programProblem, wordThatRunsRequest } from "../platform/saved-program.ts";
 import { isFullyQualified } from "../platform/paths.ts";
 import { maxArguments } from "../platform/terminal-messages.ts";

@@ -1,6 +1,6 @@
 import { visibleText } from "../../shared/visible-text.ts";
 import { isBranchName } from "../../shared/workspace-name.ts";
-import { BridgeFailure } from "../bridge/registry.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
 import { gitReadMs, runGit } from "./git-command.ts";
 
 const shellSyntax = /[\s$`;|&<>()'"!{}%,=\u2018-\u201e]|^[#@\u2013-\u2015]/u;

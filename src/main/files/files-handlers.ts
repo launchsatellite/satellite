@@ -1,7 +1,8 @@
 import type { FilesFind, FilesList, FileRead, WorkspaceRef } from "../../shared/bridge-contract.ts";
 import { movedOn, waitForReads, type ActiveRead } from "../changes/changes-handlers.ts";
-import { createReadQueue } from "../changes/read-queue.ts";
-import { BridgeFailure, type BridgeHandlers, type BridgeOwner } from "../bridge/registry.ts";
+import { createReadQueue } from "../../shared/read-queue.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
+import type { BridgeHandlers, BridgeOwner } from "../bridge/registry.ts";
 import type { ProjectStore } from "../projects/project-list.ts";
 import { sessionFolder } from "../sessions/session-folder.ts";
 import { readFileForViewing } from "./file-read.ts";

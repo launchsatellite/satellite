@@ -9,7 +9,7 @@ import type {
   CloudView,
   CloudWeb,
 } from "../../shared/bridge-contract.ts";
-import { BridgeFailure } from "../bridge/registry.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
 import { installAgent, makeBase, readBase, restBase, useBase } from "./cloud-base.ts";
 import { cloudProblem, problemChars } from "./cloud-problem.ts";
 import { ensureProject, findProject } from "./cloud-project.ts";

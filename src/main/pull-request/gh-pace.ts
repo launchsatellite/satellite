@@ -1,4 +1,4 @@
-import { BridgeFailure } from "../bridge/registry.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
 
 type Lane = "read" | "log";
 

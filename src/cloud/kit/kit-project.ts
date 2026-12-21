@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { StoredProject } from "../../main/projects/projects-file.ts";
 import type { ProjectStore } from "../../main/projects/project-list.ts";
 import { createSlots } from "../../main/projects/slots.ts";
-import { BridgeFailure } from "../../main/bridge/registry.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
 import { readWorkspaces } from "../../main/workspaces/workspace-reads.ts";
 import type { WorkspaceFolder } from "../../main/workspaces/worktree-nesting.ts";
 import { listWorktrees } from "../../main/workspaces/worktree-list.ts";

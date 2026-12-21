@@ -7,7 +7,8 @@ import {
 } from "../../shared/bridge-contract.ts";
 import { setupChars } from "../../shared/cloud-choices.ts";
 import type { BridgeHandler, BridgeHandlers, BridgeOwner } from "./registry.ts";
-import { BridgeFailure, createBridgeRouter } from "./registry.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
+import { createBridgeRouter } from "./registry.ts";
 
 const terminalId = "6f1c2a7e-3b4d-4c5e-9f60-718293a4b5c6";
 const toolCheck: ToolCheck = {
