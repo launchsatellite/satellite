@@ -54,8 +54,9 @@ function world() {
   return { state, sockets, addresses, heard, asked, tell, lookAgain, terminals };
 }
 
-async function opened() {
+async function opened(isListed = true) {
   const all = world();
+  if (!isListed) all.state.copy = { ...copy, sessions: [] };
   const answer = all.terminals.start(start);
   await vi.advanceTimersByTimeAsync(0);
   expect(all.heard).toEqual([["terminal.line", { id, open: false }]]);
@@ -148,7 +149,7 @@ describe("createWebTerminals", () => {
   });
 
   it("takes no keys while the line is down and sends no first message twice", async () => {
-    const { sockets, heard, terminals } = await opened();
+    const { sockets, heard, terminals } = await opened(false);
     const said = (socket: FakeSocket | undefined) => String(socket?.sent[0]);
     expect(said(sockets[0])).toContain("Fix the cart");
     drop(sockets[0]);
@@ -249,6 +250,33 @@ describe("createWebTerminals", () => {
     expect(tell.mock.calls).toEqual([
       [{ call: "key", copy: place, session: "ses_1", id, name: "AnswerKey", since: 7 }],
     ]);
+  });
+
+  it("only attaches when a tab that closed starts again for a session still listed", async () => {
+    const { state, sockets, terminals } = await opened(false);
+    expect(String(sockets[0]?.sent[0])).toContain("Fix the cart");
+    expect(String(sockets[0]?.sent[0])).not.toContain("attach");
+    terminals.close({ id });
+    state.copy = copy;
+    const again = terminals.start(start);
+    await vi.advanceTimersByTimeAsync(0);
+    sockets[1]?.dispatchEvent(new Event("open"));
+    expect(await again).toMatchObject({ ok: true });
+    const frame = String(sockets[1]?.sent[0]);
+    expect(frame).toContain('\\"attach\\":true');
+    expect(frame).not.toContain("Fix the cart");
+  });
+
+  it("resumes a session listed asleep without its first message", async () => {
+    const all = world();
+    all.state.copy = { ...copy, sessions: [{ ...session, state: "asleep" }] };
+    const started = all.terminals.start(start);
+    await vi.advanceTimersByTimeAsync(0);
+    all.sockets[0]?.dispatchEvent(new Event("open"));
+    expect(await started).toMatchObject({ ok: true });
+    const frame = String(all.sockets[0]?.sent[0]);
+    expect(frame).not.toContain("attach");
+    expect(frame).not.toContain("Fix the cart");
   });
 
   it("asks for no second pass once its tab closed", async () => {

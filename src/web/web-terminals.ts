@@ -254,11 +254,15 @@ export function createWebTerminals(
         agent: program === "custom" ? request.agent : program === "shell" ? null : program,
         firstMessage: null,
       };
-      const firstMessage = "firstMessage" in request ? (request.firstMessage ?? null) : null;
+      const listed = copies.running(workspace.projectId)?.sessions.find((one) => one.id === id);
+      const firstMessage =
+        listed === undefined && "firstMessage" in request ? (request.firstMessage ?? null) : null;
+      const attach = kitArguments("open", { ...call, attach: true });
+      const fresh = kitArguments("open", { ...call, firstMessage });
       const one: Terminal = {
         ...{ id, place: workspace.projectId, isClaude: program === "claude", cols, rows },
-        firstArgs: [kitPath, ...kitArguments("open", { ...call, firstMessage })],
-        args: [kitPath, ...kitArguments("open", { ...call, attach: true })],
+        firstArgs: [kitPath, ...(listed?.state === "running" ? attach : fresh)],
+        args: [kitPath, ...attach],
         closed: new AbortController(),
         ...{ session: null, socket: null, isOpen: false, hasStarted: false },
         ...{ isDialing: false, openedAt: 0 },
