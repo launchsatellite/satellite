@@ -1,7 +1,9 @@
 import type { CloudCopyView } from "../../shared/bridge-contract.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { ageReadout } from "../processes/process-words.ts";
+import { panelHeaderId } from "../rail/rail-panels.ts";
 import { Button } from "../ui/button.tsx";
+import { focusOnLeave } from "../ui/focus-on-leave.ts";
 import { useSharedNow } from "../ui/shared-now.ts";
 import { copyActs, deletionSentence, isDeleted, stateNames, type CopyAct } from "./cloud-words.ts";
 
@@ -99,9 +101,14 @@ export function CloudPanel({
             </Button>
           ))}
           {deletion !== null && !isDeleted(copy) && (
-            <Button variant="secondary" size="small" testId="cloud-panel-keep" onClick={onKeep}>
-              Keep
-            </Button>
+            <span
+              ref={focusOnLeave(() => document.getElementById(panelHeaderId("cloud")))}
+              className="contents"
+            >
+              <Button variant="secondary" size="small" testId="cloud-panel-keep" onClick={onKeep}>
+                Keep
+              </Button>
+            </span>
           )}
           {onSettings !== undefined && (
             <Button

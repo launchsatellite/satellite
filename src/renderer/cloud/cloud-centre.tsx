@@ -1,8 +1,9 @@
 import { CommandButton } from "../commands/commands-context.tsx";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import type { CloudCopyView, WorkspaceView } from "../../shared/bridge-contract.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { Button } from "../ui/button.tsx";
+import { focusOnLeave } from "../ui/focus-on-leave.ts";
 import { Icon } from "../ui/icon.tsx";
 import { useSharedNow } from "../ui/shared-now.ts";
 import { VisibleName } from "../ui/visible-name.tsx";
@@ -96,10 +97,17 @@ export function CloudWaiting({
           act: null,
         };
   const offered = copyActs(copy).find((one) => one.act === act);
+  const said = useRef<HTMLParagraphElement>(null);
   return (
     <div className="grid flex-1 grid-rows-[minmax(24px,2fr)_auto_minmax(24px,3fr)] justify-items-center overflow-y-auto p-6 text-center">
       <div className="row-start-2 flex flex-col items-center gap-6">
-        <p role="status" data-testid="cloud-waiting" className="max-w-[480px] text-[16px] text-fg2">
+        <p
+          ref={said}
+          role="status"
+          tabIndex={-1}
+          data-testid="cloud-waiting"
+          className="max-w-[480px] text-[16px] text-fg2 outline-none"
+        >
           {text}
           {copy.problem !== null && (
             <span className="mt-2 block text-[14px] [overflow-wrap:anywhere] text-dim">
@@ -113,7 +121,10 @@ export function CloudWaiting({
           </Button>
         )}
         {offered !== undefined && (
-          <div className="flex flex-wrap justify-center gap-3">
+          <div
+            ref={focusOnLeave(() => said.current)}
+            className="flex flex-wrap justify-center gap-3"
+          >
             <Button
               size="large"
               testId={`cloud-waiting-${offered.act}`}
