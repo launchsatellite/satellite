@@ -32,7 +32,7 @@ function Centre({
       ) : copies.length + unnamed.length === 0 ? (
         <NoCopies />
       ) : (
-        <WebCopies follower={follower} followed={followed} onProblem={onProblem} />
+        <WebCopies followed={followed} onProblem={onProblem} />
       )}
     </>
   );

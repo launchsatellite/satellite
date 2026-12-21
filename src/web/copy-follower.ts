@@ -33,7 +33,7 @@ interface Reading {
   readonly stop: AbortController;
   readonly done: Promise<void>;
 }
-export type WebActRequest = BridgeRequest<"cloud.act"> & { readonly since: number };
+type ActRequest = BridgeRequest<"cloud.act">;
 
 const listEveryMs = minuteMs;
 const reportEveryMs = 55_000;
@@ -90,7 +90,7 @@ function resultOf(reply: WebReply<null>): BridgeResult<Record<string, never>> {
 
 function callOf(
   { id, kind, state, session }: WebCopy,
-  { act, unpushed, size, madeAt }: WebActRequest,
+  { act, unpushed, size, madeAt }: ActRequest,
 ): WebActCall | undefined {
   const seen = { copy: id, state, session, madeAt };
   switch (act) {
@@ -271,7 +271,7 @@ export function createCopyFollower(api: WebApi) {
         listeners.delete(listener);
       };
     },
-    act: async (request: WebActRequest): Promise<BridgeResult<Record<string, never>>> => {
+    act: async (request: ActRequest): Promise<BridgeResult<Record<string, never>>> => {
       const { copy: place, act, since } = request;
       const one = known?.get(place);
       if (one === undefined) return refused("not-found", "That copy is gone.");

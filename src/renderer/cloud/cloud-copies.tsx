@@ -32,9 +32,9 @@ export function CloudCopies({ view, busy, ask }: { view: CloudView; busy: boolea
         computer="this computer"
         returnFocusTo="cloud-copies"
         onAsk={setAsked}
-        onAct={({ id, unpushed, madeAt }, act, size) => {
+        onAct={({ id, unpushed, madeAt, since }, act, size) => {
           if (madeAt === null) return;
-          ask(() => invoke("cloud.act", { copy: id, act, unpushed, size, madeAt }));
+          ask(() => invoke("cloud.act", { copy: id, act, unpushed, size, madeAt, since }));
         }}
         onKeep={(id) => {
           ask(() => invoke("cloud.tune", { copy: id, keep: true }));
