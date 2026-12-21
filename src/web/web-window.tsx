@@ -33,7 +33,7 @@ import {
 import type { CopyFollower, Followed } from "./copy-follower.ts";
 import { PhoneCopyBar, PhoneCopySheet } from "./phone-copy.tsx";
 import { PhoneProjects } from "./phone-projects.tsx";
-import { phone, useBackCloses } from "./use-back-closes.ts";
+import { useBackCloses, useIsPhone } from "./use-back-closes.ts";
 import { useCopyActs } from "./use-copy-acts.ts";
 import { WebCopies } from "./web-copies.tsx";
 import { WebCopyPage } from "./web-copy-page.tsx";
@@ -89,7 +89,7 @@ export function WebWindow({
 }) {
   const { unnamed, opened, problem, pro } = followed;
   const width = useSyncExternalStore(onResize, () => window.innerWidth);
-  const isPhone = useSyncExternalStore(onResize, () => matchMedia(phone).matches);
+  const isPhone = useIsPhone();
   const [kept, setKept] = useState(() => readInterface(storage));
   const [drawer, setDrawer] = useState(false);
   const [sheet, setSheet] = useState(false);
@@ -141,11 +141,13 @@ export function WebWindow({
   const drawerShown = drawer && !isWide && here !== undefined;
 
   const sheetShown = sheet && !hasSidebar && here !== undefined;
+  const isList = !isInbox && here === undefined;
   const askedCopy = copies.find(
     ({ id, madeAt, since }) =>
       id === acts.asked?.id && madeAt === acts.asked.madeAt && since === acts.asked.since,
   );
-  useBackCloses(places, drawerShown || sheetShown || askedCopy !== undefined, () => {
+  const asksHere = askedCopy !== undefined && !(isList && hasSidebar);
+  useBackCloses(places, drawerShown || sheetShown || asksHere, () => {
     setDrawer(false);
     setSheet(false);
     acts.ask(null);
@@ -211,6 +213,7 @@ export function WebWindow({
           shortcut: { key: "e" },
           available: copyId !== null,
           run: () => {
+            if (!drawerShown && isPhone && places.isCovered()) return;
             if (isWide) keep({ rail: !railBeside });
             else setDrawer(!drawerShown);
             focusSoon(railBeside || drawerShown ? "rail-show" : "rail-hide");
@@ -226,7 +229,20 @@ export function WebWindow({
           },
         },
       ]),
-    [sidebarShown, hasSidebar, railBeside, drawerShown, copyId, isWide, isInbox, keep, go, back],
+    [
+      sidebarShown,
+      hasSidebar,
+      railBeside,
+      drawerShown,
+      copyId,
+      isWide,
+      isPhone,
+      isInbox,
+      places,
+      keep,
+      go,
+      back,
+    ],
   );
 
   const askAct = (copy: CloudCopyView, { act, asks }: CopyAct, returnFocusTo: string) => {
@@ -298,7 +314,6 @@ export function WebWindow({
       onSelect={select}
     />
   );
-  const isList = !isInbox && here === undefined;
 
   return (
     <CommandsProvider registry={registry}>
@@ -468,7 +483,7 @@ export function WebWindow({
           }}
         />
       )}
-      {askedCopy !== undefined && acts.asked !== null && !isList && (
+      {asksHere && acts.asked !== null && (
         <CloudActDialog
           copy={askedCopy}
           act={acts.asked.act}
