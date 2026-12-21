@@ -93,6 +93,10 @@ export async function undoCopy(
   }
   if ((!isUnsure && madeAt === null) || ref.kind === "deck") return;
   const late = (await client.list()).find(({ id }) => id === ref.id);
-  if (late === undefined) throw new CloudTrouble(partLeft);
+  if (late === undefined) {
+    if (isUnsure) throw new CloudTrouble(partLeft);
+    return;
+  }
+  if (madeAt !== null && late.madeAt !== madeAt) throw new CloudTrouble(partLeft);
   await client.remove(ref, late.madeAt);
 }
