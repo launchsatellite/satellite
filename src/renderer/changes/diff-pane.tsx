@@ -103,17 +103,17 @@ export function DiffPane({
       notes.say(hiddenNameSentence);
       return;
     }
-    setDraft({ ...lines, path });
-  };
-  const keepNote = (text: string) => {
-    if (draft === null || notes === undefined) return;
-    const kept = notes.onKeep({
-      ...draft,
+    setDraft({
+      ...lines,
+      path,
       view: diff.view,
       base: listed.list?.base ?? null,
       file: diff.path,
-      text,
     });
+  };
+  const keepNote = (text: string) => {
+    if (draft === null || notes === undefined) return;
+    const kept = notes.onKeep({ ...draft, text });
     if (kept) setDraft(null);
   };
   useLayoutEffect(() => {

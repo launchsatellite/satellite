@@ -112,12 +112,17 @@ export function chosenLines(
   };
 }
 
-export function revealNoted(sideEditor: editor.ICodeEditor, { start, end }: NoteLines): void {
+export function revealNoted(sideEditor: editor.ICodeEditor, lines: NoteLines): void {
+  const model = sideEditor.getModel();
+  if (model === null) return;
+  const last = model.getLineCount();
+  const start = Math.min(Math.max(lines.start, 1), last);
+  const end = Math.min(Math.max(lines.end, start), last);
   sideEditor.setSelection({
     startLineNumber: start,
     startColumn: 1,
     endLineNumber: end,
-    endColumn: sideEditor.getModel()?.getLineMaxColumn(end) ?? 1,
+    endColumn: model.getLineMaxColumn(end),
   });
   sideEditor.revealLinesInCenterIfOutsideViewport(start, end);
 }

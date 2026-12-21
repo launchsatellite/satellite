@@ -1,16 +1,13 @@
 import { Menu } from "@base-ui/react/menu";
 import { useRef, useState } from "react";
 import { visibleText } from "../../shared/visible-text.ts";
-import type { NoteLines } from "../diff/read-only-editor.tsx";
 import { Button } from "../ui/button.tsx";
 import { Icon } from "../ui/icon.tsx";
 import { MenuItem, menuLook } from "../ui/menu.tsx";
 import { VisibleName } from "../ui/visible-name.tsx";
 import { noteLabel, reviewLimits, type ReviewNote } from "./review-paste.ts";
 
-export interface NoteDraft extends NoteLines {
-  path: string;
-}
+export type NoteDraft = Omit<ReviewNote, "id" | "text">;
 export interface NotesTarget {
   terminalId: string;
   label: string;
