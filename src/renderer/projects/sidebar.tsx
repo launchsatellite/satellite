@@ -747,7 +747,11 @@ export function ProjectRows({
                 </span>
               )
             }
-            lineEnd={readout}
+            lineEnd={
+              readout && (
+                <span className={foldable ? "touch:mr-[88px]" : "touch:mr-[44px]"}>{readout}</span>
+              )
+            }
             lineTestId={status["data-testid"]}
             lineState={status["data-state"]}
             actions={
