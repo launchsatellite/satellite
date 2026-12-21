@@ -418,6 +418,16 @@ describe("the web app's function", () => {
     expect((await call({ ...remove, unpushed: "? fix/old" })).status).toBe(200);
   });
 
+  it("removes a copy shown as deleted only while Vercel still says its files are gone", async () => {
+    const asked = { call: "remove", ...asleep, unpushed: "fix/old", gone: true };
+    const kept = vercel({ status: "stopped", until: Date.UTC(2027, 0, 1) });
+    expect((await call(asked)).error?.code).toBe("changed");
+    expect(kept.sent).not.toContain(`DELETE /satellite-${id}`);
+    const gone = vercel({ status: "stopped", fails: "GET /snapshots", code: 404 });
+    expect((await call(asked)).status).toBe(200);
+    expect(gone.sent).toContain(`DELETE /satellite-${id}`);
+  });
+
   it("never says a copy is gone while a read that would confirm it fails", async () => {
     vi.spyOn(console, "error").mockReturnValue();
     for (const code of [404, 500]) {

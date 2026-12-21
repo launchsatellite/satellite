@@ -344,6 +344,7 @@ export async function answerSandboxes(
   if (kept !== undefined) {
     const of = state.sandboxes[kept];
     if (of === undefined) return undefined;
+    if (existsSync(join(folder, "..", "copy-deleted"))) return { snapshot: { status: "deleted" } };
     const given = Number(of["savedFor"]);
     const ends = given === 0 ? {} : { expiresAt: changedAt(folder, of) + given };
     return { snapshot: { status: "created", ...ends } };

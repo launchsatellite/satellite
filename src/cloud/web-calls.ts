@@ -53,6 +53,7 @@ export const webCall = z.discriminatedUnion("call", [
     call: z.literal("remove"),
     ...seen,
     unpushed: bridgeRequests["cloud.act"].request.shape.unpushed,
+    gone: z.boolean().optional(),
   }),
   z
     .strictObject({

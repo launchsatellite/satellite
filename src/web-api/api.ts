@@ -12,6 +12,7 @@ import {
   type CopySize,
   type CopyState,
 } from "../cloud/cloud-copy.ts";
+import { filesGoneAt } from "../shared/cloud-choices.ts";
 import { deckId } from "../shared/deck.ts";
 import { z } from "zod";
 import { fitsAct, isFree, movedOn, needsPro } from "../cloud/act-rules.ts";
@@ -240,6 +241,12 @@ async function act(
       break;
     }
     case "remove":
+      if (
+        asked.gone === true &&
+        (await savedEnd(client, copy).catch(() => undefined)) !== filesGoneAt
+      ) {
+        throw new ActRefusal("changed", movedOn);
+      }
       await removeCopy(client, one, asked.unpushed, unread, signal);
   }
   return done;
