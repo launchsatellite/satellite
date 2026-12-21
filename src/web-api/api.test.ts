@@ -275,29 +275,39 @@ describe("the web app's function", () => {
   it("trusts a seen login for 10 seconds for a read, and never for anything else", async () => {
     vi.spyOn(console, "error").mockReturnValue();
     const clock = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
-    vercel();
-    expect((await call({ call: "list" })).status).toBe(200);
-    const { sent } = vercel({ login: "" });
-    expect((await call({ call: "list" })).status).toBe(200);
+    const proven = async () => {
+      vercel();
+      expect((await call({ call: "list" })).status).toBe(200);
+      const { sent } = vercel({ login: "" });
+      expect((await call({ call: "list" })).status).toBe(200);
+      return sent;
+    };
+    const read = await proven();
     expect((await call({ call: "base" })).status).toBe(200);
-    const listed = sent.length;
+    expect(read.length).toBeGreaterThan(0);
     for (const asked of [
       { call: "pass", copy: id, session: "ses_1" },
       { call: "key", copy: id, session: "ses_1", id, name: "AnswerKey", since: 0 },
       { call: "close", copy: id, session: "ses_1", id },
       { call: "stop", ...on },
       { call: "wake", ...on },
+      { call: "restart", ...on },
+      { call: "resize", ...on, size: 4 },
+      { call: "retry", ...on },
       { call: "remove", ...on, unpushed: "" },
       { call: "tune", ...on, quiet: "15m" },
       { call: "setup", ...on, setup: "npm ci", seenSetup: "" },
+      { call: "variables", ...on, variables: [], seenVariables: seenNone },
+      add,
       { call: "add-deck" },
     ]) {
-      expect((await call(asked)).status).toBe(503);
+      const sent = await proven();
+      const before = sent.length;
+      const answer = await call(asked);
+      expect([asked.call, answer.status, answer.error?.code]).toEqual([asked.call, 503, "refused"]);
+      expect(sent).toHaveLength(before);
     }
-    expect(sent).toHaveLength(listed);
-    vercel();
-    expect((await call({ call: "list" })).status).toBe(200);
-    vercel({ login: "" });
+    await proven();
     clock.mockReturnValue(1_010_001);
     expect((await call({ call: "list" })).status).toBe(503);
   });
