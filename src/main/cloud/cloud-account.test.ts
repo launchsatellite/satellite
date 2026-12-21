@@ -160,7 +160,7 @@ describe("the Vercel account", () => {
     expect([first.ran, first.check.mock.calls]).toEqual([[], []]);
     await first.open();
     await first.team();
-    first.stopAll();
+    await first.stopAll();
     const again = await account({ at: first.home });
     await again.glance();
     await again.team();
@@ -168,7 +168,7 @@ describe("the Vercel account", () => {
     again.vercel.signedIn = false;
     await again.open();
     await again.reach("signed-out");
-    again.stopAll();
+    await again.stopAll();
     const later = await account({ at: first.home });
     await later.glance();
     expect([later.ran, later.check.mock.calls]).toEqual([[], []]);
