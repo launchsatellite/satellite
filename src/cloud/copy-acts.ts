@@ -1,4 +1,5 @@
 import { setTimeout as delay } from "node:timers/promises";
+import { filesGoneAt } from "../shared/cloud-choices.ts";
 import { CloudRefusal, type CloudClient, type CopyTuning } from "./cloud-client.ts";
 import { minuteMs, unpushedSoFar, type CloudCopy, type CopyState } from "./cloud-copy.ts";
 import { hasWorkingAgent } from "./copy-quiet.ts";
@@ -104,9 +105,8 @@ export async function wakeCopy(
   signal: AbortSignal,
   reader = client,
 ): Promise<CloudCopy> {
-  const end = (await savedEnd(reader, copy)) ?? Infinity;
-  if (end <= Date.now()) {
-    throw new ActRefusal("gone", "That copy's files are gone after 30 unused days. Remove it.");
+  if ((await savedEnd(reader, copy)) === filesGoneAt) {
+    throw new ActRefusal("gone", "Vercel says that copy's files are gone. Remove it.");
   }
   await client.noteUnpushed(copy, unpushedSoFar(copy.unpushed));
   signal.throwIfAborted();
@@ -149,7 +149,7 @@ export async function savedEnd(
 ): Promise<number | null | undefined> {
   if (saved === null) return undefined;
   return client.savedUntil(saved).catch((error: unknown) => {
-    if (refused(error, goneStatus)) return 0;
+    if (refused(error, goneStatus)) return filesGoneAt;
     throw error;
   });
 }
