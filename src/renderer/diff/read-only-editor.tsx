@@ -5,11 +5,19 @@ import { drawnColumns } from "./read-only-options.ts";
 import { changeAnchors, stepChange, type ChangeStep, type SideChange } from "./change-steps.ts";
 import { confusableColumns, lookAlikeColumns, type ColumnRange } from "./look-alikes.ts";
 
-export interface DiffHandle {
-  step(direction: 1 | -1): ChangeStep | null;
+export type DiffSide = "original" | "modified";
+
+export interface NoteLines {
+  side: DiffSide;
+  start: number;
+  end: number;
 }
 
-export type DiffSide = "original" | "modified";
+export interface DiffHandle {
+  step(direction: 1 | -1): ChangeStep | null;
+  lines(): NoteLines | null;
+  reveal(lines: NoteLines): void;
+}
 
 const noBracketColours = { enabled: false, independentColorPoolPerBracketType: false };
 const longLineSentence =
@@ -83,6 +91,53 @@ export function stepTo(
   sideEditor.setPosition({ lineNumber: step.line, column: 1 });
   sideEditor.revealLinesInCenterIfOutsideViewport(first, last);
   return step;
+}
+
+export function chosenLines(
+  sideEditor: editor.ICodeEditor,
+  side: DiffSide,
+  pointed: boolean,
+): NoteLines | null {
+  const model = sideEditor.getModel();
+  const selection = sideEditor.getSelection();
+  if (model === null || selection === null || !pointed) return null;
+  const last = Math.max(1, gitLineCount(model));
+  const throughNext =
+    selection.endColumn === 1 && selection.endLineNumber > selection.startLineNumber;
+  const end = selection.endLineNumber - (throughNext ? 1 : 0);
+  return {
+    side,
+    start: Math.min(selection.startLineNumber, last),
+    end: Math.min(end, last),
+  };
+}
+
+export function revealNoted(sideEditor: editor.ICodeEditor, lines: NoteLines): void {
+  const model = sideEditor.getModel();
+  if (model === null) return;
+  const last = model.getLineCount();
+  const start = Math.min(Math.max(lines.start, 1), last);
+  const end = Math.min(Math.max(lines.end, start), last);
+  sideEditor.setSelection({
+    startLineNumber: start,
+    startColumn: 1,
+    endLineNumber: end,
+    endColumn: model.getLineMaxColumn(end),
+  });
+  sideEditor.revealLinesInCenterIfOutsideViewport(start, end);
+}
+
+export function notedMarks(noted: readonly NoteLines[], side: DiffSide) {
+  return noted
+    .filter((lines) => lines.side === side)
+    .map(({ start, end }) => ({
+      range: { startLineNumber: start, startColumn: 1, endLineNumber: end, endColumn: 1 },
+      options: {
+        isWholeLine: true,
+        linesDecorationsClassName: "review-noted",
+        lineNumberClassName: "review-noted-number",
+      },
+    }));
 }
 
 export function CutShort({ shown, plain = false }: { shown: boolean; plain?: boolean }) {

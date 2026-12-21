@@ -28,7 +28,9 @@ import { isWhole } from "../changes/change-words.ts";
 import { isUnopened } from "../changes/opened-files.ts";
 import { changesPlace, filesOf, useChanges, workspacePlace } from "../changes/use-changes.ts";
 import { useOpenDiffs } from "../changes/use-open-diffs.ts";
+import { usePaneNotes } from "../changes/use-pane-notes.ts";
 import { useReview, useVisit } from "../changes/use-review.ts";
+import { useReviewNotes } from "../changes/use-review-notes.ts";
 import { FilesView } from "../files/files-view.tsx";
 import { createCommandRegistry, type Command } from "../commands/command-registry.ts";
 import { CommandButton, CommandsProvider } from "../commands/commands-context.tsx";
@@ -351,6 +353,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     setToasts((queue) => afterDismiss(queue, Date.now()));
   }, []);
   const toast = toasts[0];
+  const reviewNotes = useReviewNotes();
   const { state, update } = useInterfaceState(initial, notify);
   const updates = useUpdates();
   const updateReady = readyVersion(updates);
@@ -1307,6 +1310,45 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const showSessions = useCallback(() => {
     setFront(null);
   }, []);
+  const findWorkspace = useCallback(
+    (ref: WorkspaceRef) => {
+      const project = projects?.find(({ id }) => id === ref.projectId);
+      const workspace = project?.workspaces.find(({ key }) => key === ref.workspace);
+      return project === undefined || workspace === undefined ? null : { project, workspace };
+    },
+    [projects],
+  );
+  const notesFolder = useCallback(
+    (ref: WorkspaceRef) => {
+      const found = findWorkspace(ref);
+      if (found === null) return null;
+      const folder = found.workspace.folder === "" ? found.project.folder : found.workspace.folder;
+      return { folder, branch: found.workspace.branch };
+    },
+    [findWorkspace],
+  );
+  const notesLabel = useCallback(
+    (ref: WorkspaceRef) => {
+      const found = findWorkspace(ref);
+      return found === null ? null : workspaceLabel(found.project, found.workspace);
+    },
+    [findWorkspace],
+  );
+  const paneNotes = usePaneNotes({
+    notes: reviewNotes,
+    here: changesHere,
+    sessions,
+    folderOf: notesFolder,
+    labelOf: notesLabel,
+    onShow: (tab) => {
+      if (changesHere === null || workspacePlace(tab.workspace) !== workspacePlace(changesHere)) {
+        select(tab.workspace);
+      }
+      sessions.activate(tab.key);
+    },
+    onOpen: openDiff,
+    notify,
+  });
   const viewsHere = hereText === null ? undefined : openViews.get(hereText);
   const openHere = (viewsHere?.keys ?? []).flatMap((key) =>
     tabViews.filter((view) => view.key === key),
@@ -1843,6 +1885,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       const forgot = await remove(projectId);
       if (forgot === undefined) return;
       forgetProject(projectId);
+      reviewNotes.forget((place) => place.startsWith(`${projectId}/`));
       if (filterNow.current.includes(projectId)) {
         changeFilter((current) => current.filter((id) => id !== projectId));
       }
@@ -1863,7 +1906,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       refresh();
       notify(forgotSentence(name, forgot, worktrees), "notice");
     },
-    [state.selected, remove, forgetProject, changeFilter, update, refresh, notify],
+    [state.selected, remove, forgetProject, reviewNotes, changeFilter, update, refresh, notify],
   );
   const closeRemoving = useCallback(() => {
     setRemoving(null);
@@ -1871,6 +1914,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const leaveArchived = (projectId: string, key: string) => {
     dropWorkspace(projectId, key);
     forgetWorkspace({ projectId, workspace: key });
+    reviewNotes.forget((place) => place === workspacePlace({ projectId, workspace: key }));
     update(
       (current) =>
         current.selected?.projectId === projectId && current.selected.workspace === key
@@ -3304,6 +3348,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                           onInline={setDiffInline}
                           onNarrow={setDiffNarrow}
                           review={review}
+                          notes={paneNotes}
                         />
                       )
                     }

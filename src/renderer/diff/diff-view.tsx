@@ -9,11 +9,15 @@ import { diffLanguage } from "./diff-language.ts";
 import { applyMonacoTheme } from "./monaco-environment.ts";
 import {
   CutShort,
+  chosenLines,
   lineMarks,
+  notedMarks,
   plainModel,
+  revealNoted,
   stepTo,
   type DiffHandle,
   type DiffSide,
+  type NoteLines,
 } from "./read-only-editor.tsx";
 import { drawnColumns, readOnlyOptions } from "./read-only-options.ts";
 
@@ -23,6 +27,7 @@ interface DiffViewProps {
   path: string;
   inline: boolean;
   labels: { original: string; modified: string };
+  noted: readonly NoteLines[];
   handle: Ref<DiffHandle>;
   onMoved: () => void;
 }
@@ -38,12 +43,27 @@ function changedLines(created: editor.IStandaloneDiffEditor, side: DiffSide): nu
   return lines;
 }
 
+function modifiedLineOf(created: editor.IStandaloneDiffEditor, line: number): number {
+  let shift = 0;
+  for (const change of created.getLineChanges() ?? []) {
+    const originalLast = change.originalEndLineNumber || change.originalStartLineNumber;
+    const modifiedLast = change.modifiedEndLineNumber || change.modifiedStartLineNumber;
+    const removed = change.originalEndLineNumber > 0;
+    if (removed && line >= change.originalStartLineNumber && line <= originalLast) {
+      return Math.max(change.modifiedStartLineNumber, 1);
+    }
+    if (originalLast < line) shift = modifiedLast - originalLast;
+  }
+  return Math.max(line + shift, 1);
+}
+
 export function DiffView({
   original,
   modified,
   path,
   inline,
   labels,
+  noted,
   handle,
   onMoved,
 }: DiffViewProps) {
@@ -57,6 +77,8 @@ export function DiffView({
   const shownPath = useRef<string>(null);
   const stepped = useRef(false);
   const focusedSide = useRef<DiffSide>("modified");
+  const pointed = useRef(false);
+  const notes = useRef<Record<DiffSide, editor.IEditorDecorationsCollection> | null>(null);
   const pendingView = useRef<editor.IDiffEditorViewState>(null);
   const revealed = useRef<Record<DiffSide, RevealedRange[]>>({ original: [], modified: [] });
   const [cutShort, setCutShort] = useState(false);
@@ -81,8 +103,37 @@ export function DiffView({
           direction,
         );
         stepping.current = false;
-        if (step !== null) stepped.current = true;
+        if (step !== null) {
+          stepped.current = true;
+          pointed.current = true;
+        }
         return step;
+      },
+      lines: () => {
+        const created = diffEditor.current;
+        if (created === null) return null;
+        const side = inline ? "modified" : focusedSide.current;
+        const sideEditor =
+          side === "original" ? created.getOriginalEditor() : created.getModifiedEditor();
+        return chosenLines(sideEditor, side, pointed.current);
+      },
+      reveal: (lines) => {
+        const created = diffEditor.current;
+        if (created === null) return;
+        if (inline && lines.side === "original") {
+          pointed.current = true;
+          revealNoted(created.getModifiedEditor(), {
+            side: "modified",
+            start: modifiedLineOf(created, lines.start),
+            end: modifiedLineOf(created, lines.end),
+          });
+          return;
+        }
+        const sideEditor =
+          lines.side === "original" ? created.getOriginalEditor() : created.getModifiedEditor();
+        focusedSide.current = lines.side;
+        pointed.current = true;
+        revealNoted(sideEditor, lines);
       },
     }),
     [inline],
@@ -119,9 +170,13 @@ export function DiffView({
     for (const sideEditor of [created.getOriginalEditor(), created.getModifiedEditor()]) {
       sideEditor.onMouseDown(() => {
         stepped.current = true;
+        pointed.current = true;
       });
       sideEditor.onDidChangeCursorPosition(() => {
         if (!stepping.current) moved.current();
+      });
+      sideEditor.onDidChangeCursorSelection((event) => {
+        if (event.source === "keyboard") pointed.current = true;
       });
     }
     const sides = {
@@ -129,6 +184,10 @@ export function DiffView({
       modified: created.getModifiedEditor(),
     };
     const marks = {
+      original: sides.original.createDecorationsCollection(),
+      modified: sides.modified.createDecorationsCollection(),
+    };
+    notes.current = {
       original: sides.original.createDecorationsCollection(),
       modified: sides.modified.createDecorationsCollection(),
     };
@@ -156,6 +215,7 @@ export function DiffView({
       model?.original.dispose();
       model?.modified.dispose();
       diffEditor.current = null;
+      notes.current = null;
       shownPath.current = null;
     };
   }, []);
@@ -173,7 +233,10 @@ export function DiffView({
     if (created === null) return;
     const previous = created.getModel();
     pendingView.current = shownPath.current === path ? created.saveViewState() : null;
-    if (shownPath.current !== path) stepped.current = false;
+    if (shownPath.current !== path) {
+      stepped.current = false;
+      pointed.current = false;
+    }
     const language = diffLanguage(path);
     const shown = {
       original: plainModel(original, language),
@@ -185,6 +248,11 @@ export function DiffView({
     previous?.original.dispose();
     previous?.modified.dispose();
   }, [original, modified, path]);
+
+  useEffect(() => {
+    notes.current?.original.set(notedMarks(noted, "original"));
+    notes.current?.modified.set(notedMarks(noted, "modified"));
+  }, [noted, original, modified, path]);
 
   return (
     <div className="flex h-full min-h-0 flex-col">

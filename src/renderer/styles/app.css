@@ -263,6 +263,16 @@ body,
   outline-offset: -1px;
 }
 
+.monaco-editor .review-noted {
+  border-left: 3px solid var(--lilac-edge);
+  margin-left: 2px;
+}
+
+.monaco-editor .line-numbers.review-noted-number {
+  color: var(--lilac-edge);
+  font-weight: 700;
+}
+
 @media not (forced-colors: active) {
   ::-webkit-scrollbar {
     width: 10px;

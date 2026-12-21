@@ -1,10 +1,10 @@
 # 006 Changes
 
-Status **Done** · Depends on **003**
+Status **In progress** · Depends on **003**
 
 ## Why
 
-Reviewing what an agent did is the user's main job. Changes shows the work of a workspace as diffs, live, without a trip to another tool.
+Reviewing what an agent did is the user's main job. Changes shows the work of a workspace as diffs, live, without a trip to another tool. Review notes close the loop, so the lines that raise a question go back to the agent that wrote them in one paste, with the file and the lines named, instead of a path and a line number typed out by hand for each.
 
 ## Scope
 
@@ -21,6 +21,10 @@ Reviewing what an agent did is the user's main job. Changes shows the work of a 
 - When the base branch has moved and files conflict, a banner says so and names them.
 - Large and binary files show a sentence instead of a diff.
 - Review by keyboard. While the keyboard is in the file list or the diff, J and K open the next and previous file of the view they are pressed in and N and P move the diff to the next and previous change, in Branch and Uncommitted alike. Opening a file from the list keeps the keyboard on its row. The arrow keys, Home and End move between rows, and Enter, Space or a click opens one. The diff's header shows the four keys where they fit, and which change of how many the diff stands on until the caret moves any other way or the diff changes. Staging a new text file's same bytes keeps it. A screen reader hears where each press landed. Once the open file has left the list, J and K open the nearest files still listed after and before it, and each workspace keeps its own place. Tab returns to the row that last held focus, and a press outside the diff tab never has its focus pulled back.
+- Review notes. In the diff tab, C or Add note opens a note on the lines selected on either side, or on the caret's line, and a line number clicked then another shift-clicked selects a range. The note box sits in a tray at the foot of the tab and names the file and the lines. Cmd+Enter, or Ctrl+Enter on Windows and Linux, or Add note keeps it, and Escape or Cancel drops it. Noted lines carry a lilac mark in the diff's gutter.
+- The tray lists the workspace's notes in the order they were added, each with its file, its lines and its words, and Remove. Picking a note opens its file in the diff tab, in the view it was written in, with its lines in view. Notes belong to the workspace, at most 50 of up to 4000 characters each, stay across files, views and workspaces, and live in memory, so a restart, archiving the workspace or removing its project drops them. A note on a file whose name holds hidden characters is refused with a sentence, as a dropped file with such a name is.
+- Add to the prompt pastes every note into one agent session's prompt and never presses Enter, then shows that session with the keyboard in it, so you add what you want done and send it yourself. It names the session as its tab does, such as Add to Claude Code's prompt, and its menu, shown when there is more than one, lists every Claude Code, Codex and Grok Build session of the workspace, then the session whose agent works in this worktree from another folder. With none of them it says to start an agent here first. A session that needs you, one that ended, or one whose agent has not turned bracketed paste on yet, as before its prompt first shows, refuses with a sentence and keeps the notes, so a line break in a note never acts as Enter. The notes leave the tray once pasted.
+- The paste opens with one line, which for a session in another folder names the workspace's folder and branch. Each note follows as its number, the file's path in that workspace, the lines and the side, after the change for the file as it is on disk, which both views share, or before the change as on the base or in the last commit, with a renamed file's old path for the base's side, and the words indented under it. In an inline diff a note on the base's lines reveals the nearest lines of the new version. It never quotes the file's lines, so the agent reads them itself under its own rules, and it goes through the same paste as dropped files, with control characters removed.
 - Changes is a panel of the rail ([015](../015-layout/spec.md)) and holds the list. Its header shows its file count and the lines added and removed in the files it lists. There is no total when the list is cut short or a listed text file has no count. Binary files, submodules and nested repositories add none.
 - Files are grouped by folder, top level files first and then each folder in path order, so a folder's own files come before its subfolders. The arrow keys, J and K follow that same order.
 - The panel is absent only when both views are known to be whole and empty. Where the main workspace is itself the base, Uncommitted alone decides. Any other missing base keeps the panel, which opens on Uncommitted while Branch says why it has nothing to compare. The conflict banner sits at the top of the list, so it shows only with the panel.
@@ -42,11 +46,14 @@ Reviewing what an agent did is the user's main job. Changes shows the work of a 
 | Prove a worktree is this repository's by comparing the links it and the repository hold | Run git inside it, open the paths those links name | A repository put in a worktree's place can stall git, and a path it names can reach a network share. |
 | Files grouped by folder in one fixed order | A collapsible tree, plain path order | A folder is named once, so a narrow row keeps its file name. Plain path order can put a subfolder between a folder's own files and split the group. |
 | Commits read with `rev-list` from the repository itself | `git log`, the pull request's list | `git log` follows the repository's own settings and can run the program they name for signatures. A pull request's list needs a pull request. |
-| Copy lines from the diff and paste them into the prompt | A button and a key that type a reference to the selected lines | People who need a few lines copy and paste them into the prompt, so a button, a command and a shortcut for it are not worth their place. |
+| Notes on lines, kept together and pasted into the agent session you pick, never sent | Copying lines and typing their place by hand, sending each note as you write it, pressing Enter for you, a reference without your words | A review collects several small objections while reading top to bottom, and one paste lets the agent act on them in one pass. Your words and a place are the whole message, and only you decide when an agent hears it. |
+| The file, the lines and the side, never the lines' text | Quoting the selected code in the paste | A repository's file text never reaches a prompt, since it can carry instructions. The agent reads the lines itself, under its own permissions and hooks. |
+| Notes in memory, per workspace | Saved notes, notes on the pull request on GitHub | They live only until they are pasted, as the diff tab does, and agents and GitHub own pull request threads. |
+| The tray at the foot of the diff tab | Note boxes drawn between the diff's lines | The diff stays a read-only view of the file, and the tray keeps every note of the workspace in one place to read before pasting. |
 
 ## Not in scope
 
-Review threads on diff lines, which GitHub shows. Conflicts show only as the banner in Changes, and the inbox does not list them.
+Review threads on diff lines and replies, which GitHub shows. Notes on a pull request's own diff on GitHub. Conflicts show only as the banner in Changes, and the inbox does not list them.
 
 ## Acceptance
 
@@ -66,3 +73,11 @@ Review threads on diff lines, which GitHub shows. Conflicts show only as the ban
 - [x] Rows, the arrow keys, J and K share one folder order, also from an open file that left the list. Proof, `folder-order.test.ts`, `review-keys.test.ts` and journey `changes`.
 - [x] The Commits panel lists a branch's commits without a pull request. A repository's signing program, pager, mailmap, external diff and file system monitor never run, and hostile subjects and empty messages still list each commit once. Proof, real git in `commit-list.test.ts`, which also shows that `git log` would run the signing program, and journey `changes`.
 - [x] After a failed read, Commits keeps the same branch's list marked as from the last good read, never shows another branch's once the answer names it, and shows the error after an empty list. Proof, `kept-commits.test.ts`.
+- [ ] A note on a selected range, a caret line, a removed line and a renamed file's base side each name the right path, lines and side in the paste, and hidden characters in a name refuse the note. Proof, unit tests on the paste.
+- [ ] C and Add note open the note box on the selection, Cmd+Enter keeps the note, the gutter marks its lines, picking it in the tray brings them into view, and Add to Claude Code's prompt pastes every note into the session without Enter and empties the tray. Proof, journey `changes` reading the stand-in's input.
+- [ ] A session that needs you and one before its prompt shows refuse the notes, type nothing and keep them, and the menu lists a lead session from another folder, whose paste names the worktree's folder and branch. Proof, journey `agent-work` and two driver runs on `needs-permission` and `slow-start`.
+- [ ] The tray and the note box read well in light, dark and Dracula, 1440 and 1024 wide. Proof, by eye on `mixed-changes`.
+
+## Next
+
+- A Review tab that stacks every changed file of the view in one scroll, as a pull request's files read on GitHub, with the same notes, keys and tray, and Viewed on each file, cleared when the file changes again. It follows the review notes as its own pull request.

@@ -1,5 +1,5 @@
 {
-  "description": "A repo whose lead Claude Code session in main hands work to a subagent. The workspace billing is Satellite's own, and the worktree auth sits in the repository's .claude/worktrees as an agent makes it. After a prompt the stand-in posts a subagent's edit of src/login.ts in auth, then once the journey marks subagent-done it posts that subagent's stop and ends its turn. Satellite is set to the light theme.",
+  "description": "A repo whose lead Claude Code session in main, with bracketed paste on as Claude Code's prompt turns it on, hands work to a subagent. The workspace billing is Satellite's own, and the worktree auth sits in the repository's .claude/worktrees as an agent makes it. After a prompt the stand-in posts a subagent's edit of src/login.ts in auth, then once the journey marks subagent-done it posts that subagent's stop and ends its turn. Satellite is set to the light theme.",
   "repo": [
     {
       "write": {
@@ -52,7 +52,7 @@
     "version": "2.1.78 (Claude Code stand-in)",
     "script": [
       {
-        "print": "Claude Code stand-in\r\n> "
+        "print": "Claude Code stand-in\r\n\u001b[?2004h> "
       },
       {
         "await": "\r"

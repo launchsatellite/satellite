@@ -37,6 +37,7 @@ export interface Review {
   reached: string | null;
   said: { text: string; count: number };
   shown: ShownText | null;
+  handle: DiffHandle | null;
   onHandle: (handle: DiffHandle | null) => void;
   onShown: (shown: ShownText | null) => void;
   onMoved: () => void;
@@ -44,7 +45,7 @@ export interface Review {
 
 const noDiffSentence = "No diff of this file is on screen to move through.";
 
-function typesText(target: EventTarget): boolean {
+export function typesText(target: EventTarget): boolean {
   if (!(target instanceof HTMLElement)) return false;
   if (target.isContentEditable) return true;
   return (
@@ -170,6 +171,7 @@ export function useReview({
     reached: stillThere ? reached.at : null,
     said,
     shown,
+    handle,
     onHandle: setHandle,
     onShown,
     onMoved,
