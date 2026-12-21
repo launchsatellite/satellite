@@ -59,7 +59,7 @@ afterEach(() => {
 });
 
 describe("createCopyAsks", () => {
-  it("sends nothing to a copy that is asleep or being acted on", async () => {
+  it("reads nothing in a copy that is asleep or being acted on, and still stops a process", async () => {
     const asleep = await asking("asleep");
     expect(await asleep.asks.reads("files.list")({ ...here, folders: [""] })).toEqual(notOn);
     expect(await asleep.asks.processes({ copy: id })).toEqual(notOn);
@@ -69,6 +69,13 @@ describe("createCopyAsks", () => {
     void stopping.follower.act(stop);
     expect(await stopping.asks.reads("files.list")({ ...here, folders: [""] })).toEqual(notOn);
     expect([...asleep.sent, ...stopping.sent]).toEqual([]);
+    const changing = await asking();
+    void changing.follower.tune({ copy: id, quiet: "15m", run: { madeAt: 1, since: 1 } });
+    expect(await changing.asks.reads("files.list")({ ...here, folders: [""] })).toEqual(notOn);
+    expect(await changing.asks.processes({ copy: id })).toEqual(notOn);
+    void changing.asks.stopProcess({ copy: id, pid: 7, started: 1 });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(changing.sent.map(({ channel }) => channel)).toEqual(["processes.stop"]);
   });
 
   it("runs four reads at once in a copy and lets a stop pass them", async () => {
@@ -134,20 +141,35 @@ describe("createCopyAsks", () => {
     expect(lookAgain).toHaveBeenCalledOnce();
   });
 
-  it("stops a search at the next one and every read once the page is hidden", async () => {
+  it("walks one search at a time, drops a superseded one and waits for reads in flight", async () => {
     const { asks, follower, sent, signals, answer } = await asking();
     const first = asks.reads("files.find")({ ...here, query: "c" });
     await vi.advanceTimersByTimeAsync(0);
     const second = asks.reads("files.find")({ ...here, query: "ca" });
     await vi.advanceTimersByTimeAsync(0);
-    expect(signals.map((signal) => signal?.aborted)).toEqual([true, false]);
+    const third = asks.reads("files.find")({ ...here, query: "car" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sent.map(({ request }) => request)).toEqual([{ ...here, query: "c" }]);
+    expect(await second).toEqual(stopped);
+    expect(signals).toEqual([undefined]);
+    await answer({ kind: "failed", message: "Late." });
+    expect(await first).toEqual(stopped);
+    expect(sent.map(({ request }) => request)).toEqual([
+      { ...here, query: "c" },
+      { ...here, query: "car" },
+    ]);
+    const files = ["a", "b", "c"].map((path) =>
+      asks.reads("files.read")({ ...here, path, known: null }),
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    const waiting = asks.reads("files.read")({ ...here, path: "d", known: null });
     follower.seen(false);
     await vi.advanceTimersByTimeAsync(30_000);
-    expect(signals[1]?.aborted).toBe(true);
-    await answer({ kind: "failed", message: "Cut." });
-    await answer({ kind: "failed", message: "Cut." });
-    expect(await Promise.all([first, second])).toEqual([stopped, stopped]);
-    expect(await asks.reads("files.find")({ ...here, query: "car" })).toEqual(stopped);
-    expect(sent).toHaveLength(2);
+    expect(await waiting).toEqual(stopped);
+    expect(sent).toHaveLength(5);
+    for (let at = 0; at < 4; at += 1) await answer({ kind: "failed", message: "Cut." });
+    expect(await Promise.all([third, ...files])).toEqual([stopped, stopped, stopped, stopped]);
+    expect(await asks.reads("files.find")({ ...here, query: "cart" })).toEqual(stopped);
+    expect(sent).toHaveLength(5);
   });
 });

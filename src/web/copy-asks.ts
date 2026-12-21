@@ -15,6 +15,7 @@ import type { WebApi } from "./web-api-client.ts";
 type ReadChannel = Exclude<AskedChannel, "processes.list" | "processes.stop">;
 interface CopyReads {
   readonly inSlot: ReturnType<typeof createReadQueue>;
+  readonly findSlot: ReturnType<typeof createReadQueue>;
   finding: AbortController;
 }
 
@@ -36,6 +37,7 @@ export function createCopyAsks(
   const readsOf = (place: string): CopyReads => {
     const made = queues.get(place) ?? {
       inSlot: createReadQueue(readsAtOnce, readsWaiting, queueFull),
+      findSlot: createReadQueue(1, 1, queueFull),
       finding: new AbortController(),
     };
     queues.set(place, made);
@@ -46,14 +48,15 @@ export function createCopyAsks(
     place: string,
     channel: C,
     request: BridgeRequest<C>,
-    signal?: AbortSignal,
+    isRead = true,
   ): Promise<BridgeResult<BridgeResponse<C>>> => {
     const copy = copies.running(place);
-    if (copy === null || copy.isBusy) return refused("refused", "That copy isn't on.");
+    const isActing = isRead && copies.read().busy.has(place);
+    if (copy === null || copy.isBusy || isActing) return refused("refused", "That copy isn't on.");
     const { problem } = copies.read();
     if (problem !== null) return problemResult(problem);
     const asked = { call: "ask", copy: copy.id, session: copy.session, channel, request } as const;
-    const reply = await api.ask(asked, answers[channel].response, signal);
+    const reply = await api.ask(asked, answers[channel].response);
     copies.heard(reply);
     if (reply.ok) return reply;
     if (reply.problem.kind === "refused" && reply.problem.code === "changed") copies.lookAgain();
@@ -74,11 +77,14 @@ export function createCopyAsks(
     }
     const stop = AbortSignal.any(ends);
     const stopped = refused("refused", "That read was stopped.");
+    const work = async () => {
+      const result = await ask(place, channel, request);
+      return stop.aborted ? stopped : result;
+    };
     try {
-      return await reads.inSlot(stop, async () => {
-        const result = await ask(place, channel, request, stop);
-        return stop.aborted ? stopped : result;
-      });
+      return await (channel === "files.find"
+        ? reads.findSlot(stop, () => reads.inSlot(stop, work))
+        : reads.inSlot(stop, work));
     } catch (error) {
       if (stop.aborted) return stopped;
       if (error instanceof BridgeFailure) return refused(error.code, error.message);
@@ -89,7 +95,7 @@ export function createCopyAsks(
   return {
     processes: ({ copy }: BridgeRequest<"cloud.processes">) => read(copy, "processes.list", {}),
     stopProcess: ({ copy, pid, started }: BridgeRequest<"cloud.stop-process">) =>
-      ask(copy, "processes.stop", { pid, started }),
+      ask(copy, "processes.stop", { pid, started }, false),
     reads:
       <C extends ReadChannel>(channel: C) =>
       (request: BridgeRequest<C>) =>
