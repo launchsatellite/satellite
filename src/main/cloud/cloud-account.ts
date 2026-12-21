@@ -175,6 +175,7 @@ export function createCloudAccount({
       await vercel.keepConnected(next.state === "connected").catch((error: unknown) => {
         console.error("Satellite could not note the Vercel connection", error);
       });
+      if (signal.aborted) return;
     }
     show(next);
   };
