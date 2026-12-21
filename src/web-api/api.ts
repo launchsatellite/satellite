@@ -118,6 +118,8 @@ async function baseOf(client: CloudClient): Promise<WebBase> {
   return { ready: agents.length > 0, agents, plan: planNow() };
 }
 
+const unfinished = "This copy didn't finish setting up. Try again, or remove it.";
+
 async function reportOf(
   client: CloudClient,
   { kind, network, session }: CloudCopy,
@@ -142,10 +144,23 @@ async function reportOf(
       failed = trouble(error);
     }
   }
+  if (kind === "project" && failed instanceof UnpreparedCopy) {
+    throw new WebRefusal(409, "unprepared", unfinished);
+  }
   const isDeck = kind === "deck" && isWithin(network, newNetwork);
   if (!isDeck || !(failed instanceof UnpreparedCopy)) throw failed;
   await callKit(client, session, "prepare", deckCall, prepareMs);
   return read();
+}
+
+async function isStuck(client: CloudClient, session: string): Promise<boolean> {
+  return readReport(client, session).then(
+    ({ step }) => step === "failed",
+    (error: unknown) => {
+      if (error instanceof UnpreparedCopy) return true;
+      throw error;
+    },
+  );
 }
 
 function requestInside(copy: string, request: unknown): unknown {
@@ -219,9 +234,7 @@ async function act(
       );
       break;
     case "retry":
-      if ((await readReport(client, copy.session)).step !== "failed") {
-        throw new ActRefusal("changed", movedOn);
-      }
+      if (!(await isStuck(client, copy.session))) throw new ActRefusal("changed", movedOn);
       await retryCopy(client, copy);
       break;
     case "remove":

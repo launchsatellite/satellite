@@ -462,6 +462,17 @@ describe("the copies it shows", () => {
   });
 });
 
+describe("a copy that didn't finish setting up", () => {
+  it("shows as failed at its last step, so Try again and Remove are offered", async () => {
+    const sentence = "This copy didn't finish setting up. Try again, or remove it.";
+    const unprepared = { kind: "refused", code: "unprepared", message: sentence } as const;
+    const { follower, shown } = await managed({ report: () => Promise.resolve(no(unprepared)) });
+    follower.follow(id);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(shown()).toMatchObject({ state: "failed", step: "failed", problem: sentence });
+  });
+});
+
 describe("adding a copy", () => {
   const other = { ...copy, id: "1c7a3e1f-7b4d-4d2f-8b63-1d9a6e4c8b22", repository: "acme/new" };
   const choices = { agent: "claude", size: 2, quiet: "30m", setup: "" } as const;

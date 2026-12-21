@@ -38,6 +38,7 @@ export interface RunningCopy {
 interface Known extends ViewedCopy {
   readonly copy: WebCopy;
   readonly hasOpened: boolean;
+  readonly isUnprepared: boolean;
   readonly readAt: number;
 }
 interface Acting {
@@ -164,7 +165,14 @@ export function createCopyFollower(api: WebApi) {
     const all = known === null ? null : [...known.entries()];
     const free = plan === undefined ? null : isFree(plan);
     followed = {
-      copies: all?.flatMap(([place, one]) => shownCopy(one, acting.get(place)?.act, free)) ?? null,
+      copies:
+        all?.flatMap(([place, one]) =>
+          shownCopy(one, acting.get(place)?.act, free).map((view) =>
+            one.isUnprepared && view.state === "on"
+              ? { ...view, state: "failed" as const, step: "failed" as const }
+              : view,
+          ),
+        ) ?? null,
       unnamed: (all ?? []).flatMap(([, { copy }]) =>
         copy.kind === "project" && copy.repository === null ? [copy] : [],
       ),
@@ -223,11 +231,14 @@ export function createCopyFollower(api: WebApi) {
     const { quiet, changedAt } = one.copy;
     const heard = reply.ok
       ? {
-          ...{ report: reply.value, problem: null },
+          ...{ report: reply.value, problem: null, isUnprepared: false },
           hasOpened: one.hasOpened || reply.value.step === "ready",
           quietAt: quietAt(quiet, changedAt, reply.value, now),
         }
-      : { report: null, problem: unreadSentence(reply.problem), quietAt: null };
+      : {
+          ...{ report: null, problem: unreadSentence(reply.problem), quietAt: null },
+          isUnprepared: reply.problem.kind === "refused" && reply.problem.code === "unprepared",
+        };
     known = new Map(known).set(place, { ...one, ...heard, readAt: now });
     show();
   };
@@ -295,7 +306,8 @@ export function createCopyFollower(api: WebApi) {
         const isSame = before?.copy.session === copy.session && copy.state === "on";
         if (isSame && !ended.includes(place)) return [place, { ...before, copy }] as const;
         const unread = { report: null, problem: null, isNew: false, quietAt: null, readAt: 0 };
-        return [place, { ...unread, copy, hasOpened: isSame && before.hasOpened }] as const;
+        const unknown = { ...unread, isUnprepared: false };
+        return [place, { ...unknown, copy, hasOpened: isSame && before.hasOpened }] as const;
       }),
     );
     const isMoving = copies.some(({ state }) => state === "waking" || state === "stopping");
@@ -421,7 +433,7 @@ export function createCopyFollower(api: WebApi) {
         const id = placeOf(reply.value);
         const one = {
           ...{ copy: reply.value, report: null, problem: null, isNew: false, quietAt: null },
-          ...{ hasOpened: false, readAt: 0 },
+          ...{ hasOpened: false, readAt: 0, isUnprepared: false },
         };
         known = new Map(known).set(id, one);
         show();

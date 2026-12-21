@@ -694,6 +694,16 @@ describe("the web app's function", () => {
     expect(broken.sent.at(-1)).toBe("DELETE /satellite-deck");
   }, 15_000);
 
+  it("says a project copy didn't finish setting up, and prepares it again on Try again", async () => {
+    const unprepared = vercel({ unread: "This copy isn't prepared yet." });
+    const ask = { call: "report", copy: id, session: "ses_1", since: null };
+    const { status, error } = await call(ask);
+    expect([status, error?.code]).toEqual([409, "unprepared"]);
+    expect(unprepared.commands.some((args) => args[1] === "prepare")).toBe(false);
+    expect((await call({ call: "retry", ...on })).status).toBe(200);
+    expect(unprepared.commands.filter((args) => args[1] === "prepare")).toHaveLength(1);
+  });
+
   it("prepares a Deck's copy again only when its script says it isn't prepared", async () => {
     const ask = { call: "report", copy: deckCopy, session: "ses_1", since: null };
     const fresh = vercel({ unread: "This copy isn't prepared yet." });

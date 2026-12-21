@@ -30,6 +30,7 @@ const webCode = z.enum([
   "changed",
   "unconfirmed",
   "copy-refused",
+  "unprepared",
 ]);
 
 export const addedRepository = githubRepository.refine((name) => !/\.git$/i.test(name));
