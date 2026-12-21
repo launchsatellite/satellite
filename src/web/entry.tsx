@@ -1,6 +1,7 @@
 import "./no-eval.ts";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { openLinksOnPlainClick } from "../renderer/terminal/terminal-keys.ts";
 import { createCopyFollower } from "./copy-follower.ts";
 import { webApi } from "./web-api-client.ts";
 import { createWebBridge } from "./web-bridge.ts";
@@ -34,6 +35,7 @@ const { copy, theme } = readInterface(() => window.localStorage);
 showWebTheme(theme);
 const places = createWebPlaces(window, matchMedia(phone).matches ? null : copy);
 followTerminalTouches(document);
+openLinksOnPlainClick(() => matchMedia("(pointer: coarse)").matches);
 document.addEventListener("visibilitychange", follow);
 follow();
 

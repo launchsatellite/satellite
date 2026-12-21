@@ -300,9 +300,14 @@ function parseStep(raw: string): Step {
     }
     case "back":
       return step(({ session }) =>
-        session.page.evaluate(() => {
-          history.back();
-        }),
+        session.page.evaluate(
+          () =>
+            new Promise<void>((resolve) => {
+              addEventListener("popstate", () => setTimeout(resolve), { once: true });
+              setTimeout(resolve, 500);
+              history.back();
+            }),
+        ),
       );
     case "wait": {
       const ms = boundedInt(needsValue(), name, 0, waitLimitMs);

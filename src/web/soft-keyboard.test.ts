@@ -10,5 +10,9 @@ describe("roomAbove", () => {
       top: 12,
       height: 508,
     });
+    expect(roomAbove(844, { height: 254, scale: 2, pageTop: 300 })).toEqual({
+      top: 300,
+      height: 254,
+    });
   });
 });

@@ -2,7 +2,11 @@
 
 @source "../renderer";
 
-@custom-variant phone (@media (width < 700px), (height < 500px));
+@custom-variant phone {
+  @media (width < 700px), (height < 500px) {
+    @slot;
+  }
+}
 @custom-variant touch (@media (pointer: coarse));
 
 @layer base {

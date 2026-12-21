@@ -77,7 +77,14 @@ export function createWebPlaces(browser: Browser, last: string | null) {
     write({ page: "copy", copy: last, workspace: "main" }, false);
   }
   let isCovering = false;
+  let isLeaving = false;
   const heed = () => {
+    const wasLeaving = isLeaving;
+    isLeaving = false;
+    if (wasLeaving && isCovering && !keptNow().isCovered) {
+      write(place, true, true);
+      return;
+    }
     if (keptNow().isCovered && !isCovering) {
       history.back();
       return;
@@ -110,7 +117,9 @@ export function createWebPlaces(browser: Browser, last: string | null) {
     },
     uncover: () => {
       isCovering = false;
-      if (keptNow().isCovered) history.back();
+      if (!keptNow().isCovered) return;
+      isLeaving = true;
+      history.back();
     },
     swap: (next: WebPlace) => {
       write(next, false);

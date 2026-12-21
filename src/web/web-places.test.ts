@@ -4,7 +4,7 @@ import { createWebPlaces, placeIn, type WebPlace } from "./web-places.ts";
 const id = "0b6f2d0e-6a3c-4c1e-9a52-0c8f5d3b7a11";
 const worktree = "3c9d7a42-5e18-4b6f-8d21-7f0a9b4c6e52";
 
-function browserAt(hash: string, state: unknown = null) {
+function browserAt(hash: string, state: unknown = null, isLate = false) {
   const pages = [{ hash, state, address: "" }];
   const heard = new Set<() => void>();
   const at = () => pages.at(-1) ?? { hash: "", state: null, address: "" };
@@ -13,9 +13,14 @@ function browserAt(hash: string, state: unknown = null) {
     state: next,
     address,
   });
-  const back = vi.fn(() => {
+  const late: (() => void)[] = [];
+  const step = () => {
     pages.pop();
     for (const listener of heard) listener();
+  };
+  const back = vi.fn(() => {
+    if (isLate) late.push(step);
+    else step();
   });
   const browser = {
     location: {
@@ -43,7 +48,10 @@ function browserAt(hash: string, state: unknown = null) {
     pages.push({ ...page, address: "" });
     for (const listener of heard) listener();
   };
-  return { browser, pages, back, arrive };
+  const land = () => {
+    for (const one of late.splice(0)) one();
+  };
+  return { browser, pages, back, arrive, land };
 }
 
 describe("placeIn", () => {
@@ -131,6 +139,24 @@ describe("createWebPlaces", () => {
     for (const adding of ["<img src=x>", 1, { a: 1 }]) {
       expect(createWebPlaces(browserAt("#add", { adding }).browser, null).adding()).toBeNull();
     }
+  });
+
+  it("keeps a cover opened while the Back that closed the one before is still on its way", () => {
+    const { browser, pages, land } = browserAt("", null, true);
+    const places = createWebPlaces(browser, null);
+    places.cover();
+    places.uncover();
+    places.cover();
+    const seen: boolean[] = [];
+    places.subscribe(() => seen.push(places.isCovered()));
+    land();
+    expect(places.isCovered()).toBe(true);
+    expect(pages).toHaveLength(2);
+    expect(seen).not.toContain(false);
+    places.uncover();
+    land();
+    expect(places.isCovered()).toBe(false);
+    expect(pages).toHaveLength(1);
   });
 
   it("steps back from a covered place reached with nothing open, after a reload or Forward", () => {

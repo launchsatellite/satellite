@@ -21,7 +21,7 @@ export function followTerminalTouches(page: Document): void {
       last = null;
       if (screen === null || touch === undefined || touches.length !== 1) return;
       last = touch.clientY;
-      forgetLinks(screen, touch);
+      if (terminal?.classList.contains("enable-mouse-events") === false) forgetLinks(screen, touch);
     },
     { passive: true },
   );
