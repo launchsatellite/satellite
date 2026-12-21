@@ -1,12 +1,12 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { filesGoneAt } from "../shared/cloud-choices.ts";
-import { CloudRefusal, type CloudClient, type CopyTuning } from "./cloud-client.ts";
+import { CloudRefusal, CopyReplaced, type CloudClient, type CopyTuning } from "./cloud-client.ts";
 import { minuteMs, unpushedSoFar, type CloudCopy, type CopyState } from "./cloud-copy.ts";
 import { hasWorkingAgent, readReport, stopNoted } from "./copy-renewal.ts";
 import { unpushedIn, type ReadCopy } from "./unpushed-work.ts";
 
 export type CopyAct = "stop" | "restart" | "resize" | "wake" | "remove";
-export type SeenCopy = Pick<CloudCopy, "id" | "state" | "session">;
+export type SeenCopy = Pick<CloudCopy, "id" | "state" | "session" | "madeAt">;
 export type ActTrouble = "gone" | "changed" | "unconfirmed";
 
 const goneEveryMs = 3000;
@@ -50,11 +50,11 @@ async function readNow(
 
 async function isGone(
   client: CloudClient,
-  { id, saved }: CloudCopy,
+  { id, saved, madeAt }: CloudCopy,
   signal: AbortSignal,
 ): Promise<boolean> {
   const others = await client.list(signal);
-  if (others.some((copy) => copy.id === id)) return false;
+  if (others.some((copy) => copy.id === id && copy.madeAt === madeAt)) return false;
   if (saved === null || others.some((copy) => copy.saved === saved)) return true;
   return client.savedUntil(saved).then(
     () => false,
@@ -82,7 +82,8 @@ export async function freshCopy(
       ? new ActRefusal("unconfirmed", unlisted)
       : new ActRefusal("gone", "That copy is gone.");
   }
-  if (fresh.state !== seen.state || (!isRemoval && fresh.session !== seen.session)) {
+  const isOther = fresh.madeAt !== seen.madeAt || (!isRemoval && fresh.session !== seen.session);
+  if (fresh.state !== seen.state || isOther) {
     throw new ActRefusal("changed", movedOn);
   }
   return fresh;
@@ -222,7 +223,8 @@ export async function removeCopy(
   if (unpushedIn(one) !== unpushed) {
     throw new ActRefusal("changed", "Its unpushed work changed meanwhile. Look again.");
   }
-  await client.remove(one.copy).catch((error: unknown) => {
+  await client.remove(one.copy, one.copy.madeAt).catch((error: unknown) => {
+    if (error instanceof CopyReplaced) throw new ActRefusal("changed", movedOn);
     throw refused(error, goneStatus) ? new ActRefusal("unconfirmed", unlisted) : error;
   });
   for (let tries = 0; tries < goneTries && !signal.aborted; tries += 1) {

@@ -19,7 +19,7 @@ const session = {
   ...{ id, program: "claude", agent: "claude", workspace: "main", title: "", failure: null },
   ...{ reported: true, since: 1, activeAt: 1, createdAt: 1, places: [] },
 };
-const on = { copy: id, state: "on", session: "ses_1" };
+const on = { copy: id, state: "on", session: "ses_1", madeAt: 1 };
 const asleep = { ...on, state: "asleep" };
 const sandbox = (kind: string, name: string, status: string) => ({
   ...{ name: `satellite-${name}`, status, currentSessionId: "ses_1", createdAt: 1 },
@@ -248,6 +248,8 @@ describe("the web app's function", () => {
     const remove = { call: "remove", ...on };
     const { sent } = vercel();
     expect((await call({ ...remove, unpushed: "fix/old" })).error?.code).toBe("changed");
+    const other = { ...remove, unpushed: "fix/login", madeAt: 2 };
+    expect((await call(other)).error?.code).toBe("changed");
     expect(sent).not.toContain(`DELETE /satellite-${id}`);
     expect((await call({ ...remove, unpushed: "fix/login" })).status).toBe(200);
     expect(sent.slice(-3)).toEqual([

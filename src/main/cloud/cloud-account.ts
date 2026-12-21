@@ -357,10 +357,10 @@ export function createCloudAccount({
         const { region } = await readyBase();
         return { id: copies.addDeck(region) };
       },
-      "cloud.act": async ({ copy, act, unpushed, size }) => {
+      "cloud.act": async ({ copy, act, ...seen }) => {
         allow();
         if (act !== "stop" && act !== "remove") await recheckTeam();
-        await copies.act(copy, act, unpushed, size);
+        await copies.act(copy, act, seen);
         return {};
       },
       "cloud.tune": async ({ copy, ...asked }) => {

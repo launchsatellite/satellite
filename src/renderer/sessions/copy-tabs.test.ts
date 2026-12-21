@@ -19,6 +19,7 @@ const copy = (more: Partial<CloudCopyView> = {}): CloudCopyView => ({
   ...{ id: "copy", repository: "acme/shop", agent: "claude", size: 2, quiet: "30m" },
   ...{
     state: "on",
+    madeAt: 1,
     working: false,
     unpushed: "",
     since: 0,

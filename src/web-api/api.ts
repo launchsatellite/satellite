@@ -62,10 +62,10 @@ function clientOf(pass: ProjectPass): CloudClient {
 
 function shown(copy: CloudCopy): WebCopy {
   const { kind, id, repository, agent, quiet, keep, unpushed, state, session } = copy;
-  const { size, region, network, changedAt, limitMs, deletedAt } = copy;
+  const { size, region, network, changedAt, madeAt, limitMs, deletedAt } = copy;
   return {
     ...{ kind, id, repository, agent, quiet, keep, unpushed, state, session },
-    ...{ size, region, network, changedAt, limitMs, deletedAt },
+    ...{ size, region, network, changedAt, madeAt, limitMs, deletedAt },
   };
 }
 
@@ -88,10 +88,11 @@ async function act(
   client: CloudClient,
   asked: Extract<WebCall, { state: CopyState }>,
 ): Promise<WebAnswer<null>> {
-  const { call, copy: id, state, session } = asked;
+  const { call, copy: id, state, session, madeAt } = asked;
   if (!fitsAct(call, state)) throw new ActRefusal("changed", movedOn);
   const signal = AbortSignal.timeout(actMs);
-  const copy = await freshCopy(client, { id, state, session }, call === "remove", signal);
+  const seen = { id, state, session, madeAt };
+  const copy = await freshCopy(client, seen, call === "remove", signal);
   const one = { copy, report: null, problem: null };
   if (call === "stop") await stopCopy(client, one, unread);
   else if (call === "wake") await wakeCopy(client, copy, signal);
