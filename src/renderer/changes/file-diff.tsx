@@ -24,6 +24,7 @@ import { pollDelay } from "../ui/refresh-schedule.ts";
 import { changesPlace, fileVersion, sameDiff, type ListedChanges } from "./use-changes.ts";
 
 export interface ShownText {
+  view: ChangesView;
   path: string;
   letter: ChangeLetter;
   current: boolean;
@@ -298,8 +299,10 @@ export function FileDiff({
   const current = drawn?.key === key;
   const matches = current || (shown !== null && sameDiff(shown, file));
   useEffect(() => {
-    onShown(shown === null ? null : { path: shown.path, letter: shown.letter, current: matches });
-  }, [shown, matches, onShown]);
+    onShown(
+      shown === null ? null : { view, path: shown.path, letter: shown.letter, current: matches },
+    );
+  }, [view, shown, matches, onShown]);
   useEffect(
     () => () => {
       onShown(null);
@@ -327,7 +330,7 @@ export function FileDiff({
               sides={drawn.sides}
               file={drawn.file}
               inline={inline}
-              noted={noted}
+              noted={stale ? [] : noted}
               handle={handle}
               onMoved={onMoved}
             />

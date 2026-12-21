@@ -123,6 +123,9 @@ export function SideView({
     made.onDidChangeCursorPosition(() => {
       if (!stepping.current) moved.current?.();
     });
+    made.onDidChangeCursorSelection((event) => {
+      if (event.source === "keyboard") pointed.current = true;
+    });
     const stopTheme = onThemeChange(applyMonacoTheme);
     return () => {
       stopTheme();

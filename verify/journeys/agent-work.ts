@@ -50,12 +50,16 @@ async function sendsNotesToTheLead(session: AppSession): Promise<void> {
   await waitUntil(
     async () => {
       typed = await standInInput(session, before);
-      return typed.includes("Is this the login you meant?");
+      return typed.includes("Is this the login you meant?") && typed.endsWith("\u001b[201~");
     },
     promptTimeoutMs,
     () => `the lead's prompt never got the notes, it read ${JSON.stringify(typed)}`,
   );
   assert.match(typed, /in the worktree at .*worktrees[\\/]auth, branch auth\. /u);
+  assert.ok(
+    typed.startsWith("\u001b[200~") && typed.split("\u001b[200~").length === 2,
+    `the notes were not one bracketed paste: ${JSON.stringify(typed)}`,
+  );
   await waitUntil(
     async () =>
       (await page.getByTestId("workspace-repo-main").getAttribute("aria-current")) === "true",

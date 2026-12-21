@@ -339,7 +339,7 @@ async function addsNotesToThePrompt(session: AppSession): Promise<void> {
   await waitUntil(
     async () => {
       typed = await standInInput(session, before);
-      return typed.includes("Check the callers.");
+      return typed.includes("Check the callers.") && typed.endsWith("\u001b[201~");
     },
     waitMs,
     () => `the notes never reached the prompt, it read ${JSON.stringify(typed)}`,
@@ -357,7 +357,15 @@ async function addsNotesToThePrompt(session: AppSession): Promise<void> {
       `the paste lacked ${JSON.stringify(line)}: ${JSON.stringify(typed)}`,
     );
   }
-  assert.ok(!/[\r\n]$/u.test(typed), `the paste ended with a line break: ${JSON.stringify(typed)}`);
+  assert.ok(
+    typed.startsWith("\u001b[200~") && typed.endsWith("\u001b[201~"),
+    `the paste was not one bracketed paste: ${JSON.stringify(typed)}`,
+  );
+  assert.equal(typed.split("\u001b[200~").length, 2, "the paste was split");
+  assert.ok(
+    !/[\r\n]$/u.test(typed.slice(0, -"\u001b[201~".length)),
+    `the paste ended with a line break: ${JSON.stringify(typed)}`,
+  );
   await page.getByTestId("review-tray").waitFor({ state: "detached", timeout: waitMs });
   await page.getByTestId("terminal").waitFor({ timeout: waitMs });
 }

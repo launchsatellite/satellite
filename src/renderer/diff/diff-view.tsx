@@ -43,6 +43,20 @@ function changedLines(created: editor.IStandaloneDiffEditor, side: DiffSide): nu
   return lines;
 }
 
+function modifiedLineOf(created: editor.IStandaloneDiffEditor, line: number): number {
+  let shift = 0;
+  for (const change of created.getLineChanges() ?? []) {
+    const originalLast = change.originalEndLineNumber || change.originalStartLineNumber;
+    const modifiedLast = change.modifiedEndLineNumber || change.modifiedStartLineNumber;
+    const removed = change.originalEndLineNumber > 0;
+    if (removed && line >= change.originalStartLineNumber && line <= originalLast) {
+      return Math.max(change.modifiedStartLineNumber, 1);
+    }
+    if (originalLast < line) shift = modifiedLast - originalLast;
+  }
+  return Math.max(line + shift, 1);
+}
+
 export function DiffView({
   original,
   modified,
@@ -105,7 +119,16 @@ export function DiffView({
       },
       reveal: (lines) => {
         const created = diffEditor.current;
-        if (created === null || (inline && lines.side === "original")) return;
+        if (created === null) return;
+        if (inline && lines.side === "original") {
+          pointed.current = true;
+          revealNoted(created.getModifiedEditor(), {
+            side: "modified",
+            start: modifiedLineOf(created, lines.start),
+            end: modifiedLineOf(created, lines.end),
+          });
+          return;
+        }
         const sideEditor =
           lines.side === "original" ? created.getOriginalEditor() : created.getModifiedEditor();
         focusedSide.current = lines.side;
@@ -151,6 +174,9 @@ export function DiffView({
       });
       sideEditor.onDidChangeCursorPosition(() => {
         if (!stepping.current) moved.current();
+      });
+      sideEditor.onDidChangeCursorSelection((event) => {
+        if (event.source === "keyboard") pointed.current = true;
       });
     }
     const sides = {

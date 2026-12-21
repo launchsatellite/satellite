@@ -79,7 +79,8 @@ export function DiffPane({
         .map(({ side, start, end }) => ({ side, start, end })),
     [notes?.list, diff.view, diff.path],
   );
-  const shownHere = shown !== null && shown.current && shown.path === diff.path;
+  const shownHere =
+    shown !== null && shown.current && shown.view === diff.view && shown.path === diff.path;
   useEffect(() => {
     const pending = reveal.current;
     if (pending === null || !shownHere || handle === null) return;
