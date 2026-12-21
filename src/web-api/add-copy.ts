@@ -9,7 +9,6 @@ import {
   hasDeck,
   lateMs,
   mayStillLand,
-  newNetwork,
   partLeft,
   startCopy,
   undoCopy,
@@ -17,12 +16,10 @@ import {
   type NewCopy,
 } from "../cloud/copy-make.ts";
 import type { Kit } from "../cloud/kit-upload.ts";
-import { isWithin } from "../cloud/network.ts";
+import { isWithin, newNetwork, widerDeck } from "../cloud/network.ts";
 import { WebRefusal } from "./guard.ts";
 
 const copiesLimit = 20;
-const widerDeck =
-  "The Deck has a cloud copy with a wider network than Satellite asked for, so it was left as it is. Check its network or remove it.";
 
 function refused(message: string): WebRefusal {
   return new WebRefusal(422, "refused", message);

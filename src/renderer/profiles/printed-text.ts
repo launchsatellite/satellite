@@ -10,12 +10,13 @@ interface PrintedScreen {
 }
 
 export function printedIn({ buffer: { normal } }: PrintedScreen): string {
-  let text = "";
+  const lines: string[] = [];
   for (let row = 0; row < normal.length; row += 1) {
     const line = normal.getLine(row);
-    if (line !== undefined) {
-      text += `${line.isWrapped ? "" : "\n"}${line.translateToString(true)}`;
-    }
+    if (line === undefined) continue;
+    const text = line.translateToString(false);
+    if (line.isWrapped && lines.length > 0) lines.push(`${lines.pop() ?? ""}${text}`);
+    else lines.push(text);
   }
-  return text;
+  return lines.map((line) => `\n${line.trimEnd()}`).join("");
 }

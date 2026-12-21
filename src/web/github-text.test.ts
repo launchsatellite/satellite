@@ -82,6 +82,8 @@ describe("oneTimeCodeIn", () => {
 
   it("joins GitHub's line when a narrow terminal ends a row with its phrase", () => {
     expect(oneTimeCodeIn("! First copy your one-time code:\n4F2A-9C1E\nOpen")).toBe("4F2A-9C1E");
+    expect(oneTimeCodeIn("! First copy your one-time code:\n 4F2A-9C1E")).toBe("4F2A-9C1E");
+    expect(oneTimeCodeIn("! First copy your one-time code: \n4F2A-9C1E")).toBe("4F2A-9C1E");
     expect(oneTimeCodeIn("! First copy your one-time code:\n4F2A-9C1E EVIL")).toBeNull();
     expect(oneTimeCodeIn("! First copy your one-time code:")).toBeNull();
   });

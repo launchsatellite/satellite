@@ -8,7 +8,10 @@ function screenOf(rows: readonly (readonly [string, boolean])[]) {
       const found = rows[row];
       return found === undefined
         ? undefined
-        : { isWrapped: found[1], translateToString: () => found[0] };
+        : {
+            isWrapped: found[1],
+            translateToString: (trimRight: boolean) => (trimRight ? found[0].trimEnd() : found[0]),
+          };
     },
   };
 }
@@ -22,5 +25,25 @@ describe("printedIn", () => {
     const alternate = screenOf([["! First copy your one-time code: EVIL-0001", false]]);
     const terminal = { buffer: { normal, alternate, active: alternate } };
     expect(printedIn(terminal)).toBe("\n! First copy your one-time code: 4F2A-9C1E");
+  });
+
+  it("keeps the space a row ends with when the line wraps on, at 32 and 33 columns", () => {
+    const at = (rows: readonly (readonly [string, boolean])[]) => {
+      const normal = screenOf(rows);
+      return printedIn({ buffer: { normal } });
+    };
+    const line = "\n! First copy your one-time code: 4F2A-9C1E";
+    expect(
+      at([
+        ["! First copy your one-time code:", false],
+        [" 4F2A-9C1E                       ", true],
+      ]),
+    ).toBe(line);
+    expect(
+      at([
+        ["! First copy your one-time code: ", false],
+        ["4F2A-9C1E                        ", true],
+      ]),
+    ).toBe(line);
   });
 });

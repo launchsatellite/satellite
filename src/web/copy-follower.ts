@@ -1,6 +1,7 @@
 import { fitsAct, isFree, movedOn } from "../cloud/act-rules.ts";
 import { deckId, minuteMs } from "../cloud/cloud-copy.ts";
 import { quietAt } from "../cloud/copy-quiet.ts";
+import { isWithin, newNetwork, widerDeck } from "../cloud/network.ts";
 import { placeOf, shownCopy, type Doing, type ViewedCopy } from "../cloud/copy-view.ts";
 import type { WebBase, WebCopy } from "../cloud/web-calls.ts";
 import { hasFilesGone } from "../shared/cloud-choices.ts";
@@ -26,6 +27,7 @@ export interface Followed {
 export interface Adding {
   readonly name: string;
   readonly problem: string | null;
+  readonly isUnsure: boolean;
 }
 export type CopyFollower = ReturnType<typeof createCopyFollower>;
 export interface RunningCopy {
@@ -37,6 +39,7 @@ export interface RunningCopy {
 interface Known extends ViewedCopy {
   readonly copy: WebCopy;
   readonly hasOpened: boolean;
+  readonly isUnprepared: boolean;
   readonly readAt: number;
 }
 interface Acting {
@@ -169,7 +172,13 @@ export function createCopyFollower(api: WebApi) {
     const free = plan === undefined ? null : isFree(plan);
     followed = {
       copies:
-        all?.flatMap(([place, one]) => shownCopy(one, acting.get(place)?.doing, free)) ?? null,
+        all?.flatMap(([place, one]) =>
+          shownCopy(one, acting.get(place)?.doing, free).map((view) =>
+            one.isUnprepared && view.state === "on"
+              ? { ...view, state: "failed" as const, step: "failed" as const }
+              : view,
+          ),
+        ) ?? null,
       unnamed: (all ?? []).flatMap(([, { copy }]) =>
         copy.kind === "project" && copy.repository === null ? [copy] : [],
       ),
@@ -228,11 +237,14 @@ export function createCopyFollower(api: WebApi) {
     const { quiet, changedAt } = one.copy;
     const heard = reply.ok
       ? {
-          ...{ report: reply.value, problem: null },
+          ...{ report: reply.value, problem: null, isUnprepared: false },
           hasOpened: one.hasOpened || reply.value.step === "ready",
           quietAt: quietAt(quiet, changedAt, reply.value, now),
         }
-      : { report: null, problem: unreadSentence(reply.problem), quietAt: null };
+      : {
+          ...{ report: null, problem: unreadSentence(reply.problem), quietAt: null },
+          isUnprepared: reply.problem.kind === "refused" && reply.problem.code === "unprepared",
+        };
     known = new Map(known).set(place, { ...one, ...heard, readAt: now });
     show();
   };
@@ -302,7 +314,8 @@ export function createCopyFollower(api: WebApi) {
         if (isSame && did === undefined) return [place, { ...before, copy }] as const;
         if (isSame && did === "change") return [place, { ...before, copy, readAt: 0 }] as const;
         const unread = { report: null, problem: null, isNew: false, quietAt: null, readAt: 0 };
-        return [place, { ...unread, copy, hasOpened: isSame && before.hasOpened }] as const;
+        const unknown = { ...unread, isUnprepared: false };
+        return [place, { ...unknown, copy, hasOpened: isSame && before.hasOpened }] as const;
       }),
     );
     const isMoving = copies.some(({ state }) => state === "waking" || state === "stopping");
@@ -449,8 +462,10 @@ export function createCopyFollower(api: WebApi) {
       if (adding?.problem === null) {
         return refused("limit", "Satellite is still making another copy. Try again soon.");
       }
+      const held = heldUntil - Date.now();
+      if (held > 0 && problem?.kind === "limit") return refused("limit", pauseSentence(held));
       const name = asked.call === "add" ? asked.repository : deckId;
-      adding = { name, problem: null };
+      adding = { name, problem: null, isUnsure: false };
       show();
       const reply = await api.add(asked);
       if (reply.ok) {
@@ -458,7 +473,7 @@ export function createCopyFollower(api: WebApi) {
         const id = placeOf(reply.value);
         const one = {
           ...{ copy: reply.value, report: null, problem: null, isNew: false, quietAt: null },
-          ...{ hasOpened: false, readAt: 0 },
+          ...{ hasOpened: false, readAt: 0, isUnprepared: false },
         };
         known = new Map(known).set(id, one);
         show();
@@ -468,6 +483,12 @@ export function createCopyFollower(api: WebApi) {
       if (!heedAll(reply)) await askAnew();
       const isLost = reply.problem.kind === "failed";
       const found = isLost ? placeNamed(name) : undefined;
+      const foundCopy = found === undefined ? undefined : known?.get(found)?.copy;
+      if (foundCopy !== undefined && name === deckId && !isWithin(foundCopy.network, newNetwork)) {
+        adding = { name, problem: widerDeck, isUnsure: false };
+        show();
+        return refused("refused", widerDeck);
+      }
       if (found !== undefined) {
         adding = null;
         show();
@@ -475,7 +496,9 @@ export function createCopyFollower(api: WebApi) {
       }
       if (isLost && problem === null && !shown.signal.aborted) askIn(frontAgainMs);
       const said = `${problemSentence(reply.problem)}${isLost ? lost : ""}`;
-      adding = { name, problem: said };
+      const isUnsure =
+        isLost || (reply.problem.kind === "refused" && reply.problem.code === "unconfirmed");
+      adding = { name, problem: said, isUnsure };
       show();
       return refused(reply.problem.kind === "limit" ? "limit" : "failed", said);
     },
