@@ -61,4 +61,4 @@ Numbers are identifiers. They are never reused or renumbered, so "spec 004" alwa
 | 021 | [Extensions](021-extensions/spec.md) | In progress |
 | 022 | [Deck](022-deck/spec.md) | Done |
 | 023 | [Agent work](023-agent-work/spec.md) | Done |
-| 024 | [Cloud](024-cloud/spec.md) | In progress |
+| 024 | [Cloud](024-cloud/spec.md) | Done |
