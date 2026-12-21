@@ -300,6 +300,13 @@ describe("the web app's function", () => {
       { call: "variables", ...on, variables: [], seenVariables: seenNone },
       add,
       { call: "add-deck" },
+      {
+        call: "ask",
+        copy: id,
+        session: "ses_1",
+        channel: "processes.stop",
+        request: { pid: 7, started: 1 },
+      },
     ]) {
       const sent = await proven();
       const before = sent.length;
@@ -587,6 +594,7 @@ describe("the web app's function", () => {
   });
 
   it("passes on how long Vercel asks the page to pause", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(1_700_000_000_000);
     const later = new Date(Date.now() + 90_000).toUTCString();
     for (const [world, asked, retryAfter] of [
       [{ fails: "GET /", waits: "300" }, { call: "list" }, "300"],

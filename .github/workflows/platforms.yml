@@ -3,7 +3,7 @@ name: Platforms
 # Proves Satellite on the systems asked for, macOS, Windows and Linux unless told otherwise. On
 # each, one job runs the green checkpoint while another packages the app, checks the fuses and runs
 # journeys against what it packaged. A pull request proves Linux alone, packaging the unpacked app
-# and running the smoke journeys. A push to main runs every journey on all three, and a release also
+# and running the smoke journeys. A push to main runs every journey but the built-only cloud on all three, and a release also
 # builds every installer with checksums and notices. A release from a version tag signs and
 # notarizes the macOS apps with the secrets of the release environment, which only v* tags open.
 on:

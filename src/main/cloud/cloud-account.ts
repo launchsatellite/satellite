@@ -169,13 +169,15 @@ export function createCloudAccount({
       if (signal.aborted) return;
       next = { state: "unread", problem: cloudProblem(error) };
     }
-    if (signal.aborted) return;
-    reading = false;
+    const isStale = (): boolean => signal.aborted;
+    if (isStale()) return;
     if (next.state === "connected" || next.state === "signed-out") {
       await vercel.keepConnected(next.state === "connected").catch((error: unknown) => {
         console.error("Satellite could not note the Vercel connection", error);
       });
     }
+    if (isStale()) return;
+    reading = false;
     show(next);
   };
 

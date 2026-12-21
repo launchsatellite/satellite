@@ -867,6 +867,10 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     deckCopyInFront === undefined ? [deckRef, deckCopyRef] : [deckCopyRef, deckRef];
   const [addingDeck, setAddingDeck] = useState(false);
   const addDeckCopy = () => {
+    if (connectCloud !== undefined) {
+      connectCloud();
+      return;
+    }
     if (addingDeck) return;
     setAddingDeck(true);
     void invoke("cloud.add-deck", {}).then((answer) => {
