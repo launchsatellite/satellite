@@ -1,17 +1,45 @@
-import type { WebCopy } from "../cloud/web-calls.ts";
-import type { WebProblem, WebReply } from "./web-api-client.ts";
+import { isFree, movedOn } from "../cloud/act-rules.ts";
+import { minuteMs } from "../cloud/cloud-copy.ts";
+import { quietAt } from "../cloud/copy-quiet.ts";
+import { placeOf, shownCopy, type ViewedCopy } from "../cloud/copy-view.ts";
+import type { WebBase, WebCopy } from "../cloud/web-calls.ts";
+import type {
+  BridgeErrorCode,
+  BridgeRequest,
+  BridgeResult,
+  CloudAct,
+  CloudCopyView,
+} from "../shared/bridge-contract.ts";
+import type { WebActCall, WebApi, WebProblem, WebReply } from "./web-api-client.ts";
 
 export interface Followed {
-  readonly copies: readonly WebCopy[] | null;
+  readonly copies: readonly CloudCopyView[] | null;
+  readonly unnamed: readonly WebCopy[];
+  readonly busy: ReadonlySet<string>;
+  readonly pro: boolean;
   readonly problem: WebProblem | null;
   readonly canAsk: boolean;
 }
 export type CopyFollower = ReturnType<typeof createCopyFollower>;
+interface Known extends ViewedCopy {
+  readonly copy: WebCopy;
+  readonly readAt: number;
+}
+interface Acting {
+  readonly act: CloudAct;
+  hasEnded: boolean;
+}
+interface Reading {
+  readonly stop: AbortController;
+  readonly done: Promise<void>;
+}
+type ActRequest = BridgeRequest<"cloud.act">;
 
-const listEveryMs = 60_000;
+const listEveryMs = minuteMs;
+const reportEveryMs = 55_000;
 const firstRetryMs = 2000;
 const hiddenMs = 30_000;
-const pressEveryMs = 60_000;
+const pressEveryMs = minuteMs;
 
 export function waitAfter(
   problem: WebProblem | null,
@@ -34,20 +62,172 @@ export function waitAfter(
   }
 }
 
-export function createCopyFollower(
-  list: (signal: AbortSignal) => Promise<WebReply<readonly WebCopy[]>>,
-) {
+function refused(code: BridgeErrorCode, message: string): BridgeResult<never> {
+  return { ok: false, error: { code, message } };
+}
+
+function pauseSentence(waitMs: number): string {
+  const minutes = Math.max(1, Math.ceil(waitMs / minuteMs));
+  const wait = minutes === 1 ? "a minute" : `${String(minutes)} minutes`;
+  return `Vercel asks for a pause. Try again in ${wait}.`;
+}
+
+function resultOf(reply: WebReply<null>): BridgeResult<Record<string, never>> {
+  if (reply.ok) return { ok: true, value: {} };
+  const { problem } = reply;
+  switch (problem.kind) {
+    case "login":
+      return refused("refused", "Your Vercel login ended. Sign in again.");
+    case "limit":
+      return refused("limit", pauseSentence(problem.waitMs));
+    case "closed":
+      return refused("refused", problem.message);
+    case "refused":
+    case "failed":
+      return refused("failed", problem.message);
+  }
+}
+
+function callOf(
+  { id, kind, state, session }: WebCopy,
+  { act, unpushed, size, madeAt }: ActRequest,
+): WebActCall | undefined {
+  const seen = { copy: id, state, session, madeAt };
+  switch (act) {
+    case "resize":
+      return size === null ? undefined : { call: act, ...seen, size };
+    case "remove":
+      return { call: act, ...seen, unpushed };
+    case "retry":
+      return kind === "deck" ? undefined : { call: act, ...seen };
+    case "stop":
+    case "wake":
+    case "restart":
+      return { call: act, ...seen };
+  }
+}
+
+function unreadSentence(problem: WebProblem): string | null {
+  if (problem.kind === "failed") return problem.message;
+  return problem.kind === "refused" && problem.code !== "asleep" ? problem.message : null;
+}
+
+export function createCopyFollower(api: WebApi) {
   const listeners = new Set<() => void>();
-  let followed: Followed = { copies: null, problem: null, canAsk: true };
+  const acting = new Map<string, Acting>();
+  const reading = new Map<string, Reading>();
+  let known: ReadonlyMap<string, Known> | null = null;
+  let plan: WebBase["plan"] | undefined;
+  let problem: WebProblem | null = null;
+  let canAsk = true;
+  let followed: Followed = {
+    ...{ copies: null, unnamed: [], busy: new Set(), pro: false },
+    ...{ problem, canAsk },
+  };
   let asking: AbortController | undefined;
+  let shown = new AbortController();
   let next: ReturnType<typeof setTimeout> | undefined;
   let hiding: ReturnType<typeof setTimeout> | undefined;
   let failures = 0;
+  let moves = 0;
   let heldUntil = 0;
+  let planning = false;
 
-  const show = (changed: Partial<Followed>) => {
-    followed = { ...followed, ...changed };
+  const show = () => {
+    const all = known === null ? null : [...known.entries()];
+    const free = plan === undefined ? null : isFree(plan);
+    followed = {
+      copies: all?.flatMap(([place, one]) => shownCopy(one, acting.get(place)?.act, free)) ?? null,
+      unnamed: (all ?? []).flatMap(([, { copy }]) =>
+        copy.kind === "project" && copy.repository === null ? [copy] : [],
+      ),
+      ...{ busy: new Set(acting.keys()), pro: free === false, problem, canAsk },
+    };
     for (const listener of listeners) listener();
+  };
+
+  const askIn = (ms: number) => {
+    clearTimeout(next);
+    next = setTimeout(() => void ask(), ms);
+  };
+
+  const heed = (said: WebProblem) => {
+    failures += 1;
+    problem = said;
+    const wait = waitAfter(said, failures, Math.random());
+    heldUntil = Date.now() + (wait ?? 0);
+    if (wait === null || shown.signal.aborted) clearTimeout(next);
+    else askIn(wait);
+  };
+
+  const heedAll = (reply: WebReply<unknown>): boolean => {
+    if (reply.ok || reply.problem.kind === "refused" || reply.problem.kind === "failed") {
+      return false;
+    }
+    heed(reply.problem);
+    show();
+    return true;
+  };
+
+  const read = async (place: string, { id, session }: WebCopy, signal: AbortSignal) => {
+    const reply = await api.report(id, session, signal);
+    const one = known?.get(place);
+    if (signal.aborted || heedAll(reply)) return;
+    if (known === null || one?.copy.session !== session || one.copy.state !== "on") return;
+    const now = Date.now();
+    if (!reply.ok && reply.problem.kind === "refused" && reply.problem.code === "changed") {
+      known = new Map(known).set(place, { ...one, readAt: now });
+      void askAnew();
+      return;
+    }
+    const { quiet, changedAt } = one.copy;
+    const heard = reply.ok
+      ? {
+          ...{ report: reply.value, problem: null },
+          quietAt: quietAt(quiet, changedAt, reply.value, now),
+        }
+      : { report: null, problem: unreadSentence(reply.problem), quietAt: null };
+    known = new Map(known).set(place, { ...one, ...heard, readAt: now });
+    show();
+  };
+
+  const readDue = () => {
+    const { signal } = shown;
+    const due = Date.now() - reportEveryMs;
+    for (const [place, { copy, readAt }] of known ?? []) {
+      if (copy.state !== "on" || readAt > due || acting.has(place) || reading.has(place)) continue;
+      const stop = new AbortController();
+      const done = read(place, copy, AbortSignal.any([signal, stop.signal])).finally(() => {
+        if (reading.get(place)?.stop === stop) reading.delete(place);
+      });
+      reading.set(place, { stop, done });
+    }
+  };
+
+  const readPlan = async () => {
+    if (planning) return;
+    planning = true;
+    const { signal } = shown;
+    const reply = await api.base(signal);
+    planning = false;
+    if (signal.aborted || heedAll(reply) || !reply.ok) return;
+    plan = reply.value.plan;
+    show();
+  };
+
+  const take = (copies: readonly WebCopy[], ended: readonly string[]) => {
+    for (const place of ended) acting.delete(place);
+    known = new Map(
+      copies.map((copy) => {
+        const place = placeOf(copy);
+        const before = ended.includes(place) ? undefined : known?.get(place);
+        const isSame = before?.copy.session === copy.session && copy.state === "on";
+        const fresh = { report: null, problem: null, isNew: false, quietAt: null, readAt: 0 };
+        return [place, { ...(isSame ? before : fresh), copy }] as const;
+      }),
+    );
+    const isMoving = copies.some(({ state }) => state === "waking" || state === "stopping");
+    moves = isMoving ? moves + 1 : 0;
   };
 
   const ask = async (): Promise<void> => {
@@ -55,20 +235,39 @@ export function createCopyFollower(
     clearTimeout(next);
     const mine = new AbortController();
     asking = mine;
-    const reply = await list(mine.signal);
+    const ended = [...acting].flatMap(([place, { hasEnded }]) => (hasEnded ? [place] : []));
+    const reply = await api.list(mine.signal);
     if (asking !== mine) return;
     asking = undefined;
-    failures = reply.ok ? 0 : failures + 1;
-    const problem = reply.ok ? null : reply.problem;
-    const wait = waitAfter(problem, failures, Math.random());
-    heldUntil = problem === null ? 0 : Date.now() + (wait ?? 0);
-    if (wait !== null) askIn(wait);
-    show(reply.ok ? { copies: reply.value, problem } : { problem });
+    if (!reply.ok) {
+      const held = heldUntil - Date.now();
+      if (problem?.kind === "limit" && held > 0) askIn(held);
+      else heed(reply.problem);
+      show();
+      return;
+    }
+    take(reply.value, ended);
+    const held = heldUntil - Date.now();
+    if (held > 0) {
+      askIn(held);
+      show();
+      return;
+    }
+    failures = 0;
+    heldUntil = 0;
+    problem = null;
+    askIn(moves === 0 ? listEveryMs : Math.min(firstRetryMs * 2 ** moves, listEveryMs));
+    readDue();
+    if (plan === undefined) void readPlan();
+    show();
   };
 
-  const askIn = (ms: number) => {
-    clearTimeout(next);
-    next = setTimeout(() => void ask(), ms);
+  const askAnew = async (): Promise<void> => {
+    const isShut = problem?.kind === "login" || problem?.kind === "closed";
+    if (shown.signal.aborted || isShut || heldUntil > Date.now()) return;
+    asking?.abort();
+    asking = undefined;
+    await ask();
   };
 
   return {
@@ -79,11 +278,49 @@ export function createCopyFollower(
         listeners.delete(listener);
       };
     },
+    act: async (request: ActRequest): Promise<BridgeResult<Record<string, never>>> => {
+      const { copy: place, act, since } = request;
+      const one = known?.get(place);
+      if (one === undefined) return refused("not-found", "That copy is gone.");
+      if (acting.has(place)) {
+        return refused("limit", "Satellite is still working on that copy.");
+      }
+      const held = heldUntil - Date.now();
+      if (held > 0 && problem?.kind === "limit") return refused("limit", pauseSentence(held));
+      if (one.copy.changedAt !== since) return refused("refused", movedOn);
+      const call = callOf(one.copy, request);
+      if (call === undefined) return refused("refused", "That copy can't do that.");
+      const mine: Acting = { act, hasEnded: false };
+      acting.set(place, mine);
+      reading.get(place)?.stop.abort();
+      reading.delete(place);
+      show();
+      const reply = await api.act(call);
+      mine.hasEnded = true;
+      if (heedAll(reply)) {
+        acting.delete(place);
+        show();
+      } else {
+        await askAnew();
+      }
+      if (!reply.ok && acting.get(place) === mine) {
+        acting.delete(place);
+        const now = known?.get(place);
+        if (known !== null && now !== undefined) {
+          known = new Map(known).set(place, { ...now, readAt: 0 });
+        }
+        show();
+      }
+      if (!reply.ok) await reading.get(place)?.done;
+      return resultOf(reply);
+    },
     again: () => {
-      if (!followed.canAsk) return;
-      show({ canAsk: false });
+      if (!canAsk) return;
+      canAsk = false;
+      show();
       setTimeout(() => {
-        show({ canAsk: true });
+        canAsk = true;
+        show();
       }, pressEveryMs);
       void ask();
     },
@@ -94,10 +331,13 @@ export function createCopyFollower(
           clearTimeout(next);
           asking?.abort();
           asking = undefined;
+          shown.abort();
+          reading.clear();
         }, hiddenMs);
-      } else if (followed.problem?.kind !== "closed") {
-        askIn(Math.max(0, heldUntil - Date.now()));
+        return;
       }
+      if (shown.signal.aborted) shown = new AbortController();
+      if (problem?.kind !== "closed") askIn(Math.max(0, heldUntil - Date.now()));
     },
   };
 }

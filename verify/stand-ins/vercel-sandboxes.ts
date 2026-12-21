@@ -95,7 +95,7 @@ export function openSession(folder: string, sandbox: string, call: string): void
   ]);
 }
 
-function heldFile(folder: string, sandbox: string): string {
+export function heldFile(folder: string, sandbox: string): string {
   return join(folder, `stand-in-held-${sandbox}.json`);
 }
 
@@ -206,8 +206,15 @@ function changedAt(folder: string, one: z.output<typeof sandbox>): number {
   return Number(one["statusUpdatedAt"]) - quietFor(folder) - unused;
 }
 
-function asksIn(folder: string): boolean {
-  return existsSync(join(folder, "..", "copy-asks"));
+function statusIn(folder: string): string {
+  if (existsSync(join(folder, "..", "copy-asks"))) return "needs-you";
+  return existsSync(join(folder, "..", "copy-works")) ? "working" : "idle";
+}
+
+function unpushedNames(folder: string): string[] {
+  return existsSync(join(folder, "..", "copy-commits"))
+    ? ["fix/login", "feat/cart"]
+    : ["fix/login"];
 }
 
 function reportOf(folder: string, sandbox: string) {
@@ -218,7 +225,7 @@ function reportOf(folder: string, sandbox: string) {
       ...one,
       title: "",
       state: "running",
-      status: asksIn(folder) ? "needs-you" : "idle",
+      status: statusIn(folder),
       failure: null,
     },
     ...{ reported: true, since: 1, activeAt: 1, createdAt: 1, places: [] },
@@ -240,7 +247,7 @@ function reportOf(folder: string, sandbox: string) {
       agents: ["claude", "codex"],
       sessions,
     },
-    unpushed: isReady ? { names: isDeck ? [] : ["fix/login"], more: 0 } : null,
+    unpushed: isReady ? { names: isDeck ? [] : unpushedNames(folder), more: 0 } : null,
   };
   const stamp = createHash("sha256").update(JSON.stringify(report)).digest("hex");
   return { ...report, stamp };

@@ -1,0 +1,14 @@
+{
+  "description": "A web app with one copy that is on and holds a branch that isn't pushed, to stop, wake, restart, resize and remove.",
+  "guarded": true,
+  "copies": [
+    {
+      "id": "0b6f2d0e-6a3c-4c1e-9a52-0c8f5d3b7a11",
+      "repository": "acme/shop",
+      "settings": "claude 30m expire listed",
+      "status": "running",
+      "vcpus": 2,
+      "unpushed": "fix/login"
+    }
+  ]
+}

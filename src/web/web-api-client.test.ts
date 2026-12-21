@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { listCopies, replyOf } from "./web-api-client.ts";
+import { replyOf, webApi } from "./web-api-client.ts";
 
 const heard = (status: number, text: string, more = {}) =>
   replyOf({ type: "basic", status, retryAfter: null, text, ...more }, z.string());
@@ -72,10 +72,10 @@ describe("replyOf", () => {
   });
 });
 
-describe("listCopies", () => {
+describe("webApi", () => {
   it("asks as the function expects and follows no redirect", async () => {
     const sent = answers([copy]);
-    const reply = await listCopies(new AbortController().signal);
+    const reply = await webApi.list(new AbortController().signal);
     expect(reply).toEqual({ ok: true, value: [copy] });
     expect(sent.mock.calls[0]?.[0]).toBe("/api");
     expect(sent.mock.calls[0]?.[1]).toMatchObject({
@@ -95,7 +95,7 @@ describe("listCopies", () => {
       { more: 1 },
     ]) {
       answers([{ ...copy, ...changed }]);
-      const reply = await listCopies(new AbortController().signal);
+      const reply = await webApi.list(new AbortController().signal);
       expect(reply, JSON.stringify(changed)).toMatchObject({ problem: { kind: "failed" } });
     }
   });

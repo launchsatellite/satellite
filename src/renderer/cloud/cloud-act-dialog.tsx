@@ -7,12 +7,15 @@ import { Segmented } from "../ui/segmented.tsx";
 import { useSharedNow } from "../ui/shared-now.ts";
 import { deletionSentence, isDeleted, leftSentence } from "./cloud-words.ts";
 
+export type Computer = "this computer" | "your computer";
+
 const cloudSizes: readonly CloudSize[] = [2, 4, 8];
 
 export function CloudActDialog({
   copy,
   act,
   pro,
+  computer = "this computer",
   returnFocusTo,
   onClose,
   onConfirm,
@@ -20,6 +23,7 @@ export function CloudActDialog({
   copy: CloudCopyView;
   act: CloudAct;
   pro: boolean;
+  computer?: Computer;
   returnFocusTo: string;
   onClose: () => void;
   onConfirm: (size: CloudSize | null) => void;
@@ -78,7 +82,7 @@ export function CloudActDialog({
             </p>
             <p>
               Its files and the sign-ins stored in it are deleted from Vercel for good.{" "}
-              {repository === null ? "The Deck" : "The project"} on this computer stays as it is.
+              {repository === null ? "The Deck" : "The project"} on {computer} stays as it is.
             </p>
             <p>
               To end those sign-ins everywhere, open your account&apos;s settings{" "}
