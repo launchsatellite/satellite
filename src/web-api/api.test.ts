@@ -931,7 +931,6 @@ describe("the web app's function", () => {
   it("lists a sleeping copy with the day Vercel deletes its files, or as kept", async () => {
     const until = Date.UTC(2027, 0, 1);
     for (const [world, said] of [
-      [{ until }, { keep: false, deletedAt: until }],
       [{}, { keep: true, deletedAt: null }],
       [
         { fails: "GET /snapshots", code: 404 },
@@ -950,6 +949,15 @@ describe("the web app's function", () => {
       expect((await call({ call: "list" })).value).toMatchObject([said, said]);
       expect(sent).toHaveLength(3);
     }
+    const dated = { keep: false, deletedAt: until };
+    const ends = vercel({ status: "stopped", until });
+    expect((await call({ call: "list" })).value).toMatchObject([dated, dated]);
+    expect((await call({ call: "list" })).value).toMatchObject([dated, dated]);
+    expect(ends.sent.filter((one) => one.startsWith("GET /snapshots/"))).toHaveLength(2);
+    vi.spyOn(Date, "now").mockReturnValue(until);
+    const later = vercel({ status: "stopped" });
+    await call({ call: "list" });
+    expect(later.sent).toHaveLength(3);
     const awake = vercel();
     await call({ call: "list" });
     expect(awake.sent).toEqual(["GET /"]);
