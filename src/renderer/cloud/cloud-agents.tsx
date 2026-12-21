@@ -163,7 +163,7 @@ function BaseRow({
         detail={
           working === "terminal" && !open
             ? "Reading what it holds and putting it back to sleep"
-            : "Every new cloud copy starts from it, in the same region. Open it to add your own agents and tools, for up to 15 minutes at a time, and don't sign in to anything there."
+            : "Every new cloud copy starts from it, in the same region, with everything you add to it. Open it to add your own agents and tools, for up to 15 minutes at a time, and don't sign in to anything there."
         }
       >
         {!open && (

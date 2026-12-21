@@ -188,6 +188,7 @@ describe.skipIf(process.platform === "win32")("the script in a copy", () => {
       ".config/gh/hosts.yml",
       ".git-credentials",
       ".gitconfig",
+      ".netrc",
     ].map((file) => join(home, file));
     for (const folder of [".claude", ".codex", ".grok", ".config/gh"]) {
       mkdirSync(join(home, folder), { recursive: true });

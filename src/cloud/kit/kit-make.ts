@@ -37,6 +37,7 @@ const signInFiles = [
   ".config/git/credentials",
   ".gitconfig",
   ".config/git/config",
+  ".netrc",
 ];
 const claudeSignInKeys = ["primaryApiKey", "oauthAccount", "customApiKeyResponses"];
 const npmKept = /^\s*(?:prefix|cache)\s*=/;
