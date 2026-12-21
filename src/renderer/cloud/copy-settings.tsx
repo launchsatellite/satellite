@@ -1,4 +1,6 @@
 import type { ComponentProps } from "react";
+import type { BridgeResult } from "../../shared/bridge-contract.ts";
+import { stampOf } from "../../shared/cloud-choices.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { invoke } from "../bridge/bridge-client.ts";
 import { Page } from "../window/page.tsx";
@@ -10,14 +12,46 @@ type CopySettingsProps = Omit<
   "onTune" | "onSetup" | "onVariables"
 >;
 
+function refusedNow(): Promise<BridgeResult<never>> {
+  const error = { code: "refused", message: "That copy isn't on. Wake it first." } as const;
+  return Promise.resolve({ ok: false, error });
+}
+
 export function CopySettings(props: CopySettingsProps) {
   const copy = props.copy.id;
   return (
     <CloudSettings
       {...props}
-      onTune={(tuning) => invoke("cloud.tune", { copy, ...tuning })}
-      onSetup={(setup) => invoke("cloud.setup", { copy, setup })}
-      onVariables={(variables) => invoke("cloud.variables", { copy, variables })}
+      onTune={(tuning, { madeAt, since, network }) =>
+        madeAt === null
+          ? refusedNow()
+          : invoke("cloud.tune", {
+              copy,
+              ...tuning,
+              ...(tuning.network === undefined ? {} : { seenNetwork: network }),
+              run: { madeAt, since },
+            })
+      }
+      onSetup={(command, { madeAt, since, setup }) =>
+        madeAt === null
+          ? refusedNow()
+          : invoke("cloud.setup", {
+              copy,
+              setup: command,
+              seenSetup: setup?.command ?? "",
+              run: { madeAt, since },
+            })
+      }
+      onVariables={async (next, { madeAt, since, variables }) =>
+        madeAt === null
+          ? refusedNow()
+          : invoke("cloud.variables", {
+              copy,
+              variables: next,
+              seenVariables: await stampOf(variables ?? []),
+              run: { madeAt, since },
+            })
+      }
     />
   );
 }

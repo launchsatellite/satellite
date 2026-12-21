@@ -9,6 +9,7 @@ import { CloudAgents } from "./cloud-agents.tsx";
 import { CloudCopies } from "./cloud-copies.tsx";
 import { CloudWebApp } from "./cloud-web.tsx";
 import { CloudCard, Row, type Ask } from "./cloud-card.tsx";
+import { planLimits, planNames } from "./cloud-words.ts";
 import { invoke } from "../bridge/bridge-client.ts";
 import { Button } from "../ui/button.tsx";
 import { Icon } from "../ui/icon.tsx";
@@ -16,13 +17,6 @@ import { Select } from "../ui/select.tsx";
 import type { Notify } from "../ui/toast.tsx";
 
 const project = <span className="whitespace-nowrap">satellite-cloud</span>;
-const planNames = { hobby: "Hobby", pro: "Pro", enterprise: "Enterprise" } as const;
-const planLimits = {
-  hobby:
-    "Each session stops after 45 minutes and wakes with every file when you open it. Pro runs up to 24 hours. Vercel keeps Hobby for personal projects.",
-  pro: "A session runs up to 24 hours, then wakes with every file when you open it.",
-  enterprise: "A session runs up to 24 hours, then wakes with every file when you open it.",
-} as const;
 
 function keptIn(): string {
   if (navigator.userAgent.includes("Mac")) return "this Mac's Keychain";

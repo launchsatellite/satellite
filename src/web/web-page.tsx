@@ -1,11 +1,11 @@
-import { useCallback, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { LooksProvider } from "../renderer/looks/project-looks.tsx";
 import { cloudPlace } from "../renderer/cloud/cloud-places.ts";
 import { Toast, type Notify, type ToastAction, type ToastTone } from "../renderer/ui/toast.tsx";
 import { Twin } from "../renderer/ui/twin.tsx";
 import { KeyStrip } from "./key-strip.tsx";
 import type { CopyFollower } from "./copy-follower.ts";
-import { useSoftKeyboard } from "./soft-keyboard.ts";
+import { terminalInput, useSoftKeyboard } from "./soft-keyboard.ts";
 import type { WebPlaces } from "./web-places.ts";
 import { LoginEnded, ProblemBanner, WebClosed } from "./web-states.tsx";
 import { WebWindow } from "./web-window.tsx";
@@ -87,6 +87,16 @@ export function WebPage({ follower, places }: { follower: CopyFollower; places: 
     setSaid({ message, tone, action });
   }, []);
   const keyboard = useSoftKeyboard();
+  const room = keyboard?.isInTerminal === true ? keyboard.height : null;
+  useEffect(() => {
+    if (room === null) return;
+    const frame = requestAnimationFrame(() => {
+      terminalInput()?.closest(".xterm")?.scrollIntoView({ block: "nearest" });
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, [room]);
   return (
     <div
       data-testid="app-window"

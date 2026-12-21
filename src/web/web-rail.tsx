@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { CloudPanel, CloudSummary } from "../renderer/cloud/cloud-panel.tsx";
 import type { CopyAct } from "../renderer/cloud/cloud-words.ts";
 import type { Processes } from "../renderer/processes/use-processes.ts";
@@ -23,6 +24,9 @@ export interface WebRailProps {
   readonly processes: Processes;
   readonly reads: readonly (PanelView | false)[];
   readonly onAct: (act: CopyAct) => void;
+  readonly onKeep: () => void;
+  readonly onSettings: () => void;
+  readonly settings: ReactNode;
   readonly onSelect: (ref: WorkspaceRef) => void;
 }
 
@@ -74,7 +78,7 @@ function placePanels(
 }
 
 export function WebRail(props: WebRailProps) {
-  const { copy, here, place, holder, panels, sessions, reads, onAct } = props;
+  const { copy, here, place, holder, panels, sessions, reads, onAct, onKeep } = props;
   return (
     <Rail
       {...{ tabs: [], tab: workspaceTab, onTab: () => undefined, viewPane: null }}
@@ -95,9 +99,9 @@ export function WebRail(props: WebRailProps) {
             <CloudPanel
               copy={copy}
               onAct={onAct}
-              onKeep={undefined}
-              onSettings={undefined}
-              settings={null}
+              onKeep={onKeep}
+              onSettings={copy.repository === null ? undefined : props.onSettings}
+              settings={props.settings}
             />
           ),
         },

@@ -5,5 +5,5 @@
     "types": ["vite/client"],
     "jsx": "react-jsx"
   },
-  "include": [".", "../renderer/bridge/satellite-global.d.ts"]
+  "include": [".", "../renderer/bridge/satellite-global.d.ts", "../renderer/build-constants.d.ts"]
 }

@@ -9,6 +9,8 @@ import type { WebActCall, WebApi, WebProblem, WebReply } from "./web-api-client.
 const none: WebReply<readonly WebCopy[]> = { ok: true, value: [] };
 const no = (problem: WebProblem) => ({ ok: false, problem }) as const;
 const id = "0b6f2d0e-6a3c-4c1e-9a52-0c8f5d3b7a11";
+const stamp = "0".repeat(64);
+const run = { madeAt: 1, since: 1 };
 const copy = {
   ...{ kind: "project", id, repository: "acme/shop", agent: "claude", quiet: "30m", keep: false },
   ...{ unpushed: "old/branch", state: "on", session: "ses_1", size: 2, region: "iad1" },
@@ -313,6 +315,112 @@ describe("the copies it shows", () => {
     expect(shown()).toMatchObject({ id: deckCopyId, repository: null, unpushed: "" });
     await act("remove", "", deckCopyId);
     expect(sent).toMatchObject([{ call: "remove", copy: "deck", unpushed: "" }]);
+  });
+
+  it("changes a copy in the run the page saw, keeps it open and answers with what it then says", async () => {
+    const sent: WebActCall[] = [];
+    const asked: (string | null)[] = [];
+    const ended = Promise.withResolvers<WebReply<null>>();
+    const variables = [{ name: "LOG_LEVEL", value: "debug" }];
+    const { follower, shown } = await managed({
+      act: (call) => {
+        sent.push(call);
+        return ended.promise;
+      },
+      report: (_copy, _session, since) => {
+        asked.push(since);
+        const held = sent.length === 0 ? [] : variables;
+        return Promise.resolve({ ok: true, value: { ...reportWith(), variables: held } });
+      },
+    });
+    follower.follow(id);
+    await vi.advanceTimersByTimeAsync(2000);
+    const kept = follower.keepVariables({ copy: id, variables, seenVariables: stamp, run });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sent).toEqual([
+      {
+        call: "variables",
+        copy: id,
+        state: "on",
+        session: "ses_1",
+        madeAt: 1,
+        variables,
+        seenVariables: stamp,
+      },
+    ]);
+    expect(follower.read().opened.has(id)).toBe(true);
+    expect(follower.running(id)?.isBusy).toBe(false);
+    expect(shown()).toMatchObject({ state: "on", step: "ready", variables: [] });
+    const setup = { copy: id, setup: "npm ci", seenSetup: "", run };
+    expect(await follower.setUp(setup)).toMatchObject({ ok: false });
+    asked.length = 0;
+    ended.resolve({ ok: true, value: null });
+    expect(await kept).toEqual({ ok: true, value: {} });
+    expect(asked[0]).toBeNull();
+    expect(shown()).toMatchObject({ step: "ready", variables });
+  });
+
+  it("refuses a setting drafted in another run, and says when it couldn't read a save back", async () => {
+    const act = vi.fn<WebApi["act"]>(() => Promise.resolve({ ok: true, value: null }));
+    let isDown = false;
+    const list = () =>
+      Promise.resolve(isDown ? no(failed) : ({ ok: true, value: [copy] } as const));
+    const { follower } = await managed({ act, list });
+    follower.follow(id);
+    await vi.advanceTimersByTimeAsync(2000);
+    const setup = { copy: id, setup: "make", seenSetup: "" };
+    for (const other of [
+      { madeAt: 2, since: 1 },
+      { madeAt: 1, since: 0 },
+    ]) {
+      expect(await follower.setUp({ ...setup, run: other })).toMatchObject({
+        ok: false,
+        error: { message: movedOn },
+      });
+      expect(await follower.tune({ copy: id, quiet: "15m", run: other })).toMatchObject({
+        ok: false,
+      });
+    }
+    expect(act).not.toHaveBeenCalled();
+    isDown = true;
+    expect(await follower.setUp({ ...setup, run })).toEqual({ ok: true, value: { unread: true } });
+    expect(act).toHaveBeenCalledTimes(1);
+    isDown = false;
+    await vi.advanceTimersByTimeAsync(60_000);
+    let isMoved = false;
+    const report = () =>
+      Promise.resolve(
+        isMoved
+          ? no({ kind: "refused", code: "changed", message: "Look again." })
+          : ({ ok: true, value: reportWith() } as const),
+      );
+    const other = await managed({ act, report });
+    other.follower.follow(id);
+    await vi.advanceTimersByTimeAsync(2000);
+    isMoved = true;
+    const saved = other.follower.setUp({ ...setup, run });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await saved).toEqual({ ok: true, value: { unread: true } });
+  });
+
+  it("wakes a sleeping copy only to change Keep, and sends nothing inside it", async () => {
+    const asleep = { ...copy, state: "asleep", deletedAt: 5 } satisfies WebCopy;
+    const act = vi.fn<WebApi["act"]>(() => new Promise(() => undefined));
+    const states = [];
+    for (const asked of [{ quiet: "15m" }, { keep: false }, { keep: true }] as const) {
+      const { follower, shown } = await managed({ act }, [asleep]);
+      const setup = { copy: id, setup: "npm ci", seenSetup: "", run };
+      expect((await follower.setUp(setup)).ok).toBe(false);
+      const empty = { copy: id, variables: [], seenVariables: stamp, run };
+      expect((await follower.keepVariables(empty)).ok).toBe(false);
+      void follower.tune({ copy: id, ...asked, run });
+      states.push(shown()?.state);
+    }
+    expect(states).toEqual(["asleep", "asleep", "waking"]);
+    expect(act.mock.calls.map(([{ call }]) => call)).toEqual(["tune", "tune", "tune"]);
+    const { follower } = await managed({ act }, [{ ...asleep, kind: "deck", id: "deck" }]);
+    void follower.tune({ copy: deckCopyId, keep: true, run });
+    expect(act.mock.lastCall?.[0]).toMatchObject({ copy: "deck", session: "ses_1", keep: true });
   });
 
   it("refuses an act on a run that replaced the one its row showed", async () => {

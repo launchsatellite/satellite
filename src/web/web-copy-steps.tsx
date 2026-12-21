@@ -9,6 +9,22 @@ import { oneTimeCodeIn } from "./github-text.ts";
 import { useBackCloses } from "./use-back-closes.ts";
 import type { WebPlaces } from "./web-places.ts";
 
+export const copyCodeWith = (notify: Notify) => (printed: string) => {
+  const code = oneTimeCodeIn(printed);
+  if (code === null) {
+    notify("No code shows in the sign-in yet.", "error");
+    return;
+  }
+  void navigator.clipboard.writeText(code).then(
+    () => {
+      notify("Copied the code. Paste it on GitHub.", "info");
+    },
+    () => {
+      notify("The browser didn't let Satellite copy. Select the code instead.", "error");
+    },
+  );
+};
+
 export function WebCopySteps({
   copy,
   places,
@@ -24,21 +40,6 @@ export function WebCopySteps({
   useBackCloses(places, link !== null, () => {
     setLink(null);
   });
-  const copyCode = (printed: string) => {
-    const code = oneTimeCodeIn(printed);
-    if (code === null) {
-      notify("No code shows in the sign-in yet.", "error");
-      return;
-    }
-    void navigator.clipboard.writeText(code).then(
-      () => {
-        notify("Copied the code. Paste it on GitHub.", "info");
-      },
-      () => {
-        notify("The browser didn't let Satellite copy. Select the code instead.", "error");
-      },
-    );
-  };
   const offered =
     copy.state === "failed"
       ? copyActs(copy).filter(({ act }) => act === "retry" || act === "remove")
@@ -49,7 +50,12 @@ export function WebCopySteps({
         data-testid="web-copy-steps"
         className="mx-auto flex w-full max-w-[760px] flex-col gap-4 px-4 py-6 min-[700px]:px-8"
       >
-        <CopyProgress copy={copy} onAskLink={setLink} onCopyCode={copyCode} notify={notify} />
+        <CopyProgress
+          copy={copy}
+          onAskLink={setLink}
+          onCopyCode={copyCodeWith(notify)}
+          notify={notify}
+        />
         {copy.problem !== null && <CopyProblem problem={copy.problem} />}
         {offered.length > 0 && (
           <div className="flex flex-wrap gap-3">

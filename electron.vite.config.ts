@@ -17,7 +17,7 @@ const licences = thirdPartyLicenses();
 
 export default defineConfig({
   main: {
-    plugins: [extensionView(), cloudParts()],
+    plugins: [extensionView(), cloudParts(version)],
     build: {
       rollupOptions: {
         input: {

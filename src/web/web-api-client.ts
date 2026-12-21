@@ -23,7 +23,10 @@ export type WebReply<T> =
   { readonly ok: true; readonly value: T } | { readonly ok: false; readonly problem: WebProblem };
 export type WebActCall = Extract<
   WebCall,
-  { call: "stop" | "wake" | "restart" | "resize" | "retry" | "remove" }
+  {
+    call:
+      "stop" | "wake" | "restart" | "resize" | "retry" | "remove" | "tune" | "setup" | "variables";
+  }
 >;
 export type WebAddCall = Extract<WebCall, { call: "add" | "add-deck" }>;
 export type WebTellCall = Extract<WebCall, { call: "key" | "close" }>;

@@ -157,7 +157,7 @@ export function SignInTerminal({
     const stopTheme = onThemeChange(() => {
       terminal.options.theme = terminalTheme();
     });
-    terminal.focus();
+    if (document.activeElement?.closest("[data-keeps-focus]") == null) terminal.focus();
     return () => {
       current = false;
       element.removeEventListener("paste", pasteClipboard, true);

@@ -17,15 +17,28 @@ const pairedNames = pairedGrounds.flatMap((ground) =>
 const schemeWaitMs = 1000;
 
 let shown: ThemeLook | undefined;
+let forced: "light" | "dark" | undefined;
 let wanted: ThemeChoice | undefined;
 
 export function shownLook(): ThemeLook | undefined {
   return shown;
 }
 
+export function isDark(): boolean {
+  if (forced !== undefined) return forced === "dark";
+  return matchMedia("(prefers-color-scheme: dark)").matches;
+}
+
+export function forceScheme(scheme: typeof forced): void {
+  if (scheme === forced) return;
+  forced = scheme;
+  document.documentElement.style.colorScheme = scheme ?? "";
+  window.dispatchEvent(new Event(themeEvent));
+}
+
 function schemeReached(choice: ThemeChoice): boolean {
   if (choice !== "light" && choice !== "dark") return true;
-  return matchMedia("(prefers-color-scheme: dark)").matches === (choice === "dark");
+  return isDark() === (choice === "dark");
 }
 
 function showOnceSchemeTurns(choice: ThemeChoice): void {
@@ -56,7 +69,7 @@ function paint(choice: ThemeChoice): void {
   if (look === undefined) {
     for (const token of [...appTokens, ...extraTokens]) root.style.removeProperty(`--${token}`);
     for (const { name } of pairedNames) root.style.removeProperty(name);
-    root.style.removeProperty("color-scheme");
+    root.style.colorScheme = forced ?? "";
     delete root.dataset["theme"];
   } else {
     for (const token of appTokens) root.style.setProperty(`--${token}`, look.tokens[token]);

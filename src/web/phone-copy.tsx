@@ -108,12 +108,14 @@ export function PhoneCopySheet({
   copy,
   name,
   onNewSession,
+  onSettings,
   onAct,
   onClose,
 }: {
   copy: CloudCopyView;
   name: string;
   onNewSession: (() => void) | undefined;
+  onSettings: () => void;
   onAct: (act: CopyAct) => void;
   onClose: () => void;
 }) {
@@ -124,6 +126,8 @@ export function PhoneCopySheet({
       : isDeleted(copy)
         ? "Deleted"
         : stateNames[copy.state];
+  const acts = copyActs(copy);
+  const removal = acts.find(({ act }) => act === "remove");
   const notes: Partial<Record<CloudAct, string>> = {
     stop: "Keeps every file",
     resize: `${String(copy.size)} vCPU`,
@@ -154,29 +158,38 @@ export function PhoneCopySheet({
           New session
         </SheetRow>
       )}
-      {copyActs(copy).map((one) => {
-        const isRemove = one.act === "remove";
-        return (
-          <div
+      {acts.map((one) =>
+        one.act === "remove" ? null : (
+          <SheetRow
             key={one.act}
-            className={
-              isRemove ? "mt-[6px] flex flex-col border-t border-line pt-[6px]" : "contents"
-            }
+            icon={actIcons[one.act]}
+            testId={`phone-${one.act}`}
+            note={notes[one.act]}
+            onClick={() => {
+              onAct(one);
+            }}
           >
-            <SheetRow
-              icon={actIcons[one.act]}
-              testId={`phone-${one.act}`}
-              note={notes[one.act]}
-              danger={isRemove}
-              onClick={() => {
-                onAct(one);
-              }}
-            >
-              {isRemove ? "Remove from the cloud…" : one.name}
-            </SheetRow>
-          </div>
-        );
-      })}
+            {one.name}
+          </SheetRow>
+        ),
+      )}
+      <SheetRow icon="settings" testId="phone-quiet" note={copy.quiet} onClick={onSettings}>
+        Sleep when quiet
+      </SheetRow>
+      {removal !== undefined && (
+        <div className="mt-[6px] flex flex-col border-t border-line pt-[6px]">
+          <SheetRow
+            icon="trash"
+            testId="phone-remove"
+            danger
+            onClick={() => {
+              onAct(removal);
+            }}
+          >
+            Remove from the cloud…
+          </SheetRow>
+        </div>
+      )}
     </DialogShell>
   );
 }

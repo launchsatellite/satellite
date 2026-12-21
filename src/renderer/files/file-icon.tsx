@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { isDark, onThemeChange } from "../ui/shown-theme.ts";
 import type * as IconTheme from "./icon-theme.ts";
 
 export type LoadedIcons = typeof IconTheme;
@@ -43,22 +44,14 @@ export function FileIcon({
   folder: boolean;
   open: boolean;
 }) {
+  const dark = useSyncExternalStore(onThemeChange, isDark);
   const sources =
     icons === undefined ? undefined : folder ? icons.folderIcon(name, open) : icons.fileIcon(name);
   if (sources === undefined) return <span aria-hidden className="size-4 flex-none" />;
-  const image = (
-    <img src={sources.src} alt="" width={16} height={16} draggable={false} className="size-4" />
-  );
+  const src = dark ? sources.src : (sources.lightSrc ?? sources.src);
   return (
     <span aria-hidden className="flex size-4 flex-none">
-      {sources.lightSrc === undefined ? (
-        image
-      ) : (
-        <picture>
-          <source media="(prefers-color-scheme: light)" srcSet={sources.lightSrc} />
-          {image}
-        </picture>
-      )}
+      <img src={src} alt="" width={16} height={16} draggable={false} className="size-4" />
     </span>
   );
 }

@@ -1,5 +1,5 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { filesGoneAt } from "../shared/cloud-choices.ts";
+import { filesGoneAt, isSameNetwork, stampOf } from "../shared/cloud-choices.ts";
 import { movedOn, sizeMoved, unpushedMoved } from "./act-rules.ts";
 import {
   CloudRefusal,
@@ -35,6 +35,12 @@ export class ActRefusal extends Error {
   constructor(trouble: ActTrouble, message: string) {
     super(message);
     this.trouble = trouble;
+  }
+}
+
+export class LeftAwake extends Error {
+  constructor(cause: unknown) {
+    super("That copy is awake now. Stop it when you don't need it.", { cause });
   }
 }
 
@@ -192,6 +198,16 @@ export async function savedEnd(
   });
 }
 
+export async function asSaved(
+  copy: CloudCopy,
+  readEnd: (copy: CloudCopy) => Promise<number | null | undefined>,
+): Promise<CloudCopy> {
+  if (copy.state !== "asleep" && copy.state !== "failed") return copy;
+  const end = await readEnd(copy).catch(() => undefined);
+  if (end === undefined) return { ...copy, deletedAt: null };
+  return { ...copy, keep: end === null, deletedAt: end };
+}
+
 async function confirmKept(
   client: CloudClient,
   copy: CloudCopy,
@@ -216,6 +232,21 @@ async function confirmKept(
   );
 }
 
+async function stopAgain(
+  client: CloudClient,
+  copy: CloudCopy,
+  said: (error: unknown) => string,
+  first: unknown,
+): Promise<never> {
+  try {
+    await stopCopy(client, { copy, report: null, problem: null }, said);
+  } catch (error) {
+    const isOff = error instanceof ActRefusal || refused(error, goneStatus);
+    if (!isOff) throw new LeftAwake(first);
+  }
+  throw first;
+}
+
 export async function tuneCopy(
   client: CloudClient,
   copy: CloudCopy,
@@ -224,7 +255,13 @@ export async function tuneCopy(
   said: (error: unknown) => string,
   signal: AbortSignal,
 ): Promise<void> {
-  const { keep } = asked;
+  const { keep, network, seenNetwork } = asked;
+  if (
+    network !== undefined &&
+    (seenNetwork === undefined || !isSameNetwork(copy.network, seenNetwork))
+  ) {
+    throw new ActRefusal("changed", movedOn);
+  }
   if (keep === undefined) {
     await client.tune(copy, asked);
     return;
@@ -245,9 +282,30 @@ export async function tuneCopy(
     await client.tune(copy, asked);
     return;
   }
-  const tuned = await client.tune(await wake(copy), asked);
-  const one = { copy: tuned, report: null, problem: null };
-  await confirmKept(client, await sleepCopy(client, one, said, signal, stillSaving), !keep, keep);
+  const still = (await client.list(signal)).find((one) => one.id === copy.id);
+  if (still?.state !== "asleep" || still.session !== copy.session) {
+    throw new ActRefusal("changed", movedOn);
+  }
+  let woken = await wake(copy).catch(async (error: unknown) => {
+    const isAnswer = error instanceof CloudRefusal && error.status < 500;
+    if (error instanceof ActRefusal || isAnswer) throw error;
+    const now = await client.list(signal).then(
+      (all) => all.find((one) => one.id === copy.id),
+      () => undefined,
+    );
+    const isWoken = now?.madeAt === copy.madeAt && now.session !== copy.session;
+    if (isWoken && (now.state === "on" || now.state === "waking")) throw new LeftAwake(error);
+    throw error;
+  });
+  let slept: CloudCopy;
+  try {
+    woken = await client.tune(woken, asked);
+    const one = { copy: woken, report: null, problem: null };
+    slept = await sleepCopy(client, one, said, signal, stillSaving);
+  } catch (error) {
+    return stopAgain(client, woken, said, error);
+  }
+  await confirmKept(client, slept, !keep, keep);
 }
 
 export async function removeCopy(
@@ -273,4 +331,17 @@ export async function removeCopy(
     "unconfirmed",
     "Vercel hasn't confirmed that every file is gone. Check satellite-cloud on vercel.com.",
   );
+}
+
+export async function checkHeld(
+  client: CloudClient,
+  session: string,
+  held: { readonly setup: string } | { readonly variables: string },
+): Promise<void> {
+  const report = await readReport(client, session);
+  const isSame =
+    "setup" in held
+      ? (report.setupCommand ?? "") === held.setup
+      : (await stampOf(report.variables ?? [])) === held.variables;
+  if (!isSame) throw new ActRefusal("changed", movedOn);
 }

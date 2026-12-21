@@ -6,6 +6,7 @@ import { workspaceKey, type WorkspaceKey } from "../shared/bridge-contract.ts";
 export type WebPlace =
   | { readonly page: "copies" }
   | { readonly page: (typeof namedPages)[number] }
+  | { readonly page: "copy-settings"; readonly copy: string }
   | { readonly page: "copy"; readonly copy: string; readonly workspace: WorkspaceKey };
 export type WebPlaces = ReturnType<typeof createWebPlaces>;
 interface Browser {
@@ -14,9 +15,10 @@ interface Browser {
   readonly addEventListener: (type: "popstate", listener: () => void) => void;
 }
 
-const namedPages = ["inbox", "add"] as const;
+const namedPages = ["inbox", "add", "settings"] as const;
 const namedPage = z.enum(namedPages);
 const copyId = z.uuid();
+const settingsEnd = "/settings";
 const kept = z.object({
   workspace: workspaceKey.catch("main"),
   hasBefore: z.boolean().catch(false),
@@ -38,12 +40,15 @@ export function placeIn(hash: string, workspace: WorkspaceKey): WebPlace {
   const said = hash.replace(/^#/, "");
   const { data: page } = namedPage.safeParse(said);
   if (page !== undefined) return { page };
-  const { data: copy } = copyId.safeParse(said);
-  return copy === undefined ? copies : { page: "copy", copy, workspace };
+  const isSettings = said.endsWith(settingsEnd);
+  const { data: copy } = copyId.safeParse(isSettings ? said.slice(0, -settingsEnd.length) : said);
+  if (copy === undefined) return copies;
+  return isSettings ? { page: "copy-settings", copy } : { page: "copy", copy, workspace };
 }
 
 function hashOf(place: WebPlace): string {
   if (place.page === "copies") return "";
+  if (place.page === "copy-settings") return `#${place.copy}/settings`;
   return place.page === "copy" ? `#${place.copy}` : `#${place.page}`;
 }
 

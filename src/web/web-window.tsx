@@ -10,6 +10,7 @@ import {
 import { useAgentChoices } from "../renderer/agents/agents-context.tsx";
 import { CloudActDialog } from "../renderer/cloud/cloud-act-dialog.tsx";
 import { cloudPlace } from "../renderer/cloud/cloud-places.ts";
+import { CopySettings } from "../renderer/cloud/copy-settings.tsx";
 import type { CopyAct } from "../renderer/cloud/cloud-words.ts";
 import { createCommandRegistry } from "../renderer/commands/command-registry.ts";
 import { CommandButton, CommandsProvider } from "../renderer/commands/commands-context.tsx";
@@ -42,8 +43,10 @@ import { webEdges, webFrame } from "./web-frame.ts";
 import { keepInterface, readInterface, type WebInterface } from "./web-interface.ts";
 import type { WebPlace, WebPlaces } from "./web-places.ts";
 import { WebRail } from "./web-rail.tsx";
+import { WebCopySettings, WebSettings } from "./web-settings.tsx";
 import { WebSidebar } from "./web-sidebar.tsx";
 import { LoginBanner, NoCopies, ProblemBanner } from "./web-states.tsx";
+import { showWebTheme } from "./web-theme.ts";
 
 const onlyCloud: ReadonlySet<PanelId> = new Set(["cloud"]);
 const storage = () => window.localStorage;
@@ -88,7 +91,7 @@ export function WebWindow({
   place: WebPlace;
   notify: Notify;
 }) {
-  const { unnamed, opened, problem, pro } = followed;
+  const { unnamed, opened, problem, pro, plan } = followed;
   const width = useSyncExternalStore(onResize, () => window.innerWidth);
   const isPhone = useIsPhone();
   const [kept, setKept] = useState(() => readInterface(storage));
@@ -105,6 +108,9 @@ export function WebWindow({
   const here = useMemo(() => placeHere(place, copies), [place, copies]);
   const copyId = here?.copy.id ?? null;
   const key = here?.workspace.key ?? "main";
+  const tunedId = place.page === "copy-settings" ? place.copy : null;
+  const tuned = copies.find(({ id, repository }) => id === tunedId && repository !== null);
+  const followedId = copyId ?? tuned?.id ?? null;
   const isReady = here !== undefined && opened.has(here.copy.id);
   const ref = useMemo<WorkspaceRef | null>(
     () => (copyId === null ? null : { projectId: copyId, workspace: key }),
@@ -119,19 +125,20 @@ export function WebWindow({
     [go],
   );
   useEffect(() => {
-    follower.follow(copyId);
-  }, [follower, copyId]);
-  const isGone = place.page === "copy" && here === undefined;
+    follower.follow(followedId);
+  }, [follower, followedId]);
+  const isGone = (place.page === "copy" || tunedId !== null) && followedId === null;
   useEffect(() => {
     if (isGone) forget();
   }, [isGone, forget]);
   const isInbox = place.page === "inbox";
+  const isSettings = place.page === "settings";
   const isAdd = place.page === "add";
-  const isAside = isInbox || isAdd;
+  const isAside = isInbox || isAdd || isSettings;
   useEffect(() => {
-    const copy = isAside ? readInterface(storage).copy : copyId;
+    const copy = isAside ? readInterface(storage).copy : followedId;
     keepInterface(storage, { ...kept, copy });
-  }, [kept, isAside, copyId]);
+  }, [kept, isAside, followedId]);
   const { see } = sessions;
   useEffect(() => {
     if (ref !== null && isReady && !document.hidden) see(ref);
@@ -144,7 +151,7 @@ export function WebWindow({
   const drawerShown = drawer && !isWide && here !== undefined;
 
   const sheetShown = sheet && !hasSidebar && here !== undefined;
-  const isList = !isAside && here === undefined;
+  const isList = !isAside && followedId === null;
   const askedCopy = copies.find(
     ({ id, madeAt, since }) =>
       id === acts.asked?.id && madeAt === acts.asked.madeAt && since === acts.asked.since,
@@ -237,6 +244,14 @@ export function WebWindow({
             else go({ page: "inbox" });
           },
         },
+        {
+          id: "settings.show",
+          title: "Open settings",
+          available: true,
+          run: () => {
+            if (!isSettings) go({ page: "settings" });
+          },
+        },
       ]),
     [
       sidebarShown,
@@ -247,6 +262,7 @@ export function WebWindow({
       isWide,
       isPhone,
       isInbox,
+      isSettings,
       places,
       keep,
       go,
@@ -320,6 +336,29 @@ export function WebWindow({
       onAct={(act) => {
         askAct(here.copy, act, isWide ? panelHeaderId("cloud") : "cloud-header");
       }}
+      onKeep={() => {
+        acts.keep(here.copy);
+      }}
+      onSettings={() => {
+        setDrawer(false);
+        go({ page: "copy-settings", copy: here.copy.id });
+      }}
+      settings={
+        here.copy.repository === null &&
+        here.copy.state !== "making" &&
+        here.copy.state !== "failed" && (
+          <CopySettings
+            key={here.copy.id}
+            copy={here.copy}
+            pro={pro}
+            onAct={(act) => {
+              askAct(here.copy, act, isWide ? panelHeaderId("cloud") : "cloud-header");
+            }}
+            onAskLink={() => undefined}
+            notify={notify}
+          />
+        )
+      }
       onSelect={select}
     />
   );
@@ -380,6 +419,35 @@ export function WebWindow({
               start={start}
             />
           )}
+          {isSettings && (
+            <WebSettings
+              plan={plan}
+              theme={kept.theme}
+              onTheme={(theme) => {
+                keep({ theme });
+                showWebTheme(theme);
+              }}
+              onBack={back}
+              start={start}
+            />
+          )}
+          {tuned !== undefined && (
+            <WebCopySettings
+              key={tuned.id}
+              copy={tuned}
+              places={places}
+              pro={pro}
+              onAct={(act) => {
+                askAct(tuned, act, "project-settings-back");
+              }}
+              onAgents={(id) => {
+                select({ projectId: id, workspace: "main" });
+              }}
+              onBack={back}
+              start={start}
+              notify={notify}
+            />
+          )}
           {here !== undefined && ref !== null && (
             <WebCopyPage
               key={here.copy.id}
@@ -409,6 +477,9 @@ export function WebWindow({
               onAct={(act) => {
                 askAct(here.copy, act, "cloud-header");
               }}
+              onKeep={() => {
+                acts.keep(here.copy);
+              }}
               notify={notify}
             />
           )}
@@ -417,7 +488,7 @@ export function WebWindow({
               follower={follower}
               followed={followed}
               places={places}
-              start={hasSidebar ? start : null}
+              start={start}
               notify={notify}
             />
           )}
@@ -501,6 +572,11 @@ export function WebWindow({
                 }
               : undefined
           }
+          onSettings={() => {
+            setSheet(false);
+            if (here.copy.repository !== null) go({ page: "copy-settings", copy: here.copy.id });
+            else setDrawer(true);
+          }}
           onAct={(act) => {
             setSheet(false);
             askAct(here.copy, act, "phone-more");

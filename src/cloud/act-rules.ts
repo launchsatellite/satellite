@@ -1,7 +1,7 @@
-import type { CloudTeam } from "../shared/bridge-contract.ts";
+import type { CloudAct, CloudTeam } from "../shared/bridge-contract.ts";
 import type { CopyState } from "./cloud-copy.ts";
 
-export type CopyAct = "stop" | "restart" | "resize" | "wake" | "remove";
+export type CopyAct = Exclude<CloudAct, "retry"> | "tune" | "setup" | "variables";
 
 export const movedOn = "That copy changed meanwhile. Try again.";
 export const sizeMoved = "Its size changed meanwhile. Look again.";
@@ -13,7 +13,21 @@ export function isFree(plan: CloudTeam["plan"]): boolean {
 }
 
 export function fitsAct(act: CopyAct, state: CopyState): boolean {
-  if (act === "stop" || act === "restart") return state === "on";
-  if (act === "resize") return state === "on" || state === "asleep";
+  if (act === "stop" || act === "restart" || act === "setup" || act === "variables") {
+    return state === "on";
+  }
+  if (act === "resize" || act === "tune") return state === "on" || state === "asleep";
   return act === "remove" || state === "asleep" || state === "failed";
+}
+
+export interface CopyRun {
+  readonly madeAt: number;
+  readonly since: number;
+}
+
+export function isOtherRun(
+  { madeAt, changedAt }: { readonly madeAt: number; readonly changedAt: number },
+  run: CopyRun | undefined,
+): boolean {
+  return run !== undefined && (madeAt !== run.madeAt || changedAt !== run.since);
 }

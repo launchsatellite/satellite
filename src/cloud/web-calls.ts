@@ -5,8 +5,12 @@ import {
   bridgeErrorCode,
   bridgeLimits,
   bridgeRequests,
+  setupShape,
+  tuneShape,
+  tunesSomething,
+  variablesShape,
 } from "../shared/bridge-contract.ts";
-import { cloudHost } from "../shared/cloud-choices.ts";
+import { cloudHost, isSeenNetwork } from "../shared/cloud-choices.ts";
 import { githubRepository } from "../shared/extensions/official.ts";
 import { copySize, deckId, quietTime, vercelId, type CloudCopy } from "./cloud-copy.ts";
 import { askedChannel, kitCalls } from "./kit-calls.ts";
@@ -60,6 +64,23 @@ export const webCall = z.discriminatedUnion("call", [
     call: z.literal("remove"),
     ...seen,
     unpushed: bridgeRequests["cloud.act"].request.shape.unpushed,
+    gone: z.boolean().optional(),
+  }),
+  z
+    .strictObject({
+      ...tuneShape,
+      call: z.literal("tune"),
+      ...seen,
+    })
+    .refine(tunesSomething)
+    .refine(isSeenNetwork),
+  z.strictObject({
+    ...setupShape,
+    ...{ call: z.literal("setup"), state: copyState, session: vercelId, madeAt },
+  }),
+  z.strictObject({
+    ...variablesShape,
+    ...{ call: z.literal("variables"), state: copyState, session: vercelId, madeAt },
   }),
   z.strictObject({ call: z.literal("base") }),
   z.strictObject({
@@ -97,7 +118,7 @@ export const webCopy = z.strictObject({
   changedAt: z.number(),
   madeAt,
   limitMs: z.number(),
-  deletedAt: z.number().nullable(),
+  deletedAt: z.int().nonnegative().nullable(),
 }) satisfies z.ZodType<WebCopy>;
 
 export function webAnswer<T extends z.ZodType>(value: T) {

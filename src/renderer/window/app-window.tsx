@@ -844,8 +844,9 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       if (!answer.ok) notify(answer.error.message, "error");
     });
   };
-  const keepCopy = ({ id }: CloudCopyView) => {
-    void invoke("cloud.tune", { copy: id, keep: true }).then((answer) => {
+  const keepCopy = ({ id, madeAt, since }: CloudCopyView) => {
+    if (madeAt === null) return;
+    void invoke("cloud.tune", { copy: id, keep: true, run: { madeAt, since } }).then((answer) => {
       if (!answer.ok) notify(answer.error.message, "error");
     });
   };

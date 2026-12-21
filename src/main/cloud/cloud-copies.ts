@@ -10,11 +10,21 @@ import {
   type CloudSend,
   type CopyTuning,
 } from "../../cloud/cloud-client.ts";
-import { fitsAct, isFree, movedOn, needsPro } from "../../cloud/act-rules.ts";
+import {
+  fitsAct,
+  isFree,
+  isOtherRun,
+  movedOn,
+  needsPro,
+  type CopyRun,
+} from "../../cloud/act-rules.ts";
 import { copyName, type CloudCopy, type CopyRef } from "../../cloud/cloud-copy.ts";
 import {
   ActRefusal,
+  asSaved,
+  checkHeld,
   freshCopy,
+  LeftAwake,
   removeCopy,
   resizeCopy,
   restartCopy,
@@ -262,15 +272,17 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     }
   };
 
-  const asSaved = async (client: CloudClient, copy: CloudCopy): Promise<CloudCopy> => {
-    const { saved, state } = copy;
-    if (state !== "asleep" && state !== "failed") return copy;
-    let end = saved === null ? undefined : ends.get(saved);
-    if (saved !== null && end === undefined) {
-      end = await savedEnd(client, copy).catch(() => undefined);
-      if (end !== undefined) ends.set(saved, end);
-    }
-    return { ...copy, keep: end === null, deletedAt: end ?? null };
+  const endOf = async (
+    client: CloudClient,
+    copy: CloudCopy,
+  ): Promise<number | null | undefined> => {
+    const { saved } = copy;
+    if (saved === null) return undefined;
+    const known = ends.get(saved);
+    if (known !== undefined) return known;
+    const end = await savedEnd(client, copy);
+    if (end !== undefined) ends.set(saved, end);
+    return end;
   };
 
   const look = async (client: CloudClient, signal: AbortSignal): Promise<void> => {
@@ -279,7 +291,9 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     const isLatest = () => !signal.aborted && mine === looks;
     const earlier = [...known.keys()];
     const listed = (await client.list(signal)).filter(({ kind }) => kind !== "base");
-    const found = await Promise.all(listed.map((copy) => asSaved(client, copy)));
+    const found = await Promise.all(
+      listed.map((copy) => asSaved(copy, (one) => endOf(client, one))),
+    );
     if (!isLatest()) return;
     for (const id of earlier) if (!found.some((copy) => placeOf(copy) === id)) known.delete(id);
     for (const copy of found) {
@@ -486,9 +500,11 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
       await job;
     } catch (error) {
       if (error instanceof BridgeFailure) throw error;
-      throw error instanceof ActRefusal
-        ? new BridgeFailure(troubles[error.trouble], error.message)
-        : new BridgeFailure("failed", cloudProblem(error));
+      const first = error instanceof LeftAwake ? error.cause : error;
+      const left = error instanceof LeftAwake ? ` ${error.message}` : "";
+      throw first instanceof ActRefusal
+        ? new BridgeFailure(troubles[first.trouble], `${first.message}${left}`)
+        : new BridgeFailure("failed", `${cloudProblem(first)}${left}`);
     } finally {
       jobs.delete(settled);
       acting.delete(id);
@@ -496,15 +512,19 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     }
   };
 
-  const save = <V extends "setup" | "variables">(
+  const save = async <V extends "setup" | "variables">(
     id: string,
     verb: V,
     call: z.input<(typeof kitCalls)[V]>,
+    seen: Parameters<typeof checkHeld>[2],
+    run: CopyRun,
     held: Partial<CopyReport> = {},
-  ): Promise<void> =>
-    alone(
+  ): Promise<{ unread?: true }> => {
+    const answer: { unread?: true } = { unread: true };
+    await alone(
       id,
       ({ copy, report }) => {
+        if (isOtherRun(copy, run)) throw new BridgeFailure("refused", movedOn);
         if (copy.state !== "on" || report?.step !== "ready") {
           throw new BridgeFailure("refused", "That copy isn't on. Wake it first.");
         }
@@ -513,14 +533,18 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
       async (of, one, signal) => {
         const client = await reach(of, signal);
         const { session } = await freshCopy(client, one.copy, false, signal);
+        await checkHeld(client, session, seen);
         const { exitCode } = await callKit(client, session, verb, call, prepareMs);
         if (exitCode !== 0) {
           throw new BridgeFailure("failed", "That copy couldn't take the change. Try again.");
         }
         const fresh = await readReport(client, session).catch(() => null);
+        if (fresh !== null) delete answer.unread;
         one.report = fresh ?? (one.report && { ...one.report, ...held });
       },
     );
+    return answer;
+  };
 
   const tell = async <V extends "close" | "key">(
     id: string,
@@ -598,11 +622,13 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
         },
         (of, one, signal) => perform(of, one, act, { unpushed, size, madeAt }, signal),
       ),
-    tune: (id: string, asked: CopyTuning): Promise<void> =>
+    tune: (id: string, asked: CopyTuning, run: CopyRun): Promise<void> =>
       alone(
         id,
-        ({ copy: { state, quiet, keep } }, { plan }) => {
-          if (state !== "on" && state !== "asleep") throw new BridgeFailure("refused", movedOn);
+        ({ copy }, { plan }) => {
+          const { state, quiet, keep } = copy;
+          const isOn = state === "on" || state === "asleep";
+          if (!isOn || isOtherRun(copy, run)) throw new BridgeFailure("refused", movedOn);
           if (asked.quiet === "2h" && quiet !== "2h" && isFree(plan)) {
             throw new BridgeFailure("refused", needsPro);
           }
@@ -614,9 +640,10 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
           await tuneCopy(client, fresh, asked, waker(of, client, signal), cloudProblem, signal);
         },
       ),
-    setUp: (id: string, setup: string) => save(id, "setup", { setup }),
-    keepVariables: (id: string, variables: CopyVariable[]) =>
-      save(id, "variables", { variables }, { variables }),
+    setUp: (id: string, setup: string, seenSetup: string, run: CopyRun) =>
+      save(id, "setup", { setup }, { setup: seenSetup }, run, { setupCommand: setup }),
+    keepVariables: (id: string, variables: CopyVariable[], seenVariables: string, run: CopyRun) =>
+      save(id, "variables", { variables }, { variables: seenVariables }, run, { variables }),
     view: (): CloudView["copies"] => ({
       read,
       problem,

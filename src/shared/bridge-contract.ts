@@ -1,5 +1,12 @@
 import { z } from "zod";
-import { cloudNetwork, copyVariables, setupChars } from "./cloud-choices.ts";
+import {
+  cloudNetwork,
+  copyVariables,
+  isSeenNetwork,
+  setupChars,
+  setupCommand,
+  variablesStamp,
+} from "./cloud-choices.ts";
 import { extensionId, extensionLimits, viewIdPattern } from "./extensions/manifest.ts";
 import { githubRepository, releaseTag } from "./extensions/official.ts";
 import { glyphSeedLimit, projectHues } from "./project-glyph.ts";
@@ -495,6 +502,15 @@ const cloudWeb = z.discriminatedUnion("state", [
 const cloudJob = z.union([agentId, z.enum(["base", "web", "terminal"])]);
 export const cloudSize = z.union([z.literal(2), z.literal(4), z.literal(8)]);
 export const cloudQuiet = z.enum(["15m", "30m", "2h"]);
+
+export function tunesSomething({
+  quiet,
+  keep,
+  network,
+}: Partial<Record<"quiet" | "keep" | "network", unknown>>): boolean {
+  return [quiet, keep, network].some((one) => one !== undefined);
+}
+
 export const cloudStep = z.enum(["start", "github", "clone", "setup", "ready", "failed"]);
 export const sessionProgram = z.enum(["claude", "codex", "grok", "custom", "shell", "github"]);
 export const copySession = z.strictObject({
@@ -606,6 +622,21 @@ export const firstMessage = z
 const cols = z.int().min(bridgeLimits.cols.min).max(bridgeLimits.cols.max);
 const rows = z.int().min(bridgeLimits.rows.min).max(bridgeLimits.rows.max);
 const empty = z.strictObject({});
+const copyRun = z.strictObject({ madeAt: z.int().nonnegative(), since: z.int().nonnegative() });
+const saveAnswer = z.strictObject({ unread: z.literal(true).optional() });
+export const tuneShape = {
+  copy: z.uuid(),
+  quiet: cloudQuiet.optional(),
+  keep: z.boolean().optional(),
+  network: cloudNetwork.optional(),
+  seenNetwork: cloudNetwork.optional(),
+};
+export const setupShape = { copy: z.uuid(), setup: setupCommand, seenSetup: setupCommand };
+export const variablesShape = {
+  copy: z.uuid(),
+  variables: copyVariables,
+  seenVariables: variablesStamp,
+};
 const installedExtensions = 50;
 const extensionView = z.strictObject({
   id: extensionId,
@@ -1152,7 +1183,7 @@ export const bridgeRequests = {
       agent: agentId,
       size: cloudSize,
       quiet: cloudQuiet,
-      setup: z.string().max(setupChars),
+      setup: setupCommand,
     }),
     response: z.strictObject({ id: z.uuid() }),
   },
@@ -1170,24 +1201,18 @@ export const bridgeRequests = {
   },
   "cloud.tune": {
     request: z
-      .strictObject({
-        copy: z.uuid(),
-        quiet: cloudQuiet.optional(),
-        keep: z.boolean().optional(),
-        network: cloudNetwork.optional(),
-      })
-      .refine(({ quiet, keep, network }) =>
-        [quiet, keep, network].some((one) => one !== undefined),
-      ),
+      .strictObject({ ...tuneShape, run: copyRun })
+      .refine(tunesSomething)
+      .refine(isSeenNetwork),
     response: empty,
   },
   "cloud.setup": {
-    request: z.strictObject({ copy: z.uuid(), setup: z.string().max(setupChars) }),
-    response: empty,
+    request: z.strictObject({ ...setupShape, run: copyRun }),
+    response: saveAnswer,
   },
   "cloud.variables": {
-    request: z.strictObject({ copy: z.uuid(), variables: copyVariables }),
-    response: empty,
+    request: z.strictObject({ ...variablesShape, run: copyRun }),
+    response: saveAnswer,
   },
   "cloud.end": {
     request: z.strictObject({ copy: z.uuid(), session: terminalId }),

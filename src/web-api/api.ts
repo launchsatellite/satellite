@@ -12,17 +12,23 @@ import {
   type CopySize,
   type CopyState,
 } from "../cloud/cloud-copy.ts";
+import { filesGoneAt } from "../shared/cloud-choices.ts";
 import { deckId } from "../shared/deck.ts";
 import { z } from "zod";
 import { fitsAct, isFree, movedOn, needsPro } from "../cloud/act-rules.ts";
 import {
   ActRefusal,
+  asSaved,
+  checkHeld,
   freshCopy,
+  LeftAwake,
   removeCopy,
   resizeCopy,
   restartCopy,
   retryCopy,
+  savedEnd,
   stopCopy,
+  tuneCopy,
   wakeCopy,
   type ActTrouble,
 } from "../cloud/copy-acts.ts";
@@ -48,10 +54,13 @@ import { fetchSender, projectPass, type ProjectPass } from "./vercel-fetch.ts";
 
 const tellMs = 30_000;
 const actMs = 180_000;
+const changeMs = 30_000;
 const lateNames: ReadonlySet<string> = new Set(["TimeoutError", "AbortError"]);
 const gone = "That copy is gone.";
 const placed = z.looseObject({ workspace: z.looseObject({ projectId: z.string() }) });
 const done = { ok: true, value: null } as const;
+const savedReads = 4;
+const savedEnds = new Map<string, number>();
 const troubles: Readonly<Record<ActTrouble, readonly [number, WebCode]>> = {
   gone: [404, "not-found"],
   changed: [409, "changed"],
@@ -87,6 +96,30 @@ function shown(copy: CloudCopy): WebCopy {
   };
 }
 
+async function savedEndOf(
+  client: CloudClient,
+  copy: CloudCopy,
+): Promise<number | null | undefined> {
+  const now = Date.now();
+  for (const [saved, end] of savedEnds) if (end <= now) savedEnds.delete(saved);
+  const known = copy.saved === null ? undefined : savedEnds.get(copy.saved);
+  if (known !== undefined) return known;
+  const end = await savedEnd(client, copy);
+  if (copy.saved !== null && typeof end === "number" && end > now) savedEnds.set(copy.saved, end);
+  return end;
+}
+
+async function withSaved(client: CloudClient, copies: readonly CloudCopy[]): Promise<CloudCopy[]> {
+  const read = [...copies];
+  const waiting = copies.entries();
+  const reader = async () => {
+    for (const [at, copy] of waiting)
+      read[at] = await asSaved(copy, (one) => savedEndOf(client, one));
+  };
+  await Promise.all(Array.from({ length: savedReads }, reader));
+  return read;
+}
+
 async function copiesOf(client: CloudClient): Promise<CloudCopy[]> {
   return (await client.list()).filter(({ kind }) => kind !== "base");
 }
@@ -106,7 +139,7 @@ function planNow(): WebBase["plan"] {
   return webPlan.catch(null).parse(process.env["SATELLITE_PLAN"]);
 }
 
-function checkPlan(size: CopySize, quiet?: CloudCopy["quiet"]): void {
+function checkPlan(size: CopySize | undefined, quiet?: CloudCopy["quiet"]): void {
   if (isFree(planNow()) && (size === 8 || quiet === "2h")) {
     throw new WebRefusal(422, "refused", needsPro);
   }
@@ -203,6 +236,11 @@ async function saidAsleep(
   );
 }
 
+async function change(sent: Promise<CommandResult>): Promise<void> {
+  if ((await sent).exitCode === 0) return;
+  throw new CloudTrouble("That copy couldn't take the change. Try again.");
+}
+
 async function act(
   client: CloudClient,
   asked: Extract<WebCall, { state: CopyState }>,
@@ -237,7 +275,29 @@ async function act(
       if (!(await isStuck(client, copy.session))) throw new ActRefusal("changed", movedOn);
       await retryCopy(client, copy);
       break;
+    case "tune": {
+      const { quiet, keep, network, seenNetwork } = asked;
+      if (quiet !== copy.quiet) checkPlan(undefined, quiet);
+      await tuneCopy(client, copy, { quiet, keep, network, seenNetwork }, wake, unread, signal);
+      break;
+    }
+    case "setup":
+      await checkHeld(client, session, { setup: asked.seenSetup });
+      await change(callKit(client, session, call, { setup: asked.setup }, changeMs, signal));
+      break;
+    case "variables": {
+      const { variables, seenVariables } = asked;
+      await checkHeld(client, session, { variables: seenVariables });
+      await change(callKit(client, session, call, { variables }, changeMs, signal));
+      break;
+    }
     case "remove":
+      if (
+        asked.gone === true &&
+        (await savedEnd(client, copy).catch(() => undefined)) !== filesGoneAt
+      ) {
+        throw new ActRefusal("changed", movedOn);
+      }
       await removeCopy(client, one, asked.unpushed, unread, signal);
   }
   return done;
@@ -263,8 +323,10 @@ async function tell(
 
 async function resultOf(client: CloudClient, asked: WebCall): Promise<WebAnswer<unknown>> {
   switch (asked.call) {
-    case "list":
-      return { ok: true, value: (await copiesOf(client)).map(shown) };
+    case "list": {
+      const copies = await withSaved(client, await copiesOf(client));
+      return { ok: true, value: copies.map(shown) };
+    }
     case "report": {
       const copy = await copyOn(client, asked.copy);
       if (copy.session !== asked.session) throw new ActRefusal("changed", movedOn);
@@ -303,12 +365,19 @@ async function resultOf(client: CloudClient, asked: WebCall): Promise<WebAnswer<
     case "resize":
     case "retry":
     case "remove":
+    case "tune":
+    case "setup":
+    case "variables":
       return act(client, asked);
   }
 }
 
 function refusalOf(error: unknown): WebRefusal {
   if (error instanceof WebRefusal) return error;
+  if (error instanceof LeftAwake) {
+    const { status, code, message } = refusalOf(error.cause);
+    return new WebRefusal(status, code, `${message} ${error.message}`);
+  }
   if (error instanceof ActRefusal) {
     const [status, code] = troubles[error.trouble];
     return new WebRefusal(status, code, error.message);
@@ -358,7 +427,8 @@ export async function POST(request: Request): Promise<Response> {
   } catch (error) {
     const { status, code, message } = refusalOf(error);
     if (status >= 500) {
-      const theirs = error instanceof CloudRefusal ? ` ${String(error.status)}` : "";
+      const first = error instanceof LeftAwake ? error.cause : error;
+      const theirs = first instanceof CloudRefusal ? ` ${String(first.status)}` : "";
       console.error(`Satellite refused a request with ${String(status)}${theirs}`);
     }
     return answerOf({ ok: false, error: { code, message } }, status);

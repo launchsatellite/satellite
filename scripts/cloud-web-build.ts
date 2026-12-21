@@ -68,12 +68,13 @@ function browserOnly(): Plugin {
   };
 }
 
-async function buildPage(outDir: string): Promise<void> {
+async function buildPage(outDir: string, version: string): Promise<void> {
   await build({
     configFile: false,
     logLevel: "warn",
     root: join("src", "web"),
     plugins: [browserOnly(), react(), tailwindcss()],
+    define: { satelliteVersion: JSON.stringify(version) },
     build: {
       outDir: resolve(outDir),
       emptyOutDir: true,
@@ -119,20 +120,24 @@ async function buildFunction(
   );
 }
 
-export async function buildCloudWeb(kit: Kit, outDir: string = cloudWebFolder): Promise<void> {
+export async function buildCloudWeb(
+  kit: Kit,
+  version: string,
+  outDir: string = cloudWebFolder,
+): Promise<void> {
   await rm(outDir, { recursive: true, force: true });
   for (const [name, settings] of Object.entries(functions)) {
     await buildFunction(name, outDir, settings, kit);
   }
-  await buildPage(join(outDir, "static"));
+  await buildPage(join(outDir, "static"), version);
   await writeFile(join(outDir, "config.json"), JSON.stringify(config));
 }
 
-export function cloudParts(): Plugin {
+export function cloudParts(version: string): Plugin {
   return {
     name: "satellite-cloud-parts",
     async closeBundle() {
-      await buildCloudWeb(packKit(await buildCloudKit()));
+      await buildCloudWeb(packKit(await buildCloudKit()), version);
     },
   };
 }

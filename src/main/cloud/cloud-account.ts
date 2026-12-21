@@ -364,23 +364,21 @@ export function createCloudAccount({
         await copies.act(copy, act, seen);
         return {};
       },
-      "cloud.tune": async ({ copy, ...asked }) => {
+      "cloud.tune": async ({ copy, run, ...asked }) => {
         allow();
         await recheckTeam();
-        await copies.tune(copy, asked);
+        await copies.tune(copy, asked, run);
         return {};
       },
-      "cloud.setup": async ({ copy, setup: command }) => {
+      "cloud.setup": async ({ copy, setup: command, seenSetup, run }) => {
         allow();
         await recheckTeam();
-        await copies.setUp(copy, command);
-        return {};
+        return copies.setUp(copy, command, seenSetup, run);
       },
-      "cloud.variables": async ({ copy, variables }) => {
+      "cloud.variables": async ({ copy, variables, seenVariables, run }) => {
         allow();
         await recheckTeam();
-        await copies.keepVariables(copy, variables);
-        return {};
+        return copies.keepVariables(copy, variables, seenVariables, run);
       },
       "cloud.end": async ({ copy, session }) => {
         allow();

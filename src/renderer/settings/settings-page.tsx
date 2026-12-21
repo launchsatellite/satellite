@@ -1,19 +1,19 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { CustomAgent, ThemeChoice, UpdateState } from "../../shared/bridge-contract.ts";
-import { curatedTheme, curatedThemes } from "../../shared/themes/curated-themes.ts";
+import { curatedTheme } from "../../shared/themes/curated-themes.ts";
 import { CustomAgents } from "../agents/custom-agents.tsx";
 import { CloudSection } from "../cloud/cloud-section.tsx";
 import { useCloud } from "../cloud/use-cloud.ts";
 import { ExtensionsSection } from "./extensions-section.tsx";
 import { commandShortcut, useCommands } from "../commands/commands-context.tsx";
 import { NewProfileButton, ProfilesSection } from "../profiles/profiles-section.tsx";
+import { ThemeSelect } from "./theme-select.tsx";
 import { ToolChecks } from "../setup/tool-check.tsx";
 import { Button } from "../ui/button.tsx";
 import { Icon, type IconName } from "../ui/icon.tsx";
 import { KeyHint } from "../ui/key-hint.tsx";
 import { Segmented } from "../ui/segmented.tsx";
 import { rowLook, rowRing } from "../ui/row-look.ts";
-import { Select } from "../ui/select.tsx";
 import type { Notify } from "../ui/toast.tsx";
 import { UpdatesSection } from "../updates/updates-section.tsx";
 import { releasePage, seeWhatChanged } from "../updates/what-changed.ts";
@@ -52,12 +52,6 @@ const repositoryAddress = "https://github.com/launchsatellite/satellite";
 const securityAddress = `${repositoryAddress}/security/policy`;
 const repositorySentence = "Satellite's source on GitHub, where its issues and releases live too.";
 const securitySentence = "How to report a vulnerability in Satellite privately, never in public.";
-const themes: { value: ThemeChoice; label: string }[] = [
-  { value: "system", label: "System" },
-  { value: "light", label: "Light" },
-  { value: "dark", label: "Dark" },
-  ...curatedThemes.map(({ id, name }) => ({ value: id, label: name })),
-];
 const switches = [
   { value: "on", label: "On", testId: "settings-notifications-on" },
   { value: "off", label: "Off", testId: "settings-notifications-off" },
@@ -83,25 +77,6 @@ const sections: readonly [
   { testId: "settings-updates", name: "Updates", icon: "update" },
   { testId: "settings-about", name: "About Satellite" },
 ];
-
-function ThemeSelect({
-  theme,
-  onTheme,
-}: {
-  theme: ThemeChoice;
-  onTheme: (theme: ThemeChoice) => void;
-}) {
-  return (
-    <Select
-      label="Theme"
-      testId="settings-theme"
-      value={theme}
-      options={themes}
-      onChange={onTheme}
-      className="min-w-[160px]"
-    />
-  );
-}
 
 function Section({
   title,

@@ -10,6 +10,7 @@ import { WebPage } from "./web-page.tsx";
 import { followTerminalTouches } from "./terminal-touch.ts";
 import { phone } from "./use-back-closes.ts";
 import { createWebPlaces } from "./web-places.ts";
+import { showWebTheme } from "./web-theme.ts";
 import "./web.css";
 
 const rootElement = document.getElementById("root");
@@ -30,8 +31,9 @@ const follow = () => {
   follower.seen(!document.hidden);
   seen(!document.hidden);
 };
-const last = matchMedia(phone).matches ? null : readInterface(() => window.localStorage).copy;
-const places = createWebPlaces(window, last);
+const { copy, theme } = readInterface(() => window.localStorage);
+showWebTheme(theme);
+const places = createWebPlaces(window, matchMedia(phone).matches ? null : copy);
 followTerminalTouches(document);
 openLinksOnPlainClick(() => matchMedia("(pointer: coarse)").matches);
 document.addEventListener("visibilitychange", follow);

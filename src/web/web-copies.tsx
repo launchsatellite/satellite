@@ -28,6 +28,7 @@ export function WebCopies({
               acts.ask(asked);
             }}
             onAct={acts.run}
+            onKeep={acts.keep}
             onOpen={onOpen}
           />
           {unnamed.map(({ id, state, size, quiet }) => (
