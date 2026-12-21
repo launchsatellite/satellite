@@ -26,10 +26,11 @@ import {
   wakeCopy,
   type ActTrouble,
 } from "../cloud/copy-acts.ts";
-import { deckCall, prepareMs } from "../cloud/copy-make.ts";
+import { deckCall, newNetwork, prepareMs } from "../cloud/copy-make.ts";
 import { askCopy, CopyRefusal, processesOf } from "../cloud/copy-ask.ts";
 import { placeOf } from "../cloud/copy-view.ts";
-import { readReport } from "../cloud/copy-renewal.ts";
+import { readReport, UnpreparedCopy } from "../cloud/copy-renewal.ts";
+import { isWithin } from "../cloud/network.ts";
 import type { CopyReport } from "../cloud/kit-calls.ts";
 import { callKit, lacksKit, uploadKit } from "../cloud/kit-upload.ts";
 import {
@@ -122,17 +123,29 @@ async function reportOf(
   { kind, network, session }: CloudCopy,
   since: string | null,
 ): Promise<CopyReport> {
+  const read = () => readReport(client, session, since);
+  const trouble = (error: unknown) => {
+    if (error instanceof CloudTrouble) return error;
+    throw error;
+  };
+  let failed: CloudTrouble;
   try {
-    return await readReport(client, session, since);
+    return await read();
   } catch (error) {
-    if (!(error instanceof CloudTrouble)) throw error;
-    const lacks = await lacksKit(client, session);
-    const isDeck = kind === "deck" && network.kind === "listed";
-    if (!lacks && !isDeck) throw error;
-    if (lacks) await uploadKit(client, session, satelliteKit, "if-missing");
-    if (isDeck) await callKit(client, session, "prepare", deckCall, prepareMs);
-    return readReport(client, session, since);
+    failed = trouble(error);
   }
+  if (await lacksKit(client, session)) {
+    await uploadKit(client, session, satelliteKit, "if-missing");
+    try {
+      return await read();
+    } catch (error) {
+      failed = trouble(error);
+    }
+  }
+  const isDeck = kind === "deck" && isWithin(network, newNetwork);
+  if (!isDeck || !(failed instanceof UnpreparedCopy)) throw failed;
+  await callKit(client, session, "prepare", deckCall, prepareMs);
+  return read();
 }
 
 function requestInside(copy: string, request: unknown): unknown {

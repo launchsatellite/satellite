@@ -1,6 +1,6 @@
 import { text } from "node:stream/consumers";
 import type { z } from "zod";
-import { kitCalls, type KitCall, type KitVerb } from "../kit-calls.ts";
+import { kitCalls, unprepared, type KitCall, type KitVerb } from "../kit-calls.ts";
 import { ask } from "./kit-ask.ts";
 import { makeFolders, writeJson } from "./kit-folders.ts";
 import { make, prepare, repeatSetup, useAccount } from "./kit-make.ts";
@@ -19,7 +19,7 @@ const verbs: { [V in KitVerb]: (call: KitCall<V>) => Promise<unknown> } = {
   ask,
   open: async (call) => {
     const record = await readRecord();
-    if (record === undefined) throw new Error("This copy isn't prepared yet.");
+    if (record === undefined) throw new Error(unprepared);
     const folders = record.step === "ready" ? foldersOf(await storedProject(record)) : [];
     process.exitCode = await openSession(call, folders);
     return undefined;
