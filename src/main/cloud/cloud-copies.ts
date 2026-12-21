@@ -68,6 +68,7 @@ interface Making {
 interface ActDetails {
   readonly unpushed: string;
   readonly size: CloudSize | null;
+  readonly madeAt: number;
 }
 interface Known extends ReadCopy {
   readonly isNew: boolean;
@@ -138,6 +139,7 @@ function shownMaking(id: string, { asked, problem }: Making): CloudCopyView {
     size,
     quiet,
     state,
+    madeAt: null,
     step: "start",
     problem,
     ...nothing,
@@ -272,7 +274,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     for (const copy of found) {
       const id = placeOf(copy);
       if (unwanted.has(id)) {
-        await client.remove(copy).catch(() => undefined);
+        await client.remove(copy, copy.madeAt).catch(() => undefined);
         if (!isLatest()) return;
         continue;
       }
@@ -323,12 +325,12 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     }
   };
 
-  const undo = async (of: Team, ref: CopyRef): Promise<void> => {
+  const undo = async (of: Team, ref: CopyRef, madeAt: number | null): Promise<void> => {
     const signal = AbortSignal.timeout(undoMs);
     const client = await clientOf(of.id, signal);
     const remove = async (): Promise<boolean> => {
       try {
-        await client?.remove(ref);
+        await client?.remove(ref, madeAt);
         return true;
       } catch (error) {
         if (refused(error, goneStatus)) return false;
@@ -343,14 +345,15 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
   const make = async (
     of: Team,
     id: string,
-    asked: Asked,
+    entry: Making,
     region: string,
     signal: AbortSignal,
   ): Promise<void> => {
+    const { asked } = entry;
     const { repository, agent, size, quiet, setup } = asked;
     const ref = refOf(id);
     const forDeck = ref.kind === "deck";
-    let started = false;
+    let owed: number | null | undefined;
     let made = false;
     try {
       const client = await clientOf(of.id, signal);
@@ -361,7 +364,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
       if (forDeck && (await client.list(signal)).some(({ kind }) => kind === "deck")) {
         throw new BridgeFailure("refused", hasDeck);
       }
-      started = true;
+      owed = forDeck ? undefined : null;
       const choices = forDeck
         ? { keep: true, unpushed: "" }
         : { keep: false, unpushed: unknownWork };
@@ -371,9 +374,10 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
       } as const;
       const forked = client.fork(base, ref, { repository, agent, quiet, ...choices }, machine);
       const copy = await forked.catch((error: unknown) => {
-        started = !forDeck || error instanceof CloudTrouble;
+        if (error instanceof CloudTrouble) owed = error.undone ? undefined : error.madeAt;
         throw error;
       });
+      owed = copy.madeAt;
       await uploadKit(client, copy.session, script);
       const call = { copy: ref.id, repository, setup };
       const { exitCode } = await callKit(client, copy.session, "prepare", call, prepareMs);
@@ -381,7 +385,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
         throw new BridgeFailure("failed", "The new copy didn't start. Try again.");
       signal.throwIfAborted();
       made = true;
-      making.delete(id);
+      if (making.get(id) === entry) making.delete(id);
       const on = { ...copy, state: "on" } as const;
       const one: Known = {
         copy: on,
@@ -398,13 +402,15 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     } catch (error) {
       if (made) return;
       const said = signal.aborted ? "" : cloudProblem(error);
-      if (started && !forDeck) unwanted.add(id);
-      const left = !started
-        ? ""
-        : await undo(of, ref).then(
-            () => "",
-            () => " A part of it may be left in satellite-cloud on vercel.com.",
-          );
+      if (owed !== undefined && !forDeck) unwanted.add(id);
+      const left =
+        owed === undefined
+          ? ""
+          : await undo(of, ref, owed).then(
+              () => "",
+              () => " A part of it may be left in satellite-cloud on vercel.com.",
+            );
+      if (making.get(id) !== entry) return;
       if (signal.aborted) making.delete(id);
       else making.set(id, { asked, problem: `${said.slice(0, 200)}${left}` });
       changed();
@@ -428,12 +434,12 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     of: Team,
     one: Known,
     act: CloudAct,
-    { unpushed, size }: ActDetails,
+    { unpushed, size, madeAt }: ActDetails,
     signal: AbortSignal,
   ) => {
     const client = await reach(of, act === "wake" ? AbortSignal.timeout(undoMs) : signal);
     const toldGone = hasFilesGone(one.copy);
-    const fresh = await freshCopy(client, one.copy, act === "remove", signal);
+    const fresh = await freshCopy(client, { ...one.copy, madeAt }, act === "remove", signal);
     const isSame = fresh.session === one.copy.session;
     const current = isSame ? one : { ...one, report: null, problem: null };
     current.copy = fresh;
@@ -562,33 +568,29 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
       throw new BridgeFailure("limit", "Satellite is still making another copy. Try again soon.");
     }
     making.clear();
-    making.set(id, { asked, problem: null });
+    const entry = { asked, problem: null };
+    making.set(id, entry);
     changed();
-    const job = make(of, id, asked, region, following.signal);
+    const job = make(of, id, entry, region, following.signal);
     jobs.add(job);
     void job.finally(() => jobs.delete(job));
     return id;
   };
 
   return {
-    act: (
-      id: string,
-      act: CloudAct,
-      unpushed: string,
-      size: CloudSize | null = null,
-    ): Promise<void> =>
+    act: (id: string, act: CloudAct, { unpushed, size, madeAt }: ActDetails): Promise<void> =>
       alone(
         id,
-        ({ copy: { kind, state }, report }, { plan }) => {
+        ({ copy: { kind, state, madeAt: held }, report }, { plan }) => {
           const fits =
             act === "retry"
               ? kind === "project" && state === "on" && report?.step === "failed"
               : fitsAct(act, state);
-          if (!fits) throw new BridgeFailure("refused", movedOn);
+          if (!fits || held !== madeAt) throw new BridgeFailure("refused", movedOn);
           if (size === 8 && isFree(plan)) throw new BridgeFailure("refused", needsPro);
           return act;
         },
-        (of, one, signal) => perform(of, one, act, { unpushed, size }, signal),
+        (of, one, signal) => perform(of, one, act, { unpushed, size, madeAt }, signal),
       ),
     tune: (id: string, asked: CopyTuning): Promise<void> =>
       alone(

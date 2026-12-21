@@ -10,7 +10,7 @@ const copy = {
   ...{ kind: "project", id: "0b6f2d0e-6a3c-4c1e-9a52-0c8f5d3b7a11", repository: "acme/shop" },
   ...{ agent: "claude", quiet: "30m", keep: false, unpushed: "", state: "on", session: "ses_1" },
   ...{ size: 2, region: "iad1", network: { kind: "listed", hosts: [] } },
-  ...{ changedAt: 1, limitMs: 1, deletedAt: null },
+  ...{ changedAt: 1, madeAt: 1, limitMs: 1, deletedAt: null },
 };
 
 function answers(value: unknown) {
