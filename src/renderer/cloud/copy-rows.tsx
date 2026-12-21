@@ -56,7 +56,7 @@ export function CopyRows({
               : `${stateNames[copy.state]}. ${visibleText(copy.problem)}`
           }
         >
-          {copyActs(copy, now).map(({ act, name, asks }) => (
+          {copyActs(copy).map(({ act, name, asks }) => (
             <Button
               key={act}
               variant="secondary"
@@ -71,21 +71,19 @@ export function CopyRows({
               {name}
             </Button>
           ))}
-          {onKeep !== undefined &&
-            deletionSentence(copy, now) !== null &&
-            !isDeleted(copy, now) && (
-              <Button
-                variant="secondary"
-                size="small"
-                disabled={isBusy(copy.id)}
-                testId="cloud-keep"
-                onClick={() => {
-                  onKeep(copy.id);
-                }}
-              >
-                Keep
-              </Button>
-            )}
+          {onKeep !== undefined && deletionSentence(copy, now) !== null && !isDeleted(copy) && (
+            <Button
+              variant="secondary"
+              size="small"
+              disabled={isBusy(copy.id)}
+              testId="cloud-keep"
+              onClick={() => {
+                onKeep(copy.id);
+              }}
+            >
+              Keep
+            </Button>
+          )}
         </Row>
       ))}
       {asked !== null && askedCopy !== undefined && (
