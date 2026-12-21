@@ -231,6 +231,7 @@ export function TerminalView({
       outward.current.onRefused();
     });
     const send = (data: string) => {
+      if (terminal.options.disableStdin === true) return;
       for (const chunk of textChunks(data, bridgeLimits.terminalWriteChars)) {
         queue = queue.then(() => invoke("terminal.write", { id: terminalId, data: chunk }));
       }
