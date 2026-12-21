@@ -4,6 +4,7 @@ import {
   cloudHost,
   isListedHost,
   fitsVariables,
+  hasFilesGone,
   isRefusedVariable,
   variableName,
   variablesLimit,
@@ -102,26 +103,31 @@ export function leftSentence({
     : unpushedSentence(unpushed);
 }
 
+const goneWords =
+  "Vercel deleted this copy's files and sign-ins. Remove it, then add a new one when you need it.";
+
 function daysLeft({ state, deletedAt }: Pick<CloudCopyView, "state" | "deletedAt">, now: number) {
   const left = state !== "asleep" || deletedAt === null ? Infinity : deletedAt - now;
   return left > warnedMs ? null : Math.max(0, Math.ceil(left / dayMs));
 }
 
-export function isDeleted(copy: Pick<CloudCopyView, "state" | "deletedAt">, now: number): boolean {
-  return daysLeft(copy, now) === 0;
+export function isDeleted(copy: Pick<CloudCopyView, "state" | "deletedAt">): boolean {
+  return (copy.state === "asleep" || copy.state === "failed") && hasFilesGone(copy);
 }
 
 export function deletionSentence(
   copy: Pick<CloudCopyView, "state" | "deletedAt" | "repository" | "unpushed">,
   now: number,
 ): string | null {
+  if (isDeleted(copy)) return goneWords;
   const days = daysLeft(copy, now);
   if (days === null) return null;
+  const unpushed = leftSentence(copy);
   if (days === 0) {
-    return "This copy was unused for 30 days, so its files and sign-ins are gone. Remove it, then add a new one when you need it.";
+    return `Nobody used this copy for 30 days, so Vercel may have deleted its files and sign-ins. ${unpushed} Waking it starts the 30 days again if they're still there.`;
   }
   const when = days === 1 ? "within a day" : `in ${String(days)} days`;
-  return `Vercel deletes this copy ${when}, with its files and sign-ins, since nobody used it. ${leftSentence(copy)} Waking it starts the 30 days again.`;
+  return `Vercel deletes this copy ${when}, with its files and sign-ins, since nobody used it. ${unpushed} Waking it starts the 30 days again.`;
 }
 
 export function isOpen({ state, step }: CloudCopyView): boolean {
@@ -133,8 +139,9 @@ export function copyReadout(
   now: number,
 ): string {
   if (copy.state === "making") return copy.step === null ? "Starting" : steps[copy.step];
+  if (isDeleted(copy)) return "Deleted";
   const days = daysLeft(copy, now);
-  if (days !== null) return days === 0 ? "Deleted" : `Deleted in ${String(days)}D`;
+  if (days !== null) return days === 0 ? "Deleted soon" : `Deleted in ${String(days)}D`;
   if (copy.state !== "on") return states[copy.state];
   const left = copy.sleepsAt === null ? Infinity : copy.sleepsAt - now;
   if (left <= 0) return "Sleeps soon";
@@ -154,7 +161,7 @@ export function waitingWords(
     case "asleep":
       return {
         text: deletionSentence(copy, now) ?? "Asleep, with every file kept.",
-        act: isDeleted(copy, now) ? "remove" : "wake",
+        act: isDeleted(copy) ? "remove" : "wake",
       };
     case "waking":
       return { text: "Waking. This takes a few seconds.", act: null };
@@ -163,6 +170,7 @@ export function waitingWords(
     case "removing":
       return { text: "Removing this copy and its files.", act: null };
     case "failed":
+      if (isDeleted(copy)) return { text: goneWords, act: "remove" };
       if (copy.repository === null && copy.step !== null) {
         const act = copy.step === "start" ? "page" : "remove";
         return { text: "The Deck's cloud copy couldn't be made.", act };
@@ -188,10 +196,10 @@ export interface CopyAct {
   readonly asks: boolean;
 }
 
-export function copyActs(copy: CloudCopyView, now: number): CopyAct[] {
+export function copyActs(copy: CloudCopyView): CopyAct[] {
   const { repository, state, step, working } = copy;
   const remove = { act: "remove", name: "Remove…", asks: true } as const;
-  if (isDeleted(copy, now)) return [remove];
+  if (isDeleted(copy)) return [remove];
   const isMoving = state === "waking" || state === "stopping" || state === "removing";
   if (isMoving || ((state === "making" || state === "failed") && step === "start")) return [];
   const isDown = state === "asleep" || (state === "failed" && step === null);
