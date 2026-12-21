@@ -22,7 +22,8 @@ export type WebAnswer<T> =
 export const webHeader = "x-satellite";
 const copy = z.union([z.uuid(), z.literal(deckId)]);
 const copyState = z.enum(["on", "waking", "stopping", "asleep", "failed"]);
-const seen = { copy, state: copyState, session: vercelId };
+const madeAt = z.int().nonnegative();
+const seen = { copy, state: copyState, session: vercelId, madeAt };
 const webCode = z.enum([
   ...bridgeErrorCode.options,
   "asleep",
@@ -82,6 +83,7 @@ export const webCopy = z.strictObject({
   ]),
   confined: z.boolean(),
   changedAt: z.number(),
+  madeAt,
   limitMs: z.number(),
   deletedAt: z.number().nullable(),
 }) satisfies z.ZodType<WebCopy>;

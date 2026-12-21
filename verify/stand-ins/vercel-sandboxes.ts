@@ -74,13 +74,17 @@ function projectIn(sandbox: string): string {
   return sandbox === deckSandbox ? deckId : sandbox.replace("satellite-", "");
 }
 
+function sessionsFile(folder: string, sandbox: string): string {
+  return join(folder, `stand-in-sessions-${sandbox}.json`);
+}
+
 function sessionsIn(folder: string, sandbox: string): z.output<typeof opened>[] {
-  const file = join(folder, `stand-in-sessions-${sandbox}.json`);
+  const file = sessionsFile(folder, sandbox);
   return existsSync(file) ? z.array(opened).parse(JSON.parse(readFileSync(file, "utf8"))) : [];
 }
 
 function keepSessions(folder: string, sandbox: string, sessions: z.output<typeof opened>[]): void {
-  writeFileSync(join(folder, `stand-in-sessions-${sandbox}.json`), JSON.stringify(sessions));
+  writeFileSync(sessionsFile(folder, sandbox), JSON.stringify(sessions));
 }
 
 export function openSession(folder: string, sandbox: string, call: string): void {
@@ -247,6 +251,7 @@ export async function answerSandboxes(
   method: string,
   path: string,
   sent: () => string = () => readFileSync(0, "utf8"),
+  resume = false,
 ): Promise<unknown> {
   const file = join(folder, standInSandboxesFile);
   const state = saved.parse(
@@ -263,6 +268,13 @@ export async function answerSandboxes(
   if (existsSync(wide)) {
     rmSync(wide);
     for (const one of Object.values(state.sandboxes)) one["networkPolicy"] = { mode: "allow-all" };
+    keep({});
+  }
+  const replaced = join(folder, "..", "deck-replaced");
+  const deck = state.sandboxes[deckSandbox];
+  if (existsSync(replaced) && deck !== undefined) {
+    rmSync(replaced);
+    deck["createdAt"] = Number(deck["createdAt"]) + 1;
     keep({});
   }
   if (path === "/v11/projects" && method === "POST") {
@@ -321,6 +333,7 @@ export async function answerSandboxes(
   if (named !== undefined) {
     if (method === "DELETE") {
       rmSync(heldFile(folder, named), { force: true });
+      rmSync(sessionsFile(folder, named), { force: true });
       state.sandboxes = Object.fromEntries(
         Object.entries(state.sandboxes).filter(([name]) => name !== named),
       );
@@ -336,7 +349,7 @@ export async function answerSandboxes(
         one["networkPolicy"] =
           listed === undefined ? networkPolicy : { mode: "custom", allowedDomains: listed.allow };
       }
-    } else Object.assign(one, { status: "running", statusUpdatedAt: Date.now() });
+    } else if (resume) Object.assign(one, { status: "running", statusUpdatedAt: Date.now() });
     return keep({ sandbox: one });
   }
   const run = { id: one["currentSessionId"], status: "running", createdAt: 1, timeout: 900_000 };

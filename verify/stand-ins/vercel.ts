@@ -107,7 +107,8 @@ else if (command === "deploy" && signedIn) {
   const method = args[args.indexOf("--method") + 1] ?? "GET";
   const found =
     command === "api" && signedIn
-      ? (read(target) ?? (await answerSandboxes(folder, method, target)))
+      ? (read(target) ??
+        (await answerSandboxes(folder, method, target, undefined, args.includes("resume=true"))))
       : undefined;
   if (Array.isArray(found)) for (const line of found) answer(line);
   else if (found !== undefined) answer(found);
