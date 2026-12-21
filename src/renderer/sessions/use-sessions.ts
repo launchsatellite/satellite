@@ -67,6 +67,7 @@ export interface Sessions {
   resumeOnClick: (ref: WorkspaceRef) => void;
   restart: (key: string) => void;
   reconnect: (key: string) => void;
+  detachCopy: (projectId: string) => void;
   isCopy: (projectId: string) => boolean;
   connected: number;
   restartProject: (projectId: string) => void;
@@ -515,6 +516,14 @@ export function useSessions(
       ),
     }));
   }, []);
+  const detachCopy = useCallback((projectId: string) => {
+    setState((current) => ({
+      ...current,
+      tabs: current.tabs.map((tab) =>
+        tab.inCopy && tab.workspace.projectId === projectId ? { ...tab, detached: true } : tab,
+      ),
+    }));
+  }, []);
   const restart = useCallback(
     (key: string) => {
       const old = tabs.current.find((one) => one.key === key);
@@ -659,6 +668,7 @@ export function useSessions(
       activate,
       attach,
       reconnect,
+      detachCopy,
       isCopy: (projectId) => copies.some(({ id }) => id === projectId),
       connected: state.tabs.filter(({ detached }) => !detached).length,
       retitle,
@@ -695,6 +705,7 @@ export function useSessions(
     activate,
     attach,
     reconnect,
+    detachCopy,
     copies,
     retitle,
     move,
