@@ -208,12 +208,20 @@ async function act(
   return done;
 }
 
+async function heldSession(
+  client: CloudClient,
+  { copy, session }: { readonly copy: string; readonly session: string },
+): Promise<string> {
+  if ((await sessionOn(client, copy)) !== session) throw new ActRefusal("changed", movedOn);
+  return session;
+}
+
 async function tell(
   client: CloudClient,
-  copy: string,
+  asked: Extract<WebCall, { call: "key" | "close" }>,
   send: (session: string) => Promise<CommandResult>,
 ): Promise<WebAnswer<null>> {
-  const { exitCode } = await send(await sessionOn(client, copy));
+  const { exitCode } = await send(await heldSession(client, asked));
   if (exitCode !== 0) throw new CloudTrouble("That copy couldn't do that.");
   return done;
 }
@@ -223,26 +231,23 @@ async function resultOf(client: CloudClient, asked: WebCall): Promise<WebAnswer<
     case "list":
       return { ok: true, value: (await copiesOf(client)).map(shown) };
     case "report": {
-      const session = await sessionOn(client, asked.copy);
-      if (session !== asked.session) throw new ActRefusal("changed", movedOn);
+      const session = await heldSession(client, asked);
       return { ok: true, value: await reportOf(client, session, asked.since) };
     }
     case "ask":
       return { ok: true, value: await answerOfCopy(client, asked) };
     case "key": {
       const { id, name, since } = asked;
-      return tell(client, asked.copy, (session) =>
+      return tell(client, asked, (session) =>
         callKit(client, session, "key", { id, name, since }, tellMs),
       );
     }
     case "close": {
       const { id } = asked;
-      return tell(client, asked.copy, (session) =>
-        callKit(client, session, "close", { id }, tellMs),
-      );
+      return tell(client, asked, (session) => callKit(client, session, "close", { id }, tellMs));
     }
     case "pass": {
-      const session = await sessionOn(client, asked.copy);
+      const session = await heldSession(client, asked);
       return { ok: true, value: await client.terminalPass(session) };
     }
     case "base":

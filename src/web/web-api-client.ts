@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { copyReport, type CopyReport } from "../cloud/kit-calls.ts";
+import { copyReport, reportWaitMs, type CopyReport } from "../cloud/kit-calls.ts";
+import { terminalPass, type TerminalPass } from "../cloud/terminal-pass.ts";
 import {
   webAnswer,
   webBase,
@@ -24,15 +25,23 @@ export type WebActCall = Extract<
   WebCall,
   { call: "stop" | "wake" | "restart" | "resize" | "retry" | "remove" }
 >;
+export type WebTellCall = Extract<WebCall, { call: "key" | "close" }>;
 export interface WebApi {
   readonly list: (signal: AbortSignal) => Promise<WebReply<readonly WebCopy[]>>;
   readonly report: (
     copy: string,
     session: string,
+    since: string | null,
     signal: AbortSignal,
   ) => Promise<WebReply<CopyReport>>;
   readonly base: (signal: AbortSignal) => Promise<WebReply<WebBase>>;
   readonly act: (asked: WebActCall) => Promise<WebReply<null>>;
+  readonly pass: (
+    copy: string,
+    session: string,
+    signal: AbortSignal,
+  ) => Promise<WebReply<TerminalPass>>;
+  readonly tell: (asked: WebTellCall) => Promise<WebReply<null>>;
 }
 interface Heard {
   readonly type: ResponseType;
@@ -113,8 +122,15 @@ async function callWeb<T>(
 
 export const webApi: WebApi = {
   list: (signal: AbortSignal) => callWeb({ call: "list" }, listed, within(signal, readMs)),
-  report: (copy: string, session: string, signal: AbortSignal) =>
-    callWeb({ call: "report", copy, session, since: null }, copyReport, within(signal, readMs)),
+  report: (copy, session, since, signal) =>
+    callWeb(
+      { call: "report", copy, session, since },
+      copyReport,
+      within(signal, since === null ? readMs : readMs + reportWaitMs),
+    ),
   base: (signal: AbortSignal) => callWeb({ call: "base" }, webBase, within(signal, readMs)),
   act: (asked: WebActCall) => callWeb(asked, z.null(), AbortSignal.timeout(actMs)),
+  pass: (copy, session, signal) =>
+    callWeb({ call: "pass", copy, session }, terminalPass, within(signal, readMs)),
+  tell: (asked) => callWeb(asked, z.null(), AbortSignal.timeout(readMs)),
 };

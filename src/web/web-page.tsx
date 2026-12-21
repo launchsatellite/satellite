@@ -1,27 +1,57 @@
-import { useCallback, useState, useSyncExternalStore } from "react";
-import { Toast } from "../renderer/ui/toast.tsx";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useAgentChoices } from "../renderer/agents/agents-context.tsx";
+import { useSessions } from "../renderer/sessions/use-sessions.ts";
+import { Toast, type Notify, type ToastAction, type ToastTone } from "../renderer/ui/toast.tsx";
 import { Twin } from "../renderer/ui/twin.tsx";
+import type { CloudCopyView } from "../shared/bridge-contract.ts";
 import type { CopyFollower } from "./copy-follower.ts";
+import { useCopyActs } from "./use-copy-acts.ts";
 import { WebCopies } from "./web-copies.tsx";
-import { LoginEnded, NoCopies, ProblemBanner, WebClosed } from "./web-states.tsx";
+import { WebCopyPage } from "./web-copy-page.tsx";
+import { LoginBanner, LoginEnded, NoCopies, ProblemBanner, WebClosed } from "./web-states.tsx";
 
-function Centre({
-  follower,
-  onProblem,
-}: {
-  follower: CopyFollower;
-  onProblem: (message: string) => void;
-}) {
+interface Said {
+  readonly message: string;
+  readonly tone: ToastTone;
+  readonly action: ToastAction | undefined;
+}
+
+const noCopies: readonly CloudCopyView[] = [];
+
+function Centre({ follower, notify }: { follower: CopyFollower; notify: Notify }) {
   const followed = useSyncExternalStore(follower.subscribe, follower.read);
-  const { copies, unnamed, problem, canAsk } = followed;
-  if (problem?.kind === "login") return <LoginEnded />;
+  const { copies, unnamed, opened, problem, canAsk, pro } = followed;
+  const acts = useCopyActs(follower, notify);
+  const sessions = useSessions(notify, useAgentChoices(), copies ?? noCopies);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const copy = copies?.find(({ id }) => id === chosen);
+  const front = copy?.id ?? null;
+  useEffect(() => {
+    follower.follow(front);
+  }, [follower, front]);
   if (problem?.kind === "closed") {
     return <WebClosed message={problem.message} canAsk={canAsk} onAgain={follower.again} />;
   }
+  if (problem?.kind === "login" && copy === undefined) return <LoginEnded />;
   return (
     <>
+      {problem?.kind === "login" && <LoginBanner />}
       {problem !== null && <ProblemBanner problem={problem} />}
-      {copies === null ? (
+      {copy !== undefined ? (
+        <WebCopyPage
+          key={copy.id}
+          copy={copy}
+          isOpened={opened.has(copy.id)}
+          pro={pro}
+          sessions={sessions}
+          acts={acts}
+          notify={notify}
+          onBack={() => {
+            acts.ask(null);
+            setChosen(null);
+          }}
+        />
+      ) : copies === null ? (
         <p
           role="status"
           data-testid="web-reading"
@@ -32,16 +62,19 @@ function Centre({
       ) : copies.length + unnamed.length === 0 ? (
         <NoCopies />
       ) : (
-        <WebCopies followed={followed} onProblem={onProblem} />
+        <WebCopies followed={followed} acts={acts} onOpen={setChosen} />
       )}
     </>
   );
 }
 
 export function WebPage({ follower }: { follower: CopyFollower }) {
-  const [said, setSaid] = useState<{ message: string } | null>(null);
+  const [said, setSaid] = useState<Said | null>(null);
   const dismiss = useCallback(() => {
     setSaid(null);
+  }, []);
+  const notify = useCallback<Notify>((message, tone, action) => {
+    setSaid({ message, tone, action });
   }, []);
   return (
     <div
@@ -53,15 +86,12 @@ export function WebPage({ follower }: { follower: CopyFollower }) {
         <span className="font-display text-[18px] font-bold max-[699px]:sr-only">satellite</span>
       </header>
       <main className="flex min-h-0 flex-1 flex-col">
-        <Centre
-          follower={follower}
-          onProblem={(message) => {
-            setSaid({ message });
-          }}
-        />
+        <Centre follower={follower} notify={notify} />
       </main>
       <div role="status" data-stays-live="" className="absolute">
-        {said !== null && <Toast message={said.message} tone="error" onDismiss={dismiss} />}
+        {said !== null && (
+          <Toast message={said.message} tone={said.tone} action={said.action} onDismiss={dismiss} />
+        )}
       </div>
     </div>
   );

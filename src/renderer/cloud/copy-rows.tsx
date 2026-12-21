@@ -30,6 +30,7 @@ export function CopyRows({
   onAsk,
   onAct,
   onKeep,
+  onOpen,
 }: {
   copies: readonly CloudCopyView[];
   pro: boolean;
@@ -40,6 +41,7 @@ export function CopyRows({
   onAsk: (asked: AskedAct | null) => void;
   onAct: (copy: CloudCopyView, act: CloudAct, size: CloudSize | null) => void;
   onKeep?: (id: string) => void;
+  onOpen?: (id: string) => void;
 }) {
   const now = useSharedNow();
   const askedCopy = copies.find(
@@ -52,6 +54,13 @@ export function CopyRows({
           key={copy.id}
           testId="cloud-copy"
           pixel={pixelOf(copy)}
+          onOpen={
+            onOpen === undefined
+              ? undefined
+              : () => {
+                  onOpen(copy.id);
+                }
+          }
           name={copy.repository === null ? deckName : visibleText(copy.repository)}
           detail={
             copy.problem === null

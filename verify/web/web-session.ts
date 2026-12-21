@@ -24,6 +24,7 @@ import { unusedMs } from "../../src/cloud/cloud-copy.ts";
 import { readStandInEvents } from "../stand-ins/stand-in-log.ts";
 import { heldFile, openSession, standInSandboxesFile } from "../stand-ins/vercel-sandboxes.ts";
 import { loadWebScenario, type WebScenario } from "./web-scenario.ts";
+import { answerTerminals } from "./web-sockets.ts";
 
 const repoRoot = join(import.meta.dirname, "..", "..");
 const markName = /^[a-z][a-z0-9-]{0,40}$/;
@@ -134,7 +135,9 @@ export async function launchWeb(name: string, keep: boolean): Promise<AppSession
       running,
       consoleErrors,
     );
+    await answerTerminals(page, home, log);
     await page.addInitScript(() => {
+      Object.defineProperty(window, "satelliteIsDriven", { value: true });
       document.addEventListener("securitypolicyviolation", ({ violatedDirective, blockedURI }) => {
         console.error(`The policy blocked ${blockedURI} under ${violatedDirective}`);
       });

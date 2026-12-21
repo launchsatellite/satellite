@@ -10,7 +10,8 @@ import {
 import { textChunks } from "../../shared/text-chunks.ts";
 import { isCustomAgent } from "../agents/agent-choices.ts";
 import { invoke, subscribe } from "../bridge/bridge-client.ts";
-import { titleName, type Program } from "../sessions/session-names.ts";
+import { titleName } from "../../shared/title-name.ts";
+import type { Program } from "../sessions/session-names.ts";
 import { Button } from "../ui/button.tsx";
 import { DropTarget, useFileDrop } from "../ui/file-drop.tsx";
 import { onThemeChange } from "../ui/shown-theme.ts";
@@ -203,6 +204,9 @@ export function TerminalView({
       setIsCut(true);
       end(endingsOf(name)[ending]);
     });
+    const stopLine = subscribe("terminal.line", ({ id, open }) => {
+      if (id === terminalId) terminal.options.disableStdin = !open;
+    });
     let current = true;
     let queue: Promise<unknown> = invoke("terminal.start", {
       id: terminalId,
@@ -227,6 +231,7 @@ export function TerminalView({
       outward.current.onRefused();
     });
     const send = (data: string) => {
+      if (terminal.options.disableStdin === true) return;
       for (const chunk of textChunks(data, bridgeLimits.terminalWriteChars)) {
         queue = queue.then(() => invoke("terminal.write", { id: terminalId, data: chunk }));
       }
@@ -361,6 +366,7 @@ export function TerminalView({
       element.removeEventListener("compositionend", typed, true);
       stopData();
       stopExit();
+      stopLine();
       gpu.end();
       void invoke("terminal.close", { id: terminalId });
     };

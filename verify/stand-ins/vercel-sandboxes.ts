@@ -87,12 +87,24 @@ function keepSessions(folder: string, sandbox: string, sessions: z.output<typeof
   writeFileSync(sessionsFile(folder, sandbox), JSON.stringify(sessions));
 }
 
-export function openSession(folder: string, sandbox: string, call: string): void {
-  const one = opened.parse(JSON.parse(call));
-  keepSessions(folder, sandbox, [
-    ...sessionsIn(folder, sandbox).filter(({ id }) => id !== one.id),
-    one,
-  ]);
+export function openSession(folder: string, sandbox: string, call: string): boolean {
+  const asked: unknown = JSON.parse(call);
+  const one = opened.parse(asked);
+  const kept = sessionsIn(folder, sandbox);
+  const isAttach = z.object({ attach: z.literal(true) }).safeParse(asked).success;
+  if (isAttach && !kept.some(({ id }) => id === one.id)) return false;
+  keepSessions(folder, sandbox, [...kept.filter(({ id }) => id !== one.id), one]);
+  return true;
+}
+
+export function putToSleep(folder: string, sandbox: string): void {
+  const file = join(folder, standInSandboxesFile);
+  const state = saved.parse(JSON.parse(readFileSync(file, "utf8")));
+  Object.assign(state.sandboxes[sandbox] ?? {}, {
+    ...{ status: "stopped", statusUpdatedAt: Date.now(), currentSnapshotId: `snap-${sandbox}` },
+    savedFor: state.sandboxes[sandbox]?.["snapshotExpiration"],
+  });
+  writeFileSync(file, JSON.stringify(state));
 }
 
 export function heldFile(folder: string, sandbox: string): string {
@@ -369,6 +381,10 @@ export async function answerSandboxes(
   }
   if (action === "/network-policy") {
     return { session: { ...run, networkPolicy: one["networkPolicy"] } };
+  }
+  if (action === "/interactive" && running !== undefined) {
+    const pass = { url: `wss://${running}.vercel.run/`, token: "stand-in-pass-for-one-terminal" };
+    return one["status"] === "running" ? pass : undefined;
   }
   if (action !== "/cmd" || running === undefined) return undefined;
   const { args } = command.parse(body());

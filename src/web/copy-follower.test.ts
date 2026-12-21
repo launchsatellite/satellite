@@ -36,6 +36,8 @@ function apiWith(changed: Partial<WebApi>): WebApi {
     report: () => Promise.resolve({ ok: true, value: reportWith() }),
     base: () => Promise.resolve({ ok: true, value: { ready: true, agents: [], plan: "pro" } }),
     act: () => Promise.resolve({ ok: true, value: null }),
+    pass: () => Promise.resolve(no(failed)),
+    tell: () => Promise.resolve({ ok: true, value: null }),
     ...changed,
   };
 }
@@ -237,6 +239,48 @@ describe("the copies it shows", () => {
     expect(shown()).toMatchObject({ state: "on", unpushed: "fix/login feat/cart" });
   });
 
+  it("asks a copy in front that answers at once, or sleeps, only every few seconds", async () => {
+    const report = vi.fn(() =>
+      Promise.resolve<WebReply<CopyReport>>({ ok: true, value: reportWith() }),
+    );
+    const { follower, list } = await managed({ report });
+    follower.follow(id);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(report.mock.calls.length).toBeLessThan(13);
+    report.mockClear();
+    list.mockClear();
+    report.mockResolvedValue(no({ kind: "refused", code: "asleep", message: "Asleep." }));
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(report.mock.calls.length).toBeLessThan(8);
+    expect(list.mock.calls.length).toBeGreaterThan(0);
+    expect(list.mock.calls.length).toBeLessThan(5);
+  });
+
+  it("asks a front copy whose report fails ever less often, up to once a minute", async () => {
+    const report = vi.fn(() => Promise.resolve<WebReply<CopyReport>>(no(failed)));
+    const { follower } = await managed({ report });
+    follower.follow(id);
+    await vi.advanceTimersByTimeAsync(0);
+    report.mockClear();
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(report.mock.calls.length).toBeGreaterThan(8);
+    expect(report.mock.calls.length).toBeLessThan(16);
+  });
+
+  it("closes a session only in an opened copy with no act running, in the run it shows", async () => {
+    const session = "5d1f2a3b-3c1e-4c55-9a0e-7b1f0c524c5d";
+    const tell = vi.fn(() => Promise.resolve<WebReply<null>>({ ok: true, value: null }));
+    const unread = await managed({ tell, report: () => Promise.resolve(no(failed)) });
+    expect((await unread.follower.end(id, session)).ok).toBe(false);
+    const acted = Promise.withResolvers<WebReply<null>>();
+    const { follower, act } = await managed({ tell, act: () => acted.promise });
+    expect(await follower.end(id, session)).toEqual({ ok: true, value: {} });
+    expect(tell.mock.calls).toEqual([[{ call: "close", copy: id, session: "ses_1", id: session }]]);
+    void act("stop");
+    expect((await follower.end(id, session)).ok).toBe(false);
+    expect(tell).toHaveBeenCalledOnce();
+  });
+
   it("keeps Vercel's pause after an act met it and asks again by itself", async () => {
     const { list, act, shown, follower } = await managed({
       act: () => Promise.resolve(no({ kind: "limit", waitMs: 120_000 })),
@@ -366,7 +410,7 @@ describe("the copies it shows", () => {
       Promise.resolve(no({ kind: "refused", code: "changed", message: movedOn })),
     );
     const { list, shown } = await managed({ report });
-    expect(report).toHaveBeenCalledWith(id, "ses_1", expect.anything());
+    expect(report).toHaveBeenCalledWith(id, "ses_1", null, expect.anything());
     expect(list).toHaveBeenCalledTimes(2);
     expect(report).toHaveBeenCalledTimes(1);
     expect(shown()).toMatchObject({ step: null, problem: null });

@@ -28,8 +28,10 @@ const standInEventSchema = z.discriminatedUnion("type", [
 
 export type StandInEvent = z.infer<typeof standInEventSchema>;
 
-export function appendStandInEvent(event: StandInEvent): void {
-  const log = process.env["SATELLITE_VERIFY_LOG"];
+export function appendStandInEvent(
+  event: StandInEvent,
+  log = process.env["SATELLITE_VERIFY_LOG"],
+): void {
   if (log === undefined || log === "") throw new Error("SATELLITE_VERIFY_LOG is not set");
   appendFileSync(log, `${JSON.stringify(event)}\n`);
 }

@@ -16,13 +16,21 @@ export interface Followed {
   readonly copies: readonly CloudCopyView[] | null;
   readonly unnamed: readonly WebCopy[];
   readonly busy: ReadonlySet<string>;
+  readonly opened: ReadonlySet<string>;
   readonly pro: boolean;
   readonly problem: WebProblem | null;
   readonly canAsk: boolean;
 }
 export type CopyFollower = ReturnType<typeof createCopyFollower>;
+export interface RunningCopy {
+  readonly id: string;
+  readonly session: string;
+  readonly isBusy: boolean;
+  readonly sessions: CloudCopyView["sessions"];
+}
 interface Known extends ViewedCopy {
   readonly copy: WebCopy;
+  readonly hasOpened: boolean;
   readonly readAt: number;
 }
 interface Acting {
@@ -37,6 +45,11 @@ type ActRequest = BridgeRequest<"cloud.act">;
 
 const listEveryMs = minuteMs;
 const reportEveryMs = 55_000;
+const frontPauseMs = 1000;
+const frontAgainMs = 10_000;
+const frontLongestMs = minuteMs;
+const quickMs = 1000;
+const frontQuickMs = 3000;
 const firstRetryMs = 2000;
 const hiddenMs = 30_000;
 const pressEveryMs = minuteMs;
@@ -121,14 +134,17 @@ export function createCopyFollower(api: WebApi) {
   let problem: WebProblem | null = null;
   let canAsk = true;
   let followed: Followed = {
-    ...{ copies: null, unnamed: [], busy: new Set(), pro: false },
+    ...{ copies: null, unnamed: [], busy: new Set(), opened: new Set(), pro: false },
     ...{ problem, canAsk },
   };
+  let front: string | null = null;
+  let frontNext: ReturnType<typeof setTimeout> | undefined;
   let asking: AbortController | undefined;
   let shown = new AbortController();
   let next: ReturnType<typeof setTimeout> | undefined;
   let hiding: ReturnType<typeof setTimeout> | undefined;
   let failures = 0;
+  let frontFailures = 0;
   let moves = 0;
   let heldUntil = 0;
   let planning = false;
@@ -140,6 +156,11 @@ export function createCopyFollower(api: WebApi) {
       copies: all?.flatMap(([place, one]) => shownCopy(one, acting.get(place)?.act, free)) ?? null,
       unnamed: (all ?? []).flatMap(([, { copy }]) =>
         copy.kind === "project" && copy.repository === null ? [copy] : [],
+      ),
+      opened: new Set(
+        (all ?? []).flatMap(([place, { hasOpened }]) =>
+          hasOpened && !acting.has(place) ? [place] : [],
+        ),
       ),
       ...{ busy: new Set(acting.keys()), pro: free === false, problem, canAsk },
     };
@@ -169,11 +190,19 @@ export function createCopyFollower(api: WebApi) {
     return true;
   };
 
-  const read = async (place: string, { id, session }: WebCopy, signal: AbortSignal) => {
-    const reply = await api.report(id, session, signal);
+  const read = async (
+    place: string,
+    { copy: { id, session }, report }: Known,
+    signal: AbortSignal,
+  ) => {
+    const since = place === front ? (report?.stamp ?? null) : null;
+    const reply = await api.report(id, session, since, signal);
     const one = known?.get(place);
     if (signal.aborted || heedAll(reply)) return;
     if (known === null || one?.copy.session !== session || one.copy.state !== "on") return;
+    const isAsleep =
+      !reply.ok && reply.problem.kind === "refused" && reply.problem.code === "asleep";
+    if (isAsleep) askIn(frontAgainMs);
     const now = Date.now();
     if (!reply.ok && reply.problem.kind === "refused" && reply.problem.code === "changed") {
       known = new Map(known).set(place, { ...one, readAt: now });
@@ -184,6 +213,7 @@ export function createCopyFollower(api: WebApi) {
     const heard = reply.ok
       ? {
           ...{ report: reply.value, problem: null },
+          hasOpened: one.hasOpened || reply.value.step === "ready",
           quietAt: quietAt(quiet, changedAt, reply.value, now),
         }
       : { report: null, problem: unreadSentence(reply.problem), quietAt: null };
@@ -191,17 +221,40 @@ export function createCopyFollower(api: WebApi) {
     show();
   };
 
+  const startReading = (place: string) => {
+    const one = known?.get(place);
+    if (one?.copy.state !== "on" || acting.has(place) || reading.has(place)) return;
+    if (shown.signal.aborted || problem !== null) return;
+    const stop = new AbortController();
+    const signal = AbortSignal.any([shown.signal, stop.signal]);
+    const begun = Date.now();
+    const done = read(place, one, signal).finally(() => {
+      if (reading.get(place)?.stop !== stop) return;
+      reading.delete(place);
+      if (place !== front) return;
+      const isRead = known?.get(place)?.report !== null;
+      frontFailures = isRead ? 0 : frontFailures + 1;
+      const pauseMs = Date.now() - begun < quickMs ? frontQuickMs : frontPauseMs;
+      const againMs = Math.min(frontAgainMs * 2 ** (frontFailures - 1), frontLongestMs);
+      frontNext = setTimeout(followFront, isRead ? pauseMs : againMs);
+    });
+    reading.set(place, { stop, done });
+  };
+
+  const stopReading = (place: string) => {
+    reading.get(place)?.stop.abort();
+    reading.delete(place);
+  };
+
+  const followFront = () => {
+    clearTimeout(frontNext);
+    if (front !== null) startReading(front);
+  };
+
   const readDue = () => {
-    const { signal } = shown;
     const due = Date.now() - reportEveryMs;
-    for (const [place, { copy, readAt }] of known ?? []) {
-      if (copy.state !== "on" || readAt > due || acting.has(place) || reading.has(place)) continue;
-      const stop = new AbortController();
-      const done = read(place, copy, AbortSignal.any([signal, stop.signal])).finally(() => {
-        if (reading.get(place)?.stop === stop) reading.delete(place);
-      });
-      reading.set(place, { stop, done });
-    }
+    for (const [place, { readAt }] of known ?? []) if (readAt <= due) startReading(place);
+    followFront();
   };
 
   const readPlan = async () => {
@@ -220,10 +273,11 @@ export function createCopyFollower(api: WebApi) {
     known = new Map(
       copies.map((copy) => {
         const place = placeOf(copy);
-        const before = ended.includes(place) ? undefined : known?.get(place);
+        const before = known?.get(place);
         const isSame = before?.copy.session === copy.session && copy.state === "on";
-        const fresh = { report: null, problem: null, isNew: false, quietAt: null, readAt: 0 };
-        return [place, { ...(isSame ? before : fresh), copy }] as const;
+        if (isSame && !ended.includes(place)) return [place, { ...before, copy }] as const;
+        const unread = { report: null, problem: null, isNew: false, quietAt: null, readAt: 0 };
+        return [place, { ...unread, copy, hasOpened: isSame && before.hasOpened }] as const;
       }),
     );
     const isMoving = copies.some(({ state }) => state === "waking" || state === "stopping");
@@ -270,6 +324,14 @@ export function createCopyFollower(api: WebApi) {
     await ask();
   };
 
+  const running = (place: string): RunningCopy | null => {
+    const one = known?.get(place);
+    if (one?.copy.state !== "on" || !one.hasOpened) return null;
+    const { id, session } = one.copy;
+    const sessions = one.report?.sessions ?? [];
+    return { id, session, isBusy: acting.has(place), sessions };
+  };
+
   return {
     read: (): Followed => followed,
     subscribe: (listener: () => void) => {
@@ -292,8 +354,7 @@ export function createCopyFollower(api: WebApi) {
       if (call === undefined) return refused("refused", "That copy can't do that.");
       const mine: Acting = { act, hasEnded: false };
       acting.set(place, mine);
-      reading.get(place)?.stop.abort();
-      reading.delete(place);
+      stopReading(place);
       show();
       const reply = await api.act(call);
       mine.hasEnded = true;
@@ -314,6 +375,21 @@ export function createCopyFollower(api: WebApi) {
       if (!reply.ok) await reading.get(place)?.done;
       return resultOf(reply);
     },
+    running,
+    end: async (place: string, id: string): Promise<BridgeResult<Record<string, never>>> => {
+      const copy = running(place);
+      if (copy === null) return refused("refused", "That copy isn't on.");
+      if (copy.isBusy) return refused("limit", "Satellite is still working on that copy.");
+      return resultOf(await api.tell({ call: "close", copy: copy.id, session: copy.session, id }));
+    },
+    lookAgain: () => void askAnew(),
+    follow: (place: string | null) => {
+      if (place === front) return;
+      if (front !== null) stopReading(front);
+      front = place;
+      frontFailures = 0;
+      followFront();
+    },
     again: () => {
       if (!canAsk) return;
       canAsk = false;
@@ -329,6 +405,7 @@ export function createCopyFollower(api: WebApi) {
       if (!visible) {
         hiding = setTimeout(() => {
           clearTimeout(next);
+          clearTimeout(frontNext);
           asking?.abort();
           asking = undefined;
           shown.abort();
