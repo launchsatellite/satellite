@@ -36,6 +36,7 @@ import { extensionsJourney } from "./journeys/extensions.ts";
 import { extensionHelperJourney } from "./journeys/extension-helper.ts";
 import { deckJourney } from "./journeys/deck.ts";
 import { agentWorkJourney } from "./journeys/agent-work.ts";
+import { cloudJourney } from "./journeys/cloud.ts";
 
 export interface Journey {
   name: string;
@@ -43,6 +44,7 @@ export interface Journey {
   run(session: AppSession): Promise<void>;
   then?: readonly Journey[];
   skip?: string;
+  builtOnly?: string;
 }
 interface Outcome {
   failure?: string;
@@ -80,6 +82,7 @@ const journeys: Journey[] = [
   extensionHelperJourney,
   deckJourney,
   agentWorkJourney,
+  cloudJourney,
 ];
 const journeyTimeoutMs = 180_000;
 const stepTimeoutMs = 15_000;
@@ -181,8 +184,9 @@ async function runWithParts(journey: Journey, target: AppTarget): Promise<Outcom
   let failure: string | undefined;
   for (const [index, part] of [journey, ...(journey.then ?? [])].entries()) {
     if (failure !== undefined) break;
-    if (part.skip !== undefined) {
-      skipped.push(`${part.scenario}, ${part.skip}`);
+    const skip = part.skip ?? (target.kind === "packaged" ? part.builtOnly : undefined);
+    if (skip !== undefined) {
+      skipped.push(`${part.scenario}, ${skip}`);
       continue;
     }
     const outcome = await runJourney(part, target);

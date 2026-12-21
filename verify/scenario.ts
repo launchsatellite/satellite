@@ -73,7 +73,6 @@ export const strippedVariables: ReadonlySet<string> = new Set([
   "SATELLITE_CODEX",
   "SATELLITE_GROK",
   "SATELLITE_VERCEL",
-  "SATELLITE_CLOUD",
   "SATELLITE_GIT",
   "CLAUDECODE",
 ]);

@@ -15,7 +15,8 @@ Agents do the work. You make the calls.
 - **The Deck.** Your own room outside every project, to ask anything, try ideas and shape Satellite itself.
 - **Extensions.** Views of your own in the rail or beside your sessions. [EXTENSIONS.md](EXTENSIONS.md) shows how to build one.
 - **Clean exits.** Archiving a workspace first shows what would be lost, then removes its worktree and keeps its branch.
-- **Local first.** No account, no server, no telemetry. Sign-in stays with `gh` and your agents.
+- **Satellite Cloud, when you want it.** A project can also run in one Vercel Sandbox in your own Vercel account, so its agents keep working while your computer sleeps, and a web app in your own Vercel project follows them from any browser.
+- **Local first.** No account, no server, no telemetry. Sign-in stays with `gh` and your agents, and the cloud stays off until you connect Vercel.
 
 A short guide walks your first project through it. [SATELLITE.md](SATELLITE.md) explains what Satellite is and why, and the [specs index](specs/README.md) shows what's built. Satellite is young and ships often.
 

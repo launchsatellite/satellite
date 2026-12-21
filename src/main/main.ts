@@ -385,9 +385,7 @@ function assemble(home: string): Parts {
   };
   const agents = createSavedAgents({ home, confirm: askToConfirm });
   let kit: Promise<Kit> | undefined;
-  const isCloudShown = process.env["SATELLITE_CLOUD"] === "1";
   const clone = createProjectClone({
-    shown: isCloudShown,
     home,
     choose: (repository) => chooseCloneFolder(mainWindow(), repository),
     add: projects.add,
@@ -395,7 +393,6 @@ function assemble(home: string): Parts {
     run: runTool,
   });
   const cloud = createCloudAccount({
-    shown: isCloudShown,
     vercel: createVercel(home),
     settings: createCloudSettings(home),
     kit: () =>

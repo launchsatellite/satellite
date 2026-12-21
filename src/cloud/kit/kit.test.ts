@@ -188,6 +188,7 @@ describe.skipIf(process.platform === "win32")("the script in a copy", () => {
       ".config/gh/hosts.yml",
       ".git-credentials",
       ".gitconfig",
+      ".netrc",
     ].map((file) => join(home, file));
     for (const folder of [".claude", ".codex", ".grok", ".config/gh"]) {
       mkdirSync(join(home, folder), { recursive: true });
@@ -381,5 +382,19 @@ ${tmux.slice(tmux.indexOf("\n") + 1)}`;
     call("prepare", { copy: "deck", repository: null, setup: "" });
     expect(call("ask", { channel: "projects.remove", request: {} }).stderr).toContain("channel");
     expect(() => kitArguments("close", { id: "x; rm" })).toThrow();
+    const open = {
+      ...({
+        id: copy,
+        program: "custom",
+        agent: null,
+        workspace: "main",
+        firstMessage: null,
+      } as const),
+      command: ["bash", "-c", "true\0"],
+    };
+    expect(() => kitArguments("open", open)).toThrow();
+    expect(() =>
+      kitArguments("open", { ...open, command: ["bash", "-c", "true", ""] }),
+    ).not.toThrow();
   }, 60_000);
 });

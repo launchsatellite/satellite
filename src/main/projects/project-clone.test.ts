@@ -26,12 +26,8 @@ function writing(end: () => ReturnType<typeof runTool>): typeof runTool {
   };
 }
 
-function cloner(
-  run: typeof runTool,
-  options: { shown?: boolean; refuses?: string; onHold?: () => void } = {},
-) {
+function cloner(run: typeof runTool, options: { refuses?: string; onHold?: () => void } = {}) {
   const { handlers, stop } = createProjectClone({
-    shown: options.shown ?? true,
     home,
     choose: () => Promise.resolve(code),
     add: (folder) =>
@@ -75,12 +71,11 @@ describe("cloning a cloud project", () => {
     ]);
   });
 
-  it("makes no folder for a name that isn't safe, inside Satellite's home or while it is off", async () => {
+  it("makes no folder for a name that isn't safe, or inside Satellite's home", async () => {
     const run = vi.fn<typeof runTool>();
     for (const repository of ["acme/.git", "acme/.GIT", "acme/a."]) {
       await expect(cloner(run).clone(repository)).rejects.toThrow("can't be named");
     }
-    await expect(cloner(run, { shown: false }).clone("acme/site")).rejects.toThrow();
     expect(await readdir(code)).toEqual([]);
     code = join(home, "worktrees");
     await mkdir(code);

@@ -80,7 +80,7 @@ import type { NoticeSubject } from "../inbox/notice-text.ts";
 import type { Needing } from "../inbox/notices.ts";
 import { cloudProblem } from "./cloud-problem.ts";
 import { findProject } from "./cloud-project.ts";
-import type { Vercel } from "./vercel-command.ts";
+import type { VercelRuns } from "./vercel-command.ts";
 
 type Team = Pick<CloudTeam, "id" | "plan">;
 type AskedProject = BridgeRequest<"cloud.add">;
@@ -108,6 +108,8 @@ const readsWaiting = 16;
 const queueFull = "Satellite is reading a lot in that copy at once. It tries again in a moment.";
 const listEveryMs = 60_000;
 const againMs = 10_000;
+const limitStatus = 429;
+const longestPauseMs = 5 * 60_000;
 const pauseMs = 1000;
 const undoMs = 40_000;
 const sameMs = 5000;
@@ -127,6 +129,12 @@ function refOf(place: string): CopyRef {
 
 function refused(error: unknown, status: number): boolean {
   return error instanceof CloudRefusal && error.status === status;
+}
+
+export function pauseOf(error: unknown, limits: number, usualMs: number): number {
+  if (!(error instanceof CloudRefusal && error.status === limitStatus)) return usualMs;
+  const doubled = usualMs * 2 ** limits;
+  return Math.min(Math.max(error.waitMs ?? 0, doubled), longestPauseMs);
 }
 
 function shownMaking(id: string, { asked, problem }: Making): CloudCopyView {
@@ -187,7 +195,11 @@ function titlesOf(report: CopyReport | null): string {
   return JSON.stringify(shown ?? []);
 }
 
-export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, changed: () => void) {
+export function createCloudCopies(
+  vercel: VercelRuns,
+  kit: () => Promise<Kit>,
+  changed: () => void,
+) {
   let team: Team | null = null;
   let following = new AbortController();
   let read = false;
@@ -222,6 +234,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     const isCurrent = () => !signal.aborted && known.get(placeOf(one.copy)) === one;
     let uploaded = false;
     let prepared = false;
+    let limits = 0;
     try {
       while (isCurrent()) {
         try {
@@ -245,10 +258,18 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
             one.problem = null;
             changed();
           }
+          limits = 0;
           await delay(pauseMs, undefined, { signal });
         } catch (error) {
           if (!isCurrent()) return;
           if (refused(error, asleepStatus) || refused(error, goneStatus)) return;
+          if (refused(error, limitStatus)) {
+            limits += 1;
+            one.problem = cloudProblem(error);
+            changed();
+            await delay(pauseOf(error, limits, againMs), undefined, { signal });
+            continue;
+          }
           if (!uploaded) {
             uploaded = true;
             await uploadKit(client, session, await kit(), "if-missing").catch(() => undefined);
@@ -327,7 +348,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     changed();
   };
 
-  const lookAgain = async (of: Team, signal: AbortSignal): Promise<void> => {
+  const lookAgain = async (of: Team, signal: AbortSignal): Promise<unknown> => {
     try {
       const client = await clientOf(of.id, signal);
       if (client !== undefined) await look(client, signal);
@@ -336,17 +357,22 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
         read = true;
         changed();
       }
+      return null;
     } catch (error) {
-      if (signal.aborted) return;
+      if (signal.aborted) return null;
       problem = cloudProblem(error);
       changed();
+      return error;
     }
   };
 
   const keepLooking = async (of: Team, signal: AbortSignal): Promise<void> => {
+    let limits = 0;
     while (!signal.aborted) {
-      await lookAgain(of, signal);
-      await delay(listEveryMs, undefined, { signal }).catch(() => undefined);
+      const failed = await lookAgain(of, signal);
+      limits = refused(failed, limitStatus) ? limits + 1 : 0;
+      const wait = limits === 0 ? listEveryMs : pauseOf(failed, limits, listEveryMs);
+      await delay(wait, undefined, { signal }).catch(() => undefined);
     }
   };
 

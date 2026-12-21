@@ -17,7 +17,6 @@ import { safeConfig } from "../workspaces/git-command.ts";
 import { shownFolder } from "./project-list.ts";
 
 interface CloneOptions {
-  shown: boolean;
   home: string;
   choose: (repository: string) => Promise<string | undefined>;
   add: (folder: string) => Promise<ProjectView>;
@@ -74,14 +73,7 @@ async function removeFolder({ path, identity }: OwnFolder): Promise<boolean> {
   );
 }
 
-export function createProjectClone({
-  shown,
-  home,
-  choose,
-  add,
-  hold,
-  run,
-}: CloneOptions): ProjectClone {
+export function createProjectClone({ home, choose, add, hold, run }: CloneOptions): ProjectClone {
   let current: { stop: AbortController; done: Promise<unknown> } | undefined;
   let isClosed = false;
   const runClone = async (
@@ -182,7 +174,6 @@ export function createProjectClone({
   return {
     handlers: {
       "cloud.clone": async ({ repository }, owner) => {
-        if (!shown) throw refuse("Cloud isn't part of this build yet.");
         if (isClosed) throw refuse("Satellite is closing, so it doesn't start a clone.");
         if (current !== undefined) throw refuse("Satellite is still cloning another project.");
         const stop = new AbortController();

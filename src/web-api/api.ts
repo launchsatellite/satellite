@@ -424,10 +424,12 @@ async function callOf(request: Request): Promise<WebCall> {
   return asked;
 }
 
+const readsOnly = new Set<WebCall["call"]>(["list", "report", "ask", "base"]);
+
 export async function POST(request: Request): Promise<Response> {
   try {
     const asked = await callOf(request);
-    await behindLogin(request);
+    await behindLogin(request, !readsOnly.has(asked.call));
     const pass = projectPass(request.headers.get("x-vercel-oidc-token"));
     const client = clientOf(pass);
     return answerOf(await resultOf(client, asked));

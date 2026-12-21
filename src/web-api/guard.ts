@@ -5,7 +5,7 @@ import { boundedText } from "./bounded-text.ts";
 
 const bodyBytes = 112 * 1024;
 const loginMs = 10_000;
-const provenMs = 60_000;
+const provenMs = 10_000;
 const proven = new Map<string, number>();
 const jsonType = /^application\/json(?:; ?charset=utf-8)?$/i;
 
@@ -54,9 +54,9 @@ export async function guardedBody(request: Request): Promise<unknown> {
   }
 }
 
-export async function behindLogin({ headers }: Request): Promise<void> {
+export async function behindLogin({ headers }: Request, isFresh = false): Promise<void> {
   const host = headers.get("host") ?? "";
-  if (Date.now() < (proven.get(host) ?? 0)) return;
+  if (!isFresh && Date.now() < (proven.get(host) ?? 0)) return;
   proven.clear();
   if (!(await asksForLogin(host, loginMs).catch(() => false))) {
     throw new WebRefusal(

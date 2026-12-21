@@ -8,7 +8,7 @@ Agents stop when the laptop closes, and away from the desk there is no way to se
 
 ## Scope
 
-Nothing of this exists for a person who never opens Settings, Cloud. Local projects work as they do today, with no account and no network of Satellite's own. The change that finishes this spec updates Hold no credentials, Leave the repository alone and Local first in `SATELLITE.md` to say what the cloud adds.
+Until a person scrolls to Settings, Cloud, nothing of this runs, not even Vercel's command, and until they connect Vercel there Satellite reaches no network of its own. Once this Satellite has connected, it checks the account at launch. Settings shows the Cloud section and a project's menu offers Add a cloud copy, which leads there. Local projects work as they do today, with no account and no network of Satellite's own. The change that finishes this spec updates Hold no credentials, Leave the repository alone and Local first in `SATELLITE.md` to say what the cloud adds.
 
 ### Connecting Vercel
 
@@ -84,19 +84,21 @@ Nothing of this exists for a person who never opens Settings, Cloud. Local proje
 
 A Satellite feature is accepted on macOS, Windows and Linux. Scenarios run against a stand-in `vercel`.
 
-- [ ] Connect shows the login's code and ends connected, with team, plan and members read, and an older `vercel` is refused with both versions. Proof, a verify scenario.
-- [ ] No token, email, account name or member's id reaches Satellite's files, logs or any argument list. Proof, tests of every argument list and the security review.
-- [ ] Every request names the project `satellite-cloud`, and an update, stop or removal is refused for a sandbox whose name Satellite didn't make. Proof, unit tests.
-- [ ] Add a cloud copy runs its steps, waits for the GitHub sign-in before cloning and opens the lead. Proof, the `cloud` journey.
-- [ ] A copy's terminal types, resizes, survives a closed window with its tmux session and resumes the lead after a sleep. Proof, the `cloud` journey and a run on a real account.
-- [ ] A background read, a restored tab and a terminal that lost its connection never wake a copy. Proof, a unit test and the journey, where a sleeping stand-in stays asleep.
-- [ ] Keep on a sleeping copy ends with saved files that have no expiry, and the last week names the unpushed branches. Proof, unit tests and a run on a real account.
-- [ ] Output from a sandbox that is too large, malformed or hostile changes nothing but that copy's own readout. Proof, unit tests.
-- [ ] Pressing the tucked card swaps the places, and every state shows as in DESIGN.md in light and dark. Proof, a verify scenario and screenshots.
-- [ ] Changes, files, diffs, the pull request, worktrees and running processes of a copy show in the rail. Proof, a verify scenario.
-- [ ] A copy with work is renewed, a quiet one is stopped, and one the function never reaches sleeps at its limit. Proof, unit tests and a run on a real account.
-- [ ] Deploy refuses to finish when any address answers a stranger with anything but Vercel's login or when the project holds a bypass secret, a shareable link, an exception or a trusted source of another project. Proof, unit tests and a run on a real account.
-- [ ] The web app's public function refuses a request from another origin, without its header, with a method other than its own or with a body its schema doesn't allow, and the scheduled one has no address. Proof, tests and a run on a real account.
-- [ ] The web app works at the three widths, with the key strip on a touch keyboard. Proof, browser runs at each width and a phone.
-- [ ] A sign-in left in the base by mistake is gone from a new copy. Proof, a test of the step that makes one.
-- [ ] Remove names unpushed work, then deletes the sandbox and its snapshots and confirms both are gone. Proof, a verify scenario and a run on a real account.
+- [x] Connect shows the login's code and ends connected, with team, plan and members read, and an older `vercel` is refused with both versions. Proof, the `cloud-settings` scenario and the `cloud` journey, `cloud-account.test.ts` and `tool-check.test.ts`, and a real account read with the published command on macOS.
+- [x] No token, email, account name or member's id reaches Satellite's files, logs or any argument list. Proof, tests of every argument list and the security review.
+- [x] Every request names the project `satellite-cloud`, and an update, stop or removal is refused for a sandbox whose name Satellite didn't make. Proof, unit tests.
+- [x] Add a cloud copy runs its steps, waits for the GitHub sign-in before cloning and opens the lead. Proof, the `cloud-settings` scenario in the real window, unit tests, and a real account where `gh auth login` opened in a copy and a public repository was cloned. The `cloud` journey adds the Deck's copy, which needs no sign-in.
+- [x] A copy's terminal types, resizes, survives a closed window with its tmux session and resumes the lead after a sleep. Proof, the real window against the stand-in, and runs on a real account, from the app and from the web app's page.
+- [x] A background read, a restored tab and a terminal that lost its connection never wake a copy. Proof, unit tests, the `cloud` journey, where a sleeping copy stays asleep after a relaunch, and a real account, where a read and a terminal on a sleeping copy were refused and left it asleep.
+- [x] Keep on a sleeping copy ends with saved files that have no expiry, and the last week names the unpushed branches. Proof, unit tests, the warning seen in the real window, and a real account, where a kept copy's files had no expiry and the deletion date matched Vercel's within a second.
+- [x] Output from a sandbox that is too large, malformed or hostile changes nothing but that copy's own readout. Proof, unit tests.
+- [x] Pressing the tucked card swaps the places, and every state shows as in DESIGN.md in light and dark. Proof, the real window against the stand-in and screenshots.
+- [x] Changes, files, diffs, the pull request, worktrees and running processes of a copy show in the rail. Proof, the real window against the stand-in, and the same reads in the web app's `web-*` scenarios.
+- [x] A copy with work is renewed, a quiet one is stopped, and one the function never reaches sleeps at its limit. Proof, unit tests and a run of the schedule on a real account.
+- [x] Deploy refuses to finish when any address answers a stranger with anything but Vercel's login or when the project holds a bypass secret, a shareable link, a password, an exception or a trusted source of another project. Proof, unit tests and a run on a real account.
+- [x] The web app's public function refuses a request from another origin, without its header, with a method other than its own or with a body its schema doesn't allow, and the scheduled one has no address. Proof, tests and a run on a real account.
+- [x] The web app works at the three widths, with the key strip on a touch keyboard. Proof, the `web-*` scenarios in Chromium at each width with touch emulated, and a live run of the joined web app on a real account.
+- [x] A sign-in left in the base by mistake is gone from a new copy. Proof, a test of the step that makes one.
+- [x] Remove names unpushed work, then deletes the sandbox and its snapshots and confirms both are gone. Proof, the real window against the stand-in and runs on a real account.
+
+It stays In progress until these are proven, the web app on real phones and in Safari, its home screen icon, Vercel's own command on Windows and Linux, and the base terminal's cut at 15 minutes on a real account.

@@ -1163,7 +1163,10 @@ export const bridgeRequests = {
   "updates.state": { request: empty, response: updateState },
   "updates.check": { request: empty, response: empty },
   "updates.restart": { request: empty, response: empty },
-  "cloud.state": { request: empty, response: cloudView.nullable() },
+  "cloud.state": {
+    request: z.strictObject({ look: z.literal(true).optional() }),
+    response: cloudView,
+  },
   "cloud.connect": { request: empty, response: empty },
   "cloud.cancel": { request: empty, response: empty },
   "cloud.sign-out": { request: empty, response: empty },

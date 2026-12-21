@@ -98,7 +98,7 @@ interface AppPaths {
   missingClaude: string | undefined;
   missingCodex: string | undefined;
   missingGrok: string | undefined;
-  vercel: string | undefined;
+  vercel: string;
   gitStandIn: boolean;
   environment: Readonly<Record<string, string>>;
 }
@@ -296,10 +296,7 @@ function appEnvironment(
     missingCodex === undefined ? standIn("codex") : JSON.stringify([missingCodex]);
   env["SATELLITE_GROK"] =
     missingGrok === undefined ? standIn("grok") : JSON.stringify([missingGrok]);
-  if (vercel !== undefined) {
-    env["SATELLITE_CLOUD"] = "1";
-    env["SATELLITE_VERCEL"] = vercel;
-  }
+  env["SATELLITE_VERCEL"] = vercel;
   if (missingClaude !== undefined) env["SATELLITE_CLAUDE"] = JSON.stringify([missingClaude]);
   else if (options.realClaude !== true) env["SATELLITE_CLAUDE"] = standIn("claude");
   return env;
@@ -743,11 +740,9 @@ export async function launchApp(options: LaunchOptions): Promise<AppSession> {
   const gitConfig = recipeGitEnv(temp).GIT_CONFIG_GLOBAL;
   const missingVercel = JSON.stringify([join(temp, "missing-vercel")]);
   const vercel =
-    scenario.vercel === undefined
-      ? undefined
-      : "missing" in scenario.vercel
-        ? missingVercel
-        : standIn("vercel");
+    scenario.vercel === undefined || "missing" in scenario.vercel
+      ? missingVercel
+      : standIn("vercel");
   const gitStandIn = scenario.gitStandIn === true;
   const paths = {
     home,
