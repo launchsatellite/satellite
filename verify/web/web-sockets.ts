@@ -65,7 +65,12 @@ function answer(socket: WebSocketRoute, home: string, log: string): void {
     kitCalls.open.parse(JSON.parse(args[2]));
     const start = { type: "start", tool: "vercel", pid: 0 } as const;
     appendStandInEvent({ ...start, args: ["socket", sandbox, ...args.slice(1)] }, log);
-    openSession(folder, sandbox, args[2]);
+    if (!openSession(folder, sandbox, args[2])) {
+      say("That session was closed, so Satellite didn't start it again.\r\n");
+      socket.send(JSON.stringify({ type: "exit", code: 1 }));
+      end();
+      return;
+    }
     say(`Agent in the cloud copy at ${String(cols)} by ${String(rows)}\r\n> `);
   });
 }

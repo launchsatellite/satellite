@@ -258,7 +258,7 @@ export function createWebTerminals(
       const one: Terminal = {
         ...{ id, place: workspace.projectId, isClaude: program === "claude", cols, rows },
         firstArgs: [kitPath, ...kitArguments("open", { ...call, firstMessage })],
-        args: [kitPath, ...kitArguments("open", call)],
+        args: [kitPath, ...kitArguments("open", { ...call, attach: true })],
         closed: new AbortController(),
         ...{ session: null, socket: null, isOpen: false, hasStarted: false },
         ...{ isDialing: false, openedAt: 0 },

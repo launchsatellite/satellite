@@ -153,6 +153,8 @@ describe("createWebTerminals", () => {
     sockets[1]?.dispatchEvent(new Event("open"));
     expect(heard.at(-1)).toEqual(["terminal.line", { id, open: true }]);
     expect(said(sockets[1])).not.toContain("Fix the cart");
+    expect(said(sockets[0])).not.toContain('\\"attach\\":true');
+    expect(said(sockets[1])).toContain('\\"attach\\":true');
     expect(sockets[1]?.sent).toHaveLength(1);
   });
 

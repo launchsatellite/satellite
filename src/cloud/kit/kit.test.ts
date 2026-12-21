@@ -273,6 +273,22 @@ ${tmux.slice(tmux.indexOf("\n") + 1)}`;
     expect(after.stamp).toBe(before.stamp);
   }, 60_000);
 
+  it("attaches again only to a session that is still open", () => {
+    const { home, call } = machine();
+    call("prepare", { ...prepared, setup: "" });
+    call("make", {});
+    const open = {
+      ...{ id: copy, program: "custom", agent: `custom:${copy}`, workspace: "main" },
+      ...{ command: ["true"], firstMessage: null, attach: true },
+    };
+    const refused = call("open", open);
+    expect([refused.status, refused.stderr]).toEqual([
+      1,
+      "That session was closed, so Satellite didn't start it again.\n",
+    ]);
+    expect(existsSync(join(home, ".satellite", "sessions", copy))).toBe(false);
+  }, 60_000);
+
   it("names commits after the account you change to, forgets it when the new one is unknown, and leaves a name of your own", () => {
     const { home, git, call } = machine();
     call("prepare", { ...prepared, setup: "" });
