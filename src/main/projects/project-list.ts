@@ -6,7 +6,7 @@ import type { BrowserWindow } from "electron";
 import type { ProjectView, WorkspaceView } from "../../shared/bridge-contract.ts";
 import { movedBefore } from "../../shared/project-order.ts";
 import { BridgeFailure, type BridgeHandlers } from "../bridge/registry.ts";
-import { isDevicePath, isNetworkPath, samePath } from "../platform/paths.ts";
+import { isDevicePath, isInsidePath, isNetworkPath, samePath } from "../platform/paths.ts";
 import { userHomeFolder } from "../platform/satellite-home.ts";
 import {
   blankWorkspace,
@@ -71,6 +71,7 @@ export interface Projects {
   >;
   store: ProjectStore;
   add: (folder: string) => Promise<ProjectView>;
+  hold: (folder: string) => Promise<() => void>;
   flush(): Promise<void>;
 }
 
@@ -244,6 +245,7 @@ export function createProjects({
   let noticeGiven = false;
   let choosing = false;
   let adding = false;
+  const held = new Set<string>();
   let changing: Promise<unknown> = Promise.resolve();
   let listing:
     | { list: StoredProject[]; answer: Promise<{ projects: ProjectView[]; dropped: string[] }> }
@@ -484,6 +486,14 @@ export function createProjects({
   const add = async (folder: string) => {
     const checked = await checkRepository(folder, home);
     if (!checked.ok) throw new BridgeFailure("refused", checked.refusal);
+    if (
+      [...held].some((path) => samePath(path, checked.root) || isInsidePath(path, checked.root))
+    ) {
+      throw new BridgeFailure(
+        "refused",
+        `A clone may still be writing to ${projectName(checked.root)}. Try again once it ends.`,
+      );
+    }
     const list = await current();
     if (list.some((project) => samePath(project.path, checked.root))) {
       throw new BridgeFailure("refused", `${projectName(checked.root)} is already in Satellite.`);
@@ -548,6 +558,34 @@ export function createProjects({
     flush: () => file.flush(),
     store,
     add: addOne,
+    hold: async (folder) => {
+      if ([...held].some((path) => samePath(path, folder))) {
+        throw new BridgeFailure(
+          "refused",
+          `An earlier clone may still be writing to ${shownFolder(folder)}. Try again once it ends.`,
+        );
+      }
+      held.add(folder);
+      const list = await current().catch((error: unknown) => {
+        held.delete(folder);
+        throw error;
+      });
+      const owner = list.find(({ path, workspaces }) =>
+        [path, ...workspaces.map((workspace) => workspace.path)].some((one) =>
+          samePath(one, folder),
+        ),
+      );
+      if (owner !== undefined) {
+        held.delete(folder);
+        throw new BridgeFailure(
+          "refused",
+          `${shownFolder(folder)} already belongs to ${projectName(owner.path)} in Satellite. Choose another folder.`,
+        );
+      }
+      return () => {
+        held.delete(folder);
+      };
+    },
     handlers: {
       "projects.list": async () => {
         const list = await current();

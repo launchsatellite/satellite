@@ -85,8 +85,8 @@ export const copyReport = z.object({
   activeAt: time,
   step: copyStep,
   setup: z.enum(["none", "running", "done", "failed"]),
-  setupCommand: z.string().max(setupChars),
-  variables: copyVariables,
+  setupCommand: z.string().max(setupChars).nullable().default(null),
+  variables: copyVariables.nullable().default(null),
   github: z.strictObject({ account: z.string().regex(ghLogin).nullable() }).nullable(),
   problem: z.string().max(problemChars).nullable(),
   unpushed: z
