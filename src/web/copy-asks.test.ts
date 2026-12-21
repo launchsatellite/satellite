@@ -11,7 +11,7 @@ const copy = {
   ...{ kind: "project", id, repository: "acme/shop", agent: "claude", quiet: "30m", keep: false },
   ...{ unpushed: "", state: "on", session: "ses_1", size: 2, region: "iad1" },
   ...{ network: { kind: "listed", hosts: [] }, confined: true },
-  ...{ changedAt: 1, limitMs: 1, deletedAt: null },
+  ...{ changedAt: 1, madeAt: 1, limitMs: 1, deletedAt: null },
 } satisfies WebCopy;
 const report: CopyReport = {
   ...{ version: "0", stamp: "0".repeat(64), at: 1, activeAt: 1, step: "ready", setup: "none" },
@@ -65,7 +65,7 @@ describe("createCopyAsks", () => {
     expect(await asleep.asks.processes({ copy: id })).toEqual(notOn);
     expect(await asleep.asks.stopProcess({ copy: id, pid: 7, started: 1 })).toEqual(notOn);
     const stopping = await asking();
-    void stopping.follower.act({ copy: id, act: "stop", unpushed: "", size: null });
+    void stopping.follower.act({ copy: id, act: "stop", unpushed: "", size: null, madeAt: 1 });
     expect(await stopping.asks.reads("files.list")({ ...here, folders: [""] })).toEqual(notOn);
     expect([...asleep.sent, ...stopping.sent]).toEqual([]);
   });
