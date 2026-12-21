@@ -50,7 +50,7 @@ import type {
   SessionStatus,
   WorkspaceRef,
 } from "../../shared/bridge-contract.ts";
-import type { CopyVariable } from "../../shared/cloud-choices.ts";
+import { filesGoneAt, hasFilesGone, type CopyVariable } from "../../shared/cloud-choices.ts";
 import { deckCopyId, deckId, deckName, isDeckCopy } from "../../shared/deck.ts";
 import { needsYou } from "../../shared/needs-you.ts";
 import { BridgeFailure } from "../bridge/registry.ts";
@@ -510,6 +510,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     signal: AbortSignal,
   ) => {
     const client = await reach(of, act === "wake" ? AbortSignal.timeout(undoMs) : signal);
+    const toldGone = hasFilesGone(one.copy);
     const fresh = await freshCopy(client, one.copy, act === "remove", signal);
     const isSame = fresh.session === one.copy.session;
     const current = isSame ? one : { ...one, report: null, problem: null };
@@ -527,6 +528,9 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     } else if (act === "wake") await wakeCopy(client, fresh, signal);
     else if (act === "retry") await retry(client, current);
     else {
+      if (toldGone && (await savedEnd(client, fresh).catch(() => undefined)) !== filesGoneAt) {
+        throw new ActRefusal("changed", movedOn);
+      }
       await removeCopy(client, current, unpushed, cloudProblem, signal);
       known.delete(placeOf(fresh));
     }
