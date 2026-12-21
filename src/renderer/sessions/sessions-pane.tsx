@@ -52,10 +52,15 @@ import {
   stripWidth,
 } from "../board/board-stage.tsx";
 import { useTileDrag } from "../board/use-tile-drag.ts";
-import { TerminalView } from "../terminal/terminal-view.tsx";
+import { TerminalView, type PromptTarget } from "../terminal/terminal-view.tsx";
 import { Button } from "../ui/button.tsx";
 import type { Notify } from "../ui/toast.tsx";
-import { focusSessionEvent, focusedTerminal } from "./focus-session.ts";
+import {
+  focusSessionEvent,
+  focusedTerminal,
+  promptSessionEvent,
+  promptedTerminal,
+} from "./focus-session.ts";
 import { CommandButton } from "../commands/commands-context.tsx";
 import { diffTabId, diffTabPanelId } from "../changes/diff-tab.tsx";
 import { viewTabId, viewTabPanelId } from "../extensions/view-tabs.tsx";
@@ -464,7 +469,7 @@ export function SessionsPane({
   const activeIn = tiled === null ? sessions.activeOf : sessions.activeAgentOf;
   const active = selected === null ? undefined : activeIn(selected);
   const shownTab = tabs.find((tab) => tab.key === active);
-  const targets = useRef(new Map<string, () => void>());
+  const targets = useRef(new Map<string, PromptTarget>());
   const [missing, setMissing] = useState<readonly Missing[]>([]);
   const [claudeMissing, setClaudeMissing] = useState(false);
   const missingHere =
@@ -478,22 +483,42 @@ export function SessionsPane({
   }, [onSessionsFront]);
   useEffect(() => {
     let pending = 0;
-    const receive = (event: Event) => {
-      const terminalId = focusedTerminal(event);
-      if (terminalId === undefined) return;
+    const front = (terminalId: string) => {
       sessionsFront.current();
       const asked = document.activeElement;
       window.clearTimeout(pending);
       pending = window.setTimeout(() => {
         const held = document.activeElement;
         if (held !== asked && held?.closest("[data-keeps-focus]") != null) return;
-        targets.current.get(terminalId)?.();
+        targets.current.get(terminalId)?.focus();
       });
     };
+    const receive = (event: Event) => {
+      const terminalId = focusedTerminal(event);
+      if (terminalId !== undefined) front(terminalId);
+    };
+    const prompt = (event: Event) => {
+      const asked = promptedTerminal(event);
+      if (asked === undefined) return;
+      const target = targets.current.get(asked.terminalId);
+      if (target === undefined) {
+        asked.onDone("closed");
+        return;
+      }
+      if (!target.bracketed()) {
+        asked.onDone("unready");
+        return;
+      }
+      asked.onDone("taken");
+      target.paste(asked.text);
+      front(asked.terminalId);
+    };
     window.addEventListener(focusSessionEvent, receive);
+    window.addEventListener(promptSessionEvent, prompt);
     return () => {
       window.clearTimeout(pending);
       window.removeEventListener(focusSessionEvent, receive);
+      window.removeEventListener(promptSessionEvent, prompt);
     };
   }, []);
   const quietKey = useRef<string>(undefined);
@@ -514,10 +539,10 @@ export function SessionsPane({
       kept.focus({ preventScroll: true });
     }
   }, [sessions.all]);
-  const offerTarget = useCallback((id: string, focus: () => void) => {
-    targets.current.set(id, focus);
+  const offerTarget = useCallback((id: string, target: PromptTarget) => {
+    targets.current.set(id, target);
     return () => {
-      if (targets.current.get(id) === focus) targets.current.delete(id);
+      if (targets.current.get(id) === target) targets.current.delete(id);
     };
   }, []);
   const stripShown =

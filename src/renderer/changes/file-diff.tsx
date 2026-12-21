@@ -17,7 +17,7 @@ import type {
   WorkspaceRef,
 } from "../../shared/bridge-contract.ts";
 import { invoke } from "../bridge/bridge-client.ts";
-import type { DiffHandle, DiffSide } from "../diff/read-only-editor.tsx";
+import type { DiffHandle, DiffSide, NoteLines } from "../diff/read-only-editor.tsx";
 import { diffLabels, openingSentence, sideSentence } from "./change-words.ts";
 import { Sentence } from "./changes-sentence.tsx";
 import { pollDelay } from "../ui/refresh-schedule.ts";
@@ -38,6 +38,7 @@ interface FileDiffProps {
   askable: boolean;
   onAnswer: ListedChanges["onAnswer"];
   waiting: string | null;
+  noted: readonly NoteLines[];
   handle: Ref<DiffHandle>;
   onMoved: () => void;
   onShown: (shown: ShownText | null) => void;
@@ -145,12 +146,14 @@ function Editors({
   sides,
   file,
   inline,
+  noted,
   handle,
   onMoved,
 }: {
   sides: Extract<FileSides, { kind: "text" }>;
   file: ChangedFile;
   inline: boolean;
+  noted: readonly NoteLines[];
   handle: Ref<DiffHandle>;
   onMoved: () => void;
 }) {
@@ -164,6 +167,7 @@ function Editors({
         path={file.path}
         inline={inline}
         labels={labels}
+        noted={noted}
         handle={handle}
         onMoved={onMoved}
       />
@@ -175,6 +179,7 @@ function Editors({
       side={only}
       path={file.path}
       label={labels[only]}
+      noted={noted}
       handle={handle}
       onMoved={onMoved}
     />
@@ -196,6 +201,7 @@ export function FileDiff({
   askable,
   onAnswer,
   waiting,
+  noted,
   handle,
   onMoved,
   onShown,
@@ -321,6 +327,7 @@ export function FileDiff({
               sides={drawn.sides}
               file={drawn.file}
               inline={inline}
+              noted={noted}
               handle={handle}
               onMoved={onMoved}
             />

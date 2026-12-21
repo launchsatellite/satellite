@@ -26,8 +26,9 @@ import { imagePasteSequence, isShiftEnter, newlineSequence, opensLink } from "./
 import { terminalTheme } from "./terminal-theme.ts";
 import { TerminalWaiting } from "./terminal-waiting.tsx";
 
-interface PromptTarget {
+export interface PromptTarget {
   paste: (text: string) => void;
+  bracketed: () => boolean;
   focus: () => void;
 }
 
@@ -52,7 +53,7 @@ interface TerminalViewProps {
   onMissing: (sentence: string) => void;
   onAskLink: (address: string) => void;
   onAskPaste: (text: string, paste: () => void) => void;
-  onFocusTarget: (id: string, focus: () => void) => () => void;
+  onFocusTarget: (id: string, target: PromptTarget) => () => void;
   notify: Notify;
 }
 
@@ -336,6 +337,7 @@ export function TerminalView({
     };
     prompt.current = {
       paste,
+      bracketed: () => terminal.modes.bracketedPasteMode,
       focus: () => {
         terminal.focus();
       },
@@ -414,7 +416,7 @@ export function TerminalView({
   useEffect(() => {
     const target = prompt.current;
     if (noticed || plain || target === undefined) return;
-    return onFocusTarget(terminalId, target.focus);
+    return onFocusTarget(terminalId, target);
   }, [terminalId, plain, projectId, key, resume, noticed, onFocusTarget]);
 
   useEffect(() => {

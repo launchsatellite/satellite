@@ -1,5 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { visibleText } from "../../shared/visible-text.ts";
+import type { NoteLines } from "../diff/read-only-editor.tsx";
+import { Button } from "../ui/button.tsx";
 import { KeyHint } from "../ui/key-hint.tsx";
 import { Segmented } from "../ui/segmented.tsx";
 import { Tooltip } from "../ui/tooltip.tsx";
@@ -8,9 +10,23 @@ import { Sentence } from "./changes-sentence.tsx";
 import { isWhole, missingSentence, openingSentence, unavailableSentence } from "./change-words.ts";
 import { FileDiff, sideOnly } from "./file-diff.tsx";
 import { isLost } from "./lost-focus.ts";
+import { hiddenNameSentence, notablePath, type ReviewNote } from "./review-paste.ts";
+import { ReviewTray, type NoteDraft, type NotesTarget } from "./review-tray.tsx";
 import { changesPlace, filesOf, type ListedChanges } from "./use-changes.ts";
 import type { OpenDiff } from "./use-open-diffs.ts";
-import type { Review } from "./use-review.ts";
+import { typesText, type Review } from "./use-review.ts";
+
+export interface PaneNotes {
+  list: readonly ReviewNote[];
+  targets: readonly NotesTarget[];
+  chosen: NotesTarget | undefined;
+  onChoose: (target: NotesTarget) => void;
+  onAdd: () => void;
+  onRemove: (id: string) => void;
+  onKeep: (note: Omit<ReviewNote, "id">) => boolean;
+  onOpen: (note: ReviewNote) => void;
+  say: (sentence: string) => void;
+}
 
 interface DiffPaneProps {
   diff: OpenDiff;
@@ -20,9 +36,12 @@ interface DiffPaneProps {
   onInline: (inline: boolean) => void;
   onNarrow: (narrow: boolean) => void;
   review: Review;
+  notes?: PaneNotes | undefined;
 }
 
 const splitMinWidth = 700;
+const noLinesSentence = "Click a line or select lines in the diff first, then add a note.";
+const noDiffNoteSentence = "This file shows no diff to note.";
 const reviewKeysSentence = "J and K move between files, N and P between changes.";
 const layouts = [
   { value: "side-by-side", label: "Side by side", testId: "diff-side-by-side" },
@@ -45,11 +64,58 @@ export function DiffPane({
   onInline,
   onNarrow,
   review,
+  notes,
 }: DiffPaneProps) {
   const pane = useRef<HTMLDivElement>(null);
   const inside = useRef(false);
   const [narrow, setNarrow] = useState(true);
-  const { file, reached, shown } = review;
+  const { file, reached, shown, handle } = review;
+  const [draft, setDraft] = useState<NoteDraft | null>(null);
+  const reveal = useRef<ReviewNote | null>(null);
+  const noted = useMemo<NoteLines[]>(
+    () =>
+      (notes?.list ?? [])
+        .filter((note) => note.view === diff.view && note.file === diff.path)
+        .map(({ side, start, end }) => ({ side, start, end })),
+    [notes?.list, diff.view, diff.path],
+  );
+  const shownHere = shown !== null && shown.current && shown.path === diff.path;
+  useEffect(() => {
+    const pending = reveal.current;
+    if (pending === null || !shownHere || handle === null) return;
+    if (pending.view !== diff.view || pending.file !== diff.path) return;
+    reveal.current = null;
+    handle.reveal(pending);
+  }, [shownHere, handle, diff.view, diff.path]);
+  const startNote = () => {
+    if (notes === undefined) return;
+    const lines = shownHere && file !== undefined ? (handle?.lines() ?? null) : null;
+    if (file === undefined || !shownHere) {
+      notes.say(noDiffNoteSentence);
+      return;
+    }
+    if (lines === null) {
+      notes.say(noLinesSentence);
+      return;
+    }
+    const path = lines.side === "original" ? (file.from ?? file.path) : file.path;
+    if (!notablePath(path)) {
+      notes.say(hiddenNameSentence);
+      return;
+    }
+    setDraft({ ...lines, path });
+  };
+  const keepNote = (text: string) => {
+    if (draft === null || notes === undefined) return;
+    const kept = notes.onKeep({
+      ...draft,
+      view: diff.view,
+      base: listed.list?.base ?? null,
+      file: diff.path,
+      text,
+    });
+    if (kept) setDraft(null);
+  };
   useLayoutEffect(() => {
     const element = pane.current;
     if (element === null) return;
@@ -88,6 +154,17 @@ export function DiffPane({
       data-testid="diff-pane"
       className="flex min-h-0 flex-1 flex-col outline-none"
       onKeyDown={(event) => {
+        const plainC =
+          event.key.toLowerCase() === "c" &&
+          !event.metaKey &&
+          !event.ctrlKey &&
+          !event.altKey &&
+          !event.nativeEvent.isComposing;
+        if (plainC && notes !== undefined && !typesText(event.target)) {
+          event.preventDefault();
+          startNote();
+          return;
+        }
         review.press({ event, view: diff.view, files: filesOf(listed.list), focused: undefined });
       }}
       onFocus={() => {
@@ -126,6 +203,18 @@ export function DiffPane({
           </span>
           <span className="sr-only">{reviewKeysSentence}</span>
         </span>
+        {notes !== undefined && (
+          <Button
+            variant="ghost"
+            size="small"
+            testId="note-add"
+            shortcut="c"
+            tooltip="Add a note on the selected lines"
+            onClick={startNote}
+          >
+            Add note
+          </Button>
+        )}
         {layoutShown && (
           <span className="flex flex-none">
             <Segmented
@@ -153,6 +242,7 @@ export function DiffPane({
             askable={front && listed.fresh}
             onAnswer={listed.onAnswer}
             waiting={listed.fresh ? null : listed.error}
+            noted={noted}
             handle={review.onHandle}
             onMoved={review.onMoved}
             onShown={review.onShown}
@@ -160,6 +250,30 @@ export function DiffPane({
           />
         )}
       </div>
+      {notes !== undefined && (
+        <ReviewTray
+          notes={notes.list}
+          draft={draft}
+          targets={notes.targets}
+          chosen={notes.chosen}
+          onSave={keepNote}
+          onCancel={() => {
+            setDraft(null);
+            pane.current?.focus();
+          }}
+          onRemove={notes.onRemove}
+          onPick={(note) => {
+            if (note.view === diff.view && note.file === diff.path && shownHere) {
+              handle?.reveal(note);
+              return;
+            }
+            reveal.current = note;
+            notes.onOpen(note);
+          }}
+          onChoose={notes.onChoose}
+          onAdd={notes.onAdd}
+        />
+      )}
     </div>
   );
 }

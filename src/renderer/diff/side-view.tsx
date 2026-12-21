@@ -8,12 +8,16 @@ import { diffLanguage } from "./diff-language.ts";
 import { applyMonacoTheme } from "./monaco-environment.ts";
 import {
   CutShort,
+  chosenLines,
   lineMarks,
+  notedMarks,
   plainModel,
   gitLineCount,
+  revealNoted,
   stepTo,
   type DiffHandle,
   type DiffSide,
+  type NoteLines,
 } from "./read-only-editor.tsx";
 import { drawnColumns, readOnlyOptions } from "./read-only-options.ts";
 
@@ -22,6 +26,7 @@ interface SideViewProps {
   side: DiffSide | null;
   path: string;
   label: string;
+  noted?: readonly NoteLines[];
   handle?: Ref<DiffHandle>;
   onMoved?: () => void;
 }
@@ -43,7 +48,17 @@ function gitLines(model: editor.ITextModel): number[] {
   return Array.from({ length: gitLineCount(model) }, (_, index) => index + 1);
 }
 
-export function SideView({ text, side, path, label, handle, onMoved }: SideViewProps) {
+const noNotes: readonly NoteLines[] = [];
+
+export function SideView({
+  text,
+  side,
+  path,
+  label,
+  noted = noNotes,
+  handle,
+  onMoved,
+}: SideViewProps) {
   const stepping = useRef(false);
   const moved = useRef(onMoved);
   useEffect(() => {
@@ -53,6 +68,8 @@ export function SideView({ text, side, path, label, handle, onMoved }: SideViewP
   const created = useRef<editor.IStandaloneCodeEditor>(null);
   const shownPath = useRef<string>(null);
   const stepped = useRef(false);
+  const pointed = useRef(false);
+  const notes = useRef<editor.IEditorDecorationsCollection>(null);
   const [cutShort, setCutShort] = useState(false);
 
   useImperativeHandle(
@@ -71,11 +88,25 @@ export function SideView({ text, side, path, label, handle, onMoved }: SideViewP
           direction,
         );
         stepping.current = false;
-        if (step !== null) stepped.current = true;
+        if (step !== null) {
+          stepped.current = true;
+          pointed.current = true;
+        }
         return step;
       },
+      lines: () => {
+        const made = created.current;
+        if (made === null || side === null) return null;
+        return chosenLines(made, side, pointed.current);
+      },
+      reveal: (lines) => {
+        const made = created.current;
+        if (made === null || lines.side !== side) return;
+        pointed.current = true;
+        revealNoted(made, lines);
+      },
     }),
-    [],
+    [side],
   );
 
   useEffect(() => {
@@ -86,7 +117,9 @@ export function SideView({ text, side, path, label, handle, onMoved }: SideViewP
     created.current = made;
     made.onMouseDown(() => {
       stepped.current = true;
+      pointed.current = true;
     });
+    notes.current = made.createDecorationsCollection();
     made.onDidChangeCursorPosition(() => {
       if (!stepping.current) moved.current?.();
     });
@@ -97,6 +130,7 @@ export function SideView({ text, side, path, label, handle, onMoved }: SideViewP
       made.dispose();
       model?.dispose();
       created.current = null;
+      notes.current = null;
       shownPath.current = null;
     };
   }, []);
@@ -110,7 +144,10 @@ export function SideView({ text, side, path, label, handle, onMoved }: SideViewP
     if (made === null) return;
     const previous = made.getModel();
     const viewState = shownPath.current === path ? made.saveViewState() : null;
-    if (shownPath.current !== path) stepped.current = false;
+    if (shownPath.current !== path) {
+      stepped.current = false;
+      pointed.current = false;
+    }
     const { model, revealed } = plainModel(text, diffLanguage(path));
     made.setModel(model);
     if (viewState !== null) made.restoreViewState(viewState);
@@ -130,6 +167,10 @@ export function SideView({ text, side, path, label, handle, onMoved }: SideViewP
     made.createDecorationsCollection([...sideMark, ...lineMarks(model, lines, revealed)]);
     setCutShort(lines.some((line) => model.getLineMaxColumn(line) > drawnColumns));
   }, [text, side, path]);
+
+  useEffect(() => {
+    notes.current?.set(side === null ? [] : notedMarks(noted, side));
+  }, [noted, side, text, path]);
 
   return (
     <div className="flex h-full min-h-0 flex-col">

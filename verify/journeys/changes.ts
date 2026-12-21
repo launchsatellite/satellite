@@ -5,7 +5,15 @@ import { setTimeout as delay } from "node:timers/promises";
 import type { Page } from "playwright-core";
 import type { AppSession } from "../driver.ts";
 import type { Journey } from "../journeys.ts";
-import { openPanel, openRail, startClaude, stateIs, visible, waitUntil } from "./conditions.ts";
+import {
+  openPanel,
+  openRail,
+  standInInput,
+  startClaude,
+  stateIs,
+  visible,
+  waitUntil,
+} from "./conditions.ts";
 
 interface Row {
   path: string;
@@ -292,6 +300,68 @@ async function refreshesWhenATurnEnds(session: AppSession, folder: string): Prom
   await stateIs(session, "session-tab-1", "done", "after the turn ended");
 }
 
+async function notesLine(session: AppSession, side: "original" | "modified", text: string) {
+  await session.page
+    .locator(`[data-testid="diff"] .editor.${side} .view-line`)
+    .filter({ hasText: text })
+    .click();
+}
+
+async function keepsNote(session: AppSession, words: string, count: string): Promise<void> {
+  const { page } = session;
+  await page.keyboard.press("c");
+  await visible(session, "note-box", "after c on a diff line");
+  await page.keyboard.type(words);
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+Enter" : "Control+Enter");
+  await page.getByTestId("note-box").waitFor({ state: "detached", timeout: waitMs });
+  await page.getByTestId("notes-count").filter({ hasText: count }).waitFor({ timeout: waitMs });
+}
+
+async function addsNotesToThePrompt(session: AppSession): Promise<void> {
+  const { page } = session;
+  await page.getByTestId("changes-view-branch").click();
+  await select(session, "src/steps.ts");
+  await modifiedShows(session, "step3 = 30;", "before noting it");
+  await notesLine(session, "modified", "step3 = 30;");
+  await keepsNote(session, "Why 30 here?", "1 note");
+  await page
+    .locator('[data-testid="diff"] .editor.modified .review-noted')
+    .first()
+    .waitFor({ state: "attached", timeout: waitMs });
+  await notesLine(session, "original", "step3 = 3;");
+  await keepsNote(session, "Was 3 wrong?\nCheck the callers.", "2 notes");
+  await select(session, "src/app.ts");
+  await page.getByTestId("note-row").first().click();
+  await selected(session, "src/steps.ts", "after picking a note on it");
+  const before = (await session.standInEvents()).length;
+  await page.getByTestId("notes-add").click();
+  let typed = "";
+  await waitUntil(
+    async () => {
+      typed = await standInInput(session, before);
+      return typed.includes("Check the callers.");
+    },
+    waitMs,
+    () => `the notes never reached the prompt, it read ${JSON.stringify(typed)}`,
+  );
+  for (const line of [
+    "Review notes on the changes in this folder.",
+    "1. src/steps.ts, line 3, after the change",
+    "   Why 30 here?",
+    "2. src/steps.ts, line 3, before the change, as on origin/main",
+    "   Was 3 wrong?",
+    "   Check the callers.",
+  ]) {
+    assert.ok(
+      typed.replaceAll("\r", "\n").includes(line),
+      `the paste lacked ${JSON.stringify(line)}: ${JSON.stringify(typed)}`,
+    );
+  }
+  assert.ok(!/[\r\n]$/u.test(typed), `the paste ended with a line break: ${JSON.stringify(typed)}`);
+  await page.getByTestId("review-tray").waitFor({ state: "detached", timeout: waitMs });
+  await page.getByTestId("terminal").waitFor({ timeout: waitMs });
+}
+
 async function revealsHiddenText(session: AppSession, folder: string): Promise<void> {
   const { page } = session;
   await writeFile(join(folder, "src", "app.ts"), hostileApp);
@@ -355,6 +425,7 @@ export const changesJourney: Journey = {
     await listsUncommitted(session);
     await followsTheDisk(session, folder);
     await refreshesWhenATurnEnds(session, folder);
+    await addsNotesToThePrompt(session);
     await revealsHiddenText(session, folder);
     await opensHostileName(session);
     assert.deepEqual(session.consoleErrors, [], "the window logged errors");
