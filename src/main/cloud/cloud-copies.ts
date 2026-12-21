@@ -83,6 +83,7 @@ interface ActDetails {
   readonly unpushed: string;
   readonly size: CloudSize | null;
   readonly madeAt: number;
+  readonly since: number;
 }
 interface Known extends ReadCopy {
   readonly isNew: boolean;
@@ -105,6 +106,11 @@ const goneStatus = 404;
 const asleepStatus = 410;
 const troubles = { gone: "not-found", changed: "refused", unconfirmed: "failed" } as const;
 const deck = { kind: "deck", id: "deck" } as const;
+const together = "Another copy was made at the same time. Look at your list, then try again.";
+
+function sameRepository(copy: CloudCopy, repository: string): boolean {
+  return copy.kind === "project" && copy.repository?.toLowerCase() === repository.toLowerCase();
+}
 
 function refOf(place: string): CopyRef {
   return isDeckCopy(place) ? deck : { kind: "project", id: place };
@@ -227,7 +233,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
           if (refused(error, asleepStatus) || refused(error, goneStatus)) return;
           if (!uploaded) {
             uploaded = true;
-            await uploadKit(client, session, await kit()).catch(() => undefined);
+            await uploadKit(client, session, await kit(), "if-missing").catch(() => undefined);
             continue;
           }
           const { kind, network } = one.copy;
@@ -366,6 +372,13 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
         throw error;
       });
       owed = copy.madeAt;
+      const { repository } = asked;
+      if (repository !== null) {
+        const others = await client.list(signal);
+        if (others.some((one) => one.id !== ref.id && sameRepository(one, repository))) {
+          throw new BridgeFailure("refused", together);
+        }
+      }
       await startCopy(client, copy, asked, script);
       signal.throwIfAborted();
       made = true;
@@ -417,7 +430,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     of: Team,
     one: Known,
     act: CloudAct,
-    { unpushed, size, madeAt }: ActDetails,
+    { unpushed, size, madeAt }: Omit<ActDetails, "since">,
     signal: AbortSignal,
   ) => {
     const client = await reach(of, act === "wake" ? AbortSignal.timeout(undoMs) : signal);
@@ -564,15 +577,20 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
   };
 
   return {
-    act: (id: string, act: CloudAct, { unpushed, size, madeAt }: ActDetails): Promise<void> =>
+    act: (
+      id: string,
+      act: CloudAct,
+      { unpushed, size, madeAt, since }: ActDetails,
+    ): Promise<void> =>
       alone(
         id,
-        ({ copy: { kind, state, madeAt: held }, report }, { plan }) => {
+        ({ copy: { kind, state, madeAt: held, changedAt }, report }, { plan }) => {
           const fits =
             act === "retry"
               ? kind === "project" && state === "on" && report?.step === "failed"
               : fitsAct(act, state);
-          if (!fits || held !== madeAt) throw new BridgeFailure("refused", movedOn);
+          const isOther = held !== madeAt || changedAt !== since;
+          if (!fits || isOther) throw new BridgeFailure("refused", movedOn);
           if (size === 8 && isFree(plan)) throw new BridgeFailure("refused", needsPro);
           return act;
         },

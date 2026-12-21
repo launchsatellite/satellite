@@ -135,7 +135,7 @@ async function reportOf(
     const lacks = await lacksKit(client, session);
     const isDeck = kind === "deck" && network.kind === "listed";
     if (!lacks && !isDeck) throw error;
-    if (lacks) await uploadKit(client, session, satelliteKit);
+    if (lacks) await uploadKit(client, session, satelliteKit, "if-missing");
     if (isDeck) await callKit(client, session, "prepare", deckCall, prepareMs);
     return readReport(client, session, since);
   }
@@ -272,6 +272,7 @@ async function resultOf(client: CloudClient, asked: WebCall): Promise<WebAnswer<
     }
     case "report": {
       const copy = await copyOn(client, asked.copy);
+      if (copy.session !== asked.session) throw new ActRefusal("changed", movedOn);
       return { ok: true, value: await reportOf(client, copy, asked.since) };
     }
     case "ask":

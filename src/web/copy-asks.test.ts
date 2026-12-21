@@ -65,7 +65,8 @@ describe("createCopyAsks", () => {
     expect(await asleep.asks.processes({ copy: id })).toEqual(notOn);
     expect(await asleep.asks.stopProcess({ copy: id, pid: 7, started: 1 })).toEqual(notOn);
     const stopping = await asking();
-    void stopping.follower.act({ copy: id, act: "stop", unpushed: "", size: null, madeAt: 1 });
+    const stop = { copy: id, act: "stop", unpushed: "", size: null, madeAt: 1, since: 1 } as const;
+    void stopping.follower.act(stop);
     expect(await stopping.asks.reads("files.list")({ ...here, folders: [""] })).toEqual(notOn);
     expect([...asleep.sent, ...stopping.sent]).toEqual([]);
   });

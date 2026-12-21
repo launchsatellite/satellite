@@ -191,6 +191,7 @@ interface AskedAct {
   id: string;
   act: CloudAct;
   madeAt: number | null;
+  since: number;
   returnFocusTo: string;
 }
 interface AppWindowProps {
@@ -832,13 +833,14 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const [askedAct, setAskedAct] = useState<AskedAct | null>(null);
   const foundCopy =
     askedAct === null || signedOut ? undefined : cloudPlaces.copies.get(askedAct.id);
-  const askedCopy = foundCopy?.madeAt === askedAct?.madeAt ? foundCopy : undefined;
+  const isAsked = foundCopy?.madeAt === askedAct?.madeAt && foundCopy?.since === askedAct?.since;
+  const askedCopy = isAsked ? foundCopy : undefined;
   if (askedAct !== null && askedCopy === undefined) setAskedAct(null);
   const actOn = (copy: CloudCopyView, act: CloudAct, size: CloudSize | null = null) => {
     setAskedAct(null);
-    const { id, unpushed, madeAt } = copy;
+    const { id, unpushed, madeAt, since } = copy;
     if (madeAt === null) return;
-    void invoke("cloud.act", { copy: id, act, unpushed, size, madeAt }).then((answer) => {
+    void invoke("cloud.act", { copy: id, act, unpushed, size, madeAt, since }).then((answer) => {
       if (!answer.ok) notify(answer.error.message, "error");
     });
   };
@@ -848,8 +850,9 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     });
   };
   const askAct = (copy: CloudCopyView, { act, asks }: CopyAct, returnFocusTo: string) => {
-    if (asks) setAskedAct({ id: copy.id, act, madeAt: copy.madeAt, returnFocusTo });
-    else actOn(copy, act);
+    if (asks) {
+      setAskedAct({ id: copy.id, act, madeAt: copy.madeAt, since: copy.since, returnFocusTo });
+    } else actOn(copy, act);
   };
   const showDeck = useCallback(() => {
     setPalette(null);

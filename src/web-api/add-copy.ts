@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
-import { CloudTrouble, type CloudClient } from "../cloud/cloud-client.ts";
+import { CloudRefusal, CloudTrouble, type CloudClient } from "../cloud/cloud-client.ts";
 import { deckId, type CloudCopy, type CopyRef } from "../cloud/cloud-copy.ts";
 import { ActRefusal } from "../cloud/copy-acts.ts";
 import {
@@ -62,6 +62,10 @@ async function notMade(
   isUnsure: boolean,
   error: unknown,
 ): Promise<never> {
+  if (error instanceof CloudRefusal && error.status < 500 && madeAt === null) {
+    if (error.status === 429) throw error;
+    throw new CloudTrouble(unstarted);
+  }
   const trouble = error instanceof CloudTrouble ? error : undefined;
   if (trouble?.undone !== true) {
     await undoCopy(client, ref, madeAt ?? trouble?.madeAt ?? null, isUnsure).catch(() => {

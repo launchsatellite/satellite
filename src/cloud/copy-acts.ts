@@ -1,6 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { filesGoneAt } from "../shared/cloud-choices.ts";
-import { movedOn } from "./act-rules.ts";
+import { movedOn, sizeMoved, unpushedMoved } from "./act-rules.ts";
 import {
   CloudRefusal,
   CloudTrouble,
@@ -90,7 +90,7 @@ export async function freshCopy(
       ? new ActRefusal("unconfirmed", unlisted)
       : new ActRefusal("gone", "That copy is gone.");
   }
-  const isOther = fresh.madeAt !== seen.madeAt || (!isRemoval && fresh.session !== seen.session);
+  const isOther = fresh.madeAt !== seen.madeAt || fresh.session !== seen.session;
   if (fresh.state !== seen.state || isOther) {
     throw new ActRefusal("changed", movedOn);
   }
@@ -172,13 +172,16 @@ export async function resizeCopy(
   const isOn = one.copy.state === "on";
   const asleep = isOn ? await sleepCopy(client, one, said, signal) : one.copy;
   const sized = await client.resize(asleep, size);
-  if (isOn) await wake(sized);
+  if (sized.madeAt !== one.copy.madeAt) throw new ActRefusal("changed", movedOn);
+  if (sized.size !== size) throw new ActRefusal("changed", sizeMoved);
+  if (isOn && (await wake(sized)).size !== size) throw new ActRefusal("changed", sizeMoved);
 }
 
 export async function retryCopy(
   client: CloudClient,
   { id, repository, session }: CloudCopy,
 ): Promise<void> {
+  if (repository === null) throw new ActRefusal("changed", movedOn);
   const call = { copy: id, repository, setup: null };
   const { exitCode } = await callKit(client, session, "prepare", call, prepareMs);
   if (exitCode !== 0) throw new CloudTrouble("The copy didn't try again.");
@@ -294,7 +297,7 @@ export async function removeCopy(
 ): Promise<void> {
   if (one.copy.state === "on") await readNow(client, one, said);
   if (unpushedIn(one) !== unpushed) {
-    throw new ActRefusal("changed", "Its unpushed work changed meanwhile. Look again.");
+    throw new ActRefusal("changed", unpushedMoved);
   }
   await client.remove(one.copy, one.copy.madeAt).catch((error: unknown) => {
     if (error instanceof CopyReplaced) throw new ActRefusal("changed", movedOn);

@@ -292,12 +292,13 @@ export function WebWindow({
 
   const askAct = (copy: CloudCopyView, { act, asks }: CopyAct, returnFocusTo: string) => {
     if (!asks) {
+      acts.ask(null);
       acts.run(copy, act, null);
       return;
     }
     setDrawer(null);
     setSheet(false);
-    acts.ask({ id: copy.id, act, madeAt: copy.madeAt }, returnFocusTo);
+    acts.ask({ id: copy.id, act, madeAt: copy.madeAt, since: copy.since }, returnFocusTo);
   };
   const goHome = () => {
     go({ page: "copies" });
@@ -381,7 +382,8 @@ export function WebWindow({
     />
   );
   const askedCopy = copies.find(
-    ({ id, madeAt }) => id === acts.asked?.id && madeAt === acts.asked.madeAt,
+    ({ id, madeAt, since }) =>
+      id === acts.asked?.id && madeAt === acts.asked.madeAt && since === acts.asked.since,
   );
   const isList = !isAside && followedId === null;
 
