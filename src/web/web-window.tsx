@@ -144,7 +144,11 @@ export function WebWindow({
   const drawerShown = drawer && !isWide && here !== undefined;
 
   const sheetShown = sheet && !hasSidebar && here !== undefined;
-  useBackCloses(places, drawerShown || sheetShown || acts.asked !== null, () => {
+  const askedCopy = copies.find(
+    ({ id, madeAt, since }) =>
+      id === acts.asked?.id && madeAt === acts.asked.madeAt && since === acts.asked.since,
+  );
+  useBackCloses(places, drawerShown || sheetShown || askedCopy !== undefined, () => {
     setDrawer(false);
     setSheet(false);
     acts.ask(null);
@@ -296,10 +300,6 @@ export function WebWindow({
       }}
       onSelect={select}
     />
-  );
-  const askedCopy = copies.find(
-    ({ id, madeAt, since }) =>
-      id === acts.asked?.id && madeAt === acts.asked.madeAt && since === acts.asked.since,
   );
   const isList = !isInbox && here === undefined;
 
