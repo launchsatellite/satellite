@@ -157,7 +157,7 @@ export function createWebTerminals(
       const start = { type: "start", command: "node", args, env, cwd: copyHome, cols, rows };
       socket.send(JSON.stringify(start));
       Object.assign(one, { isOpen: true, hasStarted: true, openedAt: Date.now() });
-      if (hasStarted) emit("terminal.line", { id: one.id, open: true });
+      emit("terminal.line", { id: one.id, open: true });
       resolve("open");
     });
     socket.addEventListener("message", ({ data }: MessageEvent<unknown>) => {
@@ -265,6 +265,7 @@ export function createWebTerminals(
         ...{ tries: 0, waits: undefined, unread: 0, isTelling: false },
       };
       open.set(id, one);
+      emit("terminal.line", { id, open: false });
       const outcome = await dial(one);
       if (isLive(one) && outcome !== "open") {
         drop(one);

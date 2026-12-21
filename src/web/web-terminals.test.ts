@@ -58,8 +58,13 @@ async function opened() {
   const all = world();
   const answer = all.terminals.start(start);
   await vi.advanceTimersByTimeAsync(0);
+  expect(all.heard).toEqual([["terminal.line", { id, open: false }]]);
   all.sockets[0]?.dispatchEvent(new Event("open"));
   expect(await answer).toMatchObject({ ok: true });
+  expect(all.heard.splice(0)).toEqual([
+    ["terminal.line", { id, open: false }],
+    ["terminal.line", { id, open: true }],
+  ]);
   return all;
 }
 
