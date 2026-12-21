@@ -28,7 +28,7 @@ function refused(code: BridgeErrorCode, message: string): BridgeResult<never> {
 }
 
 export function createCopyAsks(
-  copies: Pick<CopyFollower, "running" | "read" | "whileShown" | "heard">,
+  copies: Pick<CopyFollower, "running" | "read" | "whileShown" | "heard" | "lookAgain">,
   api: Pick<WebApi, "ask">,
 ) {
   const queues = new Map<string, CopyReads>();
@@ -50,10 +50,14 @@ export function createCopyAsks(
   ): Promise<BridgeResult<BridgeResponse<C>>> => {
     const copy = copies.running(place);
     if (copy === null || copy.isBusy) return refused("refused", "That copy isn't on.");
-    const asked = { call: "ask", copy: copy.id, channel, request } as const;
+    const { problem } = copies.read();
+    if (problem !== null) return problemResult(problem);
+    const asked = { call: "ask", copy: copy.id, session: copy.session, channel, request } as const;
     const reply = await api.ask(asked, answers[channel].response, signal);
     copies.heard(reply);
-    return reply.ok ? reply : problemResult(reply.problem);
+    if (reply.ok) return reply;
+    if (reply.problem.kind === "refused" && reply.problem.code === "changed") copies.lookAgain();
+    return problemResult(reply.problem);
   };
 
   const read = async <C extends AskedChannel>(
@@ -72,8 +76,6 @@ export function createCopyAsks(
     const stopped = refused("refused", "That read was stopped.");
     try {
       return await reads.inSlot(stop, async () => {
-        const { problem } = copies.read();
-        if (problem !== null) return problemResult(problem);
         const result = await ask(place, channel, request, stop);
         return stop.aborted ? stopped : result;
       });

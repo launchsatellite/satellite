@@ -112,6 +112,28 @@ describe("createCopyAsks", () => {
     expect(sent).toHaveLength(2);
   });
 
+  it("stops no process during Vercel's pause, and a 429 on a stop starts it", async () => {
+    const { asks, sent, answer } = await asking();
+    const stop = { copy: id, pid: 7, started: 1 };
+    void asks.stopProcess(stop);
+    await vi.advanceTimersByTimeAsync(0);
+    await answer({ kind: "limit", waitMs: 120_000 });
+    expect(await asks.stopProcess(stop)).toMatchObject({ error: { code: "limit" } });
+    expect(await asks.processes({ copy: id })).toMatchObject({ error: { code: "limit" } });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ session: "ses_1" });
+  });
+
+  it("lists again when the copy answers that its run changed", async () => {
+    const { asks, follower, answer } = await asking();
+    const lookAgain = vi.spyOn(follower, "lookAgain");
+    const listed = asks.reads("changes.list")({ ...here, view: "branch" });
+    await vi.advanceTimersByTimeAsync(0);
+    await answer({ kind: "refused", code: "changed", message: "Moved." });
+    expect(await listed).toMatchObject({ ok: false });
+    expect(lookAgain).toHaveBeenCalledOnce();
+  });
+
   it("stops a search at the next one and every read once the page is hidden", async () => {
     const { asks, follower, sent, signals, answer } = await asking();
     const first = asks.reads("files.find")({ ...here, query: "c" });

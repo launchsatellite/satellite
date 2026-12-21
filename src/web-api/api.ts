@@ -150,9 +150,10 @@ function requestInside(copy: string, request: unknown): unknown {
 
 async function answerOfCopy(
   client: CloudClient,
-  { copy, channel, request }: Extract<WebCall, { call: "ask" }>,
+  asked: Extract<WebCall, { call: "ask" }>,
 ): Promise<unknown> {
-  const session = await sessionOn(client, copy);
+  const { copy, channel, request } = asked;
+  const session = await heldSession(client, asked);
   const value = await askCopy(client, session, channel, requestInside(copy, request)).catch(
     (error: unknown) => {
       if (channel === "processes.stop" && error instanceof CopyRefusal && error.isGone) return {};

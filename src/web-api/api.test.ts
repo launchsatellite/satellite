@@ -343,7 +343,7 @@ describe("the web app's function", () => {
     for (const body of [
       { call: "list" },
       { call: "report", copy: id, session: "ses_1", since: null },
-      { call: "ask", copy: id, channel: "processes.list", request: {} },
+      { call: "ask", copy: id, session: "ses_1", channel: "processes.list", request: {} },
       { call: "key", copy: id, session: "ses_1", id, name: "AnswerKey", since: 1 },
       { call: "close", copy: id, session: "ses_1", id },
       { call: "pass", copy: id, session: "ses_1" },
@@ -491,15 +491,17 @@ describe("the web app's function", () => {
     expect(sent).toEqual(["GET /"]);
   });
 
-  it("tells a key or a close only to the run the page holds", async () => {
+  it("tells a key, a close or an ask only to the run the page holds", async () => {
     for (const body of [
       { call: "key", copy: id, session: "ses_1", id, name: "AnswerKey", since: 1 },
       { call: "close", copy: id, session: "ses_1", id },
+      { call: "ask", copy: id, session: "ses_1", channel: "processes.list", request: {} },
     ]) {
       const late = vercel();
       const moved = await call({ ...body, session: "ses_0" });
       expect([moved.status, moved.error?.code]).toEqual([409, "changed"]);
       expect(late.sent).toEqual(["GET /"]);
+      if (body.call === "ask") continue;
       const { sent } = vercel();
       expect((await call(body)).ok).toBe(true);
       expect(sent.some((one) => one.endsWith("/cmd"))).toBe(true);
@@ -524,7 +526,7 @@ describe("the web app's function", () => {
 
   it("passes on only what the bridge's own shapes allow from a copy", async () => {
     vi.spyOn(console, "error").mockReturnValue();
-    const ask = { call: "ask", copy: id, channel: "processes.list", request: {} };
+    const ask = { call: "ask", copy: id, session: "ses_1", channel: "processes.list", request: {} };
     for (const prints of ["nonsense", '{"ok":true,"value":{"hostile":1}}', '{"ok":false}']) {
       vercel({ prints });
       expect(await call(ask)).toMatchObject({ status: 502, error: { code: "failed" } });
@@ -536,7 +538,7 @@ describe("the web app's function", () => {
 
   it("counts a process that already ended as stopped, and no other refusal", async () => {
     const request = { pid: 7, started: 1 };
-    const ask = { call: "ask", copy: id, channel: "processes.stop", request };
+    const ask = { call: "ask", copy: id, session: "ses_1", channel: "processes.stop", request };
     const refusing = (code: string) => {
       vercel({ prints: JSON.stringify({ ok: false, error: { code, message: "No." } }) });
     };
@@ -865,11 +867,17 @@ describe("the web app's function", () => {
     ] as const) {
       const { commands } = vercel({ prints: JSON.stringify({ ok: true, value }) });
       const find = { workspace, query: "cart" };
-      await call({ call: "ask", copy, channel: "files.find", request: find });
+      await call({ call: "ask", copy, session: "ses_1", channel: "files.find", request: find });
       expect(JSON.parse(commands.at(-1)?.at(-1) ?? "")).toMatchObject({
         request: { ...find, workspace: { projectId: inside, workspace: "main" } },
       });
-      const listed = await call({ call: "ask", copy, channel: "processes.list", request: {} });
+      const listed = await call({
+        call: "ask",
+        copy,
+        session: "ses_1",
+        channel: "processes.list",
+        request: {},
+      });
       expect(listed.value).toMatchObject({
         rows: [{ workspace: { projectId: place }, ports: [{ port: 5173, url: null }] }],
       });

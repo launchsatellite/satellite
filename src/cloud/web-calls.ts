@@ -44,6 +44,7 @@ export const webCall = z.discriminatedUnion("call", [
   z.strictObject({
     call: z.literal("ask"),
     copy,
+    session: vercelId,
     channel: askedChannel,
     request: z.unknown(),
   }),
