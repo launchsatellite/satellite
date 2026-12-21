@@ -385,6 +385,22 @@ describe("the copies it shows", () => {
     isDown = true;
     expect(await follower.setUp({ ...setup, run })).toEqual({ ok: true, value: { unread: true } });
     expect(act).toHaveBeenCalledTimes(1);
+    isDown = false;
+    await vi.advanceTimersByTimeAsync(60_000);
+    let isMoved = false;
+    const report = () =>
+      Promise.resolve(
+        isMoved
+          ? no({ kind: "refused", code: "changed", message: "Look again." })
+          : ({ ok: true, value: reportWith() } as const),
+      );
+    const other = await managed({ act, report });
+    other.follower.follow(id);
+    await vi.advanceTimersByTimeAsync(2000);
+    isMoved = true;
+    const saved = other.follower.setUp({ ...setup, run });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await saved).toEqual({ ok: true, value: { unread: true } });
   });
 
   it("wakes a sleeping copy only to change Keep, and sends nothing inside it", async () => {
@@ -397,13 +413,13 @@ describe("the copies it shows", () => {
       expect((await follower.setUp(setup)).ok).toBe(false);
       const empty = { copy: id, variables: [], seenVariables: stamp, run };
       expect((await follower.keepVariables(empty)).ok).toBe(false);
-      void follower.tune({ copy: id, ...asked });
+      void follower.tune({ copy: id, ...asked, run });
       states.push(shown()?.state);
     }
     expect(states).toEqual(["asleep", "asleep", "waking"]);
     expect(act.mock.calls.map(([{ call }]) => call)).toEqual(["tune", "tune", "tune"]);
     const { follower } = await managed({ act }, [{ ...asleep, kind: "deck", id: "deck" }]);
-    void follower.tune({ copy: deckCopyId, keep: true });
+    void follower.tune({ copy: deckCopyId, keep: true, run });
     expect(act.mock.lastCall?.[0]).toMatchObject({ copy: "deck", session: "ses_1", keep: true });
   });
 

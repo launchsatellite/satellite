@@ -1201,7 +1201,7 @@ export const bridgeRequests = {
   },
   "cloud.tune": {
     request: z
-      .strictObject({ ...tuneShape, run: copyRun.optional() })
+      .strictObject({ ...tuneShape, run: copyRun })
       .refine(tunesSomething)
       .refine(isSeenNetwork),
     response: empty,

@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react";
-import type { BridgeResult, CloudCopyView } from "../../shared/bridge-contract.ts";
+import type { BridgeResult } from "../../shared/bridge-contract.ts";
 import { stampOf } from "../../shared/cloud-choices.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { invoke } from "../bridge/bridge-client.ts";
@@ -19,18 +19,18 @@ function refusedNow(): Promise<BridgeResult<never>> {
 
 export function CopySettings(props: CopySettingsProps) {
   const copy = props.copy.id;
-  const run = ({ madeAt, since }: CloudCopyView) =>
-    madeAt === null ? {} : { run: { madeAt, since } };
   return (
     <CloudSettings
       {...props}
-      onTune={(tuning, from) =>
-        invoke("cloud.tune", {
-          copy,
-          ...tuning,
-          ...(tuning.network === undefined ? {} : { seenNetwork: from.network }),
-          ...run(from),
-        })
+      onTune={(tuning, { madeAt, since, network }) =>
+        madeAt === null
+          ? refusedNow()
+          : invoke("cloud.tune", {
+              copy,
+              ...tuning,
+              ...(tuning.network === undefined ? {} : { seenNetwork: network }),
+              run: { madeAt, since },
+            })
       }
       onSetup={(command, { madeAt, since, setup }) =>
         madeAt === null
