@@ -282,7 +282,21 @@ export async function tuneCopy(
     await client.tune(copy, asked);
     return;
   }
-  let woken = await wake(copy);
+  const still = (await client.list(signal)).find((one) => one.id === copy.id);
+  if (still?.state !== "asleep" || still.session !== copy.session) {
+    throw new ActRefusal("changed", movedOn);
+  }
+  let woken = await wake(copy).catch(async (error: unknown) => {
+    const isAnswer = error instanceof CloudRefusal && error.status < 500;
+    if (error instanceof ActRefusal || isAnswer) throw error;
+    const now = await client.list(signal).then(
+      (all) => all.find((one) => one.id === copy.id),
+      () => null,
+    );
+    if (now === null) throw new LeftAwake(error);
+    if (now === undefined || now.session === copy.session) throw error;
+    return stopAgain(client, now, said, error);
+  });
   let slept: CloudCopy;
   try {
     woken = await client.tune(woken, asked);

@@ -85,6 +85,8 @@ function vercel({
   deckNetwork = { mode: "deny-all" },
   opens = false,
   unread = "",
+  startsAt = 0,
+  wakeLost = false,
 } = {}) {
   let removals = 0;
   let vcpus = 2;
@@ -156,6 +158,13 @@ function vercel({
       (fails !== "" && request.startsWith(fails)) ||
       (failsAfter !== "" && sent.some((one) => one.startsWith(failsAfter)));
     sent.push(request);
+    if (startsAt > 0 && sent.filter((one) => one === "GET /").length === startsAt) {
+      [now, run] = ["running", "ses_7"];
+    }
+    if (wakeLost && address.searchParams.has("resume")) {
+      [now, run] = ["running", "ses_2"];
+      return Promise.resolve(Response.json({ error: { message: "lost" } }, { status: 500 }));
+    }
     if (breaks) {
       const error = { message: `acme-team ${token}` };
       return Promise.resolve(Response.json({ error }, { status: code }));
@@ -1025,6 +1034,24 @@ describe("the web app's function", () => {
     expect(sent.indexOf("POST /sessions/ses_2/stop")).toBeGreaterThan(sent.indexOf(wakes));
     expect(sent).toContain(`GET /snapshots/snap_${id}`);
     expect(JSON.stringify(notes)).toContain('"snapshotExpiration":0');
+  });
+
+  it("keeps a sleeping copy only in the run the page saw, and stops a wake whose answer was lost", async () => {
+    const until = Date.now() + 1e9;
+    const moved = vercel({ status: "stopped", until, startsAt: 2 });
+    expect((await call({ call: "tune", ...asleep, keep: true })).error?.code).toBe("changed");
+    expect(moved.sent).not.toContain(wakes);
+    const lost = vercel({ status: "stopped", until, wakeLost: true });
+    const answer = await call({ call: "tune", ...asleep, keep: true });
+    expect([answer.status, answer.error?.code]).toEqual([502, "failed"]);
+    expect(answer.error?.message).not.toContain("awake");
+    expect(lost.sent).toContain("POST /sessions/ses_2/stop");
+    for (const code of [409, 500]) {
+      const refused = vercel({ status: "stopped", until, fails: wakes, code });
+      expect((await call({ call: "tune", ...asleep, keep: true })).ok).toBe(false);
+      expect(refused.sent.filter((one) => one.endsWith("/stop"))).toEqual([]);
+      expect(refused.sent.filter((one) => one === "GET /")).toHaveLength(code === 500 ? 3 : 2);
+    }
   });
 
   it("stops a copy it woke for Keep when a later step fails, or says that it's awake", async () => {
