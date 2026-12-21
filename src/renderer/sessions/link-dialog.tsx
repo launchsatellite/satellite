@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 import { invoke } from "../bridge/bridge-client.ts";
 import { Button } from "../ui/button.tsx";
 import { Dialog } from "../ui/dialog.tsx";
@@ -30,9 +30,14 @@ export function LinkDialog({
   notify,
 }: LinkDialogProps) {
   const host = URL.parse(address)?.host ?? "";
-  const shownAt = useRef(Number.POSITIVE_INFINITY);
+  const [isSettled, setSettled] = useState(false);
   useEffect(() => {
-    shownAt.current = performance.now();
+    const settling = setTimeout(() => {
+      setSettled(true);
+    }, settleMs);
+    return () => {
+      clearTimeout(settling);
+    };
   }, []);
   return (
     <Dialog
@@ -57,8 +62,9 @@ export function LinkDialog({
             Cancel
           </Button>
           <Button
+            disabled={!isSettled}
             onClick={() => {
-              if (performance.now() - shownAt.current < settleMs) return;
+              if (!isSettled) return;
               void openLink(address, notify).then((opened) => {
                 if (opened) onClose(true);
               });
