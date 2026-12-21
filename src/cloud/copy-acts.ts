@@ -1,6 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { filesGoneAt } from "../shared/cloud-choices.ts";
-import { movedOn } from "./act-rules.ts";
+import { movedOn, unpushedMoved } from "./act-rules.ts";
 import {
   CloudRefusal,
   CloudTrouble,
@@ -258,7 +258,7 @@ export async function removeCopy(
 ): Promise<void> {
   if (one.copy.state === "on") await readNow(client, one, said);
   if (unpushedIn(one) !== unpushed) {
-    throw new ActRefusal("changed", "Its unpushed work changed meanwhile. Look again.");
+    throw new ActRefusal("changed", unpushedMoved);
   }
   await client.remove(one.copy, one.copy.madeAt).catch((error: unknown) => {
     if (error instanceof CopyReplaced) throw new ActRefusal("changed", movedOn);
