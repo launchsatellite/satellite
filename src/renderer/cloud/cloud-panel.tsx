@@ -20,15 +20,14 @@ function Fact({ name, value, testId }: { name: string; value: string; testId: st
 }
 
 export function CloudSummary({ copy }: { copy: CloudCopyView }) {
-  const now = useSharedNow();
   return (
     <span className="truncate">
       {copy.state === "on"
         ? `On, sleeps when quiet for ${copy.quiet}`
-        : copy.state === "failed" && copy.step !== null
-          ? "Couldn't be made"
-          : isDeleted(copy, now)
-            ? "Deleted"
+        : isDeleted(copy)
+          ? "Deleted"
+          : copy.state === "failed" && copy.step !== null
+            ? "Couldn't be made"
             : stateNames[copy.state]}
     </span>
   );
@@ -46,7 +45,7 @@ export function CloudPanel({
   onSettings: (() => void) | undefined;
 }) {
   const now = useSharedNow();
-  const acts = copyActs(copy, now);
+  const acts = copyActs(copy);
   const deletion = deletionSentence(copy, now);
   return (
     <div className="flex flex-col gap-3 px-3">
@@ -99,7 +98,7 @@ export function CloudPanel({
               {one.name}
             </Button>
           ))}
-          {deletion !== null && !isDeleted(copy, now) && (
+          {deletion !== null && !isDeleted(copy) && (
             <Button variant="secondary" size="small" testId="cloud-panel-keep" onClick={onKeep}>
               Keep
             </Button>

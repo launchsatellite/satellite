@@ -76,7 +76,7 @@ export function CloudActDialog({
         {removes ? (
           <>
             <p data-testid="cloud-act-unpushed">
-              {isDeleted(copy, now) ? deletionSentence(copy, now) : unpushedSentence(copy.unpushed)}
+              {isDeleted(copy) ? deletionSentence(copy, now) : unpushedSentence(copy.unpushed)}
             </p>
             <p>
               Its files and the sign-ins stored in it are deleted from Vercel for good. The project

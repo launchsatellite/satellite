@@ -1,7 +1,13 @@
 import { expect, it } from "vitest";
 import type { CloudCopyView } from "../../shared/bridge-contract.ts";
 import { copyVariables } from "../../shared/cloud-choices.ts";
-import { copyActs, copyReadout, deletionSentence, variableProblem } from "./cloud-words.ts";
+import {
+  copyActs,
+  copyReadout,
+  deletionSentence,
+  variableProblem,
+  waitingWords,
+} from "./cloud-words.ts";
 
 const asleep: CloudCopyView = {
   id: "0b6f2d0e-6a3c-4c1e-9a52-0c8f5d3b7a11",
@@ -38,26 +44,36 @@ it("counts down only the last five minutes before a copy sleeps", () => {
   expect(shown(0)).toBe("Sleeps soon");
 });
 
-it("warns in the last week before a copy is deleted, and offers only its removal after", () => {
+it("warns in the last week before a copy is deleted, and offers only its removal once Vercel says so", () => {
   const day = 24 * 60 * 60_000;
   const now = 100 * day;
-  const shown = (left: number) => {
-    const copy = { ...asleep, deletedAt: now + left };
-    const acts = copyActs(copy, now).map(({ act }) => act);
+  const shown = (copy: CloudCopyView) => {
+    const acts = copyActs(copy).map(({ act }) => act);
     return [copyReadout(copy, now), deletionSentence(copy, now), acts] as const;
   };
+  const left = (ms: number) => shown({ ...asleep, deletedAt: now + ms });
   const usual = ["wake", "resize", "remove"];
-  expect(shown(8 * day)).toEqual(["Asleep", null, usual]);
-  const [readout, sentence, acts] = shown(7 * day);
+  expect(left(8 * day)).toEqual(["Asleep", null, usual]);
+  const [readout, sentence, acts] = left(7 * day);
   expect([readout, acts]).toEqual(["Deleted in 7D", usual]);
   expect(sentence).toContain("in 7 days");
   expect(sentence).toContain("isn't pushed, in fix/login.");
-  expect(shown(day)[0]).toBe("Deleted in 1D");
-  expect(shown(day)[1]).toContain("within a day");
-  for (const left of [0, -day]) {
-    expect(shown(left)).toEqual(["Deleted", expect.stringContaining("are gone"), ["remove"]]);
+  expect(left(day)[0]).toBe("Deleted in 1D");
+  expect(left(day)[1]).toContain("within a day");
+  for (const ms of [0, -day]) {
+    const [soon, maybe, still] = left(ms);
+    expect([soon, still]).toEqual(["Deleted soon", usual]);
+    expect(maybe).toContain("may have deleted");
+    expect(maybe).toContain("isn't pushed, in fix/login.");
   }
-  const on = { ...asleep, state: "on", deletedAt: now } as const;
+  for (const state of ["asleep", "failed"] as const) {
+    const gone = { ...asleep, state, deletedAt: 0 };
+    expect(shown(gone)).toEqual(["Deleted", expect.stringContaining("deleted"), ["remove"]]);
+    expect(waitingWords(gone, now).act).toBe("remove");
+  }
+  const failed = { ...asleep, state: "failed", deletedAt: now - day } as const;
+  expect(shown(failed)).toEqual(["Off", null, ["wake", "remove"]]);
+  const on = { ...asleep, state: "on", deletedAt: 0 } as const;
   expect(deletionSentence(on, now)).toBeNull();
 });
 

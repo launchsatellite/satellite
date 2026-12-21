@@ -95,7 +95,7 @@ export function CloudWaiting({
           text: "Vercel is signed out. This is the copy as Satellite last saw it.",
           act: null,
         };
-  const offered = copyActs(copy, now).find((one) => one.act === act);
+  const offered = copyActs(copy).find((one) => one.act === act);
   return (
     <div className="grid flex-1 grid-rows-[minmax(24px,2fr)_auto_minmax(24px,3fr)] justify-items-center overflow-y-auto p-6 text-center">
       <div className="row-start-2 flex flex-col items-center gap-6">

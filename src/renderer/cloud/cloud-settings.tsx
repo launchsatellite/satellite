@@ -532,8 +532,8 @@ export function CloudSettings({
   const locked = busy || !(asleep || copy.state === "on");
   const now = useSharedNow();
   const deletion = deletionSentence(copy, now);
-  const deleted = isDeleted(copy, now);
-  const acts = copyActs(copy, now);
+  const deleted = isDeleted(copy);
+  const acts = copyActs(copy);
   const run = (act: CopyAct["act"]) => {
     const found = acts.find((one) => one.act === act);
     return (
