@@ -255,7 +255,7 @@ describe("the Vercel account", () => {
     ran.length = 0;
     const wake = () =>
       handlers["cloud.act"](
-        { copy: crypto.randomUUID(), act: "wake", unpushed: "", size: null },
+        { copy: crypto.randomUUID(), act: "wake", unpushed: "", size: null, madeAt: 1 },
         owner,
       );
     const answers = await Promise.allSettled([wake(), wake(), wake()]);

@@ -13,6 +13,7 @@ import {
 const asleep: CloudCopyView = {
   id: "0b6f2d0e-6a3c-4c1e-9a52-0c8f5d3b7a11",
   ...{ repository: "acme/shop", agent: "claude", size: 2, quiet: "30m", state: "asleep" },
+  madeAt: 1,
   ...{ working: false, unpushed: "fix/login", since: 0, sleepsAt: null, stopsAt: null },
   ...{
     keep: false,
@@ -58,6 +59,10 @@ it("says the Deck's copy holds the only files, and tries again only what was nev
   const failed = { ...deck, state: "failed" } as const;
   expect(waitingWords({ ...failed, step: "start" }, 0).act).toBe("page");
   expect(waitingWords({ ...failed, step: "failed" }, 0).act).toBe("remove");
+  expect(waitingWords({ ...failed, step: "ready" }, 0)).toEqual({
+    text: "This copy couldn't start.",
+    act: "wake",
+  });
   expect(copyActs({ ...failed, step: "failed" }).map(({ act }) => act)).not.toContain("retry");
   expect(waitingWords({ ...deck, state: "making", step: "github" }, 0).act).toBeNull();
 });

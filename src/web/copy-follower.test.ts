@@ -12,7 +12,7 @@ const copy = {
   ...{ kind: "project", id, repository: "acme/shop", agent: "claude", quiet: "30m", keep: false },
   ...{ unpushed: "old/branch", state: "on", session: "ses_1", size: 2, region: "iad1" },
   ...{ network: { kind: "listed", hosts: [] }, confined: true },
-  ...{ changedAt: 1, limitMs: 1, deletedAt: null },
+  ...{ changedAt: 1, madeAt: 1, limitMs: 1, deletedAt: null },
 } satisfies WebCopy;
 const reportWith = (...names: string[]): CopyReport => ({
   ...{ version: "0", stamp: "0".repeat(64), at: 1, activeAt: 1, step: "ready", setup: "none" },
@@ -50,7 +50,7 @@ async function managed(changed: Partial<WebApi> = {}, first: readonly WebCopy[] 
   follower.seen(true);
   await vi.advanceTimersByTimeAsync(0);
   const act = (act: "stop" | "remove", unpushed = "", place = id) =>
-    follower.act({ copy: place, act, unpushed, size: null });
+    follower.act({ copy: place, act, unpushed, size: null, madeAt: 1 });
   return { world, list, follower, act, shown: () => follower.read().copies?.[0] };
 }
 
@@ -225,7 +225,7 @@ describe("the copies it shows", () => {
     expect(list).toHaveBeenCalledTimes(asked + 1);
     expect(shown()?.state).toBe("asleep");
     expect(follower.read().busy.size).toBe(0);
-    expect(sent).toEqual([{ call: "stop", copy: id, state: "on", session: "ses_1" }]);
+    expect(sent).toEqual([{ call: "stop", copy: id, state: "on", session: "ses_1", madeAt: 1 }]);
   });
 
   it("knows the new names once a removal is refused over them", async () => {
