@@ -121,7 +121,7 @@ async function reportOf(
     return await readReport(client, session, since);
   } catch (error) {
     if (!(error instanceof CloudTrouble) || !(await lacksKit(client, session))) throw error;
-    await uploadKit(client, session, satelliteKit);
+    await uploadKit(client, session, satelliteKit, "if-missing");
     return readReport(client, session, since);
   }
 }
