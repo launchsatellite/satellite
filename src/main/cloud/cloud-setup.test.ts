@@ -32,7 +32,7 @@ async function vercelWith({
   isGuarded = () => Promise.resolve(true),
   stuck = false,
   fails = false,
-  bypass = false,
+  opened = {},
   shared = false,
 }: {
   protects?: boolean;
@@ -41,7 +41,7 @@ async function vercelWith({
   isGuarded?: (host: string) => Promise<boolean>;
   stuck?: boolean;
   fails?: boolean;
-  bypass?: boolean;
+  opened?: Record<string, unknown>;
   shared?: boolean;
 } = {}) {
   const folder = await webFolder();
@@ -71,7 +71,7 @@ async function vercelWith({
       return {
         ...project,
         targets: { production },
-        ...(bypass ? { protectionBypass: { key: {} } } : {}),
+        ...opened,
       };
     }
     if (project === null) throw new CloudRefusal(404, "Project not found.");
@@ -367,7 +367,11 @@ describe("setting up the cloud", () => {
   });
 
   it("deploys none beside another way in", async () => {
-    for (const way of [{ bypass: true }, { shared: true }]) {
+    for (const way of [
+      { opened: { protectionBypass: { key: {} } } },
+      { opened: { passwordProtection: { deploymentType: "all" } } },
+      { shared: true },
+    ]) {
       const { base, deployed, settled } = await vercelWith(way);
       base.follow(mine);
       await settled();
