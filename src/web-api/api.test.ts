@@ -594,6 +594,7 @@ describe("the web app's function", () => {
   });
 
   it("passes on how long Vercel asks the page to pause", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(1_800_000_000_000);
     const later = new Date(Date.now() + 90_000).toUTCString();
     for (const [world, asked, retryAfter] of [
       [{ fails: "GET /", waits: "300" }, { call: "list" }, "300"],
