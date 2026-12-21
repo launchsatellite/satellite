@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, open, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
@@ -44,6 +44,10 @@ const cloneMs = 60 * 60_000;
 const setupMs = 60 * 60_000;
 const signInPollMs = 2000;
 const makerLock = join(kitHome, "make.lock");
+const prepareLock = join(kitHome, "prepare.lock");
+const lockWaitMs = 25_000;
+const lockStaleMs = 2 * 60_000;
+const lockEveryMs = 100;
 const setupLog = join(kitHome, "setup.log");
 const account = z.object({
   id: z.int().positive(),
@@ -137,7 +141,50 @@ function lastLine(text: string): string | null {
   return line === "" ? null : visibleText(line).slice(0, problemChars);
 }
 
-export async function prepare({ copy, repository, setup }: KitCall<"prepare">): Promise<void> {
+function isRunning(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error instanceof Error && "code" in error && error.code === "EPERM";
+  }
+}
+
+async function isStale(): Promise<boolean> {
+  const held = await stat(prepareLock).catch(() => undefined);
+  if (held === undefined) return false;
+  if (Date.now() - held.mtimeMs > lockStaleMs) return true;
+  const pid = Number(await readFile(prepareLock, "utf8").catch(() => ""));
+  return Number.isInteger(pid) && pid > 0 && !isRunning(pid);
+}
+
+async function alone(work: () => Promise<void>): Promise<void> {
+  const until = Date.now() + lockWaitMs;
+  for (;;) {
+    try {
+      const file = await open(prepareLock, "wx", 0o600);
+      await file.writeFile(String(process.pid));
+      await file.close();
+      break;
+    } catch (error) {
+      if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error;
+      if (await isStale()) await rm(prepareLock, { force: true });
+      else if (Date.now() > until) throw new Error("This copy is still being prepared.");
+      else await delay(lockEveryMs);
+    }
+  }
+  try {
+    await work();
+  } finally {
+    await rm(prepareLock, { force: true });
+  }
+}
+
+export function prepare(call: KitCall<"prepare">): Promise<void> {
+  return alone(() => prepareAlone(call));
+}
+
+async function prepareAlone({ copy, repository, setup }: KitCall<"prepare">): Promise<void> {
   const known = await readRecord();
   if (known?.copy === copy && known.step !== "failed") {
     startMaker(known);
