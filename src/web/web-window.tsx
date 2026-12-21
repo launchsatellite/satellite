@@ -135,7 +135,7 @@ export function WebWindow({
   }, [ref, isReady, see]);
 
   const hasSidebar = !isPhone;
-  const isWide = width >= railFoldsBelow;
+  const isWide = !isPhone && width >= railFoldsBelow;
   const sidebarShown = hasSidebar && kept.sidebar;
   const railBeside = isWide && kept.rail && here !== undefined;
   const drawerShown = drawer && !isWide && here !== undefined;
