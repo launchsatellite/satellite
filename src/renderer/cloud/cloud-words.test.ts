@@ -50,33 +50,48 @@ it("says the Deck's copy holds the only files, and tries again only what was nev
   expect(leftSentence(asleep)).toContain("fix/login");
   expect(leftSentence(deck)).toContain("saved anywhere else");
   expect(deletionSentence({ ...deck, deletedAt: 1 }, 0)).toContain("saved anywhere else");
+  const late = { ...deck, deletedAt: 1 };
+  expect(deletionSentence(late, 2)).toContain("may have deleted");
+  expect(deletionSentence(late, 2)).toContain("saved anywhere else");
+  expect(copyActs(late).map(({ act }) => act)).toContain("wake");
+  expect(copyActs({ ...deck, deletedAt: 0 }).map(({ act }) => act)).toEqual(["remove"]);
   const failed = { ...deck, state: "failed" } as const;
   expect(waitingWords({ ...failed, step: "start" }, 0).act).toBe("page");
   expect(waitingWords({ ...failed, step: "failed" }, 0).act).toBe("remove");
-  expect(copyActs({ ...failed, step: "failed" }, 0).map(({ act }) => act)).not.toContain("retry");
+  expect(copyActs({ ...failed, step: "failed" }).map(({ act }) => act)).not.toContain("retry");
   expect(waitingWords({ ...deck, state: "making", step: "github" }, 0).act).toBeNull();
 });
 
-it("warns in the last week before a copy is deleted, and offers only its removal after", () => {
+it("warns in the last week before a copy is deleted, and offers only its removal once Vercel says so", () => {
   const day = 24 * 60 * 60_000;
   const now = 100 * day;
-  const shown = (left: number) => {
-    const copy = { ...asleep, deletedAt: now + left };
-    const acts = copyActs(copy, now).map(({ act }) => act);
+  const shown = (copy: CloudCopyView) => {
+    const acts = copyActs(copy).map(({ act }) => act);
     return [copyReadout(copy, now), deletionSentence(copy, now), acts] as const;
   };
+  const left = (ms: number) => shown({ ...asleep, deletedAt: now + ms });
   const usual = ["wake", "resize", "remove"];
-  expect(shown(8 * day)).toEqual(["Asleep", null, usual]);
-  const [readout, sentence, acts] = shown(7 * day);
+  expect(left(8 * day)).toEqual(["Asleep", null, usual]);
+  const [readout, sentence, acts] = left(7 * day);
   expect([readout, acts]).toEqual(["Deleted in 7D", usual]);
   expect(sentence).toContain("in 7 days");
   expect(sentence).toContain("isn't pushed, in fix/login.");
-  expect(shown(day)[0]).toBe("Deleted in 1D");
-  expect(shown(day)[1]).toContain("within a day");
-  for (const left of [0, -day]) {
-    expect(shown(left)).toEqual(["Deleted", expect.stringContaining("are gone"), ["remove"]]);
+  expect(left(day)[0]).toBe("Deleted in 1D");
+  expect(left(day)[1]).toContain("within a day");
+  for (const ms of [0, -day]) {
+    const [soon, maybe, still] = left(ms);
+    expect([soon, still]).toEqual(["Deleted soon", usual]);
+    expect(maybe).toContain("may have deleted");
+    expect(maybe).toContain("isn't pushed, in fix/login.");
   }
-  const on = { ...asleep, state: "on", deletedAt: now } as const;
+  for (const state of ["asleep", "failed"] as const) {
+    const gone = { ...asleep, state, deletedAt: 0 };
+    expect(shown(gone)).toEqual(["Deleted", expect.stringContaining("deleted"), ["remove"]]);
+    expect(waitingWords(gone, now).act).toBe("remove");
+  }
+  const failed = { ...asleep, state: "failed", deletedAt: now - day } as const;
+  expect(shown(failed)).toEqual(["Off", null, ["wake", "remove"]]);
+  const on = { ...asleep, state: "on", deletedAt: 0 } as const;
   expect(deletionSentence(on, now)).toBeNull();
 });
 

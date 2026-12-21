@@ -107,3 +107,9 @@ export function isListedHost(host: string): boolean {
     (listed) => listed === host || (listed.startsWith("*.") && host.endsWith(listed.slice(1))),
   );
 }
+
+export const filesGoneAt = 0;
+
+export function hasFilesGone({ deletedAt }: { readonly deletedAt: number | null }): boolean {
+  return deletedAt === filesGoneAt;
+}
