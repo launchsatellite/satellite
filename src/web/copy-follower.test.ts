@@ -472,7 +472,7 @@ describe("adding a copy", () => {
     const add = vi.fn(() => new Promise<WebReply<WebCopy>>((resolve) => ends.push(resolve)));
     const { follower, world } = await managed({ add });
     const first = follower.add(asked);
-    expect(follower.read().adding).toEqual({ name: "acme/new", problem: null });
+    expect(follower.read().adding).toEqual({ name: "acme/new", problem: null, isUnsure: false });
     expect(await follower.add(asked)).toMatchObject({ ok: false, error: { code: "limit" } });
     expect(add).toHaveBeenCalledTimes(1);
     world.copies = [copy, other];
@@ -504,6 +504,38 @@ describe("adding a copy", () => {
     const refusal = { kind: "refused", code: "refused", message: "No base." } as const;
     const { follower } = await managed({ add: () => Promise.resolve(no(refusal)) });
     await follower.add({ call: "add-deck" });
-    expect(follower.read().adding).toEqual({ name: "deck", problem: "No base." });
+    expect(follower.read().adding).toEqual({ name: "deck", problem: "No base.", isUnsure: false });
+  });
+
+  it("keeps an add whose answer was lost unsure, and a refused one sure", async () => {
+    const lost = await managed({ add: () => Promise.resolve(no(failed)) });
+    await lost.follower.add(asked);
+    expect(lost.follower.read().adding?.isUnsure).toBe(true);
+    const unconfirmed = { kind: "refused", code: "unconfirmed", message: "May be left." } as const;
+    const left = await managed({ add: () => Promise.resolve(no(unconfirmed)) });
+    await left.follower.add(asked);
+    expect(left.follower.read().adding?.isUnsure).toBe(true);
+  });
+
+  it("sends no add during Vercel's pause", async () => {
+    const add = vi.fn(() => Promise.resolve(no({ kind: "limit", waitMs: 60_000 })));
+    const { follower } = await managed({ add });
+    expect(await follower.add(asked)).toMatchObject({ error: { code: "limit" } });
+    const again = await follower.add(asked);
+    expect(again).toMatchObject({ error: { code: "limit" } });
+    expect(again.ok ? "" : again.error.message).toContain("pause");
+    expect(add).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses a Deck found on a wider network after its answer was lost", async () => {
+    const deck: WebCopy = {
+      ...copy,
+      ...{ kind: "deck", id: deckCopyId, repository: null },
+      network: { kind: "anywhere" },
+    };
+    const { follower } = await managed({ add: () => Promise.resolve(no(failed)) }, [copy, deck]);
+    const answer = await follower.add({ call: "add-deck" });
+    expect(answer).toMatchObject({ ok: false, error: { code: "refused" } });
+    expect(follower.read().adding?.problem).toContain("wider network");
   });
 });

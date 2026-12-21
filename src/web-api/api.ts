@@ -26,11 +26,11 @@ import {
   wakeCopy,
   type ActTrouble,
 } from "../cloud/copy-acts.ts";
-import { deckCall, newNetwork, prepareMs } from "../cloud/copy-make.ts";
+import { deckCall, prepareMs } from "../cloud/copy-make.ts";
 import { askCopy, CopyRefusal, processesOf } from "../cloud/copy-ask.ts";
 import { placeOf } from "../cloud/copy-view.ts";
 import { readReport, UnpreparedCopy } from "../cloud/copy-renewal.ts";
-import { isWithin } from "../cloud/network.ts";
+import { isWithin, newNetwork } from "../cloud/network.ts";
 import type { CopyReport } from "../cloud/kit-calls.ts";
 import { callKit, lacksKit, uploadKit } from "../cloud/kit-upload.ts";
 import {

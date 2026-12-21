@@ -1,6 +1,7 @@
 import { isFree, movedOn } from "../cloud/act-rules.ts";
 import { deckId, minuteMs } from "../cloud/cloud-copy.ts";
 import { quietAt } from "../cloud/copy-quiet.ts";
+import { isWithin, newNetwork, widerDeck } from "../cloud/network.ts";
 import { placeOf, shownCopy, type ViewedCopy } from "../cloud/copy-view.ts";
 import type { WebBase, WebCopy } from "../cloud/web-calls.ts";
 import type {
@@ -25,6 +26,7 @@ export interface Followed {
 export interface Adding {
   readonly name: string;
   readonly problem: string | null;
+  readonly isUnsure: boolean;
 }
 export type CopyFollower = ReturnType<typeof createCopyFollower>;
 export interface RunningCopy {
@@ -408,8 +410,10 @@ export function createCopyFollower(api: WebApi) {
       if (adding?.problem === null) {
         return refused("limit", "Satellite is still making another copy. Try again soon.");
       }
+      const held = heldUntil - Date.now();
+      if (held > 0 && problem?.kind === "limit") return refused("limit", pauseSentence(held));
       const name = asked.call === "add" ? asked.repository : deckId;
-      adding = { name, problem: null };
+      adding = { name, problem: null, isUnsure: false };
       show();
       const reply = await api.add(asked);
       if (reply.ok) {
@@ -427,6 +431,12 @@ export function createCopyFollower(api: WebApi) {
       if (!heedAll(reply)) await askAnew();
       const isLost = reply.problem.kind === "failed";
       const found = isLost ? placeNamed(name) : undefined;
+      const foundCopy = found === undefined ? undefined : known?.get(found)?.copy;
+      if (foundCopy !== undefined && name === deckId && !isWithin(foundCopy.network, newNetwork)) {
+        adding = { name, problem: widerDeck, isUnsure: false };
+        show();
+        return refused("refused", widerDeck);
+      }
       if (found !== undefined) {
         adding = null;
         show();
@@ -434,7 +444,9 @@ export function createCopyFollower(api: WebApi) {
       }
       if (isLost && problem === null && !shown.signal.aborted) askIn(frontAgainMs);
       const said = `${problemSentence(reply.problem)}${isLost ? lost : ""}`;
-      adding = { name, problem: said };
+      const isUnsure =
+        isLost || (reply.problem.kind === "refused" && reply.problem.code === "unconfirmed");
+      adding = { name, problem: said, isUnsure };
       show();
       return refused(reply.problem.kind === "limit" ? "limit" : "failed", said);
     },
