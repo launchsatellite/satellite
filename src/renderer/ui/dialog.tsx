@@ -218,7 +218,7 @@ export function Dialog({
       returnFocusTo={returnFocusTo}
       labelledBy={titleId}
       describedBy={description === undefined ? undefined : descriptionId}
-      className="flex max-h-[calc(100%-24vh)] w-[min(480px,calc(100%-32px))] flex-col phone:top-auto phone:bottom-0 phone:left-0 phone:max-h-[88%] phone:w-full phone:translate-x-0 phone:rounded-b-none phone:border-x-0 phone:border-b-0"
+      className="flex max-h-[calc(100%-24vh)] w-[min(480px,calc(100%-32px))] flex-col overflow-y-auto phone:top-auto phone:bottom-0 phone:left-0 phone:max-h-[88%] phone:w-full phone:translate-x-0 phone:rounded-b-none phone:border-x-0 phone:border-b-0"
     >
       <div className="px-[18px] pt-4 pb-[6px]">
         <h2 id={titleId} className="text-[17px] font-semibold break-words">

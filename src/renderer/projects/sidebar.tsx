@@ -327,7 +327,7 @@ function WorkspaceRow({
   const tone = workspace.key === "main" ? "text-dim" : "text-fg2";
   return (
     <div
-      className={`group relative flex h-7 items-center gap-[6px] pr-2 whitespace-nowrap text-[13px] ${indented ? "pl-[37px]" : "pl-[18px]"} ${archivable ? "hover:pr-8 has-[:focus-visible]:pr-8" : ""} ${current ? "text-fg" : tone} ${rowLook(current)}`}
+      className={`group relative flex h-7 items-center touch:h-11 gap-[6px] pr-2 whitespace-nowrap text-[13px] ${indented ? "pl-[37px]" : "pl-[18px]"} ${archivable ? "hover:pr-8 has-[:focus-visible]:pr-8" : ""} ${current ? "text-fg" : tone} ${rowLook(current)}`}
     >
       <Tooltip text={summary === "" ? undefined : summary}>
         <button
@@ -486,7 +486,7 @@ function QuietRow({
 }) {
   return (
     <div
-      className={`group relative flex h-7 items-center gap-2 px-[11px] text-[13px] whitespace-nowrap ${current ? "text-fg" : "text-fg2"} ${rowLook(current)}`}
+      className={`group relative flex h-7 items-center touch:h-11 gap-2 px-[11px] text-[13px] whitespace-nowrap ${current ? "text-fg" : "text-fg2"} ${rowLook(current)}`}
     >
       <Tooltip text={tooltip}>
         <button
@@ -747,7 +747,11 @@ export function ProjectRows({
                 </span>
               )
             }
-            lineEnd={readout}
+            lineEnd={
+              readout && (
+                <span className={foldable ? "touch:mr-[88px]" : "touch:mr-[44px]"}>{readout}</span>
+              )
+            }
             lineTestId={status["data-testid"]}
             lineState={status["data-state"]}
             actions={

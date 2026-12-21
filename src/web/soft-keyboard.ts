@@ -14,7 +14,9 @@ export function roomAbove(
   { height, scale, pageTop }: Pick<VisualViewport, "height" | "scale" | "pageTop">,
 ): Pick<SoftKeyboard, "top" | "height"> | null {
   const room = Math.round(height * scale);
-  return windowHeight - room < leastKeyboard ? null : { top: Math.round(pageTop), height: room };
+  return windowHeight - room < leastKeyboard
+    ? null
+    : { top: Math.round(pageTop), height: Math.round(height) };
 }
 
 export function terminalInput(): HTMLElement | null {
