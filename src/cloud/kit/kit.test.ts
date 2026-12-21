@@ -383,7 +383,13 @@ ${tmux.slice(tmux.indexOf("\n") + 1)}`;
     expect(call("ask", { channel: "projects.remove", request: {} }).stderr).toContain("channel");
     expect(() => kitArguments("close", { id: "x; rm" })).toThrow();
     const open = {
-      ...{ id: copy, program: "custom", agent: null, workspace: "main", firstMessage: null },
+      ...({
+        id: copy,
+        program: "custom",
+        agent: null,
+        workspace: "main",
+        firstMessage: null,
+      } as const),
       command: ["bash", "-c", "true\0"],
     };
     expect(() => kitArguments("open", open)).toThrow();
