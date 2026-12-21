@@ -13,6 +13,7 @@ const refused = { exitCode: 128, stdout: "", stderr: "fatal: could not read User
 
 let home = "";
 let code = "";
+let held: string[] = [];
 
 function viewOf(folder: string): ProjectView {
   return { id: "p", name: "site", parent: "code", folder, missing: null, workspaces: [] };
@@ -25,7 +26,10 @@ function writing(end: () => ReturnType<typeof runTool>): typeof runTool {
   };
 }
 
-function cloner(run: typeof runTool, options: { shown?: boolean; refuses?: string } = {}) {
+function cloner(
+  run: typeof runTool,
+  options: { shown?: boolean; refuses?: string; onHold?: () => void } = {},
+) {
   const { handlers, stop } = createProjectClone({
     shown: options.shown ?? true,
     home,
@@ -34,6 +38,13 @@ function cloner(run: typeof runTool, options: { shown?: boolean; refuses?: strin
       options.refuses === undefined
         ? Promise.resolve(viewOf(folder))
         : Promise.reject(new BridgeFailure("limit", options.refuses)),
+    hold: (folder) => {
+      held.push(folder);
+      options.onHold?.();
+      return Promise.resolve(() => {
+        held = held.filter((path) => path !== folder);
+      });
+    },
     run,
   });
   return {
@@ -44,6 +55,7 @@ function cloner(run: typeof runTool, options: { shown?: boolean; refuses?: strin
 }
 
 beforeEach(async () => {
+  held = [];
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   const base = await realpath(await mkdtemp(join(tmpdir(), "satellite-project-clone-")));
   home = join(base, "home");
@@ -119,22 +131,51 @@ describe("cloning a cloud project", () => {
     await expect(clone("acme/other")).rejects.toThrow("still cloning");
     await cancel();
     expect(await readdir(code)).toEqual(["site"]);
+    expect(held).toEqual([join(code, "site")]);
     ended.resolve(undefined);
     await stop();
     expect(await answer).toEqual({ outcome: "canceled" });
+    expect(held).toEqual([]);
     await expect(clone("acme/site")).rejects.toThrow("is closing");
     expect(await readdir(code)).toEqual([]);
   });
 
-  it("leaves the folder while git may still write to it, and one that took its place", async () => {
-    const stuck = writing(() =>
-      Promise.reject(new AbandonedRun("git was stopped", Promise.resolve())),
-    );
-    await expect(cloner(stuck).clone("acme/site")).rejects.toThrow("Delete that folder");
-    expect(await readdir(join(code, "site"))).toEqual(["half"]);
+  it("starts no git for a clone that was stopped while its folder was being made", async () => {
+    const run = vi.fn<typeof runTool>(() => Promise.resolve(done));
+    const { clone, cancel } = cloner(run, { onHold: () => void cancel() });
+    expect(await clone("acme/site")).toEqual({ outcome: "canceled" });
+    expect(run).not.toHaveBeenCalled();
+    expect(await readdir(code)).toEqual([]);
+  });
+
+  it("adds nothing that took the place of the clone it made", async () => {
     const swapped: typeof runTool = async (_tool, args) => {
       const folder = args.at(-1) ?? "";
       await rename(folder, `${folder}-moved`);
+      await mkdir(folder);
+      return done;
+    };
+    await expect(cloner(swapped).clone("acme/site")).rejects.toThrow("Something else took");
+    expect(await readdir(code)).toEqual(["site", "site-moved"]);
+  });
+
+  it("leaves the folder while git may still write to it, and one that took its place", async () => {
+    const exited = Promise.withResolvers<undefined>();
+    const stuck = writing(() =>
+      Promise.reject(new AbandonedRun("git was stopped", exited.promise)),
+    );
+    await expect(cloner(stuck).clone("acme/site")).rejects.toThrow("Delete that folder");
+    expect(held).toEqual([join(code, "site")]);
+    exited.resolve(undefined);
+    await vi.waitFor(() => {
+      expect(held).toEqual([]);
+    });
+    expect(await readdir(join(code, "site"))).toEqual(["half"]);
+    let swaps = 0;
+    const swapped: typeof runTool = async (_tool, args) => {
+      const folder = args.at(-1) ?? "";
+      swaps += 1;
+      await rename(folder, `${folder}-${String(swaps)}`);
       await mkdir(folder);
       return refused;
     };

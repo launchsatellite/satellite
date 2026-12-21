@@ -68,6 +68,9 @@ export class CloudRefusal extends Error {
 
 export class CloudTrouble extends Error {}
 
+const isRefusal = (error: unknown) =>
+  error instanceof CloudRefusal && error.status >= 400 && error.status < 500;
+
 class Unconfirmed extends Error {
   readonly session: string | undefined;
   constructor(session: string | undefined) {
@@ -294,6 +297,7 @@ export function createCloudClient(
         runNetwork,
         (): CloudNetwork => ({ kind: "anywhere" }),
       );
+      if (isWithin(kept, asked) && isWithin(asked, kept)) return;
       if (!isWithin(kept, asked)) {
         return giveUp(
           "Vercel didn't confirm that the copy that is on has the new network",
@@ -378,9 +382,11 @@ export function createCloudClient(
     },
     async tune(copy: CloudCopy, { quiet, keep, network }: CopyTuning): Promise<CloudCopy> {
       const choices = { ...copy, quiet: quiet ?? copy.quiet, keep: keep ?? copy.keep };
-      const tuned = await changed(
-        copy,
-        await send({
+      const narrows = network !== undefined && !isWithin(copy.network, network);
+      const runs = copy.state === "on" || copy.state === "waking";
+      let tuned: CloudCopy;
+      try {
+        const answer = await send({
           method: "PATCH",
           path: sandboxPath(copy),
           query: { projectId },
@@ -389,8 +395,13 @@ export function createCloudClient(
             ...(network === undefined ? {} : { networkPolicy: networkPolicy(network) }),
             ...(keep === undefined ? {} : retention(keep)),
           },
-        }),
-      );
+        });
+        tuned = await changed(copy, answer);
+      } catch (error) {
+        const settled = isRefusal(error) || error instanceof CloudTrouble;
+        if (narrows && runs && !settled) await confineRun(copy.session, network);
+        throw error;
+      }
       if (!isWithin(tuned.network, network ?? copy.network)) {
         return giveUp(wider, "stopped", () => stopNow(tuned.session));
       }
