@@ -14,7 +14,6 @@ describe("repositoryFrom", () => {
       "https://github.com/acme/shop/pull/3?tab=files#top",
       "git@github.com:acme/shop.git",
       "ssh://git@github.com/acme/shop.git",
-      "ssh://git@ssh.github.com:443/acme/shop.git",
     ]) {
       expect(repositoryFrom(text), text).toBe("acme/shop");
     }
@@ -43,6 +42,17 @@ describe("repositoryFrom", () => {
       "acme/sh\u202eop",
       `acme/${"x".repeat(300)}`,
       `https://github.com/acme/shop/${"x".repeat(100_000)}`,
+      "acme/shop.git.git",
+      "https://github.com/acme/shop/../../orgs/acme",
+      "https://github.com/acme/shop/blob/main/..%2F",
+      "orgs/acme",
+      "https://github.com/orgs/acme",
+      "https://github.com/Settings/profile",
+      "github.com/users/octocat",
+      "https://github.com/marketplace/actions",
+      "https://github.com/search?q=shop",
+      "ssh://git@ssh.github.com:443/acme/shop.git",
+      "git@github.com:22/acme/shop.git",
     ]) {
       expect(repositoryFrom(text), text.slice(0, 60)).toBeNull();
     }

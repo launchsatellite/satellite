@@ -1,16 +1,24 @@
-import { githubRepository } from "../shared/extensions/official.ts";
+import { addedRepository } from "../cloud/web-calls.ts";
 
 const textChars = 500;
 const address =
-  /^(?:(?:https?:\/\/)?(?:www\.)?github\.com\/|(?:ssh:\/\/)?git@(?:ssh\.)?github\.com(?::\d{1,5}\/|[:/]))([^/\s?#]+\/[^/\s?#]+)(?:[/?#]\S*)?$/i;
+  /^(?:(?:https?:\/\/)?(?:www\.)?github\.com\/|(?:ssh:\/\/)?git@(?:ssh\.)?github\.com[:/])([^/\s?#]+\/[^/\s?#]+)((?:[/?#]\S*)?)$/i;
+const reserved = new Set([
+  ...["orgs", "settings", "users", "apps", "marketplace", "sponsors", "topics", "features"],
+  ...["login", "new", "notifications", "explore", "pulls", "issues", "search"],
+]);
 const codePhrase = "! First copy your one-time code:";
 const codeLine = /^! First copy your one-time code: ([A-Z0-9]{4}-[A-Z0-9]{4})$/;
 
 export function repositoryFrom(text: string): string | null {
   const said = text.trim();
   if (said.length > textChars) return null;
-  const name = (address.exec(said)?.[1] ?? said).replace(/\.git$/i, "");
-  return githubRepository.safeParse(name).data ?? null;
+  const [, found, tail = ""] = address.exec(said) ?? [];
+  if (tail.includes("..") || /github\.com:\d+\//i.test(said)) return null;
+  const name = (found ?? said).replace(/\.git$/i, "");
+  const owner = name.split("/")[0] ?? "";
+  if (reserved.has(owner.toLowerCase())) return null;
+  return addedRepository.safeParse(name).data ?? null;
 }
 
 export function oneTimeCodeIn(printed: string): string | null {
