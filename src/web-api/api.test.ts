@@ -313,20 +313,28 @@ describe("the web app's function", () => {
       { call: "tune", ...on, copy: "base", quiet: "15m" },
       { call: "tune", ...on, quiet: "24h" },
       { call: "tune", ...on, size: 4 },
-      { call: "tune", ...on, network: { kind: "listed", hosts: ["https://acme.dev/x"] } },
-      { call: "tune", ...on, network: { kind: "anywhere", hosts: [] } },
-      { call: "setup", copy: id, setup: "npm ci" },
-      { call: "setup", ...on, copy: "deck", setup: "npm ci" },
+      {
+        call: "tune",
+        ...on,
+        network: { kind: "listed", hosts: ["https://acme.dev/x"] },
+        seenNetwork: closed,
+      },
+      { call: "tune", ...on, network: { kind: "anywhere", hosts: [] }, seenNetwork: closed },
+      { call: "tune", ...on, network: closed, seenNetwork: { kind: "everywhere" } },
+      { call: "setup", copy: id, setup: "npm ci", seenSetup: "" },
+      { call: "setup", ...on, copy: "deck", setup: "npm ci", seenSetup: "" },
       { call: "setup", ...on, setup: "x".repeat(2001), seenSetup: "" },
       { call: "setup", ...on, setup: "npm ci" },
       { call: "setup", ...on, setup: "npm ci\0rm", seenSetup: "" },
       { call: "tune", ...on, network: closed },
       { call: "variables", ...on, variables: [] },
       { call: "variables", ...on, variables: [], seenVariables: "A" },
-      { call: "variables", ...on, copy: "deck", variables: [] },
-      { call: "variables", ...on, variables: [{ name: "PATH", value: "/tmp" }] },
-      { call: "variables", ...on, variables: [{ name: "A=B", value: "" }] },
-      { call: "variables", ...on, variables: [{ name: "A", value: "a\nb" }] },
+      ...[
+        { copy: "deck", variables: [] },
+        { variables: [{ name: "PATH", value: "/tmp" }] },
+        { variables: [{ name: "A=B", value: "" }] },
+        { variables: [{ name: "A", value: "a\nb" }] },
+      ].map((asked) => ({ call: "variables", ...on, seenVariables: seenNone, ...asked })),
       { ...add, id },
       { ...add, region: "iad1" },
       { ...add, network: { kind: "anywhere" } },
@@ -939,6 +947,7 @@ describe("the web app's function", () => {
 
   it("lists a sleeping copy with the day Vercel deletes its files, or as kept", async () => {
     const until = Date.UTC(2027, 0, 1);
+    vi.spyOn(Date, "now").mockReturnValue(until - 1e9);
     for (const [world, said] of [
       [{}, { keep: true, deletedAt: null }],
       [
@@ -1036,7 +1045,7 @@ describe("the web app's function", () => {
     expect(JSON.stringify(notes)).toContain('"snapshotExpiration":0');
   });
 
-  it("keeps a sleeping copy only in the run the page saw, and stops a wake whose answer was lost", async () => {
+  it("keeps a sleeping copy only in the run the page saw, and says when a lost wake left it awake", async () => {
     const until = Date.now() + 1e9;
     const moved = vercel({ status: "stopped", until, startsAt: 2 });
     expect((await call({ call: "tune", ...asleep, keep: true })).error?.code).toBe("changed");
@@ -1044,8 +1053,8 @@ describe("the web app's function", () => {
     const lost = vercel({ status: "stopped", until, wakeLost: true });
     const answer = await call({ call: "tune", ...asleep, keep: true });
     expect([answer.status, answer.error?.code]).toEqual([502, "failed"]);
-    expect(answer.error?.message).not.toContain("awake");
-    expect(lost.sent).toContain("POST /sessions/ses_2/stop");
+    expect(answer.error?.message).toContain("That copy is awake now.");
+    expect(lost.sent.filter((one) => one.endsWith("/stop"))).toEqual([]);
     for (const code of [409, 500]) {
       const refused = vercel({ status: "stopped", until, fails: wakes, code });
       expect((await call({ call: "tune", ...asleep, keep: true })).ok).toBe(false);

@@ -1,4 +1,5 @@
 import type { ComponentProps } from "react";
+import type { BridgeResult, CloudCopyView } from "../../shared/bridge-contract.ts";
 import { stampOf } from "../../shared/cloud-choices.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { invoke } from "../bridge/bridge-client.ts";
@@ -11,27 +12,45 @@ type CopySettingsProps = Omit<
   "onTune" | "onSetup" | "onVariables"
 >;
 
+function refusedNow(): Promise<BridgeResult<never>> {
+  const error = { code: "refused", message: "That copy isn't on. Wake it first." } as const;
+  return Promise.resolve({ ok: false, error });
+}
+
 export function CopySettings(props: CopySettingsProps) {
-  const { id: copy, network, setup, variables } = props.copy;
+  const copy = props.copy.id;
+  const run = ({ madeAt, since }: CloudCopyView) =>
+    madeAt === null ? {} : { run: { madeAt, since } };
   return (
     <CloudSettings
       {...props}
-      onTune={(tuning) =>
+      onTune={(tuning, from) =>
         invoke("cloud.tune", {
           copy,
           ...tuning,
-          ...(tuning.network === undefined ? {} : { seenNetwork: network }),
+          ...(tuning.network === undefined ? {} : { seenNetwork: from.network }),
+          ...run(from),
         })
       }
-      onSetup={(command) =>
-        invoke("cloud.setup", { copy, setup: command, seenSetup: setup?.command ?? "" })
+      onSetup={(command, { madeAt, since, setup }) =>
+        madeAt === null
+          ? refusedNow()
+          : invoke("cloud.setup", {
+              copy,
+              setup: command,
+              seenSetup: setup?.command ?? "",
+              run: { madeAt, since },
+            })
       }
-      onVariables={async (next) =>
-        invoke("cloud.variables", {
-          copy,
-          variables: next,
-          seenVariables: await stampOf(variables ?? []),
-        })
+      onVariables={async (next, { madeAt, since, variables }) =>
+        madeAt === null
+          ? refusedNow()
+          : invoke("cloud.variables", {
+              copy,
+              variables: next,
+              seenVariables: await stampOf(variables ?? []),
+              run: { madeAt, since },
+            })
       }
     />
   );

@@ -31,13 +31,15 @@ import {
 
 type Tuning = Partial<Pick<CloudCopyView, "quiet" | "keep" | "network">>;
 type Answer = Promise<BridgeResult<unknown>>;
+type SaveAnswer = Promise<BridgeResult<{ unread?: true }>>;
+type Save<T> = (value: T, from: CloudCopyView) => Promise<boolean>;
 export interface CloudSettingsProps {
   copy: CloudCopyView;
   pro: boolean;
   onAct: (act: CopyAct) => void;
-  onTune: (tuning: Tuning) => Answer;
-  onSetup: (command: string) => Answer;
-  onVariables: (variables: CopyVariable[]) => Answer;
+  onTune: (tuning: Tuning, from: CloudCopyView) => Answer;
+  onSetup: (command: string, from: CloudCopyView) => SaveAnswer;
+  onVariables: (variables: CopyVariable[], from: CloudCopyView) => SaveAnswer;
   onAskLink: (address: string) => void;
   onCopyCode?: ((printed: string) => void) | undefined;
   notify: Notify;
@@ -49,12 +51,17 @@ const plainField = {
   autoCapitalize: "off",
 } as const;
 const stillSaving = "Satellite is still working on this copy. Try again in a moment.";
+const savedUnread = "Saved. Satellite couldn't read the copy back yet.";
 const setupStates = {
   none: "",
   running: "Running now. ",
   done: "",
   failed: "The last run failed. ",
 } as const;
+
+function isUnread(value: unknown): boolean {
+  return typeof value === "object" && value !== null && "unread" in value;
+}
 
 function onEnter(run: () => void) {
   return (event: KeyboardEvent<HTMLElement>) => {
@@ -119,23 +126,28 @@ function Problem({ id, text }: { id: string; text: string | null }) {
 }
 
 function SetupCommand({
+  copy,
   setup,
   busy,
   onRun,
 }: {
+  copy: CloudCopyView;
   setup: NonNullable<CloudCopyView["setup"]>;
   busy: boolean;
-  onRun: (command: string) => Promise<boolean>;
+  onRun: Save<string>;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
+  const [from, setFrom] = useState<CloudCopyView | null>(null);
   const changed = draft !== null && draft !== setup.command;
   const command = changed ? draft : setup.command;
   const hides = visibleText(command) !== command;
   const idle = busy || setup.state === "running" || (command === "" && !changed);
   const run = () => {
     if (idle) return;
-    void onRun(command).then((saved) => {
-      if (saved) setDraft(null);
+    void onRun(command, changed ? (from ?? copy) : copy).then((saved) => {
+      if (!saved) return;
+      setDraft(null);
+      setFrom(null);
     });
   };
   return (
@@ -166,6 +178,7 @@ function SetupCommand({
           readOnly={busy}
           onKeyDown={onEnter(run)}
           onChange={(event) => {
+            if (from === null) setFrom(copy);
             setDraft(event.target.value);
           }}
         />
@@ -183,19 +196,23 @@ function SetupCommand({
 }
 
 function Variables({
+  copy,
   variables,
   busy,
   onSave,
 }: {
+  copy: CloudCopyView;
   variables: readonly CopyVariable[];
   busy: boolean;
-  onSave: (variables: CopyVariable[]) => Promise<boolean>;
+  onSave: Save<CopyVariable[]>;
 }) {
   const problemId = useId();
   const [draft, setDraft] = useState<CopyVariable | null>(null);
+  const [from, setFrom] = useState<CloudCopyView | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const close = () => {
     setDraft(null);
+    setFrom(null);
     setProblem(null);
   };
   const add = () => {
@@ -203,7 +220,8 @@ function Variables({
     const wrong = busy ? stillSaving : variableProblem(draft, variables);
     setProblem(wrong);
     if (wrong !== null) return;
-    void onSave([...variables.filter(({ name }) => name !== draft.name), draft]).then((saved) => {
+    const next = [...variables.filter(({ name }) => name !== draft.name), draft];
+    void onSave(next, from ?? copy).then((saved) => {
       if (saved) close();
     });
   };
@@ -222,6 +240,7 @@ function Variables({
             disabled={busy}
             onClick={() => {
               setDraft({ name: "", value: "" });
+              setFrom(copy);
             }}
           >
             Add
@@ -290,7 +309,10 @@ function Variables({
               testId={`cloud-variable-${name}`}
               disabled={busy}
               onRemove={() => {
-                void onSave(variables.filter((one) => one.name !== name));
+                void onSave(
+                  variables.filter((one) => one.name !== name),
+                  copy,
+                );
               }}
             />
           ))}
@@ -362,18 +384,21 @@ function Github({
 }
 
 function Network({
+  copy,
   network,
   opened,
   locked,
   onChange,
 }: {
+  copy: CloudCopyView;
   network: CloudNetwork;
   opened: boolean;
   locked: boolean;
-  onChange: (network: CloudNetwork) => Promise<boolean>;
+  onChange: Save<CloudNetwork>;
 }) {
   const problemId = useId();
   const [draft, setDraft] = useState("");
+  const [from, setFrom] = useState<CloudCopyView | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const hosts = network.kind === "listed" ? network.hosts : [];
   const add = () => {
@@ -382,8 +407,10 @@ function Network({
     const wrong = locked ? stillSaving : hostProblem(host, hosts);
     setProblem(wrong);
     if (wrong !== null) return;
-    void onChange({ kind: "listed", hosts: [...hosts, host] }).then((saved) => {
-      if (saved) setDraft("");
+    void onChange({ kind: "listed", hosts: [...hosts, host] }, from ?? copy).then((saved) => {
+      if (!saved) return;
+      setDraft("");
+      setFrom(null);
     });
   };
   return (
@@ -399,7 +426,7 @@ function Network({
           locked={locked}
           onChange={(kind) => {
             setProblem(null);
-            void onChange(kind === "anywhere" ? { kind } : { kind, hosts: [] });
+            void onChange(kind === "anywhere" ? { kind } : { kind, hosts: [] }, copy);
           }}
           options={[
             { value: "listed", label: "Only listed", testId: "cloud-network-listed" },
@@ -431,6 +458,7 @@ function Network({
                 readOnly={locked}
                 onKeyDown={onEnter(add)}
                 onChange={(event) => {
+                  if (from === null) setFrom(copy);
                   setDraft(event.target.value);
                 }}
               />
@@ -456,7 +484,10 @@ function Network({
                   testId={`cloud-host-${host}`}
                   disabled={locked}
                   onRemove={() => {
-                    void onChange({ kind: "listed", hosts: hosts.filter((one) => one !== host) });
+                    void onChange(
+                      { kind: "listed", hosts: hosts.filter((one) => one !== host) },
+                      copy,
+                    );
                   }}
                 />
               ))}
@@ -481,8 +512,8 @@ function Held({
   copy: CloudCopyView;
   busy: boolean;
   onWake: (() => void) | undefined;
-  onSetup: (command: string) => Promise<boolean>;
-  onVariables: (variables: CopyVariable[]) => Promise<boolean>;
+  onSetup: Save<string>;
+  onVariables: Save<CopyVariable[]>;
 }) {
   const now = useSharedNow();
   if (!isOpen(copy) || copy.setup === null || copy.variables === null) {
@@ -506,8 +537,8 @@ function Held({
   }
   return (
     <>
-      <SetupCommand setup={copy.setup} busy={busy} onRun={onSetup} />
-      <Variables variables={copy.variables} busy={busy} onSave={onVariables} />
+      <SetupCommand copy={copy} setup={copy.setup} busy={busy} onRun={onSetup} />
+      <Variables copy={copy} variables={copy.variables} busy={busy} onSave={onVariables} />
       <Github copy={copy} onAskLink={onAskLink} onCopyCode={onCopyCode} notify={notify} />
     </>
   );
@@ -546,17 +577,18 @@ export function CloudSettings({
   };
   const resize = run("resize");
   const remove = run("remove");
-  const saved = async (answer: Answer): Promise<boolean> => {
+  const saved = async (answer: SaveAnswer | Answer): Promise<boolean> => {
     setBusy(true);
-    const { ok, ...rest } = await answer;
+    const result = await answer;
     setBusy(false);
     setAsked(null);
-    if ("error" in rest) notify(rest.error.message, "error");
-    return ok;
+    if (!result.ok) notify(result.error.message, "error");
+    else if (isUnread(result.value)) notify(savedUnread, "info");
+    return result.ok;
   };
-  const tune = (change: Tuning): Promise<boolean> => {
+  const tune = (change: Tuning, from = copy): Promise<boolean> => {
     setAsked(change);
-    return saved(onTune(change));
+    return saved(onTune(change, from));
   };
   return (
     <section
@@ -676,8 +708,8 @@ export function CloudSettings({
                 copy={copy}
                 busy={busy}
                 onWake={run("wake")}
-                onSetup={(command) => saved(onSetup(command))}
-                onVariables={(variables) => saved(onVariables(variables))}
+                onSetup={(command, from) => saved(onSetup(command, from))}
+                onVariables={(variables, from) => saved(onVariables(variables, from))}
                 onAskLink={onAskLink}
                 onCopyCode={onCopyCode}
                 notify={notify}
@@ -686,10 +718,11 @@ export function CloudSettings({
           )}
           <CloudCard name="Reach" testId="cloud-reach">
             <Network
+              copy={copy}
               network={network}
               opened={asked?.network === undefined && copy.confined && network.kind === "anywhere"}
               locked={locked}
-              onChange={(next) => tune({ network: next })}
+              onChange={(next, from) => tune({ network: next }, from)}
             />
           </CloudCard>
         </>

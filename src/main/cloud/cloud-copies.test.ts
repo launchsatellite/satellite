@@ -992,6 +992,7 @@ describe("cloud copies", () => {
   });
 
   it("changes quiet time and network without waking a copy, and refuses one that moved", async () => {
+    const run = { madeAt: 1, since: keptAt };
     const quiet = { ...keepOn, keep: false };
     const { copies, left, requests } = await kept({ state: "stopped" });
     await copies.tune(id, quiet);
@@ -1001,21 +1002,29 @@ describe("cloud copies", () => {
     });
     expect(requests.some(({ query }) => query?.["resume"] !== undefined)).toBe(false);
     await expect(copies.tune(id, { ...quiet, quiet: "2h" })).rejects.toThrow("Pro plan");
-    await expect(copies.setUp(id, "npm ci", "")).rejects.toThrow("Wake it first");
+    await expect(copies.setUp(id, "npm ci", "", run)).rejects.toThrow("Wake it first");
     await copies.stop();
 
     const moved = await kept({});
     await moved.reads({ step: "ready", setup: { command: "npm ci", state: "none" } });
     const held = await variablesStampOf([{ name: "LOG_LEVEL", value: "debug" }]);
     const ci = [{ name: "CI", value: "1" }];
-    await expect(moved.copies.keepVariables(id, ci, await variablesStampOf([]))).rejects.toThrow(
+    await expect(
+      moved.copies.keepVariables(id, ci, await variablesStampOf([]), run),
+    ).rejects.toThrow("changed meanwhile");
+    await expect(moved.copies.setUp(id, "make", "", run)).rejects.toThrow("changed meanwhile");
+    const before = { madeAt: 1, since: keptAt - 1 };
+    await expect(moved.copies.keepVariables(id, ci, held, before)).rejects.toThrow(
       "changed meanwhile",
     );
-    await expect(moved.copies.setUp(id, "make", "")).rejects.toThrow("changed meanwhile");
+    await expect(moved.copies.setUp(id, "make", "npm ci", before)).rejects.toThrow(
+      "changed meanwhile",
+    );
+    await expect(moved.copies.tune(id, quiet, before)).rejects.toThrow("changed meanwhile");
     expect(moved.called.some((args) => args.includes("variables") || args.includes("setup"))).toBe(
       false,
     );
-    await moved.copies.keepVariables(id, ci, held);
+    expect(await moved.copies.keepVariables(id, ci, held, run)).toEqual({});
     const sent = moved.called.find((args) => args.includes("variables"))?.at(-1);
     expect(JSON.parse(sent ?? "")).toEqual({ variables: [{ name: "CI", value: "1" }] });
     moved.make(`satellite-${id}`, { tags: moved.left()?.["tags"], status: "stopped" });

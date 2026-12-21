@@ -5,7 +5,10 @@ import {
   bridgeErrorCode,
   bridgeLimits,
   bridgeRequests,
+  setupShape,
+  tuneShape,
   tunesSomething,
+  variablesShape,
 } from "../shared/bridge-contract.ts";
 import { cloudHost, isSeenNetwork } from "../shared/cloud-choices.ts";
 import { githubRepository } from "../shared/extensions/official.ts";
@@ -65,18 +68,18 @@ export const webCall = z.discriminatedUnion("call", [
   }),
   z
     .strictObject({
-      ...bridgeRequests["cloud.tune"].request.shape,
+      ...tuneShape,
       call: z.literal("tune"),
       ...seen,
     })
     .refine(tunesSomething)
     .refine(isSeenNetwork),
   z.strictObject({
-    ...bridgeRequests["cloud.setup"].request.shape,
+    ...setupShape,
     ...{ call: z.literal("setup"), state: copyState, session: vercelId, madeAt },
   }),
   z.strictObject({
-    ...bridgeRequests["cloud.variables"].request.shape,
+    ...variablesShape,
     ...{ call: z.literal("variables"), state: copyState, session: vercelId, madeAt },
   }),
   z.strictObject({ call: z.literal("base") }),
