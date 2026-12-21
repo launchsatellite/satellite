@@ -521,7 +521,9 @@ export function useSessions(
     setState((current) => ({
       ...current,
       tabs: current.tabs.map((tab) =>
-        tab.inCopy && tab.workspace.projectId === projectId ? { ...tab, detached: true } : tab,
+        tab.inCopy && tab.listed && tab.workspace.projectId === projectId
+          ? { ...tab, detached: true }
+          : tab,
       ),
     }));
   }, []);
