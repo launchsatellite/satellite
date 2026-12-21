@@ -203,6 +203,9 @@ export function TerminalView({
       setIsCut(true);
       end(endingsOf(name)[ending]);
     });
+    const stopLine = subscribe("terminal.line", ({ id, open }) => {
+      if (id === terminalId) terminal.options.disableStdin = !open;
+    });
     let current = true;
     let queue: Promise<unknown> = invoke("terminal.start", {
       id: terminalId,
@@ -361,6 +364,7 @@ export function TerminalView({
       element.removeEventListener("compositionend", typed, true);
       stopData();
       stopExit();
+      stopLine();
       gpu.end();
       void invoke("terminal.close", { id: terminalId });
     };
