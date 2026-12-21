@@ -30,6 +30,7 @@ export interface WebApi {
   readonly list: (signal: AbortSignal) => Promise<WebReply<readonly WebCopy[]>>;
   readonly report: (
     copy: string,
+    session: string,
     since: string | null,
     signal: AbortSignal,
   ) => Promise<WebReply<CopyReport>>;
@@ -121,9 +122,9 @@ async function callWeb<T>(
 
 export const webApi: WebApi = {
   list: (signal: AbortSignal) => callWeb({ call: "list" }, listed, within(signal, readMs)),
-  report: (copy, since, signal) =>
+  report: (copy, session, since, signal) =>
     callWeb(
-      { call: "report", copy, since },
+      { call: "report", copy, session, since },
       copyReport,
       within(signal, since === null ? readMs : readMs + reportWaitMs),
     ),
