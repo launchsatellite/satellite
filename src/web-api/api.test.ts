@@ -272,6 +272,29 @@ describe("the web app's function", () => {
     }
   });
 
+  it("trusts a seen login for 10 seconds, and never before a pass or a change", async () => {
+    vi.spyOn(console, "error").mockReturnValue();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+    vercel();
+    expect((await call({ call: "list" })).status).toBe(200);
+    const { sent } = vercel({ login: "" });
+    expect((await call({ call: "list" })).status).toBe(200);
+    const listed = sent.length;
+    for (const asked of [
+      { call: "pass", copy: id, session: "ses_1" },
+      { call: "remove", ...on, unpushed: "" },
+      { call: "setup", ...on, setup: "npm ci", seenSetup: "" },
+    ]) {
+      expect((await call(asked)).status).toBe(503);
+    }
+    expect(sent).toHaveLength(listed);
+    vercel();
+    expect((await call({ call: "list" })).status).toBe(200);
+    vercel({ login: "" });
+    clock.mockReturnValue(1_010_001);
+    expect((await call({ call: "list" })).status).toBe(503);
+  });
+
   it("refuses anything but its own page's request before it reaches Vercel", async () => {
     const { sent } = vercel();
     const list = { call: "list" };
