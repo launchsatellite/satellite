@@ -47,6 +47,7 @@ const listEveryMs = minuteMs;
 const reportEveryMs = 55_000;
 const frontPauseMs = 1000;
 const frontAgainMs = 10_000;
+const frontLongestMs = minuteMs;
 const quickMs = 1000;
 const frontQuickMs = 3000;
 const firstRetryMs = 2000;
@@ -143,6 +144,7 @@ export function createCopyFollower(api: WebApi) {
   let next: ReturnType<typeof setTimeout> | undefined;
   let hiding: ReturnType<typeof setTimeout> | undefined;
   let failures = 0;
+  let frontFailures = 0;
   let moves = 0;
   let heldUntil = 0;
   let planning = false;
@@ -231,8 +233,10 @@ export function createCopyFollower(api: WebApi) {
       reading.delete(place);
       if (place !== front) return;
       const isRead = known?.get(place)?.report !== null;
+      frontFailures = isRead ? 0 : frontFailures + 1;
       const pauseMs = Date.now() - begun < quickMs ? frontQuickMs : frontPauseMs;
-      frontNext = setTimeout(followFront, isRead ? pauseMs : frontAgainMs);
+      const againMs = Math.min(frontAgainMs * 2 ** (frontFailures - 1), frontLongestMs);
+      frontNext = setTimeout(followFront, isRead ? pauseMs : againMs);
     });
     reading.set(place, { stop, done });
   };
@@ -383,6 +387,7 @@ export function createCopyFollower(api: WebApi) {
       if (place === front) return;
       if (front !== null) stopReading(front);
       front = place;
+      frontFailures = 0;
       followFront();
     },
     again: () => {
