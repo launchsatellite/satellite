@@ -66,16 +66,31 @@ export class CloudRefusal extends Error {
   }
 }
 
-export class CloudTrouble extends Error {}
+export class CloudTrouble extends Error {
+  readonly undone: boolean;
+  readonly madeAt: number | null;
+  constructor(
+    message: string,
+    options: ErrorOptions & { undone?: boolean; madeAt?: number | null } = {},
+  ) {
+    super(message, options);
+    this.undone = options.undone ?? false;
+    this.madeAt = options.madeAt ?? null;
+  }
+}
+
+export class CopyReplaced extends Error {}
 
 const isRefusal = (error: unknown) =>
   error instanceof CloudRefusal && error.status >= 400 && error.status < 500;
 
 class Unconfirmed extends Error {
   readonly session: string | undefined;
-  constructor(session: string | undefined) {
+  readonly madeAt: number | null;
+  constructor(session: string | undefined, madeAt: number | null) {
     super("Satellite couldn't confirm that copy. Check it on vercel.com.");
     this.session = session;
+    this.madeAt = madeAt;
   }
 }
 
@@ -104,6 +119,7 @@ const namedAnswer = z.object({
   sandbox: z.looseObject({
     name: z.string().max(256),
     currentSessionId: vercelId.optional().catch(undefined),
+    createdAt: z.number().optional().catch(undefined),
   }),
 });
 const runAnswer = z.object({ session: runRecord });
@@ -228,7 +244,17 @@ export function createCloudClient(
   const stop = (session: string) => stopBy(session, send);
   const stopNow = (session: string) => stopBy(session, undoSend);
 
-  const drop = async (ref: CopyRef, by: CloudSend): Promise<void> => {
+  const drop = async (ref: CopyRef, madeAt: number | null, by: CloudSend): Promise<void> => {
+    if (madeAt === null && ref.kind !== "project") {
+      throw new Error("Satellite can't tell which copy that is, so it left it.");
+    }
+    if (madeAt !== null) {
+      const answer = await by({ method: "GET", path: sandboxPath(ref), query: { projectId } });
+      const { sandbox } = parsed(namedAnswer, answer);
+      if (sandbox.name !== copyName(ref) || sandbox.createdAt !== madeAt) {
+        throw new CopyReplaced("That copy changed meanwhile. Try again.");
+      }
+    }
     await by({
       method: "DELETE",
       path: sandboxPath(ref),
@@ -244,20 +270,23 @@ export function createCloudClient(
     if (copy !== undefined) return remember(copy);
     const session = sandbox.currentSessionId;
     if (session !== undefined) runs.add(session);
-    throw new Unconfirmed(session);
+    throw new Unconfirmed(session, sandbox.createdAt ?? null);
   };
 
   const giveUp = async (
     reason: string,
     undone: "stopped" | "removed",
     undo: () => Promise<unknown>,
+    madeAt: number | null = null,
   ): Promise<never> => {
     try {
       await undo();
     } catch {
-      throw new CloudTrouble(`${reason}, and it may still be running. Stop it on vercel.com.`);
+      throw new CloudTrouble(`${reason}, and it may still be running. Stop it on vercel.com.`, {
+        madeAt,
+      });
     }
-    throw new CloudTrouble(`${reason}, so Satellite ${undone} it.`);
+    throw new CloudTrouble(`${reason}, so Satellite ${undone} it.`, { undone: true, madeAt });
   };
 
   const made = async (ref: CopyRef, text: string, asked: CloudNetwork): Promise<CloudCopy> => {
@@ -266,11 +295,13 @@ export function createCloudClient(
       copy = copyFrom(ref, text);
     } catch (error) {
       if (!(error instanceof Unconfirmed)) throw error;
-      return giveUp(unconfirmed, "removed", () => drop(ref, undoSend));
+      const { madeAt } = error;
+      return giveUp(unconfirmed, "removed", () => drop(ref, madeAt, undoSend), madeAt);
     }
+    const { madeAt } = copy;
     return isWithin(copy.network, asked)
       ? copy
-      : giveUp(wider, "removed", () => drop(ref, undoSend));
+      : giveUp(wider, "removed", () => drop(ref, madeAt, undoSend), madeAt);
   };
 
   const changed = async (ref: CopyRef, text: string): Promise<CloudCopy> => {
@@ -429,7 +460,7 @@ export function createCloudClient(
         body: { tags: copyTags(copy, { ...copy, unpushed }, chosenNetwork(copy)) },
       });
     },
-    remove: (ref: CopyRef): Promise<void> => drop(ref, send),
+    remove: (ref: CopyRef, madeAt: number | null): Promise<void> => drop(ref, madeAt, send),
     async savedUntil(saved: string): Promise<number | null> {
       if (!saves.has(saved)) throw new Error("Those aren't files of a copy Satellite read.");
       const { snapshot } = parsed(

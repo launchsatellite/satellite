@@ -20,13 +20,18 @@ export function useCopyActs(follower: CopyFollower, notify: Notify): CopyActs {
     setAsked(next);
     setAskedFrom(returnFocusTo);
   };
-  const run = async ({ id, unpushed }: CloudCopyView, act: CloudAct, size: CloudSize | null) => {
-    const answer = await invoke("cloud.act", { copy: id, act, unpushed, size });
+  const run = async (
+    { id, unpushed, madeAt }: CloudCopyView,
+    act: CloudAct,
+    size: CloudSize | null,
+  ) => {
+    if (madeAt === null) return;
+    const answer = await invoke("cloud.act", { copy: id, act, unpushed, size, madeAt });
     if (answer.ok) return;
     notify(answer.error.message, "error");
     const now = follower.read().copies?.find((copy) => copy.id === id);
     if (act === "remove" && now !== undefined && now.unpushed !== unpushed) {
-      setAsked((other) => other ?? { id, act });
+      setAsked((other) => other ?? { id, act, madeAt });
     }
   };
   const keep = async (id: string) => {

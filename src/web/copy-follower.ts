@@ -108,9 +108,9 @@ export function problemResult(problem: WebProblem): BridgeResult<never> {
 
 function callOf(
   { id, kind, state, session, deletedAt }: WebCopy,
-  { act, unpushed, size }: ActRequest,
+  { act, unpushed, size, madeAt }: ActRequest,
 ): WebActCall | undefined {
-  const seen = { copy: id, state, session };
+  const seen = { copy: id, state, session, madeAt };
   switch (act) {
     case "resize":
       return size === null ? undefined : { call: act, ...seen, size };
@@ -348,11 +348,13 @@ export function createCopyFollower(api: WebApi) {
   };
 
   const inside =
-    (callIn: (seen: { copy: string; state: "on"; session: string }) => WebActCall) =>
-    ({ copy: { id, kind, state, session }, report }: Known): Planned | string => {
+    (
+      callIn: (seen: { copy: string; state: "on"; session: string; madeAt: number }) => WebActCall,
+    ) =>
+    ({ copy: { id, kind, state, session, madeAt }, report }: Known): Planned | string => {
       if (kind === "deck") return cantDo;
       if (state !== "on" || report?.step !== "ready") return "That copy isn't on. Wake it first.";
-      return { doing: "change", call: callIn({ copy: id, state, session }) };
+      return { doing: "change", call: callIn({ copy: id, state, session, madeAt }) };
     };
 
   return {
@@ -369,10 +371,10 @@ export function createCopyFollower(api: WebApi) {
         return call === undefined ? cantDo : { doing: request.act, call };
       }),
     tune: ({ copy: place, ...asked }: BridgeRequest<"cloud.tune">): Answer =>
-      perform(place, ({ copy: { id, state, session, keep } }) => {
+      perform(place, ({ copy: { id, state, session, madeAt, keep } }) => {
         if (!fitsAct("tune", state)) return movedOn;
         const wakes = state === "asleep" && keep !== (asked.keep ?? keep);
-        const call = { call: "tune", copy: id, state, session, ...asked } as const;
+        const call = { call: "tune", copy: id, state, session, madeAt, ...asked } as const;
         return { doing: wakes ? "keep" : "change", call };
       }),
     setUp: ({ copy, setup }: BridgeRequest<"cloud.setup">): Answer =>

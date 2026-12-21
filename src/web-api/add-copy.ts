@@ -58,16 +58,20 @@ function baseIn(copies: readonly CloudCopy[], agent: NewCopy["agent"] | null): C
 async function notMade(
   client: CloudClient,
   ref: CopyRef,
+  madeAt: number | null,
   isUnsure: boolean,
   error: unknown,
 ): Promise<never> {
-  await undoCopy(client, ref, isUnsure).catch(() => {
-    const told = error instanceof CloudTrouble && error.message !== unstarted;
-    throw new ActRefusal(
-      "unconfirmed",
-      told ? error.message : `The new copy didn't start. ${partLeft}`,
-    );
-  });
+  const trouble = error instanceof CloudTrouble ? error : undefined;
+  if (trouble?.undone !== true) {
+    await undoCopy(client, ref, madeAt ?? trouble?.madeAt ?? null, isUnsure).catch(() => {
+      const told = trouble !== undefined && trouble.message !== unstarted;
+      throw new ActRefusal(
+        "unconfirmed",
+        told ? trouble.message : `The new copy didn't start. ${partLeft}`,
+      );
+    });
+  }
   if (error instanceof WebRefusal || error instanceof CloudTrouble) throw error;
   throw new CloudTrouble(unstarted);
 }
@@ -81,7 +85,7 @@ export async function addDeck(client: CloudClient, free: boolean, kit: Kit): Pro
   try {
     copy = await forkCopy(client, ref, deckChoices, region, free);
   } catch (error) {
-    if (error instanceof CloudTrouble) return notMade(client, ref, false, error);
+    if (error instanceof CloudTrouble) return notMade(client, ref, null, false, error);
     const isUnsure = mayStillLand(error);
     if (isUnsure) await delay(lateMs);
     const there = (await client.list()).find(({ kind }) => kind === "deck");
@@ -94,7 +98,7 @@ export async function addDeck(client: CloudClient, free: boolean, kit: Kit): Pro
     await startCopy(client, copy, deckChoices, kit);
     return copy;
   } catch (error) {
-    return notMade(client, ref, false, error);
+    return notMade(client, ref, copy.madeAt, false, error);
   }
 }
 
@@ -111,11 +115,13 @@ export async function addCopy(
   if (problem !== undefined) throw refused(problem);
   const ref = { kind: "project", id: randomUUID() } as const;
   let isUnsure = false;
+  let madeAt: number | null = null;
   try {
     const copy = await forkCopy(client, ref, asked, region, free).catch((error: unknown) => {
       isUnsure = mayStillLand(error);
       throw error;
     });
+    madeAt = copy.madeAt;
     const others = (await client.list()).filter(({ id }) => id !== ref.id);
     if (roomProblem(others, repository) !== undefined) {
       throw refused("Another copy was made at the same time. Look at your list, then try again.");
@@ -123,6 +129,6 @@ export async function addCopy(
     await startCopy(client, copy, asked, kit);
     return copy;
   } catch (error) {
-    return notMade(client, ref, isUnsure, error);
+    return notMade(client, ref, madeAt, isUnsure, error);
   }
 }

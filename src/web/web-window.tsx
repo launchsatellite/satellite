@@ -297,7 +297,7 @@ export function WebWindow({
     }
     setDrawer(null);
     setSheet(false);
-    acts.ask({ id: copy.id, act }, returnFocusTo);
+    acts.ask({ id: copy.id, act, madeAt: copy.madeAt }, returnFocusTo);
   };
   const goHome = () => {
     go({ page: "copies" });
@@ -380,7 +380,9 @@ export function WebWindow({
       onSelect={select}
     />
   );
-  const askedCopy = copies.find(({ id }) => id === acts.asked?.id);
+  const askedCopy = copies.find(
+    ({ id, madeAt }) => id === acts.asked?.id && madeAt === acts.asked.madeAt,
+  );
   const isList = !isAside && followedId === null;
 
   return (
