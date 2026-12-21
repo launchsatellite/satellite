@@ -360,6 +360,34 @@ describe("the network of a copy", () => {
     await expect(call).rejects.toMatchObject({ status: 400, message: "Error 400." });
   });
 
+  it("narrows the copy that is on even when the answer to the change is lost", async () => {
+    const open = { ...tuned, network: { kind: "anywhere" } } as const;
+    const policy = { mode: "custom", allowedDomains: [...listedHosts, "docs.acme.dev"] };
+    const run = { id: "ses_1", status: "running", createdAt: 1, timeout: 1, networkPolicy: policy };
+    const lost = client(copies, new Error("Vercel didn't answer."), { session: run });
+    await lost.cloud.list();
+    await expect(lost.cloud.tune(open, tuning)).rejects.toThrow("didn't answer");
+    expect(lost.requests[2]).toMatchObject({
+      path: "/v2/sandboxes/sessions/ses_1/network-policy",
+      body: networkPolicy(machine.network),
+    });
+    for (const answer of ["<html>", { sandbox: record({ name: "satellite-deck" }) }]) {
+      const read = client(copies, answer, { session: run });
+      await read.cloud.list();
+      await expect(read.cloud.tune(open, tuning)).rejects.toThrow();
+      expect(read.requests[2]).toMatchObject({
+        path: "/v2/sandboxes/sessions/ses_1/network-policy",
+        body: networkPolicy(machine.network),
+      });
+    }
+    const refused = client(new CloudRefusal(400, "no"));
+    await expect(refused.cloud.tune(open, tuning)).rejects.toThrow("no");
+    const widened = client(new Error("Vercel didn't answer."));
+    const wider = widened.cloud.tune(tuned, { network: { kind: "anywhere" } });
+    await expect(wider).rejects.toThrow("didn't answer");
+    expect([refused.requests.length, widened.requests.length]).toEqual([1, 1]);
+  });
+
   it("changes a copy that is on right away, or says it kept the old network", async () => {
     const run = (networkPolicy: unknown) => ({
       session: { id: "ses_1", status: "running", createdAt: 1, timeout: 1, networkPolicy },
@@ -375,9 +403,16 @@ describe("the network of a copy", () => {
       client(on, run({ mode: "allow-all" }), "").cloud.tune(tuned, tuning),
     ).rejects.toThrow("stopped");
     const busy = new CloudRefusal(500, "busy");
-    const within = client(on, busy, run(kept));
-    await expect(within.cloud.tune(tuned, tuning)).rejects.toThrow("kept its old network");
-    expect(within.requests).toHaveLength(3);
+    const same = client(on, busy, run(kept));
+    expect(await same.cloud.tune(tuned, tuning)).toMatchObject({ id });
+    expect(same.requests).toHaveLength(3);
+    const opening = { network: { kind: "anywhere" } } as const;
+    const narrower = client(
+      { sandbox: record({ networkPolicy: { mode: "allow-all" } }) },
+      busy,
+      run(kept),
+    );
+    await expect(narrower.cloud.tune(tuned, opening)).rejects.toThrow("kept its old network");
     for (const answer of [run({ mode: "allow-all" }), run(undefined), "", busy]) {
       const unsure = client(on, busy, answer);
       const stops: string[] = [];

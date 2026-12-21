@@ -5,6 +5,7 @@ import {
   type AgentState,
   type ToolCheck,
 } from "../../shared/bridge-contract.ts";
+import { setupChars } from "../../shared/cloud-choices.ts";
 import type { BridgeHandler, BridgeHandlers, BridgeOwner } from "./registry.ts";
 import { BridgeFailure, createBridgeRouter } from "./registry.ts";
 
@@ -1047,6 +1048,36 @@ describe("createBridgeRouter", () => {
       expect(await route("cloud.stop-process", stop, owner)).toMatchObject(refused);
     }
     noHandlerRan(handlers);
+  });
+
+  it("refuses a copy's settings that are empty, malformed, too long or named for the shell", async () => {
+    const handlers = spies();
+    const route = createBridgeRouter(handlers);
+    const copy = "0b6f2d0e-6a3c-4c1e-9a52-0c8f5d3b7a11";
+    const one = { name: "LOG_LEVEL", value: "debug" };
+    const attacks: [string, unknown][] = [
+      ["cloud.tune", { copy }],
+      ["cloud.tune", { copy: "../base", quiet: "30m" }],
+      ["cloud.tune", { copy, network: { kind: "everywhere" } }],
+      ["cloud.tune", { copy, network: { kind: "listed", hosts: ["https://acme.dev/x"] } }],
+      ["cloud.tune", { copy, network: { kind: "anywhere", hosts: ["acme.dev"] } }],
+      ["cloud.setup", { copy, setup: "x".repeat(setupChars + 1) }],
+      ["cloud.setup", { copy, setup: "npm ci", run: true }],
+      ["cloud.variables", { copy, variables: [one, one] }],
+      ["cloud.variables", { copy, variables: [{ name: "PATH", value: "/tmp" }] }],
+      ["cloud.variables", { copy, variables: [{ name: "OPTIND", value: "a[$(id)]" }] }],
+      ["cloud.variables", { copy, variables: [{ name: "BASH_ENV", value: "/tmp/x" }] }],
+      ["cloud.variables", { copy, variables: [{ name: "A-B", value: "" }] }],
+      ["cloud.variables", { copy, variables: [{ name: "A", value: "one\ntwo" }] }],
+    ];
+    for (const [channel, payload] of attacks) {
+      const result = await route(channel, payload, owner);
+      expect(result, channel).toMatchObject({ ok: false, error: { code: "invalid-request" } });
+    }
+    noHandlerRan(handlers);
+    expect(await route("cloud.variables", { copy, variables: [one] }, owner)).toMatchObject({
+      ok: true,
+    });
   });
 
   it("refuses a files request that names more, longer or other than the contract allows", async () => {
