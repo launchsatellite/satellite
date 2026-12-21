@@ -18,11 +18,12 @@ import type { WebApi, WebReply } from "./web-api-client.ts";
 
 export type Emit = <E extends BridgeEventName>(event: E, payload: BridgeEventPayload<E>) => void;
 export type WebSocketLike = Pick<WebSocket, "binaryType" | "send" | "close" | "addEventListener">;
-type Outcome = "open" | "asleep" | "changed" | "login" | "failed";
+type Outcome = "open" | "busy" | "asleep" | "changed" | "login" | "failed";
 interface Terminal {
   readonly id: string;
   readonly place: string;
   readonly isClaude: boolean;
+  readonly firstArgs: readonly string[];
   readonly args: readonly string[];
   readonly closed: AbortController;
   cols: number;
@@ -30,6 +31,7 @@ interface Terminal {
   session: string | null;
   socket: WebSocketLike | null;
   isOpen: boolean;
+  hasStarted: boolean;
   isDialing: boolean;
   openedAt: number;
   tries: number;
@@ -40,6 +42,7 @@ interface Terminal {
 
 const openMs = 10_000;
 const redialMs = [1000, 3000, 10_000];
+const busyMs = 1000;
 const steadyMs = 30_000;
 const hiddenMs = 5 * 60_000;
 const unreadChars = 8 * 1024 * 1024;
@@ -49,6 +52,7 @@ const exitFrame = z.object({
   code: bridgeEvents["terminal.exit"].shape.exitCode,
 });
 const sentences: Readonly<Record<Exclude<Outcome, "open">, string>> = {
+  busy: "Satellite is still working on that copy. Try again in a moment.",
   asleep: "That copy is asleep. Wake it first.",
   changed: "That copy restarted meanwhile. Try again in a moment.",
   login: "Your Vercel login ended. Sign in again.",
@@ -98,10 +102,11 @@ export function createWebTerminals(
   const isLive = (one: Terminal): boolean => open.get(one.id) === one;
 
   const letGo = (one: Terminal) => {
-    const { socket } = one;
+    const { socket, isOpen } = one;
     one.socket = null;
     one.isOpen = false;
     socket?.close();
+    if (isOpen && isLive(one)) emit("terminal.line", { id: one.id, open: false });
   };
 
   const drop = (one: Terminal) => {
@@ -146,17 +151,21 @@ export function createWebTerminals(
     socket.addEventListener("open", () => {
       clearTimeout(late);
       if (!isMine()) return;
-      const { args, cols, rows } = one;
+      const { hasStarted, cols, rows } = one;
+      const args = hasStarted ? one.args : one.firstArgs;
       const env = ["TERM=xterm-256color"];
       const start = { type: "start", command: "node", args, env, cwd: copyHome, cols, rows };
       socket.send(JSON.stringify(start));
-      Object.assign(one, { isOpen: true, openedAt: Date.now() });
+      Object.assign(one, { isOpen: true, hasStarted: true, openedAt: Date.now() });
+      emit("terminal.line", { id: one.id, open: true });
       resolve("open");
     });
     socket.addEventListener("message", ({ data }: MessageEvent<unknown>) => {
       if (!isMine()) return;
-      if (data instanceof ArrayBuffer) hear(one, decoder.decode(data, { stream: true }));
-      else if (typeof data === "string") {
+      if (data instanceof ArrayBuffer) {
+        if (data.byteLength > unreadChars) end(one, 1, "unexpected");
+        else hear(one, decoder.decode(data, { stream: true }));
+      } else if (typeof data === "string") {
         const code = exitOf(data);
         if (code !== undefined) end(one, code, "ended");
       }
@@ -176,9 +185,9 @@ export function createWebTerminals(
 
   const dial = async (one: Terminal): Promise<Outcome> => {
     const copy = copies.running(one.place);
-    if (copy === null || copy.isBusy || (one.session ?? copy.session) !== copy.session) {
-      return "asleep";
-    }
+    if (copy === null) return "asleep";
+    if ((one.session ?? copy.session) !== copy.session) return "asleep";
+    if (copy.isBusy) return "busy";
     one.session = copy.session;
     one.isDialing = true;
     const reply = await api.pass(copy.id, copy.session, one.closed.signal);
@@ -192,7 +201,8 @@ export function createWebTerminals(
     if (!isShown || one.isDialing || one.socket !== null) return;
     const outcome = await dial(one);
     if (!isLive(one) || outcome === "open") return;
-    if (outcome === "failed") redial(one);
+    if (outcome === "busy") one.waits = setTimeout(() => void dialAgain(one), busyMs);
+    else if (outcome === "failed") redial(one);
     else end(one, 1, "unexpected");
   };
 
@@ -216,9 +226,11 @@ export function createWebTerminals(
     if (copy === null || session === undefined || name === undefined) return;
     one.isTelling = true;
     const { id, since } = session;
-    void api.tell({ call: "key", copy: copy.id, id, name, since }).finally(() => {
-      one.isTelling = false;
-    });
+    void api
+      .tell({ call: "key", copy: copy.id, session: copy.session, id, name, since })
+      .finally(() => {
+        one.isTelling = false;
+      });
   };
 
   return {
@@ -240,16 +252,24 @@ export function createWebTerminals(
       const call = {
         ...{ id, program, command: null, workspace: workspace.workspace },
         agent: program === "custom" ? request.agent : program === "shell" ? null : program,
-        firstMessage: "firstMessage" in request ? (request.firstMessage ?? null) : null,
+        firstMessage: null,
       };
+      const listed = copies.running(workspace.projectId)?.sessions.find((one) => one.id === id);
+      const firstMessage =
+        listed === undefined && "firstMessage" in request ? (request.firstMessage ?? null) : null;
+      const attach = kitArguments("open", { ...call, attach: true });
+      const fresh = kitArguments("open", { ...call, firstMessage });
       const one: Terminal = {
         ...{ id, place: workspace.projectId, isClaude: program === "claude", cols, rows },
-        args: [kitPath, ...kitArguments("open", call)],
+        firstArgs: [kitPath, ...(listed?.state === "running" ? attach : fresh)],
+        args: [kitPath, ...attach],
         closed: new AbortController(),
-        ...{ session: null, socket: null, isOpen: false, isDialing: false, openedAt: 0 },
+        ...{ session: null, socket: null, isOpen: false, hasStarted: false },
+        ...{ isDialing: false, openedAt: 0 },
         ...{ tries: 0, waits: undefined, unread: 0, isTelling: false },
       };
       open.set(id, one);
+      emit("terminal.line", { id, open: false });
       const outcome = await dial(one);
       if (isLive(one) && outcome !== "open") {
         drop(one);

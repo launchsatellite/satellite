@@ -64,6 +64,7 @@ export const kitCalls = {
       workspace: workspaceKey,
       command: commandWords.nullable(),
       firstMessage: firstMessage.nullable(),
+      attach: z.literal(true).optional(),
     })
     .refine(({ program, command }) => program === "custom" || command === null),
   close: z.strictObject({ id: z.uuid() }),

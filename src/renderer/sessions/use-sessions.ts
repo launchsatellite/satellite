@@ -18,7 +18,8 @@ import type { PixelState } from "../ui/status-pixel.tsx";
 import type { Notify } from "../ui/toast.tsx";
 import { agentHere, type AgentHere, type WorkPlace } from "./agent-here.ts";
 import { copyTabChanges } from "./copy-tabs.ts";
-import { sessionNames, terminalName, titleName, type Program } from "./session-names.ts";
+import { titleName } from "../../shared/title-name.ts";
+import { sessionNames, terminalName, type Program } from "./session-names.ts";
 import { mostUrgent, shownStatus, type SeenTurns, type ShownStatus } from "./session-pixel.ts";
 
 interface OpenTab {
@@ -67,6 +68,7 @@ export interface Sessions {
   resumeOnClick: (ref: WorkspaceRef) => void;
   restart: (key: string) => void;
   reconnect: (key: string) => void;
+  detachCopy: (projectId: string) => void;
   isCopy: (projectId: string) => boolean;
   connected: number;
   restartProject: (projectId: string) => void;
@@ -523,6 +525,16 @@ export function useSessions(
       ),
     }));
   }, []);
+  const detachCopy = useCallback((projectId: string) => {
+    setState((current) => ({
+      ...current,
+      tabs: current.tabs.map((tab) =>
+        tab.inCopy && tab.listed && tab.workspace.projectId === projectId
+          ? { ...tab, detached: true }
+          : tab,
+      ),
+    }));
+  }, []);
   const restart = useCallback(
     (key: string) => {
       const old = tabs.current.find((one) => one.key === key);
@@ -667,6 +679,7 @@ export function useSessions(
       activate,
       attach,
       reconnect,
+      detachCopy,
       isCopy: (projectId) => copies.some(({ id }) => id === projectId),
       connected: state.tabs.filter(({ detached }) => !detached).length,
       retitle,
@@ -703,6 +716,7 @@ export function useSessions(
     activate,
     attach,
     reconnect,
+    detachCopy,
     copies,
     retitle,
     move,

@@ -67,7 +67,7 @@ export async function report({ since, waitMs }: KitCall<"report">): Promise<Copy
     };
     const stamp = hashOf({
       ...steady,
-      sessions: sessions.map((session) => ({ ...session, activeAt: 0 })),
+      sessions: sessions.map((session) => ({ ...session, title: "", activeAt: 0 })),
     });
     if (stamp !== since || Date.now() + lookEveryMs >= until) {
       return copyReport.parse({

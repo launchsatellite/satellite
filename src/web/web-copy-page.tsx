@@ -1,4 +1,11 @@
-import { useCallback, useMemo, useState, type ComponentProps, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 import { OfferedAgentsProvider, useAgentChoices } from "../renderer/agents/agents-context.tsx";
 import { agentIn, choiceOf, choicesIn } from "../renderer/agents/agent-choices.ts";
 import { CloudHeader, CloudWaiting } from "../renderer/cloud/cloud-centre.tsx";
@@ -33,7 +40,7 @@ const noFiles: CentreFiles = {
 };
 
 function CopySessions({
-  copy: { agent: first, agents },
+  copy: { id, agent: first, agents },
   here,
   held,
   places,
@@ -51,6 +58,20 @@ function CopySessions({
   const offered = useMemo(() => choicesIn(choices, agents), [choices, agents]);
   const [used, setUsed] = useState<AgentKey>(first);
   const agent = agentIn(offered, choiceOf(choices, used));
+  const shown = useMemo(
+    () => ({
+      ...sessions,
+      all: sessions.all.filter(({ workspace }) => workspace.projectId === id),
+    }),
+    [sessions, id],
+  );
+  const { detachCopy } = sessions;
+  useEffect(
+    () => () => {
+      detachCopy(id);
+    },
+    [detachCopy, id],
+  );
   const closing = useCloseSession(sessions);
   const [link, setLink] = useState<string | null>(null);
   const [pasting, setPasting] = useState<{ text: string; paste: () => void } | null>(null);
@@ -91,7 +112,7 @@ function CopySessions({
           <SessionsPane
             agent={agent.agent}
             onAgentUsed={setUsed}
-            sessions={sessions}
+            sessions={shown}
             selected={here}
             {...held}
             {...{ tiled: null, card: null }}
