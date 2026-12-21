@@ -54,7 +54,7 @@ Ubuntu 24.04 and newer limit unprivileged user namespaces, which Chromium's sand
 
 **Move a repository.** A project whose folder moved shows as missing, and its workspaces stay in `~/.satellite/worktrees/<project>`. Put the folder back and everything returns. To move it for good, remove the project in Satellite, run `git worktree repair` in the repository's new place, which reconnects its worktrees, and add it again. Satellite finds its workspaces once more when the folder kept its name.
 
-**Uninstall.** Archive your workspaces in Satellite first. `~/.satellite` holds their worktrees with any uncommitted work, so deleting that folder loses the work, and each repository keeps a record of those worktrees until `git worktree prune`. Cloud copies live in your Vercel account and stay there, so remove them in Settings, Cloud first.
+**Uninstall.** Archive your workspaces in Satellite first. `~/.satellite` holds their worktrees with any uncommitted work, so deleting that folder loses the work, and each repository keeps a record of those worktrees until `git worktree prune`. Cloud copies live in your Vercel account and stay there, so remove them in Settings, Cloud first. The base sandbox and the web app stay too, in the `satellite-cloud` project, which you delete on vercel.com.
 
 ## Run from source
 
