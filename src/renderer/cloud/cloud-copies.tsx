@@ -36,8 +36,9 @@ export function CloudCopies({ view, busy, ask }: { view: CloudView; busy: boolea
           if (madeAt === null) return;
           ask(() => invoke("cloud.act", { copy: id, act, unpushed, size, madeAt, since }));
         }}
-        onKeep={(id) => {
-          ask(() => invoke("cloud.tune", { copy: id, keep: true }));
+        onKeep={({ id, madeAt, since }) => {
+          if (madeAt === null) return;
+          ask(() => invoke("cloud.tune", { copy: id, keep: true, run: { madeAt, since } }));
         }}
       />
     </>

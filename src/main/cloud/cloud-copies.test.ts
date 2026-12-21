@@ -37,6 +37,11 @@ const signInCall = (id: string): SessionOpen => ({
   firstMessage: null,
 });
 const keptAt = Date.now();
+const keptRun = { madeAt: 1, since: keptAt };
+const runOf = (copy: { madeAt: number | null; since: number } | undefined) => ({
+  madeAt: copy?.madeAt ?? 0,
+  since: copy?.since ?? 0,
+});
 const seen = (unpushed: string, size: 2 | 4 | 8 | null = null, since = keptAt) => ({
   ...{ unpushed, size, madeAt: 1, since },
 });
@@ -881,7 +886,7 @@ describe("cloud copies", () => {
     const asleep = { state: "stopped", work: { names: ["fix/login"], more: 0 } };
     const { copies, shown, left, requests } = await kept({ ...asleep, savedStatus: "created" });
     requests.length = 0;
-    const tuned = copies.tune(id, keepOn);
+    const tuned = copies.tune(id, keepOn, keptRun);
     expect(shown()).toMatchObject({ state: "waking" });
     await tuned;
     const steps = requests
@@ -897,7 +902,7 @@ describe("cloud copies", () => {
     ]);
     expect(shown()).toMatchObject({ state: "asleep", keep: true, quiet: "15m", deletedAt: null });
     expect(left()).toMatchObject({ snapshotExpiration: 0, tags: { unpushed: "fix/login" } });
-    await copies.tune(id, { ...keepOn, keep: false });
+    await copies.tune(id, { ...keepOn, keep: false }, keptRun);
     expect(shown()?.keep).toBe(false);
     expect(shown()?.deletedAt).toBeGreaterThan(Date.now());
     await copies.stop();
@@ -911,7 +916,7 @@ describe("cloud copies", () => {
       unsure.make(`satellite-${id}`, { ...tags, snapshotExpiration: keep ? unusedMs : 0 });
       unsure.copies.follow(null);
       await unsure.follow();
-      const tuned = unsure.copies.tune(id, { keep });
+      const tuned = unsure.copies.tune(id, { keep }, runOf(unsure.shown()));
       await expect(tuned).rejects.toThrow("set your earlier choice again");
       const before = keep ? "expire" : "keep";
       expect(unsure.left()).toMatchObject({
@@ -972,19 +977,19 @@ describe("cloud copies", () => {
     await wrong.follow();
     expect(wrong.shown()?.keep).toBe(false);
     expect(wrong.shown()?.deletedAt).toBeGreaterThan(Date.now());
-    await wrong.copies.tune(id, { keep: true });
+    await wrong.copies.tune(id, { keep: true }, runOf(wrong.shown()));
     expect(wrong.shown()).toMatchObject({ state: "asleep", keep: true, deletedAt: null });
     await wrong.copies.stop();
 
     const dozed = await kept({ sleepsOnTune: true });
     await dozed.reads({ step: "ready" });
-    const tuned = dozed.copies.tune(id, { keep: true });
+    const tuned = dozed.copies.tune(id, { keep: true }, runOf(dozed.shown()));
     await expect(tuned).rejects.toThrow("set your earlier choice again");
     expect(dozed.left()).toMatchObject({ snapshotExpiration: unusedMs });
     await dozed.copies.stop();
 
     const stuck = await kept({ state: "stopped", stopFails: true });
-    await expect(stuck.copies.tune(id, { keep: true })).rejects.toThrow(
+    await expect(stuck.copies.tune(id, { keep: true }, runOf(stuck.shown()))).rejects.toThrow(
       "It answered Not now. That copy is awake now. Stop it when you don't need it.",
     );
     expect(stuck.shown()).toMatchObject({ state: "on" });
@@ -995,13 +1000,13 @@ describe("cloud copies", () => {
     const run = { madeAt: 1, since: keptAt };
     const quiet = { ...keepOn, keep: false };
     const { copies, left, requests } = await kept({ state: "stopped" });
-    await copies.tune(id, quiet);
+    await copies.tune(id, quiet, keptRun);
     expect(left()).toMatchObject({
       status: "stopped",
       tags: { settings: "claude 15m expire listed" },
     });
     expect(requests.some(({ query }) => query?.["resume"] !== undefined)).toBe(false);
-    await expect(copies.tune(id, { ...quiet, quiet: "2h" })).rejects.toThrow("Pro plan");
+    await expect(copies.tune(id, { ...quiet, quiet: "2h" }, keptRun)).rejects.toThrow("Pro plan");
     await expect(copies.setUp(id, "npm ci", "", run)).rejects.toThrow("Wake it first");
     await copies.stop();
 
@@ -1029,18 +1034,18 @@ describe("cloud copies", () => {
     expect(JSON.parse(sent ?? "")).toEqual({ variables: [{ name: "CI", value: "1" }] });
     moved.make(`satellite-${id}`, { tags: moved.left()?.["tags"], status: "stopped" });
     moved.requests.length = 0;
-    await expect(moved.copies.tune(id, quiet)).rejects.toThrow("changed meanwhile");
+    await expect(moved.copies.tune(id, quiet, keptRun)).rejects.toThrow("changed meanwhile");
     expect(moved.requests.some(({ method }) => method === "PATCH")).toBe(false);
     await moved.copies.stop();
 
     const wide = await kept({ network: { mode: "allow-all" }, refusesNetwork: true });
     wide.requests.length = 0;
-    await expect(wide.copies.tune(id, quiet)).rejects.toThrow("changed meanwhile");
+    await expect(wide.copies.tune(id, quiet, keptRun)).rejects.toThrow("changed meanwhile");
     expect(wide.requests.some(({ method }) => method === "PATCH")).toBe(false);
     const anywhere = { kind: "anywhere" } as const;
-    await expect(wide.copies.tune(id, { ...quiet, seenNetwork: anywhere })).rejects.toThrow(
-      "wider network",
-    );
+    await expect(
+      wide.copies.tune(id, { ...quiet, seenNetwork: anywhere }, keptRun),
+    ).rejects.toThrow("wider network");
     expect(wide.left()).toMatchObject({ status: "stopped" });
     await wide.copies.stop();
   });

@@ -337,7 +337,7 @@ export function WebWindow({
         askAct(here.copy, act, isWide ? panelHeaderId("cloud") : "cloud-header");
       }}
       onKeep={() => {
-        acts.keep(here.copy.id);
+        acts.keep(here.copy);
       }}
       onSettings={() => {
         setDrawer(false);
@@ -478,7 +478,7 @@ export function WebWindow({
                 askAct(here.copy, act, "cloud-header");
               }}
               onKeep={() => {
-                acts.keep(here.copy.id);
+                acts.keep(here.copy);
               }}
               notify={notify}
             />

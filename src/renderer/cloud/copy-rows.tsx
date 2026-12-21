@@ -40,7 +40,7 @@ export function CopyRows({
   returnFocusTo: string;
   onAsk: (asked: AskedAct | null) => void;
   onAct: (copy: CloudCopyView, act: CloudAct, size: CloudSize | null) => void;
-  onKeep?: (id: string) => void;
+  onKeep?: (copy: CloudCopyView) => void;
   onOpen?: (id: string) => void;
 }) {
   const now = useSharedNow();
@@ -94,7 +94,7 @@ export function CopyRows({
               disabled={isBusy(copy.id)}
               testId="cloud-keep"
               onClick={() => {
-                onKeep(copy.id);
+                onKeep(copy);
               }}
             >
               Keep

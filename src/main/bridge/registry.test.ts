@@ -1099,7 +1099,11 @@ describe("createBridgeRouter", () => {
     }
     noHandlerRan(handlers);
     const kept = await route("cloud.variables", { copy, variables: [one], ...held }, owner);
-    const tuned = await route("cloud.tune", { copy, network: listed, seenNetwork: listed }, owner);
+    const tune = { copy, network: listed, seenNetwork: listed, run };
+    expect(await route("cloud.tune", { ...tune, run: undefined }, owner)).toMatchObject({
+      ok: false,
+    });
+    const tuned = await route("cloud.tune", tune, owner);
     expect(tuned).toMatchObject({ ok: true });
     expect(kept).toMatchObject({ ok: true });
   });
