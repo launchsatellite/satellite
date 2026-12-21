@@ -19,7 +19,8 @@ async function chipReads(session: AppSession, state: RegExp, when: string): Prom
 export const cloudJourney: Journey = {
   name: "cloud",
   scenario: "cloud-settings",
-  builtOnly: "a packaged app proves its web app's login on the real address",
+  builtOnly:
+    "a packaged app proves its web app's login on the real address, so CI, which runs only packaged journeys, never runs this one",
   async run(session) {
     const { page } = session;
     await visible(session, "deck-plate", "at launch");

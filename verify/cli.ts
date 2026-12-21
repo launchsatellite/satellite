@@ -53,6 +53,7 @@ interface Arguments {
 }
 
 const webPrefix = "web-";
+const cloudPrefix = "cloud-";
 const defaultSteps = ["wait-for=app-window", "tree", "shot=window"];
 const textLimit = 2000;
 const pasteLimit = 1_000_000;
@@ -438,6 +439,11 @@ function parseArguments(argv: string[]): Arguments {
   }
   if (scenario.startsWith(webPrefix) && (target.kind !== "built" || realClaude)) {
     throw new Error("a web scenario runs only the built web app, without options but --keep");
+  }
+  if (scenario.startsWith(cloudPrefix) && target.kind === "packaged") {
+    throw new Error(
+      "a cloud scenario runs only a built app, since a packaged one proves its web app's login on the real address",
+    );
   }
   return {
     scenario,
