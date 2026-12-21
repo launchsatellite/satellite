@@ -42,7 +42,7 @@ Nothing of this exists for a person who never opens Settings, Cloud. Local proje
 - The machine speaks only through its grey readout, On with its time, Asleep, Waking, Stopping or Sleeps in. Colour stays with the agents, and only a copy that couldn't start takes `signal`, with the fix named.
 - The centre, the session tabs, the rail and Inbox work as for a local workspace, read from the copy. A cloud project has no archive, no profile choice and no extension helper, its worktrees are made by its agents, and its open files are read only. The rail's first panel is Cloud, with the size, when the copy stops at the latest, this month's use and the actions. The header carries a chip with the copy's state.
 - Cloud work that needs you joins the same Inbox with a Cloud chip and notifies like any other.
-- A project that exists only in the cloud is a plate with the badge and nothing tucked under. Clone to this Mac, or to this computer, clones its repository into a folder you pick.
+- A project that exists only in the cloud is a quiet row with the badge and nothing tucked under. Its Project settings hold only the Cloud section. Clone to this Mac, or to this computer, clones its repository into a folder you pick.
 - The Deck can have a cloud copy of its own, a sandbox with no repository. It tucks under the Deck's plate, needs no GitHub sign-in, and its size, quiet time, Keep and network are set from its Cloud panel. The files of the two Decks stay apart.
 - With Vercel signed out, cloud plates keep their last state, read only, with Connect.
 

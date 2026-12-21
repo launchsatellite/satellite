@@ -5,7 +5,6 @@ import { copyActs, showsSteps, type CopyAct } from "../cloud/cloud-words.ts";
 import { CopyReadout, thisComputer } from "../cloud/tucked-card.tsx";
 import { Icon, type IconName } from "../ui/icon.tsx";
 import { MenuItem, menuLine, menuLook } from "../ui/menu.tsx";
-import { useSharedNow } from "../ui/shared-now.ts";
 
 export interface CloneAct {
   state: "free" | "here" | "elsewhere";
@@ -53,8 +52,7 @@ function CloudItems({
   onConnect: (() => void) | undefined;
   onChoose: (act: CopyAct) => () => void;
 }) {
-  const now = useSharedNow();
-  const acts = onConnect === undefined ? copyActs(copy, now) : [];
+  const acts = onConnect === undefined ? copyActs(copy) : [];
   return (
     <Menu.Group>
       <Menu.GroupLabel className="flex h-7 items-center gap-2 px-2 text-[12px] text-dim">
