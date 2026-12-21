@@ -769,7 +769,7 @@ describe("cloud copies", () => {
       unsure.copies.follow(null);
       await unsure.follow();
       const tuned = unsure.copies.tune(id, { keep });
-      await expect(tuned).rejects.toThrow("put your earlier choice back");
+      await expect(tuned).rejects.toThrow("set your earlier choice again");
       const before = keep ? "expire" : "keep";
       expect(unsure.left()).toMatchObject({
         snapshotExpiration: keep ? unusedMs : 0,
@@ -812,7 +812,7 @@ describe("cloud copies", () => {
     const dozed = await kept({ sleepsOnTune: true });
     await dozed.reads({ step: "ready" });
     const tuned = dozed.copies.tune(id, { keep: true });
-    await expect(tuned).rejects.toThrow("put your earlier choice back");
+    await expect(tuned).rejects.toThrow("set your earlier choice again");
     expect(dozed.left()).toMatchObject({ snapshotExpiration: unusedMs });
     await dozed.copies.stop();
   });

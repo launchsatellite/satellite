@@ -29,7 +29,10 @@ const quietFor = (minutes: number, status: "working" | "idle" = "idle") => ({
   setup: "none" as const,
 });
 
-async function renewed(minutes: number, { refuses = false, breaks = false, sleeps = false } = {}) {
+async function renewed(
+  minutes: number,
+  { refuses = false, breaks = false, sleeps = false, older = false } = {},
+) {
   const requests: CloudRequest[] = [];
   const tags = { satellite: "project", settings: "claude 30m expire listed", unpushed: "-" };
   const sandbox = {
@@ -38,7 +41,7 @@ async function renewed(minutes: number, { refuses = false, breaks = false, sleep
   };
   const report = {
     ...{ version: "1", stamp: "a".repeat(64), step: "ready", setup: "none", problem: null },
-    ...{ setupCommand: "", variables: [] },
+    ...(older ? {} : { setupCommand: "", variables: [] }),
     ...{ github: null, unpushed: { names: ["fix/login"], more: 0 }, workspaces: [], agents: [] },
     ...quietFor(minutes),
   };
@@ -95,6 +98,7 @@ describe("keeping a copy on", () => {
       tags: { satellite: "project", settings: "claude 30m expire listed", unpushed },
     });
     expect(steps).toEqual([noted("? fix/login"), { stop: true }, noted("fix/login")]);
+    expect((await renewed(45, { older: true })).outcome).toBe("stopped");
     const slept = await renewed(45, { sleeps: true });
     expect(slept.outcome).toBe("stopped");
     expect(slept.requests.findLast(({ method }) => method === "PATCH")?.body).toMatchObject({
