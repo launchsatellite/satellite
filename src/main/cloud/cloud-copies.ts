@@ -83,6 +83,7 @@ interface ActDetails {
   readonly unpushed: string;
   readonly size: CloudSize | null;
   readonly madeAt: number;
+  readonly since: number;
 }
 interface Known extends ReadCopy {
   readonly isNew: boolean;
@@ -429,7 +430,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
     of: Team,
     one: Known,
     act: CloudAct,
-    { unpushed, size, madeAt }: ActDetails,
+    { unpushed, size, madeAt }: Omit<ActDetails, "since">,
     signal: AbortSignal,
   ) => {
     const client = await reach(of, act === "wake" ? AbortSignal.timeout(undoMs) : signal);
@@ -576,15 +577,20 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
   };
 
   return {
-    act: (id: string, act: CloudAct, { unpushed, size, madeAt }: ActDetails): Promise<void> =>
+    act: (
+      id: string,
+      act: CloudAct,
+      { unpushed, size, madeAt, since }: ActDetails,
+    ): Promise<void> =>
       alone(
         id,
-        ({ copy: { kind, state, madeAt: held }, report }, { plan }) => {
+        ({ copy: { kind, state, madeAt: held, changedAt }, report }, { plan }) => {
           const fits =
             act === "retry"
               ? kind === "project" && state === "on" && report?.step === "failed"
               : fitsAct(act, state);
-          if (!fits || held !== madeAt) throw new BridgeFailure("refused", movedOn);
+          const isOther = held !== madeAt || changedAt !== since;
+          if (!fits || isOther) throw new BridgeFailure("refused", movedOn);
           if (size === 8 && isFree(plan)) throw new BridgeFailure("refused", needsPro);
           return act;
         },

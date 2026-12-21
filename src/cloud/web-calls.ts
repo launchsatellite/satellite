@@ -35,7 +35,12 @@ const webCode = z.enum([
 
 export const webCall = z.discriminatedUnion("call", [
   z.strictObject({ call: z.literal("list") }),
-  z.strictObject({ call: z.literal("report"), copy, since: kitCalls.report.shape.since }),
+  z.strictObject({
+    call: z.literal("report"),
+    copy,
+    session: vercelId,
+    since: kitCalls.report.shape.since,
+  }),
   z.strictObject({
     call: z.literal("ask"),
     copy,

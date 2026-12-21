@@ -267,6 +267,7 @@ async function resultOf(client: CloudClient, asked: WebCall): Promise<WebAnswer<
     }
     case "report": {
       const copy = await copyOn(client, asked.copy);
+      if (copy.session !== asked.session) throw new ActRefusal("changed", movedOn);
       return { ok: true, value: await reportOf(client, copy, asked.since) };
     }
     case "ask":

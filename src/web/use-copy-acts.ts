@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { unpushedMoved } from "../cloud/act-rules.ts";
 import type { CloudAct, CloudCopyView, CloudSize } from "../shared/bridge-contract.ts";
 import { invoke } from "../renderer/bridge/bridge-client.ts";
 import type { AskedAct } from "../renderer/cloud/copy-rows.tsx";
@@ -20,19 +21,25 @@ export function useCopyActs(follower: CopyFollower, notify: Notify): CopyActs {
     setAsked(next);
     setAskedFrom(returnFocusTo);
   };
-  const run = async (
-    { id, unpushed, madeAt }: CloudCopyView,
-    act: CloudAct,
-    size: CloudSize | null,
-  ) => {
+  const [refused, setRefused] = useState<readonly CloudCopyView[]>([]);
+  const { copies } = follower.read();
+  const nowOf = (one: CloudCopyView) => copies?.find(({ id }) => id === one.id);
+  const waiting = refused.filter((one) => nowOf(one)?.madeAt === one.madeAt);
+  const ready = waiting.find((one) => nowOf(one)?.unpushed !== one.unpushed);
+  const again = asked === null && ready !== undefined ? nowOf(ready) : undefined;
+  if (again !== undefined) {
+    setRefused(waiting.filter((one) => one !== ready));
+    const { id, madeAt, since } = again;
+    ask({ id, act: "remove", madeAt, since });
+  } else if (waiting.length !== refused.length) setRefused(waiting);
+  const run = async (copy: CloudCopyView, act: CloudAct, size: CloudSize | null) => {
+    const { id, unpushed, madeAt, since } = copy;
     if (madeAt === null) return;
-    const answer = await invoke("cloud.act", { copy: id, act, unpushed, size, madeAt });
+    setRefused((all) => all.filter((one) => one.id !== id));
+    const answer = await invoke("cloud.act", { copy: id, act, unpushed, size, madeAt, since });
     if (answer.ok) return;
     notify(answer.error.message, "error");
-    const now = follower.read().copies?.find((copy) => copy.id === id);
-    if (act === "remove" && now !== undefined && now.unpushed !== unpushed) {
-      setAsked((other) => other ?? { id, act, madeAt });
-    }
+    if (answer.error.message === unpushedMoved) setRefused((all) => [...all, copy]);
   };
   const keep = async (id: string) => {
     const answer = await invoke("cloud.tune", { copy: id, keep: true });
