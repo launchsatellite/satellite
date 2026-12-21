@@ -199,7 +199,7 @@ describe("createWebTerminals", () => {
     terminals.write({ id, data: "\r" });
     terminals.write({ id, data: "\r" });
     expect(tell.mock.calls).toEqual([
-      [{ call: "key", copy: place, id, name: "AnswerKey", since: 7 }],
+      [{ call: "key", copy: place, session: "ses_1", id, name: "AnswerKey", since: 7 }],
     ]);
   });
 

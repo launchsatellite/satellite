@@ -216,9 +216,11 @@ export function createWebTerminals(
     if (copy === null || session === undefined || name === undefined) return;
     one.isTelling = true;
     const { id, since } = session;
-    void api.tell({ call: "key", copy: copy.id, id, name, since }).finally(() => {
-      one.isTelling = false;
-    });
+    void api
+      .tell({ call: "key", copy: copy.id, session: copy.session, id, name, since })
+      .finally(() => {
+        one.isTelling = false;
+      });
   };
 
   return {

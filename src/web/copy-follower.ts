@@ -320,6 +320,14 @@ export function createCopyFollower(api: WebApi) {
     await ask();
   };
 
+  const running = (place: string): RunningCopy | null => {
+    const one = known?.get(place);
+    if (one?.copy.state !== "on" || !one.hasOpened) return null;
+    const { id, session } = one.copy;
+    const sessions = one.report?.sessions ?? [];
+    return { id, session, isBusy: acting.has(place), sessions };
+  };
+
   return {
     read: (): Followed => followed,
     subscribe: (listener: () => void) => {
@@ -363,17 +371,12 @@ export function createCopyFollower(api: WebApi) {
       if (!reply.ok) await reading.get(place)?.done;
       return resultOf(reply);
     },
-    running: (place: string): RunningCopy | null => {
-      const one = known?.get(place);
-      if (one?.copy.state !== "on" || !one.hasOpened) return null;
-      const { id, session } = one.copy;
-      const sessions = one.report?.sessions ?? [];
-      return { id, session, isBusy: acting.has(place), sessions };
-    },
-    end: async (place: string, session: string): Promise<BridgeResult<Record<string, never>>> => {
-      const one = known?.get(place);
-      if (one?.copy.state !== "on") return refused("refused", "That copy isn't on.");
-      return resultOf(await api.tell({ call: "close", copy: one.copy.id, id: session }));
+    running,
+    end: async (place: string, id: string): Promise<BridgeResult<Record<string, never>>> => {
+      const copy = running(place);
+      if (copy === null) return refused("refused", "That copy isn't on.");
+      if (copy.isBusy) return refused("limit", "Satellite is still working on that copy.");
+      return resultOf(await api.tell({ call: "close", copy: copy.id, session: copy.session, id }));
     },
     lookAgain: () => void askAnew(),
     follow: (place: string | null) => {
