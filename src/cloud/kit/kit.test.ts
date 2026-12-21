@@ -381,5 +381,13 @@ ${tmux.slice(tmux.indexOf("\n") + 1)}`;
     call("prepare", { copy: "deck", repository: null, setup: "" });
     expect(call("ask", { channel: "projects.remove", request: {} }).stderr).toContain("channel");
     expect(() => kitArguments("close", { id: "x; rm" })).toThrow();
+    const open = {
+      ...{ id: copy, program: "custom", agent: null, workspace: "main", firstMessage: null },
+      command: ["bash", "-c", "true\0"],
+    };
+    expect(() => kitArguments("open", open)).toThrow();
+    expect(() =>
+      kitArguments("open", { ...open, command: ["bash", "-c", "true", ""] }),
+    ).not.toThrow();
   }, 60_000);
 });

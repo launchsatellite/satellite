@@ -43,7 +43,15 @@ export const problemChars = 300;
 export const unpushedNames = 50;
 const time = z.int().nonnegative();
 const stamp = z.string().regex(/^[0-9a-f]{64}$/);
-const commandWords = z.array(z.string().max(4096)).min(1).max(101);
+const commandWords = z
+  .array(
+    z
+      .string()
+      .max(4096)
+      .regex(/^[^\0]*$/),
+  )
+  .min(1)
+  .max(101);
 export const copyId = z.union([z.uuid(), z.literal("deck"), z.literal("base")]);
 const copyStep = z.enum(["github", "clone", "setup", "ready", "failed"]);
 
