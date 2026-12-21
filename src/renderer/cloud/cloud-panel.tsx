@@ -44,7 +44,7 @@ export function CloudPanel({
   copy: CloudCopyView;
   onAct: (act: CopyAct) => void;
   onKeep: () => void;
-  onSettings: () => void;
+  onSettings: (() => void) | undefined;
 }) {
   const now = useSharedNow();
   const acts = copyActs(copy);
@@ -109,9 +109,16 @@ export function CloudPanel({
             </Button>
           </span>
         )}
-        <Button variant="secondary" size="small" testId="cloud-panel-settings" onClick={onSettings}>
-          Settings
-        </Button>
+        {onSettings !== undefined && (
+          <Button
+            variant="secondary"
+            size="small"
+            testId="cloud-panel-settings"
+            onClick={onSettings}
+          >
+            Settings
+          </Button>
+        )}
       </div>
     </div>
   );
