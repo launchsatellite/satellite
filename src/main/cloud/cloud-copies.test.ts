@@ -164,6 +164,7 @@ function cloudWith({
       return [{ sandbox }];
     }
     if (method === "DELETE") {
+      if (forkFails === true && sandbox === null) throw new CloudRefusal(404, "Not found.");
       sandbox = null;
       return [{}];
     }
@@ -443,6 +444,7 @@ describe("cloud copies", () => {
       },
       { timeout: 8000 },
     );
+    expect(shown()?.problem).toContain("may be left in satellite-cloud");
     make(`satellite-${id}`, {
       tags: { satellite: "project", settings: "claude 30m expire listed", repository: "acme/shop" },
     });
