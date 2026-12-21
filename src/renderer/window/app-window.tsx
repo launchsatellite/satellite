@@ -446,8 +446,13 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const page = gone ? null : openPage;
   if (openPage?.kind === "new-workspace" && projects?.length === 0) setPage(null);
   if (openPage?.kind === "copy-settings" && pageAlone === undefined) {
-    setPage(null);
-    setLanded((count) => count + 1);
+    const paired = signedOut ? undefined : projectOf(openPage.copyId);
+    if (paired === undefined) {
+      setPage(null);
+      setLanded((count) => count + 1);
+    } else {
+      setPage({ kind: "repo", projectId: paired, section: "project-cloud" });
+    }
   }
   const addCloudCopy = useCallback((projectId: string) => {
     setPage({ kind: "cloud-copy", projectId });
@@ -981,7 +986,8 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       ? undefined
       : selectedProject;
   const agentsOf = page?.kind === "agents" || boardShown ? onlyProject : undefined;
-  const aboutRepo = pageRepo ?? agentsOf ?? removable;
+  const aboutRepo =
+    openPage?.kind === "copy-settings" ? undefined : (pageRepo ?? agentsOf ?? removable);
   const aboutPinned = aboutRepo !== undefined && pinned.has(aboutRepo.id);
   const isPinned = removable !== undefined && pinned.has(removable.id);
   const removableGroup = projects?.filter(({ id }) => pinned.has(id) === isPinned) ?? [];
@@ -2871,13 +2877,15 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
           onSettings={
             copyHere.repository === null
               ? undefined
-              : () => {
-                  setPage(
-                    copyOwner === undefined
-                      ? { kind: "copy-settings", copyId: copyHere.id }
-                      : { kind: "repo", projectId: copyOwner, section: "project-cloud" },
-                  );
-                }
+              : copyOwner !== undefined
+                ? () => {
+                    setPage({ kind: "repo", projectId: copyOwner, section: "project-cloud" });
+                  }
+                : alone.has(copyHere.id)
+                  ? () => {
+                      setPage({ kind: "copy-settings", copyId: copyHere.id });
+                    }
+                  : undefined
           }
           settings={
             copyHere.repository === null &&

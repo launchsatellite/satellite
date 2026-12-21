@@ -10,6 +10,7 @@ import { visibleText } from "../../shared/visible-text.ts";
 import { SignInTerminal } from "../profiles/sign-in-terminal.tsx";
 import { Button } from "../ui/button.tsx";
 import { Input } from "../ui/input.tsx";
+import { focusOnLeave } from "../ui/focus-on-leave.ts";
 import { Segmented } from "../ui/segmented.tsx";
 import { useSharedNow } from "../ui/shared-now.ts";
 import type { Notify } from "../ui/toast.tsx";
@@ -532,8 +533,8 @@ export function CloudSettings({
   const locked = busy || !(asleep || copy.state === "on");
   const now = useSharedNow();
   const deletion = deletionSentence(copy, now);
-  const deleted = isDeleted(copy, now);
-  const acts = copyActs(copy, now);
+  const deleted = isDeleted(copy);
+  const acts = copyActs(copy);
   const run = (act: CopyAct["act"]) => {
     const found = acts.find((one) => one.act === act);
     return (
@@ -574,36 +575,38 @@ export function CloudSettings({
         </h3>
       )}
       {!isDeckCopy && deletion !== null && (
-        <CloudCard name={deleted ? "Deleted" : "Deleted soon"} testId="cloud-deletion">
-          <Row name={deleted ? "Its files are gone" : "Nobody used this copy"} detail={deletion}>
-            {!deleted && (
-              <>
-                <Button
-                  variant="secondary"
-                  size="small"
-                  testId="cloud-deletion-wake"
-                  disabled={busy}
-                  onClick={() => {
-                    run("wake")?.();
-                  }}
-                >
-                  Wake
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="small"
-                  testId="cloud-deletion-keep"
-                  disabled={busy}
-                  onClick={() => {
-                    void tune({ keep: true });
-                  }}
-                >
-                  Keep
-                </Button>
-              </>
-            )}
-          </Row>
-        </CloudCard>
+        <div ref={focusOnLeave(() => document.getElementById("project-cloud-title"))}>
+          <CloudCard name={deleted ? "Deleted" : "Deleted soon"} testId="cloud-deletion">
+            <Row name={deleted ? "Its files are gone" : "Nobody used this copy"} detail={deletion}>
+              {!deleted && (
+                <>
+                  <Button
+                    variant="secondary"
+                    size="small"
+                    testId="cloud-deletion-wake"
+                    disabled={busy}
+                    onClick={() => {
+                      run("wake")?.();
+                    }}
+                  >
+                    Wake
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="small"
+                    testId="cloud-deletion-keep"
+                    disabled={busy}
+                    onClick={() => {
+                      void tune({ keep: true });
+                    }}
+                  >
+                    Keep
+                  </Button>
+                </>
+              )}
+            </Row>
+          </CloudCard>
+        </div>
       )}
       {!deleted && (
         <>

@@ -3,6 +3,7 @@ import { deckId, minuteMs } from "../cloud/cloud-copy.ts";
 import { quietAt } from "../cloud/copy-quiet.ts";
 import { placeOf, shownCopy, type Doing, type ViewedCopy } from "../cloud/copy-view.ts";
 import type { WebBase, WebCopy } from "../cloud/web-calls.ts";
+import { hasFilesGone } from "../shared/cloud-choices.ts";
 import type {
   BridgeErrorCode,
   BridgeRequest,
@@ -106,7 +107,7 @@ export function problemResult(problem: WebProblem): BridgeResult<never> {
 }
 
 function callOf(
-  { id, kind, state, session }: WebCopy,
+  { id, kind, state, session, deletedAt }: WebCopy,
   { act, unpushed, size }: ActRequest,
 ): WebActCall | undefined {
   const seen = { copy: id, state, session };
@@ -114,7 +115,7 @@ function callOf(
     case "resize":
       return size === null ? undefined : { call: act, ...seen, size };
     case "remove":
-      return { call: act, ...seen, unpushed };
+      return { call: act, ...seen, unpushed, gone: hasFilesGone({ deletedAt }) };
     case "retry":
       return kind === "deck" ? undefined : { call: act, ...seen };
     case "stop":

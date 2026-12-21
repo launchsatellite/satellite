@@ -1,5 +1,11 @@
 import type { ReactNode } from "react";
-import { copyActs, isOpen, stateNames, type CopyAct } from "../renderer/cloud/cloud-words.ts";
+import {
+  copyActs,
+  isDeleted,
+  isOpen,
+  stateNames,
+  type CopyAct,
+} from "../renderer/cloud/cloud-words.ts";
 import { ageWords } from "../renderer/processes/process-words.ts";
 import { workspaceLabel } from "../renderer/projects/use-projects.ts";
 import { DialogShell } from "../renderer/ui/dialog.tsx";
@@ -67,7 +73,6 @@ export function PhoneCopyBar({
   onBack: () => void;
   onMore: () => void;
 }) {
-  const now = useSharedNow();
   const isMain = workspace.key === "main";
   return (
     <PhoneBar testId="cloud-header">
@@ -92,7 +97,7 @@ export function PhoneCopyBar({
           expanded={railShown}
         />
       )}
-      {(isOpen(copy) || copyActs(copy, now).length > 0) && (
+      {(isOpen(copy) || copyActs(copy).length > 0) && (
         <PhoneButton icon="more" label="More" testId="phone-more" onClick={onMore} />
       )}
     </PhoneBar>
@@ -118,8 +123,10 @@ export function PhoneCopySheet({
   const state =
     copy.state === "on" && copy.since > 0
       ? `On for ${ageWords(Math.max(0, now - copy.since))}`
-      : stateNames[copy.state];
-  const acts = copyActs(copy, now);
+      : isDeleted(copy)
+        ? "Deleted"
+        : stateNames[copy.state];
+  const acts = copyActs(copy);
   const removal = acts.find(({ act }) => act === "remove");
   const notes: Partial<Record<CloudAct, string>> = {
     stop: "Keeps every file",
