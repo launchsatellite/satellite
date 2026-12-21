@@ -112,6 +112,12 @@ export function ProjectMenu({
     label: "Show its agents",
     run: onShowAgents,
   };
+  const settings: Item = {
+    key: "settings",
+    icon: "settings",
+    label: "Project settings",
+    run: onSettings,
+  };
   const cloneItem: Item | undefined =
     clone &&
     (clone.state === "here" || clone.orphan !== null
@@ -145,11 +151,12 @@ export function ProjectMenu({
           } as const,
         ]),
     showAgents,
-    { key: "settings", icon: "settings", label: "Project settings", run: onSettings },
+    settings,
     { key: "up", label: "Move up", run: onMoveUp, moves: true },
     { key: "down", label: "Move down", run: onMoveDown, moves: true },
   ];
-  const items = cloneItem === undefined ? localItems : [cloneItem, showAgents];
+  const aloneItems = onConnect === undefined ? [showAgents, settings] : [showAgents];
+  const items = cloneItem === undefined ? localItems : [cloneItem, ...aloneItems];
   const removeLabel = clone === undefined ? "Remove the cloud copy…" : "Remove from the cloud…";
   const choose =
     (run: () => void, moves = false, keepsFocus = moves) =>

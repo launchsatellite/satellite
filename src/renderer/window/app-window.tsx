@@ -166,6 +166,7 @@ import { boardKeys } from "../board/board-layout.ts";
 import { useBoard } from "../board/use-board.ts";
 import { withUniqueTestIds } from "../ui/unique-test-ids.ts";
 import type { CentreFiles } from "../sessions/session-tabs.tsx";
+import { Page } from "./page.tsx";
 import { ColumnDivider } from "./column-divider.tsx";
 import { fitColumns, railFoldsBelow, reachableColumns, type RailShape } from "./columns.ts";
 import { FolderMissing } from "./empty-states.tsx";
@@ -181,7 +182,8 @@ type Shown =
   | { kind: "inbox" }
   | { kind: "repo"; projectId: string; section?: string }
   | { kind: "new-workspace"; projectId: string }
-  | { kind: "cloud-copy"; projectId: string };
+  | { kind: "cloud-copy"; projectId: string }
+  | { kind: "copy-settings"; copyId: string };
 
 const onlyCloud: ReadonlySet<PanelId> = new Set(["cloud"]);
 interface AskedAct {
@@ -434,10 +436,13 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const closing = useCloseSession(sessions);
   const askToCloseSession = closing.ask;
   const [openPage, setPage] = useState<Shown | null>(null);
+  const [landed, setLanded] = useState(0);
   const pageRepo =
     openPage?.kind === "repo" ? projects?.find(({ id }) => id === openPage.projectId) : undefined;
   const pageSection = openPage?.kind === "repo" ? openPage.section : undefined;
-  const pageCopy = signedOut ? undefined : pageRepo && copyOf.get(pageRepo.id);
+  const pageAlone =
+    openPage?.kind === "copy-settings" && !signedOut ? alone.get(openPage.copyId) : undefined;
+  const pageCopy = signedOut ? undefined : (pageAlone ?? (pageRepo && copyOf.get(pageRepo.id)));
   const cloudProject =
     openPage?.kind === "cloud-copy"
       ? projects?.find(({ id }) => id === openPage.projectId)
@@ -447,6 +452,15 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     (openPage?.kind === "cloud-copy" && (cloudProject === undefined || cloud === null));
   const page = gone ? null : openPage;
   if (openPage?.kind === "new-workspace" && projects?.length === 0) setPage(null);
+  if (openPage?.kind === "copy-settings" && pageAlone === undefined) {
+    const paired = signedOut ? undefined : projectOf(openPage.copyId);
+    if (paired === undefined) {
+      setPage(null);
+      setLanded((count) => count + 1);
+    } else {
+      setPage({ kind: "repo", projectId: paired, section: "project-cloud" });
+    }
+  }
   const addCloudCopy = useCallback((projectId: string) => {
     setPage({ kind: "cloud-copy", projectId });
   }, []);
@@ -769,7 +783,6 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const closeCheck = useCallback(() => {
     setChecking(false);
   }, []);
-  const [landed, setLanded] = useState(0);
   const choose = useCallback(
     (ref: WorkspaceRef) => {
       const owner = projectOf(ref.projectId);
@@ -963,7 +976,8 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       ? undefined
       : selectedProject;
   const agentsOf = page?.kind === "agents" || boardShown ? onlyProject : undefined;
-  const aboutRepo = pageRepo ?? agentsOf ?? removable;
+  const aboutRepo =
+    openPage?.kind === "copy-settings" ? undefined : (pageRepo ?? agentsOf ?? removable);
   const aboutPinned = aboutRepo !== undefined && pinned.has(aboutRepo.id);
   const isPinned = removable !== undefined && pinned.has(removable.id);
   const removableGroup = projects?.filter(({ id }) => pinned.has(id) === isPinned) ?? [];
@@ -1548,9 +1562,13 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const openAbout = useCallback(
     (project: ProjectView) => {
       if (creating) return;
-      setPage({ kind: "repo", projectId: project.id });
+      setPage(
+        alone.has(project.id)
+          ? { kind: "copy-settings", copyId: project.id }
+          : { kind: "repo", projectId: project.id },
+      );
     },
-    [creating],
+    [creating, alone],
   );
   const askArchive = useCallback((project: ProjectView, workspace: WorkspaceView) => {
     setArchiving({ project, workspace });
@@ -1786,7 +1804,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       if (active !== null && active !== document.body && active.isConnected) return;
       firstVisible([
         "[data-testid='start-page'] button",
-        "[aria-label='Sidebar'] nav [draggable='true'] button",
+        "[aria-label='Sidebar'] nav [draggable] button",
         "[aria-label='Sidebar'] button[aria-label='Add a project']",
         "[data-testid='sidebar-show']",
       ])?.focus();
@@ -2820,6 +2838,21 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
           },
         };
   const reads = (id: PanelId) => railReads && panels.isOpen(id);
+  const cloudSection = pageCopy !== undefined && (
+    <CloudSettings
+      key={pageCopy.id}
+      copy={pageCopy}
+      pro={isPro(cloud)}
+      onAct={(act) => {
+        askAct(pageCopy, act, "project-settings-back");
+      }}
+      onTune={(tuning) => invoke("cloud.tune", { copy: pageCopy.id, ...tuning })}
+      onSetup={(setup) => invoke("cloud.setup", { copy: pageCopy.id, setup })}
+      onVariables={(variables) => invoke("cloud.variables", { copy: pageCopy.id, variables })}
+      onAskLink={askTerminalLink}
+      notify={notify}
+    />
+  );
   const copyOwner = copyHere && projectOf(copyHere.id);
   const cloudPanel: PanelView | false = copyHere !== undefined &&
     !signedOut && {
@@ -2835,11 +2868,15 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
             keepCopy(copyHere);
           }}
           onSettings={
-            copyOwner === undefined
-              ? undefined
-              : () => {
+            copyOwner !== undefined
+              ? () => {
                   setPage({ kind: "repo", projectId: copyOwner, section: "project-cloud" });
                 }
+              : alone.has(copyHere.id)
+                ? () => {
+                    setPage({ kind: "copy-settings", copyId: copyHere.id });
+                  }
+                : undefined
           }
         />
       ),
@@ -3070,29 +3107,33 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                   frame={frameLook}
                   edges={centreEdges}
                 />
+              ) : pageAlone !== undefined ? (
+                <Page
+                  key={pageAlone.id}
+                  parent={{
+                    name: cloudPlace(pageAlone).name,
+                    onOpen: () => {
+                      showProjectAgents(pageAlone.id);
+                    },
+                  }}
+                  here="Project settings"
+                  title={visibleText(cloudPlace(pageAlone).name)}
+                  lead="How this project runs in the cloud."
+                  testId="project-settings"
+                  returnTo="cloud-header"
+                  focusFirst="[data-testid='project-settings-back']"
+                  onBack={closePage}
+                  start={sidebarLead}
+                  frame={frameLook}
+                  edges={centreEdges}
+                >
+                  {cloudSection}
+                </Page>
               ) : pageRepo !== undefined ? (
                 <ProjectSettings
                   key={`${pageRepo.id}/${pageSection ?? ""}`}
                   section={pageSection}
-                  cloud={
-                    pageCopy !== undefined && (
-                      <CloudSettings
-                        key={pageCopy.id}
-                        copy={pageCopy}
-                        pro={isPro(cloud)}
-                        onAct={(act) => {
-                          askAct(pageCopy, act, "project-settings-back");
-                        }}
-                        onTune={(tuning) => invoke("cloud.tune", { copy: pageCopy.id, ...tuning })}
-                        onSetup={(setup) => invoke("cloud.setup", { copy: pageCopy.id, setup })}
-                        onVariables={(variables) =>
-                          invoke("cloud.variables", { copy: pageCopy.id, variables })
-                        }
-                        onAskLink={askTerminalLink}
-                        notify={notify}
-                      />
-                    )
-                  }
+                  cloud={cloudSection}
                   project={pageRepo}
                   sessions={runningHere(pageRepo, openAgents, () => 0).sessions}
                   onShowAgents={() => {
