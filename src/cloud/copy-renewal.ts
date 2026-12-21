@@ -70,7 +70,8 @@ export async function stopNoted(
   try {
     await note(client, { ...copy, unpushed: soFar }, left);
   } catch (error) {
-    console.error("Satellite couldn't finish the note of a stopped copy", error);
+    const status = error instanceof CloudRefusal ? ` ${String(error.status)}` : "";
+    console.error(`Satellite couldn't finish the note of a stopped copy.${status}`);
   }
 }
 
