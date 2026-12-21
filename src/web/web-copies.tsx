@@ -15,22 +15,24 @@ export function WebCopies({
   onProblem: (message: string) => void;
 }) {
   const [asked, setAsked] = useState<AskedAct | null>(null);
-  const [refused, setRefused] = useState<CloudCopyView | null>(null);
-  const again = copies?.find(({ id }) => id === refused?.id);
-  if (refused !== null && again?.madeAt !== refused.madeAt) setRefused(null);
-  else if (refused !== null && again !== undefined && again.unpushed !== refused.unpushed) {
-    setRefused(null);
+  const [refused, setRefused] = useState<readonly CloudCopyView[]>([]);
+  const nowOf = (one: CloudCopyView) => copies?.find(({ id }) => id === one.id);
+  const waiting = refused.filter((one) => nowOf(one)?.madeAt === one.madeAt);
+  const ready = waiting.find((one) => nowOf(one)?.unpushed !== one.unpushed);
+  const again = asked === null && ready !== undefined ? nowOf(ready) : undefined;
+  if (again !== undefined) {
+    setRefused(waiting.filter((one) => one !== ready));
     const { id, madeAt, since } = again;
-    setAsked((other) => other ?? { id, act: "remove", madeAt, since });
-  }
+    setAsked({ id, act: "remove", madeAt, since });
+  } else if (waiting.length !== refused.length) setRefused(waiting);
   const run = async (copy: CloudCopyView, act: CloudAct, size: CloudSize | null) => {
     const { id, unpushed, madeAt, since } = copy;
     if (madeAt === null) return;
-    setRefused(null);
+    setRefused((all) => all.filter((one) => one.id !== id));
     const answer = await invoke("cloud.act", { copy: id, act, unpushed, size, madeAt, since });
     if (answer.ok) return;
     onProblem(answer.error.message);
-    if (answer.error.message === unpushedMoved) setRefused(copy);
+    if (answer.error.message === unpushedMoved) setRefused((all) => [...all, copy]);
   };
   return (
     <section className="min-h-0 flex-1 overflow-y-auto">
