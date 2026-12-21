@@ -174,6 +174,10 @@ export interface CopyNeeding extends Omit<Needing, "owner"> {
   readonly since: number;
 }
 
+function titlesOf(report: CopyReport | null): string {
+  return JSON.stringify(report?.sessions.map(({ id, title }) => [id, title]) ?? []);
+}
+
 export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, changed: () => void) {
   let team: Team | null = null;
   let following = new AbortController();
@@ -225,7 +229,8 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
             at === null || one.quietAt === null
               ? at !== one.quietAt
               : Math.abs(at - one.quietAt) > sameMs;
-          if (moved || next.stamp !== one.report?.stamp || one.problem !== null) {
+          const isRenamed = titlesOf(next) !== titlesOf(one.report);
+          if (moved || isRenamed || next.stamp !== one.report?.stamp || one.problem !== null) {
             one.quietAt = at;
             one.report = next;
             one.problem = null;
