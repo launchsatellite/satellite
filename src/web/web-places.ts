@@ -10,7 +10,7 @@ export type WebPlace =
   | { readonly page: "copy"; readonly copy: string; readonly workspace: WorkspaceKey };
 export type WebPlaces = ReturnType<typeof createWebPlaces>;
 interface Browser {
-  readonly location: Pick<Location, "hash" | "pathname">;
+  readonly location: Pick<Location, "hash" | "pathname" | "search">;
   readonly history: Pick<History, "state" | "pushState" | "replaceState" | "back">;
   readonly addEventListener: (type: "popstate", listener: () => void) => void;
 }
@@ -67,7 +67,7 @@ export function createWebPlaces(browser: Browser, last: string | null) {
   const write = (next: WebPlace, isNew: boolean, isCovered = false) => {
     const workspace = next.page === "copy" ? next.workspace : "main";
     const state = { workspace, hasBefore: isNew || keptNow().hasBefore, isCovered };
-    const address = `${location.pathname}${hashOf(next)}`;
+    const address = `${location.pathname}${location.search}${hashOf(next)}`;
     if (isNew) history.pushState(state, "", address);
     else history.replaceState(state, "", address);
     show();
@@ -90,7 +90,8 @@ export function createWebPlaces(browser: Browser, last: string | null) {
       return;
     }
     show();
-    if (place.page === "copies" && location.hash !== "") write(copies, false);
+    const isUnread = place.page === "copies" && location.hash !== "";
+    if (isUnread || history.state === null) write(place, false);
   };
   heed();
   browser.addEventListener("popstate", heed);
@@ -125,7 +126,8 @@ export function createWebPlaces(browser: Browser, last: string | null) {
     },
     adding: () => keptNow().adding,
     keepAdding: (adding: string | null) => {
-      history.replaceState({ ...keptNow(), adding }, "", `${location.pathname}${hashOf(place)}`);
+      const address = `${location.pathname}${location.search}${hashOf(place)}`;
+      history.replaceState({ ...keptNow(), adding }, "", address);
     },
     back: () => {
       if (keptNow().hasBefore) history.back();

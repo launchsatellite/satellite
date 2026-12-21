@@ -7,7 +7,7 @@ import type { CloudSend } from "../../cloud/cloud-client.ts";
 import { vercelId } from "../../cloud/cloud-copy.ts";
 import type { CloudTeam, CloudWeb } from "../../shared/bridge-contract.ts";
 import { visibleText } from "../../shared/visible-text.ts";
-import { BridgeFailure } from "../bridge/registry.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
 import {
   addressesOf,
   ensureProject,

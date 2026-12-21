@@ -5,7 +5,8 @@ import {
   type WorkspaceRef,
 } from "../../shared/bridge-contract.ts";
 import { pageSignal } from "../bridge/page-signal.ts";
-import { BridgeFailure, type BridgeHandlers, type BridgeOwner } from "../bridge/registry.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
+import type { BridgeHandlers, BridgeOwner } from "../bridge/registry.ts";
 import type { NoticeSubject } from "../inbox/notice-text.ts";
 import type { Needing } from "../inbox/notices.ts";
 import { installCommand } from "../platform/install-commands.ts";

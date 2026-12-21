@@ -85,6 +85,7 @@ function vercel({
   deckNetwork = { mode: "deny-all" },
   opens = false,
   unread = "",
+  waits = "",
   startsAt = 0,
   wakeLost = false,
 } = {}) {
@@ -167,7 +168,8 @@ function vercel({
     }
     if (breaks) {
       const error = { message: `acme-team ${token}` };
-      return Promise.resolve(Response.json({ error }, { status: code }));
+      const headers = waits === "" ? undefined : { "retry-after": waits };
+      return Promise.resolve(Response.json({ error }, { status: code, headers }));
     }
     const body = z
       .looseObject({ args: z.array(z.string()).catch([]) })
@@ -236,7 +238,8 @@ async function call(body: unknown, changed: Record<string, string | null> = {}, 
   expect(answer.headers.get("cache-control")).toBe("no-store");
   const whole = await answer.text();
   expect(whole).not.toMatch(/acme-team|c2lnbmF0dXJl/);
-  return { status: answer.status, ...said.parse(JSON.parse(whole)) };
+  const retryAfter = answer.headers.get("retry-after");
+  return { status: answer.status, retryAfter, ...said.parse(JSON.parse(whole)) };
 }
 
 beforeEach(() => {
@@ -378,7 +381,7 @@ describe("the web app's function", () => {
     for (const body of [
       { call: "list" },
       { call: "report", copy: id, session: "ses_1", since: null },
-      { call: "ask", copy: id, channel: "processes.list", request: {} },
+      { call: "ask", copy: id, session: "ses_1", channel: "processes.list", request: {} },
       { call: "key", copy: id, session: "ses_1", id, name: "AnswerKey", since: 1 },
       { call: "close", copy: id, session: "ses_1", id },
       { call: "pass", copy: id, session: "ses_1" },
@@ -526,18 +529,42 @@ describe("the web app's function", () => {
     expect(sent).toEqual(["GET /"]);
   });
 
-  it("tells a key or a close only to the run the page holds", async () => {
+  it("tells a key, a close or an ask only to the run the page holds", async () => {
     for (const body of [
       { call: "key", copy: id, session: "ses_1", id, name: "AnswerKey", since: 1 },
       { call: "close", copy: id, session: "ses_1", id },
+      { call: "ask", copy: id, session: "ses_1", channel: "processes.list", request: {} },
     ]) {
       const late = vercel();
       const moved = await call({ ...body, session: "ses_0" });
       expect([moved.status, moved.error?.code]).toEqual([409, "changed"]);
       expect(late.sent).toEqual(["GET /"]);
+      if (body.call === "ask") continue;
       const { sent } = vercel();
       expect((await call(body)).ok).toBe(true);
       expect(sent.some((one) => one.endsWith("/cmd"))).toBe(true);
+    }
+  });
+
+  it("passes on how long Vercel asks the page to pause", async () => {
+    const later = new Date(Date.now() + 90_000).toUTCString();
+    for (const [world, asked, retryAfter] of [
+      [{ fails: "GET /", waits: "300" }, { call: "list" }, "300"],
+      [{ fails: "GET /", waits: later }, { call: "list" }, "90"],
+      [{ fails: "GET /", waits: "soon" }, { call: "list" }, null],
+      [
+        { fails: "POST /sessions/ses_1/cmd", waits: "120" },
+        { call: "report", copy: id, session: "ses_1", since: null },
+        "120",
+      ],
+    ] as const) {
+      vercel({ ...world, code: 429 });
+      const answer = await call(asked);
+      expect([answer.status, answer.error?.code, answer.retryAfter]).toEqual([
+        429,
+        "limit",
+        retryAfter,
+      ]);
     }
   });
 
@@ -559,7 +586,7 @@ describe("the web app's function", () => {
 
   it("passes on only what the bridge's own shapes allow from a copy", async () => {
     vi.spyOn(console, "error").mockReturnValue();
-    const ask = { call: "ask", copy: id, channel: "processes.list", request: {} };
+    const ask = { call: "ask", copy: id, session: "ses_1", channel: "processes.list", request: {} };
     for (const prints of ["nonsense", '{"ok":true,"value":{"hostile":1}}', '{"ok":false}']) {
       vercel({ prints });
       expect(await call(ask)).toMatchObject({ status: 502, error: { code: "failed" } });
@@ -567,6 +594,18 @@ describe("the web app's function", () => {
     const error = { code: "asleep", message: "Wait\u202e" };
     vercel({ prints: JSON.stringify({ ok: false, error }) });
     expect((await call(ask)).error).toEqual({ code: "copy-refused", message: "Wait[U+202E]" });
+  });
+
+  it("counts a process that already ended as stopped, and no other refusal", async () => {
+    const request = { pid: 7, started: 1 };
+    const ask = { call: "ask", copy: id, session: "ses_1", channel: "processes.stop", request };
+    const refusing = (code: string) => {
+      vercel({ prints: JSON.stringify({ ok: false, error: { code, message: "No." } }) });
+    };
+    refusing("not-found");
+    expect(await call(ask)).toMatchObject({ status: 200, ok: true });
+    refusing("failed");
+    expect((await call(ask)).error).toEqual({ code: "copy-refused", message: "No." });
   });
 
   it("hands out a pass only for the run that is on and only to Vercel's own host", async () => {
@@ -926,11 +965,17 @@ describe("the web app's function", () => {
     ] as const) {
       const { commands } = vercel({ prints: JSON.stringify({ ok: true, value }) });
       const find = { workspace, query: "cart" };
-      await call({ call: "ask", copy, channel: "files.find", request: find });
+      await call({ call: "ask", copy, session: "ses_1", channel: "files.find", request: find });
       expect(JSON.parse(commands.at(-1)?.at(-1) ?? "")).toMatchObject({
         request: { ...find, workspace: { projectId: inside, workspace: "main" } },
       });
-      const listed = await call({ call: "ask", copy, channel: "processes.list", request: {} });
+      const listed = await call({
+        call: "ask",
+        copy,
+        session: "ses_1",
+        channel: "processes.list",
+        request: {},
+      });
       expect(listed.value).toMatchObject({
         rows: [{ workspace: { projectId: place }, ports: [{ port: 5173, url: null }] }],
       });

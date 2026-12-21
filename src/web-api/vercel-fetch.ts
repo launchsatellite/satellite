@@ -38,6 +38,13 @@ function reasonOf(text: string): string {
   }
 }
 
+export function waitOf(retryAfter: string | null): number | null {
+  if (retryAfter === null) return null;
+  if (/^\d{1,7}$/.test(retryAfter)) return Number(retryAfter) * 1000;
+  const at = Date.parse(retryAfter);
+  return Number.isNaN(at) ? null : Math.max(0, at - Date.now());
+}
+
 export function fetchSender({ token, team }: ProjectPass, fetcher = fetch): CloudSend {
   return async ({ method, path, query = {}, body, timeoutMs = answerMs, signal }) => {
     const limit = AbortSignal.timeout(timeoutMs);
@@ -55,7 +62,10 @@ export function fetchSender({ token, team }: ProjectPass, fetcher = fetch): Clou
     });
     const text = await boundedText(answer.body, answerBytes);
     if (text === undefined) throw new Error("Vercel answered with more than Satellite reads.");
-    if (!answer.ok) throw new CloudRefusal(answer.status, reasonOf(text));
+    if (!answer.ok) {
+      const waitMs = waitOf(answer.headers.get("retry-after"));
+      throw new CloudRefusal(answer.status, reasonOf(text), waitMs);
+    }
     return text;
   };
 }

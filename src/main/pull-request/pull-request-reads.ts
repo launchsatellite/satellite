@@ -8,7 +8,8 @@ import type {
   PullRequestTrouble,
   WorkspaceRef,
 } from "../../shared/bridge-contract.ts";
-import { BridgeFailure, type BridgeHandlers, type BridgeOwner } from "../bridge/registry.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
+import type { BridgeHandlers, BridgeOwner } from "../bridge/registry.ts";
 import { currentBranch } from "../changes/change-base.ts";
 import { waitForReads, type ActiveRead } from "../changes/changes-handlers.ts";
 import type { Needing } from "../inbox/notices.ts";

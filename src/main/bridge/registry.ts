@@ -9,6 +9,7 @@ import {
   type BridgeResponse,
   type BridgeResult,
 } from "../../shared/bridge-contract.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
 
 export interface BridgeOwner {
   readonly id: number;
@@ -27,15 +28,6 @@ type Route = (payload: unknown, owner: BridgeOwner) => Promise<BridgeResult<unkn
 
 const requestSchemas: { [C in BridgeChannel]: { request: z.ZodType<BridgeRequest<C>> } } =
   bridgeRequests;
-
-export class BridgeFailure extends Error {
-  readonly code: BridgeErrorCode;
-
-  constructor(code: BridgeErrorCode, message: string) {
-    super(message);
-    this.code = code;
-  }
-}
 
 function refusal(code: BridgeErrorCode, message: string): BridgeResult<never> {
   return { ok: false, error: { code, message } };

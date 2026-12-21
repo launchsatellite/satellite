@@ -285,6 +285,24 @@ describe("the copies it shows", () => {
     expect(tell).toHaveBeenCalledOnce();
   });
 
+  it("keeps the longest pause that reads in flight hear, and lets no shorter one cut it", async () => {
+    const { list, act, follower } = await managed();
+    const pause = (waitMs: number) => {
+      follower.heard(no({ kind: "limit", waitMs }));
+    };
+    pause(60_000);
+    pause(300_000);
+    pause(60_000);
+    follower.heard(no({ kind: "login" }));
+    expect(await act("stop")).toMatchObject({
+      error: { code: "limit", message: "Vercel asks for a pause. Try again in 5 minutes." },
+    });
+    await vi.advanceTimersByTimeAsync(299_000);
+    expect(list).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(list).toHaveBeenCalledTimes(2);
+  });
+
   it("keeps Vercel's pause after an act met it and asks again by itself", async () => {
     const { list, act, shown, follower } = await managed({
       act: () => Promise.resolve(no({ kind: "limit", waitMs: 120_000 })),

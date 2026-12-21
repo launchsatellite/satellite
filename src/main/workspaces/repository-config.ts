@@ -1,7 +1,7 @@
 import { lstat, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { BridgeFailure } from "../bridge/registry.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
 import { isMissing } from "../platform/file-system.ts";
 import { AbandonedRun, resolveTool, runTool, type ToolRun } from "../platform/tools.ts";
 

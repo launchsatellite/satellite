@@ -10,7 +10,7 @@ import {
 } from "../../shared/bridge-contract.ts";
 import { profileLimits, profileTools, type ProfileTool } from "../../shared/profiles.ts";
 import { projectHues } from "../../shared/project-glyph.ts";
-import { BridgeFailure } from "../bridge/registry.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
 import { errorCode, restrictToUser } from "../platform/file-system.ts";
 import { comparablePath, isInsidePath, samePath } from "../platform/paths.ts";
 import type { ProjectStore } from "../projects/project-list.ts";

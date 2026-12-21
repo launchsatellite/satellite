@@ -17,7 +17,7 @@ import { promisify } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StartChoice } from "../../shared/bridge-contract.ts";
 import type { StoredWorkspace } from "../projects/projects-file.ts";
-import { BridgeFailure } from "../bridge/registry.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
 import * as ignoreCheck from "../files/ignore-check.ts";
 import { creationSteps, prepareWorkspace } from "./create-steps.ts";
 import { runGit } from "./git-command.ts";

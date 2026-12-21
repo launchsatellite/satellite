@@ -202,11 +202,13 @@ export function createCopyFollower(api: WebApi) {
 
   const heed = (said: WebProblem) => {
     failures += 1;
+    const isLonger = said.kind === "limit" && problem?.kind === "limit";
     problem = said;
     const wait = waitAfter(said, failures, Math.random());
-    heldUntil = Date.now() + (wait ?? 0);
+    const until = Date.now() + (wait ?? 0);
+    heldUntil = isLonger ? Math.max(heldUntil, until) : until;
     if (wait === null || shown.signal.aborted) clearTimeout(next);
-    else askIn(wait);
+    else askIn(heldUntil - Date.now());
   };
 
   const heedAll = (reply: WebReply<unknown>): boolean => {
@@ -526,6 +528,11 @@ export function createCopyFollower(api: WebApi) {
       if (copy === null) return refused("refused", "That copy isn't on.");
       if (copy.isBusy) return refused("limit", "Satellite is still working on that copy.");
       return resultOf(await api.tell({ call: "close", copy: copy.id, session: copy.session, id }));
+    },
+    whileShown: (): AbortSignal => shown.signal,
+    heard: (reply: WebReply<unknown>) => {
+      const isPause = !reply.ok && reply.problem.kind === "limit" && problem?.kind === "limit";
+      if (problem === null || isPause) heedAll(reply);
     },
     lookAgain: () => void askAnew(),
     follow: (place: string | null) => {

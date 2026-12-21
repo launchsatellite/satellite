@@ -1,4 +1,4 @@
-import { BridgeFailure } from "../bridge/registry.ts";
+import { BridgeFailure } from "./bridge-failure.ts";
 
 type ReadQueue = <T>(signal: AbortSignal, work: () => Promise<T>) => Promise<T>;
 

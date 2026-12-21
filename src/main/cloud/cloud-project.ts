@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { CloudRefusal, type CloudSend } from "../../cloud/cloud-client.ts";
 import { cloudProject, vercelId } from "../../cloud/cloud-copy.ts";
-import { BridgeFailure } from "../bridge/registry.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
 
 const projectPath = `/v9/projects/${cloudProject}`;
 const ssoProtection = { deploymentType: "all" } as const;

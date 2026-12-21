@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BridgeFailure } from "../bridge/registry.ts";
+import { BridgeFailure } from "./bridge-failure.ts";
 import { createReadQueue } from "./read-queue.ts";
 
 function held() {

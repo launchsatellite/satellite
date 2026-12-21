@@ -62,6 +62,7 @@ export async function callKit<V extends KitVerb>(
   });
   return running.catch((error: unknown) => {
     const quotes = error instanceof CloudRefusal && error.status > 0 && error.status !== 401;
-    throw quotes ? new CloudRefusal(error.status, `Error ${String(error.status)}.`) : error;
+    if (!quotes) throw error;
+    throw new CloudRefusal(error.status, `Error ${String(error.status)}.`, error.waitMs);
   });
 }

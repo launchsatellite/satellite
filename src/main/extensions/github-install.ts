@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { z } from "zod";
 import { releaseTag } from "../../shared/extensions/official.ts";
-import { BridgeFailure } from "../bridge/registry.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
 import type { runTool } from "../platform/tools.ts";
 import { archiveLimits, unpackArchive } from "./archive.ts";
 import { extensionsFolder } from "./extension-list.ts";

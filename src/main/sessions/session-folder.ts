@@ -1,7 +1,7 @@
 import { stat } from "node:fs/promises";
 import type { WorkspaceRef } from "../../shared/bridge-contract.ts";
 import { deckName, isDeck } from "../../shared/deck.ts";
-import { BridgeFailure } from "../bridge/registry.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
 import { projectName, type ProjectStore } from "../projects/project-list.ts";
 import { answerWithin, folderReadMs } from "../projects/repository-check.ts";
 import { isConfined } from "../workspaces/workspace-archive.ts";

@@ -2,7 +2,8 @@ import { mkdir, readdir, realpath, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { BridgeResponse, ProjectView } from "../../shared/bridge-contract.ts";
 import { pageSignal } from "../bridge/page-signal.ts";
-import { BridgeFailure, type BridgeHandlers } from "../bridge/registry.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
+import type { BridgeHandlers } from "../bridge/registry.ts";
 import {
   bornFolder,
   errorCode,

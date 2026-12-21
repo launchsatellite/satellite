@@ -61,9 +61,11 @@ export type CloudClient = ReturnType<typeof createCloudClient>;
 
 export class CloudRefusal extends Error {
   readonly status: number;
-  constructor(status: number, message: string) {
+  readonly waitMs: number | null;
+  constructor(status: number, message: string, waitMs: number | null = null) {
     super(message);
     this.status = status;
+    this.waitMs = waitMs;
   }
 }
 

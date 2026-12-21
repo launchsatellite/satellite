@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { z } from "zod";
 import { cloudPeople, cloudTeamId } from "../../shared/bridge-contract.ts";
-import { BridgeFailure } from "../bridge/registry.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
 import { createJsonWriter, readJsonFile, type JsonReadOutcome } from "../state/json-file.ts";
 
 export type CloudSettings = Omit<z.output<typeof cloudSettings>, "version">;

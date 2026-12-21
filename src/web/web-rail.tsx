@@ -6,6 +6,7 @@ import { RunningPanel, RunningSummary } from "../renderer/processes/running-pane
 import { workspaceGroups } from "../renderer/projects/workspace-groups.ts";
 import { WorktreesPanel, WorktreesSummary } from "../renderer/projects/worktrees-panel.tsx";
 import type { PanelView } from "../renderer/rail/panel.tsx";
+import { panelIds } from "../renderer/rail/rail-panels.ts";
 import { Rail } from "../renderer/rail/rail.tsx";
 import { workspaceTab } from "../renderer/rail/rail-tabs.tsx";
 import type { RailPanels } from "../renderer/rail/use-rail-panels.ts";
@@ -79,6 +80,24 @@ function placePanels(
 
 export function WebRail(props: WebRailProps) {
   const { copy, here, place, holder, panels, sessions, reads, onAct, onKeep } = props;
+  const every: (PanelView | false)[] = [
+    {
+      id: "cloud",
+      summary: <CloudSummary copy={copy} />,
+      body: panels.isOpen("cloud") && (
+        <CloudPanel
+          copy={copy}
+          onAct={onAct}
+          onKeep={onKeep}
+          onSettings={copy.repository === null ? undefined : props.onSettings}
+          settings={props.settings}
+        />
+      ),
+    },
+    ...reads,
+    ...(here === null ? [] : placePanels(props, here)),
+  ];
+  const views = every.filter((view) => view !== false);
   return (
     <Rail
       {...{ tabs: [], tab: workspaceTab, onTab: () => undefined, viewPane: null }}
@@ -91,23 +110,7 @@ export function WebRail(props: WebRailProps) {
       title={copy.repository === null ? "Deck" : "Workspace"}
       place={place}
       settled={panels.settled}
-      views={[
-        {
-          id: "cloud",
-          summary: <CloudSummary copy={copy} />,
-          body: panels.isOpen("cloud") && (
-            <CloudPanel
-              copy={copy}
-              onAct={onAct}
-              onKeep={onKeep}
-              onSettings={copy.repository === null ? undefined : props.onSettings}
-              settings={props.settings}
-            />
-          ),
-        },
-        ...reads,
-        ...(here === null ? [] : placePanels(props, here)),
-      ]}
+      views={views.toSorted((a, b) => panelIds.indexOf(a.id) - panelIds.indexOf(b.id))}
       panels={panels}
     />
   );

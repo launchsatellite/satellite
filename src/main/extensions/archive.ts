@@ -3,7 +3,7 @@ import { mkdir, open } from "node:fs/promises";
 import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { openPromise, type Entry } from "yauzl";
-import { BridgeFailure } from "../bridge/registry.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
 import { isSafeFileName, noFollow } from "../platform/file-system.ts";
 import { resolveInside } from "../platform/paths.ts";
 

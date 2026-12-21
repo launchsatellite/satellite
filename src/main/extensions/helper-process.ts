@@ -1,7 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import type { Readable } from "node:stream";
 import type { ViewContext } from "../../shared/extensions/view-messages.ts";
-import { BridgeFailure } from "../bridge/registry.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
 import { startProgram, type ProgramProcess } from "../platform/program-process.ts";
 import { childEnvironment, claudeEnvironment } from "../platform/tools.ts";
 import { applyOverlay, emptyOverlay, type Overlay } from "../profiles/profile-environment.ts";

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProjectView } from "../../shared/bridge-contract.ts";
-import { BridgeFailure } from "../bridge/registry.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
 import { AbandonedRun, ToolStopped, type runTool } from "../platform/tools.ts";
 import { createProjectClone } from "./project-clone.ts";
 

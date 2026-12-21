@@ -12,7 +12,8 @@ import {
   type InterfaceState,
 } from "../../shared/bridge-contract.ts";
 import { isChangePath } from "../changes/file-sides.ts";
-import { BridgeFailure, type BridgeHandlers } from "../bridge/registry.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
+import type { BridgeHandlers } from "../bridge/registry.ts";
 import { createJsonWriter, readJsonFile, type JsonReadOutcome } from "./json-file.ts";
 
 export interface InterfaceFile {

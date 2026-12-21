@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { lstat, realpath, stat } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import type { WorkspaceKey, WorkspaceView } from "../../shared/bridge-contract.ts";
-import { BridgeFailure } from "../bridge/registry.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
 import { isMissing } from "../platform/file-system.ts";
 import { isInsidePath, realpathOrUndefined, samePath } from "../platform/paths.ts";
 import {

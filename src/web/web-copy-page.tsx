@@ -16,7 +16,6 @@ import { createCommandRegistry } from "../renderer/commands/command-registry.ts"
 import { CommandsProvider } from "../renderer/commands/commands-context.tsx";
 import { CloseSessionDialog } from "../renderer/sessions/close-session-dialog.tsx";
 import { LinkDialog } from "../renderer/sessions/link-dialog.tsx";
-import type { CentreFiles } from "../renderer/sessions/session-tabs.tsx";
 import { SessionsPane } from "../renderer/sessions/sessions-pane.tsx";
 import { useCloseSession } from "../renderer/sessions/use-close-session.ts";
 import { tabLimitSentence, type Sessions } from "../renderer/sessions/use-sessions.ts";
@@ -30,16 +29,12 @@ import { WebCopySteps } from "./web-copy-steps.tsx";
 import { webEdges, webFrame } from "./web-frame.ts";
 import type { WebPlaces } from "./web-places.ts";
 
-export type HeldPlace = Pick<ComponentProps<typeof SessionsPane>, "holder" | "lead">;
+export type HeldPlace = Pick<
+  ComponentProps<typeof SessionsPane>,
+  "holder" | "lead" | "files" | "fileHost" | "diffPane" | "onSessionsFront"
+>;
 
 const nothing = () => undefined;
-const noFiles: CentreFiles = {
-  ...{ paths: [], active: null, front: false, onActivate: nothing, onClose: nothing, diff: null },
-  views: {
-    ...{ open: [], offered: [], front: null },
-    ...{ onOpen: nothing, onActivate: nothing, onClose: nothing },
-  },
-};
 
 function CopySessions({
   copy: { id, agent: first, agents },
@@ -126,10 +121,7 @@ function CopySessions({
             selected={here}
             {...held}
             {...{ tiled: null, card: null }}
-            files={noFiles}
-            fileHost={nothing}
-            {...{ diffPane: null, viewPane: null }}
-            onSessionsFront={nothing}
+            viewPane={null}
             closing={closing.checking}
             onCloseSession={closing.ask}
             onMoveSession={sessions.move}

@@ -1,5 +1,6 @@
 import type { BridgeResponse, StartChoice, WorkspaceRef } from "../../shared/bridge-contract.ts";
-import { BridgeFailure, type BridgeHandlers, type BridgeOwner } from "../bridge/registry.ts";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
+import type { BridgeHandlers, BridgeOwner } from "../bridge/registry.ts";
 import {
   projectName,
   shownFolder,
