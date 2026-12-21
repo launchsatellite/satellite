@@ -18,7 +18,8 @@ import type { PixelState } from "../ui/status-pixel.tsx";
 import type { Notify } from "../ui/toast.tsx";
 import { agentHere, type AgentHere, type WorkPlace } from "./agent-here.ts";
 import { copyTabChanges } from "./copy-tabs.ts";
-import { sessionNames, terminalName, titleName, type Program } from "./session-names.ts";
+import { titleName } from "../../shared/title-name.ts";
+import { sessionNames, terminalName, type Program } from "./session-names.ts";
 import { mostUrgent, shownStatus, type SeenTurns, type ShownStatus } from "./session-pixel.ts";
 
 interface OpenTab {

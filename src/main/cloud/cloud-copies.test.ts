@@ -610,7 +610,7 @@ describe("cloud copies", () => {
     await copies.stop();
   });
 
-  it("shows a session's new title, which leaves the report's stamp as it was", async () => {
+  it("shows a session's new name, which leaves the report's stamp as it was, and no spinner frame", async () => {
     const working = {
       ...{ id, program: "claude", agent: "claude", workspace: "main", title: "Fixing", since: 7 },
       ...{ state: "running", status: "working", failure: null, reported: true },
@@ -631,6 +631,9 @@ describe("cloud copies", () => {
     await vi.waitFor(() => {
       expect(shown()?.sessions.map(({ title }) => title)).toEqual(["Testing"]);
     }, 5000);
+    working.title = "\u2802 Testing";
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+    expect(shown()?.sessions.map(({ title }) => title)).toEqual(["Testing"]);
     await copies.stop();
   });
 

@@ -1,3 +1,4 @@
+import { titleName } from "../../shared/title-name.ts";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import type { z } from "zod";
@@ -175,7 +176,11 @@ export interface CopyNeeding extends Omit<Needing, "owner"> {
 }
 
 function titlesOf(report: CopyReport | null): string {
-  return JSON.stringify(report?.sessions.map(({ id, title }) => [id, title]) ?? []);
+  const shown = report?.sessions.map(({ id, program, title }) => [
+    id,
+    program === "claude" || program === "codex" ? (titleName(title, program) ?? null) : null,
+  ]);
+  return JSON.stringify(shown ?? []);
 }
 
 export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, changed: () => void) {
