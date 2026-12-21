@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
   CloudRefusal,
+  CloudTrouble,
+  CopyReplaced,
   createCloudClient,
   type CloudRequest,
   type CloudSend,
@@ -60,7 +62,7 @@ const on = { sandbox: record() };
 const tuned: CloudCopy = {
   ...{ ...choices, ...copy, installed: { claude: "2.1.0" }, state: "on", session: "ses_1" },
   ...{ size: 4, region: "fra1", network: machine.network, confined: true, changedAt: 1 },
-  ...{ limitMs: 1, deletedAt: null, saved: null },
+  ...{ madeAt: 1, limitMs: 1, deletedAt: null, saved: null },
 };
 const tuning = { quiet: "30m", keep: false, network: machine.network } as const;
 const copies = {
@@ -105,7 +107,7 @@ describe("the copies in an account", () => {
   it("refuses to touch a sandbox whose name Satellite didn't make", async () => {
     const { cloud, requests } = client({});
     for (const other of ["prod", "../x", id.toUpperCase().slice(1), "base"]) {
-      await expect(cloud.remove({ kind: "project", id: other })).rejects.toThrow();
+      await expect(cloud.remove({ kind: "project", id: other }, null)).rejects.toThrow();
     }
     expect(requests).toEqual([]);
     expect(copyName({ kind: "base", id: "base" })).toBe("satellite-base");
@@ -141,7 +143,7 @@ describe("the copies in an account", () => {
     await cloud.fork({ kind: "base", id: "base" }, copy, choices, machine);
     await cloud.tune(tuned, tuning);
     await cloud.wake({ ...copy, network: machine.network });
-    await cloud.remove(copy);
+    await cloud.remove(copy, null);
     expect(requests[0]?.body).toMatchObject({ projectId: "satellite-cloud" });
     for (const { query } of requests.slice(1)) {
       expect(query).toMatchObject({ projectId: "satellite-cloud" });
@@ -257,7 +259,7 @@ describe("the network of a copy", () => {
   it.each(wide)("never keeps a new copy that answers with %s", async (_, networkPolicy) => {
     const answer = { sandbox: record({ networkPolicy }) };
     for (const make of ["create", "fork"] as const) {
-      const { cloud, requests } = client(answer, "");
+      const { cloud, requests } = client(answer, answer, "");
       const made =
         make === "create"
           ? cloud.create(copy, choices, machine)
@@ -285,12 +287,37 @@ describe("the network of a copy", () => {
 
   it("removes a new copy it can't confirm, and says when it couldn't", async () => {
     const untagged = { sandbox: record({ tags: undefined }) };
-    await expect(client(untagged, "").cloud.create(copy, choices, machine)).rejects.toThrow(
-      "removed it",
-    );
+    await expect(
+      client(untagged, untagged, "").cloud.create(copy, choices, machine),
+    ).rejects.toThrow("removed it");
     await expect(
       client(untagged, new Error("offline")).cloud.create(copy, choices, machine),
     ).rejects.toThrow("may still be running");
+  });
+
+  it("removes only the copy it made or read, never one that took its name since", async () => {
+    const open = { sandbox: record({ networkPolicy: { mode: "allow-all" } }) };
+    const successor = { sandbox: record({ createdAt: 2 }) };
+    const made = client(open, successor, "");
+    const trouble = await made.cloud
+      .create(copy, choices, machine)
+      .catch((error: unknown) => error);
+    expect(trouble).toBeInstanceOf(CloudTrouble);
+    expect(trouble).toMatchObject({ undone: false, madeAt: 1 });
+    const removed = client(open, open, "");
+    await expect(removed.cloud.create(copy, choices, machine)).rejects.toMatchObject({
+      undone: true,
+      madeAt: 1,
+    });
+    const asked = client(successor, "");
+    await expect(asked.cloud.remove(copy, 1)).rejects.toBeInstanceOf(CopyReplaced);
+    await expect(client({ sandbox: record() }, "").cloud.remove(copy, 1)).resolves.toBeUndefined();
+    for (const { requests } of [made, asked]) {
+      expect(requests.map(({ method }) => method)).not.toContain("DELETE");
+    }
+    await expect(client().cloud.remove({ kind: "deck", id: "deck" }, null)).rejects.toThrow(
+      "can't tell which copy",
+    );
   });
 
   it("stops a woken or changed copy it can't confirm, and never removes it", async () => {
