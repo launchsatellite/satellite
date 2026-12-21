@@ -1055,33 +1055,52 @@ describe("createBridgeRouter", () => {
     const route = createBridgeRouter(handlers);
     const copy = "0b6f2d0e-6a3c-4c1e-9a52-0c8f5d3b7a11";
     const one = { name: "LOG_LEVEL", value: "debug" };
+    const run = { madeAt: 1, since: 1 };
+    const listed = { kind: "listed", hosts: [] };
+    const held = { seenVariables: "0".repeat(64), run };
+    const setup = { seenSetup: "", run };
     const attacks: [string, unknown][] = [
       ["cloud.tune", { copy }],
       ["cloud.tune", { copy: "../base", quiet: "30m" }],
-      ["cloud.tune", { copy, network: { kind: "everywhere" } }],
-      ["cloud.tune", { copy, network: { kind: "listed", hosts: ["https://acme.dev/x"] } }],
-      ["cloud.tune", { copy, network: { kind: "anywhere", hosts: ["acme.dev"] } }],
-      ["cloud.setup", { copy, setup: "x".repeat(setupChars + 1) }],
-      ["cloud.setup", { copy, setup: "npm ci", seenSetup: "", run: true }],
-      ["cloud.setup", { copy, setup: "npm ci" }],
-      ["cloud.setup", { copy, setup: "a\0b", seenSetup: "" }],
-      ["cloud.tune", { copy, network: { kind: "anywhere" } }],
-      ["cloud.variables", { copy, variables: [one] }],
-      ["cloud.variables", { copy, variables: [one], seenVariables: "debug" }],
-      ["cloud.variables", { copy, variables: [one, one] }],
-      ["cloud.variables", { copy, variables: [{ name: "PATH", value: "/tmp" }] }],
-      ["cloud.variables", { copy, variables: [{ name: "OPTIND", value: "a[$(id)]" }] }],
-      ["cloud.variables", { copy, variables: [{ name: "BASH_ENV", value: "/tmp/x" }] }],
-      ["cloud.variables", { copy, variables: [{ name: "A-B", value: "" }] }],
-      ["cloud.variables", { copy, variables: [{ name: "A", value: "one\ntwo" }] }],
+      ["cloud.tune", { copy, network: { kind: "everywhere" }, seenNetwork: listed }],
+      [
+        "cloud.tune",
+        { copy, network: { kind: "listed", hosts: ["https://acme.dev/x"] }, seenNetwork: listed },
+      ],
+      [
+        "cloud.tune",
+        { copy, network: { kind: "anywhere", hosts: ["acme.dev"] }, seenNetwork: listed },
+      ],
+      ["cloud.tune", { copy, network: listed }],
+      ["cloud.tune", { copy, quiet: "30m", run: { madeAt: 1 } }],
+      ["cloud.setup", { copy, setup: "x".repeat(setupChars + 1), ...setup }],
+      ["cloud.setup", { copy, setup: "npm ci", ...setup, again: true }],
+      ["cloud.setup", { copy, setup: "a\0b", ...setup }],
+      ["cloud.setup", { copy, setup: "npm ci", run }],
+      ["cloud.setup", { copy, setup: "npm ci", seenSetup: "" }],
+      ["cloud.variables", { copy, variables: [one], run }],
+      ["cloud.variables", { copy, variables: [one], seenVariables: "0".repeat(64) }],
+      ["cloud.variables", { copy, variables: [one], ...held, seenVariables: "debug" }],
+      ...[
+        [one, one],
+        [{ name: "PATH", value: "/tmp" }],
+        [{ name: "OPTIND", value: "a[$(id)]" }],
+        [{ name: "BASH_ENV", value: "/tmp/x" }],
+        [{ name: "A-B", value: "" }],
+        [{ name: "A", value: "one\ntwo" }],
+      ].map((variables): [string, unknown] => ["cloud.variables", { copy, variables, ...held }]),
     ];
     for (const [channel, payload] of attacks) {
       const result = await route(channel, payload, owner);
-      expect(result, channel).toMatchObject({ ok: false, error: { code: "invalid-request" } });
+      expect(result, JSON.stringify(payload)).toMatchObject({
+        ok: false,
+        error: { code: "invalid-request" },
+      });
     }
     noHandlerRan(handlers);
-    const seenVariables = "0".repeat(64);
-    const kept = await route("cloud.variables", { copy, variables: [one], seenVariables }, owner);
+    const kept = await route("cloud.variables", { copy, variables: [one], ...held }, owner);
+    const tuned = await route("cloud.tune", { copy, network: listed, seenNetwork: listed }, owner);
+    expect(tuned).toMatchObject({ ok: true });
     expect(kept).toMatchObject({ ok: true });
   });
 
