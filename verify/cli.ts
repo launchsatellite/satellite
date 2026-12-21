@@ -15,6 +15,7 @@ import {
   type AppSession,
   type AppTarget,
 } from "./driver.ts";
+import { loadScenario } from "./scenario.ts";
 import { terminalText } from "./terminal-screen.ts";
 import { launchWeb } from "./web/web-session.ts";
 
@@ -53,7 +54,6 @@ interface Arguments {
 }
 
 const webPrefix = "web-";
-const cloudPrefix = "cloud-";
 const defaultSteps = ["wait-for=app-window", "tree", "shot=window"];
 const textLimit = 2000;
 const pasteLimit = 1_000_000;
@@ -440,11 +440,6 @@ function parseArguments(argv: string[]): Arguments {
   if (scenario.startsWith(webPrefix) && (target.kind !== "built" || realClaude)) {
     throw new Error("a web scenario runs only the built web app, without options but --keep");
   }
-  if (scenario.startsWith(cloudPrefix) && target.kind === "packaged") {
-    throw new Error(
-      "a cloud scenario runs only a built app, since a packaged one proves its web app's login on the real address",
-    );
-  }
   return {
     scenario,
     target,
@@ -503,6 +498,11 @@ async function main(): Promise<boolean> {
   let args: Arguments;
   try {
     args = parseArguments(process.argv.slice(2));
+    if (args.target.kind === "packaged" && (await loadScenario(args.scenario)).scenario.vercel) {
+      throw new Error(
+        "a scenario with a vercel stand-in runs only a built app, since a packaged one proves its web app's login on the real address",
+      );
+    }
   } catch (error) {
     return print(failed(process.argv[2] ?? "", "arguments", error));
   }
