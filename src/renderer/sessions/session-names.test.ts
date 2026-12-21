@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { visibleText } from "../../shared/visible-text.ts";
-import { sessionNames, titleName } from "./session-names.ts";
+import { titleName } from "../../shared/title-name.ts";
+import { sessionNames } from "./session-names.ts";
 
 const alpha = { projectId: "repo", workspace: "alpha" };
 const beta = { projectId: "repo", workspace: "beta" };
