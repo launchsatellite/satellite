@@ -125,12 +125,15 @@ export function WebWindow({
     [copyId, key],
   );
   const { go, back, forget, replace } = places;
+  const isFallback = place.page === "copy" && place.workspace !== key;
   const select = useCallback(
     ({ projectId, workspace }: WorkspaceRef) => {
       setDrawer(null);
-      go({ page: "copy", copy: projectId, workspace });
+      const next = { page: "copy", copy: projectId, workspace } as const;
+      if (isFallback && projectId === copyId && workspace === key) replace(next);
+      else go(next);
     },
-    [go],
+    [go, replace, isFallback, copyId, key],
   );
   useEffect(() => {
     follower.follow(followedId);
