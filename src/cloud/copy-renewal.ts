@@ -46,7 +46,7 @@ export async function readReport(
   );
   const read = exitCode === 0 && stdout.length <= reportChars ? reportOf(stdout) : undefined;
   if (read !== undefined) return read;
-  if (stderr.trim() === unprepared)
+  if (stderr.trim().split("\n").at(-1) === unprepared)
     throw new UnpreparedCopy("That copy's report couldn't be read.");
   throw new CloudTrouble("That copy's report couldn't be read.");
 }
