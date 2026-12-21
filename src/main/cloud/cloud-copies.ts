@@ -622,7 +622,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
         },
         (of, one, signal) => perform(of, one, act, { unpushed, size, madeAt }, signal),
       ),
-    tune: (id: string, asked: CopyTuning, run?: CopyRun): Promise<void> =>
+    tune: (id: string, asked: CopyTuning, run: CopyRun): Promise<void> =>
       alone(
         id,
         ({ copy }, { plan }) => {
@@ -641,7 +641,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
         },
       ),
     setUp: (id: string, setup: string, seenSetup: string, run: CopyRun) =>
-      save(id, "setup", { setup }, { setup: seenSetup }, run),
+      save(id, "setup", { setup }, { setup: seenSetup }, run, { setupCommand: setup }),
     keepVariables: (id: string, variables: CopyVariable[], seenVariables: string, run: CopyRun) =>
       save(id, "variables", { variables }, { variables: seenVariables }, run, { variables }),
     view: (): CloudView["copies"] => ({

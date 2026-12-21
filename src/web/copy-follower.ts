@@ -421,10 +421,12 @@ export function createCopyFollower(api: WebApi) {
 
   const save = async (place: string, plan: (one: Known) => Planned | string): SaveAnswer => {
     const begun = Date.now();
+    const before = known?.get(place)?.report;
     const answer = await perform(place, plan);
     if (!answer.ok) return answer;
     const now = known?.get(place);
-    const isRead = now !== undefined && now.report !== null && now.readAt >= begun;
+    const isRead =
+      now !== undefined && now.report !== null && now.report !== before && now.readAt >= begun;
     return { ok: true, value: isRead ? {} : { unread: true } };
   };
 
