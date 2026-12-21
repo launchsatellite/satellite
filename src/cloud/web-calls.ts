@@ -115,7 +115,7 @@ export const webCopy = z.strictObject({
   changedAt: z.number(),
   madeAt,
   limitMs: z.number(),
-  deletedAt: z.number().nullable(),
+  deletedAt: z.int().nonnegative().nullable(),
 }) satisfies z.ZodType<WebCopy>;
 
 export function webAnswer<T extends z.ZodType>(value: T) {

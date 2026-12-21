@@ -125,7 +125,7 @@ const namedAnswer = z.object({
 });
 const runAnswer = z.object({ session: runRecord });
 const savedAnswer = z.object({
-  snapshot: z.object({ status: z.string(), expiresAt: z.number().optional() }),
+  snapshot: z.object({ status: z.string(), expiresAt: z.int().positive().optional() }),
 });
 const commandLine = z.union([
   z.object({ command: z.object({ exitCode: z.int().nullable() }) }),
