@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { CloudTrouble, type CloudClient } from "../cloud/cloud-client.ts";
+import { CloudRefusal, CloudTrouble, type CloudClient } from "../cloud/cloud-client.ts";
 import type { CloudCopy } from "../cloud/cloud-copy.ts";
 import { ActRefusal } from "../cloud/copy-acts.ts";
 import {
@@ -74,6 +74,10 @@ export async function addCopy(
     await startCopy(client, copy, asked, kit);
     return copy;
   } catch (error) {
+    if (error instanceof CloudRefusal && error.status < 500 && madeAt === null) {
+      if (error.status === 429) throw error;
+      throw new CloudTrouble(unstarted);
+    }
     const trouble = error instanceof CloudTrouble ? error : undefined;
     if (trouble?.undone !== true) {
       const madeBy = madeAt ?? trouble?.madeAt ?? null;
