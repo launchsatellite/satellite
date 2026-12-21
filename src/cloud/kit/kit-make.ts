@@ -57,19 +57,26 @@ export async function githubAccount(): Promise<{ account: string | null } | null
   return read.state === "signed-in" ? { account: read.account } : null;
 }
 
+function parsedJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
 async function nameCommits(): Promise<void> {
   const email = await run("git", ["config", "--global", "user.email"]);
   const address = email.stdout.trim();
   if (address !== "" && !ghNoreply.test(address)) return;
   const answer = await run("gh", ["api", "user"], { timeoutMs: 20_000 });
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(answer.stdout);
-  } catch {
+  const user = account.safeParse(parsedJson(answer.stdout));
+  if (!user.success) {
+    if (address === "") return;
+    await run("git", ["config", "--global", "--unset", "user.name"]);
+    await run("git", ["config", "--global", "--unset", "user.email"]);
     return;
   }
-  const user = account.safeParse(parsed);
-  if (!user.success) return;
   const { id, login, name } = user.data;
   await run("git", ["config", "--global", "user.name", name ?? login]);
   const next = `${String(id)}+${login}@users.noreply.github.com`;
