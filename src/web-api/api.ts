@@ -381,8 +381,8 @@ async function resultOf(client: CloudClient, asked: WebCall): Promise<WebAnswer<
 function refusalOf(error: unknown): WebRefusal {
   if (error instanceof WebRefusal) return error;
   if (error instanceof LeftAwake) {
-    const { status, code, message } = refusalOf(error.cause);
-    return new WebRefusal(status, code, `${message} ${error.message}`);
+    const { status, code, message, waitMs } = refusalOf(error.cause);
+    return new WebRefusal(status, code, `${message} ${error.message}`, waitMs);
   }
   if (error instanceof ActRefusal) {
     const [status, code] = troubles[error.trouble];
@@ -394,7 +394,8 @@ function refusalOf(error: unknown): WebRefusal {
     if (error.status === 404) return new WebRefusal(404, "not-found", gone);
     if (error.status === 410) return new WebRefusal(409, "asleep", "That copy went to sleep.");
     if (error.status === 429) {
-      return new WebRefusal(429, "limit", "Vercel asks for a pause. Try again in a minute.");
+      const message = "Vercel asks for a pause. Try again in a minute.";
+      return new WebRefusal(429, "limit", message, error.waitMs);
     }
     return new WebRefusal(502, "failed", "Vercel refused that. Try again.");
   }
@@ -431,12 +432,14 @@ export async function POST(request: Request): Promise<Response> {
     const client = clientOf(pass);
     return answerOf(await resultOf(client, asked));
   } catch (error) {
-    const { status, code, message } = refusalOf(error);
+    const { status, code, message, waitMs } = refusalOf(error);
     if (status >= 500) {
       const first = error instanceof LeftAwake ? error.cause : error;
       const theirs = first instanceof CloudRefusal ? ` ${String(first.status)}` : "";
       console.error(`Satellite refused a request with ${String(status)}${theirs}`);
     }
-    return answerOf({ ok: false, error: { code, message } }, status);
+    const answer = answerOf({ ok: false, error: { code, message } }, status);
+    if (waitMs !== null) answer.headers.set("retry-after", String(Math.ceil(waitMs / 1000)));
+    return answer;
   }
 }

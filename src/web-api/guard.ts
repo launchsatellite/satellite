@@ -12,10 +12,12 @@ const jsonType = /^application\/json(?:; ?charset=utf-8)?$/i;
 export class WebRefusal extends Error {
   readonly status: number;
   readonly code: WebCode;
-  constructor(status: number, code: WebCode, message: string) {
+  readonly waitMs: number | null;
+  constructor(status: number, code: WebCode, message: string, waitMs: number | null = null) {
     super(message);
     this.status = status;
     this.code = code;
+    this.waitMs = waitMs;
   }
 }
 

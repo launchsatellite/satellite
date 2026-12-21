@@ -85,6 +85,7 @@ function vercel({
   deckNetwork = { mode: "deny-all" },
   opens = false,
   unread = "",
+  waits = "",
   startsAt = 0,
   wakeLost = false,
 } = {}) {
@@ -167,7 +168,8 @@ function vercel({
     }
     if (breaks) {
       const error = { message: `acme-team ${token}` };
-      return Promise.resolve(Response.json({ error }, { status: code }));
+      const headers = waits === "" ? undefined : { "retry-after": waits };
+      return Promise.resolve(Response.json({ error }, { status: code, headers }));
     }
     const body = z
       .looseObject({ args: z.array(z.string()).catch([]) })
@@ -236,7 +238,8 @@ async function call(body: unknown, changed: Record<string, string | null> = {}, 
   expect(answer.headers.get("cache-control")).toBe("no-store");
   const whole = await answer.text();
   expect(whole).not.toMatch(/acme-team|c2lnbmF0dXJl/);
-  return { status: answer.status, ...said.parse(JSON.parse(whole)) };
+  const retryAfter = answer.headers.get("retry-after");
+  return { status: answer.status, retryAfter, ...said.parse(JSON.parse(whole)) };
 }
 
 beforeEach(() => {
@@ -540,6 +543,28 @@ describe("the web app's function", () => {
       const { sent } = vercel();
       expect((await call(body)).ok).toBe(true);
       expect(sent.some((one) => one.endsWith("/cmd"))).toBe(true);
+    }
+  });
+
+  it("passes on how long Vercel asks the page to pause", async () => {
+    const later = new Date(Date.now() + 90_000).toUTCString();
+    for (const [world, asked, retryAfter] of [
+      [{ fails: "GET /", waits: "300" }, { call: "list" }, "300"],
+      [{ fails: "GET /", waits: later }, { call: "list" }, "90"],
+      [{ fails: "GET /", waits: "soon" }, { call: "list" }, null],
+      [
+        { fails: "POST /sessions/ses_1/cmd", waits: "120" },
+        { call: "report", copy: id, session: "ses_1", since: null },
+        "120",
+      ],
+    ] as const) {
+      vercel({ ...world, code: 429 });
+      const answer = await call(asked);
+      expect([answer.status, answer.error?.code, answer.retryAfter]).toEqual([
+        429,
+        "limit",
+        retryAfter,
+      ]);
     }
   });
 
