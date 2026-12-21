@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
@@ -19,12 +20,7 @@ import { workspaceLabel } from "../renderer/projects/use-projects.ts";
 import { holderOf } from "../renderer/projects/workspace-groups.ts";
 import { openByDefault, panelHeaderId, type PanelId } from "../renderer/rail/rail-panels.ts";
 import { useRailPanels } from "../renderer/rail/use-rail-panels.ts";
-import {
-  liveIn,
-  tabLimitSentence,
-  turnEnded,
-  useSessions,
-} from "../renderer/sessions/use-sessions.ts";
+import { liveIn, turnEnded, useSessions } from "../renderer/sessions/use-sessions.ts";
 import { DialogShell } from "../renderer/ui/dialog.tsx";
 import type { Notify } from "../renderer/ui/toast.tsx";
 import { railFoldsBelow } from "../renderer/window/columns.ts";
@@ -97,6 +93,7 @@ export function WebWindow({
   const [kept, setKept] = useState(() => readInterface(storage));
   const [drawer, setDrawer] = useState(false);
   const [sheet, setSheet] = useState(false);
+  const newSessionRef = useRef<(() => void) | null>(null);
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
   const keep = useCallback((change: Partial<WebInterface>) => {
     setKept((current) => ({ ...current, ...change }));
@@ -362,6 +359,7 @@ export function WebWindow({
           {here !== undefined && ref !== null && (
             <WebCopyPage
               key={here.copy.id}
+              newSessionRef={newSessionRef}
               copy={here.copy}
               here={ref}
               isOpened={isReady}
@@ -457,9 +455,7 @@ export function WebWindow({
             isReady
               ? () => {
                   setSheet(false);
-                  if (!sessions.open(ref, here.copy.agent, false)) {
-                    notify(tabLimitSentence, "error");
-                  }
+                  newSessionRef.current?.();
                 }
               : undefined
           }
