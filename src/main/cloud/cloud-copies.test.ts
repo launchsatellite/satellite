@@ -35,12 +35,16 @@ const signInCall = (id: string): SessionOpen => ({
   command: null,
   firstMessage: null,
 });
-const seen = (unpushed: string, size: 2 | 4 | 8 | null = null) => ({ unpushed, size, madeAt: 1 });
+const keptAt = Date.now();
+const seen = (unpushed: string, size: 2 | 4 | 8 | null = null, since = keptAt) => ({
+  ...{ unpushed, size, madeAt: 1, since },
+});
 const kit = { version: "a".repeat(64), packed: "cGFja2Vk" };
 
 const stampOf = (held: unknown) => createHash("sha256").update(JSON.stringify(held)).digest("hex");
 
 const unusedMs = 30 * 24 * 3_600_000;
+const resized = z.object({ resources: z.object({ vcpus: z.number() }) });
 
 interface Options {
   prepares?: boolean;
@@ -175,7 +179,9 @@ function cloudWith({
       if (noteFails) throw new CloudRefusal(500, "Try later.");
       const isTuned = body !== undefined && "networkPolicy" in body && !refusesNetwork;
       const networkPolicy = isTuned ? { mode: "deny-all" } : sandbox?.["networkPolicy"];
-      sandbox = { ...sandbox, ...body, networkPolicy };
+      const wanted = resized.safeParse(body).data;
+      const sized = wanted === undefined ? {} : { vcpus: wanted.resources.vcpus };
+      sandbox = { ...sandbox, ...body, ...sized, networkPolicy };
       if (sleepsOnTune) sandbox = { ...sandbox, status: "stopped" };
       return [{ sandbox }];
     }
@@ -458,7 +464,7 @@ describe("cloud copies", () => {
 
   const id = "0b6f2d0e-6a3c-4c1e-9a52-0c8f5d3b7a11";
   const kept = async (options: Options, unpushed = "-") => {
-    const cloud = cloudWith({ startedAt: Date.now(), work: { names: [], more: 0 }, ...options });
+    const cloud = cloudWith({ startedAt: keptAt, work: { names: [], more: 0 }, ...options });
     const tags = { satellite: "project", settings: "claude 30m expire listed", unpushed };
     cloud.make(`satellite-${id}`, {
       tags: { ...tags, repository: "acme/shop" },
@@ -659,7 +665,7 @@ describe("cloud copies", () => {
     await copies.close(deckCopyId, id);
     const opened = await copies.open(deckCopyId, { ...signInCall(id), program: "shell" });
     expect(opened).toContain("satellite-deck");
-    await copies.act(deckCopyId, "remove", seen(""));
+    await copies.act(deckCopyId, "remove", seen("", null, 1));
     expect(left()).toBeNull();
     expect(shown()).toBeUndefined();
     await copies.stop();
@@ -671,8 +677,18 @@ describe("cloud copies", () => {
     await follow();
     expect(shown()).toMatchObject({ id: deckCopyId, repository: null, unpushed: "" });
     await expect(copies.act(deckCopyId, "retry", seen(""))).rejects.toThrow("changed meanwhile");
-    await copies.act(deckCopyId, "remove", seen(""));
+    await copies.act(deckCopyId, "remove", seen("", null, 1));
     expect(left()).toBeNull();
+    await copies.stop();
+  });
+
+  it("refuses an act on a run other than the one its row showed", async () => {
+    const { copies, requests, shown } = await kept({});
+    const before = requests.length;
+    const moved = copies.act(id, "stop", seen("", null, keptAt - 1));
+    await expect(moved).rejects.toThrow("changed meanwhile");
+    expect(requests.slice(before).filter(({ method }) => method !== "GET")).toEqual([]);
+    expect(shown()).toMatchObject({ state: "on" });
     await copies.stop();
   });
 
@@ -680,7 +696,7 @@ describe("cloud copies", () => {
     const { copies, follow, make, requests, replace, left } = cloudWith({ state: "stopped" });
     make("satellite-deck", { tags: deckTags });
     await follow();
-    const removal = { unpushed: "", size: null };
+    const removal = { unpushed: "", size: null, since: 1 };
     const other = copies.act(deckCopyId, "remove", { ...removal, madeAt: 2 });
     await expect(other).rejects.toThrow("changed meanwhile");
     replace();

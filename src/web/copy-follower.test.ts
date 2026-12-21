@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WebCopy } from "../cloud/web-calls.ts";
 import { deckCopyId } from "../shared/deck.ts";
+import { movedOn, unpushedMoved } from "../cloud/act-rules.ts";
 import { createCopyFollower, waitAfter } from "./copy-follower.ts";
 import type { CopyReport } from "../cloud/kit-calls.ts";
 import type { WebActCall, WebApi, WebProblem, WebReply } from "./web-api-client.ts";
@@ -49,8 +50,8 @@ async function managed(changed: Partial<WebApi> = {}, first: readonly WebCopy[] 
   const follower = createCopyFollower(apiWith({ list, ...changed }));
   follower.seen(true);
   await vi.advanceTimersByTimeAsync(0);
-  const act = (act: "stop" | "remove", unpushed = "", place = id) =>
-    follower.act({ copy: place, act, unpushed, size: null, madeAt: 1 });
+  const act = (act: "stop" | "remove", unpushed = "", place = id, since = 1) =>
+    follower.act({ copy: place, act, unpushed, size: null, madeAt: 1, since });
   return { world, list, follower, act, shown: () => follower.read().copies?.[0] };
 }
 
@@ -261,7 +262,9 @@ describe("the copies it shows", () => {
     const { list, act, shown, follower } = await managed({
       act: () => Promise.resolve(no({ kind: "limit", waitMs: 120_000 })),
     });
-    expect(await act("stop")).toMatchObject({ error: { code: "limit" } });
+    expect(await act("stop")).toMatchObject({
+      error: { code: "limit", message: "Vercel asks for a pause. Try again in 2 minutes." },
+    });
     expect(shown()?.state).toBe("on");
     expect(follower.read().busy.size).toBe(0);
     await vi.advanceTimersByTimeAsync(119_000);
@@ -285,6 +288,152 @@ describe("the copies it shows", () => {
     expect(shown()).toMatchObject({ id: deckCopyId, repository: null, unpushed: "" });
     await act("remove", "", deckCopyId);
     expect(sent).toMatchObject([{ call: "remove", copy: "deck", unpushed: "" }]);
+  });
+
+  it("refuses an act on a run that replaced the one its row showed", async () => {
+    const sent: WebActCall[] = [];
+    const { world, act } = await managed({
+      act: (call) => {
+        sent.push(call);
+        return Promise.resolve({ ok: true, value: null });
+      },
+    });
+    world.copies = [{ ...copy, session: "ses_2", changedAt: 2 }];
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(await act("stop")).toMatchObject({ ok: false, error: { message: movedOn } });
+    expect(sent).toEqual([]);
+    await act("stop", "", id, 2);
+    expect(sent).toMatchObject([{ call: "stop", session: "ses_2" }]);
+  });
+
+  it("keeps a report's pause when a list already asked answers", async () => {
+    const lists: ((reply: WebReply<readonly WebCopy[]>) => void)[] = [];
+    const reports: ((reply: WebReply<CopyReport>) => void)[] = [];
+    let asked = 0;
+    const list = vi.fn(() => {
+      asked += 1;
+      return asked === 1
+        ? Promise.resolve({ ok: true, value: [copy] } as const)
+        : new Promise<WebReply<readonly WebCopy[]>>((resolve) => lists.push(resolve));
+    });
+    const report = vi.fn(
+      () => new Promise<WebReply<CopyReport>>((resolve) => reports.push(resolve)),
+    );
+    const follower = createCopyFollower(apiWith({ list, report }));
+    follower.seen(true);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(list).toHaveBeenCalledTimes(2);
+    reports[0]?.(no({ kind: "limit", waitMs: 120_000 }));
+    await vi.advanceTimersByTimeAsync(0);
+    lists[0]?.({ ok: true, value: [{ ...copy, size: 4 }] });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(follower.read()).toMatchObject({ copies: [{ size: 4 }], problem: { kind: "limit" } });
+    expect(report).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(119_000);
+    expect(list).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(list).toHaveBeenCalledTimes(3);
+  });
+
+  it("asks for the plan once at a time and heeds its pause", async () => {
+    const base = vi.fn(() => Promise.resolve(no({ kind: "limit", waitMs: 120_000 })));
+    const { list, follower } = await managed({ base });
+    expect(follower.read().problem).toMatchObject({ kind: "limit" });
+    await vi.advanceTimersByTimeAsync(119_000);
+    expect([list.mock.calls.length, base.mock.calls.length]).toEqual([1, 1]);
+    base.mockImplementation(() => new Promise(() => undefined));
+    await vi.advanceTimersByTimeAsync(4 * 60_000);
+    expect(list.mock.calls.length).toBeGreaterThan(2);
+    expect(base).toHaveBeenCalledTimes(2);
+  });
+
+  it("frees a row whose refused act ends during a pause and reads its new names after", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(1);
+    let names = ["fix/login"];
+    let listed: WebReply<readonly WebCopy[]> = { ok: true, value: [copy] };
+    const ends: ((reply: WebReply<null>) => void)[] = [];
+    const { act, shown, follower } = await managed({
+      list: () => Promise.resolve(listed),
+      report: () => Promise.resolve({ ok: true, value: reportWith(...names) }),
+      act: () => new Promise((resolve) => ends.push(resolve)),
+    });
+    const removal = act("remove", "fix/login");
+    listed = no(failed);
+    await vi.advanceTimersByTimeAsync(60_000);
+    names = ["fix/login", "feat/cart"];
+    ends[0]?.(no({ kind: "refused", code: "changed", message: unpushedMoved }));
+    expect(await removal).toMatchObject({ error: { message: unpushedMoved } });
+    expect(follower.read().busy.size).toBe(0);
+    expect(shown()).toMatchObject({ state: "on", unpushed: "fix/login" });
+    listed = { ok: true, value: [copy] };
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(shown()).toMatchObject({ state: "on", unpushed: "fix/login feat/cart" });
+  });
+
+  it("answers a press during Vercel's pause without asking", async () => {
+    const sent = vi.fn(() => Promise.resolve({ ok: true, value: null } as const));
+    const { act } = await managed({
+      report: () => Promise.resolve(no({ kind: "limit", waitMs: 150_000 })),
+      act: sent,
+    });
+    expect(await act("stop")).toMatchObject({
+      error: { code: "limit", message: "Vercel asks for a pause. Try again in 3 minutes." },
+    });
+    expect(sent).not.toHaveBeenCalled();
+  });
+
+  it("drops a report from another run and lists again", async () => {
+    const report = vi.fn(() =>
+      Promise.resolve(no({ kind: "refused", code: "changed", message: movedOn })),
+    );
+    const { list, shown } = await managed({ report });
+    expect(report).toHaveBeenCalledWith(id, "ses_1", null, expect.anything());
+    expect(list).toHaveBeenCalledTimes(2);
+    expect(report).toHaveBeenCalledTimes(1);
+    expect(shown()).toMatchObject({ step: null, problem: null });
+  });
+
+  it("keeps an act's pause when a list asked before it fails", async () => {
+    const lists: ((reply: WebReply<readonly WebCopy[]>) => void)[] = [];
+    let asked = 0;
+    const list = vi.fn(() => {
+      asked += 1;
+      return asked === 1
+        ? Promise.resolve({ ok: true, value: [copy] } as const)
+        : new Promise<WebReply<readonly WebCopy[]>>((resolve) => lists.push(resolve));
+    });
+    const sent = vi.fn(() => Promise.resolve(no({ kind: "limit", waitMs: 120_000 })));
+    const follower = createCopyFollower(apiWith({ list, act: sent }));
+    follower.seen(true);
+    await vi.advanceTimersByTimeAsync(60_000);
+    const stop = { copy: id, act: "stop", unpushed: "", size: null, madeAt: 1, since: 1 } as const;
+    await follower.act(stop);
+    lists[0]?.(no(failed));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await follower.act(stop)).toMatchObject({ error: { code: "limit" } });
+    expect(sent).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(119_000);
+    expect(list).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(list).toHaveBeenCalledTimes(3);
+  });
+
+  it("asks nothing while hidden after an act met Vercel's pause, and again once shown", async () => {
+    const ends: ((reply: WebReply<null>) => void)[] = [];
+    const { list, act, follower } = await managed({
+      act: () => new Promise((resolve) => ends.push(resolve)),
+    });
+    const stopping = act("stop");
+    follower.seen(false);
+    await vi.advanceTimersByTimeAsync(30_000);
+    ends[0]?.(no({ kind: "limit", waitMs: 60_000 }));
+    expect(await stopping).toMatchObject({ error: { code: "limit" } });
+    expect(follower.read().busy.size).toBe(0);
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(list).toHaveBeenCalledTimes(1);
+    follower.seen(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(list).toHaveBeenCalledTimes(2);
   });
 });
 

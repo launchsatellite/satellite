@@ -4,6 +4,8 @@ import type { CopyState } from "./cloud-copy.ts";
 export type CopyAct = "stop" | "restart" | "resize" | "wake" | "remove";
 
 export const movedOn = "That copy changed meanwhile. Try again.";
+export const sizeMoved = "Its size changed meanwhile. Look again.";
+export const unpushedMoved = "Its unpushed work changed meanwhile. Look again.";
 export const needsPro = "That size or quiet time needs Vercel's Pro plan.";
 
 export function isFree(plan: CloudTeam["plan"]): boolean {

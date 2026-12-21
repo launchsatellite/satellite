@@ -1164,6 +1164,7 @@ export const bridgeRequests = {
       unpushed: z.string().max(200),
       size: cloudSize.nullable(),
       madeAt: z.int().nonnegative(),
+      since: z.int().nonnegative(),
     }),
     response: empty,
   },
