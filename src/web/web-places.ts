@@ -133,9 +133,6 @@ export function createWebPlaces(browser: Browser, last: string | null) {
       if (keptNow().hasBefore) history.back();
       else write(copies, false);
     },
-    replace: (next: WebPlace) => {
-      write(next, false);
-    },
     forget: () => {
       write(copies, false);
     },

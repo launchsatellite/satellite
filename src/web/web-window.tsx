@@ -121,16 +121,16 @@ export function WebWindow({
     () => (copyId === null ? null : { projectId: copyId, workspace: key }),
     [copyId, key],
   );
-  const { go, back, forget, replace } = places;
+  const { go, back, forget, swap } = places;
   const isFallback = place.page === "copy" && place.workspace !== key;
   const select = useCallback(
     ({ projectId, workspace }: WorkspaceRef) => {
       setDrawer(null);
       const next = { page: "copy", copy: projectId, workspace } as const;
-      if (isFallback && projectId === copyId && workspace === key) replace(next);
+      if (isFallback && projectId === copyId && workspace === key) swap(next);
       else go(next);
     },
-    [go, replace, isFallback, copyId, key],
+    [go, swap, isFallback, copyId, key],
   );
   useEffect(() => {
     follower.follow(followedId);
@@ -142,8 +142,8 @@ export function WebWindow({
   const isMissing =
     place.page === "copy" && isReady && here.copy.workspaces.length > 0 && place.workspace !== key;
   useEffect(() => {
-    if (isMissing && copyId !== null) replace({ page: "copy", copy: copyId, workspace: key });
-  }, [isMissing, copyId, key, replace]);
+    if (isMissing && copyId !== null) swap({ page: "copy", copy: copyId, workspace: key });
+  }, [isMissing, copyId, key, swap]);
   const isInbox = place.page === "inbox";
   const isSettings = place.page === "settings";
   const isAdd = place.page === "add";
