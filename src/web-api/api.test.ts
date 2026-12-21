@@ -20,7 +20,7 @@ const session = {
   ...{ id, program: "claude", agent: "claude", workspace: "main", title: "", failure: null },
   ...{ reported: true, since: 1, activeAt: 1, createdAt: 1, places: [] },
 };
-const on = { copy: id, state: "on", session: "ses_1" };
+const on = { copy: id, state: "on", session: "ses_1", madeAt: 1 };
 const asleep = { ...on, state: "asleep" };
 const sandbox = (kind: string, name: string, status: string) => ({
   ...{ name: `satellite-${name}`, status, currentSessionId: "ses_1", createdAt: 1 },
@@ -104,6 +104,8 @@ function vercel({
       return { snapshot: { status: isRemoved ? "deleted" : "created" } };
     }
     if (path.endsWith("/fork")) return { sandbox: forks.at(-1) };
+    const forked = forks.find(({ name }) => path === `/${name}`);
+    if (forked !== undefined) return { sandbox: forked };
     const deck = path.endsWith("/satellite-deck");
     const one = deck ? sandbox("deck", "deck", "running") : sandbox("project", id, "running");
     return { sandbox: { ...one, currentSessionId: run } };
@@ -351,6 +353,8 @@ describe("the web app's function", () => {
     const remove = { call: "remove", ...on };
     const { sent } = vercel();
     expect((await call({ ...remove, unpushed: "fix/old" })).error?.code).toBe("changed");
+    const other = { ...remove, unpushed: "fix/login", madeAt: 2 };
+    expect((await call(other)).error?.code).toBe("changed");
     expect(sent).not.toContain(`DELETE /satellite-${id}`);
     expect((await call({ ...remove, unpushed: "fix/login" })).status).toBe(200);
     expect(sent.slice(-3)).toEqual([
@@ -601,7 +605,8 @@ describe("the web app's function", () => {
     }
     const late = vercel({ failsAfter: "POST /satellite-base/fork", code: 404 });
     expect((await call(add)).error?.code).toBe("failed");
-    expect(late.sent.filter((one) => one.startsWith("DELETE"))).toHaveLength(2);
+    expect(late.sent.filter((one) => /^GET \/satellite-[0-9a-f-]{36}$/.test(one))).toHaveLength(2);
+    expect(late.sent.filter((one) => one.startsWith("DELETE"))).toEqual([]);
     vercel({ failsAfter: "POST /satellite-base/fork" });
     const left = await call(add);
     expect(left.error?.code).toBe("unconfirmed");

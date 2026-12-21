@@ -197,7 +197,7 @@ export function WebCopyPage({
         <CloudWaiting
           copy={copy}
           onAct={({ act, asks }) => {
-            if (asks) acts.ask({ id: copy.id, act });
+            if (asks) acts.ask({ id: copy.id, act, madeAt: copy.madeAt });
             else acts.run(copy, act, null);
           }}
           onKeep={undefined}
@@ -205,7 +205,7 @@ export function WebCopyPage({
           onConnect={undefined}
         />
       )}
-      {asked?.id === copy.id && (
+      {asked?.id === copy.id && asked.madeAt === copy.madeAt && (
         <CloudActDialog
           copy={copy}
           act={asked.act}

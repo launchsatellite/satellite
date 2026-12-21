@@ -67,18 +67,20 @@ export async function startCopy(
 export async function undoCopy(
   client: CloudClient,
   ref: CopyRef,
+  madeAt: number | null,
   isUnsure: boolean,
 ): Promise<void> {
   for (const waitMs of [0, lateMs]) {
     await delay(waitMs);
     try {
-      await client.remove(ref);
+      await client.remove(ref, madeAt);
       return;
     } catch (error) {
       if (!(error instanceof CloudRefusal && error.status === 404)) throw error;
     }
   }
   if (!isUnsure || ref.kind === "deck") return;
-  if (!(await client.list()).some(({ id }) => id === ref.id)) throw new CloudTrouble(partLeft);
-  await client.remove(ref);
+  const late = (await client.list()).find(({ id }) => id === ref.id);
+  if (late === undefined) throw new CloudTrouble(partLeft);
+  await client.remove(ref, late.madeAt);
 }

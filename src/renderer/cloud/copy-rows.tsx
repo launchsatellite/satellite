@@ -11,6 +11,7 @@ import { copyActs, deletionSentence, isDeleted, stateNames } from "./cloud-words
 export interface AskedAct {
   readonly id: string;
   readonly act: CloudAct;
+  readonly madeAt: number | null;
 }
 
 function pixelOf({ state, working }: CloudCopyView): PixelState {
@@ -42,7 +43,7 @@ export function CopyRows({
   onOpen?: (id: string) => void;
 }) {
   const now = useSharedNow();
-  const askedCopy = copies.find(({ id }) => id === asked?.id);
+  const askedCopy = copies.find(({ id, madeAt }) => id === asked?.id && madeAt === asked.madeAt);
   return (
     <>
       {copies.map((copy) => (
@@ -73,7 +74,7 @@ export function CopyRows({
               disabled={isBusy(copy.id)}
               testId={`cloud-${act}`}
               onClick={() => {
-                if (asks) onAsk({ id: copy.id, act });
+                if (asks) onAsk({ id: copy.id, act, madeAt: copy.madeAt });
                 else onAct(copy, act, null);
               }}
             >
