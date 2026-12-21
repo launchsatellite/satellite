@@ -272,18 +272,25 @@ describe("the web app's function", () => {
     }
   });
 
-  it("trusts a seen login for 10 seconds, and never before a pass or a change", async () => {
+  it("trusts a seen login for 10 seconds for a read, and never for anything else", async () => {
     vi.spyOn(console, "error").mockReturnValue();
     const clock = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
     vercel();
     expect((await call({ call: "list" })).status).toBe(200);
     const { sent } = vercel({ login: "" });
     expect((await call({ call: "list" })).status).toBe(200);
+    expect((await call({ call: "base" })).status).toBe(200);
     const listed = sent.length;
     for (const asked of [
       { call: "pass", copy: id, session: "ses_1" },
+      { call: "key", copy: id, session: "ses_1", id, name: "AnswerKey", since: 0 },
+      { call: "close", copy: id, session: "ses_1", id },
+      { call: "stop", ...on },
+      { call: "wake", ...on },
       { call: "remove", ...on, unpushed: "" },
+      { call: "tune", ...on, quiet: "15m" },
       { call: "setup", ...on, setup: "npm ci", seenSetup: "" },
+      { call: "add-deck" },
     ]) {
       expect((await call(asked)).status).toBe(503);
     }
