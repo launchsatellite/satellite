@@ -174,11 +174,6 @@ export function WebWindow({
       id === acts.asked?.id && madeAt === acts.asked.madeAt && since === acts.asked.since,
   );
   const asksHere = askedCopy !== undefined && !(isList && hasSidebar);
-  useBackCloses(places, drawerShown || sheetShown || asksHere, () => {
-    setDrawer(null);
-    setSheet(false);
-    acts.ask(null);
-  });
   useEffect(() => {
     const isTouch = matchMedia("(pointer: coarse)").matches;
     document.documentElement.toggleAttribute("data-keeps-focus", isTouch);
@@ -198,6 +193,12 @@ export function WebWindow({
     here: isReady ? ref : null,
     isRailShown: railBeside || drawerShown,
     ...{ panels, sessions, isListed, notify, onCentre: closeDrawer },
+  });
+  useBackCloses(places, drawerShown || sheetShown || asksHere || reads.isOverlaid, () => {
+    setDrawer(null);
+    setSheet(false);
+    acts.ask(null);
+    reads.closeOverlays();
   });
   const opensWith = isReady ? reads.opensWith : onlyCloud;
   if (railPlace !== null && !panels.settled && opensWith !== null) panels.settle(opensWith);

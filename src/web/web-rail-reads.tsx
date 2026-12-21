@@ -99,18 +99,11 @@ export function useRailReads({
     .join(" ");
 
   const [front, setFront] = useState<{ place: string; tab: "file" | "diff" } | null>(null);
-  const mark = {
-    ...{ place: hereText, count: tabs.length },
-    active: here === null ? undefined : sessions.activeOf(here),
-  };
+  const mark = { place: hereText, active: here === null ? undefined : sessions.activeOf(here) };
   const [seenMark, setSeenMark] = useState(mark);
-  if (
-    seenMark.place !== mark.place ||
-    seenMark.active !== mark.active ||
-    seenMark.count !== mark.count
-  ) {
+  if (seenMark.place !== mark.place || seenMark.active !== mark.active) {
     setSeenMark(mark);
-    if (seenMark.place !== mark.place || mark.count >= seenMark.count) setFront(null);
+    setFront(null);
   }
   const frontHere = front !== null && front.place === hereText ? front.tab : undefined;
   const bring = useCallback(
@@ -364,5 +357,10 @@ export function useRailReads({
       </span>
     </>
   );
-  return { opensWith, views, centre, standing, find };
+  const isOverlaid = isFinding || link !== null;
+  const closeOverlays = () => {
+    setFinding(null);
+    setLink(null);
+  };
+  return { opensWith, views, centre, standing, find, isOverlaid, closeOverlays };
 }
