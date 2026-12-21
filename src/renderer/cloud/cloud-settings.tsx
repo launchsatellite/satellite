@@ -145,8 +145,7 @@ function SetupCommand({
   const run = () => {
     if (idle) return;
     void onRun(command, changed ? (from ?? copy) : copy).then((saved) => {
-      if (!saved) return;
-      setDraft(null);
+      if (saved) setDraft(null);
       setFrom(null);
     });
   };
@@ -176,9 +175,18 @@ function SetupCommand({
           value={command}
           maxLength={setupChars}
           readOnly={busy}
-          onKeyDown={onEnter(run)}
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && changed && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              event.stopPropagation();
+              setDraft(null);
+              setFrom(null);
+              return;
+            }
+            onEnter(run)(event);
+          }}
           onChange={(event) => {
-            if (from === null) setFrom(copy);
+            if (!changed) setFrom(copy);
             setDraft(event.target.value);
           }}
         />
@@ -223,6 +231,7 @@ function Variables({
     const next = [...variables.filter(({ name }) => name !== draft.name), draft];
     void onSave(next, from ?? copy).then((saved) => {
       if (saved) close();
+      else setFrom(null);
     });
   };
   return (
@@ -307,7 +316,7 @@ function Variables({
               value={value}
               removeLabel={`Remove ${name}`}
               testId={`cloud-variable-${name}`}
-              disabled={busy}
+              disabled={busy || draft !== null}
               onRemove={() => {
                 void onSave(
                   variables.filter((one) => one.name !== name),
@@ -401,6 +410,10 @@ function Network({
   const [from, setFrom] = useState<CloudCopyView | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const hosts = network.kind === "listed" ? network.hosts : [];
+  const own = (next: CloudNetwork) =>
+    onChange(next, copy).then((saved) => {
+      if (saved) setFrom(null);
+    });
   const add = () => {
     const host = draft.trim().toLowerCase();
     if (host === "") return;
@@ -408,8 +421,7 @@ function Network({
     setProblem(wrong);
     if (wrong !== null) return;
     void onChange({ kind: "listed", hosts: [...hosts, host] }, from ?? copy).then((saved) => {
-      if (!saved) return;
-      setDraft("");
+      if (saved) setDraft("");
       setFrom(null);
     });
   };
@@ -426,7 +438,7 @@ function Network({
           locked={locked}
           onChange={(kind) => {
             setProblem(null);
-            void onChange(kind === "anywhere" ? { kind } : { kind, hosts: [] }, copy);
+            void own(kind === "anywhere" ? { kind } : { kind, hosts: [] });
           }}
           options={[
             { value: "listed", label: "Only listed", testId: "cloud-network-listed" },
@@ -458,7 +470,7 @@ function Network({
                 readOnly={locked}
                 onKeyDown={onEnter(add)}
                 onChange={(event) => {
-                  if (from === null) setFrom(copy);
+                  if (draft.trim() === "") setFrom(copy);
                   setDraft(event.target.value);
                 }}
               />
@@ -484,10 +496,7 @@ function Network({
                   testId={`cloud-host-${host}`}
                   disabled={locked}
                   onRemove={() => {
-                    void onChange(
-                      { kind: "listed", hosts: hosts.filter((one) => one !== host) },
-                      copy,
-                    );
+                    void own({ kind: "listed", hosts: hosts.filter((one) => one !== host) });
                   }}
                 />
               ))}
