@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { deckCopyId, deckId } from "../shared/deck.ts";
+import { sizeMoved } from "../cloud/act-rules.ts";
 import { POST } from "./api.ts";
 
 vi.mock("node:timers/promises", () => ({ setTimeout: () => Promise.resolve() }));
@@ -111,7 +112,7 @@ function vercel({
     if (forked !== undefined) return { sandbox: forked };
     const deck = path.endsWith("/satellite-deck");
     const one = deck ? sandbox("deck", "deck", "running") : sandbox("project", id, "running");
-    return { sandbox: { ...one, currentSessionId: run } };
+    return { sandbox: { ...one, currentSessionId: run, vcpus } };
   };
   vi.stubGlobal("fetch", (address: URL, init: { method: string; body?: string }) => {
     if (address.host !== "api.vercel.com") {
@@ -294,7 +295,7 @@ describe("the web app's function", () => {
     const { sent, notes } = vercel({ status: "stopped" });
     for (const body of [
       { call: "list" },
-      { call: "report", copy: id, since: null },
+      { call: "report", copy: id, session: "ses_1", since: null },
       { call: "ask", copy: id, channel: "processes.list", request: {} },
       { call: "key", copy: id, id, name: "AnswerKey", since: 1 },
       { call: "close", copy: id, id },
@@ -375,6 +376,27 @@ describe("the web app's function", () => {
     vercel({ prints: "nonsense" });
     expect((await call({ ...remove, unpushed: "fix/old" })).error?.code).toBe("changed");
     expect((await call({ ...remove, unpushed: "? fix/old" })).status).toBe(200);
+  });
+
+  it("removes only the run the question named", async () => {
+    const { sent } = vercel();
+    const other = { call: "remove", ...on, session: "ses_0", unpushed: "fix/login" };
+    expect((await call(other)).error?.code).toBe("changed");
+    expect(sent).not.toContain(`DELETE /satellite-${id}`);
+  });
+
+  it("reads a report only from the run the page holds", async () => {
+    const { sent } = vercel();
+    const asked = { call: "report", copy: id, session: "ses_0", since: null };
+    expect((await call(asked)).error?.code).toBe("changed");
+    expect(sent.some((one) => one.endsWith("/cmd"))).toBe(false);
+  });
+
+  it("says a resize lost to another size instead of done", async () => {
+    const { sent } = vercel();
+    const lost = await call({ call: "resize", ...on, size: 2 });
+    expect(lost.error).toEqual({ code: "changed", message: sizeMoved });
+    expect(sent).not.toContain(wakes);
   });
 
   it("never says a copy is gone while a read that would confirm it fails", async () => {
@@ -507,7 +529,7 @@ describe("the web app's function", () => {
 
   it("puts its script back only into a copy that has none, and only once", async () => {
     vi.spyOn(console, "error").mockReturnValue();
-    const ask = { call: "report", copy: id, since: null };
+    const ask = { call: "report", copy: id, session: "ses_1", since: null };
     const bare = vercel({ hasKit: false });
     expect((await call(ask)).status).toBe(200);
     expect(bare.commands.map((args) => args.includes(kit.packed))).toEqual([
