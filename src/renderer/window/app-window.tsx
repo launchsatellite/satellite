@@ -65,7 +65,7 @@ import { Sidebar } from "../projects/sidebar.tsx";
 import { DeckPlate } from "../deck/deck-plate.tsx";
 import { placesOf, placesWords } from "../deck/deck-view.ts";
 import { useDeck } from "../deck/use-deck.ts";
-import { deckId, deckRef, isDeck } from "../../shared/deck.ts";
+import { deckCopyRef, deckId, deckName, deckRef, isDeck, isDeckCopy } from "../../shared/deck.ts";
 import { linkSentence } from "../pull-request/pull-request-words.ts";
 import { ReadySummary, ReadyView } from "../pull-request/ready-view.tsx";
 import {
@@ -90,6 +90,8 @@ import { ProjectSettings } from "../projects/project-settings.tsx";
 import { RemoveProjectDialog } from "../projects/remove-project-dialog.tsx";
 import { runningHere } from "../projects/running-here.ts";
 import { WorkspaceHeader } from "../projects/workspace-header.tsx";
+import { CopyReadout, TuckedCard } from "../cloud/tucked-card.tsx";
+import { DeckTile } from "../ui/deck-tile.tsx";
 import { DeckHeader } from "../deck/deck-header.tsx";
 import { agentList, type AgentItem } from "../sessions/agent-list.ts";
 import { AgentsPage } from "../sessions/agents-page.tsx";
@@ -134,7 +136,7 @@ import {
 import { AddCloudCopyPage } from "../cloud/add-cloud-copy.tsx";
 import { useCloud } from "../cloud/use-cloud.ts";
 import { CloudHeader, CloudWaiting } from "../cloud/cloud-centre.tsx";
-import { CloudSettings } from "../cloud/cloud-settings.tsx";
+import { CopySettings, CopySettingsPage } from "../cloud/copy-settings.tsx";
 import { CloudPanel, CloudSummary } from "../cloud/cloud-panel.tsx";
 import { isOpen, isPro, type CopyAct } from "../cloud/cloud-words.ts";
 import { CloudActDialog } from "../cloud/cloud-act-dialog.tsx";
@@ -166,7 +168,6 @@ import { boardKeys } from "../board/board-layout.ts";
 import { useBoard } from "../board/use-board.ts";
 import { withUniqueTestIds } from "../ui/unique-test-ids.ts";
 import type { CentreFiles } from "../sessions/session-tabs.tsx";
-import { Page } from "./page.tsx";
 import { ColumnDivider } from "./column-divider.tsx";
 import { fitColumns, railFoldsBelow, reachableColumns, type RailShape } from "./columns.ts";
 import { FolderMissing } from "./empty-states.tsx";
@@ -189,6 +190,7 @@ const onlyCloud: ReadonlySet<PanelId> = new Set(["cloud"]);
 interface AskedAct {
   id: string;
   act: CloudAct;
+  madeAt: number | null;
   returnFocusTo: string;
 }
 interface AppWindowProps {
@@ -442,7 +444,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const pageSection = openPage?.kind === "repo" ? openPage.section : undefined;
   const pageAlone =
     openPage?.kind === "copy-settings" && !signedOut ? alone.get(openPage.copyId) : undefined;
-  const pageCopy = signedOut ? undefined : (pageAlone ?? (pageRepo && copyOf.get(pageRepo.id)));
+  const pageCopy = signedOut ? undefined : pageRepo && copyOf.get(pageRepo.id);
   const cloudProject =
     openPage?.kind === "cloud-copy"
       ? projects?.find(({ id }) => id === openPage.projectId)
@@ -612,6 +614,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const selectedId = selection?.projectId;
   const selectedKey = selection?.workspace;
   const deckHere = selectedId !== undefined && isDeck(selectedId);
+  const roomHere = deckHere || (selectedId !== undefined && isDeckCopy(selectedId));
   const deckWaits = deckHere && deck === undefined;
   const cloudWaits = stillReads(cloudNow);
   const copyHere = selectedId === undefined ? undefined : cloudPlaces.copies.get(selectedId);
@@ -816,12 +819,14 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   };
   const [cloning, setCloning] = useState<{ id: string; name: string } | null>(null);
   const cloneCopy = (copy: CloudCopyView) => {
+    const { repository } = copy;
+    if (repository === null) return;
     setCloning({ id: copy.id, name: cloudPlace(copy).name });
-    void clone(copy.repository).then((cloned) => {
+    void clone(repository).then((cloned) => {
       setCloning(null);
       if (cloned === undefined) return;
       const { project, folder } = cloned;
-      learn(project.id, copy.repository);
+      learn(project.id, repository);
       setCloudFront((current) => new Set(current).add(project.id));
       setLanded((count) => count + 1);
       notify(`Cloned ${project.name} into ${folder}.`, "info");
@@ -833,16 +838,17 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     });
   };
   const [askedAct, setAskedAct] = useState<AskedAct | null>(null);
-  const askedCopy =
+  const foundCopy =
     askedAct === null || signedOut ? undefined : cloudPlaces.copies.get(askedAct.id);
+  const askedCopy = foundCopy?.madeAt === askedAct?.madeAt ? foundCopy : undefined;
   if (askedAct !== null && askedCopy === undefined) setAskedAct(null);
   const actOn = (copy: CloudCopyView, act: CloudAct, size: CloudSize | null = null) => {
     setAskedAct(null);
-    void invoke("cloud.act", { copy: copy.id, act, unpushed: copy.unpushed, size }).then(
-      (answer) => {
-        if (!answer.ok) notify(answer.error.message, "error");
-      },
-    );
+    const { id, unpushed, madeAt } = copy;
+    if (madeAt === null) return;
+    void invoke("cloud.act", { copy: id, act, unpushed, size, madeAt }).then((answer) => {
+      if (!answer.ok) notify(answer.error.message, "error");
+    });
   };
   const keepCopy = ({ id }: CloudCopyView) => {
     void invoke("cloud.tune", { copy: id, keep: true }).then((answer) => {
@@ -850,7 +856,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     });
   };
   const askAct = (copy: CloudCopyView, { act, asks }: CopyAct, returnFocusTo: string) => {
-    if (asks) setAskedAct({ id: copy.id, act, returnFocusTo });
+    if (asks) setAskedAct({ id: copy.id, act, madeAt: copy.madeAt, returnFocusTo });
     else actOn(copy, act);
   };
   const showDeck = useCallback(() => {
@@ -859,6 +865,20 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       if (opened) select(deckRef);
     });
   }, [openDeck, select]);
+  const deckCopy = copyOf.get(deckId);
+  const deckCopyInFront = cloudInFront(deckId) ? deckCopy : undefined;
+  const [deckPlace, otherDeck] =
+    deckCopyInFront === undefined ? [deckRef, deckCopyRef] : [deckCopyRef, deckRef];
+  const [addingDeck, setAddingDeck] = useState(false);
+  const addDeckCopy = () => {
+    if (addingDeck) return;
+    setAddingDeck(true);
+    void invoke("cloud.add-deck", {}).then((answer) => {
+      setAddingDeck(false);
+      if (answer.ok) select(deckCopyRef);
+      else notify(answer.error.message, "error");
+    });
+  };
   const focusedKey = tileHere?.tab.key;
   const bring = board.bring;
   const chooseTile = useCallback(
@@ -1035,7 +1055,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     folderHere && !checking && (copyHere === undefined || isOpen(copyHere))
       ? (sessionHere ?? null)
       : null;
-  const gitHere = deckHere ? null : changesHere;
+  const gitHere = roomHere ? null : changesHere;
   const viewsOpenable =
     sessionHere !== undefined && folderHere && !checking && copyHere === undefined;
   const shownHere = changesHere !== null;
@@ -1194,11 +1214,11 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const changed = hasChanges(branchChanges, uncommittedChanges);
   if (copyHere !== undefined && hereText === null && !panels.settled) panels.settle(onlyCloud);
   if (hereText !== null && !panels.settled) {
-    if (deckHere) panels.settle(openByDefault(true, false));
+    if (roomHere) panels.settle(openByDefault(true, false));
     else if (!mainHere) panels.settle(openByDefault(false, true));
     else if (changed !== undefined) panels.settle(openByDefault(true, changed));
   }
-  const changesListed = shownHere && !deckHere && changed !== false;
+  const changesListed = shownHere && !roomHere && changed !== false;
   const changesShown = railReads && changesListed && panels.isOpen("changes");
   const answerHere = shownEntry?.answer ?? null;
   const readyListed =
@@ -1215,7 +1235,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     branchChanges.list?.changes.kind === "unavailable"
       ? branchChanges.list.changes.reason
       : undefined;
-  const commitsListed = deckHere
+  const commitsListed = roomHere
     ? false
     : branchList === undefined
       ? branchChanges.error !== null
@@ -2710,9 +2730,11 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     }
     if (copyHere !== undefined) {
       const owner = projectOf(copyHere.id);
+      const isRoom = copyHere.repository === null;
       return (
         <>
           <CloudHeader
+            tile={isRoom && <DeckTile size={14} />}
             name={projects.find(({ id }) => id === owner)?.name ?? selectedProject.name}
             workspace={selectedWorkspace}
             copy={copyHere}
@@ -2730,12 +2752,15 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
               onKeep={() => {
                 keepCopy(copyHere);
               }}
+              pageLabel={isRoom ? "Try again" : undefined}
               onShowPage={
-                owner === undefined
-                  ? undefined
-                  : () => {
-                      addCloudCopy(owner);
-                    }
+                isRoom
+                  ? addDeckCopy
+                  : owner === undefined
+                    ? undefined
+                    : () => {
+                        addCloudCopy(owner);
+                      }
               }
               onConnect={connectCloud}
             />
@@ -2752,6 +2777,13 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
             showPanel("running", changesHere);
           }}
           onReveal={revealDeck}
+          onAddCloud={
+            cloud !== null &&
+            !addingDeck &&
+            (deckCopy === undefined || (deckCopy.state === "failed" && deckCopy.step === "start"))
+              ? addDeckCopy
+              : undefined
+          }
           railHidden={railShape === "hidden"}
           frame={frameLook}
           edges={centreEdges}
@@ -2838,21 +2870,6 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
           },
         };
   const reads = (id: PanelId) => railReads && panels.isOpen(id);
-  const cloudSection = pageCopy !== undefined && (
-    <CloudSettings
-      key={pageCopy.id}
-      copy={pageCopy}
-      pro={isPro(cloud)}
-      onAct={(act) => {
-        askAct(pageCopy, act, "project-settings-back");
-      }}
-      onTune={(tuning) => invoke("cloud.tune", { copy: pageCopy.id, ...tuning })}
-      onSetup={(setup) => invoke("cloud.setup", { copy: pageCopy.id, setup })}
-      onVariables={(variables) => invoke("cloud.variables", { copy: pageCopy.id, variables })}
-      onAskLink={askTerminalLink}
-      notify={notify}
-    />
-  );
   const copyOwner = copyHere && projectOf(copyHere.id);
   const cloudPanel: PanelView | false = copyHere !== undefined &&
     !signedOut && {
@@ -2868,15 +2885,33 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
             keepCopy(copyHere);
           }}
           onSettings={
-            copyOwner !== undefined
-              ? () => {
-                  setPage({ kind: "repo", projectId: copyOwner, section: "project-cloud" });
-                }
-              : alone.has(copyHere.id)
+            copyHere.repository === null
+              ? undefined
+              : copyOwner !== undefined
                 ? () => {
-                    setPage({ kind: "copy-settings", copyId: copyHere.id });
+                    setPage({ kind: "repo", projectId: copyOwner, section: "project-cloud" });
                   }
-                : undefined
+                : alone.has(copyHere.id)
+                  ? () => {
+                      setPage({ kind: "copy-settings", copyId: copyHere.id });
+                    }
+                  : undefined
+          }
+          settings={
+            copyHere.repository === null &&
+            copyHere.state !== "making" &&
+            copyHere.state !== "failed" && (
+              <CopySettings
+                key={copyHere.id}
+                copy={copyHere}
+                pro={isPro(cloud)}
+                onAct={(act) => {
+                  askAct(copyHere, act, panelHeaderId("cloud"));
+                }}
+                onAskLink={askTerminalLink}
+                notify={notify}
+              />
+            )
           }
         />
       ),
@@ -2916,7 +2951,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
             ),
           },
           nested.length > 0 &&
-            !deckHere && {
+            !roomHere && {
               id: "worktrees",
               count: String(nested.length),
               summary: <WorktreesSummary needing={nestedNeeding} />,
@@ -3045,10 +3080,38 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                 updateVersion={updateReady}
                 deck={
                   <DeckPlate
-                    tabs={sessions.agentsOf(deckRef)}
-                    pixel={pixelFor(deckId, "main")}
-                    shown={deckHere && !tiled && page === null && !checking}
-                    onOpen={showDeck}
+                    tabs={sessions.agentsOf(deckPlace)}
+                    pixel={pixelFor(deckPlace.projectId, "main")}
+                    shown={roomHere && !tiled && page === null && !checking}
+                    onOpen={
+                      deckCopyInFront === undefined
+                        ? showDeck
+                        : () => {
+                            select(deckCopyRef);
+                          }
+                    }
+                    badge={deckCopyInFront !== undefined}
+                    lineEnd={deckCopyInFront && <CopyReadout copy={deckCopyInFront} />}
+                    tucked={
+                      deckCopy !== undefined && (
+                        <TuckedCard
+                          name={deckName}
+                          testId="deck"
+                          copy={deckCopy}
+                          cloudInFront={deckCopyInFront !== undefined}
+                          branch={null}
+                          pixel={pixelFor(otherDeck.projectId, "main")}
+                          count={sessions.agentsOf(otherDeck).length}
+                          onSwap={
+                            deckCopyInFront === undefined
+                              ? () => {
+                                  select(deckCopyRef);
+                                }
+                              : showDeck
+                          }
+                        />
+                      )
+                    }
                   />
                 }
                 inboxCount={places === undefined ? 0 : inboxCount(inbox, places)}
@@ -3108,32 +3171,39 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                   edges={centreEdges}
                 />
               ) : pageAlone !== undefined ? (
-                <Page
+                <CopySettingsPage
                   key={pageAlone.id}
-                  parent={{
-                    name: cloudPlace(pageAlone).name,
-                    onOpen: () => {
-                      showProjectAgents(pageAlone.id);
-                    },
+                  copy={pageAlone}
+                  pro={isPro(cloud)}
+                  onAct={(act) => {
+                    askAct(pageAlone, act, "project-settings-back");
                   }}
-                  here="Project settings"
-                  title={visibleText(cloudPlace(pageAlone).name)}
-                  lead="How this project runs in the cloud."
-                  testId="project-settings"
-                  returnTo="cloud-header"
-                  focusFirst="[data-testid='project-settings-back']"
+                  onAskLink={askTerminalLink}
+                  notify={notify}
+                  onAgents={showProjectAgents}
                   onBack={closePage}
                   start={sidebarLead}
                   frame={frameLook}
                   edges={centreEdges}
-                >
-                  {cloudSection}
-                </Page>
+                />
               ) : pageRepo !== undefined ? (
                 <ProjectSettings
                   key={`${pageRepo.id}/${pageSection ?? ""}`}
                   section={pageSection}
-                  cloud={cloudSection}
+                  cloud={
+                    pageCopy !== undefined && (
+                      <CopySettings
+                        key={pageCopy.id}
+                        copy={pageCopy}
+                        pro={isPro(cloud)}
+                        onAct={(act) => {
+                          askAct(pageCopy, act, "project-settings-back");
+                        }}
+                        onAskLink={askTerminalLink}
+                        notify={notify}
+                      />
+                    )
+                  }
                   project={pageRepo}
                   sessions={runningHere(pageRepo, openAgents, () => 0).sessions}
                   onShowAgents={() => {
@@ -3320,11 +3390,11 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                   pixelFor(changesHere.projectId, changesHere.workspace) === "needs-you"
                 }
                 holder={holderInRail}
-                title={deckHere ? "Deck" : "Workspace"}
+                title={roomHere ? "Deck" : "Workspace"}
                 place={railPlace}
                 settled={
                   panels.settled &&
-                  (deckHere ||
+                  (roomHere ||
                     copyHere !== undefined ||
                     (answerHere !== null && branchChanges.list !== undefined))
                 }

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { CloudRefusal, type CloudRequest } from "../../cloud/cloud-client.ts";
 import type { SessionOpen } from "../../cloud/kit-calls.ts";
+import { deckCopyId, deckId } from "../../shared/deck.ts";
 import { createCloudCopies } from "./cloud-copies.ts";
 
 const clock = vi.hoisted((): { minute: () => void } => ({ minute: () => undefined }));
@@ -34,6 +35,7 @@ const signInCall = (id: string): SessionOpen => ({
   command: null,
   firstMessage: null,
 });
+const seen = (unpushed: string, size: 2 | 4 | 8 | null = null) => ({ unpushed, size, madeAt: 1 });
 const kit = { version: "a".repeat(64), packed: "cGFja2Vk" };
 
 const stampOf = (held: unknown) => createHash("sha256").update(JSON.stringify(held)).digest("hex");
@@ -42,11 +44,12 @@ const unusedMs = 30 * 24 * 3_600_000;
 
 interface Options {
   prepares?: boolean;
+  replacedWhilePreparing?: boolean;
   hangs?: boolean;
   kitVersion?: string;
   state?: string;
   problem?: string;
-  forkFails?: boolean;
+  forkFails?: boolean | "taken" | "late";
   noteFails?: boolean;
   savedStatus?: string;
   savedUntil?: number;
@@ -66,6 +69,7 @@ interface Options {
 
 function cloudWith({
   prepares = true,
+  replacedWhilePreparing = false,
   hangs = false,
   kitVersion = kit.version,
   state = "running",
@@ -93,12 +97,22 @@ function cloudWith({
   let base: object[] = [];
   let sandbox: Record<string, unknown> | null = null;
   let savedEnds: number | undefined;
+  let prepared = true;
+  let made = 0;
+  let owner: string = mine.id;
+  const paused = new Map<string, Promise<void>>();
   const save = (until?: number) => {
     const given = Number(sandbox?.["snapshotExpiration"] ?? 0);
     savedEnds = until ?? (given === 0 ? undefined : startedAt + given);
   };
-  const make = (name: string, body: object) => {
-    const times = { createdAt: 1, statusUpdatedAt: startedAt, currentSessionId: "ses_1" };
+  const replace = () => {
+    made += 1;
+    sandbox = { ...sandbox, createdAt: made };
+  };
+  const make = (name: string, body: object, team: string = mine.id) => {
+    made += 1;
+    owner = team;
+    const times = { createdAt: made, statusUpdatedAt: startedAt, currentSessionId: "ses_1" };
     sandbox = {
       vcpus: 4,
       region: "fra1",
@@ -127,23 +141,26 @@ function cloudWith({
   });
   const command = (args: readonly string[]) => {
     called.push([...args]);
-    if (args.includes("prepare")) return [{ command: { exitCode: prepares ? 0 : 1 } }];
+    if (args.includes("prepare")) {
+      if (replacedWhilePreparing) replace();
+      prepared = prepares;
+      return [{ command: { exitCode: prepares ? 0 : 1 } }];
+    }
+    if (args.includes("report") && !prepared) return [{ command: { exitCode: 1 } }];
     if (unreadable || !args.includes("report")) return [{ command: { exitCode: 0 } }];
     return [{ stream: "stdout", data: JSON.stringify(report()) }, { command: { exitCode: 0 } }];
   };
-  const answer = ({ method, path, body }: CloudRequest): unknown[] => {
+  const answer = ({ method, path, body, query }: CloudRequest, team: string): unknown[] => {
     if (path === "/v9/projects/satellite-cloud") return [{ id: "prj_1", name: "satellite-cloud" }];
     if (path === "/v2/sandboxes") {
-      return [
-        {
-          sandboxes: [...base, ...(sandbox === null ? [] : [sandbox])],
-          pagination: { next: null },
-        },
-      ];
+      const listed = sandbox === null || owner !== team ? [] : [sandbox];
+      return [{ sandboxes: [...base, ...listed], pagination: { next: null } }];
     }
     if (path.endsWith("/fork") && body !== undefined && "name" in body) {
-      if (forkFails) throw new CloudRefusal(500, "Too slow.");
-      make(String(body.name), body);
+      if (forkFails === true) throw new CloudRefusal(500, "Too slow.");
+      make(String(body.name), body, team);
+      prepared = false;
+      if (forkFails !== false) throw new CloudRefusal(forkFails === "taken" ? 409 : 0, "No.");
       return [{ sandbox }];
     }
     if (method === "DELETE") {
@@ -182,6 +199,8 @@ function cloudWith({
       ];
     }
     if (path.startsWith("/v2/sandboxes/satellite-")) {
+      if (sandbox === null) throw new CloudRefusal(404, "Not found.");
+      if (method === "GET" && query?.["resume"] !== "true") return [{ sandbox }];
       const network = wakesOpen ? { networkPolicy: { mode: "allow-all" } } : {};
       sandbox = { ...sandbox, ...network, status: "running", currentSessionId: "ses_2" };
       return [{ sandbox }];
@@ -192,9 +211,10 @@ function cloudWith({
     {
       run: () => Promise.resolve(undefined),
       withAccount: (args) => ["--global-config", "/vercel", ...args],
-      sender: () => (request) => {
+      sender: (team) => async (request) => {
+        await paused.get(team ?? "");
         requests.push(request);
-        if (request.signal?.aborted === true) return Promise.reject(new Error("aborted"));
+        if (request.signal?.aborted === true) throw new Error("aborted");
         const stuck = hangs && JSON.stringify(request.body ?? {}).includes("prepare");
         const waits = new Promise<void>((resolve, reject) => {
           if (!stuck) resolve();
@@ -204,7 +224,7 @@ function cloudWith({
         });
         return waits
           .then(async () => {
-            const lines = answer(request);
+            const lines = answer(request, team ?? "");
             if (request.path === held?.path && request.method === "GET") {
               const { late } = held;
               held = undefined;
@@ -241,13 +261,23 @@ function cloudWith({
       release();
     };
   };
-  const shareFilesWithBase = () => {
-    base = [{ ...sandbox, name: "satellite-base", tags: { satellite: "base" } }];
+  const pause = (team: string) => {
+    const { promise, resolve } = Promise.withResolvers<undefined>();
+    paused.set(team, promise);
+    return () => {
+      paused.delete(team);
+      resolve(undefined);
+    };
+  };
+  const shareFilesWithBase = (name = "satellite-base", satellite = "base") => {
+    base = [{ ...sandbox, name, tags: { satellite } }];
   };
   return {
     setWork,
     keepFiles,
     hold,
+    pause,
+    replace,
     shareFilesWithBase,
     follow,
     copies,
@@ -445,23 +475,23 @@ describe("cloud copies", () => {
     const { copies, shown, left, reads, setWork } = await kept({});
     await reads({ state: "on", step: "ready", unpushed: "" });
     setWork({ names: ["fix/login"], more: 0 });
-    await copies.act(id, "stop", "");
+    await copies.act(id, "stop", seen(""));
     expect(shown()).toMatchObject({ state: "asleep", unpushed: "fix/login" });
-    await expect(copies.act(id, "stop", "")).rejects.toThrow("changed meanwhile");
-    await copies.act(id, "wake", "");
+    await expect(copies.act(id, "stop", seen(""))).rejects.toThrow("changed meanwhile");
+    await copies.act(id, "wake", seen(""));
     expect(left()).toMatchObject({ status: "running", tags: { unpushed: "? fix/login" } });
     await reads({ state: "on", unpushed: "fix/login" });
     await copies.stop();
 
     const again = await kept({ work: { names: ["fix/login"], more: 0 } });
     await again.reads({ step: "ready" });
-    await again.copies.act(id, "restart", "");
+    await again.copies.act(id, "restart", seen(""));
     expect(again.left()).toMatchObject({ status: "running", tags: { unpushed: "? fix/login" } });
     const order = again.requests.map(({ path }) => path);
     expect(order.lastIndexOf(`/v2/sandboxes/satellite-${id}`)).toBeGreaterThan(
       order.findIndex((path) => path.endsWith("/stop")),
     );
-    await expect(again.copies.act(id, "wake", "")).rejects.toThrow("changed meanwhile");
+    await expect(again.copies.act(id, "wake", seen(""))).rejects.toThrow("changed meanwhile");
     await again.copies.stop();
 
     for (const [state, after] of [
@@ -470,8 +500,8 @@ describe("cloud copies", () => {
     ] as const) {
       const sized = await kept({ state, work: { names: ["fix/login"], more: 0 } });
       if (state === "running") await sized.reads({ step: "ready" });
-      await expect(sized.copies.act(id, "resize", "", 8)).rejects.toThrow("Pro plan");
-      await sized.copies.act(id, "resize", "", 2);
+      await expect(sized.copies.act(id, "resize", seen("", 8))).rejects.toThrow("Pro plan");
+      await sized.copies.act(id, "resize", seen("", 2));
       expect(sized.left()).toMatchObject({
         status: after,
         resources: { vcpus: 2, memory: 4096 },
@@ -480,9 +510,9 @@ describe("cloud copies", () => {
       await sized.copies.stop();
     }
     const opened = await kept({ state: "stopped", network: { mode: "allow-all" } });
-    await opened.copies.act(id, "resize", "", 2);
+    await opened.copies.act(id, "resize", seen("", 2));
     expect(opened.left()).toMatchObject({ tags: { settings: "claude 30m expire listed" } });
-    await expect(opened.copies.act(id, "wake", "")).rejects.toThrow("wider network");
+    await expect(opened.copies.act(id, "wake", seen(""))).rejects.toThrow("wider network");
     expect(opened.left()).toMatchObject({ status: "stopped" });
     await opened.copies.stop();
 
@@ -491,28 +521,28 @@ describe("cloud copies", () => {
       [{ status: "failed" }, "saving it failed"],
     ] as const) {
       const other = await kept({ afterStop });
-      await expect(other.copies.act(id, "restart", "")).rejects.toThrow(said);
+      await expect(other.copies.act(id, "restart", seen(""))).rejects.toThrow(said);
       expect(other.left()?.["status"]).not.toBe("running");
       await other.copies.stop();
     }
 
     const held = await kept({ stopFails: true });
-    await expect(held.copies.act(id, "restart", "")).rejects.toThrow("Not now");
+    await expect(held.copies.act(id, "restart", seen(""))).rejects.toThrow("Not now");
     expect(held.left()).toMatchObject({ status: "running" });
     await held.copies.stop();
 
     const unread = await kept({ unreadable: true });
-    await unread.copies.act(id, "stop", "?");
+    await unread.copies.act(id, "stop", seen("?"));
     expect(unread.left()).toMatchObject({ status: "stopped", tags: { unpushed: "?" } });
     await unread.copies.stop();
 
     const unstopped = await kept({ stopFails: true });
-    await expect(unstopped.copies.act(id, "stop", "")).rejects.toThrow("Not now");
+    await expect(unstopped.copies.act(id, "stop", seen(""))).rejects.toThrow("Not now");
     expect(unstopped.left()).toMatchObject({ status: "running", tags: { unpushed: "?" } });
     await unstopped.copies.stop();
 
     const unnoted = await kept({ noteFails: true });
-    await expect(unnoted.copies.act(id, "stop", "")).rejects.toThrow("Try later");
+    await expect(unnoted.copies.act(id, "stop", seen(""))).rejects.toThrow("Try later");
     expect(unnoted.left()).toMatchObject({ status: "running" });
     await unnoted.copies.stop();
   });
@@ -571,24 +601,227 @@ describe("cloud copies", () => {
     const { copies, shown, left, reads, setWork } = await kept({});
     await reads({ step: "ready", unpushed: "" });
     setWork({ names: ["fix/login"], more: 0 });
-    await expect(copies.act(id, "remove", "")).rejects.toThrow("changed meanwhile");
+    await expect(copies.act(id, "remove", seen(""))).rejects.toThrow("changed meanwhile");
     expect(shown()).toMatchObject({ state: "on", unpushed: "fix/login" });
-    await copies.act(id, "remove", "fix/login");
+    await copies.act(id, "remove", seen("fix/login"));
     expect(left()).toBeNull();
     expect(shown()).toBeUndefined();
     await copies.stop();
 
     const unsure = await kept({ savedStatus: "failed", state: "stopped" });
-    await expect(unsure.copies.act(id, "remove", "")).rejects.toThrow("hasn't confirmed");
+    await expect(unsure.copies.act(id, "remove", seen(""))).rejects.toThrow("hasn't confirmed");
     expect(unsure.shown()).toBeUndefined();
     await unsure.copies.stop();
 
     const neverSlept = await kept({ savedStatus: "created", state: "stopped" });
     neverSlept.shareFilesWithBase();
-    await neverSlept.copies.act(id, "remove", "");
+    await neverSlept.copies.act(id, "remove", seen(""));
     expect(neverSlept.left()).toBeNull();
     await neverSlept.copies.stop();
   });
+
+  const deckTags = { satellite: "deck", settings: "claude 30m keep listed", unpushed: "-" };
+
+  it("makes the Deck's one copy with Keep on and no repository, under an id of its own", async () => {
+    const asking = {
+      ...{ id, program: "claude", agent: "claude", workspace: "main", title: "", since: 7 },
+      ...{ state: "running", status: "needs-you", failure: null, reported: true },
+      ...{ activeAt: 1, createdAt: 1, places: [] },
+    };
+    const elsewhere = { ...asking, id: randomUUID(), workspace: id };
+    const { copies, follow, requests, called, shown, left } = cloudWith({
+      ...{ work: { names: ["x"], more: 0 }, sessions: [asking, elsewhere] },
+    });
+    await follow();
+    expect(copies.addDeck("fra1")).toBe(deckCopyId);
+    expect(() => copies.addDeck("fra1")).toThrow("already has a cloud copy");
+    await vi.waitFor(() => {
+      expect(shown()).toMatchObject({ id: deckCopyId, step: "ready", keep: true });
+    });
+    expect(shown()).toMatchObject({ repository: null, unpushed: "" });
+    expect(() => copies.addDeck("fra1")).toThrow("already has a cloud copy");
+    const fork = requests.find(({ path }) => path.endsWith("/fork"));
+    expect(fork?.body).toMatchObject({ name: "satellite-deck", snapshotExpiration: 0 });
+    expect(fork?.body).toHaveProperty("tags", deckTags);
+    expect(JSON.stringify(fork?.body)).toContain("registry.npmjs.org");
+    const prepare = called.find((args) => args.includes("prepare"));
+    expect(JSON.parse(prepare?.at(-1) ?? "")).toEqual({
+      copy: "deck",
+      repository: null,
+      setup: "",
+    });
+    expect([copies.inside(deckCopyId), copies.inside(id)]).toEqual([deckId, id]);
+    const workspace = { projectId: deckCopyId, workspace: "main" };
+    expect(copies.needing()).toEqual([{ session: id, since: 7, workspace, reason: "claude" }]);
+    expect(copies.subject(workspace)).toMatchObject({ project: "Deck", deck: true, cloud: true });
+    await copies.close(deckCopyId, id);
+    const opened = await copies.open(deckCopyId, { ...signInCall(id), program: "shell" });
+    expect(opened).toContain("satellite-deck");
+    await copies.act(deckCopyId, "remove", seen(""));
+    expect(left()).toBeNull();
+    expect(shown()).toBeUndefined();
+    await copies.stop();
+  });
+
+  it("removes the Deck's copy unread, and lists no repository a tag gives it", async () => {
+    const { copies, follow, make, shown, left } = cloudWith({ state: "stopped" });
+    make("satellite-deck", { tags: { ...deckTags, unpushed: "?", repository: "acme/shop" } });
+    await follow();
+    expect(shown()).toMatchObject({ id: deckCopyId, repository: null, unpushed: "" });
+    await expect(copies.act(deckCopyId, "retry", seen(""))).rejects.toThrow("changed meanwhile");
+    await copies.act(deckCopyId, "remove", seen(""));
+    expect(left()).toBeNull();
+    await copies.stop();
+  });
+
+  it("removes only the Deck copy the question named, never one that took its place", async () => {
+    const { copies, follow, make, requests, replace, left } = cloudWith({ state: "stopped" });
+    make("satellite-deck", { tags: deckTags });
+    await follow();
+    const removal = { unpushed: "", size: null };
+    const other = copies.act(deckCopyId, "remove", { ...removal, madeAt: 2 });
+    await expect(other).rejects.toThrow("changed meanwhile");
+    replace();
+    const named = copies.act(deckCopyId, "remove", { ...removal, madeAt: 1 });
+    await expect(named).rejects.toThrow("changed meanwhile");
+    expect(requests.some(({ method }) => method === "DELETE")).toBe(false);
+    expect(left()).toMatchObject({ createdAt: 2 });
+    await copies.act(deckCopyId, "remove", { ...removal, madeAt: 2 });
+    expect(left()).toBeNull();
+    await copies.stop();
+  });
+
+  it("cleans up only the Deck copy its own attempt made, and only while it is still owed", async () => {
+    const network = { mode: "allow-all" };
+    const removed = cloudWith({ network });
+    await removed.follow();
+    removed.copies.addDeck("fra1");
+    await vi.waitFor(() => {
+      expect(removed.shown()?.problem).toContain("Satellite removed it");
+    });
+    await removed.copies.settled();
+    expect(removed.requests.filter(({ method }) => method === "DELETE")).toHaveLength(1);
+    await removed.copies.stop();
+
+    const { copies, follow, requests, shown, left } = cloudWith({
+      prepares: false,
+      replacedWhilePreparing: true,
+    });
+    await follow();
+    copies.addDeck("fra1");
+    await vi.waitFor(() => {
+      expect(shown()).toMatchObject({ id: deckCopyId, madeAt: 2 });
+    });
+    expect(requests.some(({ method }) => method === "DELETE")).toBe(false);
+    expect(left()).not.toBeNull();
+    await copies.stop();
+  });
+
+  it("keeps a Deck copy made on the next team when the last team's attempt ends", async () => {
+    const { copies, follow, requests, pause } = cloudWith({ hangs: true });
+    const preparing = () =>
+      requests.filter(({ body }) => JSON.stringify(body ?? {}).includes("prepare")).length;
+    await follow();
+    copies.addDeck("fra1");
+    await vi.waitFor(() => {
+      expect(preparing()).toBe(1);
+    });
+    const release = pause(mine.id);
+    copies.follow({ id: "team_other", plan: "hobby" });
+    await vi.waitFor(() => {
+      expect(copies.view().read).toBe(true);
+    });
+    copies.addDeck("fra1");
+    await vi.waitFor(() => {
+      expect(preparing()).toBe(2);
+    });
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(copies.view().list).toMatchObject([{ id: deckCopyId, state: "making", problem: null }]);
+    expect(requests.some(({ method }) => method === "DELETE")).toBe(false);
+    await copies.stop();
+  });
+
+  it("never removes a Deck copy it can't be sure it made, and shows it instead", async () => {
+    const { copies, follow, make, requests, shown, left } = cloudWith({ state: "stopped" });
+    await follow();
+    make("satellite-deck", { tags: deckTags });
+    copies.addDeck("fra1");
+    const isShown = () =>
+      vi.waitFor(() => {
+        expect(shown()).toMatchObject({ id: deckCopyId, state: "asleep" });
+      });
+    await isShown();
+    expect(requests.some(({ path }) => path.endsWith("/fork"))).toBe(false);
+    expect(left()).not.toBeNull();
+    await copies.stop();
+
+    for (const forkFails of ["taken", "late"] as const) {
+      const raced = cloudWith({ forkFails });
+      await raced.follow();
+      raced.copies.addDeck("fra1");
+      await vi.waitFor(() => {
+        expect(raced.shown()).toMatchObject({ id: deckCopyId, state: "making", step: "github" });
+      });
+      expect(raced.requests.some(({ method }) => method === "DELETE")).toBe(false);
+      expect(raced.called.filter((args) => args.includes("prepare"))).toHaveLength(1);
+      await raced.copies.stop();
+    }
+  });
+
+  it("prepares no Deck copy whose network is wider than asked", async () => {
+    const network = { mode: "allow-all" };
+    const { copies, follow, shown, called } = cloudWith({ forkFails: "late", network });
+    await follow();
+    copies.addDeck("fra1");
+    await vi.waitFor(() => {
+      expect(shown()?.problem).toContain("report couldn't be read");
+    });
+    expect(called.some((args) => args.includes("prepare"))).toBe(false);
+    await copies.stop();
+  });
+
+  it("takes no project's sandbox under an id of the Deck's, and still opens the Deck's copy", async () => {
+    for (const taken of [deckId, deckCopyId, deckId.toUpperCase()]) {
+      const { copies, follow, make, shown, shareFilesWithBase } = cloudWith({
+        work: { names: [], more: 0 },
+      });
+      make(`satellite-${taken}`, {
+        tags: { ...deckTags, satellite: "project", repository: "acme/shop" },
+      });
+      await follow();
+      expect(copies.view().list).toEqual([]);
+      expect(copies.isCopy(taken)).toBe(false);
+      shareFilesWithBase(`satellite-${taken}`, "project");
+      make("satellite-deck", { tags: deckTags });
+      copies.follow(null);
+      await follow();
+      await vi.waitFor(() => {
+        expect(shown()).toMatchObject({ id: deckCopyId, step: "ready" });
+      });
+      expect(copies.view().list).toHaveLength(1);
+      const opened = await copies.open(deckCopyId, { ...signInCall(id), program: "shell" });
+      expect(opened).toContain("satellite-deck");
+      await copies.close(deckCopyId, id);
+      await copies.stop();
+    }
+  });
+
+  it("removes the Deck's copy it made itself when that one can't be used", async () => {
+    for (const options of [{ prepares: false }, { network: { mode: "allow-all" } }]) {
+      const { copies, follow, shown, left } = cloudWith(options);
+      await follow();
+      copies.addDeck("fra1");
+      await vi.waitFor(
+        () => {
+          expect(shown()).toMatchObject({ state: "failed", step: "start" });
+        },
+        { timeout: 8000 },
+      );
+      expect(left()).toBeNull();
+      await copies.stop();
+    }
+  }, 20_000);
 
   const listed = { kind: "listed", hosts: [] } as const;
   const keepOn = { quiet: "15m", keep: true, network: listed } as const;
@@ -641,9 +874,9 @@ describe("cloud copies", () => {
 
   it("wakes no copy whose files Vercel says are gone, and leaves a past date to Vercel", async () => {
     const lost = await kept({ savedStatus: "deleted", losesFiles: true });
-    await lost.copies.act(id, "stop", "");
+    await lost.copies.act(id, "stop", seen(""));
     lost.requests.length = 0;
-    await expect(lost.copies.act(id, "wake", "")).rejects.toThrow("files are gone");
+    await expect(lost.copies.act(id, "wake", seen(""))).rejects.toThrow("files are gone");
     const resumes = ({ query }: CloudRequest) => query?.["resume"] !== undefined;
     expect(lost.requests.some(resumes)).toBe(false);
     expect(lost.requests.filter(({ path }) => path.endsWith("/snap_1"))).toHaveLength(2);
@@ -651,10 +884,10 @@ describe("cloud copies", () => {
     await lost.copies.stop();
 
     const late = await kept({ savedUntil: 9 });
-    await late.copies.act(id, "stop", "");
+    await late.copies.act(id, "stop", seen(""));
     expect(late.shown()?.deletedAt).toBe(9);
     late.requests.length = 0;
-    await late.copies.act(id, "wake", "");
+    await late.copies.act(id, "wake", seen(""));
     expect(late.requests.some(resumes)).toBe(true);
     await late.copies.stop();
   });
@@ -664,12 +897,14 @@ describe("cloud copies", () => {
     const back = await kept({ state: "stopped", work, losesFiles: true }, "fix/login");
     expect(back.shown()?.deletedAt).toBe(0);
     back.keepFiles();
-    await expect(back.copies.act(id, "remove", "fix/login")).rejects.toThrow("changed meanwhile");
+    await expect(back.copies.act(id, "remove", seen("fix/login"))).rejects.toThrow(
+      "changed meanwhile",
+    );
     expect(back.left()).not.toBeNull();
     await back.copies.stop();
 
     const gone = await kept({ state: "stopped", work, losesFiles: true }, "fix/login");
-    await gone.copies.act(id, "remove", "fix/login");
+    await gone.copies.act(id, "remove", seen("fix/login"));
     expect(gone.left()).toBeNull();
     await gone.copies.stop();
   });
@@ -735,9 +970,9 @@ describe("cloud copies", () => {
     await vi.waitFor(() => {
       expect(requests.filter(({ path }) => path === "/v2/sandboxes")).toHaveLength(2);
     });
-    const removed = copies.act(id, "remove", "");
+    const removed = copies.act(id, "remove", seen(""));
     expect(shown()).toMatchObject({ state: "removing" });
-    await expect(copies.act(id, "wake", "")).rejects.toThrow("still working");
+    await expect(copies.act(id, "wake", seen(""))).rejects.toThrow("still working");
     await removed;
     answerLate();
     await new Promise((done) => setTimeout(done, 20));
@@ -748,7 +983,7 @@ describe("cloud copies", () => {
   it("finishes a wake after a sign-out, so a wider network is still stopped", async () => {
     const { copies, left, hold } = await kept({ state: "stopped", wakesOpen: true });
     const answerLate = hold(`/v2/sandboxes/satellite-${id}`);
-    const woken = copies.act(id, "wake", "");
+    const woken = copies.act(id, "wake", seen(""));
     await vi.waitFor(() => {
       expect(left()).toMatchObject({ status: "running" });
     });
@@ -761,7 +996,7 @@ describe("cloud copies", () => {
     const again = await kept({ wakesOpen: true });
     await again.reads({ step: "ready" });
     const wakeLate = again.hold(`/v2/sandboxes/satellite-${id}`);
-    const restarted = again.copies.act(id, "restart", "");
+    const restarted = again.copies.act(id, "restart", seen(""));
     await vi.waitFor(() => {
       const { path, method } = again.requests.at(-1) ?? {};
       expect([method, path]).toEqual(["GET", `/v2/sandboxes/satellite-${id}`]);

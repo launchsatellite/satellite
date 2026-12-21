@@ -94,6 +94,15 @@ export function unpushedSentence(unpushed: string): string {
   return places === "" ? "It holds work that isn't pushed." : named;
 }
 
+export function leftSentence({
+  repository,
+  unpushed,
+}: Pick<CloudCopyView, "repository" | "unpushed">): string {
+  return repository === null
+    ? "Nothing in it is saved anywhere else. Every file its agents wrote goes with it."
+    : unpushedSentence(unpushed);
+}
+
 const goneWords =
   "Vercel deleted this copy's files and sign-ins. Remove it, then add a new one when you need it.";
 
@@ -107,13 +116,13 @@ export function isDeleted(copy: Pick<CloudCopyView, "state" | "deletedAt">): boo
 }
 
 export function deletionSentence(
-  copy: Pick<CloudCopyView, "state" | "deletedAt" | "unpushed">,
+  copy: Pick<CloudCopyView, "state" | "deletedAt" | "repository" | "unpushed">,
   now: number,
 ): string | null {
   if (isDeleted(copy)) return goneWords;
   const days = daysLeft(copy, now);
   if (days === null) return null;
-  const unpushed = unpushedSentence(copy.unpushed);
+  const unpushed = leftSentence(copy);
   if (days === 0) {
     return `Nobody used this copy for 30 days, so Vercel may have deleted its files and sign-ins. ${unpushed} Waking it starts the 30 days again if they're still there.`;
   }
@@ -162,10 +171,20 @@ export function waitingWords(
       return { text: "Removing this copy and its files.", act: null };
     case "failed":
       if (isDeleted(copy)) return { text: goneWords, act: "remove" };
+      if (copy.repository === null && copy.step === "ready") {
+        return { text: "This copy couldn't start.", act: "wake" };
+      }
+      if (copy.repository === null && copy.step !== null) {
+        const act = copy.step === "start" ? "page" : "remove";
+        return { text: "The Deck's cloud copy couldn't be made.", act };
+      }
       return copy.step === null
         ? { text: "This copy couldn't start.", act: "wake" }
         : { text: "This copy couldn't clone its repository.", act: "page" };
     case "making":
+      if (copy.repository === null) {
+        return { text: "The Deck's cloud copy is being made.", act: null };
+      }
       return copy.step === "github"
         ? { text: "This copy waits for your GitHub sign-in.", act: "page" }
         : { text: "This copy is being made.", act: "page" };
@@ -181,14 +200,14 @@ export interface CopyAct {
 }
 
 export function copyActs(copy: CloudCopyView): CopyAct[] {
-  const { state, step, working } = copy;
+  const { repository, state, step, working } = copy;
   const remove = { act: "remove", name: "Remove…", asks: true } as const;
   if (isDeleted(copy)) return [remove];
   const isMoving = state === "waking" || state === "stopping" || state === "removing";
   if (isMoving || ((state === "making" || state === "failed") && step === "start")) return [];
   const isDown = state === "asleep" || (state === "failed" && step === null);
   return [
-    ...(state === "failed" && step === "failed"
+    ...(repository !== null && state === "failed" && step === "failed"
       ? [{ act: "retry", name: "Try again", asks: false } as const]
       : []),
     ...(isDown

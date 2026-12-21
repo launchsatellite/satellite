@@ -3,6 +3,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
+import { deckId } from "../../src/shared/deck.ts";
 
 const sandbox = z.looseObject({ name: z.string(), tags: z.record(z.string(), z.string()) });
 const saved = z.object({
@@ -45,6 +46,7 @@ const opened = z.object({
   agent: z.string().nullable(),
   workspace: z.string(),
 });
+const deckSandbox = "satellite-deck";
 const workspace = { ahead: 0, behind: 0, changed: 0, inside: null };
 const workspaces = [
   {
@@ -63,13 +65,26 @@ const workspaces = [
   },
 ];
 
+const deckWorkspace = {
+  ...{ key: "main", name: null, branch: null, ahead: null, behind: null, changed: null },
+  ...{ outside: false, inside: null, folder: "~/deck" },
+};
+
+function projectIn(sandbox: string): string {
+  return sandbox === deckSandbox ? deckId : sandbox.replace("satellite-", "");
+}
+
+function sessionsFile(folder: string, sandbox: string): string {
+  return join(folder, `stand-in-sessions-${sandbox}.json`);
+}
+
 function sessionsIn(folder: string, sandbox: string): z.output<typeof opened>[] {
-  const file = join(folder, `stand-in-sessions-${sandbox}.json`);
+  const file = sessionsFile(folder, sandbox);
   return existsSync(file) ? z.array(opened).parse(JSON.parse(readFileSync(file, "utf8"))) : [];
 }
 
 function keepSessions(folder: string, sandbox: string, sessions: z.output<typeof opened>[]): void {
-  writeFileSync(join(folder, `stand-in-sessions-${sandbox}.json`), JSON.stringify(sessions));
+  writeFileSync(sessionsFile(folder, sandbox), JSON.stringify(sessions));
 }
 
 export function openSession(folder: string, sandbox: string, call: string): void {
@@ -98,7 +113,10 @@ function hold(folder: string, sandbox: string, call: string): void {
 
 const asked = z.object({
   channel: z.string(),
-  request: z.object({ pid: z.int().optional(), started: z.number().optional() }),
+  request: z.object({
+    ...{ pid: z.int().optional(), started: z.number().optional() },
+    workspace: z.object({ projectId: z.string() }).optional(),
+  }),
 });
 const cart = {
   ...{ path: "src/cart.ts", from: null, letter: "M", tracked: true, kind: "text" },
@@ -111,7 +129,7 @@ function stoppedFile(folder: string, sandbox: string, session: string): string {
 }
 
 function processesIn(folder: string, sandbox: string) {
-  const projectId = sandbox.replace("satellite-", "");
+  const projectId = projectIn(sandbox);
   const all = sessionsIn(folder, sandbox).map(({ id, workspace: key }, index) => ({
     ...{ workspace: { projectId, workspace: key }, session: id, pid: 100 + index, started: 1 },
     ...{ command: "npm run dev", cut: false },
@@ -193,7 +211,8 @@ function asksIn(folder: string): boolean {
 }
 
 function reportOf(folder: string, sandbox: string) {
-  const isReady = existsSync(join(folder, "..", "copy-signed-in"));
+  const isDeck = sandbox === deckSandbox;
+  const isReady = isDeck || existsSync(join(folder, "..", "copy-signed-in"));
   const sessions = sessionsIn(folder, sandbox).map((one) => ({
     ...{
       ...one,
@@ -215,13 +234,13 @@ function reportOf(folder: string, sandbox: string) {
       variables: heldIn(folder, sandbox).variables,
     },
     ...{
-      github: isReady ? { account: "octocat" } : null,
+      github: isReady && !isDeck ? { account: "octocat" } : null,
       problem: null,
-      workspaces: isReady ? workspaces : [],
+      workspaces: isDeck ? [deckWorkspace] : isReady ? workspaces : [],
       agents: ["claude", "codex"],
       sessions,
     },
-    unpushed: isReady ? { names: ["fix/login"], more: 0 } : null,
+    unpushed: isReady ? { names: isDeck ? [] : ["fix/login"], more: 0 } : null,
   };
   const stamp = createHash("sha256").update(JSON.stringify(report)).digest("hex");
   return { ...report, stamp };
@@ -232,6 +251,7 @@ export async function answerSandboxes(
   method: string,
   path: string,
   sent: () => string = () => readFileSync(0, "utf8"),
+  resume = false,
 ): Promise<unknown> {
   const file = join(folder, standInSandboxesFile);
   const state = saved.parse(
@@ -248,6 +268,13 @@ export async function answerSandboxes(
   if (existsSync(wide)) {
     rmSync(wide);
     for (const one of Object.values(state.sandboxes)) one["networkPolicy"] = { mode: "allow-all" };
+    keep({});
+  }
+  const replaced = join(folder, "..", "deck-replaced");
+  const deck = state.sandboxes[deckSandbox];
+  if (existsSync(replaced) && deck !== undefined) {
+    rmSync(replaced);
+    deck["createdAt"] = Number(deck["createdAt"]) + 1;
     keep({});
   }
   if (path === "/v11/projects" && method === "POST") {
@@ -288,7 +315,8 @@ export async function answerSandboxes(
     };
     state.sandboxes[name] = one;
     if (fork !== undefined) await delay(700);
-    return keep({ sandbox: one });
+    keep({});
+    return existsSync(join(folder, "..", "copy-lost")) ? undefined : { sandbox: one };
   }
   const [, kept] = snapshotName.exec(path) ?? [];
   if (kept !== undefined) {
@@ -304,6 +332,8 @@ export async function answerSandboxes(
   if (one === undefined) return undefined;
   if (named !== undefined) {
     if (method === "DELETE") {
+      rmSync(heldFile(folder, named), { force: true });
+      rmSync(sessionsFile(folder, named), { force: true });
       state.sandboxes = Object.fromEntries(
         Object.entries(state.sandboxes).filter(([name]) => name !== named),
       );
@@ -319,7 +349,7 @@ export async function answerSandboxes(
         one["networkPolicy"] =
           listed === undefined ? networkPolicy : { mode: "custom", allowedDomains: listed.allow };
       }
-    } else Object.assign(one, { status: "running", statusUpdatedAt: Date.now() });
+    } else if (resume) Object.assign(one, { status: "running", statusUpdatedAt: Date.now() });
     return keep({ sandbox: one });
   }
   const run = { id: one["currentSessionId"], status: "running", createdAt: 1, timeout: 900_000 };
@@ -336,6 +366,9 @@ export async function answerSandboxes(
   if (action !== "/cmd" || running === undefined) return undefined;
   const { args } = command.parse(body());
   if (one["status"] === "stopped") return undefined;
+  if (args.includes("report") && !existsSync(heldFile(folder, running))) {
+    return [{ command: { exitCode: 1 } }];
+  }
   if (args.includes("report")) {
     const asked = args.at(-1) ?? "";
     await delay(100);
@@ -350,10 +383,14 @@ export async function answerSandboxes(
   if (args.includes("ask")) {
     await delay(300);
     const { channel, request } = asked.parse(JSON.parse(args.at(-1) ?? ""));
+    const place = request.workspace?.projectId ?? projectIn(running);
+    const elsewhere = { code: "not-found", message: "That project is not in this copy." };
     const answer =
-      channel === "processes.stop"
-        ? stopProcess(folder, running, request)
-        : { ok: true, value: answerTo(channel, () => processesIn(folder, running)) };
+      place !== projectIn(running)
+        ? { ok: false, error: elsewhere }
+        : channel === "processes.stop"
+          ? stopProcess(folder, running, request)
+          : { ok: true, value: answerTo(channel, () => processesIn(folder, running)) };
     return [{ stream: "stdout", data: JSON.stringify(answer) }, { command: { exitCode: 0 } }];
   }
   if (args.includes("close")) {
@@ -366,6 +403,9 @@ export async function answerSandboxes(
     return [{ stream: "stdout", data: "{}" }, { command: { exitCode: 0 } }];
   }
   const script = args.at(-1) ?? "";
+  if (args.includes("prepare") && existsSync(join(folder, "..", "copy-fails"))) {
+    return [{ command: { exitCode: 1 } }];
+  }
   if (["prepare", "setup", "variables"].some((verb) => args.includes(verb))) {
     hold(folder, running, script);
   }

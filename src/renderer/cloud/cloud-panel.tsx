@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { CloudCopyView } from "../../shared/bridge-contract.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { ageReadout } from "../processes/process-words.ts";
@@ -40,11 +41,13 @@ export function CloudPanel({
   onAct,
   onKeep,
   onSettings,
+  settings,
 }: {
   copy: CloudCopyView;
   onAct: (act: CopyAct) => void;
   onKeep: () => void;
   onSettings: (() => void) | undefined;
+  settings: ReactNode;
 }) {
   const now = useSharedNow();
   const acts = copyActs(copy);
@@ -85,41 +88,44 @@ export function CloudPanel({
           />
         )}
       </dl>
-      <div className="flex flex-wrap gap-2">
-        {acts.map((one) => (
-          <Button
-            key={one.act}
-            variant="secondary"
-            size="small"
-            testId={`cloud-panel-${one.act}`}
-            onClick={() => {
-              onAct(one);
-            }}
-          >
-            {one.name}
-          </Button>
-        ))}
-        {deletion !== null && !isDeleted(copy) && (
-          <span
-            ref={focusOnLeave(() => document.getElementById(panelHeaderId("cloud")))}
-            className="contents"
-          >
-            <Button variant="secondary" size="small" testId="cloud-panel-keep" onClick={onKeep}>
-              Keep
+      {(acts.length > 0 || onSettings !== undefined) && (
+        <div className="flex flex-wrap gap-2">
+          {acts.map((one) => (
+            <Button
+              key={one.act}
+              variant="secondary"
+              size="small"
+              testId={`cloud-panel-${one.act}`}
+              onClick={() => {
+                onAct(one);
+              }}
+            >
+              {one.name}
             </Button>
-          </span>
-        )}
-        {onSettings !== undefined && (
-          <Button
-            variant="secondary"
-            size="small"
-            testId="cloud-panel-settings"
-            onClick={onSettings}
-          >
-            Settings
-          </Button>
-        )}
-      </div>
+          ))}
+          {deletion !== null && !isDeleted(copy) && (
+            <span
+              ref={focusOnLeave(() => document.getElementById(panelHeaderId("cloud")))}
+              className="contents"
+            >
+              <Button variant="secondary" size="small" testId="cloud-panel-keep" onClick={onKeep}>
+                Keep
+              </Button>
+            </span>
+          )}
+          {onSettings !== undefined && (
+            <Button
+              variant="secondary"
+              size="small"
+              testId="cloud-panel-settings"
+              onClick={onSettings}
+            >
+              Settings
+            </Button>
+          )}
+        </div>
+      )}
+      {settings}
     </div>
   );
 }

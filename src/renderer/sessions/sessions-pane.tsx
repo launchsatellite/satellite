@@ -60,7 +60,7 @@ import { CommandButton } from "../commands/commands-context.tsx";
 import { diffTabId, diffTabPanelId } from "../changes/diff-tab.tsx";
 import { viewTabId, viewTabPanelId } from "../extensions/view-tabs.tsx";
 import { fileTabId, fileTabPanelId } from "../files/file-tabs.tsx";
-import { isDeck } from "../../shared/deck.ts";
+import { inDeck } from "../../shared/deck.ts";
 import { useSharedNow } from "../ui/shared-now.ts";
 import { AgentMenu } from "./agent-menu.tsx";
 import { ageWords } from "./agent-here.ts";
@@ -335,7 +335,7 @@ function EmptyWorkspace({
               ? "Your last session here can pick up where it left off."
               : unconfirmed !== null
                 ? heldSentence[unconfirmed]
-                : isDeck(projectId)
+                : inDeck(projectId)
                   ? deckWelcome
                   : lead !== null
                     ? leadSentence(lead, now)

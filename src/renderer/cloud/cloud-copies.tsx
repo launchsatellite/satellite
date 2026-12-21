@@ -5,6 +5,7 @@ import type {
   CloudSize,
   CloudView,
 } from "../../shared/bridge-contract.ts";
+import { deckName } from "../../shared/deck.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { invoke } from "../bridge/bridge-client.ts";
 import { Button } from "../ui/button.tsx";
@@ -17,6 +18,7 @@ import { copyActs, deletionSentence, isDeleted, isPro, stateNames } from "./clou
 interface Asked {
   id: string;
   act: CloudAct;
+  madeAt: number | null;
 }
 
 function pixelOf({ state, working }: CloudCopyView): PixelState {
@@ -28,10 +30,11 @@ export function CloudCopies({ view, busy, ask }: { view: CloudView; busy: boolea
   const now = useSharedNow();
   const [asked, setAsked] = useState<Asked | null>(null);
   const { read, problem, list } = view.copies;
-  const askedCopy = list.find(({ id }) => id === asked?.id);
-  const run = ({ id, unpushed }: CloudCopyView, act: CloudAct, size: CloudSize | null = null) => {
+  const askedCopy = list.find(({ id, madeAt }) => id === asked?.id && madeAt === asked.madeAt);
+  const run = (copy: CloudCopyView, act: CloudAct, size: CloudSize | null = null) => {
     setAsked(null);
-    ask(() => invoke("cloud.act", { copy: id, act, unpushed, size }));
+    const { id, unpushed, madeAt } = copy;
+    if (madeAt !== null) ask(() => invoke("cloud.act", { copy: id, act, unpushed, size, madeAt }));
   };
   return (
     <>
@@ -42,7 +45,7 @@ export function CloudCopies({ view, busy, ask }: { view: CloudView; busy: boolea
         <Row
           name={
             read
-              ? "No cloud copies yet. Add one from a project's menu"
+              ? "No cloud copies yet. Add one from the Deck's or a project's menu"
               : view.account.state === "connected"
                 ? "Reading your cloud copies"
                 : "Your cloud copies show here once Vercel is connected"
@@ -54,7 +57,7 @@ export function CloudCopies({ view, busy, ask }: { view: CloudView; busy: boolea
           key={copy.id}
           testId="cloud-copy"
           pixel={pixelOf(copy)}
-          name={visibleText(copy.repository)}
+          name={copy.repository === null ? deckName : visibleText(copy.repository)}
           detail={
             copy.problem === null
               ? (deletionSentence(copy, now) ??
@@ -70,7 +73,7 @@ export function CloudCopies({ view, busy, ask }: { view: CloudView; busy: boolea
               disabled={busy}
               testId={`cloud-${act}`}
               onClick={() => {
-                if (asks) setAsked({ id: copy.id, act });
+                if (asks) setAsked({ id: copy.id, act, madeAt: copy.madeAt });
                 else run(copy, act);
               }}
             >

@@ -527,11 +527,12 @@ export const copyWorkspaces = z
 export const copySessionsLimit = 40;
 const cloudCopy = z.strictObject({
   id: z.uuid(),
-  repository: githubRepository,
+  repository: githubRepository.nullable(),
   agent: agentKey,
   size: z.int().min(1).max(64),
   quiet: cloudQuiet,
   state: z.enum(["making", "on", "waking", "stopping", "asleep", "failed", "removing"]),
+  madeAt: z.int().nonnegative().nullable(),
   working: z.boolean(),
   unpushed: z.string().max(200),
   step: cloudStep.nullable(),
@@ -1155,12 +1156,14 @@ export const bridgeRequests = {
     }),
     response: z.strictObject({ id: z.uuid() }),
   },
+  "cloud.add-deck": { request: empty, response: z.strictObject({ id: z.uuid() }) },
   "cloud.act": {
     request: z.strictObject({
       copy: z.uuid(),
       act: cloudAct,
       unpushed: z.string().max(200),
       size: cloudSize.nullable(),
+      madeAt: z.int().nonnegative(),
     }),
     response: empty,
   },

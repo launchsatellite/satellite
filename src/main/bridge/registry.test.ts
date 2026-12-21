@@ -273,6 +273,9 @@ function spies() {
     "cloud.repository": vi.fn<BridgeHandler<"cloud.repository">>(() =>
       Promise.resolve({ repository: null }),
     ),
+    "cloud.add-deck": vi.fn<BridgeHandler<"cloud.add-deck">>(() =>
+      Promise.resolve({ id: terminalId }),
+    ),
     "cloud.add": vi.fn<BridgeHandler<"cloud.add">>(() =>
       Promise.resolve({ id: "0b6f2d0e-6a3c-4c1e-9a52-0c8f5d3b7a11" }),
     ),

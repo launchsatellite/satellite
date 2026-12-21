@@ -291,6 +291,45 @@ describe.skipIf(process.platform === "win32")("the script in a copy", () => {
     expect(storyOf(kept.join("\n"), "main", []).state.status).toBe("idle");
   }, 60_000);
 
+  it("prepares the Deck's copy once, and leaves one in use as it is", () => {
+    const { home, call, report } = machine();
+    const deck = { copy: "deck", repository: null, setup: "" };
+    expect(call("report", { since: null, waitMs: 0 }).stderr).toContain("isn't prepared");
+    call("prepare", deck);
+    const signIn = join(home, ".claude", ".credentials.json");
+    mkdirSync(join(home, ".claude"), { recursive: true });
+    writeFileSync(signIn, "{}");
+    expect(call("prepare", deck).status).toBe(0);
+    expect(existsSync(signIn)).toBe(true);
+    expect(report().step).toBe("ready");
+  }, 60_000);
+
+  it("prepares one at a time, so a later one keeps what an earlier one made ready", async () => {
+    const { home, env, call, report } = machine();
+    const deck = { copy: "deck", repository: null, setup: "" };
+    const lock = join(home, ".satellite", "prepare.lock");
+    const record = join(home, ".satellite", "copy.json");
+    mkdirSync(join(home, ".satellite"), { recursive: true });
+    writeFileSync(lock, String(process.pid));
+    const args = [kit, "prepare", JSON.stringify(deck)];
+    const later = promisify(execFile)(process.execPath, args, { env, encoding: "utf8" });
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    expect(existsSync(record)).toBe(false);
+    const ready = { ...deck, step: "ready", setupState: "none", problem: null };
+    writeFileSync(record, JSON.stringify(ready));
+    const signIn = join(home, ".claude", ".credentials.json");
+    mkdirSync(join(home, ".claude"), { recursive: true });
+    writeFileSync(signIn, "{}");
+    renameSync(lock, `${lock}.done`);
+    await later;
+    expect(existsSync(signIn)).toBe(true);
+    expect(existsSync(lock)).toBe(false);
+    const ended = spawnSync(process.execPath, ["-e", ""]).pid;
+    writeFileSync(lock, String(ended));
+    expect(call("prepare", deck).status).toBe(0);
+    expect(report().step).toBe("ready");
+  }, 60_000);
+
   it("answers only the requests it lists", () => {
     const { call } = machine();
     call("prepare", { copy: "deck", repository: null, setup: "" });

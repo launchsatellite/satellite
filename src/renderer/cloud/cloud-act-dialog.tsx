@@ -5,7 +5,7 @@ import { Button } from "../ui/button.tsx";
 import { Dialog } from "../ui/dialog.tsx";
 import { Segmented } from "../ui/segmented.tsx";
 import { useSharedNow } from "../ui/shared-now.ts";
-import { deletionSentence, isDeleted, unpushedSentence } from "./cloud-words.ts";
+import { deletionSentence, isDeleted, leftSentence } from "./cloud-words.ts";
 
 const cloudSizes: readonly CloudSize[] = [2, 4, 8];
 
@@ -25,7 +25,9 @@ export function CloudActDialog({
   onConfirm: (size: CloudSize | null) => void;
 }) {
   const now = useSharedNow();
-  const name = visibleText(copy.repository);
+  const { repository } = copy;
+  const name =
+    repository === null ? "the Deck's cloud copy" : `the cloud copy of ${visibleText(repository)}`;
   const removes = act === "remove";
   const resizes = act === "resize";
   const [size, setSize] = useState(String(copy.size));
@@ -33,11 +35,7 @@ export function CloudActDialog({
   const verb = removes ? "Remove" : act === "restart" ? "Restart" : "Stop";
   return (
     <Dialog
-      title={
-        resizes
-          ? `Change the size of the cloud copy of ${name}`
-          : `${verb} the cloud copy of ${name}?`
-      }
+      title={resizes ? `Change the size of ${name}` : `${verb} ${name}?`}
       testId="cloud-act-dialog"
       returnFocusTo={returnFocusTo}
       onClose={onClose}
@@ -76,15 +74,15 @@ export function CloudActDialog({
         {removes ? (
           <>
             <p data-testid="cloud-act-unpushed">
-              {isDeleted(copy) ? deletionSentence(copy, now) : unpushedSentence(copy.unpushed)}
+              {isDeleted(copy) ? deletionSentence(copy, now) : leftSentence(copy)}
             </p>
             <p>
-              Its files and the sign-ins stored in it are deleted from Vercel for good. The project
-              on this computer stays as it is.
+              Its files and the sign-ins stored in it are deleted from Vercel for good.{" "}
+              {repository === null ? "The Deck" : "The project"} on this computer stays as it is.
             </p>
             <p>
-              To end those sign-ins everywhere, open your account&apos;s settings on github.com and
-              with each agent you signed in.
+              To end those sign-ins everywhere, open your account&apos;s settings{" "}
+              {repository === null ? "" : "on github.com and "}with each agent you signed in.
             </p>
           </>
         ) : (

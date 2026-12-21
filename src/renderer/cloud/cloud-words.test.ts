@@ -5,6 +5,7 @@ import {
   copyActs,
   copyReadout,
   deletionSentence,
+  leftSentence,
   variableProblem,
   waitingWords,
 } from "./cloud-words.ts";
@@ -12,6 +13,7 @@ import {
 const asleep: CloudCopyView = {
   id: "0b6f2d0e-6a3c-4c1e-9a52-0c8f5d3b7a11",
   ...{ repository: "acme/shop", agent: "claude", size: 2, quiet: "30m", state: "asleep" },
+  madeAt: 1,
   ...{ working: false, unpushed: "fix/login", since: 0, sleepsAt: null, stopsAt: null },
   ...{
     keep: false,
@@ -42,6 +44,27 @@ it("counts down only the last five minutes before a copy sleeps", () => {
   expect(shown(3 * minute + 1)).toBe("Sleeps in 4M");
   expect(shown(1)).toBe("Sleeps in 1M");
   expect(shown(0)).toBe("Sleeps soon");
+});
+
+it("says the Deck's copy holds the only files, and tries again only what was never made", () => {
+  const deck = { ...asleep, repository: null } as const;
+  expect(leftSentence(asleep)).toContain("fix/login");
+  expect(leftSentence(deck)).toContain("saved anywhere else");
+  expect(deletionSentence({ ...deck, deletedAt: 1 }, 0)).toContain("saved anywhere else");
+  const late = { ...deck, deletedAt: 1 };
+  expect(deletionSentence(late, 2)).toContain("may have deleted");
+  expect(deletionSentence(late, 2)).toContain("saved anywhere else");
+  expect(copyActs(late).map(({ act }) => act)).toContain("wake");
+  expect(copyActs({ ...deck, deletedAt: 0 }).map(({ act }) => act)).toEqual(["remove"]);
+  const failed = { ...deck, state: "failed" } as const;
+  expect(waitingWords({ ...failed, step: "start" }, 0).act).toBe("page");
+  expect(waitingWords({ ...failed, step: "failed" }, 0).act).toBe("remove");
+  expect(waitingWords({ ...failed, step: "ready" }, 0)).toEqual({
+    text: "This copy couldn't start.",
+    act: "wake",
+  });
+  expect(copyActs({ ...failed, step: "failed" }).map(({ act }) => act)).not.toContain("retry");
+  expect(waitingWords({ ...deck, state: "making", step: "github" }, 0).act).toBeNull();
 });
 
 it("warns in the last week before a copy is deleted, and offers only its removal once Vercel says so", () => {

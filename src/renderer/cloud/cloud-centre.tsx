@@ -13,6 +13,7 @@ import { copyActs, deletionSentence, waitingWords, type CopyAct } from "./cloud-
 
 export function CloudHeader({
   name,
+  tile,
   workspace,
   copy,
   railHidden,
@@ -21,6 +22,7 @@ export function CloudHeader({
   lead,
 }: {
   name: string;
+  tile?: ReactNode;
   workspace: WorkspaceView;
   copy: CloudCopyView;
   railHidden: boolean;
@@ -42,8 +44,9 @@ export function CloudHeader({
       {lead}
       <h1
         data-testid="workspace-title"
-        className="min-w-0 flex-none truncate text-[14px] font-semibold"
+        className="flex min-w-0 flex-none items-center gap-2 truncate text-[14px] font-semibold"
       >
+        {tile}
         <VisibleName text={name} />
       </h1>
       {workspace.branch !== null && (
@@ -80,12 +83,14 @@ export function CloudWaiting({
   onAct,
   onKeep,
   onShowPage,
+  pageLabel = "Show its steps",
   onConnect,
 }: {
   copy: CloudCopyView;
   onAct: (act: CopyAct) => void;
   onKeep: () => void;
   onShowPage: (() => void) | undefined;
+  pageLabel?: string | undefined;
   onConnect: (() => void) | undefined;
 }) {
   const now = useSharedNow();
@@ -143,7 +148,7 @@ export function CloudWaiting({
         )}
         {act === "page" && onShowPage !== undefined && (
           <Button size="large" testId="cloud-waiting-page" onClick={onShowPage}>
-            Show its steps
+            {pageLabel}
           </Button>
         )}
       </div>

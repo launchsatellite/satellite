@@ -1,4 +1,4 @@
-import { isDeck } from "../../shared/deck.ts";
+import { inDeck } from "../../shared/deck.ts";
 import { useLayoutEffect, useState, type PointerEvent, type ReactNode } from "react";
 import type { ProjectView, WorkspaceRef } from "../../shared/bridge-contract.ts";
 import { visibleText } from "../../shared/visible-text.ts";
@@ -104,7 +104,7 @@ export function focusedTile(
 }
 
 export function tileName(tile: RepoTile, withRepo = false): string {
-  const place = withRepo && !isDeck(tile.ref.projectId) ? `${visibleText(tile.repo)}, ` : "";
+  const place = withRepo && !inDeck(tile.ref.projectId) ? `${visibleText(tile.repo)}, ` : "";
   return `${place}${visibleText(tile.label)}, ${visibleText(tile.tab.name)}`;
 }
 
@@ -186,7 +186,7 @@ export function TileHeader({
     >
       <StatusPixel state={pixel} size={6} />
       {repo !== undefined && <ProjectTile projectId={tile.ref.projectId} size={14} />}
-      {repo !== undefined && !isDeck(tile.ref.projectId) && (
+      {repo !== undefined && !inDeck(tile.ref.projectId) && (
         <span
           dir="ltr"
           className="min-w-0 shrink-[2] truncate text-dim [unicode-bidi:isolate] @max-[300px]:hidden"
@@ -259,7 +259,7 @@ export function StripCell({
         <span className="min-w-0 flex-1 truncate">
           <VisibleName
             text={
-              repo === undefined || isDeck(tile.ref.projectId)
+              repo === undefined || inDeck(tile.ref.projectId)
                 ? tile.tab.name
                 : `${repo} · ${tile.tab.name}`
             }

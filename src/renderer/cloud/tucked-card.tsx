@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { CloudCopyView } from "../../shared/bridge-contract.ts";
 import { pixelLabel } from "../sessions/session-pixel.ts";
 import { Icon } from "../ui/icon.tsx";
@@ -17,6 +18,18 @@ export function CopyReadout({ copy }: { copy: CloudCopyView }) {
       className={`font-pixel text-[11px] uppercase ${copy.state === "failed" ? "text-sigfg" : "text-dim"}`}
     >
       {copyReadout(copy, now)}
+    </span>
+  );
+}
+
+export function CloudBadge({ shown, children }: { shown: boolean; children: ReactNode }) {
+  if (!shown) return children;
+  return (
+    <span className="relative flex" data-testid="cloud-badge">
+      {children}
+      <span className="absolute -right-[5px] -bottom-[4px] flex size-[14px] items-center justify-center rounded-[4px] border border-line bg-bg text-fg2">
+        <Icon name="cloud" size={9} />
+      </span>
     </span>
   );
 }
