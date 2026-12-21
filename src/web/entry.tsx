@@ -4,7 +4,9 @@ import { createRoot } from "react-dom/client";
 import { createCopyFollower } from "./copy-follower.ts";
 import { webApi } from "./web-api-client.ts";
 import { createWebBridge } from "./web-bridge.ts";
+import { readInterface } from "./web-interface.ts";
 import { WebPage } from "./web-page.tsx";
+import { createWebPlaces } from "./web-places.ts";
 import "./web.css";
 
 const rootElement = document.getElementById("root");
@@ -25,11 +27,12 @@ const follow = () => {
   follower.seen(!document.hidden);
   seen(!document.hidden);
 };
+const places = createWebPlaces(window, readInterface(() => window.localStorage).copy);
 document.addEventListener("visibilitychange", follow);
 follow();
 
 createRoot(rootElement).render(
   <StrictMode>
-    <WebPage follower={follower} />
+    <WebPage follower={follower} places={places} />
   </StrictMode>,
 );

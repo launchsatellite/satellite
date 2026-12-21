@@ -9,6 +9,7 @@ import {
 } from "../shared/bridge-contract.ts";
 import { checkedLink } from "../shared/checked-link.ts";
 import type { SatelliteApi } from "../shared/satellite-api.ts";
+import { createCopyAsks } from "./copy-asks.ts";
 import type { CopyFollower } from "./copy-follower.ts";
 import type { WebApi } from "./web-api-client.ts";
 import { createWebTerminals, type Emit, type WebSocketLike } from "./web-terminals.ts";
@@ -66,10 +67,13 @@ export function createWebBridge(
     for (const listener of listeners) listener(event, payload);
   };
   const terminals = createWebTerminals(follower, api, openSocket, emit, isDriven);
+  const asks = createCopyAsks(follower, api);
   follower.subscribe(terminals.look);
   const handlers = new Map<string, Handler>([
     handled("cloud.act", follower.act),
     handled("cloud.end", ({ copy, session }) => follower.end(copy, session)),
+    handled("cloud.processes", asks.processes),
+    handled("cloud.stop-process", asks.stopProcess),
     handled("links.open", linkOpener(openTab)),
     handled("sessions.resumable", () => ({
       ok: true,

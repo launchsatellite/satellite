@@ -109,8 +109,8 @@ import {
   isRunning,
   tabLimit,
   tabLimitSentence,
+  liveIn,
   turnEnded,
-  type SessionTab,
   useSessions,
 } from "../sessions/use-sessions.ts";
 import { SettingsPage } from "../settings/settings-page.tsx";
@@ -334,14 +334,6 @@ function contextOf(
             branch: workspace.branch,
           },
   };
-}
-
-function liveIn(tabs: readonly SessionTab[]): string {
-  return tabs
-    .filter((tab) => tab.status !== "stopped")
-    .map((tab) => tab.terminalId)
-    .sort()
-    .join(" ");
 }
 
 export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowProps) {

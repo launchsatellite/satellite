@@ -1,9 +1,16 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 import { OfferedAgentsProvider, useAgentChoices } from "../renderer/agents/agents-context.tsx";
 import { agentIn, choiceOf, choicesIn } from "../renderer/agents/agent-choices.ts";
-import { CloudActDialog } from "../renderer/cloud/cloud-act-dialog.tsx";
 import { CloudHeader, CloudWaiting } from "../renderer/cloud/cloud-centre.tsx";
 import { cloudPlace } from "../renderer/cloud/cloud-places.ts";
+import type { CopyAct } from "../renderer/cloud/cloud-words.ts";
 import { createCommandRegistry } from "../renderer/commands/command-registry.ts";
 import { CommandsProvider } from "../renderer/commands/commands-context.tsx";
 import { CloseSessionDialog } from "../renderer/sessions/close-session-dialog.tsx";
@@ -13,15 +20,14 @@ import { SessionsPane } from "../renderer/sessions/sessions-pane.tsx";
 import { useCloseSession } from "../renderer/sessions/use-close-session.ts";
 import { tabLimitSentence, type Sessions } from "../renderer/sessions/use-sessions.ts";
 import { PasteDialog } from "../renderer/terminal/paste-dialog.tsx";
-import { Button } from "../renderer/ui/button.tsx";
 import { DeckTile } from "../renderer/ui/deck-tile.tsx";
 import type { Notify } from "../renderer/ui/toast.tsx";
-import type { AgentKey, CloudCopyView } from "../shared/bridge-contract.ts";
+import type { AgentKey, CloudCopyView, WorkspaceRef } from "../shared/bridge-contract.ts";
 import { visibleText } from "../shared/visible-text.ts";
-import type { CopyActs } from "./use-copy-acts.ts";
+import { webEdges, webFrame } from "./web-frame.ts";
 
-const frame = { shown: { frame: "native", fullScreen: false }, covered: false } as const;
-const edges = { left: 0, right: 0 };
+export type HeldPlace = Pick<ComponentProps<typeof SessionsPane>, "holder" | "lead">;
+
 const nothing = () => undefined;
 const noFiles: CentreFiles = {
   ...{ paths: [], active: null, front: false, onActivate: nothing, onClose: nothing, diff: null },
@@ -32,19 +38,21 @@ const noFiles: CentreFiles = {
 };
 
 function CopySessions({
-  copy,
+  copy: { id, agent: first, agents },
+  here,
+  held,
   sessions,
   notify,
 }: {
   copy: CloudCopyView;
+  here: WorkspaceRef;
+  held: HeldPlace;
   sessions: Sessions;
   notify: Notify;
 }) {
-  const { id, agents } = copy;
-  const here = useMemo(() => ({ projectId: id, workspace: "main" }) as const, [id]);
   const choices = useAgentChoices();
   const offered = useMemo(() => choicesIn(choices, agents), [choices, agents]);
-  const [used, setUsed] = useState<AgentKey>(copy.agent);
+  const [used, setUsed] = useState<AgentKey>(first);
   const agent = agentIn(offered, choiceOf(choices, used));
   const shown = useMemo(
     () => ({
@@ -97,7 +105,8 @@ function CopySessions({
             onAgentUsed={setUsed}
             sessions={shown}
             selected={here}
-            {...{ holder: null, lead: null, tiled: null, card: null }}
+            {...held}
+            {...{ tiled: null, card: null }}
             files={noFiles}
             fileHost={nothing}
             {...{ diffPane: null, viewPane: null }}
@@ -156,45 +165,39 @@ function CopySessions({
 
 export function WebCopyPage({
   copy,
+  here,
   isOpened,
-  pro,
+  railHidden,
+  start,
+  held,
   sessions,
-  acts,
+  onAct,
   notify,
-  onBack,
 }: {
   copy: CloudCopyView;
+  here: WorkspaceRef;
   isOpened: boolean;
-  pro: boolean;
+  railHidden: boolean;
+  start: ReactNode;
+  held: HeldPlace;
   sessions: Sessions;
-  acts: CopyActs;
+  onAct: (act: CopyAct) => void;
   notify: Notify;
-  onBack: () => void;
 }) {
-  const { asked } = acts;
   const { name, workspaces } = cloudPlace(copy);
-  const [main] = workspaces;
-  if (main === undefined) return null;
+  const workspace = workspaces.find(({ key }) => key === here.workspace);
+  if (workspace === undefined) return null;
   return (
     <>
       <CloudHeader
         name={name}
         tile={copy.repository === null && <DeckTile size={14} />}
-        workspace={main}
+        workspace={workspace}
         copy={copy}
-        railHidden={false}
-        frame={frame}
-        edges={edges}
-        lead={
-          <Button
-            variant="ghost"
-            size="small"
-            icon="arrow-left"
-            label="Back to your cloud copies"
-            testId="web-back"
-            onClick={onBack}
-          />
-        }
+        railHidden={railHidden}
+        frame={webFrame}
+        edges={webEdges}
+        lead={start}
       />
       {isOpened && copy.problem !== null && (
         <p
@@ -206,36 +209,14 @@ export function WebCopyPage({
         </p>
       )}
       {isOpened ? (
-        <CopySessions copy={copy} sessions={sessions} notify={notify} />
+        <CopySessions copy={copy} here={here} held={held} sessions={sessions} notify={notify} />
       ) : (
         <CloudWaiting
           copy={copy}
-          onAct={({ act, asks }) => {
-            if (asks) acts.ask({ id: copy.id, act, madeAt: copy.madeAt, since: copy.since });
-            else {
-              acts.ask(null);
-              acts.run(copy, act, null);
-            }
-          }}
+          onAct={onAct}
           onKeep={undefined}
           onShowPage={undefined}
           onConnect={undefined}
-        />
-      )}
-      {asked?.id === copy.id && asked.madeAt === copy.madeAt && asked.since === copy.since && (
-        <CloudActDialog
-          copy={copy}
-          act={asked.act}
-          pro={pro}
-          computer="your computer"
-          returnFocusTo="cloud-header"
-          onClose={() => {
-            acts.ask(null);
-          }}
-          onConfirm={(size) => {
-            acts.ask(null);
-            acts.run(copy, asked.act, size);
-          }}
         />
       )}
     </>

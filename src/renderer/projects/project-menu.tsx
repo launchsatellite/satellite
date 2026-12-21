@@ -1,5 +1,5 @@
 import { Menu } from "@base-ui/react/menu";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { CloudCopyView } from "../../shared/bridge-contract.ts";
 import { copyActs, showsSteps, type CopyAct } from "../cloud/cloud-words.ts";
 import { CopyReadout, thisComputer } from "../cloud/tucked-card.tsx";
@@ -30,6 +30,7 @@ interface ProjectMenuProps {
   onMoveDown: (() => void) | undefined;
   onRemove: () => void;
 }
+type Choose = (run: () => void, moves?: boolean, keepsFocus?: boolean) => () => void;
 interface Item {
   key: string;
   icon?: IconName;
@@ -54,7 +55,6 @@ function CloudItems({
   const acts = onConnect === undefined ? copyActs(copy) : [];
   return (
     <Menu.Group>
-      {menuLine}
       <Menu.GroupLabel className="flex h-7 items-center gap-2 px-2 text-[12px] text-dim">
         <Icon name="cloud" />
         Cloud
@@ -80,6 +80,77 @@ function CloudItems({
   );
 }
 
+function RowMenu({
+  name,
+  testId,
+  children,
+}: {
+  name: string;
+  testId: string;
+  children: (choose: Choose) => ReactNode;
+}) {
+  const chosen = useRef<() => void>(undefined);
+  const returnsFocus = useRef(true);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [moved, setMoved] = useState(0);
+  useEffect(() => {
+    if (moved > 0) trigger.current?.focus();
+  }, [moved]);
+  const choose =
+    (run: () => void, moves = false, keepsFocus = moves) =>
+    () => {
+      chosen.current = moves
+        ? () => {
+            run();
+            setMoved((count) => count + 1);
+          }
+        : run;
+      returnsFocus.current = keepsFocus;
+    };
+  return (
+    <Menu.Root
+      modal={false}
+      onOpenChange={(open) => {
+        if (!open) return;
+        chosen.current = undefined;
+        returnsFocus.current = true;
+      }}
+      onOpenChangeComplete={(open) => {
+        if (open || chosen.current === undefined) return;
+        const run = chosen.current;
+        chosen.current = undefined;
+        run();
+      }}
+    >
+      <Menu.Trigger
+        ref={trigger}
+        data-testid={`menu-${testId}`}
+        aria-label={`More for ${name}`}
+        className="inline-flex size-6 flex-none items-center justify-center rounded-[6px] text-fg2 hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent data-popup-open:bg-hover"
+      >
+        <Icon name="more" />
+      </Menu.Trigger>
+      <Menu.Portal data-popup="">
+        <Menu.Positioner
+          side="bottom"
+          align="end"
+          sideOffset={4}
+          collisionPadding={8}
+          className="z-[60] outline-none"
+        >
+          <Menu.Popup
+            data-testid={`menu-${testId}-items`}
+            finalFocus={() => returnsFocus.current}
+            className={menuLook}
+          >
+            {children(choose)}
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
+  );
+}
+
 export function ProjectMenu({
   name,
   testId,
@@ -98,13 +169,6 @@ export function ProjectMenu({
   onMoveDown,
   onRemove,
 }: ProjectMenuProps) {
-  const chosen = useRef<() => void>(undefined);
-  const returnsFocus = useRef(true);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const [moved, setMoved] = useState(0);
-  useEffect(() => {
-    if (moved > 0) trigger.current?.focus();
-  }, [moved]);
   const opensPage = copy === undefined || (onConnect === undefined && showsSteps(copy));
   const showAgents: Item = {
     key: "agents",
@@ -158,78 +222,37 @@ export function ProjectMenu({
   const aloneItems = onConnect === undefined ? [showAgents, settings] : [showAgents];
   const items = cloneItem === undefined ? localItems : [cloneItem, ...aloneItems];
   const removeLabel = clone === undefined ? "Remove the cloud copy…" : "Remove from the cloud…";
-  const choose =
-    (run: () => void, moves = false, keepsFocus = moves) =>
-    () => {
-      chosen.current = moves
-        ? () => {
-            run();
-            setMoved((count) => count + 1);
-          }
-        : run;
-      returnsFocus.current = keepsFocus;
-    };
   return (
-    <Menu.Root
-      modal={false}
-      onOpenChange={(open) => {
-        if (!open) return;
-        chosen.current = undefined;
-        returnsFocus.current = true;
-      }}
-      onOpenChangeComplete={(open) => {
-        if (open || chosen.current === undefined) return;
-        const run = chosen.current;
-        chosen.current = undefined;
-        run();
-      }}
-    >
-      <Menu.Trigger
-        ref={trigger}
-        data-testid={`menu-${testId}`}
-        aria-label={`More for ${name}`}
-        className="inline-flex size-6 flex-none items-center justify-center rounded-[6px] text-fg2 hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent data-popup-open:bg-hover"
-      >
-        <Icon name="more" />
-      </Menu.Trigger>
-      <Menu.Portal data-popup="">
-        <Menu.Positioner
-          side="bottom"
-          align="end"
-          sideOffset={4}
-          collisionPadding={8}
-          className="z-[60] outline-none"
-        >
-          <Menu.Popup
-            data-testid={`menu-${testId}-items`}
-            finalFocus={() => returnsFocus.current}
-            className={menuLook}
-          >
-            {clone === undefined && (
-              <>
-                <MenuItem
-                  label={pinned ? "Unpin" : "Pin"}
-                  testId={`menu-${testId}-pin`}
-                  onClick={choose(onPin)}
-                />
-                {menuLine}
-              </>
-            )}
-            {items.map(({ key, icon, label, run, moves }) => (
+    <RowMenu name={name} testId={testId}>
+      {(choose) => (
+        <>
+          {clone === undefined && (
+            <>
               <MenuItem
-                key={key}
-                icon={icon}
-                label={label}
-                testId={`menu-${testId}-${key}`}
-                disabled={run === undefined}
-                onClick={
-                  run === undefined
-                    ? () => undefined
-                    : choose(run, moves, moves ?? key.startsWith("clone"))
-                }
+                label={pinned ? "Unpin" : "Pin"}
+                testId={`menu-${testId}-pin`}
+                onClick={choose(onPin)}
               />
-            ))}
-            {copy !== undefined && (
+              {menuLine}
+            </>
+          )}
+          {items.map(({ key, icon, label, run, moves }) => (
+            <MenuItem
+              key={key}
+              icon={icon}
+              label={label}
+              testId={`menu-${testId}-${key}`}
+              disabled={run === undefined}
+              onClick={
+                run === undefined
+                  ? () => undefined
+                  : choose(run, moves, moves ?? key.startsWith("clone"))
+              }
+            />
+          ))}
+          {copy !== undefined && (
+            <>
+              {menuLine}
               <CloudItems
                 copy={copy}
                 testId={testId}
@@ -245,21 +268,55 @@ export function ProjectMenu({
                   )
                 }
               />
-            )}
-            {clone === undefined && (
-              <>
-                {menuLine}
-                <MenuItem
-                  label="Remove this project…"
-                  testId={`menu-${testId}-remove`}
-                  danger
-                  onClick={choose(onRemove)}
-                />
-              </>
-            )}
-          </Menu.Popup>
-        </Menu.Positioner>
-      </Menu.Portal>
-    </Menu.Root>
+            </>
+          )}
+          {clone === undefined && (
+            <>
+              {menuLine}
+              <MenuItem
+                label="Remove this project…"
+                testId={`menu-${testId}-remove`}
+                danger
+                onClick={choose(onRemove)}
+              />
+            </>
+          )}
+        </>
+      )}
+    </RowMenu>
+  );
+}
+
+export function CopyMenu({
+  name,
+  testId,
+  copy,
+  onCloudAct,
+}: {
+  name: string;
+  testId: string;
+  copy: CloudCopyView;
+  onCloudAct: (act: CopyAct) => void;
+}) {
+  return (
+    <RowMenu name={name} testId={testId}>
+      {(choose) => (
+        <CloudItems
+          copy={copy}
+          testId={testId}
+          removeLabel="Remove from the cloud…"
+          onConnect={undefined}
+          onChoose={(act) =>
+            choose(
+              () => {
+                onCloudAct(act);
+              },
+              false,
+              !act.asks,
+            )
+          }
+        />
+      )}
+    </RowMenu>
   );
 }

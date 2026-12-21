@@ -1,14 +1,12 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { useAgentChoices } from "../renderer/agents/agents-context.tsx";
-import { useSessions } from "../renderer/sessions/use-sessions.ts";
+import { useCallback, useState, useSyncExternalStore } from "react";
+import { LooksProvider } from "../renderer/looks/project-looks.tsx";
+import { cloudPlace } from "../renderer/cloud/cloud-places.ts";
 import { Toast, type Notify, type ToastAction, type ToastTone } from "../renderer/ui/toast.tsx";
 import { Twin } from "../renderer/ui/twin.tsx";
-import type { CloudCopyView } from "../shared/bridge-contract.ts";
 import type { CopyFollower } from "./copy-follower.ts";
-import { useCopyActs } from "./use-copy-acts.ts";
-import { WebCopies } from "./web-copies.tsx";
-import { WebCopyPage } from "./web-copy-page.tsx";
-import { LoginBanner, LoginEnded, NoCopies, ProblemBanner, WebClosed } from "./web-states.tsx";
+import type { WebPlaces } from "./web-places.ts";
+import { LoginEnded, ProblemBanner, WebClosed } from "./web-states.tsx";
+import { WebWindow } from "./web-window.tsx";
 
 interface Said {
   readonly message: string;
@@ -16,59 +14,69 @@ interface Said {
   readonly action: ToastAction | undefined;
 }
 
-const noCopies: readonly CloudCopyView[] = [];
+const noOwner = () => undefined;
 
-function Centre({ follower, notify }: { follower: CopyFollower; notify: Notify }) {
+function Centre({
+  follower,
+  places,
+  notify,
+}: {
+  follower: CopyFollower;
+  places: WebPlaces;
+  notify: Notify;
+}) {
   const followed = useSyncExternalStore(follower.subscribe, follower.read);
-  const { copies, unnamed, opened, problem, canAsk, pro } = followed;
-  const acts = useCopyActs(follower, notify);
-  const sessions = useSessions(notify, useAgentChoices(), copies ?? noCopies);
-  const [chosen, setChosen] = useState<string | null>(null);
-  const copy = copies?.find(({ id }) => id === chosen);
-  const front = copy?.id ?? null;
-  useEffect(() => {
-    follower.follow(front);
-  }, [follower, front]);
-  if (problem?.kind === "closed") {
-    return <WebClosed message={problem.message} canAsk={canAsk} onAgain={follower.again} />;
+  const place = useSyncExternalStore(places.subscribe, places.read);
+  const { copies, problem, canAsk } = followed;
+  const isCopyOpen = place.page === "copy" && copies?.some(({ id }) => id === place.copy) === true;
+  if (copies !== null && problem?.kind !== "closed" && (problem?.kind !== "login" || isCopyOpen)) {
+    return (
+      <LooksProvider
+        projects={undefined}
+        copies={copies.map(cloudPlace)}
+        ownerOf={noOwner}
+        notify={notify}
+      >
+        <WebWindow
+          follower={follower}
+          followed={followed}
+          copies={copies}
+          places={places}
+          place={place}
+          notify={notify}
+        />
+      </LooksProvider>
+    );
   }
-  if (problem?.kind === "login" && copy === undefined) return <LoginEnded />;
   return (
     <>
-      {problem?.kind === "login" && <LoginBanner />}
-      {problem !== null && <ProblemBanner problem={problem} />}
-      {copy !== undefined ? (
-        <WebCopyPage
-          key={copy.id}
-          copy={copy}
-          isOpened={opened.has(copy.id)}
-          pro={pro}
-          sessions={sessions}
-          acts={acts}
-          notify={notify}
-          onBack={() => {
-            acts.ask(null);
-            setChosen(null);
-          }}
-        />
-      ) : copies === null ? (
-        <p
-          role="status"
-          data-testid="web-reading"
-          className="grid flex-1 place-items-center text-[14px] text-fg2"
-        >
-          {problem === null ? "Reading your cloud copies" : "Your cloud copies show here soon"}
-        </p>
-      ) : copies.length + unnamed.length === 0 ? (
-        <NoCopies />
-      ) : (
-        <WebCopies followed={followed} acts={acts} onOpen={setChosen} />
-      )}
+      <header className="flex h-12 flex-none items-center gap-2 border-b border-line px-4">
+        <Twin height={18} />
+        <span className="font-display text-[18px] font-bold max-[699px]:sr-only">satellite</span>
+      </header>
+      <main className="flex min-h-0 flex-1 flex-col">
+        {problem?.kind === "login" ? (
+          <LoginEnded />
+        ) : problem?.kind === "closed" ? (
+          <WebClosed message={problem.message} canAsk={canAsk} onAgain={follower.again} />
+        ) : (
+          <>
+            {problem !== null && <ProblemBanner problem={problem} />}
+            <p
+              role="status"
+              data-testid="web-reading"
+              className="grid flex-1 place-items-center text-[14px] text-fg2"
+            >
+              {problem === null ? "Reading your cloud copies" : "Your cloud copies show here soon"}
+            </p>
+          </>
+        )}
+      </main>
     </>
   );
 }
 
-export function WebPage({ follower }: { follower: CopyFollower }) {
+export function WebPage({ follower, places }: { follower: CopyFollower; places: WebPlaces }) {
   const [said, setSaid] = useState<Said | null>(null);
   const dismiss = useCallback(() => {
     setSaid(null);
@@ -79,15 +87,9 @@ export function WebPage({ follower }: { follower: CopyFollower }) {
   return (
     <div
       data-testid="app-window"
-      className="flex h-dvh flex-col pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]"
+      className="flex h-dvh flex-col bg-win pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] text-fg"
     >
-      <header className="flex h-12 flex-none items-center gap-2 border-b border-line px-4">
-        <Twin height={18} />
-        <span className="font-display text-[18px] font-bold max-[699px]:sr-only">satellite</span>
-      </header>
-      <main className="flex min-h-0 flex-1 flex-col">
-        <Centre follower={follower} notify={notify} />
-      </main>
+      <Centre follower={follower} places={places} notify={notify} />
       <div role="status" data-stays-live="" className="absolute">
         {said !== null && (
           <Toast message={said.message} tone={said.tone} action={said.action} onDismiss={dismiss} />

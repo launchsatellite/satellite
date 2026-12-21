@@ -8,12 +8,18 @@ import type { CopyFollower } from "./copy-follower.ts";
 
 export interface CopyActs {
   readonly asked: AskedAct | null;
-  readonly ask: (asked: AskedAct | null) => void;
+  readonly askedFrom: string;
+  readonly ask: (asked: AskedAct | null, returnFocusTo?: string) => void;
   readonly run: (copy: CloudCopyView, act: CloudAct, size: CloudSize | null) => void;
 }
 
 export function useCopyActs(follower: CopyFollower, notify: Notify): CopyActs {
-  const [asked, ask] = useState<AskedAct | null>(null);
+  const [asked, setAsked] = useState<AskedAct | null>(null);
+  const [askedFrom, setAskedFrom] = useState("cloud-header");
+  const ask = (next: AskedAct | null, returnFocusTo = "cloud-header") => {
+    setAsked(next);
+    setAskedFrom(returnFocusTo);
+  };
   const [refused, setRefused] = useState<readonly CloudCopyView[]>([]);
   const { copies } = follower.read();
   const nowOf = (one: CloudCopyView) => copies?.find(({ id }) => id === one.id);
@@ -34,5 +40,5 @@ export function useCopyActs(follower: CopyFollower, notify: Notify): CopyActs {
     notify(answer.error.message, "error");
     if (answer.error.message === unpushedMoved) setRefused((all) => [...all, copy]);
   };
-  return { asked, ask, run: (copy, act, size) => void run(copy, act, size) };
+  return { asked, askedFrom, ask, run: (copy, act, size) => void run(copy, act, size) };
 }

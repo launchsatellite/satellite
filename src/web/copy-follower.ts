@@ -87,7 +87,10 @@ function pauseSentence(waitMs: number): string {
 
 function resultOf(reply: WebReply<null>): BridgeResult<Record<string, never>> {
   if (reply.ok) return { ok: true, value: {} };
-  const { problem } = reply;
+  return problemResult(reply.problem);
+}
+
+export function problemResult(problem: WebProblem): BridgeResult<never> {
   switch (problem.kind) {
     case "login":
       return refused("refused", "Your Vercel login ended. Sign in again.");

@@ -45,7 +45,7 @@ export function CloudPanel({
 }: {
   copy: CloudCopyView;
   onAct: (act: CopyAct) => void;
-  onKeep: () => void;
+  onKeep: (() => void) | undefined;
   onSettings: (() => void) | undefined;
   settings: ReactNode;
 }) {
@@ -103,7 +103,7 @@ export function CloudPanel({
               {one.name}
             </Button>
           ))}
-          {deletion !== null && !isDeleted(copy) && (
+          {onKeep !== undefined && deletion !== null && !isDeleted(copy) && (
             <span
               ref={focusOnLeave(() => document.getElementById(panelHeaderId("cloud")))}
               className="contents"
