@@ -7,6 +7,8 @@ import { appendStandInEvent } from "../stand-ins/stand-in-log.ts";
 import { openSession, putToSleep } from "../stand-ins/vercel-sandboxes.ts";
 
 const sockets = /^wss:\/\/satellite-[a-z0-9-]+\.vercel\.run\//;
+const signIn =
+  "! First copy your one-time code: 4F2A-9C1E\r\nOpen this URL to continue in your web browser: https://github.com/login/device\r\n";
 const size = { cols: z.int().min(1), rows: z.int().min(1) };
 const startFrame = z.strictObject({
   ...{
@@ -62,9 +64,13 @@ function answer(socket: WebSocketRoute, home: string, log: string): void {
     }
     isStarted = true;
     const { args, cols, rows } = startFrame.parse(frame);
-    kitCalls.open.parse(JSON.parse(args[2]));
+    const { program } = kitCalls.open.parse(JSON.parse(args[2]));
     const start = { type: "start", tool: "vercel", pid: 0 } as const;
     appendStandInEvent({ ...start, args: ["socket", sandbox, ...args.slice(1)] }, log);
+    if (program === "github") {
+      say(signIn);
+      return;
+    }
     if (!openSession(folder, sandbox, args[2])) {
       say("That session was closed, so Satellite didn't start it again.\r\n");
       socket.send(JSON.stringify({ type: "exit", code: 1 }));

@@ -26,9 +26,13 @@ import {
 } from "../../cloud/copy-acts.ts";
 import { askCopy, CopyRefusal } from "../../cloud/copy-ask.ts";
 import {
+  deckCall,
+  deckChoices,
   forkCopy,
+  hasDeck,
   mayStillLand,
   partLeft,
+  prepareMs,
   startCopy,
   undoCopy,
   type NewCopy,
@@ -95,22 +99,12 @@ const queueFull = "Satellite is reading a lot in that copy at once. It tries aga
 const listEveryMs = 60_000;
 const againMs = 10_000;
 const pauseMs = 1000;
-const prepareMs = 30_000;
 const undoMs = 40_000;
 const sameMs = 5000;
 const goneStatus = 404;
 const asleepStatus = 410;
 const troubles = { gone: "not-found", changed: "refused", unconfirmed: "failed" } as const;
 const deck = { kind: "deck", id: "deck" } as const;
-const deckChoices: NewCopy = {
-  repository: null,
-  agent: "claude",
-  size: 2,
-  quiet: "30m",
-  setup: "",
-};
-const deckCall = { copy: deck.id, repository: null, setup: "" } as const;
-const hasDeck = "The Deck already has a cloud copy.";
 const together = "Another copy was made at the same time. Look at your list, then try again.";
 
 function sameRepository(copy: CloudCopy, repository: string): boolean {

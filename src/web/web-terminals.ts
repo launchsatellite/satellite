@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { copyHome, kitArguments, kitPath } from "../cloud/kit-calls.ts";
+import { copyHome, kitArguments, kitPath, type KitCall } from "../cloud/kit-calls.ts";
 import type { TerminalPass } from "../cloud/terminal-pass.ts";
 import {
   bridgeEvents,
@@ -13,7 +13,7 @@ import {
 } from "../shared/bridge-contract.ts";
 import { keyHeard } from "../shared/heard-keys.ts";
 import { textChunks } from "../shared/text-chunks.ts";
-import type { CopyFollower } from "./copy-follower.ts";
+import type { CopyFollower, RunningCopy } from "./copy-follower.ts";
 import type { WebApi, WebReply } from "./web-api-client.ts";
 
 export type Emit = <E extends BridgeEventName>(event: E, payload: BridgeEventPayload<E>) => void;
@@ -23,6 +23,7 @@ interface Terminal {
   readonly id: string;
   readonly place: string;
   readonly isClaude: boolean;
+  readonly isSignIn: boolean;
   readonly firstArgs: readonly string[];
   readonly args: readonly string[];
   readonly closed: AbortController;
@@ -86,6 +87,37 @@ function refusalOf(reply: WebReply<unknown>): Exclude<Outcome, "open"> {
   const { code } = reply.problem;
   if (code === "changed") return code;
   return code === "asleep" || code === "not-found" ? "asleep" : "failed";
+}
+
+type KitRequest = Exclude<BridgeRequest<"terminal.start">, { program: "sign-in" | "cloud-base" }>;
+
+function openedBy(
+  request: KitRequest,
+  listedIn: (place: string) => RunningCopy["sessions"] | undefined,
+): Pick<Terminal, "place" | "isSignIn" | "firstArgs" | "args"> {
+  const argsOf = (call: KitCall<"open">) => [kitPath, ...kitArguments("open", call)];
+  if (request.program === "cloud-github") {
+    const { copy: id } = request;
+    const call = { id, program: "github", agent: null, workspace: "main" } as const;
+    const fresh = { ...call, command: null, firstMessage: null };
+    return {
+      ...{ place: id, isSignIn: true, firstArgs: argsOf(fresh) },
+      args: argsOf({ ...fresh, attach: true }),
+    };
+  }
+  const { id, program, workspace } = request;
+  const call = {
+    ...{ id, program, command: null, workspace: workspace.workspace, firstMessage: null },
+    agent: program === "custom" ? request.agent : program === "shell" ? null : program,
+  };
+  const listed = listedIn(workspace.projectId)?.find((one) => one.id === id);
+  const firstMessage =
+    listed === undefined && "firstMessage" in request ? (request.firstMessage ?? null) : null;
+  const attach = argsOf({ ...call, attach: true });
+  return {
+    ...{ place: workspace.projectId, isSignIn: false, args: attach },
+    firstArgs: listed?.state === "running" ? attach : argsOf({ ...call, firstMessage }),
+  };
 }
 
 export function createWebTerminals(
@@ -184,7 +216,7 @@ export function createWebTerminals(
   };
 
   const dial = async (one: Terminal): Promise<Outcome> => {
-    const copy = copies.running(one.place);
+    const copy = copies.running(one.place, one.isSignIn);
     if (copy === null) return "asleep";
     if ((one.session ?? copy.session) !== copy.session) return "asleep";
     if (copy.isBusy) return "busy";
@@ -237,32 +269,17 @@ export function createWebTerminals(
     start: async (
       request: BridgeRequest<"terminal.start">,
     ): Promise<BridgeResult<BridgeResponse<"terminal.start">>> => {
-      if (
-        request.program === "sign-in" ||
-        request.program === "cloud-base" ||
-        request.program === "cloud-github"
-      ) {
+      if (request.program === "sign-in" || request.program === "cloud-base") {
         return refused("refused", "The web app can't do that.");
       }
-      const { id, program, workspace, cols, rows } = request;
+      const { id, cols, rows } = request;
       if (open.has(id)) return refused("refused", "That terminal is already running.");
       if (open.size >= bridgeLimits.terminals) {
         return refused("limit", "Too many terminals are open here. Close one first.");
       }
-      const call = {
-        ...{ id, program, command: null, workspace: workspace.workspace },
-        agent: program === "custom" ? request.agent : program === "shell" ? null : program,
-        firstMessage: null,
-      };
-      const listed = copies.running(workspace.projectId)?.sessions.find((one) => one.id === id);
-      const firstMessage =
-        listed === undefined && "firstMessage" in request ? (request.firstMessage ?? null) : null;
-      const attach = kitArguments("open", { ...call, attach: true });
-      const fresh = kitArguments("open", { ...call, firstMessage });
       const one: Terminal = {
-        ...{ id, place: workspace.projectId, isClaude: program === "claude", cols, rows },
-        firstArgs: [kitPath, ...(listed?.state === "running" ? attach : fresh)],
-        args: [kitPath, ...attach],
+        ...{ id, cols, rows, isClaude: request.program === "claude" },
+        ...openedBy(request, (place) => copies.running(place)?.sessions),
         closed: new AbortController(),
         ...{ session: null, socket: null, isOpen: false, hasStarted: false },
         ...{ isDialing: false, openedAt: 0 },
@@ -300,7 +317,8 @@ export function createWebTerminals(
     look: () => {
       for (const one of [...open.values()]) {
         if (one.session === null) continue;
-        if (copies.running(one.place)?.session !== one.session) end(one, 1, "unexpected");
+        if (copies.running(one.place, one.isSignIn)?.session !== one.session)
+          end(one, 1, "unexpected");
       }
     },
     seen: (visible: boolean) => {

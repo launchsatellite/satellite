@@ -25,6 +25,7 @@ export type WebActCall = Extract<
   WebCall,
   { call: "stop" | "wake" | "restart" | "resize" | "retry" | "remove" }
 >;
+export type WebAddCall = Extract<WebCall, { call: "add" | "add-deck" }>;
 export type WebTellCall = Extract<WebCall, { call: "key" | "close" }>;
 export type WebAskCall = Extract<WebCall, { call: "ask" }>;
 export interface WebApi {
@@ -37,6 +38,7 @@ export interface WebApi {
   ) => Promise<WebReply<CopyReport>>;
   readonly base: (signal: AbortSignal) => Promise<WebReply<WebBase>>;
   readonly act: (asked: WebActCall) => Promise<WebReply<null>>;
+  readonly add: (asked: WebAddCall) => Promise<WebReply<WebCopy>>;
   readonly pass: (
     copy: string,
     session: string,
@@ -133,6 +135,7 @@ export const webApi: WebApi = {
     ),
   base: (signal: AbortSignal) => callWeb({ call: "base" }, webBase, within(signal, readMs)),
   act: (asked: WebActCall) => callWeb(asked, z.null(), AbortSignal.timeout(actMs)),
+  add: (asked) => callWeb(asked, webCopy, AbortSignal.timeout(actMs)),
   pass: (copy, session, signal) =>
     callWeb({ call: "pass", copy, session }, terminalPass, within(signal, readMs)),
   tell: (asked) => callWeb(asked, z.null(), AbortSignal.timeout(readMs)),

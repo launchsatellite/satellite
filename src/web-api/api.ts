@@ -26,9 +26,11 @@ import {
   wakeCopy,
   type ActTrouble,
 } from "../cloud/copy-acts.ts";
+import { deckCall, prepareMs } from "../cloud/copy-make.ts";
 import { askCopy, CopyRefusal, processesOf } from "../cloud/copy-ask.ts";
 import { placeOf } from "../cloud/copy-view.ts";
-import { readReport } from "../cloud/copy-renewal.ts";
+import { readReport, UnpreparedCopy } from "../cloud/copy-renewal.ts";
+import { isWithin, newNetwork } from "../cloud/network.ts";
 import type { CopyReport } from "../cloud/kit-calls.ts";
 import { callKit, lacksKit, uploadKit } from "../cloud/kit-upload.ts";
 import {
@@ -40,7 +42,7 @@ import {
   type WebCode,
   type WebCopy,
 } from "../cloud/web-calls.ts";
-import { addCopy } from "./add-copy.ts";
+import { addCopy, addDeck } from "./add-copy.ts";
 import { behindLogin, guardedBody, WebRefusal } from "./guard.ts";
 import { fetchSender, projectPass, type ProjectPass } from "./vercel-fetch.ts";
 
@@ -89,11 +91,15 @@ async function copiesOf(client: CloudClient): Promise<CloudCopy[]> {
   return (await client.list()).filter(({ kind }) => kind !== "base");
 }
 
-async function sessionOn(client: CloudClient, id: string): Promise<string> {
+async function copyOn(client: CloudClient, id: string): Promise<CloudCopy> {
   const copy = (await copiesOf(client)).find((one) => one.id === id);
   if (copy === undefined) throw new ActRefusal("gone", gone);
   if (copy.state !== "on") throw new WebRefusal(409, "asleep", "That copy isn't on.");
-  return copy.session;
+  return copy;
+}
+
+async function sessionOn(client: CloudClient, id: string): Promise<string> {
+  return (await copyOn(client, id)).session;
 }
 
 function planNow(): WebBase["plan"] {
@@ -112,18 +118,49 @@ async function baseOf(client: CloudClient): Promise<WebBase> {
   return { ready: agents.length > 0, agents, plan: planNow() };
 }
 
+const unfinished = "This copy didn't finish setting up. Try again, or remove it.";
+
 async function reportOf(
   client: CloudClient,
-  session: string,
+  { kind, network, session }: CloudCopy,
   since: string | null,
 ): Promise<CopyReport> {
+  const read = () => readReport(client, session, since);
+  const trouble = (error: unknown) => {
+    if (error instanceof CloudTrouble) return error;
+    throw error;
+  };
+  let failed: CloudTrouble;
   try {
-    return await readReport(client, session, since);
+    return await read();
   } catch (error) {
-    if (!(error instanceof CloudTrouble) || !(await lacksKit(client, session))) throw error;
-    await uploadKit(client, session, satelliteKit, "if-missing");
-    return readReport(client, session, since);
+    failed = trouble(error);
   }
+  if (await lacksKit(client, session)) {
+    await uploadKit(client, session, satelliteKit, "if-missing");
+    try {
+      return await read();
+    } catch (error) {
+      failed = trouble(error);
+    }
+  }
+  if (kind === "project" && failed instanceof UnpreparedCopy) {
+    throw new WebRefusal(409, "unprepared", unfinished);
+  }
+  const isDeck = kind === "deck" && isWithin(network, newNetwork);
+  if (!isDeck || !(failed instanceof UnpreparedCopy)) throw failed;
+  await callKit(client, session, "prepare", deckCall, prepareMs);
+  return read();
+}
+
+async function isStuck(client: CloudClient, session: string): Promise<boolean> {
+  return readReport(client, session).then(
+    ({ step }) => step === "failed",
+    (error: unknown) => {
+      if (error instanceof UnpreparedCopy) return true;
+      throw error;
+    },
+  );
 }
 
 function requestInside(copy: string, request: unknown): unknown {
@@ -197,9 +234,7 @@ async function act(
       );
       break;
     case "retry":
-      if ((await readReport(client, copy.session)).step !== "failed") {
-        throw new ActRefusal("changed", movedOn);
-      }
+      if (!(await isStuck(client, copy.session))) throw new ActRefusal("changed", movedOn);
       await retryCopy(client, copy);
       break;
     case "remove":
@@ -231,8 +266,9 @@ async function resultOf(client: CloudClient, asked: WebCall): Promise<WebAnswer<
     case "list":
       return { ok: true, value: (await copiesOf(client)).map(shown) };
     case "report": {
-      const session = await heldSession(client, asked);
-      return { ok: true, value: await reportOf(client, session, asked.since) };
+      const copy = await copyOn(client, asked.copy);
+      if (copy.session !== asked.session) throw new ActRefusal("changed", movedOn);
+      return { ok: true, value: await reportOf(client, copy, asked.since) };
     }
     case "ask":
       return { ok: true, value: await answerOfCopy(client, asked) };
@@ -255,6 +291,10 @@ async function resultOf(client: CloudClient, asked: WebCall): Promise<WebAnswer<
     case "add": {
       checkPlan(asked.size, asked.quiet);
       const copy = await addCopy(client, asked, isFree(planNow()), satelliteKit);
+      return { ok: true, value: shown(copy) };
+    }
+    case "add-deck": {
+      const copy = await addDeck(client, isFree(planNow()), satelliteKit);
       return { ok: true, value: shown(copy) };
     }
     case "stop":

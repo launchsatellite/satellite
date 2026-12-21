@@ -1,6 +1,7 @@
 import { isFree, movedOn } from "../cloud/act-rules.ts";
-import { minuteMs } from "../cloud/cloud-copy.ts";
+import { deckId, minuteMs } from "../cloud/cloud-copy.ts";
 import { quietAt } from "../cloud/copy-quiet.ts";
+import { isWithin, newNetwork, widerDeck } from "../cloud/network.ts";
 import { placeOf, shownCopy, type ViewedCopy } from "../cloud/copy-view.ts";
 import type { WebBase, WebCopy } from "../cloud/web-calls.ts";
 import type {
@@ -10,7 +11,7 @@ import type {
   CloudAct,
   CloudCopyView,
 } from "../shared/bridge-contract.ts";
-import type { WebActCall, WebApi, WebProblem, WebReply } from "./web-api-client.ts";
+import type { WebActCall, WebAddCall, WebApi, WebProblem, WebReply } from "./web-api-client.ts";
 
 export interface Followed {
   readonly copies: readonly CloudCopyView[] | null;
@@ -18,8 +19,14 @@ export interface Followed {
   readonly busy: ReadonlySet<string>;
   readonly opened: ReadonlySet<string>;
   readonly pro: boolean;
+  readonly adding: Adding | null;
   readonly problem: WebProblem | null;
   readonly canAsk: boolean;
+}
+export interface Adding {
+  readonly name: string;
+  readonly problem: string | null;
+  readonly isUnsure: boolean;
 }
 export type CopyFollower = ReturnType<typeof createCopyFollower>;
 export interface RunningCopy {
@@ -31,6 +38,7 @@ export interface RunningCopy {
 interface Known extends ViewedCopy {
   readonly copy: WebCopy;
   readonly hasOpened: boolean;
+  readonly isUnprepared: boolean;
   readonly readAt: number;
 }
 interface Acting {
@@ -53,6 +61,7 @@ const frontQuickMs = 3000;
 const firstRetryMs = 2000;
 const hiddenMs = 30_000;
 const pressEveryMs = minuteMs;
+const lost = " The copy may still be made, and this page opens it once it shows.";
 
 export function waitAfter(
   problem: WebProblem | null,
@@ -90,18 +99,17 @@ function resultOf(reply: WebReply<null>): BridgeResult<Record<string, never>> {
   return problemResult(reply.problem);
 }
 
+function problemSentence(problem: WebProblem): string {
+  if (problem.kind === "login") return "Your Vercel login ended. Sign in again.";
+  if (problem.kind === "limit") return pauseSentence(problem.waitMs);
+  return problem.message;
+}
+
 export function problemResult(problem: WebProblem): BridgeResult<never> {
-  switch (problem.kind) {
-    case "login":
-      return refused("refused", "Your Vercel login ended. Sign in again.");
-    case "limit":
-      return refused("limit", pauseSentence(problem.waitMs));
-    case "closed":
-      return refused("refused", problem.message);
-    case "refused":
-    case "failed":
-      return refused("failed", problem.message);
-  }
+  const codes = { login: "refused", closed: "refused", limit: "limit" } as const;
+  const code =
+    problem.kind === "refused" || problem.kind === "failed" ? "failed" : codes[problem.kind];
+  return refused(code, problemSentence(problem));
 }
 
 function callOf(
@@ -134,11 +142,12 @@ export function createCopyFollower(api: WebApi) {
   const reading = new Map<string, Reading>();
   let known: ReadonlyMap<string, Known> | null = null;
   let plan: WebBase["plan"] | undefined;
+  let adding: Adding | null = null;
   let problem: WebProblem | null = null;
   let canAsk = true;
   let followed: Followed = {
     ...{ copies: null, unnamed: [], busy: new Set(), opened: new Set(), pro: false },
-    ...{ problem, canAsk },
+    ...{ adding, problem, canAsk },
   };
   let front: string | null = null;
   let frontNext: ReturnType<typeof setTimeout> | undefined;
@@ -156,7 +165,14 @@ export function createCopyFollower(api: WebApi) {
     const all = known === null ? null : [...known.entries()];
     const free = plan === undefined ? null : isFree(plan);
     followed = {
-      copies: all?.flatMap(([place, one]) => shownCopy(one, acting.get(place)?.act, free)) ?? null,
+      copies:
+        all?.flatMap(([place, one]) =>
+          shownCopy(one, acting.get(place)?.act, free).map((view) =>
+            one.isUnprepared && view.state === "on"
+              ? { ...view, state: "failed" as const, step: "failed" as const }
+              : view,
+          ),
+        ) ?? null,
       unnamed: (all ?? []).flatMap(([, { copy }]) =>
         copy.kind === "project" && copy.repository === null ? [copy] : [],
       ),
@@ -165,7 +181,7 @@ export function createCopyFollower(api: WebApi) {
           hasOpened && !acting.has(place) ? [place] : [],
         ),
       ),
-      ...{ busy: new Set(acting.keys()), pro: free === false, problem, canAsk },
+      ...{ busy: new Set(acting.keys()), pro: free === false, adding, problem, canAsk },
     };
     for (const listener of listeners) listener();
   };
@@ -215,11 +231,14 @@ export function createCopyFollower(api: WebApi) {
     const { quiet, changedAt } = one.copy;
     const heard = reply.ok
       ? {
-          ...{ report: reply.value, problem: null },
+          ...{ report: reply.value, problem: null, isUnprepared: false },
           hasOpened: one.hasOpened || reply.value.step === "ready",
           quietAt: quietAt(quiet, changedAt, reply.value, now),
         }
-      : { report: null, problem: unreadSentence(reply.problem), quietAt: null };
+      : {
+          ...{ report: null, problem: unreadSentence(reply.problem), quietAt: null },
+          isUnprepared: reply.problem.kind === "refused" && reply.problem.code === "unprepared",
+        };
     known = new Map(known).set(place, { ...one, ...heard, readAt: now });
     show();
   };
@@ -260,15 +279,22 @@ export function createCopyFollower(api: WebApi) {
     followFront();
   };
 
+  const readBase = async (): Promise<WebReply<WebBase>> => {
+    const reply = await api.base(shown.signal);
+    if (reply.ok) {
+      plan = reply.value.plan;
+      show();
+    }
+    return reply;
+  };
+
   const readPlan = async () => {
     if (planning) return;
     planning = true;
     const { signal } = shown;
-    const reply = await api.base(signal);
+    const reply = await readBase();
     planning = false;
-    if (signal.aborted || heedAll(reply) || !reply.ok) return;
-    plan = reply.value.plan;
-    show();
+    if (!signal.aborted) heedAll(reply);
   };
 
   const take = (copies: readonly WebCopy[], ended: readonly string[]) => {
@@ -280,7 +306,8 @@ export function createCopyFollower(api: WebApi) {
         const isSame = before?.copy.session === copy.session && copy.state === "on";
         if (isSame && !ended.includes(place)) return [place, { ...before, copy }] as const;
         const unread = { report: null, problem: null, isNew: false, quietAt: null, readAt: 0 };
-        return [place, { ...unread, copy, hasOpened: isSame && before.hasOpened }] as const;
+        const unknown = { ...unread, isUnprepared: false };
+        return [place, { ...unknown, copy, hasOpened: isSame && before.hasOpened }] as const;
       }),
     );
     const isMoving = copies.some(({ state }) => state === "waking" || state === "stopping");
@@ -319,6 +346,13 @@ export function createCopyFollower(api: WebApi) {
     show();
   };
 
+  const placeNamed = (name: string): string | undefined =>
+    [...(known ?? [])].find(([, { copy }]) =>
+      name === deckId
+        ? copy.kind === "deck"
+        : copy.repository?.toLowerCase() === name.toLowerCase(),
+    )?.[0];
+
   const askAnew = async (): Promise<void> => {
     const isShut = problem?.kind === "login" || problem?.kind === "closed";
     if (shown.signal.aborted || isShut || heldUntil > Date.now()) return;
@@ -327,9 +361,9 @@ export function createCopyFollower(api: WebApi) {
     await ask();
   };
 
-  const running = (place: string): RunningCopy | null => {
+  const running = (place: string, isSigningIn = false): RunningCopy | null => {
     const one = known?.get(place);
-    if (one?.copy.state !== "on" || !one.hasOpened) return null;
+    if (one?.copy.state !== "on" || !(one.hasOpened || isSigningIn)) return null;
     const { id, session } = one.copy;
     const sessions = one.report?.sessions ?? [];
     return { id, session, isBusy: acting.has(place), sessions };
@@ -377,6 +411,56 @@ export function createCopyFollower(api: WebApi) {
       }
       if (!reply.ok) await reading.get(place)?.done;
       return resultOf(reply);
+    },
+    base: async (): Promise<BridgeResult<WebBase>> => {
+      const reply = await readBase();
+      if (reply.ok) return reply;
+      heedAll(reply);
+      return problemResult(reply.problem);
+    },
+    add: async (asked: WebAddCall): Promise<BridgeResult<{ id: string }>> => {
+      if (adding?.problem === null) {
+        return refused("limit", "Satellite is still making another copy. Try again soon.");
+      }
+      const held = heldUntil - Date.now();
+      if (held > 0 && problem?.kind === "limit") return refused("limit", pauseSentence(held));
+      const name = asked.call === "add" ? asked.repository : deckId;
+      adding = { name, problem: null, isUnsure: false };
+      show();
+      const reply = await api.add(asked);
+      if (reply.ok) {
+        adding = null;
+        const id = placeOf(reply.value);
+        const one = {
+          ...{ copy: reply.value, report: null, problem: null, isNew: false, quietAt: null },
+          ...{ hasOpened: false, readAt: 0, isUnprepared: false },
+        };
+        known = new Map(known).set(id, one);
+        show();
+        void askAnew();
+        return { ok: true, value: { id } };
+      }
+      if (!heedAll(reply)) await askAnew();
+      const isLost = reply.problem.kind === "failed";
+      const found = isLost ? placeNamed(name) : undefined;
+      const foundCopy = found === undefined ? undefined : known?.get(found)?.copy;
+      if (foundCopy !== undefined && name === deckId && !isWithin(foundCopy.network, newNetwork)) {
+        adding = { name, problem: widerDeck, isUnsure: false };
+        show();
+        return refused("refused", widerDeck);
+      }
+      if (found !== undefined) {
+        adding = null;
+        show();
+        return { ok: true, value: { id: found } };
+      }
+      if (isLost && problem === null && !shown.signal.aborted) askIn(frontAgainMs);
+      const said = `${problemSentence(reply.problem)}${isLost ? lost : ""}`;
+      const isUnsure =
+        isLost || (reply.problem.kind === "refused" && reply.problem.code === "unconfirmed");
+      adding = { name, problem: said, isUnsure };
+      show();
+      return refused(reply.problem.kind === "limit" ? "limit" : "failed", said);
     },
     running,
     end: async (place: string, id: string): Promise<BridgeResult<Record<string, never>>> => {

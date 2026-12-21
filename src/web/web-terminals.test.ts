@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BridgeRequest } from "../shared/bridge-contract.ts";
 import type { RunningCopy } from "./copy-follower.ts";
 import type { WebReply } from "./web-api-client.ts";
+import { z } from "zod";
 import { createWebTerminals, type Emit, type WebSocketLike } from "./web-terminals.ts";
 
 const place = "0b6f2d0e-6a3c-4c1e-9a52-0c8f5d3b7a11";
@@ -31,7 +32,7 @@ class FakeSocket extends EventTarget implements WebSocketLike {
 }
 
 function world() {
-  const state: { copy: RunningCopy | null } = { copy };
+  const state: { copy: RunningCopy | null; isMade: boolean } = { copy, isMade: true };
   const sockets: FakeSocket[] = [];
   const addresses: string[] = [];
   const heard: unknown[] = [];
@@ -40,7 +41,10 @@ function world() {
   const lookAgain = vi.fn();
   const emit: Emit = (event, payload) => heard.push([event, payload]);
   const terminals = createWebTerminals(
-    { running: () => state.copy, lookAgain },
+    {
+      running: (_, isSigningIn) => (state.isMade || isSigningIn === true ? state.copy : null),
+      lookAgain,
+    },
     { pass: asked, tell },
     (address) => {
       addresses.push(address);
@@ -81,6 +85,29 @@ afterEach(() => {
 });
 
 describe("createWebTerminals", () => {
+  it("opens a copy's GitHub sign-in before its steps finished, and nothing else there", async () => {
+    const { state, sockets, terminals } = world();
+    state.isMade = false;
+    expect(await terminals.start(start)).toMatchObject({ ok: false });
+    const answer = terminals.start({
+      id,
+      program: "cloud-github",
+      copy: place,
+      cols: 80,
+      rows: 12,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    sockets[0]?.dispatchEvent(new Event("open"));
+    expect(await answer).toMatchObject({ ok: true });
+    const { args } = z
+      .object({ args: z.tuple([z.string(), z.literal("open"), z.string()]) })
+      .parse(JSON.parse(String(sockets[0]?.sent[0])));
+    expect(JSON.parse(args[2])).toEqual({
+      ...{ id: place, program: "github", agent: null, workspace: "main", command: null },
+      firstMessage: null,
+    });
+  });
+
   it("starts the kit's own session and speaks bytes both ways", async () => {
     const { sockets, addresses, heard, terminals } = await opened();
     const [socket] = sockets;

@@ -33,6 +33,7 @@ import {
 import type { CopyFollower, Followed } from "./copy-follower.ts";
 import { PhoneCopyBar, PhoneCopySheet } from "./phone-copy.tsx";
 import { PhoneProjects } from "./phone-projects.tsx";
+import { WebAdd } from "./web-add.tsx";
 import { useBackCloses, useIsPhone } from "./use-back-closes.ts";
 import { useCopyActs } from "./use-copy-acts.ts";
 import { WebCopies } from "./web-copies.tsx";
@@ -125,10 +126,12 @@ export function WebWindow({
     if (isGone) forget();
   }, [isGone, forget]);
   const isInbox = place.page === "inbox";
+  const isAdd = place.page === "add";
+  const isAside = isInbox || isAdd;
   useEffect(() => {
-    const copy = isInbox ? readInterface(storage).copy : copyId;
+    const copy = isAside ? readInterface(storage).copy : copyId;
     keepInterface(storage, { ...kept, copy });
-  }, [kept, isInbox, copyId]);
+  }, [kept, isAside, copyId]);
   const { see } = sessions;
   useEffect(() => {
     if (ref !== null && isReady && !document.hidden) see(ref);
@@ -141,7 +144,7 @@ export function WebWindow({
   const drawerShown = drawer && !isWide && here !== undefined;
 
   const sheetShown = sheet && !hasSidebar && here !== undefined;
-  const isList = !isInbox && here === undefined;
+  const isList = !isAside && here === undefined;
   const askedCopy = copies.find(
     ({ id, madeAt, since }) =>
       id === acts.asked?.id && madeAt === acts.asked.madeAt && since === acts.asked.since,
@@ -217,6 +220,12 @@ export function WebWindow({
             if (isWide) keep({ rail: !railBeside });
             else setDrawer(!drawerShown);
             focusSoon(railBeside || drawerShown ? "rail-show" : "rail-hide");
+          },
+        },
+        {
+          ...{ id: "project.add", title: "Add a project", available: true },
+          run: () => {
+            go({ page: "add" });
           },
         },
         {
@@ -403,6 +412,15 @@ export function WebWindow({
               notify={notify}
             />
           )}
+          {isAdd && (
+            <WebAdd
+              follower={follower}
+              followed={followed}
+              places={places}
+              start={hasSidebar ? start : null}
+              notify={notify}
+            />
+          )}
           {isList && !hasSidebar && (
             <PhoneProjects
               followed={followed}
@@ -422,6 +440,15 @@ export function WebWindow({
                   className="h-12 gap-2 border-b border-line"
                 >
                   {start}
+                  <span className="flex-1" />
+                  <CommandButton
+                    command="project.add"
+                    variant="ghost"
+                    icon="plus"
+                    label="Add a project"
+                    tooltip="Add a project"
+                    testId="web-list-add"
+                  />
                 </TopRow>
               )}
               {copies.length + unnamed.length === 0 ? (

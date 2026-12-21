@@ -53,9 +53,10 @@ function browserAt(hash: string, state: unknown = null, isLate = false) {
 }
 
 describe("placeIn", () => {
-  it("opens only a copy's own id or the Inbox, and the list for anything else", () => {
+  it("opens only a copy's own id or a page it knows, and the list for anything else", () => {
     expect(placeIn(`#${id}`, "main")).toEqual({ page: "copy", copy: id, workspace: "main" });
     expect(placeIn("#inbox", "main")).toEqual({ page: "inbox" });
+    expect(placeIn("#add", "main")).toEqual({ page: "add" });
     for (const hash of ["", "#", "#deck", `#${id}/main`, `#${id}%20`, "#<img src=x>", "#__proto__"])
       expect(placeIn(hash, "main")).toEqual({ page: "copies" });
   });
@@ -102,6 +103,19 @@ describe("createWebPlaces", () => {
     places.uncover();
     places.back();
     expect(places.read()).toEqual(main);
+  });
+
+  it("remembers what an add page waits for across a reload, and only as a name", () => {
+    const { browser } = browserAt("#add");
+    createWebPlaces(browser, null).keepAdding("acme/shop");
+    const reloaded = createWebPlaces(browser, null);
+    expect(reloaded.read()).toEqual({ page: "add" });
+    expect(reloaded.adding()).toBe("acme/shop");
+    reloaded.swap({ page: "copy", copy: id, workspace: "main" });
+    expect(reloaded.adding()).toBeNull();
+    for (const adding of ["<img src=x>", 1, { a: 1 }]) {
+      expect(createWebPlaces(browserAt("#add", { adding }).browser, null).adding()).toBeNull();
+    }
   });
 
   it("keeps a cover opened while the Back that closed the one before is still on its way", () => {

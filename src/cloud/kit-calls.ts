@@ -25,6 +25,7 @@ export type AskedChannel = z.output<typeof askedChannel>;
 export const copyHome = "/vercel";
 export const kitFile = ".satellite/kit.mjs";
 export const kitPath = `${copyHome}/${kitFile}`;
+export const unprepared = "This copy isn't prepared yet.";
 export const reportWaitMs = 25_000;
 export const askedChannel = z.enum([
   "changes.list",

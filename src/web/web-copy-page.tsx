@@ -26,6 +26,7 @@ import type { Notify } from "../renderer/ui/toast.tsx";
 import type { AgentKey, CloudCopyView, WorkspaceRef } from "../shared/bridge-contract.ts";
 import { visibleText } from "../shared/visible-text.ts";
 import { useBackCloses } from "./use-back-closes.ts";
+import { WebCopySteps } from "./web-copy-steps.tsx";
 import { webEdges, webFrame } from "./web-frame.ts";
 import type { WebPlaces } from "./web-places.ts";
 
@@ -244,6 +245,8 @@ export function WebCopyPage({
           newSessionRef={newSessionRef}
           notify={notify}
         />
+      ) : copy.step !== null && (copy.state === "making" || copy.state === "failed") ? (
+        <WebCopySteps copy={copy} places={places} onAct={onAct} notify={notify} />
       ) : (
         <CloudWaiting
           copy={copy}

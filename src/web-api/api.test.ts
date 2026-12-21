@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { deckCopyId, deckId } from "../shared/deck.ts";
 import { sizeMoved } from "../cloud/act-rules.ts";
+import { deckId as deckCopy } from "../cloud/cloud-copy.ts";
 import { POST } from "./api.ts";
 
 vi.mock("node:timers/promises", () => ({ setTimeout: () => Promise.resolve() }));
@@ -73,7 +74,11 @@ function vercel({
   prepares = true,
   refusesSize = false,
   lands = "",
+  hasDeck = true,
+  joinsDeck = false,
+  deckNetwork = { mode: "deny-all" },
   opens = false,
+  unread = "",
 } = {}) {
   let removals = 0;
   let vcpus = 2;
@@ -82,11 +87,17 @@ function vercel({
   const forks: { name: string; [key: string]: unknown }[] = [];
   const commands: string[][] = [];
   let left = listed;
-  let deckLeft = true;
+  let deckLeft = hasDeck;
   let now = status;
   let run = "ses_1";
+  let says = "";
   const runCommand = (args: string[]) => {
     commands.push(args);
+    says = "";
+    if (args[1] === "report" && unread !== "" && !commands.some((one) => one[1] === "prepare")) {
+      says = unread;
+      return 1;
+    }
     if (args[0] === "-e" && args[1] === "/vercel/.satellite/kit.mjs") return hasKit ? 0 : 1;
     if (args[0] === "-e") hasKit = true;
     else if (args[1] === "prepare") return prepares ? 0 : 1;
@@ -96,7 +107,9 @@ function vercel({
     if (path === "/") {
       const copies = [
         ...(left ? [{ ...sandbox("project", id, now), currentSessionId: run, vcpus }] : []),
-        ...(deckLeft ? [{ ...sandbox("deck", "deck", now), currentSessionId: run }] : []),
+        ...(deckLeft || (joinsDeck && sent.some((one) => one.endsWith("/fork")))
+          ? [{ ...sandbox("deck", "deck", now), currentSessionId: run, networkPolicy: deckNetwork }]
+          : []),
         ...[...bases, ...others, ...(lands === "" || removals > 1 ? forks : [])],
         ...(forks.length === 0 ? [] : joins),
       ];
@@ -168,6 +181,7 @@ function vercel({
     const exitCode = runCommand(body.args);
     const lines = [
       ...(exitCode === 0 ? [{ stream: "stdout", data: prints }] : []),
+      ...(says === "" ? [] : [{ stream: "stderr", data: `${says}\n` }]),
       { command: { exitCode } },
     ];
     return Promise.resolve(new Response(lines.map((line) => JSON.stringify(line)).join("\n")));
@@ -271,9 +285,14 @@ describe("the web app's function", () => {
       { ...add, size: 16 },
       { ...add, quiet: "24h" },
       { ...add, setup: "x".repeat(2001) },
-      ...["a/b;rm", "../x", "a/..", "https://github.com/a/b", `a/${"b".repeat(300)}`].map(
-        (repository) => ({ ...add, repository }),
-      ),
+      ...[
+        "a/b;rm",
+        "../x",
+        "a/..",
+        "https://github.com/a/b",
+        "a/b.git",
+        `a/${"b".repeat(300)}`,
+      ].map((repository) => ({ ...add, repository })),
     ]) {
       expect((await call(body)).status, JSON.stringify(body)).toBe(400);
     }
@@ -630,6 +649,105 @@ describe("the web app's function", () => {
     expect(twice.sent.at(-1)).toMatch(/^DELETE \/satellite-/);
     expect(twice.commands).toEqual([]);
   });
+
+  it("adds the Deck once, kept and with no repository, from any base that rests", async () => {
+    const { sent, forks, commands } = vercel({
+      hasDeck: false,
+      bases: [base("stopped", "codex=1.0")],
+    });
+    const { value } = await call({ call: "add-deck" });
+    expect(value).toMatchObject({ kind: "deck", id: "deck", repository: null });
+    expect(forks[0]).toMatchObject({
+      name: "satellite-deck",
+      tags: { satellite: "deck", settings: "claude 30m keep listed", unpushed: "-" },
+    });
+    expect(JSON.parse(commands.at(-1)?.at(-1) ?? "")).toEqual({
+      ...{ copy: "deck", repository: null, setup: "" },
+    });
+    expect(sent.some((one) => one.startsWith("DELETE"))).toBe(false);
+    for (const world of [
+      {},
+      { hasDeck: false, bases: [] },
+      { hasDeck: false, bases: [base("running")] },
+    ]) {
+      const refusing = vercel(world);
+      expect((await call({ call: "add-deck" })).status).toBe(422);
+      expect(refusing.sent).toEqual(["GET /"]);
+    }
+  });
+
+  it("never removes a Deck it didn't make and removes the one it couldn't start", async () => {
+    vi.spyOn(console, "error").mockReturnValue();
+    const theirs = vercel({
+      hasDeck: false,
+      joinsDeck: true,
+      fails: "POST /satellite-base/fork",
+      code: 400,
+    });
+    expect((await call({ call: "add-deck" })).error?.message).toContain("already has");
+    expect(theirs.sent.some((one) => one.startsWith("DELETE"))).toBe(false);
+    const lost = vercel({ hasDeck: false, joinsDeck: true, fails: "POST /satellite-base/fork" });
+    expect((await call({ call: "add-deck" })).value).toMatchObject({ kind: "deck" });
+    expect(lost.sent.some((one) => one.startsWith("DELETE"))).toBe(false);
+    const broken = vercel({ hasDeck: false, prepares: false });
+    expect((await call({ call: "add-deck" })).error?.code).toBe("failed");
+    expect(broken.sent.at(-1)).toBe("DELETE /satellite-deck");
+  }, 15_000);
+
+  it("says a project copy didn't finish setting up, and prepares it again on Try again", async () => {
+    const unprepared = vercel({ unread: "This copy isn't prepared yet." });
+    const ask = { call: "report", copy: id, session: "ses_1", since: null };
+    const { status, error } = await call(ask);
+    expect([status, error?.code]).toEqual([409, "unprepared"]);
+    expect(unprepared.commands.some((args) => args[1] === "prepare")).toBe(false);
+    expect((await call({ call: "retry", ...on })).status).toBe(200);
+    expect(unprepared.commands.filter((args) => args[1] === "prepare")).toHaveLength(1);
+  });
+
+  it("prepares a Deck's copy again only when its script says it isn't prepared", async () => {
+    const ask = { call: "report", copy: deckCopy, session: "ses_1", since: null };
+    const fresh = vercel({ unread: "This copy isn't prepared yet." });
+    expect((await call(ask)).status).toBe(200);
+    expect(fresh.commands.filter((args) => args[1] === "prepare")).toHaveLength(1);
+    for (const world of [
+      { unread: "Satellite can't read what this copy holds." },
+      {
+        unread: "This copy isn't prepared yet.",
+        deckNetwork: { mode: "custom", allowedDomains: ["github.com", "files.example.com"] },
+      },
+    ]) {
+      const { commands } = vercel(world);
+      expect((await call(ask)).error?.code).not.toBeUndefined();
+      expect(commands.some((args) => args[1] === "prepare")).toBe(false);
+    }
+  });
+
+  it("passes Vercel's pause on for the Deck's fork, and says a lost Deck may be left", async () => {
+    const paused = vercel({ hasDeck: false, fails: "POST /satellite-base/fork", code: 429 });
+    expect((await call({ call: "add-deck" })).error?.code).toBe("limit");
+    expect(paused.sent.filter((one) => one === "GET /")).toHaveLength(1);
+    vercel({ hasDeck: false, fails: "POST /satellite-base/fork" });
+    const lost = await call({ call: "add-deck" });
+    expect(lost.error?.code).toBe("unconfirmed");
+    expect(lost.error?.message).toContain("may be left in satellite-cloud");
+  }, 15_000);
+
+  it("refuses a Deck found on a wider network after a lost answer, and leaves it alone", async () => {
+    for (const deckNetwork of [
+      { mode: "allow-all" },
+      { mode: "custom", allowedDomains: ["github.com", "files.example.com"] },
+    ]) {
+      const { sent, commands } = vercel({
+        ...{ hasDeck: false, joinsDeck: true, deckNetwork },
+        fails: "POST /satellite-base/fork",
+      });
+      const { status, error } = await call({ call: "add-deck" });
+      expect([status, error?.code]).toEqual([422, "refused"]);
+      expect(error?.message).toContain("wider network");
+      expect(sent.filter((one) => !one.startsWith("GET"))).toEqual(["POST /satellite-base/fork"]);
+      expect(commands).toEqual([]);
+    }
+  }, 15_000);
 
   it("removes a copy that couldn't start, and says so when it can't", async () => {
     vi.spyOn(console, "error").mockReturnValue();

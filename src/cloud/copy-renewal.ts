@@ -1,7 +1,7 @@
 import { CloudRefusal, type CloudClient, CloudTrouble } from "./cloud-client.ts";
 import { minuteMs, unpushedSoFar, unpushedTag, type CloudCopy } from "./cloud-copy.ts";
 import { quietAt } from "./copy-quiet.ts";
-import { copyReport, reportWaitMs, type CopyReport } from "./kit-calls.ts";
+import { copyReport, reportWaitMs, unprepared, type CopyReport } from "./kit-calls.ts";
 import { callKit } from "./kit-upload.ts";
 
 export type Renewal = { readonly kind: "stop" } | { readonly kind: "extend"; readonly ms: number };
@@ -29,13 +29,15 @@ function reportOf(text: string): CopyReport | undefined {
   }
 }
 
+export class UnpreparedCopy extends CloudTrouble {}
+
 export async function readReport(
   client: CloudClient,
   session: string,
   since: string | null = null,
 ): Promise<CopyReport> {
   const waitMs = since === null ? 0 : reportWaitMs;
-  const { exitCode, stdout } = await callKit(
+  const { exitCode, stdout, stderr } = await callKit(
     client,
     session,
     "report",
@@ -43,8 +45,10 @@ export async function readReport(
     waitMs + reportMs,
   );
   const read = exitCode === 0 && stdout.length <= reportChars ? reportOf(stdout) : undefined;
-  if (read === undefined) throw new CloudTrouble("That copy's report couldn't be read.");
-  return read;
+  if (read !== undefined) return read;
+  if (stderr.trim().split("\n").at(-1) === unprepared)
+    throw new UnpreparedCopy("That copy's report couldn't be read.");
+  throw new CloudTrouble("That copy's report couldn't be read.");
 }
 
 function isAsleep(error: unknown): boolean {

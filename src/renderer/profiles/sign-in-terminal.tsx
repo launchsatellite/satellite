@@ -7,6 +7,7 @@ import {
 import { textChunks } from "../../shared/text-chunks.ts";
 import { invoke, subscribe } from "../bridge/bridge-client.ts";
 import { linkFollow } from "../terminal/link-follow.ts";
+import { printedIn } from "./printed-text.ts";
 import { newTerminal } from "../terminal/new-terminal.ts";
 import { PasteDialog } from "../terminal/paste-dialog.tsx";
 import {
@@ -38,6 +39,7 @@ interface SignInTerminalProps {
   onDone: () => void;
   onClose: () => void;
   onAskLink: (address: string) => void;
+  onCopyCode?: ((printed: string) => void) | undefined;
   notify: Notify;
 }
 
@@ -58,9 +60,11 @@ export function SignInTerminal({
   onDone,
   onClose,
   onAskLink,
+  onCopyCode,
   notify,
 }: SignInTerminalProps) {
   const host = useRef<HTMLDivElement>(null);
+  const printed = useRef<() => string>(() => "");
   const outward = useRef({ onDone, onAskLink, notify });
   const [notice, setNotice] = useState<string | undefined>(words.opening);
   const [asked] = useState(signIn);
@@ -83,6 +87,7 @@ export function SignInTerminal({
       else tell(step.refuse, "error");
     });
     terminal.open(element);
+    printed.current = () => printedIn(terminal);
     const width = () => (element.clientWidth === 0 ? undefined : fit.proposeDimensions()?.cols);
     terminal.resize(width() ?? terminal.cols, signInRows);
     let cols = terminal.cols;
@@ -175,6 +180,17 @@ export function SignInTerminal({
         <p role="status" className="min-w-0 flex-1 text-[13px] text-fg2">
           {notice}
         </p>
+        {onCopyCode !== undefined && (
+          <Button
+            testId="copy-sign-in-code"
+            size="small"
+            onClick={() => {
+              onCopyCode(printed.current());
+            }}
+          >
+            Copy the code
+          </Button>
+        )}
         <Button testId="close-sign-in" variant="secondary" size="small" onClick={onClose}>
           Close
         </Button>

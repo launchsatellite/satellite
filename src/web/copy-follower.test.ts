@@ -36,6 +36,7 @@ function apiWith(changed: Partial<WebApi>): WebApi {
     report: () => Promise.resolve({ ok: true, value: reportWith() }),
     base: () => Promise.resolve({ ok: true, value: { ready: true, agents: [], plan: "pro" } }),
     act: () => Promise.resolve({ ok: true, value: null }),
+    add: () => Promise.resolve(no(failed)),
     pass: () => Promise.resolve(no(failed)),
     tell: () => Promise.resolve({ ok: true, value: null }),
     ask: () => Promise.resolve(no(failed)),
@@ -458,5 +459,94 @@ describe("the copies it shows", () => {
     follower.seen(true);
     await vi.advanceTimersByTimeAsync(0);
     expect(list).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("a copy that didn't finish setting up", () => {
+  it("shows as failed at its last step, so Try again and Remove are offered", async () => {
+    const sentence = "This copy didn't finish setting up. Try again, or remove it.";
+    const unprepared = { kind: "refused", code: "unprepared", message: sentence } as const;
+    const { follower, shown } = await managed({ report: () => Promise.resolve(no(unprepared)) });
+    follower.follow(id);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(shown()).toMatchObject({ state: "failed", step: "failed", problem: sentence });
+  });
+});
+
+describe("adding a copy", () => {
+  const other = { ...copy, id: "1c7a3e1f-7b4d-4d2f-8b63-1d9a6e4c8b22", repository: "acme/new" };
+  const choices = { agent: "claude", size: 2, quiet: "30m", setup: "" } as const;
+  const asked = { call: "add", repository: "acme/new", ...choices } as const;
+
+  it("sends one at a time and holds the new copy before the next list", async () => {
+    const ends: ((reply: WebReply<WebCopy>) => void)[] = [];
+    const add = vi.fn(() => new Promise<WebReply<WebCopy>>((resolve) => ends.push(resolve)));
+    const { follower, world } = await managed({ add });
+    const first = follower.add(asked);
+    expect(follower.read().adding).toEqual({ name: "acme/new", problem: null, isUnsure: false });
+    expect(await follower.add(asked)).toMatchObject({ ok: false, error: { code: "limit" } });
+    expect(add).toHaveBeenCalledTimes(1);
+    world.copies = [copy, other];
+    ends[0]?.({ ok: true, value: other });
+    expect(await first).toEqual({ ok: true, value: { id: other.id } });
+    expect(follower.read().adding).toBeNull();
+    expect(follower.read().copies?.map(({ id }) => id)).toContain(other.id);
+  });
+
+  it("looks for the copy again soon after its answer was lost", async () => {
+    const { follower, list, world } = await managed({ add: () => Promise.resolve(no(failed)) });
+    const asks = list.mock.calls.length;
+    expect(await follower.add(asked)).toMatchObject({ ok: false, error: { code: "failed" } });
+    expect(list).toHaveBeenCalledTimes(asks + 1);
+    expect(follower.read().adding?.problem).toContain("may still be made");
+    world.copies = [copy, other];
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(follower.read().copies).toHaveLength(2);
+  });
+
+  it("takes a copy the list already shows for the one whose answer was lost", async () => {
+    const { follower, world } = await managed({ add: () => Promise.resolve(no(failed)) });
+    world.copies = [copy, other];
+    expect(await follower.add(asked)).toEqual({ ok: true, value: { id: other.id } });
+    expect(follower.read().adding).toBeNull();
+  });
+
+  it("says only the function's own words when it refused", async () => {
+    const refusal = { kind: "refused", code: "refused", message: "No base." } as const;
+    const { follower } = await managed({ add: () => Promise.resolve(no(refusal)) });
+    await follower.add({ call: "add-deck" });
+    expect(follower.read().adding).toEqual({ name: "deck", problem: "No base.", isUnsure: false });
+  });
+
+  it("keeps an add whose answer was lost unsure, and a refused one sure", async () => {
+    const lost = await managed({ add: () => Promise.resolve(no(failed)) });
+    await lost.follower.add(asked);
+    expect(lost.follower.read().adding?.isUnsure).toBe(true);
+    const unconfirmed = { kind: "refused", code: "unconfirmed", message: "May be left." } as const;
+    const left = await managed({ add: () => Promise.resolve(no(unconfirmed)) });
+    await left.follower.add(asked);
+    expect(left.follower.read().adding?.isUnsure).toBe(true);
+  });
+
+  it("sends no add during Vercel's pause", async () => {
+    const add = vi.fn(() => Promise.resolve(no({ kind: "limit", waitMs: 60_000 })));
+    const { follower } = await managed({ add });
+    expect(await follower.add(asked)).toMatchObject({ error: { code: "limit" } });
+    const again = await follower.add(asked);
+    expect(again).toMatchObject({ error: { code: "limit" } });
+    expect(again.ok ? "" : again.error.message).toContain("pause");
+    expect(add).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses a Deck found on a wider network after its answer was lost", async () => {
+    const deck: WebCopy = {
+      ...copy,
+      ...{ kind: "deck", id: deckCopyId, repository: null },
+      network: { kind: "anywhere" },
+    };
+    const { follower } = await managed({ add: () => Promise.resolve(no(failed)) }, [copy, deck]);
+    const answer = await follower.add({ call: "add-deck" });
+    expect(answer).toMatchObject({ ok: false, error: { code: "refused" } });
+    expect(follower.read().adding?.problem).toContain("wider network");
   });
 });
