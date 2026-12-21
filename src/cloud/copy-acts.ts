@@ -166,6 +166,7 @@ export async function resizeCopy(
   const isOn = one.copy.state === "on";
   const asleep = isOn ? await sleepCopy(client, one, said, signal) : one.copy;
   const sized = await client.resize(asleep, size);
+  if (sized.madeAt !== one.copy.madeAt) throw new ActRefusal("changed", movedOn);
   if (isOn) await wake(sized);
 }
 

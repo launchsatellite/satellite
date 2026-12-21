@@ -104,6 +104,11 @@ const deckChoices: Asked = {
 };
 const deckCall = { copy: deck.id, repository: null, setup: "" } as const;
 const hasDeck = "The Deck already has a cloud copy.";
+const together = "Another copy was made at the same time. Look at your list, then try again.";
+
+function sameRepository(copy: CloudCopy, repository: string): boolean {
+  return copy.kind === "project" && copy.repository?.toLowerCase() === repository.toLowerCase();
+}
 
 function refOf(place: string): CopyRef {
   return isDeckCopy(place) ? deck : { kind: "project", id: place };
@@ -226,7 +231,7 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
           if (refused(error, asleepStatus) || refused(error, goneStatus)) return;
           if (!uploaded) {
             uploaded = true;
-            await uploadKit(client, session, await kit()).catch(() => undefined);
+            await uploadKit(client, session, await kit(), "if-missing").catch(() => undefined);
             continue;
           }
           const { kind, network } = one.copy;
@@ -374,6 +379,12 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
         throw error;
       });
       owed = copy.madeAt;
+      if (repository !== null) {
+        const others = await client.list(signal);
+        if (others.some((one) => one.id !== ref.id && sameRepository(one, repository))) {
+          throw new BridgeFailure("refused", together);
+        }
+      }
       await uploadKit(client, copy.session, script);
       const call = { copy: ref.id, repository, setup };
       const { exitCode } = await callKit(client, copy.session, "prepare", call, prepareMs);

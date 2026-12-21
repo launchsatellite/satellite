@@ -12,7 +12,7 @@ export interface Kit {
 const uploadMs = 30_000;
 const lookMs = 10_000;
 const chunkChars = 60_000;
-const unpack = `const{mkdirSync,renameSync,writeFileSync}=require("node:fs"),{dirname}=require("node:path");const[to,...parts]=process.argv.slice(1);mkdirSync(dirname(to),{recursive:true,mode:448});const next=to+"."+process.pid;writeFileSync(next,require("node:zlib").brotliDecompressSync(Buffer.from(parts.join(""),"base64")),{mode:384});renameSync(next,to)`;
+const unpack = `const{linkSync,mkdirSync,renameSync,unlinkSync,writeFileSync}=require("node:fs"),{dirname}=require("node:path");const[to,how,...parts]=process.argv.slice(1);mkdirSync(dirname(to),{recursive:true,mode:448});const next=to+"."+process.pid;writeFileSync(next,require("node:zlib").brotliDecompressSync(Buffer.from(parts.join(""),"base64")),{mode:384});if(how==="replace")renameSync(next,to);else{try{linkSync(next,to)}catch(e){if(e.code!=="EEXIST")throw e}unlinkSync(next)}`;
 
 export function packKit(source: Buffer): Kit {
   return {
@@ -21,11 +21,16 @@ export function packKit(source: Buffer): Kit {
   };
 }
 
-export async function uploadKit(client: CloudClient, session: string, kit: Kit): Promise<void> {
+export async function uploadKit(
+  client: Pick<CloudClient, "execute">,
+  session: string,
+  kit: Kit,
+  how: "replace" | "if-missing" = "replace",
+): Promise<void> {
   const parts = kit.packed.match(new RegExp(`.{1,${String(chunkChars)}}`, "g")) ?? [];
   const result = await client.execute(session, {
     command: "node",
-    args: ["-e", unpack, kitPath, ...parts],
+    args: ["-e", unpack, kitPath, how, ...parts],
     timeoutMs: uploadMs,
   });
   if (result.exitCode !== 0) throw new Error("Satellite couldn't put its script into that copy.");
