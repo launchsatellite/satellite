@@ -169,8 +169,9 @@ async function alone(work: () => Promise<void>): Promise<void> {
     } catch (error) {
       if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error;
       if (await isStale()) await rm(prepareLock, { force: true });
-      else if (Date.now() > until) throw new Error("This copy is still being prepared.");
-      else await delay(lockEveryMs);
+      else if (Date.now() > until) {
+        throw new Error("This copy is still being prepared.", { cause: error });
+      } else await delay(lockEveryMs);
     }
   }
   try {
