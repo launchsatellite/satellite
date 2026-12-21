@@ -23,9 +23,9 @@ export function WebCopies({
             isBusy={(id) => busy.has(id)}
             asked={acts.asked}
             computer="your computer"
-            returnFocusTo="web-copies"
+            returnFocusTo={acts.askedFrom}
             onAsk={(asked) => {
-              acts.ask(asked);
+              acts.ask(asked, "web-copies");
             }}
             onAct={acts.run}
             onKeep={acts.keep}
