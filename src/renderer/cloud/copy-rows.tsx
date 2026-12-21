@@ -12,6 +12,7 @@ export interface AskedAct {
   readonly id: string;
   readonly act: CloudAct;
   readonly madeAt: number | null;
+  readonly since: number;
 }
 
 function pixelOf({ state, working }: CloudCopyView): PixelState {
@@ -41,7 +42,9 @@ export function CopyRows({
   onKeep?: (id: string) => void;
 }) {
   const now = useSharedNow();
-  const askedCopy = copies.find(({ id, madeAt }) => id === asked?.id && madeAt === asked.madeAt);
+  const askedCopy = copies.find(
+    ({ id, madeAt, since }) => id === asked?.id && madeAt === asked.madeAt && since === asked.since,
+  );
   return (
     <>
       {copies.map((copy) => (
@@ -65,8 +68,11 @@ export function CopyRows({
               disabled={isBusy(copy.id)}
               testId={`cloud-${act}`}
               onClick={() => {
-                if (asks) onAsk({ id: copy.id, act, madeAt: copy.madeAt });
-                else onAct(copy, act, null);
+                if (asks) onAsk({ id: copy.id, act, madeAt: copy.madeAt, since: copy.since });
+                else {
+                  onAsk(null);
+                  onAct(copy, act, null);
+                }
               }}
             >
               {name}
