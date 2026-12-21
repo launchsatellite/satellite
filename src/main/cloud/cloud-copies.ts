@@ -1,3 +1,4 @@
+import { titleName } from "../../shared/title-name.ts";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import type { z } from "zod";
@@ -168,6 +169,14 @@ export interface CopyNeeding extends Omit<Needing, "owner"> {
   readonly since: number;
 }
 
+function titlesOf(report: CopyReport | null): string {
+  const shown = report?.sessions.map(({ id, program, title }) => [
+    id,
+    program === "claude" || program === "codex" ? (titleName(title, program) ?? null) : null,
+  ]);
+  return JSON.stringify(shown ?? []);
+}
+
 export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, changed: () => void) {
   let team: Team | null = null;
   let following = new AbortController();
@@ -219,7 +228,8 @@ export function createCloudCopies(vercel: Vercel, kit: () => Promise<Kit>, chang
             at === null || one.quietAt === null
               ? at !== one.quietAt
               : Math.abs(at - one.quietAt) > sameMs;
-          if (moved || next.stamp !== one.report?.stamp || one.problem !== null) {
+          const isRenamed = titlesOf(next) !== titlesOf(one.report);
+          if (moved || isRenamed || next.stamp !== one.report?.stamp || one.problem !== null) {
             one.quietAt = at;
             one.report = next;
             one.problem = null;
