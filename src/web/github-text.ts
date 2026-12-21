@@ -3,8 +3,8 @@ import { githubRepository } from "../shared/extensions/official.ts";
 const textChars = 500;
 const address =
   /^(?:(?:https?:\/\/)?(?:www\.)?github\.com\/|(?:ssh:\/\/)?git@(?:ssh\.)?github\.com(?::\d{1,5}\/|[:/]))([^/\s?#]+\/[^/\s?#]+)(?:[/?#]\S*)?$/i;
-const codeLine = /one-time code/i;
-const oneTimeCode = /(?<![A-Z0-9-])[A-Z0-9]{4}-[A-Z0-9]{4}(?![A-Z0-9-])/;
+const codePhrase = "! First copy your one-time code:";
+const codeLine = /^! First copy your one-time code: ([A-Z0-9]{4}-[A-Z0-9]{4})$/;
 
 export function repositoryFrom(text: string): string | null {
   const said = text.trim();
@@ -14,6 +14,11 @@ export function repositoryFrom(text: string): string | null {
 }
 
 export function oneTimeCodeIn(printed: string): string | null {
-  const said = printed.split("\n").find((line) => codeLine.test(line));
-  return said?.split(codeLine).at(1)?.match(oneTimeCode)?.[0] ?? null;
+  const rows = printed.split("\n").map((row) => row.trim());
+  const lines = rows.map((row, at) =>
+    row.endsWith(codePhrase) && at + 1 < rows.length ? `${row} ${rows[at + 1] ?? ""}` : row,
+  );
+  const codes = new Set(lines.flatMap((line) => codeLine.exec(line)?.[1] ?? []));
+  const [code, ...others] = codes;
+  return others.length === 0 ? (code ?? null) : null;
 }

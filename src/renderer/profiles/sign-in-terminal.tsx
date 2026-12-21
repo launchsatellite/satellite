@@ -1,4 +1,3 @@
-import type { Terminal } from "@xterm/xterm";
 import { useEffect, useRef, useState } from "react";
 import {
   bridgeLimits,
@@ -8,6 +7,7 @@ import {
 import { textChunks } from "../../shared/text-chunks.ts";
 import { invoke, subscribe } from "../bridge/bridge-client.ts";
 import { linkFollow } from "../terminal/link-follow.ts";
+import { printedIn } from "./printed-text.ts";
 import { newTerminal } from "../terminal/new-terminal.ts";
 import { PasteDialog } from "../terminal/paste-dialog.tsx";
 import {
@@ -52,17 +52,6 @@ const signInWords: TerminalWords = {
 
 function endedWith(words: TerminalWords, ending: SessionEnding): string {
   return ending === "ended" ? words.ended : words.stopped;
-}
-
-function printedIn({ buffer: { active } }: Terminal): string {
-  let text = "";
-  for (let row = 0; row < active.length; row += 1) {
-    const line = active.getLine(row);
-    if (line !== undefined) {
-      text += `${line.isWrapped ? "" : "\n"}${line.translateToString(true)}`;
-    }
-  }
-  return text;
 }
 
 export function SignInTerminal({
