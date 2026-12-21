@@ -685,6 +685,16 @@ describe("the web app's function", () => {
     expect(broken.sent.at(-1)).toBe("DELETE /satellite-deck");
   }, 15_000);
 
+  it("passes Vercel's pause on for the Deck's fork, and says a lost Deck may be left", async () => {
+    const paused = vercel({ hasDeck: false, fails: "POST /satellite-base/fork", code: 429 });
+    expect((await call({ call: "add-deck" })).error?.code).toBe("limit");
+    expect(paused.sent.filter((one) => one === "GET /")).toHaveLength(1);
+    vercel({ hasDeck: false, fails: "POST /satellite-base/fork" });
+    const lost = await call({ call: "add-deck" });
+    expect(lost.error?.code).toBe("unconfirmed");
+    expect(lost.error?.message).toContain("may be left in satellite-cloud");
+  }, 15_000);
+
   it("refuses a Deck found on a wider network after a lost answer, and leaves it alone", async () => {
     for (const deckNetwork of [
       { mode: "allow-all" },

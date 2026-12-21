@@ -90,9 +90,13 @@ export async function addDeck(client: CloudClient, free: boolean, kit: Kit): Pro
     copy = await forkCopy(client, ref, deckChoices, region, free);
   } catch (error) {
     if (error instanceof CloudTrouble) return notMade(client, ref, null, false, error);
+    if (error instanceof CloudRefusal && error.status === 429) throw error;
     const isUnsure = mayStillLand(error);
     if (isUnsure) await delay(lateMs);
     const there = (await client.list()).find(({ kind }) => kind === "deck");
+    if (there === undefined && isUnsure) {
+      throw new ActRefusal("unconfirmed", `The new copy didn't start. ${partLeft}`);
+    }
     if (there === undefined) throw new CloudTrouble(unstarted);
     if (!isUnsure) throw refused(hasDeck);
     if (!isWithin(there.network, newNetwork)) throw refused(widerDeck);
