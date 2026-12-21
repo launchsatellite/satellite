@@ -43,7 +43,6 @@ type CloudChannel =
   | "cloud.variables"
   | "cloud.end";
 export interface CloudAccountOptions {
-  readonly shown: boolean;
   readonly vercel: Vercel;
   readonly settings: CloudSettingsFile;
   readonly web: WebParts;
@@ -84,7 +83,6 @@ function usableTeam(account: CloudAccount): Pick<CloudTeam, "id" | "plan"> | nul
 }
 
 export function createCloudAccount({
-  shown,
   vercel,
   settings,
   web,
@@ -218,7 +216,6 @@ export function createCloudAccount({
   };
 
   const allow = () => {
-    if (!shown) throw new BridgeFailure("refused", "Cloud isn't part of this build yet.");
     if (stopped || signingOut) throw new BridgeFailure("refused", "Satellite is signing out.");
   };
 
@@ -272,7 +269,6 @@ export function createCloudAccount({
   return {
     handlers: {
       "cloud.state": (_request, owner) => {
-        if (!shown) return Promise.resolve(null);
         if (!watching.has(owner)) {
           watching.add(owner);
           owner.onGone(() => {

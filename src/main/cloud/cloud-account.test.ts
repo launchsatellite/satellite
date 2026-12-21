@@ -28,7 +28,7 @@ function untilAborted(options: RunOptions | undefined): Promise<ToolRun> {
   });
 }
 
-async function account({ signedIn = true, shown = true } = {}) {
+async function account({ signedIn = true } = {}) {
   const home = await mkdtemp(join(tmpdir(), "satellite-cloud-"));
   const team: Member[] = [me, { uid: "u2", username: "ada" }];
   const vercel = {
@@ -98,7 +98,6 @@ async function account({ signedIn = true, shown = true } = {}) {
   const clock = { now: 0 };
   const { handlers, stopAll } = createCloudAccount({
     now: () => (clock.now += 2000),
-    shown,
     vercel: command,
     settings: createCloudSettings(home),
     kit: () => Promise.resolve({ version: "a".repeat(64), packed: "" }),
@@ -269,12 +268,5 @@ describe("the Vercel account", () => {
     const { command } = await account({ signedIn: false });
     const asked = command.sender("team_mine")({ method: "GET", path: "/v2/user" });
     await expect(asked).rejects.toMatchObject({ status: 401 });
-  });
-
-  it("runs nothing while the cloud is off", async () => {
-    const { handlers, open, owner, ran } = await account({ shown: false });
-    expect(await open()).toBeNull();
-    await expect(handlers["cloud.connect"]({}, owner)).rejects.toThrow("isn't part of this build");
-    expect(ran).toEqual([]);
   });
 });
