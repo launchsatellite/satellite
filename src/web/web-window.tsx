@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
@@ -19,12 +20,7 @@ import { workspaceLabel } from "../renderer/projects/use-projects.ts";
 import { holderOf } from "../renderer/projects/workspace-groups.ts";
 import { openByDefault, panelHeaderId, type PanelId } from "../renderer/rail/rail-panels.ts";
 import { useRailPanels } from "../renderer/rail/use-rail-panels.ts";
-import {
-  liveIn,
-  tabLimitSentence,
-  turnEnded,
-  useSessions,
-} from "../renderer/sessions/use-sessions.ts";
+import { liveIn, turnEnded, useSessions } from "../renderer/sessions/use-sessions.ts";
 import { DialogShell } from "../renderer/ui/dialog.tsx";
 import type { Notify } from "../renderer/ui/toast.tsx";
 import { railFoldsBelow } from "../renderer/window/columns.ts";
@@ -38,7 +34,7 @@ import type { CopyFollower, Followed } from "./copy-follower.ts";
 import { PhoneCopyBar, PhoneCopySheet } from "./phone-copy.tsx";
 import { PhoneProjects } from "./phone-projects.tsx";
 import { WebAdd } from "./web-add.tsx";
-import { phone, useBackCloses } from "./use-back-closes.ts";
+import { useBackCloses, useIsPhone } from "./use-back-closes.ts";
 import { useCopyActs } from "./use-copy-acts.ts";
 import { WebCopies } from "./web-copies.tsx";
 import { WebCopyPage } from "./web-copy-page.tsx";
@@ -94,10 +90,11 @@ export function WebWindow({
 }) {
   const { unnamed, opened, problem, pro } = followed;
   const width = useSyncExternalStore(onResize, () => window.innerWidth);
-  const isPhone = useSyncExternalStore(onResize, () => matchMedia(phone).matches);
+  const isPhone = useIsPhone();
   const [kept, setKept] = useState(() => readInterface(storage));
   const [drawer, setDrawer] = useState(false);
   const [sheet, setSheet] = useState(false);
+  const newSessionRef = useRef<(() => void) | null>(null);
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
   const keep = useCallback((change: Partial<WebInterface>) => {
     setKept((current) => ({ ...current, ...change }));
@@ -141,13 +138,19 @@ export function WebWindow({
   }, [ref, isReady, see]);
 
   const hasSidebar = !isPhone;
-  const isWide = width >= railFoldsBelow;
+  const isWide = !isPhone && width >= railFoldsBelow;
   const sidebarShown = hasSidebar && kept.sidebar;
   const railBeside = isWide && kept.rail && here !== undefined;
   const drawerShown = drawer && !isWide && here !== undefined;
 
   const sheetShown = sheet && !hasSidebar && here !== undefined;
-  useBackCloses(places, drawerShown || sheetShown || acts.asked !== null, () => {
+  const isList = !isAside && here === undefined;
+  const askedCopy = copies.find(
+    ({ id, madeAt, since }) =>
+      id === acts.asked?.id && madeAt === acts.asked.madeAt && since === acts.asked.since,
+  );
+  const asksHere = askedCopy !== undefined && !(isList && hasSidebar);
+  useBackCloses(places, drawerShown || sheetShown || asksHere, () => {
     setDrawer(false);
     setSheet(false);
     acts.ask(null);
@@ -213,6 +216,7 @@ export function WebWindow({
           shortcut: { key: "e" },
           available: copyId !== null,
           run: () => {
+            if (!drawerShown && isPhone && places.isCovered()) return;
             if (isWide) keep({ rail: !railBeside });
             else setDrawer(!drawerShown);
             focusSoon(railBeside || drawerShown ? "rail-show" : "rail-hide");
@@ -234,7 +238,20 @@ export function WebWindow({
           },
         },
       ]),
-    [sidebarShown, hasSidebar, railBeside, drawerShown, copyId, isWide, isInbox, keep, go, back],
+    [
+      sidebarShown,
+      hasSidebar,
+      railBeside,
+      drawerShown,
+      copyId,
+      isWide,
+      isPhone,
+      isInbox,
+      places,
+      keep,
+      go,
+      back,
+    ],
   );
 
   const askAct = (copy: CloudCopyView, { act, asks }: CopyAct, returnFocusTo: string) => {
@@ -306,11 +323,6 @@ export function WebWindow({
       onSelect={select}
     />
   );
-  const askedCopy = copies.find(
-    ({ id, madeAt, since }) =>
-      id === acts.asked?.id && madeAt === acts.asked.madeAt && since === acts.asked.since,
-  );
-  const isList = !isAside && here === undefined;
 
   return (
     <CommandsProvider registry={registry}>
@@ -371,6 +383,7 @@ export function WebWindow({
           {here !== undefined && ref !== null && (
             <WebCopyPage
               key={here.copy.id}
+              newSessionRef={newSessionRef}
               copy={here.copy}
               here={ref}
               isOpened={isReady}
@@ -484,9 +497,7 @@ export function WebWindow({
             isReady
               ? () => {
                   setSheet(false);
-                  if (!sessions.open(ref, here.copy.agent, false)) {
-                    notify(tabLimitSentence, "error");
-                  }
+                  newSessionRef.current?.();
                 }
               : undefined
           }
@@ -499,7 +510,7 @@ export function WebWindow({
           }}
         />
       )}
-      {askedCopy !== undefined && acts.asked !== null && !isList && (
+      {asksHere && acts.asked !== null && (
         <CloudActDialog
           copy={askedCopy}
           act={acts.asked.act}

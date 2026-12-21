@@ -5,6 +5,7 @@ import {
   useState,
   type ComponentProps,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { OfferedAgentsProvider, useAgentChoices } from "../renderer/agents/agents-context.tsx";
 import { agentIn, choiceOf, choicesIn } from "../renderer/agents/agent-choices.ts";
@@ -46,6 +47,7 @@ function CopySessions({
   held,
   places,
   sessions,
+  newSessionRef,
   notify,
 }: {
   copy: CloudCopyView;
@@ -53,6 +55,7 @@ function CopySessions({
   held: HeldPlace;
   places: WebPlaces;
   sessions: Sessions;
+  newSessionRef: RefObject<(() => void) | null>;
   notify: Notify;
 }) {
   const choices = useAgentChoices();
@@ -100,6 +103,12 @@ function CopySessions({
       },
     ]);
   }, [agent, offered, here, open, openTerminal, notify]);
+  useEffect(() => {
+    newSessionRef.current = registry.get("session.new")?.run ?? null;
+    return () => {
+      newSessionRef.current = null;
+    };
+  }, [registry, newSessionRef]);
   const { question } = closing;
   useBackCloses(places, link !== null || pasting !== null || question !== null, () => {
     setLink(null);
@@ -183,6 +192,7 @@ export function WebCopyPage({
   places,
   held,
   sessions,
+  newSessionRef,
   onAct,
   notify,
 }: {
@@ -195,6 +205,7 @@ export function WebCopyPage({
   places: WebPlaces;
   held: HeldPlace;
   sessions: Sessions;
+  newSessionRef: RefObject<(() => void) | null>;
   onAct: (act: CopyAct) => void;
   notify: Notify;
 }) {
@@ -231,6 +242,7 @@ export function WebCopyPage({
           held={held}
           places={places}
           sessions={sessions}
+          newSessionRef={newSessionRef}
           notify={notify}
         />
       ) : copy.step !== null && (copy.state === "making" || copy.state === "failed") ? (
