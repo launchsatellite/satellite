@@ -260,12 +260,17 @@ export async function make(): Promise<void> {
     await move(record.setup === "" ? { step: "ready" } : { step: "setup", setupState: "running" });
   }
   if (record.setupState === "running") {
-    const exitCode = await runIntoLog("bash", ["-lc", record.setup], {
-      folder: projectFolder(repository),
-      timeoutMs: setupMs,
-      log: setupLog,
-      variables: await readVariables(),
-    });
+    const { setup } = record;
+    const exitCode = await readVariables()
+      .then((variables) =>
+        runIntoLog("bash", ["-lc", setup], {
+          folder: projectFolder(repository),
+          timeoutMs: setupMs,
+          log: setupLog,
+          variables,
+        }),
+      )
+      .catch(() => 127);
     await move({ step: "ready", setupState: exitCode === 0 ? "done" : "failed" });
   }
 }

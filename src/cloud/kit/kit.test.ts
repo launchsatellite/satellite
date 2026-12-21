@@ -15,6 +15,7 @@ import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { copyReport, kitArguments, type KitVerb } from "../kit-calls.ts";
 import { storyOf } from "./kit-events.ts";
 
@@ -133,6 +134,13 @@ describe.skipIf(process.platform === "win32")("the script in a copy", () => {
     call("make", {});
     expect(report()).toMatchObject({ step: "ready", setup: "failed" });
     expect(existsSync(folder)).toBe(true);
+    expect(call("setup", { setup: "echo a\0b" }).status).not.toBe(0);
+    expect(report()).toMatchObject({ setup: "failed", setupCommand: "exit 3" });
+    const record = join(home, ".satellite", "copy.json");
+    const held = z.record(z.string(), z.unknown()).parse(JSON.parse(readFileSync(record, "utf8")));
+    writeFileSync(record, JSON.stringify({ ...held, setup: "echo a\0b", setupState: "running" }));
+    expect(call("make", {}).status).toBe(0);
+    expect(report()).toMatchObject({ step: "ready", setup: "failed" });
   }, 60_000);
 
   it("says why a clone failed and tries again when asked", () => {
