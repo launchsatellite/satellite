@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { bridgeRequests } from "../shared/bridge-contract.ts";
+import {
+  bridgeRequests,
+  type BridgeResponse,
+  type WorkspaceRef,
+} from "../shared/bridge-contract.ts";
 import { visibleText } from "../shared/visible-text.ts";
 import { CloudTrouble, type CloudClient } from "./cloud-client.ts";
 import { viewableDiff, viewableFile } from "./copy-file.ts";
@@ -61,4 +65,17 @@ export async function askCopy(
     return viewableDiff(bridgeRequests[channel].response.parse(value.data));
   }
   return value.data;
+}
+
+export function processesOf(copy: string, value: unknown): BridgeResponse<"cloud.processes"> {
+  const { at, rows, more } = bridgeRequests["processes.list"].response.parse(value);
+  const here = ({ workspace }: WorkspaceRef) => ({ projectId: copy, workspace });
+  return {
+    at,
+    rows: rows.map((row) => ({
+      ...{ ...row, workspace: here(row.workspace) },
+      ports: row.ports.map(({ port }) => ({ port, url: null })),
+    })),
+    more: more.map((one) => ({ ...one, workspace: here(one.workspace) })),
+  };
 }

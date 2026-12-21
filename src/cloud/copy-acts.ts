@@ -1,12 +1,19 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { filesGoneAt } from "../shared/cloud-choices.ts";
-import { CloudRefusal, CopyReplaced, type CloudClient, type CopyTuning } from "./cloud-client.ts";
-import { minuteMs, unpushedSoFar, type CloudCopy, type CopyState } from "./cloud-copy.ts";
+import { movedOn } from "./act-rules.ts";
+import {
+  CloudRefusal,
+  CloudTrouble,
+  CopyReplaced,
+  type CloudClient,
+  type CopyTuning,
+} from "./cloud-client.ts";
+import { minuteMs, unpushedSoFar, type CloudCopy, type CopySize } from "./cloud-copy.ts";
 import { hasWorkingAgent } from "./copy-quiet.ts";
 import { readReport, stopNoted } from "./copy-renewal.ts";
+import { callKit } from "./kit-upload.ts";
 import { unpushedIn, type ReadCopy } from "./unpushed-work.ts";
 
-export type CopyAct = "stop" | "restart" | "resize" | "wake" | "remove";
 export type SeenCopy = Pick<CloudCopy, "id" | "state" | "session" | "madeAt">;
 export type ActTrouble = "gone" | "changed" | "unconfirmed";
 
@@ -14,10 +21,10 @@ const goneEveryMs = 3000;
 const goneTries = 60;
 const asleepEveryMs = 2000;
 const asleepTries = 45;
+const prepareMs = 30_000;
 const savedWithinMs = 24 * 60 * minuteMs;
 const goneStatus = 404;
 const asleepStatus = 410;
-export const movedOn = "That copy changed meanwhile. Try again.";
 const stillSaving =
   "That copy is still stopping, so Vercel hasn't confirmed the change yet. Once it's asleep, its settings show what Vercel holds.";
 const unlisted =
@@ -61,12 +68,6 @@ async function isGone(
     () => false,
     (error: unknown) => refused(error, goneStatus),
   );
-}
-
-export function fitsAct(act: CopyAct, state: CopyState): boolean {
-  if (act === "stop" || act === "restart") return state === "on";
-  if (act === "resize") return state === "on" || state === "asleep";
-  return act === "remove" || state === "asleep" || state === "failed";
 }
 
 export async function freshCopy(
@@ -142,6 +143,41 @@ export async function sleepCopy(
 ): Promise<CloudCopy> {
   await stopCopy(client, one, said);
   return untilAsleep(client, one.copy, late, signal);
+}
+
+export async function restartCopy(
+  client: CloudClient,
+  one: ReadCopy,
+  wake: (copy: CloudCopy) => Promise<CloudCopy>,
+  said: (error: unknown) => string,
+  signal: AbortSignal,
+): Promise<void> {
+  await wake(await sleepCopy(client, one, said, signal));
+}
+
+export async function resizeCopy(
+  client: CloudClient,
+  one: ReadCopy,
+  size: CopySize,
+  wake: (copy: CloudCopy) => Promise<CloudCopy>,
+  said: (error: unknown) => string,
+  signal: AbortSignal,
+): Promise<void> {
+  const isOn = one.copy.state === "on";
+  const asleep = isOn ? await sleepCopy(client, one, said, signal) : one.copy;
+  const sized = await client.resize(asleep, size);
+  if (sized.madeAt !== one.copy.madeAt) throw new ActRefusal("changed", movedOn);
+  if (isOn) await wake(sized);
+}
+
+export async function retryCopy(
+  client: CloudClient,
+  { id, repository, session }: CloudCopy,
+): Promise<void> {
+  if (repository === null) throw new ActRefusal("changed", movedOn);
+  const call = { copy: id, repository, setup: null };
+  const { exitCode } = await callKit(client, session, "prepare", call, prepareMs);
+  if (exitCode !== 0) throw new CloudTrouble("The copy didn't try again.");
 }
 
 export async function savedEnd(

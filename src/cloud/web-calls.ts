@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  agentId,
   agentKey,
   bridgeErrorCode,
   bridgeLimits,
@@ -7,11 +8,12 @@ import {
 } from "../shared/bridge-contract.ts";
 import { cloudHost } from "../shared/cloud-choices.ts";
 import { githubRepository } from "../shared/extensions/official.ts";
-import { deckId, quietTime, vercelId, type CloudCopy } from "./cloud-copy.ts";
+import { copySize, deckId, quietTime, vercelId, type CloudCopy } from "./cloud-copy.ts";
 import { askedChannel, kitCalls } from "./kit-calls.ts";
 
 export type WebCall = z.output<typeof webCall>;
-export type WebCopy = Omit<CloudCopy, "installed" | "confined" | "saved">;
+export type WebCopy = Omit<CloudCopy, "installed" | "saved">;
+export type WebBase = z.output<typeof webBase>;
 export type WebCode = z.output<typeof webCode>;
 export type WebAnswer<T> =
   | { readonly ok: true; readonly value: T }
@@ -44,12 +46,24 @@ export const webCall = z.discriminatedUnion("call", [
   z.strictObject({ call: z.literal("pass"), copy }),
   z.strictObject({ call: z.literal("stop"), ...seen }),
   z.strictObject({ call: z.literal("wake"), ...seen }),
+  z.strictObject({ call: z.literal("restart"), ...seen }),
+  z.strictObject({ call: z.literal("resize"), ...seen, size: copySize }),
+  z.strictObject({ call: z.literal("retry"), ...seen, copy: z.uuid() }),
   z.strictObject({
     call: z.literal("remove"),
     ...seen,
     unpushed: bridgeRequests["cloud.act"].request.shape.unpushed,
   }),
+  z.strictObject({ call: z.literal("base") }),
+  z.strictObject({ call: z.literal("add"), ...bridgeRequests["cloud.add"].request.shape }),
 ]);
+
+export const webPlan = z.enum(["hobby", "pro", "enterprise"]).nullable();
+export const webBase = z.strictObject({
+  ready: z.boolean(),
+  agents: z.array(agentId).max(agentId.options.length),
+  plan: webPlan,
+});
 
 export const webCopy = z.strictObject({
   kind: z.enum(["project", "deck"]),
@@ -67,6 +81,7 @@ export const webCopy = z.strictObject({
     z.strictObject({ kind: z.literal("anywhere") }),
     z.strictObject({ kind: z.literal("listed"), hosts: z.array(cloudHost) }),
   ]),
+  confined: z.boolean(),
   changedAt: z.number(),
   madeAt,
   limitMs: z.number(),
