@@ -48,9 +48,9 @@ Until a person scrolls to Settings, Cloud, nothing of this runs, not even Vercel
 
 ### The web app
 
-- Deploy, in Settings, uploads the web build this version of Satellite carries into `satellite-cloud`. Every address of it sits behind Vercel Authentication, which Satellite turns on before the first upload and checks as a stranger after it. Update does the same for a newer version, only when you press it. Deploying it is part of setup, since it keeps working copies on. When the deployment is gone, Settings says so and copies sleep at their short limit.
+- Deploy, in Settings, uploads the web build this version of Satellite carries into `satellite-cloud`. Every address of it sits behind Vercel Authentication, which Satellite turns on before the first upload and checks as a stranger after it. Update does the same for a newer version, only when you press it, and a page that was open meanwhile then offers Reload. Deploying it is part of setup, since it keeps working copies on. When the deployment is gone, Settings says so and copies sleep at their short limit.
 - It is the desktop's own interface in a browser, with cloud copies only. From 1100px it has the three columns, from 700px the sidebar and the centre with the rail as a drawer, and under that or under 500px of height one column at a time. It can be added to a home screen.
-- The centre is the agent's real terminal under its session tabs. On a touch keyboard a strip adds Esc, Tab, the arrows, Ctrl+C and Enter.
+- The centre is the agent's real terminal under its session tabs. On a touch keyboard a strip adds Esc, Tab, Shift+Tab, the arrows, Ctrl+C, Enter and Paste. Paste reads the clipboard only on that press and lands as any other paste, and when the browser refuses, a sentence says so.
 - It adds a copy from a GitHub repository you type or paste, adds the Deck's copy when there is none, and stops, wakes, restarts, tunes and removes copies. Connecting Vercel, installing agents and deploying stay on the computer.
 
 ## Decisions
