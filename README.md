@@ -6,8 +6,9 @@
   <h1>The development environment for coding agents</h1>
 
   <p>
-    Run Claude Code, Codex, Grok Build or an agent of your own on every project at once.<br>
-    Each task gets its own worktree and branch, and one window tells you which agent needs you.
+    Satellite is a desktop app that runs Claude Code, Codex, Grok Build<br>
+    or an agent of your own on every project at once. Each task gets its own<br>
+    worktree and branch, and one window shows which agent needs you.
   </p>
 
   <p>
@@ -26,15 +27,15 @@ When an agent asks a question, its workspace's icon turns orange and it shows up
 
 ## What you get
 
-- **One Inbox for every project.** It lists each workspace that waits on you and says why, whether that's a question, a permission or a failed check.
+- **One Inbox for every project.** It lists each workspace that waits on you, for an agent's question, a permission request or a pull request with failed checks, conflicts or requested changes.
 - **Your agents as they are.** Each one runs in a real terminal with its own interface, so a feature it ships works here the same day. You can add any agent that starts from a command.
 - **The work beside the agent.** Changes, files, commits, running processes and the pull request stay current while it builds.
 - **Every session on one page.** Agents shows them as a list, or as a board of live terminals you can type into.
-- **Extensions.** Put a tool of your own next to your agents. It's a small web page in a sandbox, simple enough to ask an agent for. [EXTENSIONS.md](EXTENSIONS.md) has the contract.
-- **A cloud that's yours.** Connect Vercel and a project can also run in your own account, so its agents keep going while your laptop sleeps and you follow them from any browser.
+- **Extensions.** Put a tool of your own next to your agents. Its views are small web pages in a sandbox, simple enough to ask an agent for, and a helper program runs only after you approve its exact command. [EXTENSIONS.md](EXTENSIONS.md) has the contract.
+- **Satellite Cloud, when you want it.** A project can also run in your own Vercel account, where its agents keep working while your computer sleeps and you follow them from any browser.
 - **Local first.** There's no Satellite account, no server of ours and no telemetry. Sign-in stays with `gh`, your agents and Vercel.
 
-If you use one agent in one repository, its own command line may be all you need. Satellite earns its place once you have several projects, more than one agent, or pull requests to keep up with.
+If you use one agent in one repository, its own command line may be all you need. Satellite helps once you have several projects, several agents at work, or pull requests to keep up with.
 
 ## Install
 
