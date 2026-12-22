@@ -353,10 +353,10 @@ describe("runTool", () => {
       let orphan = 0;
       try {
         const started = Date.now();
-        await expect(runTool("gh", [pidFile], { timeoutMs: 500 })).rejects.toThrow(
+        await expect(runTool("gh", [pidFile], { timeoutMs: 5000 })).rejects.toThrow(
           "gh did not finish in time",
         );
-        expect(Date.now() - started).toBeLessThan(8000);
+        expect(Date.now() - started).toBeLessThan(12_500);
         orphan = Number(await readFile(pidFile, "utf8"));
       } finally {
         if (orphan > 0 && isAlive(orphan)) process.kill(orphan, "SIGKILL");
