@@ -37,7 +37,7 @@ import { plateRows } from "./plate-rows.ts";
 import { plateLine } from "../deck/deck-line.ts";
 import { Plate } from "../ui/plate.tsx";
 import { cloudPlace } from "../cloud/cloud-places.ts";
-import type { CopyAct } from "../cloud/cloud-words.ts";
+import { stateNames, type CopyAct } from "../cloud/cloud-words.ts";
 import { CopyReadout, CloudBadge, TuckedCard } from "../cloud/tucked-card.tsx";
 import type { SessionTab } from "../sessions/use-sessions.ts";
 
@@ -632,6 +632,7 @@ export function ProjectRows({
   const label = [
     local.name,
     inCloud ? "Cloud" : undefined,
+    inCloud && copy !== undefined ? stateNames[copy.state] : undefined,
     cloning ? "cloning" : undefined,
     showParent ? project.parent : undefined,
     profile === undefined ? undefined : `${profile.name} profile`,
@@ -676,6 +677,7 @@ export function ProjectRows({
         <VisibleName text={branch} />
       </span>
     );
+  const hasReadout = inCloud || missing || pixel !== "idle";
   const readout =
     cloning && pixel === "idle" ? (
       <span data-testid="clone-readout" className="font-pixel text-[11px] text-dim uppercase">
@@ -789,12 +791,8 @@ export function ProjectRows({
               </CloudBadge>
             }
             name={title}
-            branch={
-              onSwap === undefined || missing || pixel !== "idle"
-                ? null
-                : branchName("max-w-[45%] flex-none text-dim")
-            }
-            readout={(onSwap === undefined || missing || pixel !== "idle") && readout}
+            branch={hasReadout ? null : branchName("max-w-[45%] flex-none text-dim")}
+            readout={hasReadout && readout}
             status={status}
             mark={mark}
             actions={actions}
