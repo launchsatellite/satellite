@@ -1,11 +1,11 @@
 import { Menu } from "@base-ui/react/menu";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { visibleText } from "../../shared/visible-text.ts";
 import { Button } from "../ui/button.tsx";
 import { Icon } from "../ui/icon.tsx";
 import { MenuItem, menuLook } from "../ui/menu.tsx";
 import { VisibleName } from "../ui/visible-name.tsx";
-import { noteLabel, reviewLimits, type ReviewNote } from "./review-paste.ts";
+import { linesWords, reviewLimits, type ReviewNote } from "./review-paste.ts";
 
 export type NoteDraft = Omit<ReviewNote, "id" | "text">;
 export interface NotesTarget {
@@ -15,6 +15,9 @@ export interface NotesTarget {
 interface ReviewTrayProps {
   notes: readonly ReviewNote[];
   draft: NoteDraft | null;
+  asked: number;
+  words: () => string;
+  onWords: (words: string) => void;
   targets: readonly NotesTarget[];
   chosen: NotesTarget | undefined;
   onSave: (text: string) => void;
@@ -32,40 +35,62 @@ function countWords(count: number): string {
   return count === 1 ? "1 note" : `${String(count)} notes`;
 }
 
+function NotePlace({ note }: { note: NoteDraft }) {
+  return (
+    <span dir="ltr" className="flex max-w-full min-w-0 font-mono text-fg2 [unicode-bidi:isolate]">
+      <span className="min-w-0 truncate">
+        <VisibleName text={note.path} />
+      </span>
+      <span data-testid="note-lines" className="flex-none">
+        , {linesWords(note)}
+        {note.side === "original" && ", before"}
+      </span>
+    </span>
+  );
+}
+
 function NoteBox({
   draft,
+  asked,
+  words,
+  onWords,
   onSave,
   onCancel,
-}: {
+}: Pick<ReviewTrayProps, "asked" | "words" | "onWords" | "onSave" | "onCancel"> & {
   draft: NoteDraft;
-  onSave: (text: string) => void;
-  onCancel: () => void;
 }) {
-  const [text, setText] = useState("");
+  const box = useRef<HTMLTextAreaElement>(null);
+  const [text, setText] = useState(words);
+  useEffect(() => {
+    if (asked > 0) box.current?.focus();
+  }, [asked]);
   const kept = text.trim();
   const save = () => {
     if (kept !== "") onSave(kept);
   };
   return (
-    <div data-testid="note-box" className="flex flex-col gap-2 border-b border-line px-4 py-3">
+    <div
+      data-testid="note-box"
+      className="flex min-h-0 flex-col gap-2 border-b border-line px-4 py-3"
+    >
       <p className="flex min-w-0 text-[12px] text-dim">
         <span className="flex-none">Note on&nbsp;</span>
-        <span dir="ltr" className="min-w-0 truncate font-mono text-fg2 [unicode-bidi:isolate]">
-          <VisibleName text={noteLabel(draft)} />
-        </span>
+        <NotePlace note={draft} />
       </p>
       <textarea
+        ref={box}
         data-testid="note-text"
         aria-label="Your note to the agent"
-        autoFocus
         rows={3}
         maxLength={reviewLimits.chars}
         value={text}
         placeholder="What should the agent look at here?"
         onChange={(event) => {
           setText(event.target.value);
+          onWords(event.target.value);
         }}
         onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return;
           if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
             event.preventDefault();
             save();
@@ -150,6 +175,9 @@ function TargetMenu({
 export function ReviewTray({
   notes,
   draft,
+  asked,
+  words,
+  onWords,
   targets,
   chosen,
   onSave,
@@ -168,8 +196,10 @@ export function ReviewTray({
     >
       {draft !== null && (
         <NoteBox
-          key={`${draft.path}\u0000${draft.side}\u0000${String(draft.start)}`}
           draft={draft}
+          asked={asked}
+          words={words}
+          onWords={onWords}
           onSave={onSave}
           onCancel={onCancel}
         />
@@ -187,11 +217,8 @@ export function ReviewTray({
                     onPick(note);
                   }}
                 >
-                  <span
-                    dir="ltr"
-                    className="max-w-full truncate font-mono text-[12px] text-fg2 [unicode-bidi:isolate]"
-                  >
-                    <VisibleName text={noteLabel(note)} />
+                  <span className="flex max-w-full text-[12px]">
+                    <NotePlace note={note} />
                   </span>
                   <span className="max-w-full text-[13px] whitespace-pre-wrap text-fg [overflow-wrap:anywhere]">
                     {note.text}

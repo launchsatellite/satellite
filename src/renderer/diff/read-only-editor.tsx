@@ -26,6 +26,13 @@ const longFileLineSentence =
   "A line here runs past 10,000 characters, so the file shows only its start.";
 const confusables = AmbiguousCharacters.getInstance(new Set());
 const revealedMarks = 10_000;
+const lineTargets = new Set([
+  editor.MouseTargetType.GUTTER_GLYPH_MARGIN,
+  editor.MouseTargetType.GUTTER_LINE_NUMBERS,
+  editor.MouseTargetType.GUTTER_LINE_DECORATIONS,
+  editor.MouseTargetType.CONTENT_TEXT,
+  editor.MouseTargetType.CONTENT_EMPTY,
+]);
 
 export function plainModel(text: string, language: string) {
   const { text: shown, revealed } = revealLines(text);
@@ -93,6 +100,26 @@ export function stepTo(
   return step;
 }
 
+export function isZone(type: editor.MouseTargetType): boolean {
+  return (
+    type === editor.MouseTargetType.GUTTER_VIEW_ZONE ||
+    type === editor.MouseTargetType.CONTENT_VIEW_ZONE
+  );
+}
+
+export function pointsAtLine(
+  sideEditor: editor.ICodeEditor,
+  { type, position }: editor.IMouseTarget,
+): boolean {
+  if (!lineTargets.has(type) || position === null) return false;
+  const selection = sideEditor.getSelection();
+  const line = position.lineNumber;
+  if (selection === null || line < selection.startLineNumber || line > selection.endLineNumber) {
+    sideEditor.setPosition(position);
+  }
+  return true;
+}
+
 export function chosenLines(
   sideEditor: editor.ICodeEditor,
   side: DiffSide,
@@ -101,13 +128,14 @@ export function chosenLines(
   const model = sideEditor.getModel();
   const selection = sideEditor.getSelection();
   if (model === null || selection === null || !pointed) return null;
-  const last = Math.max(1, gitLineCount(model));
+  const last = gitLineCount(model);
+  if (selection.startLineNumber > last) return null;
   const throughNext =
     selection.endColumn === 1 && selection.endLineNumber > selection.startLineNumber;
   const end = selection.endLineNumber - (throughNext ? 1 : 0);
   return {
     side,
-    start: Math.min(selection.startLineNumber, last),
+    start: selection.startLineNumber,
     end: Math.min(end, last),
   };
 }

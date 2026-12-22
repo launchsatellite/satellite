@@ -13,6 +13,7 @@ import {
   notedMarks,
   plainModel,
   gitLineCount,
+  pointsAtLine,
   revealNoted,
   stepTo,
   type DiffHandle,
@@ -115,7 +116,8 @@ export function SideView({
     applyMonacoTheme();
     const made = editor.create(element, { ...readOnlyOptions, lineDecorationsWidth: 20 });
     created.current = made;
-    made.onMouseDown(() => {
+    made.onMouseDown(({ target }) => {
+      if (!pointsAtLine(made, target)) return;
       stepped.current = true;
       pointed.current = true;
     });

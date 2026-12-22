@@ -79,6 +79,14 @@ export function usePaneNotes({
     targets[0];
   return {
     list,
+    draft: place === null ? null : notes.draftOf(place),
+    onDraft: (draft) => {
+      if (place !== null) notes.setDraft(place, draft);
+    },
+    words: () => (place === null ? "" : notes.wordsOf(place)),
+    onWords: (words) => {
+      if (place !== null) notes.setWords(place, words);
+    },
     targets,
     chosen,
     onChoose: (target) => {

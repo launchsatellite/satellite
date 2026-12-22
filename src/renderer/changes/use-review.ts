@@ -134,7 +134,7 @@ export function useReview({
       shiftKey: event.shiftKey,
       isComposing: event.nativeEvent.isComposing,
     });
-    if (step === undefined || typesText(event.target)) return undefined;
+    if (step === undefined || step.unit === "note" || typesText(event.target)) return undefined;
     event.preventDefault();
     if (step.unit === "change") {
       stepChange(step.direction);

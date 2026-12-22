@@ -317,6 +317,35 @@ async function keepsNote(session: AppSession, words: string, count: string): Pro
   await page.getByTestId("notes-count").filter({ hasText: count }).waitFor({ timeout: waitMs });
 }
 
+async function picksNoteInView(session: AppSession, index: number, text: string): Promise<void> {
+  const { page } = session;
+  await select(session, "src/app.ts");
+  await modifiedShows(session, "greeting", "before picking a note on another file");
+  await page.getByTestId("note-row").nth(index).click();
+  await modifiedShows(session, text, "after picking the note on it");
+}
+
+async function notesInlineOutOfView(session: AppSession): Promise<void> {
+  const { page } = session;
+  if (await page.getByTestId("diff-inline").isVisible()) {
+    await page.getByTestId("diff-inline").click();
+  }
+  await modifiedShows(session, "step54 = 540;", "before noting past it");
+  await notesLine(session, "modified", "step54 = 540;");
+  for (let press = 0; press < 8; press += 1) await page.keyboard.press("ArrowDown");
+  await keepsNote(session, "Is this one used?", "3 notes");
+  await page.keyboard.press("n");
+  await page.keyboard.press("n");
+  await modifiedShows(session, "step88 = 880;", "before noting the line it replaced");
+  await page
+    .locator('[data-testid="diff"] .line-delete .view-line')
+    .filter({ hasText: "step88 = 88;" })
+    .click();
+  await keepsNote(session, "Keep this value.", "4 notes");
+  await picksNoteInView(session, 2, "step62 = 62;");
+  await picksNoteInView(session, 3, "step88 = 880;");
+}
+
 async function addsNotesToThePrompt(session: AppSession): Promise<void> {
   const { page } = session;
   await page.getByTestId("changes-view-branch").click();
@@ -345,6 +374,7 @@ async function addsNotesToThePrompt(session: AppSession): Promise<void> {
   await select(session, "src/app.ts");
   await page.getByTestId("note-row").first().click();
   await selected(session, "src/steps.ts", "after picking a note on it");
+  await notesInlineOutOfView(session);
   const before = (await session.standInEvents()).length;
   await page.getByTestId("notes-add").click();
   let typed = "";
@@ -363,6 +393,8 @@ async function addsNotesToThePrompt(session: AppSession): Promise<void> {
     "2. src/steps.ts, line 3, before the change, as on origin/main",
     "   Was 3 wrong?",
     "   Check the callers.",
+    "3. src/steps.ts, line 62, after the change",
+    "4. src/steps.ts, line 88, before the change, as on origin/main",
   ]) {
     assert.ok(
       typed.replaceAll("\r", "\n").includes(line),

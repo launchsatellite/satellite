@@ -11,6 +11,7 @@ import { isWhole, missingSentence, openingSentence, unavailableSentence } from "
 import { FileDiff, sideOnly } from "./file-diff.tsx";
 import { isLost } from "./lost-focus.ts";
 import { hiddenNameSentence, notablePath, type ReviewNote } from "./review-paste.ts";
+import { reviewStep } from "./review-keys.ts";
 import { ReviewTray, type NoteDraft, type NotesTarget } from "./review-tray.tsx";
 import { changesPlace, filesOf, type ListedChanges } from "./use-changes.ts";
 import type { OpenDiff } from "./use-open-diffs.ts";
@@ -18,6 +19,10 @@ import { typesText, type Review } from "./use-review.ts";
 
 export interface PaneNotes {
   list: readonly ReviewNote[];
+  draft: NoteDraft | null;
+  onDraft: (draft: NoteDraft | null) => void;
+  words: () => string;
+  onWords: (words: string) => void;
   targets: readonly NotesTarget[];
   chosen: NotesTarget | undefined;
   onChoose: (target: NotesTarget) => void;
@@ -70,7 +75,8 @@ export function DiffPane({
   const inside = useRef(false);
   const [narrow, setNarrow] = useState(true);
   const { file, reached, shown, handle } = review;
-  const [draft, setDraft] = useState<NoteDraft | null>(null);
+  const draft = notes?.draft ?? null;
+  const [asked, setAsked] = useState(0);
   const reveal = useRef<ReviewNote | null>(null);
   const noted = useMemo<NoteLines[]>(
     () =>
@@ -83,9 +89,11 @@ export function DiffPane({
     shown !== null && shown.current && shown.view === diff.view && shown.path === diff.path;
   useEffect(() => {
     const pending = reveal.current;
-    if (pending === null || !shownHere || handle === null) return;
-    if (pending.view !== diff.view || pending.file !== diff.path) return;
+    if (pending === null) return;
+    const open = pending.view === diff.view && pending.file === diff.path;
+    if (open && (!shownHere || handle === null)) return;
     reveal.current = null;
+    if (!open || handle === null) return;
     handle.reveal(pending);
   }, [shownHere, handle, diff.view, diff.path]);
   const startNote = () => {
@@ -104,7 +112,8 @@ export function DiffPane({
       notes.say(hiddenNameSentence);
       return;
     }
-    setDraft({
+    setAsked((count) => count + 1);
+    notes.onDraft({
       ...lines,
       path,
       view: diff.view,
@@ -115,7 +124,7 @@ export function DiffPane({
   const keepNote = (text: string) => {
     if (draft === null || notes === undefined) return;
     const kept = notes.onKeep({ ...draft, text });
-    if (kept) setDraft(null);
+    if (kept) notes.onDraft(null);
   };
   useLayoutEffect(() => {
     const element = pane.current;
@@ -155,13 +164,8 @@ export function DiffPane({
       data-testid="diff-pane"
       className="flex min-h-0 flex-1 flex-col outline-none"
       onKeyDown={(event) => {
-        const plainC =
-          event.key.toLowerCase() === "c" &&
-          !event.metaKey &&
-          !event.ctrlKey &&
-          !event.altKey &&
-          !event.nativeEvent.isComposing;
-        if (plainC && notes !== undefined && !typesText(event.target)) {
+        const noting = reviewStep(event.nativeEvent)?.unit === "note";
+        if (noting && notes !== undefined && !typesText(event.target)) {
           event.preventDefault();
           startNote();
           return;
@@ -255,11 +259,14 @@ export function DiffPane({
         <ReviewTray
           notes={notes.list}
           draft={draft}
+          asked={asked}
+          words={notes.words}
+          onWords={notes.onWords}
           targets={notes.targets}
           chosen={notes.chosen}
           onSave={keepNote}
           onCancel={() => {
-            setDraft(null);
+            notes.onDraft(null);
             pane.current?.focus();
           }}
           onRemove={notes.onRemove}
