@@ -67,7 +67,7 @@
     "prettier": "3.10.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "shiki": "4.6.0",
+    "shiki": "4.6.1",
     "tailwindcss": "4.3.5",
     "tm-grammars": "1.32.22",
     "typescript": "6.0.3",
