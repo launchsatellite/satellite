@@ -448,6 +448,15 @@ describe("createProjects", () => {
     });
   });
 
+  it("answers an added project with the worktrees its first read took in", async () => {
+    const { repo } = await repoWithWorkspace();
+    const projects = projectsIn(await homeWith([]));
+    expect((await projects.add(repo)).workspaces.map(({ branch }) => branch)).toEqual([
+      "main",
+      "fix-login",
+    ]);
+  });
+
   it("settles a change whose save never finishes, and the next change too", async () => {
     const base = await mkdtemp(join(tmpdir(), "satellite-project-save-"));
     const home = await homeWith([join(base, "a"), join(base, "b")]);

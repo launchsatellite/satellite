@@ -613,7 +613,7 @@ export function createProjects({
     const project = { id: randomUUID(), path: checked.root, workspaces: [] };
     await replace((latest) => [...latest, project]);
     await answerWithin(openRead(project), patienceMs);
-    return shown(project);
+    return shown((await current()).find(({ id }) => id === project.id) ?? project);
   };
   const remove = async ({ id, path }: StoredProject): Promise<number> => {
     const name = projectName(path);
@@ -641,6 +641,8 @@ export function createProjects({
       }
       return latest.filter((candidate) => candidate.id !== id);
     }, `Satellite couldn't save the project list, so ${name} stays. Anything running there has stopped.`);
+    const read = openReads.get(id);
+    if (read !== undefined) round.delete(read);
     openReads.delete(id);
     knownReads.delete(id);
     await forgetLook(id).catch((error: unknown) => {
