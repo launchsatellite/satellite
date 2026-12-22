@@ -30,7 +30,8 @@ export interface Looks {
 }
 interface LooksOptions {
   home: string;
-  store: Pick<ProjectStore, "list" | "project" | "writable">;
+  store: Pick<ProjectStore, "list" | "project">;
+  knownIds: () => Promise<ReadonlySet<string> | undefined>;
   chooseImage: (window: BrowserWindow | undefined) => Promise<string | undefined>;
   window: () => BrowserWindow | undefined;
   cut: IconCut;
@@ -66,7 +67,14 @@ function isDefault(project: StoredProject, hue: ProjectHue, seed: number): boole
   return seed === 0 && hue === defaultHue(nameOf(project));
 }
 
-export function createLooks({ home, store, chooseImage, window, cut }: LooksOptions): Looks {
+export function createLooks({
+  home,
+  store,
+  knownIds,
+  chooseImage,
+  window,
+  cut,
+}: LooksOptions): Looks {
   const file = join(home, "project-looks.json");
   const writer = createJsonWriter(file);
   let loading: Promise<JsonReadOutcome["kind"]> | undefined;
@@ -107,9 +115,6 @@ export function createLooks({ home, store, chooseImage, window, cut }: LooksOpti
     return run;
   };
 
-  const knownIds = async (): Promise<Set<string> | undefined> =>
-    (await store.writable()) ? new Set((await store.list()).map(({ id }) => id)) : undefined;
-
   const refuseUnwritable = async () => {
     const kind = await load();
     if (unwritable.has(kind)) throw new BridgeFailure("refused", refusals[kind] ?? notSaved);
@@ -119,7 +124,9 @@ export function createLooks({ home, store, chooseImage, window, cut }: LooksOpti
     await refuseUnwritable();
     const known = await knownIds();
     const next =
-      known === undefined ? changed : changed.filter(({ projectId }) => known.has(projectId));
+      known === undefined
+        ? changed.slice(-projectLimit)
+        : changed.filter(({ projectId }) => known.has(projectId));
     try {
       await writer.write({ version: fileVersion, looks: next });
     } catch (error) {

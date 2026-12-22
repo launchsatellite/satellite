@@ -282,6 +282,18 @@ describe("profile store", () => {
     expect(await readFile(target, "utf8")).toBe("changed");
   });
 
+  it("waits in flush for a profile that still copies your setup, so a quit keeps it", async () => {
+    const { setup, create } = await setUp();
+    await writeFile(join(setup, "claude", "CLAUDE.md"), "mine");
+    const store = create();
+    const copy = { choice: "own", copy: true } as const;
+    const saving = store.save(draft("Work", { parts: { claude: copy, codex: same } }));
+    await store.flush();
+    const { profiles } = await create().list();
+    expect(profiles.map(({ name }) => name)).toEqual(["Work"]);
+    await saving;
+  });
+
   it("shortens a long skipped name from the front", async () => {
     const { setup, create } = await setUp();
     const deep = join(setup, "claude", "plugins", "p".repeat(60), "q".repeat(60));

@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useEffectEvent,
   useId,
   useLayoutEffect,
   useRef,
@@ -7,6 +8,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
+import { flushSync } from "react-dom";
 import {
   bridgeLimits,
   firstMessage,
@@ -49,6 +51,11 @@ type Phase =
   | { kind: "form"; prepared: Prepared }
   | { kind: "running"; prepared: Prepared; operationId: string; stopping: boolean }
   | { kind: "failed"; prepared: Prepared; message: string; stopped: boolean };
+interface Asked {
+  projectId: string;
+  draft: RequestDraft;
+  agent: AgentKey;
+}
 type Steps = Record<CreationStep, { state: StepState; detail: string | null }>;
 
 interface NewWorkspacePageProps {
@@ -73,6 +80,8 @@ interface NewWorkspacePageProps {
 const stepOrder: readonly CreationStep[] = ["start", "branch", "worktree", "files", "save"];
 const createKeys = { key: "Enter", ctrlAlone: true };
 const undoneSteps: readonly CreationStep[] = ["branch", "worktree", "files"];
+const startGone =
+  "The starting point you chose isn't offered anymore, so this one starts from the default. Create it again to go on.";
 const readout = "ml-auto font-pixel text-[12px] text-dim uppercase";
 const pixels: Record<StepState, PixelState> = {
   pending: "idle",
@@ -208,6 +217,7 @@ export function NewWorkspacePage({
   const [refusal, setRefusal] = useState<string | null>(null);
   const [steps, setSteps] = useState<Steps>(pendingSteps);
   const [reads, setReads] = useState(0);
+  const [asked, setAsked] = useState<Asked | null>(null);
   const [wasAvailable, setWasAvailable] = useState(true);
   const projects = known.filter(({ id, missing }) => missing === null || id === projectId);
   const project = projects.find((listed) => listed.id === projectId);
@@ -215,6 +225,7 @@ export function NewWorkspacePage({
     setDraft((current) => ({ ...current, ...changed }));
   };
   const chooseProject = (chosen: string) => {
+    setAsked(null);
     setRefusal(null);
     setDraft(moveDraft(draft, recallDraft(chosen)).moved);
     setPhase({ kind: "reading" });
@@ -247,20 +258,6 @@ export function NewWorkspacePage({
   useEffect(() => {
     keepDraft(projectId, draft);
   }, [projectId, draft]);
-  useEffect(() => {
-    let current = true;
-    void invoke("workspaces.prepare", { projectId }).then((result) => {
-      if (!current) return;
-      if (!result.ok) {
-        setPhase({ kind: "unavailable", message: result.error.message });
-        return;
-      }
-      setPhase({ kind: "form", prepared: result.value });
-    });
-    return () => {
-      current = false;
-    };
-  }, [projectId, reads]);
   useEffect(
     () => () => {
       unsubscribe.current?.();
@@ -376,6 +373,32 @@ export function NewWorkspacePage({
     });
   };
 
+  const asking = asked?.projectId === projectId && asked.draft === draft && asked.agent === agent;
+  const answerPress = useEffectEvent(() => {
+    setAsked(null);
+    if (!asking) return;
+    if (start === draft.start) create(agent);
+    else setRefusal(startGone);
+  });
+  useEffect(() => {
+    let current = true;
+    void invoke("workspaces.prepare", { projectId }).then((result) => {
+      if (!current) return;
+      if (!result.ok) {
+        setPhase({ kind: "unavailable", message: result.error.message });
+        setAsked(null);
+        return;
+      }
+      flushSync(() => {
+        setPhase({ kind: "form", prepared: result.value });
+      });
+      answerPress();
+    });
+    return () => {
+      current = false;
+    };
+  }, [projectId, reads]);
+
   const stopCreation = () => {
     if (phase.kind !== "running" || phase.stopping) return;
     stopping.current = true;
@@ -386,7 +409,9 @@ export function NewWorkspacePage({
   const press = (event: KeyboardEvent<HTMLElement>) => {
     if (!matchesShortcut(event.nativeEvent, createKeys, platform)) return;
     event.preventDefault();
-    create(agent);
+    if (event.repeat) return;
+    if (phase.kind !== "reading") create(agent);
+    else if (wordy && unsendable === null && full === null) setAsked({ projectId, draft, agent });
   };
 
   const locked = phase.kind !== "form";
@@ -465,6 +490,7 @@ export function NewWorkspacePage({
           disabled={locked}
           onChange={(chosen) => {
             change({ start: chosen });
+            setRefusal(null);
           }}
           className="h-7 w-full min-w-0 bg-bg"
           options={[
@@ -534,7 +560,15 @@ export function NewWorkspacePage({
         </p>
       )}
       {phase.kind === "reading" && (
-        <p className="text-center text-[12px] break-words text-dim">Reading {projectName}…</p>
+        <p
+          role="status"
+          data-testid="workspace-reading"
+          className="text-center text-[12px] break-words text-dim"
+        >
+          {asking
+            ? `Creating the workspace as soon as ${projectName} is read…`
+            : `Reading ${projectName}…`}
+        </p>
       )}
       {phase.kind === "unavailable" && (
         <p

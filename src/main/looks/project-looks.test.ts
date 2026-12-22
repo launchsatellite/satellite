@@ -19,12 +19,12 @@ async function setUp() {
     { id: betaId, path: join(home, "code", "beta"), workspaces: [] },
   ];
   const answer = join(home, "chosen.png");
+  const listed = { read: true };
   const create = () =>
     createLooks({
       home,
       store: {
         list: () => Promise.resolve(projects),
-        writable: () => Promise.resolve(true),
         project: (id) => {
           const found = projects.find((project) => project.id === id);
           return found === undefined
@@ -32,11 +32,13 @@ async function setUp() {
             : Promise.resolve(found);
         },
       },
+      knownIds: () =>
+        Promise.resolve(listed.read ? new Set(projects.map(({ id }) => id)) : undefined),
       chooseImage: () => Promise.resolve(answer),
       window: () => undefined,
       cut: () => Buffer.from("cut icon"),
     });
-  return { home, projects, answer, create };
+  return { home, projects, listed, answer, create };
 }
 
 function defaults() {
@@ -156,6 +158,27 @@ describe("project looks", () => {
     await looks.flush();
     const saved: unknown = JSON.parse(await readFile(join(home, "project-looks.json"), "utf8"));
     expect(saved).toEqual({ version: 1, looks: [{ projectId: alphaId, hue: "teal", seed: 1 }] });
+  });
+
+  it("keeps every image and look while the project list was missing or set aside", async () => {
+    const { home, listed, create } = await setUp();
+    listed.read = false;
+    const other = { projectId: "6f1c2a7e-3b4d-4c5e-9f60-000000000009", hue: "rose", seed: 3 };
+    await writeFile(
+      join(home, "project-looks.json"),
+      JSON.stringify({ version: 1, looks: [other] }),
+    );
+    await mkdir(join(home, "project-icons"));
+    await writeFile(join(home, "project-icons", `${other.projectId}.png`), tinyPng);
+    const looks = create();
+    await looks.handlers["looks.list"]({}, page);
+    expect(await readdir(join(home, "project-icons"))).toEqual([`${other.projectId}.png`]);
+    await looks.handlers["looks.save"]({ projectId: alphaId, hue: "teal", seed: 1 }, page);
+    const saved: unknown = JSON.parse(await readFile(join(home, "project-looks.json"), "utf8"));
+    expect(saved).toEqual({
+      version: 1,
+      looks: [other, { projectId: alphaId, hue: "teal", seed: 1 }],
+    });
   });
 
   it("sets a corrupt file aside and still gives every project its default face", async () => {

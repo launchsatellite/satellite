@@ -371,6 +371,7 @@ function assemble(home: string): Parts {
   const looks = createLooks({
     home,
     store: projects.store,
+    knownIds: () => projects.knownIds(),
     chooseImage,
     window: mainWindow,
     cut: cutWithElectron,

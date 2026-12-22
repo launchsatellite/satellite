@@ -31,12 +31,13 @@ describe("settleForQuit", () => {
       interfaceFile: { flush: work("interface") },
       looks: { flush: work("looks") },
       workspaces: { stopAll: work("workspaces") },
+      profiles: { flush: work("profiles") },
       projects: { flush: work("projects") },
       recorder: { flush: work("recorder") },
     };
     await settleForQuit(parts, 1000);
     expect(calls.slice(0, 2)).toEqual(["stop", "watch"]);
-    expect(calls).toHaveLength(15);
+    expect(calls).toHaveLength(16);
   });
 
   it("waits for the recorded notification lines once every session ended, within the bound", async () => {
@@ -70,6 +71,7 @@ describe("settleForQuit", () => {
       interfaceFile: { flush: () => Promise.resolve() },
       looks: { flush: () => Promise.resolve() },
       workspaces: { stopAll: () => Promise.resolve() },
+      profiles: { flush: () => Promise.resolve() },
       projects: { flush: () => Promise.resolve() },
       recorder: {
         flush: () => {
