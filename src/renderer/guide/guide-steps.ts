@@ -24,7 +24,7 @@ export const guideSteps: Record<GuideStep, GuideStepDetail> = {
     anchor: "session",
     side: "left",
     title: "Start your agent",
-    text: "This is your own agent in a real terminal, with your settings and skills, and its prompt is the only place you type.",
+    text: "This is your own agent in a real terminal, with your settings and skills.",
   },
   3: {
     anchor: "views",
