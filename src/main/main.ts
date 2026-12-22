@@ -379,6 +379,7 @@ function assemble(home: string): Parts {
   const profiles = createProfileStore({
     home,
     store: projects.store,
+    knownIds: () => projects.knownIds(),
     chooseFolder: chooseProfileFolder,
     window: mainWindow,
     yourFolders,
