@@ -142,6 +142,81 @@ describe.skipIf(process.platform === "win32")("the script in a copy", () => {
     expect(seen.unpushed).toEqual({ names: [`feat/${basename(last)}`], more: 0 });
   }, 60_000);
 
+  it("names work left only inside a submodule, and stays quiet about one as it was fetched", () => {
+    const { home, git, call, report } = machine();
+    const seed = join(home, "seed");
+    const local = ["-c", "protocol.file.allow=always", "submodule"];
+    const repository = (name: string) => {
+      const folder = join(home, name);
+      mkdirSync(folder);
+      git(folder, "init", "-q", "-b", "main");
+      git(folder, "commit", "-qm", "chore: start", "--allow-empty");
+      return folder;
+    };
+    const inner = repository("inner");
+    const library = repository("library");
+    git(library, "switch", "-q", "--detach");
+    git(library, ...local, "add", "-q", inner, "deep/inner");
+    git(library, "commit", "-qm", "chore: release");
+    git(library, "tag", "v1");
+    git(library, "switch", "-q", "main");
+    git(seed, ...local, "add", "-q", library, "libs/one");
+    git(join(seed, "libs/one"), "switch", "-q", "--detach", "v1");
+    git(seed, "add", ".");
+    git(seed, "commit", "-qm", "feat: library");
+
+    call("prepare", { ...prepared, setup: "" });
+    call("make", {});
+    const folder = join(home, "projects", "shop");
+    const tree = join(folder, ".claude/worktrees/cart");
+    git(folder, "worktree", "add", "-q", "-b", "fix/cart", tree);
+    const fetchAll = (place: string) =>
+      git(place, ...local, "update", "-q", "--init", "--recursive");
+    fetchAll(folder);
+    fetchAll(tree);
+    const names = () => report().unpushed?.names;
+    expect(names()).toEqual([]);
+
+    const one = join(tree, "libs/one");
+    git(one, "commit", "-qm", "fix: only here", "--allow-empty");
+    git(tree, "commit", "-qam", "fix: library");
+    git(tree, "push", "-q", "origin", "fix/cart");
+    expect(names()).toEqual(["fix/cart"]);
+    git(one, "push", "-q", "origin", "HEAD:refs/heads/fix");
+    expect(names()).toEqual([]);
+
+    const deep = join(folder, "libs/one/deep/inner");
+    writeFileSync(join(deep, "new.ts"), "export {};\n");
+    expect(names()).toEqual(["main"]);
+    git(deep, "add", ".");
+    git(deep, "stash");
+    expect(names()).toEqual(["main"]);
+    git(deep, "stash", "drop", "-q");
+    expect(names()).toEqual([]);
+    git(deep, "commit", "-qm", "fix: deep", "--allow-empty");
+    git(folder, ...local, "deinit", "-q", "-f", "--all");
+    expect(names()).toEqual(["main"]);
+    git(
+      join(folder, ".git/modules/libs/one/modules/deep/inner"),
+      "--git-dir=.",
+      "--work-tree=.",
+      "push",
+      "-q",
+      "origin",
+      "HEAD:refs/heads/fix",
+    );
+    expect(names()).toEqual([]);
+
+    const own = join(folder, "own");
+    mkdirSync(own);
+    git(own, "init", "-q");
+    git(own, "commit", "-qm", "feat: own", "--allow-empty");
+    git(folder, "add", "own");
+    git(folder, "commit", "-qm", "feat: own");
+    git(folder, "push", "-q", "origin", "main:refs/heads/own");
+    expect(names()).toEqual(["main"]);
+  }, 60_000);
+
   it("doesn't wait for what a setup command leaves running, and repeats it when asked", () => {
     const { home, call, report } = machine();
     const folder = join(home, "projects", "shop");

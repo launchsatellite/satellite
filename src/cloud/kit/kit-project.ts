@@ -18,6 +18,7 @@ import { shownWorktreeName } from "../../shared/workspace-name.ts";
 import { copyId, problemChars, unpushedNames, type CopyReport } from "../kit-calls.ts";
 import { kitHome, projectFolder, readExisting, readJson, writeJson } from "./kit-folders.ts";
 import { run } from "./kit-run.ts";
+import { submodulesHoldWork } from "./kit-submodules.ts";
 
 export type CopyRecord = z.output<typeof copyRecord>;
 
@@ -33,6 +34,7 @@ export const recordFile = join(kitHome, "copy.json");
 export const variablesFile = join(kitHome, "variables.json");
 const nameChars = 255;
 const gitMs = 30_000;
+const submodulesMs = 10_000;
 const detachedName = "detached";
 const inSlot = createSlots(4);
 
@@ -151,11 +153,18 @@ async function findUnpushed(
     .slice(1)
     .filter(({ path, prunable }) => !read.has(path) && !(prunable && !existsSync(path)))
     .map(({ path, branch }) => branch ?? basename(path));
-  const changed = views.flatMap(({ key, branch, changed: count }) =>
-    count === 0 ? [] : [branch ?? basename(folders.get(key) ?? project.path)],
+  const until = Date.now() + submodulesMs;
+  const changed = await Promise.all(
+    views.map(async ({ key, branch, changed: count }) => {
+      const folder = folders.get(key) ?? project.path;
+      const holds = count !== 0 || (await submodulesHoldWork(folder, until).catch(() => true));
+      return holds ? [branch ?? basename(folder)] : [];
+    }),
   );
   const stashed = (await lines(project.path, "stash", "list")).length > 0 ? ["git-stash"] : [];
-  const names = [...new Set([...branches, ...detached.flat(), ...changed, ...unread, ...stashed])]
+  const names = [
+    ...new Set([...branches, ...detached.flat(), ...changed.flat(), ...unread, ...stashed]),
+  ]
     .map((name) => visibleText(name).trim().replace(/\s+/g, "-").slice(0, nameChars))
     .map((name) => name || "folder");
   return {
