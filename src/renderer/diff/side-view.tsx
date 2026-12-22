@@ -2,10 +2,11 @@ import { editor } from "monaco-editor/editor/editor.api";
 import "monaco-editor/features/codicon/register";
 import "monaco-editor/features/diffEditor/register";
 import "monaco-editor/languages/definitions/register.all";
-import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { onThemeChange } from "../ui/shown-theme.ts";
 import { diffLanguage } from "./diff-language.ts";
 import { applyMonacoTheme } from "./monaco-environment.ts";
+import { flowOptions, joinFlow, type EditorFlow, type JoinedFlow } from "./editor-flow.ts";
 import {
   CutShort,
   chosenLines,
@@ -14,11 +15,13 @@ import {
   plainModel,
   gitLineCount,
   pointsAtLine,
+  revealInEditor,
   revealNoted,
   stepTo,
   type DiffHandle,
   type DiffSide,
   type NoteLines,
+  type RevealLines,
 } from "./read-only-editor.tsx";
 import { drawnColumns, readOnlyOptions } from "./read-only-options.ts";
 
@@ -28,8 +31,9 @@ interface SideViewProps {
   path: string;
   label: string;
   noted?: readonly NoteLines[];
-  handle?: Ref<DiffHandle>;
+  handle?: Ref<DiffHandle> | undefined;
   onMoved?: () => void;
+  flow?: EditorFlow | undefined;
 }
 
 const sideLook = {
@@ -59,6 +63,7 @@ export function SideView({
   noted = noNotes,
   handle,
   onMoved,
+  flow,
 }: SideViewProps) {
   const stepping = useRef(false);
   const moved = useRef(onMoved);
@@ -71,12 +76,23 @@ export function SideView({
   const stepped = useRef(false);
   const pointed = useRef(false);
   const notes = useRef<editor.IEditorDecorationsCollection>(null);
+  const joined = useRef<JoinedFlow>(null);
   const [cutShort, setCutShort] = useState(false);
+
+  const reveal = useCallback<RevealLines>((side, first, last) => {
+    (joined.current?.bring ?? revealInEditor)(side, first, last);
+  }, []);
 
   useImperativeHandle(
     handle,
     () => ({
-      step: (direction) => {
+      ready: (run) => {
+        run();
+      },
+      focus: () => {
+        created.current?.focus();
+      },
+      step: (direction, edge) => {
         const made = created.current;
         const model = made?.getModel() ?? null;
         if (made === null || model === null) return null;
@@ -87,6 +103,8 @@ export function SideView({
           last === 0 ? [] : [{ start: 1, end: last }],
           stepped.current,
           direction,
+          edge,
+          reveal,
         );
         stepping.current = false;
         if (step !== null) {
@@ -104,17 +122,21 @@ export function SideView({
         const made = created.current;
         if (made === null || lines.side !== side) return;
         pointed.current = true;
-        revealNoted(made, lines);
+        revealNoted(made, lines, reveal);
       },
     }),
-    [side],
+    [side, reveal],
   );
 
   useEffect(() => {
     const element = host.current;
     if (element === null) return;
     applyMonacoTheme();
-    const made = editor.create(element, { ...readOnlyOptions, lineDecorationsWidth: 20 });
+    const made = editor.create(element, {
+      ...readOnlyOptions,
+      ...(flow === undefined ? {} : flowOptions),
+      lineDecorationsWidth: 20,
+    });
     created.current = made;
     made.onMouseDown(({ target }) => {
       if (!pointsAtLine(made, target)) return;
@@ -128,9 +150,12 @@ export function SideView({
     made.onDidChangeCursorSelection((event) => {
       if (event.source === "keyboard") pointed.current = true;
     });
+    if (flow !== undefined) joined.current = joinFlow(flow, element, [made], made, () => true);
     const stopTheme = onThemeChange(applyMonacoTheme);
     return () => {
       stopTheme();
+      joined.current?.stop();
+      joined.current = null;
       const model = made.getModel();
       made.dispose();
       model?.dispose();
@@ -138,7 +163,7 @@ export function SideView({
       notes.current = null;
       shownPath.current = null;
     };
-  }, []);
+  }, [flow]);
 
   useEffect(() => {
     created.current?.updateOptions({ ariaLabel: label });
