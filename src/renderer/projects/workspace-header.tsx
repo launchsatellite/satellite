@@ -28,6 +28,7 @@ interface WorkspaceHeaderProps {
   ahead: number | null;
   behind: number | null;
   lines: LineTotals | null;
+  linesBase: string | null;
   pullRequest: PullRequestFound | null;
   processes: number;
   step: NextStepKind | null;
@@ -74,6 +75,7 @@ export function WorkspaceHeader({
   ahead,
   behind,
   lines,
+  linesBase,
   pullRequest,
   processes,
   step,
@@ -154,8 +156,8 @@ export function WorkspaceHeader({
               variant="ghost"
               size="small"
               testId="header-changes"
-              label={lineWords(lines)}
-              tooltip={lineWords(lines)}
+              label={lineWords(lines, linesBase)}
+              tooltip={lineWords(lines, linesBase)}
               onClick={onShowChanges}
               className={readoutButton}
             >

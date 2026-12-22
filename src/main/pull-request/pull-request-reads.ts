@@ -38,6 +38,7 @@ import { branchFacts, isPushed, type BranchFacts } from "./pushed-branch.ts";
 
 export interface PullRequests {
   handlers: Pick<BridgeHandlers, "pullRequest.read" | "pullRequest.log">;
+  baseOf(workspace: WorkspaceRef, branch: string): string | null;
   dismiss(workspace: WorkspaceRef, owner: BridgeOwner): void;
   stopReads(covers: (folder: string) => boolean): Promise<void>;
   stopAll(): Promise<void>;
@@ -53,12 +54,18 @@ interface Options {
   after?: (ms: number) => Promise<void>;
 }
 
+interface KnownBase {
+  branch: string;
+  base: string;
+}
+
 interface Remembered {
   answer: PullRequestAnswer;
   at: number;
   folder: string;
   workspace: WorkspaceRef;
   kept: PullRequestFound | null;
+  base: KnownBase | null;
   branch: string | null;
   place: PullRequestPlace | null;
   verified: string | null;
@@ -119,6 +126,12 @@ function unavailable(reason: PullRequestTrouble): PullRequestAnswer {
 
 function absent(reason: Absence["reason"]): Absence {
   return { kind: "absent", reason };
+}
+
+export function knownBase(answer: PullRequestAnswer, before: KnownBase | null): KnownBase | null {
+  if (answer.kind === "unavailable") return before;
+  if (answer.kind === "absent" || answer.branch === null || answer.base === null) return null;
+  return { branch: answer.branch, base: answer.base };
 }
 
 async function settledAbsence(
@@ -274,6 +287,7 @@ export function createPullRequests({
       answer,
       at: now(),
       kept,
+      base: knownBase(answer, before?.base ?? null),
       branch: keeps ? before.branch : branch,
       place: answer.kind === "found" ? place : keeps ? before.place : null,
       verified: answer.kind === "found" ? verified : keeps ? before.verified : null,
@@ -583,6 +597,10 @@ export function createPullRequests({
 
   return {
     sweepStale,
+    baseOf(workspace, branch) {
+      const known = memory.get(keyOf(workspace))?.base;
+      return known?.branch === branch ? known.base : null;
+    },
     dismiss(workspace, owner) {
       const key = keyOf(workspace);
       const needs = memory.get(key)?.kept?.needs ?? [];

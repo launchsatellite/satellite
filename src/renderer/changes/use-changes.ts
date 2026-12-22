@@ -130,6 +130,7 @@ export function useChanges(
   reading: boolean,
   finished: string,
   visit: number | null,
+  pullRequestBase: string | null,
 ): ListedChanges & { header: Header | undefined } {
   const [kept, setKept] = useState<ReadonlyMap<string, ListedPlace>>(new Map());
   const [freshPlace, setFreshPlace] = useState<string | null>(null);
@@ -139,7 +140,11 @@ export function useChanges(
   const [header, setHeader] = useState<Header | null>(null);
   const refresh = useRef<() => void>(() => undefined);
   const calm = useRef<() => void>(() => undefined);
-  const seen = useRef<{ place: string | null; finished: string }>({ place: null, finished });
+  const seen = useRef<{ place: string | null; finished: string; pullRequestBase: string | null }>({
+    place: null,
+    finished,
+    pullRequestBase,
+  });
   const projectId = workspace?.projectId;
   const key = workspace?.workspace;
   const place = workspace === null ? null : changesPlace(workspace, view);
@@ -220,11 +225,11 @@ export function useChanges(
 
   useEffect(() => {
     const before = seen.current;
-    seen.current = { place, finished };
-    if (before.place === place && before.finished !== finished && finished !== "") {
-      refresh.current();
-    }
-  }, [place, finished]);
+    seen.current = { place, finished, pullRequestBase };
+    if (before.place !== place) return;
+    const turnEnded = before.finished !== finished && finished !== "";
+    if (turnEnded || before.pullRequestBase !== pullRequestBase) refresh.current();
+  }, [place, finished, pullRequestBase]);
 
   useEffect(() => {
     if (visit !== null) calm.current();

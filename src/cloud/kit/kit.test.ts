@@ -102,6 +102,42 @@ describe.skipIf(process.platform === "win32")("the script in a copy", () => {
     });
   }, 60_000);
 
+  it("compares with the pull request's base in the asks that follow its read", () => {
+    const { home, git, call } = machine();
+    git(join(home, "seed"), "branch", "dev");
+    call("prepare", { ...prepared, setup: "" });
+    call("make", {});
+    const folder = join(home, "projects", "shop");
+    git(folder, "switch", "-qc", "fix/cart");
+    git(folder, "push", "-q", "origin", "fix/cart");
+    const workspace = { projectId: copy, workspace: "main" };
+    const list = { channel: "changes.list", request: { workspace, view: "branch" } };
+    const listedBase = () =>
+      z
+        .object({ value: z.object({ base: z.string() }) })
+        .parse(JSON.parse(call("ask", list).stdout)).value.base;
+    expect(listedBase()).toBe("origin/main");
+    const view = {
+      number: 7,
+      url: "https://github.com/acme/shop/pull/7",
+      state: "OPEN",
+      baseRefName: "dev",
+      headRefName: "fix/cart",
+      isCrossRepository: false,
+      checks: [],
+    };
+    const nodes = [{ number: 7, state: "OPEN", authorAssociation: "OWNER" }];
+    const threads = { data: { repository: { pullRequests: { nodes } } } };
+    writeFileSync(join(home, "view.json"), JSON.stringify(view));
+    writeFileSync(join(home, "threads.json"), JSON.stringify(threads));
+    const answers =
+      '#!/bin/sh\n[ "$1" = pr ] && cat "$HOME/view.json" || cat "$HOME/threads.json"\n';
+    writeFileSync(join(home, "bin", "gh"), answers);
+    const read = { channel: "pullRequest.read", request: { workspace, detail: false } };
+    expect(JSON.parse(call("ask", read).stdout)).toMatchObject({ value: { kind: "found" } });
+    expect(listedBase()).toBe("origin/dev");
+  }, 60_000);
+
   it("names every piece of work that isn't on GitHub, wherever it sits", () => {
     const { home, git, call, report } = machine();
     call("prepare", { ...prepared, setup: "" });

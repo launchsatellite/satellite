@@ -1,10 +1,13 @@
+import { visibleText } from "../../shared/visible-text.ts";
+
 export interface LineTotals {
   added: number;
   removed: number;
 }
 
-export function lineWords({ added, removed }: LineTotals): string {
-  return `${String(added)} added, ${String(removed)} removed`;
+export function lineWords({ added, removed }: LineTotals, base: string | null = null): string {
+  const words = `${String(added)} added, ${String(removed)} removed`;
+  return base === null ? words : `${words} against ${visibleText(base)}`;
 }
 
 export function LineCounts({ lines }: { lines: LineTotals }) {

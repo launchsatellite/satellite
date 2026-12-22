@@ -1,10 +1,11 @@
 import { execFile } from "node:child_process";
-import { chmod, mkdtemp, realpath, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { chmod, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, it, vi } from "vitest";
-import { currentBranch, headOid, mergeBase, resolveBase } from "./change-base.ts";
+import { currentBranch, headOid, mergeBase, resolveBase as resolve } from "./change-base.ts";
 
 vi.mock("../platform/user-environment.ts", () => ({
   userEnvironment: () =>
@@ -18,6 +19,11 @@ vi.mock("../platform/user-environment.ts", () => ({
 }));
 
 const run = promisify(execFile);
+
+async function resolveBase(root: string, folder: string, into: string | null = null) {
+  const [head = null, branch = null] = await Promise.all([headOid(folder), currentBranch(folder)]);
+  return resolve(root, folder, { head, branch, into });
+}
 
 async function sandbox() {
   const base = await realpath(await mkdtemp(join(tmpdir(), "satellite-base-")));
@@ -97,12 +103,164 @@ describe("resolveBase", { timeout: 30_000 }, () => {
     expect(await resolveBase(root, folder)).toEqual({ kind: "none", why: "main-detached" });
   });
 
+  it("compares a fresh workspace with what the remote holds when git records no default for it", async () => {
+    const { base, env, git, repository } = await sandbox();
+    const root = await repository("root");
+    const bare = join(base, "bare.git");
+    await run("git", ["init", "-q", "--bare", "-b", "main", bare], { env });
+    await git(root, "remote", "add", "origin", bare);
+    const folder = join(base, "work");
+    const local = await git(root, "rev-parse", "main");
+    await git(root, "worktree", "add", "-q", "-b", "early", join(base, "early"));
+    expect(await resolveBase(root, join(base, "early"))).toEqual({
+      kind: "base",
+      base: { ref: "refs/heads/main", name: "main", branch: "main", oid: local },
+    });
+    await git(root, "push", "-q", "-u", "origin", "main");
+    const mate = join(base, "mate");
+    await run("git", ["clone", "-q", bare, mate], { env });
+    await writeFile(join(mate, "file.txt"), "merged by someone else\n");
+    await git(mate, "commit", "-q", "-am", "merged by someone else");
+    await git(mate, "push", "-q");
+    const merged = await git(mate, "rev-parse", "HEAD");
+    await git(root, "fetch", "-q", bare, "+refs/heads/main:refs/remotes/origin/main");
+    await git(root, "worktree", "add", "-q", "--no-track", "-b", "work", folder, "origin/main");
+    expect(await resolveBase(root, folder)).toEqual({
+      kind: "base",
+      base: { ref: "refs/remotes/origin/main", name: "origin/main", branch: "main", oid: merged },
+    });
+    expect(await resolveBase(root, root)).toEqual({ kind: "none", why: "main-workspace" });
+  });
+
   it("has no base for the main workspace without a remote", async () => {
     const { git, repository } = await sandbox();
     const root = await repository("root");
     expect(await resolveBase(root, root)).toEqual({ kind: "none", why: "main-workspace" });
     await git(root, "remote", "add", "origin", "https://example.invalid/repo.git");
     expect(await resolveBase(root, root)).toEqual({ kind: "none", why: "main-workspace" });
+  });
+});
+
+describe("a workspace cut from another branch", { timeout: 60_000 }, () => {
+  async function team() {
+    const { base, env, git, repository } = await sandbox();
+    const upstream = await repository("upstream");
+    const commit = async (folder: string, name: string) => {
+      await writeFile(join(folder, `${name}.txt`), `${name}\n`);
+      await git(folder, "add", ".");
+      await git(folder, "commit", "-q", "-m", name);
+    };
+    await git(upstream, "switch", "-q", "-c", "dev");
+    await commit(upstream, "dev-work");
+    await git(upstream, "switch", "-q", "main");
+    const root = join(base, "root");
+    await run("git", ["clone", "-q", upstream, root], { env });
+    const cut = async (name: string, from: string) => {
+      const folder = join(base, name);
+      await git(root, "worktree", "add", "-q", "--no-track", "-b", name, folder, from);
+      return folder;
+    };
+    const baseOf = async (folder: string, into?: string) => {
+      const found = await resolveBase(root, folder, into);
+      return found.kind === "base" ? found.base.name : found;
+    };
+    return { git, root, upstream, commit, cut, baseOf };
+  }
+
+  it("compares with the main folder's branch only while that branch is the closer one", async () => {
+    const { git, root, upstream, commit, cut, baseOf } = await team();
+    const work = await cut("work", "origin/dev");
+    expect(await baseOf(work)).toBe("origin/main");
+    await git(root, "switch", "-q", "dev");
+    expect(await baseOf(work)).toBe("origin/dev");
+    await commit(work, "mine");
+    await commit(root, "unpushed");
+    expect(await baseOf(work)).toBe("origin/dev");
+    expect(await baseOf(await cut("other", "origin/main"))).toBe("origin/main");
+    expect(await baseOf(root)).toBe("origin/main");
+    await git(root, "switch", "-q", "--detach");
+    expect(await baseOf(work)).toBe("origin/main");
+    await git(root, "switch", "-q", "dev");
+    await git(upstream, "merge", "-q", "--ff-only", "dev");
+    await git(root, "fetch", "-q");
+    expect(await baseOf(work)).toBe("origin/main");
+  });
+
+  it("takes a branch only this machine has, and never one cut from the workspace itself", async () => {
+    const { git, root, commit, cut, baseOf } = await team();
+    await git(root, "switch", "-q", "-c", "feature");
+    await commit(root, "feature-work");
+    const work = await cut("work", "feature");
+    expect(await baseOf(work)).toBe("feature");
+    await commit(work, "mine");
+    expect(await baseOf(work)).toBe("feature");
+    await git(root, "switch", "-q", "-c", "trying", "work");
+    expect(await baseOf(work)).toBe("origin/main");
+    await commit(work, "more");
+    await commit(root, "on top");
+    expect(await baseOf(work)).toBe("origin/main");
+  });
+
+  it("still knows a branch cut from the workspace after the workspace's last commit is amended", async () => {
+    const { git, root, commit, cut, baseOf } = await team();
+    const work = await cut("work", "origin/main");
+    await commit(work, "one");
+    await commit(work, "two");
+    await git(root, "switch", "-q", "-c", "trying", "work");
+    await git(work, "commit", "-q", "--amend", "-m", "two again");
+    expect(await baseOf(work)).toBe("origin/main");
+    await commit(work, "three");
+    expect(await baseOf(work)).toBe("origin/main");
+  });
+
+  it.each(["rebase", "merge"])(
+    "keeps the branch it came from after a %s, though this clone checked it out later",
+    async (join) => {
+      const { git, root, upstream, commit, cut, baseOf } = await team();
+      const work = await cut("work", "origin/dev");
+      await commit(work, "mine");
+      await git(upstream, "switch", "-q", "dev");
+      await commit(upstream, "dev-more");
+      await git(root, "fetch", "-q");
+      await git(root, "switch", "-q", "dev");
+      expect(await baseOf(work)).toBe("origin/dev");
+      await git(work, join, "-q", "origin/dev");
+      expect(await baseOf(work)).toBe("origin/dev");
+    },
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "never runs a program the repository's config names while it looks for the closer branch",
+    async () => {
+      const { git, root, cut, baseOf } = await team();
+      const marker = join(root, ".git", "ran");
+      const program = join(root, ".git", "program");
+      const signature = "-----BEGIN PGP SIGNATURE-----\\n\\nx\\n-----END PGP SIGNATURE-----\\n";
+      const script = `#!/bin/sh\ncat >/dev/null\ntouch '${marker}'\nprintf -- '${signature}'\necho '[GNUPG:] SIG_CREATED ' >&2\n`;
+      await writeFile(program, script, { mode: 0o700 });
+      await git(root, "config", "gpg.program", program);
+      await git(root, "switch", "-q", "-c", "feature");
+      await git(root, "commit", "-q", "--allow-empty", "-S", "-m", "signed feature");
+      const work = await cut("work", "feature");
+      await git(work, "commit", "-q", "--allow-empty", "-S", "-m", "signed work");
+      for (const key of ["core.pager", "diff.external", "core.fsmonitor"]) {
+        await git(root, "config", key, program);
+      }
+      await git(root, "config", "log.showSignature", "true");
+      await rm(marker);
+      expect(await baseOf(work)).toBe("feature");
+      expect(existsSync(marker)).toBe(false);
+      await git(root, "log", "-1");
+      expect(existsSync(marker)).toBe(true);
+    },
+  );
+
+  it("compares with the pull request's base first, when this clone has it", async () => {
+    const { root, cut, baseOf } = await team();
+    const work = await cut("work", "origin/dev");
+    expect(await baseOf(work, "dev")).toBe("origin/dev");
+    expect(await baseOf(work, "never-fetched")).toBe("origin/main");
+    expect(await baseOf(root, "dev")).toBe("origin/dev");
   });
 });
 
