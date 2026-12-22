@@ -87,7 +87,7 @@ describe("userEnvironment", () => {
     "stops waiting for a slow profile after 5 seconds and uses it once it ends, with no second read",
     async () => {
       const { freshUserEnvironment, userEnvironment, reads } = await start(
-        "sleep 7; PATH=/slow:$PATH",
+        "sleep 6; PATH=/slow:$PATH",
       );
       expect((await userEnvironment())["PATH"]).not.toMatch(/^\/slow:/);
       expect((await freshUserEnvironment())["PATH"]).toMatch(/^\/slow:/);
@@ -95,4 +95,12 @@ describe("userEnvironment", () => {
       expect(await reads()).toBe(1);
     },
   );
+
+  it.skipIf(process.platform !== "win32")("reads the registry's Path on Windows", async () => {
+    vi.stubEnv("Path", "C:\\Satellite");
+    vi.resetModules();
+    const { freshUserEnvironment } = await import("./user-environment.ts");
+    const { Path = "", PATH = Path } = await freshUserEnvironment();
+    expect(PATH.toLowerCase()).toMatch(/^c:\\satellite;.*\\system32/u);
+  });
 });
