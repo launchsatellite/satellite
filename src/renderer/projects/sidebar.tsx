@@ -72,6 +72,7 @@ interface SidebarProps {
   onSwap: (projectId: string, toCloud: boolean) => void;
   deck: ReactNode;
   inboxCount: number;
+  agentsShown: boolean;
   inboxShown: boolean;
   frameRight: number;
   updateVersion: string | null;
@@ -887,6 +888,7 @@ export function Sidebar({
   onSwap,
   deck,
   inboxCount,
+  agentsShown,
   inboxShown,
   frame,
   frameRight,
@@ -1163,7 +1165,7 @@ export function Sidebar({
           text="Agents"
           testId="open-agents"
           hint={false}
-          className={`flex-1 ${rowLook(false)}`}
+          className={`flex-1 ${rowLook(agentsShown)} ${agentsShown ? "text-fg" : ""}`}
         />
         <InboxButton count={inboxCount} shown={inboxShown} />
         <CommandButton

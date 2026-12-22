@@ -2735,7 +2735,13 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const centreAlone = () => {
     if (checking) return <ToolCheckCard onClose={closeCheck} />;
     if (projects === undefined) return null;
-    return <StartPage empty={projects.length === 0} canCreate={newWorkspaceIn !== undefined} />;
+    return (
+      <StartPage
+        empty={projects.length === 0}
+        canCreate={newWorkspaceIn !== undefined}
+        covered={settingsShown}
+      />
+    );
   };
   const centre = () => {
     if (!checking && boardShown) {
@@ -3082,7 +3088,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
             }}
           >
             <GuideLayer
-              step={guide.step}
+              step={guide.step === 1 && page?.kind === "new-workspace" ? null : guide.step}
               covered={frameLook.covered}
               focusAsk={guide.focusAsk}
               onNext={guide.next}
@@ -3167,6 +3173,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                   />
                 }
                 inboxCount={places === undefined ? 0 : inboxCount(inbox, places)}
+                agentsShown={page?.kind === "agents" || (boardShown && page === null && !checking)}
                 inboxShown={page?.kind === "inbox"}
               />
               <ColumnDivider

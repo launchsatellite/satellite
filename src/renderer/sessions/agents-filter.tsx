@@ -148,9 +148,11 @@ export function AgentsFilter({ projects, agents, chosen, onChange }: AgentsFilte
           </Chip>
         );
       })}
-      <span className="ml-auto flex-none pl-2 text-[12px] text-dim">
-        {platform === "mac" ? "⌘" : "Ctrl"} click adds a project
-      </span>
+      {chips.length > 1 && (
+        <span className="ml-auto flex-none pl-2 text-[12px] text-dim">
+          {platform === "mac" ? "⌘" : "Ctrl"} click adds a project
+        </span>
+      )}
     </div>
   );
 }
