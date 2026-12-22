@@ -28,7 +28,7 @@ When an agent asks a question, its workspace turns up in Inbox with an orange ic
 ## What you get
 
 - **One Inbox for every project.** It lists each workspace that waits on you, for an agent's question, a permission request or a pull request with failed checks, conflicts or requested changes.
-- **Your agents as they are.** Each one runs in a real terminal with its own interface, so a feature it ships works here the same day. You can add any agent that starts from a command.
+- **Your agents as they are.** Each one runs in a real terminal with its own interface, so a feature it ships works here the same day. You can add any agent that starts from a command, and it reaches Inbox too if it reports its status.
 - **The work beside the agent.** Changes, files, commits, running processes and the pull request stay current while it builds.
 - **Every session on one page.** Agents shows them as a list, or as a board of live terminals you can type into.
 - **Extensions.** Put a tool of your own next to your agents. Its views are small web pages in a sandbox, simple enough to ask an agent for, and a helper program runs only after you approve its exact command. [EXTENSIONS.md](EXTENSIONS.md) has the contract.
