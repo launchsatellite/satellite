@@ -1,7 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type ProcessEntry, readProcessTable } from "./process-table.ts";
+import { type ProcessEntry, psTimeoutMs, readProcessTable } from "./process-table.ts";
 import {
   type Delivery,
   type Prepare,
@@ -12,7 +12,7 @@ import {
   endUnixTree,
   endWindowsChild,
   endWindowsTree,
-  subtreeStopBoundMs,
+  forceKillGraceMs,
   StopNotConfirmed,
   StopRefused,
 } from "./process-tree.ts";
@@ -143,6 +143,8 @@ function startedProcess(script: string): Promise<{ child: ChildProcess; grandchi
 
 const parentWithChild = (childScript: string) =>
   `const c = require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(childScript)}], { stdio: 'ignore' }); console.log(c.pid); setTimeout(() => {}, 60_000);`;
+
+const subtreeStopBoundMs = forceKillGraceMs + 4 * psTimeoutMs;
 
 describe.skipIf(process.platform === "win32")("endSubtree", () => {
   it("ends a process and its child and leaves its parent and its sibling running", async () => {
