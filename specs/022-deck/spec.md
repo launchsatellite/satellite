@@ -28,7 +28,7 @@ Everything in Satellite belongs to a project, so a question about your week, res
 
 ### Inside the Deck
 
-- The Deck opens in the centre the way a workspace does. Its header is the Twin mark at 14px, Deck in semibold and the folder in Geist Mono `dim`, then the running process count when above 0 and the `more` menu, with Show in the file manager. It has no branch, no lines, no pull request, no next step and no Project settings.
+- The Deck opens in the centre the way a workspace does. Its header is the Twin mark at 14px, Deck in semibold and the folder in Geist Mono `dim`, then the running process count when above 0 and the `more` menu, with Show in the file manager and, as [024](../024-cloud/spec.md) says, Add a cloud copy. It has no branch, no lines, no pull request, no next step and no Project settings.
 - Its sessions are tabs, as in any workspace, with every agent of [017](../017-agent-choice/spec.md) in the plus menu, resume of Claude Code and Codex conversations started there, the Terminal tab of [016](../016-terminal/spec.md) and open files.
 - The rail's first tab reads Deck and holds Files ([007](../007-files/spec.md)) for the Deck's folder, read only, with no Git letters, and Running ([009](../009-running-processes/spec.md)) for what its sessions started. Ready, Changes, Commits and Worktrees are left out. Extension rail views follow as tabs, and an extension view sees the Deck as its context, as Decisions says.
 - An empty Deck shows one sentence, Your room in Satellite, its line Ask anything, try an idea, shape Satellite. One folder that's yours., and the large button that starts the last used agent, with its chevron to pick any other, as in a workspace.

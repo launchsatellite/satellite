@@ -4,7 +4,7 @@ Status **In progress** · Depends on **011, 012**
 
 ## Why
 
-A new version reaches people today only when they notice it, download it and install it over the old one, so most stay on whatever they first installed, fixes and security patches included. Now that releases are signed, Satellite can do what good desktop software does. It fetches each new version quietly, says once in the title bar that it is ready, and installs it when you quit or the moment you choose, never by itself while agents run.
+Fixes and security patches only help people who run them, and few people look for a new version by hand. Satellite fetches each new version quietly, says once in the title bar that it is ready, and installs it when you quit or the moment you choose, never by itself while agents run.
 
 ## Scope
 
@@ -46,9 +46,9 @@ A Satellite feature is accepted on macOS, Windows and Linux.
 - [x] A packaged build checks a feed, downloads a newer version, shows the mark, the command and the Settings sentence, and offers nothing for an equal or older version. Proof, a driver run on scenario `update-ready` with the stand-in updater.
 - [x] Off stops the scheduled checks, Check now still checks, and the choice comes back after a restart. Proof, the same driver run with the stand-in's log of checks, and `interface-file.test.ts` for the saved choice.
 - [x] A failed check or a download whose checksum differs leaves no mark and says why in Settings. Proof, driver runs on `update-ready` with the stand-in offline and refusing a checksum, set by step `update-answer`.
-- [ ] Restart to update asks the quit question, worded for a restart, while a session works, then installs. Proof, a driver run where Restart to update installs and quits, the stand-in's log, and `quit-question.test.ts` for the wording. The driver answers every quit question itself, so a person sees the question with the first release after this one, and checks that Cancel leaves an open page, such as a profile with unsaved changes, as it was.
+- [ ] Restart to update asks the quit question, worded for a restart, while a session works, then installs. Proof, a driver run where Restart to update installs and quits, the stand-in's log, and `quit-question.test.ts` for the wording. The driver answers every quit question itself, so a person sees the question on an installed release with a newer one published, and checks that Cancel leaves an open page, such as a profile with unsaved changes, as it was.
 - [x] The schedule, the states and the sentences follow the rules above. Proof, `updates.test.ts`.
 - [x] A release uploads the `latest*.yml` files and the blockmaps, and each lists the packages beside it with their checksums. Proof, a manual run of the release workflow and its artifacts.
 - [x] A home that last ran an older version shows the toast once, its action reaches the link dialog with that release's address, a second launch shows nothing, and a fresh home and a build that never updates itself show nothing. Proof, driver runs on scenarios `updated`, `first-run` and `default`, `what-changed.test.ts` for the comparison and the once-only rule, and `interface-file.test.ts` for the stored version.
-- [ ] After a real update the toast names the new version once. Proof, a person with the first release after this one, updating from the release before it.
-- [ ] An installed release updates itself to the next one, on Restart to update and on quit, keeping projects, workspaces and settings. Proof, a person on each system with the first release after this one, the `.deb` included.
+- [ ] After a real update the toast names the new version once. Proof, a person updating an installed release to the next one.
+- [ ] An installed release updates itself to the next one, on Restart to update and on quit, keeping projects, workspaces and settings. Proof, a person on each system updating an installed release to the next one, the `.deb` included.

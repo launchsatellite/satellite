@@ -8,15 +8,15 @@ Agents stop when the laptop closes, and away from the desk there is no way to se
 
 ## Scope
 
-Until a person scrolls to Settings, Cloud, nothing of this runs, not even Vercel's command, and until they connect Vercel there Satellite reaches no network of its own. Once this Satellite has connected, it checks the account at launch. Settings shows the Cloud section and a project's menu offers Add a cloud copy, which leads there. Local projects work as they do today, with no account and no network of Satellite's own. The change that finishes this spec updates Hold no credentials, Leave the repository alone and Local first in `SATELLITE.md` to say what the cloud adds.
+Until a person scrolls to Settings, Cloud, nothing of this runs, not even Vercel's command, and until they connect Vercel there Satellite reaches no network of its own. Once this Satellite has connected, it checks the account at launch. Settings shows the Cloud section and a project's menu offers Add a cloud copy, which leads there. Local projects work as they do today, with no account and no network of Satellite's own.
 
 ### Connecting Vercel
 
-- Settings gains a section, Cloud, one column of cards that open from top to bottom, Vercel, GitHub, Agents, Web app and Cloud copies. A card that waits says what opens it, and the next step is always the one primary button.
+- Settings gains a section, Cloud, one column of cards that open from top to bottom, Vercel, Agents, Web app and Cloud copies. A card that waits says what opens it, and the next step is always the one primary button.
 - Connect Vercel runs Vercel's own `vercel login` and shows its code in the card. The command keeps the sign-in in the system's credential store. Satellite never reads it, and a `vercel` older than the first version that can keep it there is refused with a sentence naming both versions.
 - Everything Satellite makes sits in one Vercel project, `satellite-cloud`, in the team you pick. Satellite names that team and project on every call and touches nothing else in the account.
 - The card says who else is on the team. With others there, it names them, says they could open your copies and use the sign-ins inside, and offers Pick another team and Use anyway.
-- The card names the plan in grey and what the project used this month. One run lasts at most 45 minutes on Hobby and 24 hours on Pro, set by Vercel. At that limit a copy stops, even mid-task, keeps its files and stays asleep until you open it.
+- The card names the plan in grey. One run lasts at most 45 minutes on Hobby and 24 hours on Pro, set by Vercel. At that limit a copy stops, even mid-task, keeps its files and stays asleep until you open it.
 
 ### The base sandbox
 
@@ -40,7 +40,7 @@ Until a person scrolls to Settings, Cloud, nothing of this runs, not even Vercel
 
 - A project stays one plate. Its other place tucks under it as a second card with its icon, its name, Cloud or This Mac, which reads This computer on Windows and Linux, its pixel and its readout. Pressing that card swaps the two, so the place you work in is in front with its lead line and its worktrees. A cloud badge on the tile marks the cloud in front.
 - The machine speaks only through its grey readout, On with its time, Asleep, Waking, Stopping or Sleeps in. Colour stays with the agents, and only a copy that couldn't start takes `signal`, with the fix named.
-- The centre, the session tabs, the rail and Inbox work as for a local workspace, read from the copy. A cloud project has no archive, no profile choice and no extension helper, its worktrees are made by its agents, and its open files are read only. The rail's first panel is Cloud, with the size, when the copy stops at the latest, this month's use and the actions. The header carries a chip with the copy's state.
+- The centre, the session tabs, the rail and Inbox work as for a local workspace, read from the copy. A cloud project has no archive, no profile choice and no extension helper, its worktrees are made by its agents, and its open files are read only. The rail's first panel is Cloud, with the size, when the copy stops at the latest and the actions. The header carries a chip with the copy's state.
 - Cloud work that needs you joins the same Inbox with a Cloud chip and notifies like any other.
 - A project that exists only in the cloud is a quiet row with the badge and nothing tucked under. Its Project settings hold only the Cloud section. Clone to this Mac, or to this computer, clones its repository into a folder you pick.
 - The Deck can have a cloud copy of its own, a sandbox with no repository. It tucks under the Deck's plate, needs no GitHub sign-in, and its size, quiet time, Keep and network are set from its Cloud panel. The files of the two Decks stay apart.
@@ -100,5 +100,7 @@ A Satellite feature is accepted on macOS, Windows and Linux. Scenarios run again
 - [x] The web app works at the three widths, with the key strip on a touch keyboard. Proof, the `web-*` scenarios in Chromium at each width with touch emulated, and a live run of the joined web app on a real account.
 - [x] A sign-in left in the base by mistake is gone from a new copy. Proof, a test of the step that makes one.
 - [x] Remove names unpushed work, then deletes the sandbox and its snapshots and confirms both are gone. Proof, the real window against the stand-in and runs on a real account.
-
-It stays In progress until these are proven, the web app on real phones and in Safari, its home screen icon, Vercel's own command on Windows and Linux, and the base terminal's cut at 15 minutes on a real account.
+- [ ] The web app works on a real iPhone and a real Android phone and in Safari, and its icon opens it from the home screen. Proof, a person on each.
+- [ ] Connecting Vercel works with Vercel's own command on Windows. Proof, a person on Windows.
+- [ ] Connecting Vercel works with Vercel's own command on Linux. Proof, a person on Linux.
+- [ ] The base terminal ends at 15 minutes. Proof, a run on a real account.
