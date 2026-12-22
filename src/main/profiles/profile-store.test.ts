@@ -111,6 +111,7 @@ async function setUp() {
           codex: join(setup, "codex"),
           claudeJson: join(setup, ".claude.json"),
           claudeGiven: join(setup, "claude"),
+          console: join(setup, "config", "anthropic"),
         }),
       forgetSessions: (ids) => {
         if (cleaned.fail) return Promise.reject(new BridgeFailure("failed", "Not forgotten."));
@@ -247,6 +248,9 @@ describe("profile store", () => {
     expect(await refusal(store.chooseFolder(profile.id, "codex"))).toBe(sentence);
     picked.path = home;
     expect(await refusal(store.chooseFolder(profile.id, "codex"))).toBe(sentence);
+    await mkdir(join(setup, "config"));
+    picked.path = join(setup, "config");
+    expect(await refusal(store.chooseFolder(profile.id, "claude"))).toBe(sentence);
   });
 
   it("refuses a chosen folder another profile already uses", async () => {

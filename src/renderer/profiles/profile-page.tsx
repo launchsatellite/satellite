@@ -5,7 +5,12 @@ import type {
   ProfileView,
   ProjectView,
 } from "../../shared/bridge-contract.ts";
-import { profileLimits, profileTools, type ProfileTool } from "../../shared/profiles.ts";
+import {
+  consoleVariable,
+  profileLimits,
+  profileTools,
+  type ProfileTool,
+} from "../../shared/profiles.ts";
 import { projectHues, type ProjectHue } from "../../shared/project-glyph.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { invoke } from "../bridge/bridge-client.ts";
@@ -128,15 +133,23 @@ function EnvironmentBox({ environment }: { environment: Environment | "failed" |
               </div>
             </Tooltip>
           ))}
+          {environment.set.some(([name]) => name === consoleVariable) && (
+            <div className={comment}>
+              # the anthropic folder keeps a Claude Console sign-in, and the ant command&apos;s
+            </div>
+          )}
           {environment.removed.length > 0 && (
             <>
               <div className={comment}>
-                # removed, so a key from your shell can never stand in for the profile
+                # removed, so none of them picks another account for an agent
               </div>
-              <div className="text-sigfg">{environment.removed.join("  ")}</div>
+              <div className="[word-break:normal] text-sigfg">{environment.removed.join("  ")}</div>
             </>
           )}
           <div className={comment}># everything else exactly as your setup</div>
+          <div className={comment}>
+            # your shell&apos;s startup files can set any of these again in a Terminal tab
+          </div>
         </>
       )}
     </div>

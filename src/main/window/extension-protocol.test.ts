@@ -42,6 +42,7 @@ describe("serveExtension", () => {
     expect(policy).toContain("connect-src 'self'");
     expect(policy).toMatch(/frame-ancestors app:\/\/satellite$/);
     expect(policy).not.toContain("unsafe-eval");
+    expect(response.headers.get("Connection-Allowlist")).toBe("(response-origin)");
   });
 
   it("lets the dev server embed views only in development", () => {

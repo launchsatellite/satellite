@@ -89,7 +89,7 @@ Every call answers a promise. A refused call rejects with an error whose `code` 
 
 ## What a view can reach
 
-A view loads only from its own folder. Every response carries this policy, so a page can't loosen it.
+A view loads only from its own folder. Every response carries this policy, so a page can't loosen it, beside `Connection-Allowlist: (response-origin)`, which stops link hints and WebRTC from even looking up another host's name.
 
 ```text
 default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline';

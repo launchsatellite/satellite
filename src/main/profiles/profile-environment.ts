@@ -1,4 +1,10 @@
-import { profileTools, signInVariables, type ProfileTool } from "../../shared/profiles.ts";
+import { join } from "node:path";
+import {
+  consoleVariable,
+  profileTools,
+  signInVariables,
+  type ProfileTool,
+} from "../../shared/profiles.ts";
 import { environmentName } from "../platform/user-environment.ts";
 import type { StoredProfile } from "./profile-store.ts";
 
@@ -22,6 +28,7 @@ export function profileOverlay(profile: StoredProfile | undefined): Overlay {
     const folder = profile.parts[tool];
     if (folder === null) continue;
     set[folderVariables[tool]] = folder;
+    if (tool === "claude") set[consoleVariable] = join(folder, "anthropic");
     remove.push(...signInVariables[tool]);
   }
   return { set, remove };

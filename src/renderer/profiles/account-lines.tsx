@@ -117,6 +117,12 @@ export function AccountValue({ status, fallback }: { status: PartAsked; fallback
         </span>
       )}
       {folder !== null && <Path shown={folder.shown} full={folder.full} />}
+      {part?.state === "signed-out" && part.yourConsole === true && (
+        <span data-testid="your-console" className="mt-1 block text-[12px] text-dim">
+          The Claude Console sign-in on this computer belongs to your setup. Sign in to give this
+          profile its own.
+        </span>
+      )}
     </>
   );
 }
