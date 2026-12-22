@@ -41,8 +41,10 @@ function machine() {
   writeFileSync(join(bin, "gh"), gh);
   writeFileSync(join(bin, "flock"), "#!/bin/sh\nexit 1\n");
   for (const tool of ["gh", "flock"]) chmodSync(join(bin, tool), 0o755);
+  writeFileSync(join(home, ".bash_profile"), 'PATH="$HOME/bin:$PATH"\n');
   const env = {
     HOME: home,
+    SHELL: "/bin/bash",
     SEED: seed,
     PATH: `${bin}${delimiter}${process.env["PATH"] ?? ""}`,
     GIT_CONFIG_NOSYSTEM: "1",
@@ -79,7 +81,6 @@ describe.skipIf(process.platform === "win32")("the script in a copy", () => {
   it("clones, runs the setup and shows the project with its worktrees", () => {
     const { home, git, call, report } = machine();
     writeFileSync(join(home, "bin", "grok"), "#!/bin/sh\n", { mode: 0o755 });
-    writeFileSync(join(home, ".bash_profile"), 'PATH="$HOME/bin:$PATH"\n');
     expect(call("prepare", prepared).status).toBe(0);
     expect(call("make", {}).status).toBe(0);
     const folder = join(home, "projects", "shop");
@@ -403,7 +404,6 @@ describe.skipIf(process.platform === "win32")("the script in a copy", () => {
   it("hands variables to the setup and to new sessions as they are, and only good ones", () => {
     const { home, call, report } = machine();
     writeFileSync(join(home, "bin", "tmux"), tmux, { mode: 0o755 });
-    writeFileSync(join(home, ".bash_profile"), 'PATH="$HOME/bin:$PATH"\n');
     const value = '$(touch made) `id` "q" \\ ; é';
     const variables = [
       { name: "word", value },
@@ -450,7 +450,6 @@ describe.skipIf(process.platform === "win32")("the script in a copy", () => {
 if [[ " $* " == *" list-panes "* && -f $HOME/title ]]; then printf '${copy}\\t1\\t1\\t1\\t%s\\n' "$(cat "$HOME/title")"; exit 0; fi
 ${tmux.slice(tmux.indexOf("\n") + 1)}`;
     writeFileSync(join(home, "bin", "tmux"), panes, { mode: 0o755 });
-    writeFileSync(join(home, ".bash_profile"), 'PATH="$HOME/bin:$PATH"\n');
     call("prepare", { ...prepared, setup: "" });
     call("make", {});
     const open = {
