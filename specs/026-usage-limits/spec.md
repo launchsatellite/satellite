@@ -34,9 +34,9 @@ Warnings and notifications, limits of one model, credits and spending, switching
 
 ## Acceptance
 
-- [ ] Claude Code's and Codex's answers read into the right share and reset, and an answer that is changed, foreign, an API key's or an error shows nothing. Proof, `usage-limits.test.ts`.
-- [ ] Two asks for one account share an answer for a minute, an account check and a limits check never overlap, an old Claude Code is never asked, and an answer that reached the model ends the asking. Proof, `usage-limits.test.ts`.
-- [ ] The meters follow the session in front between Claude Code and Codex, show the profile's account, leave for an account with no limits, and open Settings, Profiles with the bars there. Proof, journey `profiles`.
-- [ ] Usual, nearly full and full read well in light and dark. Proof, by eye on scenario `profiles`.
-- [ ] Real Claude Code answers with no tokens used and running sessions stay signed in. Proof, a run on macOS.
+- [x] Claude Code's and Codex's answers read into the right share and reset, and an answer that is changed, foreign, an API key's or an error shows nothing. Proof, `usage-limits.test.ts`.
+- [x] Two asks for one account share an answer for a minute, an account check and a limits check never overlap, an old Claude Code is never asked, and an answer that reached the model ends the asking. Proof, `usage-limits.test.ts`.
+- [x] The meters follow the session in front between Claude Code and Codex, show the profile's account, leave for an account with no limits, and open Settings, Profiles with the bars there. Proof, journey `profiles`.
+- [x] Usual, nearly full and full read well in light and dark. Proof, by eye on scenario `profiles`.
+- [x] Real Claude Code answers with no tokens used and running sessions stay signed in. Proof, a run on macOS.
 - [ ] Real Codex answers, and both tools answer on Windows and Linux. A person checks.
