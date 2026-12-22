@@ -10,7 +10,7 @@ import type { RemoteWords } from "./worktree-words.ts";
 interface WorkspaceMenuProps {
   base: string | null;
   remote: RemoteWords | null;
-  branch: string | null;
+  copyable: boolean;
   archivable: boolean;
   onCopyBranch: () => void;
   onOpenChange: (open: boolean) => void;
@@ -20,7 +20,7 @@ interface WorkspaceMenuProps {
 export function WorkspaceMenu({
   base,
   remote,
-  branch,
+  copyable,
   archivable,
   onCopyBranch,
   onOpenChange,
@@ -62,7 +62,7 @@ export function WorkspaceMenu({
               icon="branch"
               label="Copy branch name"
               testId="copy-branch"
-              disabled={branch === null}
+              disabled={!copyable}
               onClick={onCopyBranch}
             />
             {told && (
