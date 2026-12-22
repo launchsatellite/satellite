@@ -4,11 +4,19 @@ import { describe, expect, it, vi } from "vitest";
 import { processesLimits, processRow } from "../../shared/bridge-contract.ts";
 import type { BridgeOwner } from "../bridge/registry.ts";
 import { parseLsof } from "../platform/listening-ports.ts";
-import { fixtureNow, lsofMacos, psMacos } from "../platform/process.test-fixture.ts";
+import {
+  fixtureNow,
+  lsofMacos,
+  psMacos,
+  runsOutsideTheFixtures,
+} from "../platform/process.test-fixture.ts";
 import { type ProcessEntry, parsePsTable, readProcessTable } from "../platform/process-table.ts";
 import type { SessionRoot } from "./listed-processes.ts";
 import { StopNotConfirmed, StopRefused } from "../platform/process-tree.ts";
 import { createProcesses, type RunningRoot } from "./processes-handlers.ts";
+
+const ownPid = process.pid;
+runsOutsideTheFixtures();
 
 const project = "6f1c2a7e-3b4d-4c5e-9f60-718293a4b5c6";
 const sessionOne = "0b8f6a52-5f0e-4f3a-8c5e-1d2b3c4d5e6f";
@@ -396,7 +404,7 @@ describe.skipIf(process.platform === "win32")("with real processes", () => {
         [programPid, await startOfPid(programPid), pageOne, "not-found"],
         [shellPid, await startOfPid(shellPid), pageOne, "not-found"],
         [strangerPid, await startOfPid(strangerPid), pageOne, "not-found"],
-        [process.pid, await startOfPid(process.pid), pageOne, "not-found"],
+        [ownPid, await startOfPid(ownPid), pageOne, "not-found"],
         [serverPid, await startOfPid(serverPid), pageTwo, "not-found"],
         [serverPid, (server.started ?? 0) + 5000, pageOne, "not-found"],
         [serverPid + 100_000, server.started ?? 0, pageOne, "not-found"],
