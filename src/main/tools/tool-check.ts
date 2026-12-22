@@ -3,10 +3,10 @@ import { stat } from "node:fs/promises";
 import { installCommand } from "../platform/install-commands.ts";
 import { runTool, type ResolvedCommand, type Tool } from "../platform/tools.ts";
 import { parseGhAuthStatus, type GhSignIn } from "./gh-auth.ts";
+import { atLeast, versionNumber } from "./tool-version.ts";
 
 const versionTimeoutMs = 20_000;
 const authTimeoutMs = 10_000;
-const versionLimit = 200;
 const firstWithActive = [2, 40, 0];
 const claudeMinimum = [2, 1, 78];
 const codexMinimum = [0, 172, 0];
@@ -109,18 +109,8 @@ async function readTools(): Promise<ToolCheck> {
   return { git, gh, claude };
 }
 
-function atLeast(version: string, minimum: readonly number[]): boolean {
-  const parts = version.split(".").map(Number);
-  const index = minimum.findIndex((part, at) => (parts[at] ?? 0) !== part);
-  return index === -1 || (parts[index] ?? 0) > (minimum[index] ?? 0);
-}
-
 export function authStatusArguments(ghVersion: string): string[] {
   return atLeast(ghVersion, firstWithActive) ? ["auth", "status", "--active"] : ["auth", "status"];
-}
-
-export function versionNumber(line: string): string {
-  return (/\d+(?:\.\d+)+/.exec(line)?.[0] ?? "").slice(0, versionLimit);
 }
 
 export function checkCodexAlone(): Promise<AgentState> {

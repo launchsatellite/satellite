@@ -481,6 +481,7 @@ export function createTerminalSessions({
           changeWork(session, known, (work) => rested(work, mainThread, Date.now()));
           return;
         case "StopFailure":
+        case "Interrupt":
         case "Interrupted":
         case "Exit":
           changeWork(session, known, (work) => allRested(work, Date.now()));
@@ -738,7 +739,10 @@ export function createTerminalSessions({
     return { kind: "resume", sessionId: recorded };
   };
 
-  const prepareHooks = async (session: WorkspaceSession): Promise<string | undefined> => {
+  const prepareHooks = async (
+    session: WorkspaceSession,
+    version: string | undefined,
+  ): Promise<string | undefined> => {
     const hooks = await listener;
     if (hooks === undefined) return undefined;
     const launchId = randomUUID();
@@ -753,7 +757,7 @@ export function createTerminalSessions({
     session.settingsFile = await writeSettingsFile(
       home,
       launchId,
-      hookSettings(hookUrl(hooks.port, launchId), secret),
+      hookSettings(hookUrl(hooks.port, launchId), secret, version),
     );
     return session.settingsFile;
   };
@@ -920,7 +924,8 @@ export function createTerminalSessions({
       );
     }
     if (isEnded(session)) return undefined;
-    const settingsFile = await prepareHooks(session);
+    const version = installed.state === "ready" ? installed.version : undefined;
+    const settingsFile = await prepareHooks(session, version);
     return {
       command,
       args: claudeArgs(start, settingsFile),
@@ -1360,6 +1365,7 @@ export function createTerminalSessions({
           .catch(() => undefined);
       }
       move(session, event);
+      if (event.name === "Interrupt" && session.state.status === "working") awaitQuiet(session);
     },
     roots() {
       return [...running].flatMap((session) => {

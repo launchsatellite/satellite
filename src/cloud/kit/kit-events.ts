@@ -47,7 +47,7 @@ const eventLine = z.object({
       place: place.optional(),
     }),
     z.object({ name: z.literal("StopFailure"), failure: turnFailure }),
-    z.object({ name: z.enum(["UserPromptSubmit", "Stop"]) }),
+    z.object({ name: z.enum(["UserPromptSubmit", "Stop", "Interrupt"]) }),
     z.object({
       name: z.enum(["AnswerKey", "DeclineKey", "Interrupted"]),
       since: z.int().nonnegative(),
@@ -158,8 +158,13 @@ export function storyOf(
       work = rested(work, event.agent, entry.at);
     }
     if (event.name === "Stop") work = rested(work, mainThread, entry.at);
-    if (event.name === "StopFailure" || event.name === "Interrupted")
+    if (
+      event.name === "StopFailure" ||
+      event.name === "Interrupt" ||
+      event.name === "Interrupted"
+    ) {
       work = allRested(work, entry.at);
+    }
   }
   return { state, places: workPlaces(work), reported, conversation, since, at };
 }

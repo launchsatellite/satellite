@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { firstMessage as firstMessageSchema } from "../../shared/bridge-contract.ts";
 import { isFullyQualified } from "../platform/paths.ts";
+import { atLeast } from "../tools/tool-version.ts";
 
 export type HookEventName = (typeof hookEvents)[number];
 export type ClaudeStart =
@@ -22,8 +23,10 @@ export const hookEvents = [
   "StopFailure",
   "SubagentStart",
   "SubagentStop",
+  "Interrupt",
 ] as const;
 
+const firstWithInterrupt = [2, 1, 335];
 const sessionIdSchema = z.uuid();
 const startFlags = { new: "--session-id", resume: "--resume" } as const;
 
@@ -46,10 +49,16 @@ export function claudeArgs(start: ClaudeStart, settingsFile: string | undefined)
   ];
 }
 
+export function hookEventsOf(version: string | undefined): HookEventName[] {
+  const interrupts = version !== undefined && atLeast(version, firstWithInterrupt);
+  return hookEvents.filter((event) => interrupts || event !== "Interrupt");
+}
+
 export function hookSettings(
   baseUrl: string,
   secret: string,
-): { hooks: Record<HookEventName, [{ hooks: [HttpHook] }]> } {
+  version: string | undefined,
+): { hooks: Partial<Record<HookEventName, [{ hooks: [HttpHook] }]>> } {
   const entry = (event: HookEventName): [{ hooks: [HttpHook] }] => [
     {
       hooks: [
@@ -63,16 +72,6 @@ export function hookSettings(
     },
   ];
   return {
-    hooks: {
-      UserPromptSubmit: entry("UserPromptSubmit"),
-      PermissionRequest: entry("PermissionRequest"),
-      PostToolUse: entry("PostToolUse"),
-      PostToolUseFailure: entry("PostToolUseFailure"),
-      Notification: entry("Notification"),
-      Stop: entry("Stop"),
-      StopFailure: entry("StopFailure"),
-      SubagentStart: entry("SubagentStart"),
-      SubagentStop: entry("SubagentStop"),
-    },
+    hooks: Object.fromEntries(hookEventsOf(version).map((event) => [event, entry(event)])),
   };
 }
