@@ -184,6 +184,7 @@ interface SessionCore {
   pressedAt?: string;
   submittedAt?: number;
   prompted?: boolean;
+  startedAt: number;
   outputAt: number;
   writesFreeAt: number;
   writeWaiting: boolean;
@@ -247,6 +248,7 @@ export const outputGapMs = 1500;
 export const writeCharsPerSecond = 1_048_576;
 const writesTooFast = "Satellite is still typing the last paste. Wait a moment, then paste again.";
 export const exitGraceMs = 1000;
+export const failedResumeMs = 10_000;
 const killBoundMs = ptyConnectBoundMs + treeKillBoundMs + 250;
 const stopBoundMs = killBoundMs + exitGraceMs + 250;
 const holdSaveMs = 1500;
@@ -268,7 +270,9 @@ function endingOf(session: Session, exitCode: number, signal: number | undefined
   const codeFails = exitCode !== 0 && (session.program !== "shell" || !started);
   const failed = codeFails || signal !== undefined;
   if (!failed || session.endedBySatellite) return "ended";
-  return started && session.resumed && session.hooks !== undefined && !session.hooked
+  const soon = performance.now() - session.startedAt <= failedResumeMs;
+  const refused = started && signal === undefined && soon;
+  return refused && session.resumed && session.hooks !== undefined && !session.hooked
     ? "resume-failed"
     : "unexpected";
 }
@@ -1102,6 +1106,7 @@ export function createTerminalSessions({
     }
     session.prompted = prompted;
     session.pty = pty;
+    session.startedAt = performance.now();
     running.add(session);
     const readReports = readsReports(session.program) ? createReportReader() : undefined;
     let answers = answersSupport(session.program);
@@ -1200,6 +1205,7 @@ export function createTerminalSessions({
       hooksOff: false,
       reported: false,
       typed: false,
+      startedAt: 0,
       outputAt: 0,
       writesFreeAt: 0,
       writeWaiting: false,
