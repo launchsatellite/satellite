@@ -527,13 +527,13 @@ export function createProfileStore({
         if (removing.has(profileId)) throw new BridgeFailure("not-found", noProfile);
       }
       const known = await knownIds();
-      const others = used
-        .filter(
-          (entry) =>
-            entry.projectId !== projectId && (known === undefined || known.has(entry.projectId)),
-        )
-        .slice(1 - projectLimit);
-      const next = profileId === null ? others : [...others, { projectId, profileId }];
+      const others = used.filter(
+        (entry) =>
+          entry.projectId !== projectId && (known === undefined || known.has(entry.projectId)),
+      );
+      const next = (profileId === null ? others : [...others, { projectId, profileId }]).slice(
+        -projectLimit,
+      );
       const unsettled =
         doubted.has(projectId) || [...removing.values()].some((moved) => moved.includes(projectId));
       const same =
