@@ -12,7 +12,13 @@ import {
 import { join, relative } from "node:path";
 import { restrictFileToUser } from "../platform/file-system.ts";
 import { isInsidePath } from "../platform/paths.ts";
-import { profileTools, signInVariables, type ProfileTool } from "../../shared/profiles.ts";
+import {
+  consoleVariable,
+  profileTools,
+  signInVariables,
+  type ProfileTool,
+} from "../../shared/profiles.ts";
+import { folderVariables } from "./profile-environment.ts";
 
 export interface YourSources {
   folder: string;
@@ -34,7 +40,10 @@ const listed: Record<ProfileTool, readonly string[]> = {
   codex: ["AGENTS.md", "prompts", "skills"],
 };
 const droppedSettings = ["apiKeyHelper", "awsAuthRefresh", "awsCredentialExport", "gcpAuthRefresh"];
-const droppedEnv = new Set(profileTools.flatMap((tool) => signInVariables[tool]));
+const droppedEnv = new Set([
+  consoleVariable,
+  ...profileTools.flatMap((tool) => [folderVariables[tool], ...signInVariables[tool]]),
+]);
 const pluginRecords = ["installed_plugins.json", "known_marketplaces.json"];
 const loginFiles = new Set([".credentials.json", "auth.json"]);
 

@@ -1,5 +1,6 @@
-import { stat } from "node:fs/promises";
+import { readdir, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { z } from "zod";
 import type { AccountStatus, BridgeResponse } from "../../shared/bridge-contract.ts";
 import { profileLimits, type ProfileTool } from "../../shared/profiles.ts";
@@ -87,6 +88,13 @@ function folderText(folder: string | null | undefined, fallback: string): string
 async function isFolder(path: string): Promise<boolean> {
   return stat(path).then(
     (found) => found.isDirectory(),
+    () => false,
+  );
+}
+
+async function holdsSignIn(consoleFolder: string): Promise<boolean> {
+  return readdir(join(consoleFolder, "credentials")).then(
+    (names) => names.some((name) => name.endsWith(".json")),
     () => false,
   );
 }
@@ -247,7 +255,13 @@ export function createStatusReader({
       claude: () => claudeStatus(overlay, folder),
       codex: () => codexStatus(overlay, folder, version),
     };
-    return withShown(await joined(tool, folder, fresh, asks[tool]), show);
+    const found = await joined(tool, folder, fresh, asks[tool]);
+    const yourConsole =
+      tool === "claude" &&
+      own !== undefined &&
+      found.state === "signed-out" &&
+      (await holdsSignIn((await folders()).console));
+    return withShown(yourConsole ? { ...found, yourConsole } : found, show);
   };
   return {
     async read(id, overlay, fresh = false) {

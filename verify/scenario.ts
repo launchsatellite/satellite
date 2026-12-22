@@ -81,6 +81,7 @@ export const homeVariables: ReadonlySet<string> = new Set([
   "HOME",
   "USERPROFILE",
   "CLAUDE_CONFIG_DIR",
+  "ANTHROPIC_CONFIG_DIR",
   "CODEX_HOME",
 ]);
 const runtimeVariables = new Set([

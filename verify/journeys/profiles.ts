@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
+import { signInVariables } from "../../src/shared/profiles.ts";
 import { chooseOption, type AppSession } from "../driver.ts";
 import type { Journey } from "../journeys.ts";
 import type { StandInEvent } from "../stand-ins/stand-in-log.ts";
@@ -19,7 +20,6 @@ type Start = Extract<StandInEvent, { type: "start" }>;
 
 const agentScript = join(import.meta.dirname, "..", "stand-ins", "agent.ts");
 const agentCommand = `"${process.execPath}" "${agentScript}"`;
-const claudeKeys = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"];
 const printSetup =
   process.platform === "win32"
     ? 'echo "cfg:$env:CLAUDE_CONFIG_DIR" "key:$($env:ANTHROPIC_API_KEY.Length)"'
@@ -71,10 +71,13 @@ function assertOnWork(start: Start, claudeFolder: string): void {
   const label = `${start.tool} ${start.args.join(" ")}`;
   assert.deepEqual(
     start.env?.folders,
-    { CLAUDE_CONFIG_DIR: claudeFolder },
+    {
+      CLAUDE_CONFIG_DIR: claudeFolder,
+      ANTHROPIC_CONFIG_DIR: join(claudeFolder, "anthropic"),
+    },
     `${label} got other folders`,
   );
-  const kept = start.env.signIn.filter((name) => claudeKeys.includes(name));
+  const kept = start.env.signIn.filter((name) => signInVariables.claude.includes(name));
   assert.deepEqual(kept, [], `${label} kept Claude Code's sign-in variables`);
 }
 
@@ -171,7 +174,9 @@ async function switchBack(session: AppSession): Promise<void> {
   await page.getByTestId("switch-profile-confirm").click();
   const claude = await startOf(session, ({ tool }) => tool === "claude", from, "Claude Code again");
   assert.deepEqual(claude.env?.folders, {}, "the restart kept a profile folder");
-  assert.ok(claude.env.signIn.includes("ANTHROPIC_API_KEY"), "your setup lost its key");
+  for (const name of ["ANTHROPIC_API_KEY", "ANTHROPIC_PROFILE"]) {
+    assert.ok(claude.env.signIn.includes(name), `your setup lost ${name}`);
+  }
   await gone(session, "mark-project-repo", "once the project was on your setup");
 }
 

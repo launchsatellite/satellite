@@ -51,6 +51,7 @@ describe("profiles.use", () => {
           codex: join(setup, "codex"),
           claudeJson: join(setup, ".claude.json"),
           claudeGiven: join(setup, "claude"),
+          console: join(setup, "anthropic"),
         }),
     });
     const refs = [
@@ -109,6 +110,7 @@ describe("profiles.use", () => {
           codex: join(setup, "codex"),
           claudeJson: join(setup, ".claude.json"),
           claudeGiven: join(setup, "claude"),
+          console: join(setup, "anthropic"),
         }),
     });
     for (const projectId of [switched, untouched]) {
