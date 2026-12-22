@@ -8,17 +8,18 @@ import { isInsidePath, samePath } from "../platform/paths.ts";
 import type { StoredProject, StoredWorkspace } from "../projects/projects-file.ts";
 import type { WorkspaceSessions } from "../terminal/terminal-sessions.ts";
 import { hasRemote, parseCount } from "./branch-tracking.ts";
-import { readStatus } from "./changed-files.ts";
+import { readStatus, type StatusEntry } from "./changed-files.ts";
 import { gitReadMs, runGit } from "./git-command.ts";
+import { holdsUnfinishedWork } from "./unfinished-work.ts";
 import { isOutsidePath, isWorktreeFolder, projectSegment } from "./worktree-folders.ts";
 import { listWorktrees, sharesRepository, type ListedWorktree } from "./worktree-list.ts";
 import {
-  boundaryInside,
-  refusedAsUnclean,
+  lookInside,
   removeWalked,
   uncheckedBecause,
   uncheckedFix,
   walkForRemoval,
+  type Inside,
   type Kept,
   type Walked,
 } from "./worktree-removal.ts";
@@ -27,20 +28,26 @@ export type InspectView = BridgeResponse<"workspaces.inspect">;
 export type ArchiveResult = BridgeResponse<"workspaces.archive">;
 type Submodules = InspectView["submodules"];
 interface Inspection {
-  view: Omit<InspectView, "boundary" | "sessions" | "fingerprint">;
+  view: Omit<InspectView, keyof Inside | "repositoryPaths" | "sessions" | "fingerprint">;
   core: string;
   identity: BornFolder;
+  entries: readonly StatusEntry[];
+  cleanLinks: readonly string[];
 }
 interface IndexRead {
-  hidden: number;
+  assumed: number;
+  skipped: string[];
   gitlinks: string[];
+  links: string[];
 }
 
 const shownFiles = 50;
 const pathLimit = 4096;
 const subjectLimit = 200;
 const shownSubjects = 5;
+const shownRepositories = 5;
 const gitlinkChecks = 1000;
+const skippedChecks = 10_000;
 const countCap = 1_000_000;
 const notOnAnyRef = ["--not", "--branches", "--remotes", "--tags", "--"];
 const notOnRemote = ["--not", "--remotes", "--"];
@@ -109,17 +116,39 @@ async function lossOf(root: string, folder: string, listed: ListedWorktree): Pro
 }
 
 export function parseIndex(stdout: string): IndexRead | undefined {
-  let hidden = 0;
+  let assumed = 0;
+  const skipped: string[] = [];
   const gitlinks: string[] = [];
+  const links: string[] = [];
   for (const line of stdout.split("\0")) {
     if (line === "") continue;
     const match = indexLine.exec(line);
     const [, tag, mode, path] = match ?? [];
     if (tag === undefined || mode === undefined || path === undefined) return undefined;
-    if (tag === "S" || tag !== tag.toUpperCase()) hidden += 1;
+    if (tag === "S" || tag === "s") skipped.push(path);
+    else if (tag !== tag.toUpperCase()) assumed += 1;
+    else if (mode === "120000") links.push(path);
     if (mode === "160000") gitlinks.push(path);
   }
-  return { hidden: Math.min(hidden, countCap), gitlinks };
+  return { assumed, skipped, gitlinks, links };
+}
+
+async function countPresent(folder: string, paths: readonly string[]): Promise<number> {
+  const known = new Map<string, boolean>();
+  let present = 0;
+  for (const path of paths) {
+    let place = "";
+    let there = true;
+    for (const part of path.split("/")) {
+      place = place === "" ? part : `${place}/${part}`;
+      there = known.get(place) ?? (await exists(join(folder, place)));
+      known.set(place, there);
+      if (!there) break;
+    }
+    if (there) present += 1;
+    if (known.size > skippedChecks) return paths.length;
+  }
+  return present;
 }
 
 async function readIndex(folder: string): Promise<IndexRead | undefined> {
@@ -210,6 +239,12 @@ async function readInspection(
   if (status === undefined) throw failure;
   const index = await readIndex(record.path);
   const submodules = await submodulesIn(record.path, index);
+  const hidden =
+    index === undefined
+      ? null
+      : Math.min(index.assumed + (await countPresent(record.path, index.skipped)), countCap);
+  const unfinished = await holdsUnfinishedWork(record.path);
+  if (unfinished === undefined) throw failure;
   const commits = await lossOf(project.path, record.path, listed);
   const branch = listed.detached ? null : listed.branch;
   const view = {
@@ -218,12 +253,9 @@ async function readInspection(
       .slice(0, shownFiles)
       .map(({ code, path }) => ({ code, path: path.slice(0, pathLimit) })),
     moreFiles: Math.min(Math.max(0, status.entries.length - shownFiles), countCap),
-    repositories: Math.min(
-      status.entries.filter(({ code, path }) => code === "??" && path.endsWith("/")).length,
-      countCap,
-    ),
-    hidden: index?.hidden ?? null,
+    hidden,
     submodules,
+    unfinished,
     commits,
     locked: listed.locked,
   };
@@ -235,11 +267,13 @@ async function readInspection(
     status.raw,
     view,
   ]);
-  return { identity, core, view };
+  const unclean = new Set(status.entries.map(({ path }) => path));
+  const cleanLinks = index?.links.filter((path) => !unclean.has(path)) ?? [];
+  return { identity, core, view, entries: status.entries, cleanLinks };
 }
 
-function fingerprintOf(core: string, sessions: number): string {
-  return hashOf([core, sessions]);
+function fingerprintOf(core: string, repositories: readonly string[], sessions: number): string {
+  return hashOf([core, repositories, sessions]);
 }
 
 function keptFailure(name: string, kept: Kept, linksRemoved: number): BridgeFailure {
@@ -269,28 +303,36 @@ function keptFailure(name: string, kept: Kept, linksRemoved: number): BridgeFail
   }
 }
 
+function submodulesFailure(name: string): BridgeFailure {
+  return new BridgeFailure(
+    "refused",
+    `${name} has submodules checked out, and git would delete their own history with it, so Satellite won't archive it. Push or copy what you need from it and its submodules, then remove it with git worktree remove --force in a terminal.`,
+  );
+}
+
 async function removeFromGit(
   root: string,
   walked: Extract<Walked, { kind: "walked" }>,
   name: string,
-  seenUnclean: boolean,
+  { entries, cleanLinks }: Inspection,
 ): Promise<void> {
   const { path } = walked;
   const removal = await removeWalked(root, walked, {
     force: false,
     locked: false,
-    forceWhenUnclean: seenUnclean,
+    agreed: entries,
+    cleanLinks,
   });
   if (removal.kind === "kept") throw keptFailure(name, removal.kept, removal.linksRemoved);
-  const { run, forced, linksRemoved } = removal;
-  if (!forced && !seenUnclean && refusedAsUnclean(run)) {
+  if (removal.kind === "changed") {
     throw new BridgeFailure(
       "refused",
-      linksRemoved > 0
+      removal.linksRemoved > 0
         ? `Something changed in ${name} since you looked, so git removed nothing. Links Satellite removed inside it are gone, and what they pointed to is untouched.`
         : `Something changed in ${name} since you looked. Here is the latest.`,
     );
   }
+  const { run, forced, linksRemoved } = removal;
   if (run === undefined) {
     throw new BridgeFailure(
       "failed",
@@ -298,10 +340,7 @@ async function removeFromGit(
     );
   }
   if (run.exitCode !== 0 && run.stderr.includes(submoduleAnswer)) {
-    throw new BridgeFailure(
-      "refused",
-      `${name} has submodules checked out, and git would delete their own history with it, so Satellite won't archive it.`,
-    );
+    throw submodulesFailure(name);
   }
   const listing = await listWorktrees(root);
   const listed = listing?.worktrees.some((worktree) => samePath(worktree.path, path));
@@ -332,8 +371,17 @@ export async function inspectWorkspace(
   sessions: number,
 ): Promise<InspectView> {
   const { view, core } = await readInspection(home, project, record);
-  const boundary = await boundaryInside(record.path);
-  return { ...view, boundary, sessions, fingerprint: fingerprintOf(core, sessions) };
+  const { boundary, repositories } = await lookInside(record.path);
+  return {
+    ...view,
+    boundary,
+    repositories: repositories.length,
+    repositoryPaths: repositories
+      .slice(0, shownRepositories)
+      .map((path) => path.slice(0, pathLimit)),
+    sessions,
+    fingerprint: fingerprintOf(core, repositories, sessions),
+  };
 }
 
 export async function archiveWorkspace(
@@ -350,19 +398,27 @@ export async function archiveWorkspace(
   );
   const lost = await sessions.lostInside(path);
   const seen = await readInspection(home, project, record);
-  if (fingerprintOf(seen.core, sessions.countInside(path)) !== fingerprint) throw changed;
+  const before = await walkForRemoval(path);
+  if (before.kind === "kept") throw keptFailure(name, before.kept, 0);
+  const shown = fingerprintOf(seen.core, before.repositories, sessions.countInside(path));
+  if (shown !== fingerprint) throw changed;
   if (seen.view.locked) {
     throw new BridgeFailure(
       "refused",
       `${name} is locked in git, so Satellite won't archive it. Run git worktree unlock on it first.`,
     );
   }
-  if (seen.view.submodules !== "none") {
+  if (seen.view.submodules === "checked-out") throw submodulesFailure(name);
+  if (seen.view.submodules === "unknown") {
     throw new BridgeFailure(
       "refused",
-      seen.view.submodules === "checked-out"
-        ? `${name} has submodules checked out, and git would delete their own history with it, so Satellite won't archive it.`
-        : `Satellite couldn't check whether ${name} has submodules checked out, so it won't archive it.`,
+      `Satellite couldn't check whether ${name} has submodules checked out, so it won't archive it. Try again, or remove it with git worktree remove in a terminal, which refuses while it has any.`,
+    );
+  }
+  if (seen.view.unfinished) {
+    throw new BridgeFailure(
+      "refused",
+      `${name} has work that only git's own folder for it keeps, such as changes a paused rebase stashed or commits on no branch, so Satellite won't archive it. Run git status there, finish or abort what is paused or put the commits on a branch, then archive it again.`,
     );
   }
   const unconfirmed = new BridgeFailure(
@@ -374,8 +430,9 @@ export async function archiveWorkspace(
   const walked = await walkForRemoval(path);
   if (walked.kind === "kept") throw keptFailure(name, walked.kept, 0);
   const latest = await readInspection(home, project, record);
-  if (latest.core !== seen.core) throw changed;
-  await removeFromGit(project.path, walked, name, latest.view.files.length > 0);
+  const same = hashOf(walked.repositories) === hashOf(before.repositories);
+  if (latest.core !== seen.core || !same) throw changed;
+  await removeFromGit(project.path, walked, name, latest);
   if (
     sameBornFolder(await bornFolder(path), latest.identity) &&
     (await isConfined(home, project, record))
