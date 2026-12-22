@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { extname, join, sep } from "node:path";
@@ -56,6 +56,10 @@ async function standInFetch(input: string | URL | Request, init?: RequestInit): 
     return Response.json({ error: { message: "slow" } }, { status: 429 });
   if (isMarked("vercel-down")) return new Response("down", { status: 500 });
   const body = typeof init?.body === "string" ? init.body : "";
+  if (body.includes('"report"') && isMarked("report-fails")) {
+    rmSync(join(home, "report-fails"));
+    return new Response("down", { status: 502 });
+  }
   const resume = address.searchParams.get("resume") === "true";
   const found = await answerSandboxes(
     join(home, "vercel"),

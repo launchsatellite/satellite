@@ -78,10 +78,12 @@ const exits = (heard: readonly unknown[]) => JSON.stringify(heard).includes("ter
 
 beforeEach(() => {
   vi.useFakeTimers();
+  vi.stubGlobal("navigator", { onLine: true });
 });
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 describe("createWebTerminals", () => {
@@ -225,6 +227,19 @@ describe("createWebTerminals", () => {
     drop(sockets.at(-1));
     await vi.advanceTimersByTimeAsync(0);
     expect(exits(heard)).toBe(true);
+  });
+
+  it("spends no try without a network and dials once it is back", async () => {
+    const { sockets, heard, asked, terminals } = await opened();
+    drop(sockets[0]);
+    vi.stubGlobal("navigator", { onLine: false });
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(asked).toHaveBeenCalledOnce();
+    expect(exits(heard)).toBe(false);
+    vi.stubGlobal("navigator", { onLine: true });
+    terminals.seen(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(asked).toHaveBeenCalledTimes(2);
   });
 
   it("leaves a sleeping copy alone, with no pass, no dial and no write", async () => {

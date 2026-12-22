@@ -68,6 +68,9 @@ export interface Cloud {
 const loginMs = 15 * 60_000;
 const answerMs = 30_000;
 const browserGapMs = 1000;
+const readAgainMs = 60_000;
+const notConnected = "Connect Vercel and pick a team first.";
+const checkable: ReadonlySet<CloudAccount["state"]> = new Set(["connected", "unread", "reading"]);
 const unread: ReadonlySet<CloudAccount["state"]> = new Set([
   "missing",
   "too-old",
@@ -103,6 +106,7 @@ export function createCloudAccount({
   let signingOut = false;
   let stopped = false;
   let lastBrowser = Number.NEGATIVE_INFINITY;
+  let readAgain: NodeJS.Timeout | undefined;
 
   const track = async <T>(work: Promise<T>): Promise<T> => {
     running.add(work);
@@ -135,11 +139,15 @@ export function createCloudAccount({
 
   const show = (next: CloudAccount) => {
     account = next;
-    if (next.state !== "reading") follow(usableTeam(next));
+    const team = usableTeam(next);
+    if (next.state !== "reading") follow(team);
+    clearTimeout(readAgain);
+    if (team === undefined) readAgain = setTimeout(() => void refresh(begin()), readAgainMs);
     tell();
   };
 
   const begin = (): AbortSignal => {
+    clearTimeout(readAgain);
     task.abort();
     task = new AbortController();
     reading = false;
@@ -232,9 +240,7 @@ export function createCloudAccount({
   };
 
   const checkTeam = async (): Promise<void> => {
-    if (account.state !== "connected") {
-      throw new BridgeFailure("refused", "Connect Vercel and pick a team first.");
-    }
+    if (!checkable.has(account.state)) throw new BridgeFailure("refused", notConnected);
     const signal = begin();
     await refresh(signal);
     if (signal.aborted) throw new BridgeFailure("limit", "Vercel changed meanwhile. Try again.");
@@ -242,6 +248,7 @@ export function createCloudAccount({
     if (team === undefined) {
       throw new BridgeFailure("failed", "Satellite couldn't check who is on that team. Try again.");
     }
+    if (account.state !== "connected") throw new BridgeFailure("refused", notConnected);
     if (team === null) {
       throw new BridgeFailure("refused", "Pick a team only you are on, or trust its people first.");
     }
