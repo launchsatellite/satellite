@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import type {
   BridgeResponse,
   PullRequestCheck,
@@ -155,28 +155,23 @@ export function FailedChecks({
   const head = headOf(found);
   const [logs, setLogs] = useState<Logs>({ head, byJob: new Map() });
   const byJob = logs.head === head ? logs.byJob : new Map<string, LogState>();
-  const latest = useRef(head);
-  useEffect(() => {
-    latest.current = head;
-  });
   const change = (job: string, next: LogState) => {
-    setLogs((current) => {
-      const base = current.head === head ? current.byJob : new Map<string, LogState>();
-      return { head, byJob: new Map(base).set(job, next) };
-    });
+    setLogs({ head, byJob: new Map(byJob).set(job, next) });
   };
   const toggle = (job: string) => {
     const now = byJob.get(job);
-    if (now?.open === true) {
-      change(job, { open: false, answer: now.answer });
+    if (now !== undefined && (now.open || now.answer?.kind !== "unavailable")) {
+      change(job, { ...now, open: !now.open });
       return;
     }
-    const kept = now?.answer?.kind === "unavailable" ? null : (now?.answer ?? null);
-    change(job, { open: true, answer: kept });
-    if (kept !== null) return;
+    change(job, { open: true, answer: null });
     void invoke("pullRequest.log", { workspace, job }).then((result) => {
-      if (latest.current === head)
-        change(job, { open: true, answer: result.ok ? result.value : unreadable });
+      const answer = result.ok ? result.value : unreadable;
+      setLogs((current) => {
+        const asked = current.head === head ? current.byJob.get(job) : undefined;
+        if (asked === undefined) return current;
+        return { head, byJob: new Map(current.byJob).set(job, { ...asked, answer }) };
+      });
     });
   };
   return (
