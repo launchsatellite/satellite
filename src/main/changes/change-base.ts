@@ -53,6 +53,13 @@ async function baseRef(
   const branch = await currentBranch(projectRoot, signal);
   if (branch === undefined) return failed;
   if (branch === null) return mainDetached;
+  if (start.remote !== null) {
+    const name = `${start.remote}/${branch}`;
+    const ref = `refs/remotes/${name}`;
+    const pushed = await commitOid(projectRoot, `${ref}^{commit}`, signal);
+    if (pushed === undefined) return failed;
+    if (pushed !== null) return { ref, name, branch };
+  }
   return { ref: `refs/heads/${branch}`, name: branch, branch };
 }
 

@@ -97,6 +97,35 @@ describe("resolveBase", { timeout: 30_000 }, () => {
     expect(await resolveBase(root, folder)).toEqual({ kind: "none", why: "main-detached" });
   });
 
+  it("compares a fresh workspace with what the remote holds when git records no default for it", async () => {
+    const { base, env, git, repository } = await sandbox();
+    const root = await repository("root");
+    const bare = join(base, "bare.git");
+    await run("git", ["init", "-q", "--bare", "-b", "main", bare], { env });
+    await git(root, "remote", "add", "origin", bare);
+    const folder = join(base, "work");
+    const local = await git(root, "rev-parse", "main");
+    await git(root, "worktree", "add", "-q", "-b", "early", join(base, "early"));
+    expect(await resolveBase(root, join(base, "early"))).toEqual({
+      kind: "base",
+      base: { ref: "refs/heads/main", name: "main", branch: "main", oid: local },
+    });
+    await git(root, "push", "-q", "-u", "origin", "main");
+    const mate = join(base, "mate");
+    await run("git", ["clone", "-q", bare, mate], { env });
+    await writeFile(join(mate, "file.txt"), "merged by someone else\n");
+    await git(mate, "commit", "-q", "-am", "merged by someone else");
+    await git(mate, "push", "-q");
+    const merged = await git(mate, "rev-parse", "HEAD");
+    await git(root, "fetch", "-q", bare, "+refs/heads/main:refs/remotes/origin/main");
+    await git(root, "worktree", "add", "-q", "--no-track", "-b", "work", folder, "origin/main");
+    expect(await resolveBase(root, folder)).toEqual({
+      kind: "base",
+      base: { ref: "refs/remotes/origin/main", name: "origin/main", branch: "main", oid: merged },
+    });
+    expect(await resolveBase(root, root)).toEqual({ kind: "none", why: "main-workspace" });
+  });
+
   it("has no base for the main workspace without a remote", async () => {
     const { git, repository } = await sandbox();
     const root = await repository("root");
