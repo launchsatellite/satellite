@@ -104,7 +104,8 @@ async function isCutFrom(
   ]);
   if (own === undefined || other === undefined) return undefined;
   const began = other.at(-1);
-  const cut = began !== undefined && began !== own.at(-1) && own.includes(began);
+  if (began === undefined || own.length === 0) return false;
+  const cut = began !== own.at(-1) && own.includes(began);
   remember(cuts, key, cut);
   return cut;
 }
