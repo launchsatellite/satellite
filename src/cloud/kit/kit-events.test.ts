@@ -50,6 +50,15 @@ describe.skipIf(process.platform === "win32")("what a session's events say", () 
     expect(interrupted.places.map(({ active }) => active)).toEqual([false]);
   });
 
+  it("lets go of a question and every agent once Claude Code reports the interrupt", () => {
+    const denied = story(
+      ...[{ name: "UserPromptSubmit" }, edited, { name: "PermissionRequest", agent: "" }],
+      ...[{ name: "Interrupt" }],
+    );
+    expect(denied.state).toEqual({ status: "working", askers: [] });
+    expect(denied.places.map(({ active }) => active)).toEqual([false]);
+  });
+
   it("keeps a newer question when the key that answered an older one comes late", () => {
     const ask = { name: "PermissionRequest", agent: "" };
     const late = story(

@@ -1705,6 +1705,34 @@ describe("createTerminalSessions", () => {
       });
     });
 
+    it("rests a denied or cancelled question once Claude Code reports the interrupt and stops drawing", async () => {
+      const { latest, write, hook } = await started();
+      for (const keys of [["4"], ["\u0003", "\u0003"]]) {
+        hook({ name: "UserPromptSubmit" });
+        hook({ name: "PermissionRequest", agent: "" });
+        for (const key of keys) await write(key);
+        hook({ name: "Interrupt" });
+        await vi.advanceTimersByTimeAsync(200);
+        expect(latest()).toMatchObject({ status: "working" });
+        await vi.advanceTimersByTimeAsync(interruptQuietMs);
+        expect(latest()).toMatchObject({ status: "idle" });
+      }
+    });
+
+    it("keeps working when a queued message starts a turn right after the interrupt", async () => {
+      const { latest, hook } = await started();
+      hook({ name: "UserPromptSubmit" });
+      hook({ name: "Interrupt" });
+      for (let tick = 0; tick < 40; tick += 1) {
+        ptys[0]?.print("spinning");
+        await vi.advanceTimersByTimeAsync(250);
+      }
+      expect(latest()).toMatchObject({ status: "working" });
+      hook({ name: "Stop" });
+      await vi.advanceTimersByTimeAsync(interruptQuietMs * 2);
+      expect(latest()).toMatchObject({ status: "done" });
+    });
+
     it("keeps working when a hook follows the interrupt", async () => {
       const { id, latest, write, hook } = await started();
       hook({ name: "UserPromptSubmit" });

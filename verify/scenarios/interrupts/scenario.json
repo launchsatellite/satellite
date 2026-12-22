@@ -1,5 +1,5 @@
 {
-  "description": "A repo with one workspace alpha, a stand-in gh, and a stand-in Claude Code that takes a prompt and stops on Escape with no hook, then asks to run Bash and takes Escape as a decline, with Satellite set to the light theme.",
+  "description": "A repo with one workspace alpha, a stand-in gh, and a stand-in Claude Code that takes a prompt and stops on Escape with no hook, then asks to run Bash and takes Escape as a decline, then asks again and ends the turn on 4 with the Interrupt hook, with Satellite set to the light theme.",
   "repo": [
     {
       "write": {
@@ -40,7 +40,7 @@
     }
   ],
   "claude": {
-    "version": "2.1.78 (Claude Code stand-in)",
+    "version": "2.1.335 (Claude Code stand-in)",
     "script": [
       {
         "print": "Claude Code stand-in\r\n"
@@ -83,6 +83,35 @@
       },
       {
         "print": "\r\nDeclined.\r\n> "
+      },
+      {
+        "await": "\r"
+      },
+      {
+        "hook": "UserPromptSubmit"
+      },
+      {
+        "hook": "PermissionRequest",
+        "fields": {
+          "tool_name": "Bash"
+        }
+      },
+      {
+        "print": "\r\nAllow Bash to run? 4 is No.\r\n"
+      },
+      {
+        "await": "4"
+      },
+      {
+        "hook": "Interrupt",
+        "fields": {
+          "source": "user",
+          "reason": "permission_denied",
+          "via": "terminal"
+        }
+      },
+      {
+        "print": "\r\nDenied.\r\n> "
       }
     ]
   }

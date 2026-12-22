@@ -39,7 +39,7 @@ const columns: readonly { label: string; events: readonly SessionEvent[] }[] = [
   { label: "answered", events: ["elicitation_complete", "elicitation_response"].map(notification) },
   { label: "idle prompt", events: [notification("idle_prompt")] },
   { label: "resumed", events: [notification("quota_auto_resume_fired")] },
-  { label: "answer key", events: [{ name: "AnswerKey" }] },
+  { label: "answer key or interrupt", events: [{ name: "AnswerKey" }, { name: "Interrupt" }] },
   { label: "decline key", events: [{ name: "DeclineKey" }] },
   { label: "quiet after an interrupt", events: [{ name: "Interrupted" }] },
   {
