@@ -760,6 +760,26 @@ describe("archiveWorkspace", { timeout: realGitMs }, () => {
     expect(removeCalls()).toEqual([]);
   });
 
+  it("refuses while a paused cherry-pick still has a commit on no branch to apply", async () => {
+    const project = await repository("repo", true);
+    const record = await workspace(project, "picking");
+    const inspected = async () => (await inspectWorkspace(home, project, record, 0)).unfinished;
+    await git(record.path, ["switch", "-q", "-c", "gone"]);
+    await commit(record.path, "README.md", "theirs\n");
+    const first = await git(record.path, ["rev-parse", "HEAD"]);
+    await commit(record.path, "later.md", "later\n");
+    const last = await git(record.path, ["rev-parse", "HEAD"]);
+    await git(record.path, ["switch", "-q", record.branch]);
+    await commit(record.path, "README.md", "ours\n");
+    await expect(git(record.path, ["cherry-pick", first, last])).rejects.toThrow();
+    expect(await inspected()).toBe(false);
+    await git(record.path, ["branch", "-q", "-D", "gone"]);
+    await commit(record.path, "README.md", "both\n");
+    expect(await inspected()).toBe(true);
+    await git(record.path, ["cherry-pick", "--quit"]);
+    expect(await inspected()).toBe(false);
+  });
+
   it("lists a submodule that was never checked out here when its pointer or folder changed", async () => {
     const library = await repository("library", false);
     const project = await repository("repo", true);

@@ -34,7 +34,7 @@ async function kindOf(path: string, device: bigint | null, read: ReadEntry): Pro
     if (await isLinkedFolder(path)) return "link";
     return device !== null && entry.dev !== device ? "mount" : "folder";
   } catch (error) {
-    return errorCode(error) === "ENOENT" && !path.includes(undecodable) ? "gone" : "unreadable";
+    return errorCode(error) === "ENOENT" ? "gone" : "unreadable";
   }
 }
 
@@ -74,8 +74,9 @@ export async function findLinks(
         else if (kind === "mount") {
           mount = path;
           break walk;
-        } else if (kind === "unreadable") unchecked ??= "unreadable";
-        else if (kind === "folder" && folder.depth + 1 > bounds.depth) unchecked = "limits";
+        } else if (kind === "unreadable" || (kind === "gone" && entry.name.includes(undecodable))) {
+          unchecked ??= "unreadable";
+        } else if (kind === "folder" && folder.depth + 1 > bounds.depth) unchecked = "limits";
         else if (kind === "folder") {
           folders.push({ path, depth: folder.depth + 1, inGit: folder.inGit || isGit });
         }

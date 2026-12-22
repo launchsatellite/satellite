@@ -118,6 +118,10 @@ describe("removeLink", () => {
     expect(await exists(join(outside, "deep", "loop"))).toBe(true);
   });
 
+  it("leaves a link git has to remove to git when its name can't be decoded", async () => {
+    expect(await removeLink(join(root, "caf\ufffd"))).toBe(true);
+  });
+
   it("never removes a real folder found where a link was", async () => {
     const folder = join(root, "node_modules", "empty");
     await mkdir(folder);
