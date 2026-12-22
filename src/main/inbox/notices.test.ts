@@ -191,16 +191,96 @@ describe("createNotices", () => {
     expect(badges).toEqual([1]);
   });
 
-  it("keeps a pull request's notification while a session there still waits", async () => {
-    const { shown, notices } = setup();
+  it("keeps a pull request's notification while its workspace needs you for either reason", async () => {
+    const { state, shown, notices } = setup();
     const pullRequest: Needing = { ...need("1"), reason: "pull-request" };
     notices.update([pullRequest]);
     await settle();
+    state.front = true;
     notices.update([need("1"), pullRequest]);
     notices.update([need("1")]);
     await settle(noticeGapMs * 2);
     expect(shown).toHaveLength(1);
     expect(shown[0]?.close).not.toHaveBeenCalled();
+  });
+
+  it("notifies once for each ask in a workspace its pull request already put in Inbox", async () => {
+    const { shown, badges, notices } = setup();
+    const pullRequest: Needing = { ...need("1"), reason: "pull-request" };
+    notices.update([pullRequest]);
+    await settle(noticeGapMs);
+    for (let ask = 0; ask < 2; ask += 1) {
+      notices.update([need("1"), pullRequest]);
+      notices.update([need("1"), need("1"), pullRequest]);
+      await settle(noticeGapMs * 2);
+      notices.update([pullRequest]);
+      await settle(noticeGapMs * 2);
+    }
+    const asked = "Claude Code is waiting for you in repo.";
+    expect(shown.map(({ text }) => text.body)).toEqual([
+      "The pull request needs you in repo.",
+      asked,
+      asked,
+    ]);
+    expect(shown.map(({ close }) => close.mock.calls.length)).toEqual([1, 1, 1]);
+    expect(badges).toEqual([1]);
+  });
+
+  it("stays quiet when an ask beside a pull request is answered before its notification", async () => {
+    const { state, shown, notices } = setup();
+    const pullRequest: Needing = { ...need("1"), reason: "pull-request" };
+    notices.update([pullRequest]);
+    await settle();
+    notices.update([need("1"), pullRequest]);
+    notices.update([pullRequest]);
+    await settle(noticeGapMs * 2);
+    state.slow.set("1", 100);
+    notices.update([need("1"), pullRequest]);
+    notices.update([pullRequest]);
+    await settle(noticeGapMs * 2);
+    expect(shown).toHaveLength(1);
+    expect(shown[0]?.close).not.toHaveBeenCalled();
+  });
+
+  it("still tells a pull request that waited out the gap beside an answered ask", async () => {
+    const { shown, notices } = setup();
+    const pullRequest: Needing = { ...need("2"), reason: "pull-request" };
+    notices.update([need("1")]);
+    await settle(1000);
+    notices.update([pullRequest]);
+    notices.update([need("2"), pullRequest]);
+    notices.update([pullRequest]);
+    await settle(noticeGapMs * 2);
+    expect(shown.map(({ text }) => text.body)).toEqual([
+      "Claude Code is waiting for you in repo.",
+      "The pull request needs you in repo.",
+    ]);
+  });
+
+  it("notifies when a workspace asks again while another it was counted with still waits", async () => {
+    const { state, shown, opened, notices } = setup();
+    const waiting: Needing = { ...need("1"), reason: "pull-request" };
+    notices.update([need("2"), waiting]);
+    await settle(noticeGapMs);
+    state.front = true;
+    notices.update([waiting]);
+    notices.update([need("2"), waiting]);
+    notices.update([waiting]);
+    await settle(noticeGapMs);
+    expect(shown).toHaveLength(1);
+    state.front = false;
+    notices.update([need("2"), waiting]);
+    await settle(1000);
+    notices.update([waiting]);
+    notices.update([need("2"), waiting]);
+    await settle(noticeGapMs * 2);
+    notices.update([need("2"), waiting]);
+    await settle(noticeGapMs * 2);
+    expect(shown.map(({ text }) => text.title)).toEqual(Array(3).fill("2 workspaces need you"));
+    shown[2]?.click();
+    notices.update([need("1"), need("2"), waiting]);
+    shown[2]?.click();
+    expect(opened.map(({ workspace }) => nameOf(workspace))).toEqual(["2", "1"]);
   });
 
   it("keeps a notification that counts several while a pull request it counted needs you", async () => {

@@ -36,7 +36,7 @@ const ghResult = {
 const ghAnswerSchema = z.union([
   z.strictObject({ args: z.array(z.string()), ...ghResult }),
   z.strictObject({
-    call: z.enum(["pull-request", "threads", "failed-log"]),
+    call: z.enum(["pull-request", "threads", "run-events", "failed-log"]),
     number: z.int().min(1).optional(),
     branch: z.string().min(1).optional(),
     json: z.unknown().optional(),
@@ -81,6 +81,7 @@ export const homeVariables: ReadonlySet<string> = new Set([
   "HOME",
   "USERPROFILE",
   "CLAUDE_CONFIG_DIR",
+  "ANTHROPIC_CONFIG_DIR",
   "CODEX_HOME",
 ]);
 const runtimeVariables = new Set([

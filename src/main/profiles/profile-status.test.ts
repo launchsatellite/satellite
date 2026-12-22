@@ -1,9 +1,9 @@
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { runTool, type ToolRun } from "../platform/tools.ts";
-import { emptyOverlay } from "./profile-environment.ts";
+import { emptyOverlay, profileOverlay } from "./profile-environment.ts";
 import {
   createStatusReader,
   parseClaudeStatus,
@@ -17,12 +17,13 @@ vi.mock(import("../platform/tools.ts"), async (original) => ({
 }));
 
 const folder = "/home/<name>/.claude";
-const folders = () =>
+const folders = (consoleFolder = "/home/<name>/.config/anthropic") =>
   Promise.resolve({
     claude: folder,
     codex: "/home/<name>/.codex",
     claudeJson: "/home/<name>/.claude.json",
     claudeGiven: folder,
+    console: consoleFolder,
   });
 
 function ran(exitCode: number, stdout: string, stderr = ""): ToolRun {
@@ -180,6 +181,34 @@ describe("createStatusReader", () => {
       emptyOverlay,
     );
     expect(answer.claude).toEqual({ state: "signed-out", folder, shown: "~/.claude" });
+  });
+
+  it("a signed-out profile says when your setup holds a Console sign-in, and your setup never does", async () => {
+    const mine = await mkdtemp(join(tmpdir(), "satellite-console-"));
+    vi.mocked(runTool).mockResolvedValue(ran(1, JSON.stringify({ loggedIn: false })));
+    const reader = createStatusReader({
+      folders: () => folders(mine),
+      version: "0",
+      show: (path) => path,
+    });
+    const id = "6f1c2a7e-3b4d-4c5e-9f60-000000000001";
+    const own = "/profiles/work/claude";
+    const overlay = profileOverlay({
+      id,
+      name: "Work",
+      hue: "sky",
+      parts: { claude: own, codex: null },
+    });
+    const signedOut = { state: "signed-out", folder: own, shown: own };
+    expect((await reader.read(id, overlay)).claude).toEqual(signedOut);
+    await mkdir(join(mine, "credentials"));
+    await writeFile(join(mine, "credentials", "default.json"), "");
+    expect((await reader.read(id, overlay)).claude).toEqual({ ...signedOut, yourConsole: true });
+    expect((await reader.read(null, emptyOverlay)).claude).toEqual({
+      state: "signed-out",
+      folder,
+      shown: folder,
+    });
   });
 
   it("a same part answers same without running anything", async () => {

@@ -1,5 +1,5 @@
 {
-  "description": "A clone of a local upstream with one pushed workspace, alpha, and a stand-in gh that answers open pull request 12 with two failed checks (an Actions job whose log, like most real ones, holds no annotation and ends its failing step with only the exit code, and a status on another host) and one running check. After the mark fixed every check passes. Satellite is set to the light theme.",
+  "description": "A clone of a local upstream with one pushed workspace, alpha, and a stand-in gh that answers open pull request 12 with two failed checks (an Actions job whose log, like most real ones, holds no annotation and ends its failing step with only the exit code, and a status on another host) and one running check. The stand-in Claude Code asks for permission once in its first turn. After the mark fixed every check passes. Satellite is set to the light theme.",
   "folders": [
     {
       "name": "upstream",
@@ -286,6 +286,10 @@
       {
         "hook": "UserPromptSubmit"
       },
+      { "hook": "PermissionRequest", "fields": { "tool_name": "Bash" } },
+      { "print": "\r\nAllow Bash? Press y to allow.\r\n" },
+      { "await": "y" },
+      { "hook": "PostToolUse", "fields": { "tool_name": "Bash" } },
       {
         "hook": "Stop"
       },
