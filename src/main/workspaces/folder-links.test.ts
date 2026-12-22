@@ -83,6 +83,20 @@ describe("findLinks", () => {
     });
   });
 
+  it("fails safe on a folder whose name it can't decode, and skips one that vanished", async () => {
+    const gone = (name: string): ReadEntry => {
+      const missing = join(root, name);
+      return (path) =>
+        path === missing
+          ? Promise.reject(Object.assign(new Error("missing"), { code: "ENOENT" }))
+          : lstat(path, { bigint: true });
+    };
+    await mkdir(join(root, "vanished"));
+    expect((await findLinks(root, open(), gone("vanished"))).unchecked).toBeNull();
+    await mkdir(join(root, "bad\ufffd"));
+    expect((await findLinks(root, open(), gone("bad\ufffd"))).unchecked).toBe("unreadable");
+  });
+
   it("says when it stopped at its bounds", async () => {
     await mkdir(join(root, "a", "b", "c"), { recursive: true });
     expect((await findLinks(root, open(2))).unchecked).toBe("limits");
@@ -102,6 +116,10 @@ describe("removeLink", () => {
     expect(await exists(linked)).toBe(false);
     expect((await readdir(outside)).sort()).toEqual(["deep", "keep.md"]);
     expect(await exists(join(outside, "deep", "loop"))).toBe(true);
+  });
+
+  it("leaves a link git has to remove to git when its name can't be decoded", async () => {
+    expect(await removeLink(join(root, "caf\ufffd"))).toBe(true);
   });
 
   it("never removes a real folder found where a link was", async () => {
