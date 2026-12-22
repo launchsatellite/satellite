@@ -42,6 +42,7 @@ import { callKit, lacksKit, uploadKit } from "../cloud/kit-upload.ts";
 import {
   webCall,
   webPlan,
+  webVersionHeader,
   type WebAnswer,
   type WebBase,
   type WebCall,
@@ -408,7 +409,11 @@ function refusalOf(error: unknown): WebRefusal {
 function answerOf(answer: WebAnswer<unknown>, status = 200): Response {
   return Response.json(answer, {
     status,
-    headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" },
+    headers: {
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+      [webVersionHeader]: satelliteVersion,
+    },
   });
 }
 
