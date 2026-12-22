@@ -67,10 +67,11 @@ function contextLine(context: ViewContext): string {
 export function createHelpers({ overlayOf, emit, now = Date.now }: HelpersOptions): Helpers {
   const running = new Map<string, Running>();
   const crashes = new Map<string, number[]>();
-  const down = new Set<string>();
+  const down = new Map<string, string>();
   let wanted: ReadonlyMap<string, HelperLaunch> = new Map();
   let context: ViewContext = { project: null, workspace: null };
   let overlay: Overlay = emptyOverlay;
+  let blocked: string | undefined;
   let closed = false;
   let queue = Promise.resolve();
 
@@ -84,8 +85,8 @@ export function createHelpers({ overlayOf, emit, now = Date.now }: HelpersOption
 
   const keyOf = (launch: HelperLaunch) => JSON.stringify([launch, overlay]);
 
-  const fail = (id: string) => {
-    down.add(id);
+  const fail = (id: string, problem: string) => {
+    down.set(id, problem);
     emit({ id, kind: "exit" });
   };
 
@@ -102,16 +103,16 @@ export function createHelpers({ overlayOf, emit, now = Date.now }: HelpersOption
         await cleanup;
         await start(id);
       });
-    } else fail(id);
+    } else fail(id, notRunning);
   };
 
   const start = async (id: string) => {
     const launch = wanted.get(id);
-    if (launch === undefined || running.has(id) || closed) return;
+    if (launch === undefined || running.has(id) || blocked !== undefined || closed) return;
     const resolved = await resolveHelper(launch.folder, launch.command);
     if (!resolved.ok) {
       console.error(`Satellite could not start the helper of ${id}. ${resolved.problem}`);
-      fail(id);
+      fail(id, resolved.problem);
       return;
     }
     await mkdir(launch.data, { recursive: true, mode: 0o700 });
@@ -161,35 +162,45 @@ export function createHelpers({ overlayOf, emit, now = Date.now }: HelpersOption
     await entry.child.end();
   };
 
+  const settle = async () => {
+    try {
+      overlay = context.project === null ? emptyOverlay : await overlayOf(context.project.id);
+      blocked = undefined;
+    } catch (error) {
+      blocked = error instanceof BridgeFailure ? error.message : notRunning;
+      await Promise.all([...running.keys()].map(stop));
+      throw error;
+    }
+    for (const [id, entry] of [...running]) {
+      const launch = wanted.get(id);
+      if (launch === undefined || entry.key !== keyOf(launch)) await stop(id);
+    }
+    for (const id of wanted.keys()) if (!down.has(id)) await start(id);
+    const line = contextLine(context);
+    for (const entry of running.values()) {
+      if (entry.context === line) continue;
+      entry.context = line;
+      entry.child.stdin.write(line);
+    }
+  };
+
   return {
     run: (next, nextContext) =>
       inTurn(async () => {
         wanted = next;
         context = nextContext;
+        for (const id of [...down.keys()]) if (!next.has(id)) down.delete(id);
         try {
-          overlay = context.project === null ? emptyOverlay : await overlayOf(context.project.id);
+          await settle();
         } catch (error) {
-          wanted = new Map();
-          await Promise.all([...running.keys()].map(stop));
+          for (const id of next.keys()) if (!down.has(id)) emit({ id, kind: "exit" });
           throw error;
-        }
-        for (const id of [...down]) if (!next.has(id)) down.delete(id);
-        for (const [id, entry] of [...running]) {
-          const launch = next.get(id);
-          if (launch === undefined || entry.key !== keyOf(launch)) await stop(id);
-        }
-        for (const id of next.keys()) if (!down.has(id)) await start(id);
-        const line = contextLine(context);
-        for (const entry of running.values()) {
-          if (entry.context === line) continue;
-          entry.context = line;
-          entry.child.stdin.write(line);
         }
       }),
     send: (id, text) => {
       const entry = running.get(id);
       if (!entry?.child.stdin.writable) {
-        throw new BridgeFailure("refused", notRunning);
+        throw new BridgeFailure("refused", blocked ?? down.get(id) ?? notRunning);
       }
       if (entry.child.stdin.writableLength > helperLimits.heldBytes) {
         throw new BridgeFailure("limit", notReading);
@@ -207,8 +218,11 @@ export function createHelpers({ overlayOf, emit, now = Date.now }: HelpersOption
       if (!wanted.has(id)) throw new BridgeFailure("refused", "Show a view of it first.");
       return inTurn(async () => {
         down.delete(id);
+        if (blocked !== undefined) return settle();
         await stop(id);
         await start(id);
+        const problem = down.get(id);
+        if (problem !== undefined) throw new BridgeFailure("refused", problem);
       });
     },
     stopAll: () =>
