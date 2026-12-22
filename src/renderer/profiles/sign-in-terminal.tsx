@@ -17,7 +17,7 @@ import {
   pastedText,
   shellPaste,
 } from "../terminal/pasted-text.ts";
-import { opensLink } from "../terminal/terminal-keys.ts";
+import { opensLink, tookCopy } from "../terminal/terminal-keys.ts";
 import { terminalTheme } from "../terminal/terminal-theme.ts";
 import { Button } from "../ui/button.tsx";
 import { onThemeChange } from "../ui/shown-theme.ts";
@@ -146,6 +146,7 @@ export function SignInTerminal({
       }
     };
     element.addEventListener("paste", pasteClipboard, true);
+    terminal.attachCustomKeyEventHandler((event) => !tookCopy(event, terminal));
     const observer = new ResizeObserver(() => {
       const next = width();
       if (next === undefined || next === cols) return;

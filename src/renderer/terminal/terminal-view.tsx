@@ -22,7 +22,13 @@ import { createHeldKeyGate } from "./held-keys.ts";
 import { linkFollow } from "./link-follow.ts";
 import { newTerminal } from "./new-terminal.ts";
 import { checkedPasteChars, endedPaste, longPaste, pastedText, shellPaste } from "./pasted-text.ts";
-import { imagePasteSequence, isShiftEnter, newlineSequence, opensLink } from "./terminal-keys.ts";
+import {
+  imagePasteSequence,
+  isShiftEnter,
+  newlineSequence,
+  opensLink,
+  tookCopy,
+} from "./terminal-keys.ts";
 import { terminalTheme } from "./terminal-theme.ts";
 import { TerminalWaiting } from "./terminal-waiting.tsx";
 
@@ -298,6 +304,7 @@ export function TerminalView({
         event.preventDefault();
         return false;
       }
+      if (tookCopy(event, terminal)) return false;
       if (plain || !isShiftEnter(event)) return true;
       if (event.type === "keydown") send(newlineSequence);
       return false;
