@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
 import { lstat, mkdir, open, readdir, realpath, rename, rm } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
@@ -6,9 +7,11 @@ import type { BridgeRequest, ExtensionView } from "../../shared/bridge-contract.
 import type { ViewContext } from "../../shared/extensions/view-messages.ts";
 import {
   extensionLimits,
+  isNewerVersion,
   manifestFileName,
   readManifest,
   runsOn,
+  tagVersion,
   type ManifestRead,
 } from "../../shared/extensions/manifest.ts";
 import { officialFrom } from "../../shared/extensions/official.ts";
@@ -106,7 +109,7 @@ interface Installed {
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const knownLimit = 50_000;
 const checkEveryMs = 3_600_000;
-const projectHideMs = 1000;
+const hideMs = 1000;
 
 async function readManifestFile(folder: string, id?: string): Promise<ManifestRead> {
   const unreadable: ManifestRead = {
@@ -198,7 +201,7 @@ export function createExtensions({
 }: ExtensionsOptions): Extensions {
   const list = createExtensionList(home);
   const pages = new Set<BridgeOwner>();
-  const hiding = new Map<BridgeOwner, () => void>();
+  const hiding = new Map<string, { page: BridgeOwner; settle: () => void }>();
   const watching = new Map<BridgeOwner, ReadonlySet<string>>();
   const known = new Map<string, string>();
   let installed: Installed[] = [];
@@ -215,6 +218,7 @@ export function createExtensions({
     },
   });
   const latest = new Map<string, { tag: string | null; at: number }>();
+  const notNewer = new Map<string, string>();
   let installing = false;
   const stopping = new AbortController();
   const runGh: RunGh = (args, timeoutMs) =>
@@ -425,8 +429,11 @@ export function createExtensions({
     if (problem !== undefined) throw new BridgeFailure("refused", problem);
     if (on && !(await approve(found))) return refresh();
     const approved = on ? approvalOf(found) : found.entry.approved;
-    return changed((entries) =>
-      entries.map((each) => (each.id === id ? { ...each, on, approved } : each)),
+    if (!on) await hideBeforeOff(id);
+    return inOrder(id, () =>
+      changed((entries) =>
+        entries.map((each) => (each.id === id ? { ...each, on, approved } : each)),
+      ),
     );
   };
 
@@ -434,6 +441,7 @@ export function createExtensions({
     repository: string,
     { tag, sha256, folder }: FetchedRelease,
     expected: string | undefined,
+    olderToo: boolean,
   ) => {
     const read = await readManifestFile(folder);
     if (!read.ok) throw new BridgeFailure("refused", read.problem);
@@ -445,7 +453,7 @@ export function createExtensions({
       throw new BridgeFailure("refused", "Ids starting with satellite. come only from Satellite.");
     }
     const source = { kind: "github" as const, repository, tag, sha256 };
-    return inOrder(id, async () => {
+    const fits = async () => {
       const held = (await list.entries()).find((each) => each.id === id);
       if (held !== undefined && !sameSource(held.source, source)) {
         throw new BridgeFailure("refused", `Another extension already uses the id ${id}.`);
@@ -456,23 +464,38 @@ export function createExtensions({
           `${read.manifest.name} ${version} is installed already.`,
         );
       }
+      if (held !== undefined && !olderToo && !isNewerVersion(version, held.version)) {
+        throw new BridgeFailure(
+          "refused",
+          `${read.manifest.name} ${version} isn't newer than the ${held.version} you have, and it may not read what the newer one saved. To go back anyway, add ${repository} from GitHub with the tag ${tag}.`,
+        );
+      }
+      return held;
+    };
+    await fits().catch((error: unknown) => {
+      if (expected !== undefined) notNewer.set(id, tag);
+      throw error;
+    });
+    await hideBeforeOff(id);
+    return inOrder(id, async () => {
+      const held = await fits();
       const target = join(extensionsFolder(home), id, version);
       await mkdir(join(extensionsFolder(home), id), { recursive: true, mode: 0o700 });
       await rm(target, { recursive: true, force: true });
       await rename(folder, target);
-      const on =
-        (held?.on ?? true) &&
-        offProblem(read) === undefined &&
-        declaredHelper(read.manifest) === undefined;
+      const ready = (held?.on ?? true) && offProblem(read) === undefined;
+      const helper = declaredHelper(read.manifest) !== undefined;
+      const on = ready && !helper;
       const answer = await changed((entries) =>
         withEntry(entries, { id, source, version, on, approved: null }),
       ).catch(async (error: unknown) => {
         await rm(target, { recursive: true, force: true });
         throw error;
       });
+      notNewer.delete(id);
       if (held !== undefined)
         await rm(installedFolder(home, held), { recursive: true, force: true });
-      return answer;
+      return { ...answer, asks: ready && helper ? id : null };
     });
   };
 
@@ -483,7 +506,12 @@ export function createExtensions({
       await loaded;
       const fetched = await fetchRelease(home, repository, tag, runGh);
       try {
-        return await placeRelease(repository, fetched, expected);
+        return await placeRelease(
+          repository,
+          fetched,
+          expected,
+          expected === undefined && tag !== null,
+        );
       } finally {
         await fetched.done();
       }
@@ -501,21 +529,28 @@ export function createExtensions({
     return tag;
   };
 
-  const hideViews = async (boundMs: number) => {
+  const hideViews = async (boundMs: number, id: string | null = null) => {
     await Promise.all(
-      [...pages].map(
-        (page) =>
-          new Promise<void>((settle) => {
-            const timer = setTimeout(settle, boundMs);
-            hiding.set(page, () => {
+      [...pages].map(async (page) => {
+        const ask = randomUUID();
+        await new Promise<void>((settle) => {
+          const timer = setTimeout(settle, boundMs);
+          hiding.set(ask, {
+            page,
+            settle: () => {
               clearTimeout(timer);
               settle();
-            });
-            page.emit("extensions.hide-views", {});
-          }),
-      ),
+            },
+          });
+          page.emit("extensions.hide-views", { ask, id });
+        });
+        hiding.delete(ask);
+      }),
     );
-    hiding.clear();
+  };
+
+  const hideBeforeOff = async (id: string) => {
+    if (served.has(id)) await hideViews(hideMs, id);
   };
 
   return {
@@ -531,8 +566,13 @@ export function createExtensions({
       "extensions.add-folder": async () => {
         await loaded;
         const entry = await addFolder();
-        if (entry === undefined) return { ...(await refresh()), added: false };
-        return { ...(await changed((entries) => withEntry(entries, entry))), added: true };
+        if (entry === undefined) return { ...(await refresh()), added: false, asks: null };
+        const { id } = entry;
+        await hideBeforeOff(id);
+        const answer = await inOrder(id, () => changed((entries) => withEntry(entries, entry)));
+        const { read } = installedOf(id);
+        const asks = offProblem(read) === undefined && !entry.on ? id : null;
+        return { ...answer, added: true, asks };
       },
       "extensions.add-github": ({ repository, tag }) => install(repository, tag),
       "extensions.check-updates": async ({ id }) => {
@@ -547,8 +587,11 @@ export function createExtensions({
             return null;
           });
           if (tag === null) continue;
-          const now = installed.find((each) => each.entry.id === entry.id)?.entry.source;
-          if (now?.kind === "github" && tag !== now.tag) updates.push({ id: entry.id, tag });
+          const now = installed.find((each) => each.entry.id === entry.id)?.entry;
+          if (now?.source.kind !== "github" || tag === now.source.tag) continue;
+          const version = tagVersion(tag);
+          if (version !== undefined && !isNewerVersion(version, now.version)) continue;
+          if (notNewer.get(entry.id) !== tag) updates.push({ id: entry.id, tag });
         }
         return { updates };
       },
@@ -583,6 +626,7 @@ export function createExtensions({
       "extensions.remove": async ({ id }) => {
         await loaded;
         installedOf(id);
+        await hideBeforeOff(id);
         try {
           return await inOrder(id, async () => {
             leaving.add(id);
@@ -632,8 +676,9 @@ export function createExtensions({
           tell({ id: request.id, project: request.project, name: request.name }, owner);
           return {};
         }),
-      "extensions.views-hidden": (_request, owner) => {
-        hiding.get(owner)?.();
+      "extensions.views-hidden": ({ ask }, owner) => {
+        const asked = hiding.get(ask);
+        if (asked?.page === owner) asked.settle();
         return Promise.resolve({});
       },
       "extensions.store-list": (request) =>
@@ -667,7 +712,7 @@ export function createExtensions({
       await Promise.all([list.flush(), inOrder.idle(), helpers.stopAll()]);
     },
     settleData: async () => {
-      await hideViews(projectHideMs);
+      await hideViews(hideMs);
       await inOrder.idle();
     },
     forgetProject: async (projectId) => {

@@ -12,6 +12,8 @@ export type HelperResolved =
   { ok: true; file: string; args: string[] } | { ok: false; problem: string };
 
 const ownFolderOnly = "A helper runs a program inside its extension's folder or one found by name.";
+const notRunnable =
+  "The program this helper runs isn't marked as executable, so it can't start. Its author fixes that in the files.";
 const runnerRefused =
   "A helper can't run a shell or a program that starts others, so Satellite keeps it off.";
 
@@ -24,7 +26,7 @@ async function insideFolder(
   if (/^[a-z]:/i.test(command)) return undefined;
   const file = await resolveInside(folder, command);
   if (file === undefined || programProblem(file, platform) !== undefined) return undefined;
-  return (await isRunnableFile(file)) ? file : undefined;
+  return file;
 }
 
 export function declaredHelper(
@@ -58,6 +60,7 @@ export async function resolveHelper(
       problem: named ? "Satellite can't find the program this helper runs." : ownFolderOnly,
     };
   }
+  if (!(await isRunnableFile(file))) return { ok: false, problem: notRunnable };
   if ((await runsOtherPrograms(command, platform)) || (await runsOtherPrograms(file, platform))) {
     return { ok: false, problem: runnerRefused };
   }
