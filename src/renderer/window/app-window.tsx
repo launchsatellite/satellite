@@ -25,7 +25,6 @@ import { sideOnly } from "../changes/file-diff.tsx";
 import { isWhole } from "../changes/change-words.ts";
 import { isUnopened } from "../changes/opened-files.ts";
 import { changesPlace, filesOf, useChanges, workspacePlace } from "../changes/use-changes.ts";
-import { useOpenDiffs } from "../changes/use-open-diffs.ts";
 import { usePaneNotes } from "../changes/use-pane-notes.ts";
 import { useReview, useVisit } from "../changes/use-review.ts";
 import { useReviewNotes } from "../changes/use-review-notes.ts";
@@ -52,7 +51,6 @@ import {
 } from "../inbox/inbox.ts";
 import type { ShownFile } from "../files/files-view.tsx";
 import { useFileSearch } from "../files/use-file-search.ts";
-import { useFileTabs } from "../files/use-file-tabs.ts";
 import { forgetTrees } from "../files/tree-memory.ts";
 import { RunningPanel, RunningSummary } from "../processes/running-panel.tsx";
 import { portLinkSentence } from "../processes/process-words.ts";
@@ -169,13 +167,13 @@ import { AgentsFilter } from "../sessions/agents-filter.tsx";
 import { boardKeys } from "../board/board-layout.ts";
 import { useBoard } from "../board/use-board.ts";
 import { withUniqueTestIds } from "../ui/unique-test-ids.ts";
-import type { CentreFiles } from "../sessions/session-tabs.tsx";
 import { ColumnDivider } from "./column-divider.tsx";
 import { fitColumns, railFoldsBelow, reachableColumns, type RailShape } from "./columns.ts";
 import { FolderMissing } from "./empty-states.tsx";
 import { useInterfaceState } from "./interface-state.ts";
 import { StartPage } from "./start-page.tsx";
 import { TopRow, useWindowFrame } from "./top-row.tsx";
+import { useCentreTabs } from "./use-centre-tabs.ts";
 import {
   archivedMergedSentence,
   archivedSentence,
@@ -965,10 +963,6 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const [diffInline, setDiffInline] = useState(false);
   const [diffNarrow, setDiffNarrow] = useState(true);
   const [fileHost, setFileHost] = useState<HTMLDivElement | null>(null);
-  const [front, setFront] = useState<{ place: string; tab: "file" | "diff" | "view" } | null>(null);
-  const [openViews, setOpenViews] = useState<
-    ReadonlyMap<string, { keys: readonly string[]; active: string }>
-  >(new Map());
   const [fileShown, setFileShown] = useState<ShownFile | null>(null);
   const changesHere =
     folderHere && !checking && (copyHere === undefined || isOpen(copyHere))
@@ -1105,15 +1099,42 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
         : [],
     );
   }, [projects, pullRequests]);
+  const listedWorkspace = useCallback(
+    ({ projectId, workspace }: WorkspaceRef) =>
+      (places ?? []).some(
+        (project) =>
+          project.id === projectId && project.workspaces.some((listed) => listed.key === workspace),
+      ),
+    [places],
+  );
+  const leave = useCallback(() => {
+    setBoardView(null);
+    setPage((shown) => (creating ? shown : null));
+  }, [creating]);
+  const tabs = useCentreTabs({
+    here: changesHere,
+    gitHere,
+    sessionHere,
+    sessions,
+    state,
+    update,
+    isListed,
+    listedWorkspace,
+    views: tabViews,
+    viewsOpenable,
+    leave,
+  });
   const {
     diff,
     opened,
-    open: openDiffTab,
-    close: closeDiff,
-    see: seeDiff,
-  } = useOpenDiffs(gitHere, isListed);
-  const frontHere = hereText !== null && front?.place === hereText ? front.tab : null;
-  const diffFront = frontHere === "diff" && diff !== null;
+    diffFront,
+    fileFront,
+    viewFront,
+    openFile,
+    openDiff,
+    openView,
+    showSessions,
+  } = tabs;
   const diffShown = diffFront && sessionsShown && page === null && !tiled;
   const visit = useVisit(diff, diffShown);
   const visitIn = (view: ChangesShown) => (diff?.view === view ? visit : null);
@@ -1186,55 +1207,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       setNoBase(next);
     }
   }
-  const listedWorkspace = useCallback(
-    ({ projectId, workspace }: WorkspaceRef) =>
-      (places ?? []).some(
-        (project) =>
-          project.id === projectId && project.workspaces.some((listed) => listed.key === workspace),
-      ),
-    [places],
-  );
   const fileSearch = useFileSearch(changesHere, palette === "files");
-  const fileTabs = useFileTabs(state, update, changesHere, listedWorkspace);
-  const openFileTab = fileTabs.open;
-  const activateFileTab = fileTabs.activate;
-  const fileFront = frontHere === "file" && fileTabs.active !== null;
-  const sessionMark = {
-    place: hereText,
-    active: sessionHere === undefined ? undefined : sessions.activeOf(sessionHere),
-    count: sessionHere === undefined ? 0 : sessions.tabsOf(sessionHere).length,
-  };
-  const [seenMark, setSeenMark] = useState(sessionMark);
-  const closedOne = seenMark.place === hereText && sessionMark.count < seenMark.count;
-  if (
-    seenMark.place !== hereText ||
-    seenMark.active !== sessionMark.active ||
-    seenMark.count !== sessionMark.count
-  ) {
-    setSeenMark(sessionMark);
-    if (!closedOne) setFront(null);
-  }
-  const openFile = useCallback(
-    (path: string) => {
-      setBoardView(null);
-      setPage((shown) => (creating ? shown : null));
-      openFileTab(path);
-      setFront(hereText === null ? null : { place: hereText, tab: "file" });
-    },
-    [openFileTab, hereText, creating],
-  );
-  const openDiff = useCallback(
-    (view: ChangesShown, path: string) => {
-      setBoardView(null);
-      setPage((shown) => (creating ? shown : null));
-      openDiffTab(view, path);
-      setFront(hereText === null ? null : { place: hereText, tab: "diff" });
-    },
-    [openDiffTab, hereText, creating],
-  );
-  const showSessions = useCallback(() => {
-    setFront(null);
-  }, []);
   const findWorkspace = useCallback(
     (ref: WorkspaceRef) => {
       const project = projects?.find(({ id }) => id === ref.projectId);
@@ -1276,48 +1249,6 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     onOpen: openDiff,
     notify,
   });
-  const viewsHere = hereText === null ? undefined : openViews.get(hereText);
-  const openHere = (viewsHere?.keys ?? []).flatMap((key) =>
-    tabViews.filter((view) => view.key === key),
-  );
-  const activeView = openHere.find((view) => view.key === viewsHere?.active) ?? openHere.at(-1);
-  const viewFront = frontHere === "view" ? activeView : undefined;
-  const openView = useCallback(
-    (key: string) => {
-      if (hereText === null) return;
-      setBoardView(null);
-      setPage((shown) => (creating ? shown : null));
-      setOpenViews((current) => {
-        const keys = current.get(hereText)?.keys ?? [];
-        return new Map(current).set(hereText, {
-          keys: keys.includes(key) ? keys : [...keys, key],
-          active: key,
-        });
-      });
-      setFront({ place: hereText, tab: "view" });
-    },
-    [hereText, creating],
-  );
-  const closeView = useCallback(
-    (key: string) => {
-      if (hereText === null) return;
-      setOpenViews((current) => {
-        const shown = current.get(hereText);
-        if (shown === undefined) return current;
-        const keys = shown.keys.filter((each) => each !== key);
-        const next = new Map(current);
-        if (keys.length === 0) next.delete(hereText);
-        else
-          next.set(hereText, {
-            keys,
-            active: shown.active === key ? (keys.at(-1) ?? "") : shown.active,
-          });
-        return next;
-      });
-      if (activeView?.key === key && frontHere === "view") setFront(null);
-    },
-    [hereText, activeView, frontHere],
-  );
   const review = useReview({
     diff,
     files: diff === null ? [] : filesOf(changesIn[diff.view].list),
@@ -1325,7 +1256,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     answeredVisit: diff === null ? null : changesIn[diff.view].answeredVisit,
     front: diffShown,
     opened,
-    onSee: seeDiff,
+    onSee: tabs.seeDiff,
     onOpen: openDiff,
   });
   const mainIsBase = mainHere && branchChanges.error === null && branchReason === "main-workspace";
@@ -1373,44 +1304,6 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
         });
   const layoutShown =
     diffShown && !diffNarrow && review.shown !== null && sideOnly(review.shown.letter) === null;
-  const centreFiles: CentreFiles = {
-    paths: fileTabs.paths,
-    active: fileTabs.active,
-    front: fileFront,
-    onActivate: (index) => {
-      activateFileTab(index);
-      setFront(hereText === null ? null : { place: hereText, tab: "file" });
-    },
-    onClose: fileTabs.close,
-    diff:
-      diff === null
-        ? null
-        : {
-            path: diff.path,
-            front: diffFront,
-            onActivate: () => {
-              setFront(hereText === null ? null : { place: hereText, tab: "diff" });
-            },
-            onClose: closeDiff,
-          },
-    views: {
-      open: openHere,
-      offered: viewsOpenable ? tabViews : [],
-      front: viewFront?.key ?? null,
-      onOpen: openView,
-      onActivate: (key) => {
-        if (hereText === null) return;
-        setOpenViews((current) => {
-          const shown = current.get(hereText);
-          return shown === undefined
-            ? current
-            : new Map(current).set(hereText, { ...shown, active: key });
-        });
-        setFront({ place: hereText, tab: "view" });
-      },
-      onClose: closeView,
-    },
-  };
   const openedByName = useRef<string | null>(null);
   const openFound = useCallback(
     (path: string) => {
@@ -2077,7 +1970,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
               }
               flushSync(() => {
                 setPalette(null);
-                setFront(null);
+                showSessions();
                 select(sessionHere);
               });
               focusColumn(
@@ -2270,7 +2163,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
             available: true,
             run: () => {
               flushSync(() => {
-                setFront(null);
+                showSessions();
               });
               focusColumn("column-centre", '[data-testid="terminal"] textarea');
             },
@@ -2526,6 +2419,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     moveSession,
     openSession,
     openTerminal,
+    showSessions,
     select,
     askToCloseSession,
     activateSession,
@@ -2983,7 +2877,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                 key={hereText}
                 workspace={changesHere}
                 treeShown={filesShown}
-                tabs={{ ...fileTabs, open: openFile }}
+                tabs={{ ...tabs.fileTabs, open: openFile }}
                 list={uncommittedChanges.list}
                 finished={finishedHere}
                 paneHost={fileHost}
@@ -3278,7 +3172,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                     holder={holderInRail}
                     lead={leadHere}
                     tiled={sessionsShown ? boardTiles : null}
-                    files={centreFiles}
+                    files={tabs.strip}
                     fileHost={setFileHost}
                     diffPane={
                       diff !== null && (
