@@ -208,7 +208,7 @@ export function WorkspaceHeader({
           <WorkspaceMenu
             base={base}
             remote={remoteWords(ahead, behind)}
-            branch={branch}
+            copyable={branch !== null || workspace.unread === true}
             archivable={workspace.key !== "main" && !workspace.outside}
             onCopyBranch={onCopyBranch}
             onOpenChange={setMenuOpen}
