@@ -15,9 +15,12 @@ export interface CheckCounts {
   total: number;
 }
 
+export type RunEvents = ReadonlyMap<string, string>;
+
 interface Kept {
   check: PullRequestCheck;
   key: string;
+  run: string | null;
   startedAt: string;
 }
 
@@ -32,7 +35,7 @@ const rawCheck = z.object({
   url: looseText,
   startedAt: looseText,
 });
-const jobPath = /^\/actions\/runs\/[0-9]{1,20}\/job\/([0-9]{1,20})$/;
+const jobPath = /^\/actions\/runs\/([0-9]{1,20})\/job\/([0-9]{1,20})$/;
 const queuedAfterEverything = "\uffff";
 const failedConclusions = new Set(["FAILURE", "TIMED_OUT", "STARTUP_FAILURE", "ACTION_REQUIRED"]);
 const rank: Record<CheckResult, number> = {
@@ -70,11 +73,15 @@ function name(text: string | null | undefined): string {
   return cutText(text ?? "", pullRequestLimits.nameChars).text;
 }
 
-function jobOf(address: URL | null, place: PullRequestPlace): string | null {
-  if (address?.host !== place.host) return null;
+function actionsOf(
+  address: URL | null,
+  place: PullRequestPlace,
+): { run: string | null; job: string | null } {
   const prefix = `/${place.owner}/${place.repo}`;
-  if (!address.pathname.startsWith(prefix)) return null;
-  return jobPath.exec(address.pathname.slice(prefix.length))?.[1] ?? null;
+  const own = address?.host === place.host && address.pathname.startsWith(prefix);
+  const [, run = null, job = null] =
+    (own ? jobPath.exec(address.pathname.slice(prefix.length)) : null) ?? [];
+  return { run, job };
 }
 
 function keep(raw: z.output<typeof rawCheck>, place: PullRequestPlace): Kept {
@@ -85,16 +92,18 @@ function keep(raw: z.output<typeof rawCheck>, place: PullRequestPlace): Kept {
   );
   const workflow =
     isStatus || raw.workflow === undefined || raw.workflow === null ? null : name(raw.workflow);
+  const { run, job } = actionsOf(address, place);
   const result = isStatus ? statusResult(raw.state) : runResult(raw.status, raw.conclusion);
   return {
     key: isStatus ? `status\0${label}` : `run\0${workflow ?? ""}\0${label}`,
+    run,
     startedAt: !isStatus && result === "pending" ? queuedAfterEverything : (raw.startedAt ?? ""),
     check: {
       name: label,
       workflow,
       result,
       url: address === null ? null : address.href,
-      job: jobOf(address, place),
+      job,
     },
   };
 }
@@ -111,17 +120,50 @@ function order(left: PullRequestCheck, right: PullRequestCheck): number {
   return flow === 0 ? compare(left.name, right.name) : flow;
 }
 
-export function checksOf(raw: unknown, place: PullRequestPlace): PullRequestCheck[] {
+function eachKept(raw: unknown, place: PullRequestPlace): Kept[] {
   if (!Array.isArray(raw)) return [];
-  const newest = new Map<string, Kept>();
-  for (const entry of raw) {
+  return raw.flatMap((entry) => {
     const parsed = rawCheck.safeParse(entry);
-    if (!parsed.success) continue;
-    const kept = keep(parsed.data, place);
+    return parsed.success ? [keep(parsed.data, place)] : [];
+  });
+}
+
+function newestOf(all: readonly Kept[]): Map<string, Kept> {
+  const newest = new Map<string, Kept>();
+  for (const kept of all) {
     const earlier = newest.get(kept.key);
     if (earlier === undefined || kept.startedAt >= earlier.startedAt) newest.set(kept.key, kept);
   }
-  return [...newest.values()].map(({ check }) => check).sort(order);
+  return newest;
+}
+
+export function hidesFailedRun(raw: unknown, place: PullRequestPlace): boolean {
+  const all = eachKept(raw, place);
+  const newest = newestOf(all);
+  return all.some(({ key, run, check }) => {
+    const shown = newest.get(key);
+    return (
+      check.result === "failed" &&
+      run !== null &&
+      shown !== undefined &&
+      shown.run !== null &&
+      shown.run !== run &&
+      shown.check.result !== "failed"
+    );
+  });
+}
+
+export function checksOf(
+  raw: unknown,
+  place: PullRequestPlace,
+  events?: RunEvents,
+): PullRequestCheck[] {
+  const all = eachKept(raw, place).map((kept) =>
+    events === undefined || kept.run === null
+      ? kept
+      : { ...kept, key: `${kept.key}\0${events.get(kept.run) ?? kept.run}` },
+  );
+  return [...newestOf(all).values()].map(({ check }) => check).sort(order);
 }
 
 export function countsOf(checks: readonly PullRequestCheck[]): CheckCounts {

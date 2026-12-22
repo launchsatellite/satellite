@@ -13,6 +13,8 @@ export const viewProjection =
   "{number,url,state,isDraft,baseRefName,headRefName,headRefOid,isCrossRepository,mergeable,mergeStateStatus,reviewDecision,reviews:[.reviews[]?|{state,commit:.commit.oid,login:.author.login,association:.authorAssociation,at:.submittedAt}],checks:[.statusCheckRollup[]?|{name,workflow:.workflowName,status,conclusion,context,state,url:(.detailsUrl//.targetUrl),startedAt}]}";
 export const threadsQuery =
   "query($owner:String!,$repo:String!,$head:String!,$number:Int!,$detail:Boolean!){viewer{login}repository(owner:$owner,name:$repo){pullRequests(headRefName:$head,first:100,orderBy:{field:CREATED_AT,direction:DESC}){nodes{number state authorAssociation author{login}isCrossRepository}}pullRequest(number:$number){reviewThreads(first:100)@include(if:$detail){totalCount nodes{isResolved}}}}}";
+export const runEventsQuery =
+  "query($owner:String!,$repo:String!,$oid:GitObjectID!){repository(owner:$owner,name:$repo){object(oid:$oid){...on Commit{checkSuites(first:100){nodes{workflowRun{databaseId event}}}}}}}";
 
 const ownerPattern = /^[A-Za-z0-9][A-Za-z0-9_-]{0,38}$/;
 const repoPattern = /^[A-Za-z0-9._-]{1,100}$/;
@@ -60,6 +62,23 @@ export function threadsArguments(
     `detail=${String(detail)}`,
     "-f",
     `query=${threadsQuery}`,
+  ];
+}
+
+export function runEventsArguments({ host, owner, repo }: PullRequestPlace, oid: string): string[] {
+  return [
+    "api",
+    "graphql",
+    "--hostname",
+    host,
+    "-f",
+    `owner=${owner}`,
+    "-f",
+    `repo=${repo}`,
+    "-f",
+    `oid=${oid}`,
+    "-f",
+    `query=${runEventsQuery}`,
   ];
 }
 
