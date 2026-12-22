@@ -155,7 +155,7 @@ export function PhoneProjects({
             <span
               data-testid="inbox-count"
               aria-hidden="true"
-              className="absolute top-[5px] right-[3px] h-[15px] min-w-[15px] rounded-full bg-signal px-1 text-center font-pixel text-[10px] leading-[15px] text-pri-fg ring-2 ring-win"
+              className="absolute top-[5px] right-[3px] h-[15px] min-w-[15px] rounded-full bg-signal px-1 text-center font-pixel text-[10px] leading-[15px] text-on-signal ring-2 ring-win"
             >
               {inboxCount > 99 ? "99+" : inboxCount}
             </span>

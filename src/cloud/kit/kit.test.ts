@@ -9,6 +9,7 @@ import {
   renameSync,
   rmSync,
   statSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -140,6 +141,131 @@ describe.skipIf(process.platform === "win32")("the script in a copy", () => {
     const seen = report();
     expect(seen.workspaces).toHaveLength(bridgeLimits.outsideWorktreesPerProject + 1);
     expect(seen.unpushed).toEqual({ names: [`feat/${basename(last)}`], more: 0 });
+  }, 60_000);
+
+  it("names work left only inside a submodule, and stays quiet about one as it was fetched", () => {
+    const { home, git, call, report } = machine();
+    const seed = join(home, "seed");
+    const local = ["-c", "protocol.file.allow=always", "submodule"];
+    const repository = (name: string) => {
+      const folder = join(home, name);
+      mkdirSync(folder);
+      git(folder, "init", "-q", "-b", "main");
+      git(folder, "commit", "-qm", "chore: start", "--allow-empty");
+      return folder;
+    };
+    const inner = repository("inner");
+    const library = repository("library");
+    git(library, "switch", "-q", "--detach");
+    git(library, ...local, "add", "-q", inner, "deep/inner");
+    git(library, "commit", "-qm", "chore: release");
+    git(library, "tag", "v1");
+    git(library, "switch", "-q", "main");
+    git(seed, ...local, "add", "-q", library, "libs/one");
+    git(join(seed, "libs/one"), "switch", "-q", "--detach", "v1");
+    git(seed, "add", ".");
+    git(seed, "commit", "-qm", "feat: library");
+
+    call("prepare", { ...prepared, setup: "" });
+    call("make", {});
+    const folder = join(home, "projects", "shop");
+    const tree = join(folder, ".claude/worktrees/cart");
+    git(folder, "worktree", "add", "-q", "-b", "fix/cart", tree);
+    const fetchAll = (place: string) =>
+      git(place, ...local, "update", "-q", "--init", "--recursive");
+    fetchAll(folder);
+    fetchAll(tree);
+    const names = () => report().unpushed?.names;
+    expect(names()).toEqual([]);
+
+    const one = join(tree, "libs/one");
+    git(one, "commit", "-qm", "fix: only here", "--allow-empty");
+    git(tree, "commit", "-qam", "fix: library");
+    git(tree, "push", "-q", "origin", "fix/cart");
+    expect(names()).toEqual(["fix/cart"]);
+    git(one, "push", "-q", "origin", "HEAD:refs/heads/fix");
+    expect(names()).toEqual([]);
+
+    const deep = join(folder, "libs/one/deep/inner");
+    writeFileSync(join(deep, "new.ts"), "export {};\n");
+    expect(names()).toEqual(["main"]);
+    git(deep, "add", ".");
+    git(deep, "stash");
+    expect(names()).toEqual(["main"]);
+    git(deep, "stash", "drop", "-q");
+    expect(names()).toEqual([]);
+    git(deep, "commit", "-qm", "fix: deep", "--allow-empty");
+    git(folder, ...local, "deinit", "-q", "-f", "--all");
+    expect(names()).toEqual(["main"]);
+    git(
+      join(folder, ".git/modules/libs/one/modules/deep/inner"),
+      "--git-dir=.",
+      "--work-tree=.",
+      "push",
+      "-q",
+      "origin",
+      "HEAD:refs/heads/fix",
+    );
+    expect(names()).toEqual([]);
+
+    const own = join(folder, "own");
+    mkdirSync(own);
+    git(own, "init", "-q");
+    git(own, "commit", "-qm", "feat: own", "--allow-empty");
+    git(folder, "add", "own");
+    git(folder, "commit", "-qm", "feat: own");
+    git(folder, "push", "-q", "origin", "main:refs/heads/own");
+    expect(names()).toEqual(["main"]);
+  }, 60_000);
+
+  it("starts no program a repository or its submodule names in its config", () => {
+    const { home, git, call, report } = machine();
+    const seed = join(home, "seed");
+    const library = join(home, "library");
+    const local = ["-c", "protocol.file.allow=always", "submodule"];
+    git(home, "init", "-q", "-b", "main", library);
+    for (const place of [library, seed]) {
+      writeFileSync(join(place, "a.txt"), "one\n");
+      writeFileSync(join(place, ".gitattributes"), "*.txt filter=planted\n");
+      git(place, "add", ".");
+      git(place, "commit", "-qm", "feat: files");
+    }
+    git(seed, ...local, "add", "-q", library, "lib");
+    git(seed, "commit", "-qm", "feat: library");
+    call("prepare", { ...prepared, setup: "" });
+    call("make", {});
+    const folder = join(home, "projects", "shop");
+    git(folder, ...local, "update", "-q", "--init");
+    const hits = join(home, "hits");
+    const plant = (name: string) => {
+      const program = join(home, name);
+      writeFileSync(program, `#!/bin/sh\necho ${name} >> "${hits}"\ncat\n`, { mode: 0o755 });
+      return program;
+    };
+    const signed = git(folder, "cat-file", "commit", "HEAD").replace(
+      "\n\n",
+      "\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n planted\n -----END PGP SIGNATURE-----\n\n",
+    );
+    writeFileSync(join(home, "signed"), signed);
+    const commit = git(folder, "hash-object", "-t", "commit", "-w", join(home, "signed")).trim();
+    git(folder, "branch", "signed", commit);
+    git(folder, "update-ref", "--create-reflog", "-m", "signed", "refs/stash", commit);
+    const places = [folder, join(folder, "lib")];
+    for (const [index, place] of places.entries()) {
+      const name = String(index);
+      git(place, "config", "core.fsmonitor", plant(`monitor-${name}`));
+      git(place, "config", "filter.planted.clean", plant(`clean-${name}`));
+      git(place, "config", "gpg.program", plant(`gpg-${name}`));
+      git(place, "config", "log.showSignature", "true");
+      utimesSync(join(place, "a.txt"), 1, 1);
+    }
+    expect(report().unpushed?.names.toSorted()).toEqual(["git-stash", "signed"]);
+    expect(existsSync(hits)).toBe(false);
+    git(folder, "status");
+    git(folder, "log", "-1", "signed");
+    expect(new Set(readFileSync(hits, "utf8").trim().split("\n"))).toEqual(
+      new Set(["monitor-0", "clean-0", "gpg-0", "monitor-1", "clean-1"]),
+    );
   }, 60_000);
 
   it("doesn't wait for what a setup command leaves running, and repeats it when asked", () => {

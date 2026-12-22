@@ -69,6 +69,7 @@ const hiddenMs = 30_000;
 const pressEveryMs = minuteMs;
 const cantDo = "That copy can't do that.";
 const lost = " The copy may still be made, and this page opens it once it shows.";
+const lostAct = " What you asked for may still happen, and this page shows it once it does.";
 
 export function waitAfter(
   problem: WebProblem | null,
@@ -103,7 +104,8 @@ function pauseSentence(waitMs: number): string {
 
 function resultOf(reply: WebReply<null>): BridgeResult<Record<string, never>> {
   if (reply.ok) return { ok: true, value: {} };
-  return problemResult(reply.problem);
+  if (reply.problem.kind !== "failed") return problemResult(reply.problem);
+  return refused("failed", `${reply.problem.message}${lostAct}`);
 }
 
 function problemSentence(problem: WebProblem): string {

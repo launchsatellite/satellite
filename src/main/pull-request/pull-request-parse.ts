@@ -6,7 +6,7 @@ import {
 } from "../../shared/bridge-contract.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { isBranchName } from "../../shared/workspace-name.ts";
-import { checksOf, countsOf } from "./check-result.ts";
+import { checksOf, countsOf, hidesFailedRun, type RunEvents } from "./check-result.ts";
 import { cutText } from "./cut-text.ts";
 import { placeOf, type PullRequestPlace } from "./gh-arguments.ts";
 import {
@@ -75,6 +75,14 @@ const threadsShape = z.object({
       ),
     }),
   ),
+});
+const eventsShape = z.object({
+  data: z.object({
+    repository: z.object({ object: z.object({ checkSuites: z.object({ nodes: looseList }) }) }),
+  }),
+});
+const suiteNode = z.object({
+  workflowRun: z.object({ databaseId: z.int().positive(), event: z.string().min(1) }),
 });
 
 const oidPattern = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
@@ -151,9 +159,13 @@ function stateOf(
   return state === "OPEN" && draft === true ? "draft" : "open";
 }
 
-export function parseView(stdout: string): {
+export function parseView(
+  stdout: string,
+  events?: RunEvents,
+): {
   place: PullRequestPlace;
   found: Found;
+  hidesFailure: boolean;
 } | null {
   const parsed = viewShape.safeParse(parseJson(stdout));
   if (!parsed.success) return null;
@@ -168,7 +180,7 @@ export function parseView(stdout: string): {
       ? view.headRefOid
       : null;
   const state = stateOf(view.state, view.isDraft);
-  const checks = checksOf(view.checks, place);
+  const checks = checksOf(view.checks, place, events);
   const counts = countsOf(checks);
   const mergeable = mergeableOf.parse(dashed(view.mergeable));
   const reviewers = reviewersOf(reviewFactsOf(view.reviews), headOid);
@@ -190,7 +202,18 @@ export function parseView(stdout: string): {
     headOid,
     checks: checks.slice(0, pullRequestLimits.checks),
   };
-  return { place, found };
+  return {
+    place,
+    found,
+    hidesFailure: events === undefined && hidesFailedRun(view.checks, place),
+  };
+}
+
+export function parseRunEvents(stdout: string): RunEvents | null {
+  const parsed = eventsShape.safeParse(parseJson(stdout));
+  if (!parsed.success) return null;
+  const suites = each(parsed.data.data.repository.object.checkSuites.nodes, suiteNode);
+  return new Map(suites.map(({ workflowRun: run }) => [String(run.databaseId), run.event]));
 }
 
 interface Candidate {

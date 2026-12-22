@@ -19,6 +19,11 @@ import {
 const showMs = 15_000;
 const noticeBody = "The pull request needs you in repo.";
 const alphaNotice = { kind: "notice", title: "alpha needs you", body: noticeBody } as const;
+const askedNotice = {
+  kind: "notice",
+  title: "alpha needs you",
+  body: "Claude Code is waiting for you in repo.",
+} as const;
 const closed = { kind: "close" } as const;
 
 function alphaFolder(session: AppSession): string {
@@ -76,12 +81,16 @@ async function ghEvents(session: AppSession) {
   );
 }
 
-async function endTurn(session: AppSession): Promise<void> {
-  const stops = await hooksAnswered(session, "Stop");
+async function prompt(session: AppSession): Promise<void> {
   await session.page.getByTestId("terminal").locator("textarea").focus();
   await terminalFocused(session);
   await session.page.keyboard.type("one");
   await session.page.keyboard.press("Enter");
+}
+
+async function endTurn(session: AppSession, send = prompt): Promise<void> {
+  const stops = await hooksAnswered(session, "Stop");
+  await send(session);
   await waitUntil(
     async () => (await hooksAnswered(session, "Stop")) > stops,
     promptTimeoutMs,
@@ -192,6 +201,14 @@ async function appears(session: AppSession): Promise<void> {
   );
 }
 
+async function askedBeside(session: AppSession): Promise<void> {
+  const before = [alphaNotice, closed, askedNotice];
+  await prompt(session);
+  await noticesAre(session, before, "after alpha's agent asked with its checks failed,");
+  await endTurn(session, () => session.page.keyboard.press("y"));
+  await noticesAre(session, [...before, closed], "after alpha's agent was answered,");
+}
+
 async function checksFailed(session: AppSession): Promise<void> {
   await inboxReads(session, "Checks failed on the pull request.", "after launch");
   await noticesAre(session, [alphaNotice], "after the checks failed,");
@@ -202,6 +219,7 @@ async function checksFailed(session: AppSession): Promise<void> {
     "the notice held something the pull request said",
   );
   await startedClaude(session);
+  await askedBeside(session);
   await openedFromInbox(session);
   await attributeIs(session, "ready-row-checks", "data-look", "signal", "with a failed check");
   await session.page.getByTestId("panel-ready").click();
@@ -218,7 +236,7 @@ async function checksFailed(session: AppSession): Promise<void> {
   await session.mark("fixed");
   await endTurn(session);
   await rowGone(session, "after the checks passed");
-  await noticesAre(session, [alphaNotice, closed], "after the checks passed,");
+  await noticesAre(session, [alphaNotice, closed, askedNotice, closed], "after the checks passed,");
 }
 
 async function changesRequested(session: AppSession): Promise<void> {

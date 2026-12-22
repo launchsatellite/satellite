@@ -66,6 +66,11 @@ describe("resolveHelper", () => {
       for (const command of commands) {
         expect(await resolveHelper(folder, [command])).toMatchObject({ ok: false });
       }
+      expect(await resolveHelper(folder, ["bin/plain"])).toEqual({
+        ok: false,
+        problem:
+          "The program this helper runs isn't marked as executable, so it can't start. Its author fixes that in the files.",
+      });
     },
   );
 });

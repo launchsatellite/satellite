@@ -275,6 +275,11 @@ async function run(session: AppSession): Promise<void> {
 
   await openNewWorkspace(session, () => page.keyboard.press(`${commandModifier}+N`));
   await page.getByTestId("workspace-request").fill(request);
+  await page.keyboard.press("Escape");
+  await gone(session, "new-workspace-page", "after leaving it with a request");
+  await openNewWorkspace(session, () => page.keyboard.press(`${commandModifier}+N`));
+  const back = await page.getByTestId("workspace-request").inputValue();
+  assert.equal(back, request, "the request changed while the page was away");
   await page.getByTestId("workspace-name").fill("second-look");
   await chooseOption(page, "workspace-start", "release");
   await page.getByTestId("workspace-request").focus();

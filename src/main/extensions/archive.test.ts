@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buffer } from "node:stream/consumers";
@@ -43,6 +43,24 @@ describe("unpackArchive", () => {
     expect(await readFile(join(into, "assets", "app.js"), "utf8")).toBe("assets/app.js");
     expect((await readdir(into)).sort()).toEqual(["assets", "satellite-extension.json"]);
   });
+
+  it.skipIf(process.platform === "win32")(
+    "keeps a program runnable and never its other special bits",
+    async () => {
+      const { into, outcome } = await unpacked(
+        await archive([
+          { name: "helper", mode: 0o107755 },
+          { name: "group-only", mode: 0o100675 },
+          { name: "app.js", mode: 0o100644 },
+        ]),
+      );
+      await outcome;
+      const modeOf = async (name: string) => (await stat(join(into, name))).mode & 0o7111;
+      expect((await modeOf("helper")) & 0o7100).toBe(0o100);
+      expect(await modeOf("group-only")).toBe(0);
+      expect(await modeOf("app.js")).toBe(0);
+    },
+  );
 
   it("refuses a link inside the archive", async () => {
     const { outcome } = await unpacked(

@@ -1258,11 +1258,11 @@ export const bridgeRequests = {
   },
   "extensions.add-folder": {
     request: empty,
-    response: extensionList.extend({ added: z.boolean() }),
+    response: extensionList.extend({ added: z.boolean(), asks: extensionId.nullable() }),
   },
   "extensions.add-github": {
     request: z.strictObject({ repository: githubRepository, tag: releaseTag.nullable() }),
-    response: extensionList,
+    response: extensionList.extend({ asks: extensionId.nullable() }),
   },
   "extensions.check-updates": {
     request: z.strictObject({ id: extensionId.nullable() }),
@@ -1272,7 +1272,10 @@ export const bridgeRequests = {
         .max(installedExtensions),
     }),
   },
-  "extensions.update": { request: z.strictObject({ id: extensionId }), response: extensionList },
+  "extensions.update": {
+    request: z.strictObject({ id: extensionId }),
+    response: extensionList.extend({ asks: extensionId.nullable() }),
+  },
   "extensions.project-data": {
     request: z.strictObject({ projectId: z.uuid() }),
     response: z.strictObject({ held: z.boolean() }),
@@ -1295,7 +1298,7 @@ export const bridgeRequests = {
     }),
     response: empty,
   },
-  "extensions.views-hidden": { request: empty, response: empty },
+  "extensions.views-hidden": { request: z.strictObject({ ask: z.uuid() }), response: empty },
   "extensions.store-read": {
     request: z.strictObject({ ...storePlace, name: storeName }),
     response: z.strictObject({ text: storeText.nullable() }),
@@ -1465,7 +1468,7 @@ export const bridgeEvents = {
   "watch.changed": z.strictObject({ changed: watchedProjects, live: watchedProjects }),
   "extensions.changed": extensionList,
   "extensions.store-changed": z.strictObject({ ...storePlace, name: storeName }),
-  "extensions.hide-views": empty,
+  "extensions.hide-views": z.strictObject({ ask: z.uuid(), id: extensionId.nullable() }),
   "extensions.helper-message": z.discriminatedUnion("kind", [
     z.strictObject({ id: extensionId, kind: z.literal("message"), text: storeText }),
     z.strictObject({ id: extensionId, kind: z.literal("exit") }),

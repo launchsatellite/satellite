@@ -238,7 +238,7 @@ body {
 
 .sat-input::placeholder,
 .sat-textarea::placeholder {
-  color: var(--dim);
+  color: color-mix(in srgb, var(--fg) 60%, transparent);
 }
 
 .sat-input:focus,
@@ -434,4 +434,27 @@ button.sat-chip {
   margin: 4px 0;
   border: 0;
   background: var(--line);
+}
+
+@media (forced-colors: active) {
+  .sat-pixel {
+    forced-color-adjust: none;
+  }
+
+  .sat-checkbox::before {
+    background: CanvasText;
+  }
+
+  .sat-row.is-selected,
+  .sat-chip.is-on,
+  .sat-menu-item:hover,
+  .sat-menu-item:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .sat-row.is-selected:focus-visible,
+  .sat-chip.is-on:focus-visible {
+    outline-width: 4px;
+  }
 }
