@@ -768,7 +768,12 @@ const accountStatus = z.discriminatedUnion("state", [
     folder: profileFolder,
     shown: profileFolder,
   }),
-  z.strictObject({ state: z.literal("signed-out"), folder: profileFolder, shown: profileFolder }),
+  z.strictObject({
+    state: z.literal("signed-out"),
+    folder: profileFolder,
+    shown: profileFolder,
+    yourConsole: z.literal(true).optional(),
+  }),
   z.strictObject({ state: z.literal("missing") }),
   z.strictObject({
     state: z.literal("unknown"),
@@ -776,7 +781,7 @@ const accountStatus = z.discriminatedUnion("state", [
     shown: profileFolder.nullable(),
   }),
 ]);
-const environmentEntries = 20;
+const environmentEntries = 40;
 const movedProjects = z.array(z.uuid()).max(projectsLimit);
 
 export const bridgeRequests = {

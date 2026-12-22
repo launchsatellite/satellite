@@ -1,5 +1,6 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { consoleVariable } from "../../shared/profiles.ts";
 import { realpathOrUndefined } from "../platform/paths.ts";
 import { environmentName, userEnvironment } from "../platform/user-environment.ts";
 
@@ -8,6 +9,7 @@ export interface YourFolders {
   codex: string;
   claudeJson: string;
   claudeGiven: string;
+  console: string;
 }
 
 function set(
@@ -26,11 +28,16 @@ export async function yourFolders(
 ): Promise<YourFolders> {
   const read = env ?? (await userEnvironment());
   const claudeDir = set(read, "CLAUDE_CONFIG_DIR", platform);
+  const configHome =
+    platform === "win32"
+      ? join(set(read, "APPDATA", platform) ?? join(home, "AppData", "Roaming"), "Anthropic")
+      : join(set(read, "XDG_CONFIG_HOME", platform) ?? join(home, ".config"), "anthropic");
   const chosen = {
     claude: claudeDir ?? join(home, ".claude"),
     claudeJson:
       claudeDir === undefined ? join(home, ".claude.json") : join(claudeDir, ".claude.json"),
     codex: set(read, "CODEX_HOME", platform) ?? join(home, ".codex"),
+    console: set(read, consoleVariable, platform) ?? configHome,
   };
   const resolved = async (path: string) => (await realpathOrUndefined(path)) ?? path;
   return {
@@ -38,5 +45,6 @@ export async function yourFolders(
     codex: await resolved(chosen.codex),
     claudeJson: await resolved(chosen.claudeJson),
     claudeGiven: chosen.claude,
+    console: await resolved(chosen.console),
   };
 }

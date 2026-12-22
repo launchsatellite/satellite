@@ -1,5 +1,5 @@
 {
-  "description": "A repo with an alpha workspace and no profile yet, Claude Code and Codex stand-ins that report fake accounts for your setup, a fake ANTHROPIC_API_KEY in the app's environment, an empty zsh settings file so a shell asks nothing, and Satellite set to the light theme.",
+  "description": "A repo with an alpha workspace and no profile yet, Claude Code and Codex stand-ins that report fake accounts for your setup, a fake ANTHROPIC_API_KEY and ANTHROPIC_PROFILE in the app's environment, an empty zsh settings file so a shell asks nothing, and Satellite set to the light theme.",
   "repo": [
     { "write": { "path": "README.md", "content": "# Verify repo\n" } },
     { "git": ["init", "-b", "main"] },
@@ -20,7 +20,7 @@
       "content": "{\"email\":\"you@example.com\",\"subscriptionType\":\"max\"}"
     }
   ],
-  "environment": { "ANTHROPIC_API_KEY": "stand-in-key" },
+  "environment": { "ANTHROPIC_API_KEY": "stand-in-key", "ANTHROPIC_PROFILE": "stand-in" },
   "gh": [
     { "args": ["--version"], "stdout": "gh version 2.99.0 (stand-in)\n" },
     {

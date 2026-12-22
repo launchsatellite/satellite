@@ -138,9 +138,16 @@ describe("copying your setup", () => {
     });
   });
 
-  it("drops Codex's sign-in variables from settings.json's env, names each one and keeps GitHub's, which follow your setup", async () => {
+  it("drops the sign-in and folder variables from settings.json's env, names each one and keeps GitHub's, which follow your setup", async () => {
     const { from, to } = await folders();
-    const dropped = ["OPENAI_API_KEY", "codex_api_key"];
+    const dropped = [
+      "OPENAI_API_KEY",
+      "codex_api_key",
+      "ANTHROPIC_PROFILE",
+      "CLAUDE_CONFIG_DIR",
+      "ANTHROPIC_CONFIG_DIR",
+      "CODEX_HOME",
+    ];
     const kept = { GH_TOKEN: "x", GIT_AUTHOR_NAME: "x", KEEP: "yes" };
     await put(from, {
       "settings.json": JSON.stringify({
