@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checksOf, countsOf } from "./check-result.ts";
+import { checksOf, countsOf, hidesFailedRun } from "./check-result.ts";
 import type { PullRequestPlace } from "./gh-arguments.ts";
 
 const place: PullRequestPlace = {
@@ -62,6 +62,33 @@ describe("the check table", () => {
       ["other", "failed"],
       ["ci", "passed"],
     ]);
+  });
+
+  it("keeps a run of each event once events are known, and the newest within one event", () => {
+    const at = (conclusion: string, id: number, hour: string) => ({
+      ...run(conclusion),
+      url: `https://github.com/example-org/verify-repo/actions/runs/${String(id)}/job/${String(id)}`,
+      startedAt: `2026-01-01T${hour}:00:00Z`,
+    });
+    const both = [at("FAILURE", 1, "10"), at("SUCCESS", 2, "11")];
+    const failed = (events: [string, string][]) =>
+      countsOf(checksOf(both, place, new Map(events))).failed;
+    expect(hidesFailedRun(both, place)).toBe(true);
+    expect(
+      failed([
+        ["1", "push"],
+        ["2", "pull_request"],
+      ]),
+    ).toBe(1);
+    expect(
+      failed([
+        ["1", "pull_request"],
+        ["2", "pull_request"],
+      ]),
+    ).toBe(0);
+    expect(failed([["2", "pull_request"]])).toBe(1);
+    expect(hidesFailedRun([at("SUCCESS", 1, "10"), at("FAILURE", 2, "11")], place)).toBe(false);
+    expect(hidesFailedRun([at("FAILURE", 1, "10"), at("SUCCESS", 1, "11")], place)).toBe(false);
   });
 
   it("a queued re-run beats an older failed attempt", () => {
