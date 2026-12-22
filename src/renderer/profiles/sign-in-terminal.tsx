@@ -17,6 +17,7 @@ import {
   pastedText,
   shellPaste,
 } from "../terminal/pasted-text.ts";
+import { followLine, reconnecting } from "../terminal/terminal-line.ts";
 import { opensLink } from "../terminal/terminal-keys.ts";
 import { terminalTheme } from "../terminal/terminal-theme.ts";
 import { Button } from "../ui/button.tsx";
@@ -108,6 +109,10 @@ export function SignInTerminal({
       end(endedWith(said, ending));
       outward.current.onDone();
     });
+    const stopLine = followLine(id, ({ dropped }) => {
+      if (dropped) setNotice(reconnecting);
+      else setNotice((now) => (now === reconnecting ? undefined : now));
+    });
     let queue: Promise<unknown> = invoke("terminal.start", {
       id,
       ...asked,
@@ -166,6 +171,7 @@ export function SignInTerminal({
       input.dispose();
       stopData();
       stopExit();
+      stopLine();
       void invoke("terminal.close", { id });
       terminal.dispose();
     };
