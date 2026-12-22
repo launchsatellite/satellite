@@ -10,7 +10,9 @@ import { VisibleName } from "../ui/visible-name.tsx";
 import { ChangedCounts, ChangedPath } from "./changed-path.tsx";
 import { Sentence } from "./changes-sentence.tsx";
 import { isWhole, missingSentence, openingSentence, unavailableSentence } from "./change-words.ts";
-import { FileDiff, sideOnly } from "./file-diff.tsx";
+import { changeCount, ChangesSummary } from "./changes-summary.tsx";
+import { DiffStack, noLines } from "./diff-stack.tsx";
+import { FileDiff } from "./file-diff.tsx";
 import { isLost } from "./lost-focus.ts";
 import { hiddenNameSentence, notablePath, type ReviewNote } from "./review-paste.ts";
 import { reviewStep } from "./review-keys.ts";
@@ -49,14 +51,25 @@ interface DiffPaneProps {
   notes?: PaneNotes | undefined;
 }
 
+const noNotes: readonly ReviewNote[] = [];
 const splitMinWidth = 700;
 const noLinesSentence = "Click a line or select lines in the diff first, then add a note.";
 const noDiffNoteSentence = "This file shows no diff to note.";
 const reviewKeysSentence = "J and K move between files, N and P between changes.";
+const reaches = [
+  { value: "one", label: "One file", testId: "diff-one" },
+  { value: "all", label: "All files", testId: "diff-all" },
+] as const;
 const layouts = [
   { value: "side-by-side", label: "Side by side", testId: "diff-side-by-side" },
   { value: "inline", label: "Inline", testId: "diff-inline" },
 ] as const;
+
+function fileCount(listed: ListedChanges): string {
+  const count = changeCount(listed);
+  if (count === undefined) return "All files";
+  return count === "1" ? "1 file" : `${count} files`;
+}
 
 function absentSentence({ list, error, fresh }: ListedChanges): string {
   if (list === undefined) return error ?? openingSentence;
@@ -77,21 +90,27 @@ export function DiffPane({
   notes,
 }: DiffPaneProps) {
   const pane = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
   const inside = useRef(false);
   const [narrow, setNarrow] = useState(true);
-  const { file, reached, shown, handle } = review;
+  const { all, file, reached, shown, handle } = review;
+  const files = filesOf(listed.list);
   const draft = notes?.draft ?? null;
   const [asked, setAsked] = useState(0);
   const reveal = useRef<ReviewNote | null>(null);
-  const noted = useMemo<NoteLines[]>(
-    () =>
-      (notes?.list ?? [])
-        .filter((note) => note.view === diff.view && note.file === diff.path)
-        .map(({ side, start, end }) => ({ side, start, end })),
-    [notes?.list, diff.view, diff.path],
-  );
-  const shownHere =
-    shown !== null && shown.current && shown.view === diff.view && shown.path === diff.path;
+  const list = notes?.list ?? noNotes;
+  const noted = useMemo(() => {
+    const lines = new Map<string, NoteLines[]>();
+    for (const { view, file: path, side, start, end } of list) {
+      if (view === diff.view) lines.set(path, [...(lines.get(path) ?? []), { side, start, end }]);
+    }
+    return lines;
+  }, [list, diff.view]);
+  const text =
+    shown?.current === true && shown.view === diff.view && shown.path === diff.path
+      ? shown.text
+      : null;
+  const shownHere = text !== null;
   useEffect(() => {
     const pending = reveal.current;
     if (pending === null) return;
@@ -104,7 +123,7 @@ export function DiffPane({
   const startNote = () => {
     if (notes === undefined) return;
     const lines = shownHere && file !== undefined ? (handle?.lines() ?? null) : null;
-    if (file === undefined || !shownHere) {
+    if (file === undefined || shown === null || text === null) {
       notes.say(noDiffNoteSentence);
       return;
     }
@@ -125,7 +144,7 @@ export function DiffPane({
       view: diff.view,
       base: listed.list?.base ?? null,
       file: diff.path,
-      seen: { version, text: shown.text[lines.side] },
+      seen: { version, text: text[lines.side] },
       checked: version,
       changed: false,
     });
@@ -162,10 +181,16 @@ export function DiffPane({
       window.removeEventListener("pointerdown", outside, { capture: true });
     };
   }, []);
-  useEffect(() => {
+  const keepFocus = () => {
     if (front && inside.current && isLost()) pane.current?.focus();
-  });
-  const layoutShown = !narrow && shown !== null && sideOnly(shown.letter) === null;
+  };
+  useEffect(keepFocus);
+  useEffect(() => {
+    if (!all || diff.followed || !shownHere || handle === null) return;
+    const active = document.activeElement;
+    if (active === pane.current || body.current?.contains(active) === true) handle.focus();
+  }, [all, diff, shownHere, handle]);
+  const layoutShown = !narrow && review.isTwoSided;
   return (
     <div
       ref={pane}
@@ -179,7 +204,7 @@ export function DiffPane({
           startNote();
           return;
         }
-        review.press({ event, view: diff.view, files: filesOf(listed.list), focused: undefined });
+        review.press({ event, view: diff.view, files, focused: undefined });
       }}
       onFocus={() => {
         inside.current = true;
@@ -191,18 +216,30 @@ export function DiffPane({
     >
       <div
         data-testid="diff-header"
-        className="@container flex h-10 flex-none items-center gap-3 border-b border-line pr-2 pl-4"
+        className="@container flex h-10 phone:h-14 flex-none items-center gap-3 border-b border-line pr-2 pl-4"
       >
-        <Tooltip text={visibleText(diff.path)}>
+        {all ? (
           <span
-            data-testid="diff-path"
-            dir="ltr"
-            className="flex min-w-0 font-mono text-[12px] whitespace-nowrap [unicode-bidi:isolate]"
+            data-testid="diff-files"
+            className="flex flex-none items-center gap-3 text-[12px] text-fg2"
           >
-            <ChangedPath path={diff.path} />
+            <span>{fileCount(listed)}</span>
+            <ChangesSummary listed={listed} />
           </span>
-        </Tooltip>
-        {file !== undefined && <ChangedCounts file={file} testId="diff-counts" />}
+        ) : (
+          <>
+            <Tooltip text={visibleText(diff.path)}>
+              <span
+                data-testid="diff-path"
+                dir="ltr"
+                className="flex min-w-0 font-mono text-[12px] whitespace-nowrap [unicode-bidi:isolate]"
+              >
+                <ChangedPath path={diff.path} />
+              </span>
+            </Tooltip>
+            {file !== undefined && <ChangedCounts file={file} testId="diff-counts" />}
+          </>
+        )}
         {diff.view === "branch" && listed.list?.base != null && (
           <Tooltip text={`From ${visibleText(listed.list.base)}`}>
             <span
@@ -221,7 +258,7 @@ export function DiffPane({
                 {reached}
               </span>
             )}
-            <span className="hidden items-center gap-[6px] @min-[600px]:flex">
+            <span className="hidden items-center gap-[6px] @min-[760px]:flex">
               <KeyHint keys="j k" /> Files <KeyHint keys="n p" /> Changes
             </span>
           </span>
@@ -239,6 +276,16 @@ export function DiffPane({
             Add note
           </Button>
         )}
+        <span className="flex flex-none">
+          <Segmented
+            label="Files to show"
+            value={all ? "all" : "one"}
+            options={reaches}
+            onChange={(reach) => {
+              review.onAll(reach === "all");
+            }}
+          />
+        </span>
         {layoutShown && (
           <span className="flex flex-none">
             <Segmented
@@ -252,8 +299,20 @@ export function DiffPane({
           </span>
         )}
       </div>
-      <div className="min-h-0 flex-1">
-        {file === undefined ? (
+      <div ref={body} className="min-h-0 flex-1">
+        {all && files.length > 0 ? (
+          <DiffStack
+            key={changesPlace(diff.workspace, diff.view)}
+            diff={diff}
+            files={files}
+            listed={listed}
+            front={front}
+            inline={inline || narrow}
+            noted={noted}
+            review={review}
+            onDrawn={keepFocus}
+          />
+        ) : file === undefined ? (
           <Sentence testId="diff-absent" text={absentSentence(listed)} />
         ) : (
           <FileDiff
@@ -266,7 +325,7 @@ export function DiffPane({
             askable={front && listed.fresh}
             onAnswer={listed.onAnswer}
             waiting={listed.fresh ? null : listed.error}
-            noted={noted}
+            noted={noted.get(file.path) ?? noLines}
             handle={review.onHandle}
             onMoved={review.onMoved}
             onShown={review.onShown}
@@ -293,6 +352,11 @@ export function DiffPane({
           onDismiss={notes.onDismiss}
           onRemove={notes.onRemove}
           onPick={(note) => {
+            const isListed = files.some(({ path }) => path === note.file);
+            if (all && note.view === diff.view && !isListed) {
+              notes.say(absentSentence(listed));
+              return;
+            }
             if (note.view === diff.view && note.file === diff.path && shownHere) {
               handle?.reveal(note);
               return;

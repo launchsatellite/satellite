@@ -17,9 +17,11 @@ import type {
   WorkspaceRef,
 } from "../../shared/bridge-contract.ts";
 import { invoke } from "../bridge/bridge-client.ts";
+import type { EditorFlow } from "../diff/editor-flow.ts";
 import type { DiffHandle, DiffSide, NoteLines } from "../diff/read-only-editor.tsx";
 import { diffLabels, openingSentence, sideSentence } from "./change-words.ts";
 import { Sentence } from "./changes-sentence.tsx";
+import { sentenceHeight } from "./stack-places.ts";
 import { pollDelay } from "../ui/refresh-schedule.ts";
 import { changesPlace, fileVersion, sameDiff, type ListedChanges } from "./use-changes.ts";
 
@@ -29,7 +31,7 @@ export interface ShownText {
   letter: ChangeLetter;
   current: boolean;
   stamp: string;
-  text: Record<DiffSide, string>;
+  text: Record<DiffSide, string> | null;
 }
 
 interface FileDiffProps {
@@ -42,10 +44,11 @@ interface FileDiffProps {
   onAnswer: ListedChanges["onAnswer"];
   waiting: string | null;
   noted: readonly NoteLines[];
-  handle: Ref<DiffHandle>;
+  handle: Ref<DiffHandle> | undefined;
   onMoved: () => void;
   onShown: (shown: ShownText | null) => void;
   onSeen: (file: ChangedFile, shown: FileSides["kind"]) => void;
+  flow?: EditorFlow | undefined;
 }
 
 interface Answer {
@@ -63,7 +66,14 @@ const cachedAnswers = 8;
 const editorFailedSentence =
   "Satellite couldn't load the diff viewer, so there is no diff to show.";
 const cachedChars = 8_388_608;
+let turn: Promise<unknown> = Promise.resolve();
 const answers = new Map<string, { sides: FileSides; chars: number }>();
+
+function inTurn<T>(isWanted: () => boolean, ask: () => Promise<T>): Promise<T | undefined> {
+  const asked = turn.then(() => (isWanted() ? ask() : undefined));
+  turn = asked.catch(() => undefined);
+  return asked;
+}
 
 function passing(answer: Answer): boolean {
   return answer.sides === null || answer.sides.kind === "changing" || answer.sides.kind === "hung";
@@ -152,13 +162,15 @@ function Editors({
   noted,
   handle,
   onMoved,
+  flow,
 }: {
   sides: Extract<FileSides, { kind: "text" }>;
   file: ChangedFile;
   inline: boolean;
   noted: readonly NoteLines[];
-  handle: Ref<DiffHandle>;
+  handle: Ref<DiffHandle> | undefined;
   onMoved: () => void;
+  flow: EditorFlow | undefined;
 }) {
   const labels = diffLabels(file);
   const only = sideOnly(file.letter);
@@ -173,6 +185,7 @@ function Editors({
         noted={noted}
         handle={handle}
         onMoved={onMoved}
+        flow={flow}
       />
     );
   }
@@ -185,6 +198,7 @@ function Editors({
       noted={noted}
       handle={handle}
       onMoved={onMoved}
+      flow={flow}
     />
   );
 }
@@ -209,6 +223,7 @@ export function FileDiff({
   onMoved,
   onShown,
   onSeen,
+  flow,
 }: FileDiffProps) {
   const place = changesPlace(workspace, view);
   const [listAnswers, setListAnswers] = useState(0);
@@ -230,6 +245,7 @@ export function FileDiff({
   const listedFile = useRef(file);
   const { projectId, workspace: workspaceKey } = workspace;
   const { path } = file;
+  const isStacked = flow !== undefined;
 
   useEffect(() => {
     listedFile.current = file;
@@ -249,12 +265,15 @@ export function FileDiff({
     }
     if (!askable) return;
     asking.current = request;
-    void invoke("changes.file", {
-      workspace: { projectId, workspace: workspaceKey },
-      view,
-      path,
-    }).then((result) => {
-      if (asked !== sequence.current) return;
+    const isWanted = () => asked === sequence.current;
+    const ask = () =>
+      invoke("changes.file", {
+        workspace: { projectId, workspace: workspaceKey },
+        view,
+        path,
+      });
+    void (isStacked ? inTurn(isWanted, ask) : ask()).then((result) => {
+      if (result === undefined || !isWanted()) return;
       asking.current = null;
       const answered: Answer = result.ok
         ? { key, file: listed, sides: result.value, failure: null }
@@ -262,7 +281,7 @@ export function FileDiff({
       if (result.ok && listed.stamped && !passing(answered)) remember(key, result.value);
       setAnswer(answered);
     });
-  }, [key, projectId, workspaceKey, view, path, attempt, askable]);
+  }, [key, projectId, workspaceKey, view, path, attempt, askable, isStacked]);
 
   useEffect(() => {
     if (!askable || answer?.key !== key || !passing(answer)) return;
@@ -298,12 +317,12 @@ export function FileDiff({
     ready === undefined ? answer : { key, file, sides: ready, failure: null };
   const drawn = latest?.key === key || waiting === null ? latest : null;
   const text = drawn?.sides?.kind === "text" ? drawn.sides : null;
-  const shown = text === null ? null : (drawn?.file ?? null);
+  const shown = drawn?.file ?? null;
   const current = drawn?.key === key;
   const matches = current || (shown !== null && sameDiff(shown, file));
   useEffect(() => {
     onShown(
-      shown === null || text === null
+      shown === null
         ? null
         : {
             view,
@@ -321,6 +340,11 @@ export function FileDiff({
     },
     [onShown],
   );
+
+  const isSentence = drawn !== null && text === null;
+  useEffect(() => {
+    if (isSentence) flow?.onHeight(sentenceHeight);
+  }, [isSentence, flow]);
 
   const seen = front && current && !passing(drawn) ? drawn.file : null;
   const kind = drawn?.sides?.kind;
@@ -345,6 +369,7 @@ export function FileDiff({
               noted={stale ? [] : noted}
               handle={handle}
               onMoved={onMoved}
+              flow={flow}
             />
             <OnScreen onSeen={see} />
           </Suspense>

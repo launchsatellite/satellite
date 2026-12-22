@@ -19,7 +19,6 @@ import { ChangesSummary, changeCount } from "../changes/changes-summary.tsx";
 import { ChangesView } from "../changes/changes-view.tsx";
 import { CommitsPanel, CommitsSummary, commitCount } from "../changes/commits-panel.tsx";
 import { DiffPane } from "../changes/diff-pane.tsx";
-import { sideOnly } from "../changes/file-diff.tsx";
 import { isWhole } from "../changes/change-words.ts";
 import { isUnopened } from "../changes/opened-files.ts";
 import { changesPlace, filesOf, useChanges, workspacePlace } from "../changes/use-changes.ts";
@@ -1193,6 +1192,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     opened,
     onSee: tabs.seeDiff,
     onOpen: openDiff,
+    onFollow: tabs.followDiff,
   });
   const mainIsBase = mainHere && branchChanges.error === null && branchReason === "main-workspace";
   const barView: ChangesShown = mainIsBase ? "uncommitted" : "branch";
@@ -1237,8 +1237,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
           whole: listHere !== undefined && isWhole(listHere),
           settledHead: listHere?.settledHead ?? null,
         });
-  const layoutShown =
-    diffShown && !diffNarrow && review.shown !== null && sideOnly(review.shown.letter) === null;
+  const layoutShown = diffShown && !diffNarrow && review.isTwoSided;
   const openedByName = useRef<string | null>(null);
   const openFound = useCallback(
     (path: string) => {

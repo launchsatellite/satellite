@@ -7,6 +7,7 @@ import type { RevealedRange } from "../../shared/visible-text.ts";
 import { onThemeChange } from "../ui/shown-theme.ts";
 import { diffLanguage } from "./diff-language.ts";
 import { applyMonacoTheme } from "./monaco-environment.ts";
+import { flowOptions, joinFlow, type EditorFlow, type JoinedFlow } from "./editor-flow.ts";
 import {
   CutShort,
   chosenLines,
@@ -15,11 +16,13 @@ import {
   notedMarks,
   plainModel,
   pointsAtLine,
+  revealInEditor,
   revealNoted,
   stepTo,
   type DiffHandle,
   type DiffSide,
   type NoteLines,
+  type RevealLines,
 } from "./read-only-editor.tsx";
 import { drawnColumns, readOnlyOptions } from "./read-only-options.ts";
 
@@ -37,8 +40,9 @@ interface DiffViewProps {
   inline: boolean;
   labels: { original: string; modified: string };
   noted: readonly NoteLines[];
-  handle: Ref<DiffHandle>;
+  handle: Ref<DiffHandle> | undefined;
   onMoved: () => void;
+  flow?: EditorFlow | undefined;
 }
 
 function changedLines(created: editor.IStandaloneDiffEditor, side: DiffSide): number[] {
@@ -90,6 +94,7 @@ export function DiffView({
   noted,
   handle,
   onMoved,
+  flow,
 }: DiffViewProps) {
   const stepping = useRef(false);
   const moved = useRef(onMoved);
@@ -98,6 +103,7 @@ export function DiffView({
   }, [onMoved]);
   const host = useRef<HTMLDivElement>(null);
   const diffEditor = useRef<editor.IStandaloneDiffEditor>(null);
+  const shownModel = useRef<editor.IDiffEditorViewModel>(null);
   const shownPath = useRef<string>(null);
   const stepped = useRef(false);
   const focusedSide = useRef<DiffSide>("modified");
@@ -105,31 +111,49 @@ export function DiffView({
   const pressed = useRef<Pressed>(null);
   const removedFrom = useRef<number>(null);
   const shownInline = useRef(inline);
-  const pendingReveal = useRef<NoteLines>(null);
+  const pendingRun = useRef<() => void>(null);
+  const joined = useRef<JoinedFlow>(null);
   const notes = useRef<Record<DiffSide, editor.IEditorDecorationsCollection> | null>(null);
   const pendingView = useRef<editor.IDiffEditorViewState>(null);
   const revealed = useRef<Record<DiffSide, RevealedRange[]>>({ original: [], modified: [] });
   const [cutShort, setCutShort] = useState(false);
 
-  const choose = useCallback((created: editor.IStandaloneDiffEditor, lines: NoteLines) => {
-    if (shownInline.current && lines.side === "original") {
-      created
-        .getModifiedEditor()
-        .setPosition({ lineNumber: modifiedLineOf(created, lines.start), column: 1 });
-    }
-    pressed.current = null;
-    focusedSide.current = lines.side;
-    pointed.current = true;
-    revealNoted(
-      lines.side === "original" ? created.getOriginalEditor() : created.getModifiedEditor(),
-      lines,
-    );
+  const reveal = useCallback<RevealLines>((side, first, last) => {
+    (joined.current?.bring ?? revealInEditor)(side, first, last);
   }, []);
+
+  const choose = useCallback(
+    (created: editor.IStandaloneDiffEditor, lines: NoteLines) => {
+      if (shownInline.current && lines.side === "original") {
+        created
+          .getModifiedEditor()
+          .setPosition({ lineNumber: modifiedLineOf(created, lines.start), column: 1 });
+      }
+      pressed.current = null;
+      focusedSide.current = lines.side;
+      pointed.current = true;
+      revealNoted(
+        lines.side === "original" ? created.getOriginalEditor() : created.getModifiedEditor(),
+        lines,
+        reveal,
+      );
+    },
+    [reveal],
+  );
 
   useImperativeHandle(
     handle,
     () => ({
-      step: (direction) => {
+      ready: (run) => {
+        if (diffEditor.current?.getLineChanges() == null) pendingRun.current = run;
+        else run();
+      },
+      focus: () => {
+        const created = diffEditor.current;
+        if (focusedSide.current === "original") created?.getOriginalEditor().focus();
+        else created?.getModifiedEditor().focus();
+      },
+      step: (direction, edge) => {
         const created = diffEditor.current;
         if (created === null) return null;
         const side = inline ? "modified" : focusedSide.current;
@@ -144,6 +168,8 @@ export function DiffView({
           changes,
           stepped.current,
           direction,
+          edge,
+          reveal,
         );
         stepping.current = false;
         if (step !== null) {
@@ -169,11 +195,14 @@ export function DiffView({
       reveal: (lines) => {
         const created = diffEditor.current;
         if (created === null) return;
-        if (created.getLineChanges() === null) pendingReveal.current = lines;
-        else choose(created, lines);
+        if (created.getLineChanges() === null) {
+          pendingRun.current = () => {
+            choose(created, lines);
+          };
+        } else choose(created, lines);
       },
     }),
-    [inline, choose],
+    [inline, choose, reveal],
   );
 
   useEffect(() => {
@@ -182,6 +211,7 @@ export function DiffView({
     applyMonacoTheme();
     const created = editor.createDiffEditor(element, {
       ...readOnlyOptions,
+      ...(flow === undefined ? {} : flowOptions),
       originalEditable: false,
       useInlineViewWhenSpaceIsLimited: false,
       renderGutterMenu: false,
@@ -271,6 +301,15 @@ export function DiffView({
       original: sides.original.createDecorationsCollection(),
       modified: sides.modified.createDecorationsCollection(),
     };
+    if (flow !== undefined) {
+      joined.current = joinFlow(
+        flow,
+        element,
+        [sides.original, sides.modified],
+        sides.modified,
+        () => created.getLineChanges() !== null,
+      );
+    }
     created.onDidUpdateDiff(() => {
       const viewState = pendingView.current;
       pendingView.current = null;
@@ -284,12 +323,13 @@ export function DiffView({
         marks[side].set(lineMarks(model, lines, revealed.current[side]));
       }
       setCutShort(long);
+      joined.current?.measure();
       setTimeout(() => {
-        const pending = pendingReveal.current;
+        const pending = pendingRun.current;
         if (pending === null || diffEditor.current !== created) return;
         if (created.getLineChanges() === null) return;
-        pendingReveal.current = null;
-        choose(created, pending);
+        pendingRun.current = null;
+        pending();
       });
     });
 
@@ -297,7 +337,11 @@ export function DiffView({
 
     return () => {
       stopTheme();
+      joined.current?.stop();
+      joined.current = null;
       const model = created.getModel();
+      shownModel.current?.dispose();
+      shownModel.current = null;
       created.dispose();
       model?.original.dispose();
       model?.modified.dispose();
@@ -305,7 +349,7 @@ export function DiffView({
       notes.current = null;
       shownPath.current = null;
     };
-  }, [choose]);
+  }, [choose, flow]);
 
   useEffect(() => {
     const created = diffEditor.current;
@@ -324,7 +368,7 @@ export function DiffView({
     if (shownPath.current !== path) {
       stepped.current = false;
       pointed.current = false;
-      pendingReveal.current = null;
+      pendingRun.current = null;
     }
     const language = diffLanguage(path);
     const shown = {
@@ -332,7 +376,13 @@ export function DiffView({
       modified: plainModel(modified, language),
     };
     revealed.current = { original: shown.original.revealed, modified: shown.modified.revealed };
-    created.setModel({ original: shown.original.model, modified: shown.modified.model });
+    const previousModel = shownModel.current;
+    shownModel.current = created.createViewModel({
+      original: shown.original.model,
+      modified: shown.modified.model,
+    });
+    created.setModel(shownModel.current);
+    previousModel?.dispose();
     shownPath.current = path;
     previous?.original.dispose();
     previous?.modified.dispose();

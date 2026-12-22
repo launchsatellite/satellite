@@ -6,14 +6,8 @@ import { useListTooltip } from "../ui/tooltip.tsx";
 import { visibleText } from "../../shared/visible-text.ts";
 import { VisibleName } from "../ui/visible-name.tsx";
 import { ChangedCounts } from "./changed-path.tsx";
-import {
-  leftOutSentence,
-  letterColours,
-  longPathsSentence,
-  moreSentence,
-  rowName,
-  unopenedWords,
-} from "./change-words.ts";
+import { letterColours, rowName, unopenedWords } from "./change-words.ts";
+import { LeftOut } from "./left-out.tsx";
 
 interface ChangeListProps {
   files: readonly ChangedFile[];
@@ -161,21 +155,7 @@ export function ChangeList({
         })}
       </div>
       {tips.tip}
-      {more > 0 && (
-        <p data-testid="changes-more" className="px-3 pt-2 text-[12px] text-dim">
-          {moreSentence(more)}
-        </p>
-      )}
-      {longPaths > 0 && (
-        <p data-testid="changes-long-paths" className="px-3 pt-2 text-[12px] text-dim">
-          {longPathsSentence(longPaths)}
-        </p>
-      )}
-      {untrackedLeftOut && (
-        <p data-testid="changes-left-out" className="px-3 pt-2 text-[12px] text-dim">
-          {leftOutSentence}
-        </p>
-      )}
+      <LeftOut {...{ more, longPaths, untrackedLeftOut }} testId="changes" />
     </>
   );
 }
