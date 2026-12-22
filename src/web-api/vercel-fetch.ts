@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CloudRefusal, type CloudSend } from "../cloud/cloud-client.ts";
+import { CloudRefusal, stoppedStatus, type CloudSend } from "../cloud/cloud-client.ts";
 import { vercelId } from "../cloud/cloud-copy.ts";
 import { boundedText } from "./bounded-text.ts";
 
@@ -18,6 +18,10 @@ const tokenShape = z
   .regex(/^[\w-]+\.[\w-]+\.[\w-]+$/);
 const claims = z.object({ project_id: vercelId, owner_id: vercelId });
 const refusal = z.object({ error: z.object({ message: z.string().max(300) }) });
+const stoppingStatus = 422;
+const stopping = z.object({
+  error: z.object({ code: z.enum(["sandbox_stopping", "sandbox_snapshotting"]) }),
+});
 
 export function projectPass(header: unknown): ProjectPass {
   const token = tokenShape.parse(header);
@@ -35,6 +39,15 @@ function reasonOf(text: string): string {
     return refusal.parse(JSON.parse(text)).error.message;
   } catch {
     return "Vercel refused that.";
+  }
+}
+
+function statusOf(status: number, text: string): number {
+  if (status !== stoppingStatus) return status;
+  try {
+    return stopping.safeParse(JSON.parse(text)).success ? stoppedStatus : status;
+  } catch {
+    return status;
   }
 }
 
@@ -64,7 +77,7 @@ export function fetchSender({ token, team }: ProjectPass, fetcher = fetch): Clou
     if (text === undefined) throw new Error("Vercel answered with more than Satellite reads.");
     if (!answer.ok) {
       const waitMs = waitOf(answer.headers.get("retry-after"));
-      throw new CloudRefusal(answer.status, reasonOf(text), waitMs);
+      throw new CloudRefusal(statusOf(answer.status, text), reasonOf(text), waitMs);
     }
     return text;
   };
