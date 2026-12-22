@@ -3,7 +3,7 @@ import { cn } from "cn";
 import type { ComponentProps } from "react";
 
 export const fieldLook =
-  "h-8 rounded-[8px] border border-ctl bg-side px-3 text-[13px] text-fg outline-none disabled:opacity-[0.38]";
+  "h-8 rounded-[8px] border border-ctl bg-side px-3 text-[13px] text-fg outline-none placeholder:text-fg/60 disabled:opacity-[0.38]";
 
 export function Input({
   testId,

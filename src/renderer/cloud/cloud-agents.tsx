@@ -221,7 +221,7 @@ export function CloudAgents({ view, busy, ask, onAskLink, notify }: CloudAgentsP
   switch (base.state) {
     case "closed":
       return (
-        <Row name="Opens once Vercel is connected, with a team only you are on or one you chose to use anyway" />
+        <Row name="Opens once Vercel is connected, with a team only you are on or one you chose to use anyway." />
       );
     case "reading":
       return <Row pixel="idle" name="Checking the base sandbox" />;

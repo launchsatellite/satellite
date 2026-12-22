@@ -10,7 +10,7 @@ import type {
 import { invoke } from "../bridge/bridge-client.ts";
 import { Button } from "../ui/button.tsx";
 import { StatusPixel } from "../ui/status-pixel.tsx";
-import { useReturnFocus } from "../window/page.tsx";
+import { usePageEscape, useReturnFocus } from "../window/page.tsx";
 
 type CheckedTool = keyof ToolCheck;
 type Row =
@@ -221,6 +221,7 @@ export function ToolChecks({
 
 export function ToolCheckCard({ onClose }: { onClose: () => void }) {
   const card = useRef<HTMLDivElement>(null);
+  usePageEscape(onClose, card);
   useReturnFocus(card, "h2", "add-first-project");
   return (
     <div ref={card} className="h-full overflow-y-auto p-6">
