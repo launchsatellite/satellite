@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
-import { chmod, mkdtemp, realpath, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { chmod, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -199,6 +200,32 @@ describe("a workspace cut from another branch", { timeout: 60_000 }, () => {
     await commit(root, "on top");
     expect(await baseOf(work)).toBe("origin/main");
   });
+
+  it.skipIf(process.platform === "win32")(
+    "never runs a program the repository's config names while it looks for the closer branch",
+    async () => {
+      const { git, root, cut, baseOf } = await team();
+      const marker = join(root, ".git", "ran");
+      const program = join(root, ".git", "program");
+      const signature = "-----BEGIN PGP SIGNATURE-----\\n\\nx\\n-----END PGP SIGNATURE-----\\n";
+      const script = `#!/bin/sh\ncat >/dev/null\ntouch '${marker}'\nprintf -- '${signature}'\necho '[GNUPG:] SIG_CREATED ' >&2\n`;
+      await writeFile(program, script, { mode: 0o700 });
+      await git(root, "config", "gpg.program", program);
+      await git(root, "switch", "-q", "-c", "feature");
+      await git(root, "commit", "-q", "--allow-empty", "-S", "-m", "signed feature");
+      const work = await cut("work", "feature");
+      await git(work, "commit", "-q", "--allow-empty", "-S", "-m", "signed work");
+      for (const key of ["core.pager", "diff.external", "core.fsmonitor"]) {
+        await git(root, "config", key, program);
+      }
+      await git(root, "config", "log.showSignature", "true");
+      await rm(marker);
+      expect(await baseOf(work)).toBe("feature");
+      expect(existsSync(marker)).toBe(false);
+      await git(root, "log", "-1");
+      expect(existsSync(marker)).toBe(true);
+    },
+  );
 
   it("compares with the pull request's base first, when this clone has it", async () => {
     const { root, cut, baseOf } = await team();

@@ -77,7 +77,7 @@ async function firstCommit(
   branch: string,
   signal?: AbortSignal,
 ): Promise<string | undefined> {
-  const args = ["log", "--walk-reflogs", "--format=%H", `refs/heads/${branch}`, "--"];
+  const args = ["rev-list", "--walk-reflogs", `refs/heads/${branch}`, "--"];
   const run = await runGit(root, args, gitReadMs, signal, { gitVariables: storedObjects });
   return run?.exitCode === 0 ? run.stdout.trimEnd().split("\n").at(-1) : undefined;
 }
