@@ -1,7 +1,7 @@
 import { appendFile, readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
-import { app } from "electron";
+import { app, autoUpdater as systemUpdater } from "electron";
 import electronUpdater from "electron-updater";
 import { z } from "zod";
 import { startedByDriver } from "../window/verification.ts";
@@ -20,13 +20,14 @@ export interface AppUpdater {
 }
 
 const standInScript = z.strictObject({
-  answer: z.enum(["none", "ready", "offline", "checksum"]),
+  answer: z.enum(["none", "ready", "offline", "checksum", "read-only"]),
   version: z.string().max(32),
 });
 
 const standInFailures = {
   offline: "net::ERR_INTERNET_DISCONNECTED",
   checksum: "sha512 checksum mismatch, expected another value",
+  "read-only": "Cannot update while running on a read-only volume",
 };
 
 function standIn(file: string, events: UpdaterEvents): AppUpdater {
@@ -74,9 +75,19 @@ function electronUpdaterFor(events: UpdaterEvents): AppUpdater {
   autoUpdater.on("update-not-available", () => {
     events.current();
   });
-  autoUpdater.on("update-downloaded", ({ version }) => {
-    events.downloaded(version);
-  });
+  if (process.platform === "darwin") {
+    let fetched = "";
+    autoUpdater.on("update-downloaded", ({ version }) => {
+      fetched = version;
+    });
+    systemUpdater.on("update-downloaded", () => {
+      events.downloaded(fetched);
+    });
+  } else {
+    autoUpdater.on("update-downloaded", ({ version }) => {
+      events.downloaded(version);
+    });
+  }
   autoUpdater.on("error", (error) => {
     events.failed(error.message);
   });
