@@ -37,7 +37,7 @@ Layout owns the frame of the window, the rail and the kit. Each feature it moved
 
 **Kit**
 - Key hints are plain Geist Mono in `dim`, never boxed. Labels are sentence case. Chips carry state with a tinted edge and text. The segmented control is a sunken track with a raised choice. The kit adds the panel, the Ready card, the tile and the page.
-- Shortcuts follow one rule, one key with Cmd on macOS and Ctrl+Shift on Windows and Linux, so Escape, Alt and plain Ctrl keys, apart from Ctrl+Comma for Settings on Windows and Linux, always reach what runs in the terminal.
+- Shortcuts follow one rule, one key with Cmd on macOS and Ctrl+Shift on Windows and Linux, so Escape, Alt and plain Ctrl keys, apart from Ctrl+Comma for Settings and the zoom keys ([025](../025-text-size/spec.md)) on Windows and Linux, always reach what runs in the terminal.
 
 ## Decisions
 

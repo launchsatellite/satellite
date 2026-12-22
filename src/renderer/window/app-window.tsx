@@ -177,6 +177,7 @@ import { FolderMissing } from "./empty-states.tsx";
 import { useInterfaceState } from "./interface-state.ts";
 import { StartPage } from "./start-page.tsx";
 import { TopRow, useWindowFrame } from "./top-row.tsx";
+import { zoomCommands } from "./zoom-commands.ts";
 
 type CommandSpec = Omit<Command, "run"> & { run: () => void | Promise<void> };
 type Shown =
@@ -2560,7 +2561,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
         notify,
         modal,
         closePage,
-      ),
+      ).concat(zoomCommands),
     );
   }, [
     unopened,

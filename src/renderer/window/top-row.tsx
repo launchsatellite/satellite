@@ -48,7 +48,8 @@ export function TopRow({
   const lights = (kind === "inset" || kind === "unknown") && shown?.fullScreen !== true;
   const [start, end] = pad;
   const overlayLeft = `calc(env(titlebar-area-x, 0px) - ${String(left)}px + ${String(start)}px)`;
-  const lightsLeft = lights ? `, ${String(titleBar.trafficLightRoom - left)}px` : "";
+  const lightsRoom = titleBar.trafficLightRoom / (shown?.zoom ?? 1);
+  const lightsLeft = lights ? `, ${String(lightsRoom - left)}px` : "";
   const overlayRight = `calc(100vw - ${String(right)}px - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + ${String(end)}px)`;
   return (
     <Element

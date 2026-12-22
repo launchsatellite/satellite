@@ -25,7 +25,7 @@ async function buildExtensionView(): Promise<void> {
       emptyOutDir: true,
       minify: true,
       copyPublicDir: false,
-      rollupOptions: {
+      rolldownOptions: {
         input: "src/extension-view/view.ts",
         output: { format: "iife", entryFileNames: "view.js" },
       },

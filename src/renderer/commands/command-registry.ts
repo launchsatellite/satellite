@@ -1,7 +1,9 @@
 import type { AgentKey } from "../../shared/bridge-contract.ts";
 import type { CuratedThemeId } from "../../shared/themes/curated-themes.ts";
 import {
+  keyboardPlatform,
   matchesShortcut,
+  shortcutLabel,
   type KeyPress,
   type KeyboardPlatform,
   type Shortcut,
@@ -43,6 +45,9 @@ export type CommandId =
   | `extension.open-${string}`
   | "extension.reload"
   | "settings.show"
+  | "window.zoom-in"
+  | "window.zoom-out"
+  | "window.actual-size"
   | "profiles.new"
   | "tools.check"
   | "guide.show"
@@ -91,7 +96,7 @@ export function createCommandRegistry(commands: readonly Command[]): CommandRegi
     if (byId.has(command.id)) throw new Error(`Two commands share the id ${command.id}.`);
     byId.set(command.id, command);
     if (command.shortcut === undefined) continue;
-    const key = command.shortcut.key.toLowerCase();
+    const key = shortcutLabel(command.shortcut, keyboardPlatform());
     if (shortcuts.has(key)) throw new Error(`Two commands share the shortcut ${key}.`);
     shortcuts.add(key);
   }

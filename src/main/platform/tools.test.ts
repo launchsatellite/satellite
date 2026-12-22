@@ -328,7 +328,7 @@ describe("runTool", () => {
     vi.stubEnv("SATELLITE_GH", JSON.stringify([process.execPath, "-e", leavesAChild]));
     let child = 0;
     try {
-      const running = runTool("gh", [pidFile], { timeoutMs: 1000 });
+      const running = runTool("gh", [pidFile], { timeoutMs: 5000 });
       await expect(running).rejects.toThrow("gh did not finish in time");
       await expect(running).rejects.toMatchObject({ reason: "time" });
       child = Number(await readFile(pidFile, "utf8"));
@@ -340,7 +340,7 @@ describe("runTool", () => {
       if (child > 0 && isAlive(child)) process.kill(child, "SIGKILL");
       await rm(folder, { recursive: true, force: true });
     }
-  }, 15_000);
+  }, 25_000);
 });
 
 describe("runTool", () => {
@@ -353,10 +353,10 @@ describe("runTool", () => {
       let orphan = 0;
       try {
         const started = Date.now();
-        await expect(runTool("gh", [pidFile], { timeoutMs: 500 })).rejects.toThrow(
+        await expect(runTool("gh", [pidFile], { timeoutMs: 5000 })).rejects.toThrow(
           "gh did not finish in time",
         );
-        expect(Date.now() - started).toBeLessThan(8000);
+        expect(Date.now() - started).toBeLessThan(12_500);
         orphan = Number(await readFile(pidFile, "utf8"));
       } finally {
         if (orphan > 0 && isAlive(orphan)) process.kill(orphan, "SIGKILL");

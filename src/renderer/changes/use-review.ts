@@ -159,8 +159,7 @@ export function useReview({
     setReached((last) => (last?.file.path === next?.path ? last : null));
   }, []);
   const stillThere =
-    reached !== null &&
-    reached.place === place &&
+    reached?.place === place &&
     file !== undefined &&
     (reached.file === file || sameDiff(reached.file, file));
   return {

@@ -1,3 +1,4 @@
+import type { Notify } from "../renderer/ui/toast.tsx";
 import { terminalInput } from "./soft-keyboard.ts";
 
 interface StripKey {
@@ -6,11 +7,13 @@ interface StripKey {
   readonly key: string;
   readonly code: number;
   readonly ctrlKey?: boolean;
+  readonly shiftKey?: boolean;
 }
 
 const stripKeys: readonly StripKey[] = [
   { name: "Esc", face: "Esc", key: "Escape", code: 27 },
   { name: "Tab", face: "Tab", key: "Tab", code: 9 },
+  { name: "Shift+Tab", face: "⇧Tab", key: "Tab", code: 9, shiftKey: true },
   { name: "Left", face: "←", key: "ArrowLeft", code: 37 },
   { name: "Up", face: "↑", key: "ArrowUp", code: 38 },
   { name: "Down", face: "↓", key: "ArrowDown", code: 40 },
@@ -19,16 +22,59 @@ const stripKeys: readonly StripKey[] = [
   { name: "Enter", face: "⏎", key: "Enter", code: 13 },
 ];
 
-function press({ key, code, ctrlKey = false }: StripKey): void {
+function press({ key, code, ctrlKey = false, shiftKey = false }: StripKey): void {
   const terminal = terminalInput();
   for (const type of ["keydown", "keyup"]) {
-    const event = new KeyboardEvent(type, { key, ctrlKey, bubbles: true, cancelable: true });
+    const event = new KeyboardEvent(type, {
+      ...{ key, ctrlKey, shiftKey },
+      ...{ bubbles: true, cancelable: true },
+    });
     Object.defineProperty(event, "keyCode", { value: code });
     terminal?.dispatchEvent(event);
   }
 }
 
-export function KeyStrip() {
+async function paste(notify: Notify): Promise<void> {
+  const terminal = terminalInput();
+  if (terminal === null) return;
+  const text = await navigator.clipboard.readText().catch(() => null);
+  if (text === null) {
+    notify("The browser didn't let Satellite read your clipboard, so nothing was pasted.", "error");
+    return;
+  }
+  if (text === "") {
+    notify("Your clipboard holds no text to paste.", "error");
+    return;
+  }
+  if (!terminal.checkVisibility()) {
+    notify("That terminal isn't on screen any more, so nothing was pasted.", "error");
+    return;
+  }
+  const clipboardData = new DataTransfer();
+  clipboardData.setData("text/plain", text);
+  terminal.dispatchEvent(
+    new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),
+  );
+}
+
+function Key({ name, face, onPress }: { name: string; face: string; onPress: () => void }) {
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      aria-label={name}
+      data-testid={`key-${name.toLowerCase().replace("+", "-")}`}
+      onClick={onPress}
+      className="group flex h-12 min-w-[50px] flex-1 touch-manipulation items-center px-[3px] select-none"
+    >
+      <span className="grid h-9 flex-1 place-items-center rounded-[8px] border border-ctl bg-bg font-mono text-[12px] font-medium text-fg2 group-active:bg-sel group-active:text-fg">
+        {face}
+      </span>
+    </button>
+  );
+}
+
+export function KeyStrip({ notify }: { notify: Notify }) {
   return (
     <div
       role="toolbar"
@@ -43,22 +89,22 @@ export function KeyStrip() {
       }}
     >
       {stripKeys.map((one) => (
-        <button
+        <Key
           key={one.name}
-          type="button"
-          tabIndex={-1}
-          aria-label={one.name}
-          data-testid={`key-${one.name.toLowerCase().replace("+", "-")}`}
-          onClick={() => {
+          name={one.name}
+          face={one.face}
+          onPress={() => {
             press(one);
           }}
-          className="group flex h-12 min-w-11 flex-1 touch-manipulation items-center px-[3px] select-none"
-        >
-          <span className="grid h-9 flex-1 place-items-center rounded-[8px] border border-ctl bg-bg font-mono text-[12px] font-medium text-fg2 group-active:bg-sel group-active:text-fg">
-            {one.face}
-          </span>
-        </button>
+        />
       ))}
+      <Key
+        name="Paste"
+        face="Paste"
+        onPress={() => {
+          void paste(notify);
+        }}
+      />
     </div>
   );
 }

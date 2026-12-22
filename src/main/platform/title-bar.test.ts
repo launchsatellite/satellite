@@ -44,7 +44,7 @@ describe("overlayStyle", () => {
 
   it("falls back to the plain dark overlay for a curated theme that does not map", () => {
     for (const { id } of curatedThemes) {
-      expect(overlayStyle(id, false, () => undefined)).toMatchObject(overlayColours.dark);
+      expect(overlayStyle(id, false, 1, () => undefined)).toMatchObject(overlayColours.dark);
     }
   });
 

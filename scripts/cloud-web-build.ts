@@ -94,6 +94,7 @@ async function buildFunction(
   outDir: string,
   settings: object,
   kit: Kit,
+  version: string,
 ): Promise<void> {
   const folder = join(outDir, "functions", `${name}.func`);
   const handler = `${name}.mjs`;
@@ -101,14 +102,14 @@ async function buildFunction(
     configFile: false,
     logLevel: "warn",
     publicDir: false,
-    define: { satelliteKit: JSON.stringify(kit) },
+    define: { satelliteKit: JSON.stringify(kit), satelliteVersion: JSON.stringify(version) },
     ssr: { noExternal: true },
     build: {
       ssr: `src/web-api/${name}.ts`,
       outDir: folder,
       minify: true,
       target: "node24",
-      rollupOptions: {
+      rolldownOptions: {
         output: { format: "es", entryFileNames: handler, codeSplitting: false },
       },
     },
@@ -127,7 +128,7 @@ export async function buildCloudWeb(
 ): Promise<void> {
   await rm(outDir, { recursive: true, force: true });
   for (const [name, settings] of Object.entries(functions)) {
-    await buildFunction(name, outDir, settings, kit);
+    await buildFunction(name, outDir, settings, kit, version);
   }
   await buildPage(join(outDir, "static"), version);
   await writeFile(join(outDir, "config.json"), JSON.stringify(config));

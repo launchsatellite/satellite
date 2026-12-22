@@ -144,10 +144,12 @@ async function answer(request: IncomingMessage, response: ServerResponse): Promi
     const said = await POST(await asked(request));
     const headers = new Headers(headersFor(path, "filesystem"));
     for (const [name, value] of said.headers) headers.set(name, value);
+    if (isMarked("web-updated")) headers.set("x-satellite-version", "99.0.0");
     response.writeHead(said.status, Object.fromEntries(headers));
     response.end(Buffer.from(await said.arrayBuffer()));
     return;
   }
+  if (path === "/") rmSync(join(home, "web-updated"), { force: true });
   const name = path === "/" ? "/index.html" : path;
   const file = files.get(name);
   if (file === undefined) {
