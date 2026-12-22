@@ -280,7 +280,7 @@ export function Palette({
               if (mode === "files") onQuery(event.target.value);
             }}
             onKeyDown={press}
-            className="min-w-0 flex-1 bg-transparent text-[14px] text-fg outline-none placeholder:text-dim"
+            className="min-w-0 flex-1 bg-transparent text-[14px] text-fg outline-none placeholder:text-fg/60"
           />
           <KeyHint keys="Esc" />
         </div>

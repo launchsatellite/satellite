@@ -7,6 +7,7 @@ interface Columns {
 
 export type RailShape = "open" | "folded" | "hidden";
 
+export const sidebarId = "sidebar";
 export const railFoldsBelow = 1100;
 const foldedRailWidth = 44;
 
