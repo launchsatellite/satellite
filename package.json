@@ -27,7 +27,7 @@
   },
   "dependencies": {
     "@parcel/watcher": "2.6.0",
-    "electron-updater": "6.8.11",
+    "electron-updater": "6.8.12",
     "node-pty": "1.2.0-beta.18",
     "yauzl": "3.4.0",
     "zod": "4.6.7"
@@ -55,7 +55,7 @@
     "class-variance-authority": "0.7.1",
     "cn": "0.5.2",
     "electron": "45.8.2",
-    "electron-builder": "26.18.0",
+    "electron-builder": "26.18.1",
     "electron-vite": "6.0.0",
     "eslint": "10.15.0",
     "eslint-plugin-check-file": "3.3.2",
