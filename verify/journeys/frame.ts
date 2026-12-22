@@ -203,8 +203,16 @@ async function checkSidebar(session: AppSession): Promise<void> {
   assert.equal(await pixelRatio(session), zoomed, "the size was forgotten after a restart");
   assert.ok(!(await sidebarShown(session)), "the sidebar came back after a restart");
   if (process.platform === "darwin") {
-    const box = await session.page.getByTestId("sidebar-show").boundingBox();
-    const left = Math.round((box?.x ?? 0) * (zoomed / actual));
+    let left = 0;
+    await waitUntil(
+      async () => {
+        const box = await session.page.getByTestId("sidebar-show").boundingBox();
+        if (box !== null) left = Math.round(box.x * (zoomed / actual));
+        return box !== null;
+      },
+      waitMs,
+      "the toggle never had a place in the window",
+    );
     assert.ok(left >= 76, `the toggle sat at ${String(left)}, under the traffic lights`);
   }
   await session.page.keyboard.press(`${zoomModifier}+Minus`);
