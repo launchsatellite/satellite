@@ -194,8 +194,9 @@ function spies() {
     "inbox.dismiss": vi.fn<BridgeHandler<"inbox.dismiss">>(() => Promise.resolve({})),
     "links.open": vi.fn<BridgeHandler<"links.open">>(() => Promise.resolve({})),
     "window.frame": vi.fn<BridgeHandler<"window.frame">>(() =>
-      Promise.resolve({ frame: "inset", fullScreen: false }),
+      Promise.resolve({ frame: "inset", fullScreen: false, zoom: 1 }),
     ),
+    "window.zoom": vi.fn<BridgeHandler<"window.zoom">>(() => Promise.resolve({})),
     "watch.start": vi.fn<BridgeHandler<"watch.start">>(() => Promise.resolve({ live: [] })),
     "deck.prepare": vi.fn<BridgeHandler<"deck.prepare">>(() =>
       Promise.resolve({ folder: "~/.satellite/deck" }),

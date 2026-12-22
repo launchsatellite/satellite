@@ -27,6 +27,7 @@ export type BridgeErrorCode = z.output<typeof bridgeErrorCode>;
 export type ThemeChoice = z.output<typeof themeChoice>;
 export type TitleBarFrame = z.output<typeof titleBarFrame>;
 export type WindowFrame = z.output<typeof windowFrame>;
+export type ZoomStep = z.output<typeof zoomStep>;
 export type UpdateState = z.output<typeof updateState>;
 export type UpdateFailure = z.output<typeof updateFailure>;
 export type SessionStatus = z.output<typeof sessionStatus>;
@@ -142,7 +143,12 @@ export const interfaceLimits = {
 
 export const themeChoice = z.enum(["system", "light", "dark", ...curatedThemeIds]);
 const titleBarFrame = z.enum(["inset", "overlay", "native"]);
-const windowFrame = z.strictObject({ frame: titleBarFrame, fullScreen: z.boolean() });
+const windowFrame = z.strictObject({
+  frame: titleBarFrame,
+  fullScreen: z.boolean(),
+  zoom: z.number().positive(),
+});
+const zoomStep = z.enum(["in", "out", "actual"]);
 export const sessionStatus = z.enum(["idle", "working", "needs-you", "done", "stopped"]);
 const sessionEnding = z.enum(["ended", "unexpected", "resume-failed"]);
 export const turnFailure = z.enum(["limit", "sign-in", "account", "server", "error"]);
@@ -1167,6 +1173,7 @@ export const bridgeRequests = {
     response: empty,
   },
   "window.frame": { request: empty, response: windowFrame },
+  "window.zoom": { request: z.strictObject({ step: zoomStep }), response: empty },
   "updates.state": { request: empty, response: updateState },
   "updates.check": { request: empty, response: empty },
   "updates.restart": { request: empty, response: empty },
