@@ -146,7 +146,13 @@ export async function launchWeb(name: string, keep: boolean): Promise<AppSession
         copied.push(text);
         return Promise.resolve();
       };
-      Object.defineProperty(navigator, "clipboard", { value: { writeText } });
+      const readText = () => {
+        const held: unknown = Reflect.get(window, "satelliteClipboard");
+        return typeof held === "string"
+          ? Promise.resolve(held)
+          : Promise.reject(new DOMException("Read permission denied.", "NotAllowedError"));
+      };
+      Object.defineProperty(navigator, "clipboard", { value: { writeText, readText } });
       Object.defineProperty(window, "satelliteCopied", { value: copied });
       Object.defineProperty(window, "satelliteIsDriven", { value: true });
       document.addEventListener("securitypolicyviolation", ({ violatedDirective, blockedURI }) => {

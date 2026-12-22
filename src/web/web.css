@@ -26,6 +26,10 @@
       min-height: 44px;
     }
 
+    kbd {
+      display: none !important;
+    }
+
     html {
       touch-action: manipulation;
     }

@@ -24,7 +24,7 @@ import { VisibleName } from "../ui/visible-name.tsx";
 import { Page } from "../window/page.tsx";
 import type { Notify } from "../ui/toast.tsx";
 import type { Frame } from "../window/top-row.tsx";
-import { isPro, quietNames, quietTimes } from "./cloud-words.ts";
+import { isPro, quietNames, quietTimes, setupProblem } from "./cloud-words.ts";
 
 export interface CopyDraft {
   agent: AgentId | null;
@@ -267,12 +267,14 @@ export function CopyForm({
   onAdd: (choices: Omit<BridgeRequest<"cloud.add">, "repository">) => void;
 }) {
   const setupId = useId();
+  const setupProblemId = useId();
   const choices = useAgentChoices();
   const { size, quiet, setup } = draft;
   const agent = draft.agent ?? installed[0] ?? "claude";
   const platform = keyboardPlatform();
+  const wrongSetup = setupProblem(setup);
   const add = () => {
-    if (busy || locked || !installed.includes(agent)) return;
+    if (busy || locked || wrongSetup !== null || !installed.includes(agent)) return;
     onAdd({ agent, size: cloudSize.parse(Number(size)), quiet, setup });
   };
   const press = (event: KeyboardEvent<HTMLElement>) => {
@@ -344,7 +346,8 @@ export function CopyForm({
           testId="cloud-copy-setup"
           className="w-full font-mono pointer-coarse:text-[16px]"
           value={setup}
-          maxLength={2000}
+          aria-invalid={wrongSetup !== null}
+          aria-describedby={setupProblemId}
           placeholder="npm ci"
           spellCheck={false}
           autoComplete="off"
@@ -354,7 +357,20 @@ export function CopyForm({
             onDraft({ ...draft, setup: event.target.value });
           }}
         />
-        <p className={note}>Runs once after the clone, in the copy. Leave it empty to skip it.</p>
+        {wrongSetup === null ? (
+          <p id={setupProblemId} className={note}>
+            Runs once after the clone, in the copy. Leave it empty to skip it.
+          </p>
+        ) : (
+          <p
+            id={setupProblemId}
+            role="alert"
+            data-testid="cloud-copy-setup-problem"
+            className="text-[12px] text-danger"
+          >
+            {wrongSetup}
+          </p>
+        )}
       </div>
       <div className="flex flex-wrap items-center justify-end gap-3">
         {busy && busyNote !== undefined && (
@@ -377,7 +393,7 @@ export function CopyForm({
         )}
         <Button
           testId="cloud-copy-add"
-          disabled={busy || locked || installed.length === 0}
+          disabled={busy || locked || wrongSetup !== null || installed.length === 0}
           shortcut={shortcutLabel({ key: "↵", ctrlAlone: true }, platform)}
           onClick={add}
         >
@@ -410,6 +426,7 @@ export function AddCloudCopyPage({
   edges,
 }: AddCloudCopyProps) {
   const [repository, setRepository] = useState<Repository>({ kind: "reading" });
+  const [reads, setReads] = useState(0);
   const [again, setAgain] = useState<string | null>(null);
   const [draft, setDraft] = useState(emptyDraft);
   const [asked, setAsked] = useState(false);
@@ -426,13 +443,27 @@ export function AddCloudCopyPage({
     return () => {
       current = false;
     };
-  }, [project.id]);
+  }, [project.id, reads]);
   const copy =
     repository.kind === "known" ? copyFor(cloud.copies.list, repository.name) : undefined;
   const unmade = copy?.state === "failed" && copy.step === "start";
   const body = () => {
     if (repository.kind === "reading") return <Waiting message="Reading the project" />;
-    if (repository.kind === "unread") return <Waiting message={visibleText(repository.message)} />;
+    if (repository.kind === "unread") {
+      return (
+        <Waiting message={visibleText(repository.message)}>
+          <Button
+            testId="cloud-copy-look-again"
+            onClick={() => {
+              setRepository({ kind: "reading" });
+              setReads(reads + 1);
+            }}
+          >
+            Look again
+          </Button>
+        </Waiting>
+      );
+    }
     if (repository.kind === "none") {
       return (
         <Waiting message="A cloud copy is cloned from GitHub, and this project's origin isn't a github.com repository. Push it to GitHub, then come back." />

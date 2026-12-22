@@ -1,6 +1,6 @@
 import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { BridgeResult, CloudCopyView } from "../../shared/bridge-contract.ts";
-import { setupChars, type CloudNetwork, type CopyVariable } from "../../shared/cloud-choices.ts";
+import type { CloudNetwork, CopyVariable } from "../../shared/cloud-choices.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { SignInTerminal } from "../profiles/sign-in-terminal.tsx";
 import { Button } from "../ui/button.tsx";
@@ -19,6 +19,7 @@ import {
   isOpen,
   quietNames,
   quietTimes,
+  setupProblem,
   variableProblem,
   waitingWords,
   type CopyAct,
@@ -136,7 +137,10 @@ function SetupCommand({
   const changed = draft !== null && draft !== setup.command;
   const command = changed ? draft : setup.command;
   const hides = visibleText(command) !== command;
-  const idle = busy || setup.state === "running" || (command === "" && !changed);
+  const problemId = useId();
+  const problem = setupProblem(command);
+  const idle =
+    busy || problem !== null || setup.state === "running" || (command === "" && !changed);
   const run = () => {
     if (idle) return;
     void onRun(command, changed ? (from ?? copy) : copy).then((saved) => {
@@ -168,7 +172,8 @@ function SetupCommand({
           aria-label="Setup command"
           className="w-full font-mono"
           value={command}
-          maxLength={setupChars}
+          aria-invalid={problem !== null}
+          aria-describedby={problemId}
           readOnly={busy}
           onKeyDown={(event) => {
             if (event.key === "Escape" && changed && !event.nativeEvent.isComposing) {
@@ -185,6 +190,7 @@ function SetupCommand({
             setDraft(event.target.value);
           }}
         />
+        <Problem id={problemId} text={problem} />
         {hides && (
           <p
             data-testid="cloud-setup-revealed"

@@ -1,11 +1,12 @@
 import { expect, it } from "vitest";
 import type { CloudCopyView } from "../../shared/bridge-contract.ts";
-import { copyVariables } from "../../shared/cloud-choices.ts";
+import { copyVariables, setupChars } from "../../shared/cloud-choices.ts";
 import {
   copyActs,
   copyReadout,
   deletionSentence,
   leftSentence,
+  setupProblem,
   variableProblem,
   waitingWords,
 } from "./cloud-words.ts";
@@ -108,4 +109,9 @@ it("refuses a variable the launch needs, and a list too big for one call", () =>
   expect(variableProblem(full, many.slice(0, 10))).toBeNull();
   expect(variableProblem(full, many)).toContain("too much");
   expect(copyVariables.safeParse(many).success).toBe(false);
+});
+
+it("refuses a setup command longer than a copy takes instead of cutting it", () => {
+  expect(setupProblem("x".repeat(setupChars))).toBeNull();
+  expect(setupProblem("x".repeat(setupChars + 1))).toContain("2001 characters");
 });
