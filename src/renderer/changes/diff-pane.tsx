@@ -5,6 +5,7 @@ import { Button } from "../ui/button.tsx";
 import { KeyHint } from "../ui/key-hint.tsx";
 import { Segmented } from "../ui/segmented.tsx";
 import { Tooltip } from "../ui/tooltip.tsx";
+import { VisibleName } from "../ui/visible-name.tsx";
 import { ChangedCounts, ChangedPath } from "./changed-path.tsx";
 import { Sentence } from "./changes-sentence.tsx";
 import { isWhole, missingSentence, openingSentence, unavailableSentence } from "./change-words.ts";
