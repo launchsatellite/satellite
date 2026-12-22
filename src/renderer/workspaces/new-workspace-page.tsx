@@ -225,6 +225,7 @@ export function NewWorkspacePage({
     setDraft((current) => ({ ...current, ...changed }));
   };
   const chooseProject = (chosen: string) => {
+    setAsked(null);
     setRefusal(null);
     setDraft(moveDraft(draft, recallDraft(chosen)).moved);
     setPhase({ kind: "reading" });
@@ -408,6 +409,7 @@ export function NewWorkspacePage({
   const press = (event: KeyboardEvent<HTMLElement>) => {
     if (!matchesShortcut(event.nativeEvent, createKeys, platform)) return;
     event.preventDefault();
+    if (event.repeat) return;
     if (phase.kind !== "reading") create(agent);
     else if (wordy && unsendable === null && full === null) setAsked({ projectId, draft, agent });
   };
