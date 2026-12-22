@@ -1,3 +1,5 @@
+import { afterAll, beforeAll } from "vitest";
+
 export const fixtureNow = Date.UTC(2026, 10, 21, 10, 10, 0);
 
 export const psMacos = String.raw`    1     0     1 Ss   Mon Nov  2 08:00:00 2026     /sbin/launchd
@@ -62,3 +64,14 @@ LISTEN 0      128             [::]:8080          [::]:*    users:(("python3",pid
 LISTEN 0      128    [fe80::1%eth0]:9000         [::]:*    users:(("node",pid=2201,fd=22))`;
 
 export const portsWindows = String.raw`[{"a":"0.0.0.0","p":3000,"o":3201},{"a":"::","p":3000,"o":3201},{"a":"192.168.1.20","p":8080,"o":3201},{"a":"::1","p":9229,"o":3201}]`;
+
+export function runsOutsideTheFixtures(): void {
+  const own = process.pid;
+  const runAs = (pid: number) => Object.defineProperty(process, "pid", { value: pid });
+  beforeAll(() => {
+    runAs(2 ** 30);
+  });
+  afterAll(() => {
+    runAs(own);
+  });
+}

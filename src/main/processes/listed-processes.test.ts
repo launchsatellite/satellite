@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { fixtureNow, psMacos, tableWindows } from "../platform/process.test-fixture.ts";
+import {
+  fixtureNow,
+  psMacos,
+  tableWindows,
+  runsOutsideTheFixtures,
+} from "../platform/process.test-fixture.ts";
 import { parsePsTable, parseWindowsTable } from "../platform/process-table.ts";
 import {
   listedProcesses,
@@ -8,6 +13,8 @@ import {
   rootSlackMs,
   type SessionRoot,
 } from "./listed-processes.ts";
+
+runsOutsideTheFixtures();
 
 const project = "6f1c2a7e-3b4d-4c5e-9f60-718293a4b5c6";
 const rootStart = Date.UTC(2026, 10, 21, 10, 0, 0);
