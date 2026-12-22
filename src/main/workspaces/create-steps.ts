@@ -22,8 +22,10 @@ import {
   gitReadMs,
   ignoredListMs,
   lsRemoteMs,
+  readGit,
   runGit,
   worktreeAddMs,
+  type GitStop,
 } from "./git-command.ts";
 import { checkIgnored } from "../files/ignore-check.ts";
 import { collectIncludedFiles, copyIncludedFiles, type IncludeSelection } from "./include-copy.ts";
@@ -208,20 +210,16 @@ async function remoteDefault(root: string, remote: string, signal: AbortSignal) 
 }
 
 function fetchBranch(root: string, remote: string, branch: string, signal: AbortSignal) {
-  return git(
-    root,
-    [
-      "fetch",
-      "--no-tags",
-      "--no-recurse-submodules",
-      "--no-write-fetch-head",
-      "--end-of-options",
-      remote,
-      `+refs/heads/${branch}:refs/remotes/${remote}/${branch}`,
-    ],
-    fetchMs,
-    signal,
-  );
+  const args = [
+    "fetch",
+    "--no-tags",
+    "--no-recurse-submodules",
+    "--no-write-fetch-head",
+    "--end-of-options",
+    remote,
+    `+refs/heads/${branch}:refs/remotes/${remote}/${branch}`,
+  ];
+  return inStep(() => readGit(root, args, fetchMs, signal));
 }
 
 async function refOid(root: string, ref: string): Promise<string | null> {
@@ -267,8 +265,45 @@ async function isGone(path: string): Promise<boolean> {
   );
 }
 
-function needsSignIn(run: ToolRun | undefined): boolean {
-  return run !== undefined && signInPattern.test(run.stderr);
+function isGoneOnRemote(run: ToolRun | GitStop): boolean {
+  return typeof run !== "string" && run.stderr.includes(goneOnRemote);
+}
+
+async function startFromFetched(
+  root: string,
+  shared: Shared,
+  remote: string,
+  branch: string,
+  run: ToolRun | GitStop,
+  lead = "",
+): Promise<string> {
+  shared.oid = await refOid(root, `refs/remotes/${remote}/${branch}`);
+  const stopped = typeof run === "string";
+  if (!stopped && run.exitCode === 0 && shared.oid !== null) {
+    return `${lead}Fetched ${branch} from ${remote}.`;
+  }
+  const signIn = !stopped && signInPattern.test(run.stderr);
+  const slow = `Fetching ${branch} from ${remote} took longer than ${String(fetchMs / 1000)} seconds`;
+  if (shared.oid === null) {
+    const noCopy = `has no copy of ${branch} yet`;
+    if (signIn) {
+      throw new StepFailure(
+        `${lead}Satellite couldn't sign in to ${remote} and ${noCopy}. Set up a credential helper or an ssh agent, or start from a branch you have.`,
+      );
+    }
+    throw new StepFailure(
+      run === "time"
+        ? `${lead}${slow}, and Satellite ${noCopy}. Run git fetch ${remote} in a terminal, then try again, or start from a branch you have.`
+        : `${lead}Satellite couldn't fetch ${branch} from ${remote} and ${noCopy}. Check your connection and try again, or start from a branch you have.`,
+    );
+  }
+  const copy = `so it starts from ${remote}/${branch} as last fetched.`;
+  if (signIn) {
+    return `${lead}Couldn't sign in to ${remote}, ${copy} Set up a credential helper or an ssh agent to fetch.`;
+  }
+  return run === "time"
+    ? `${lead}${slow}, ${copy} Run git fetch ${remote} in a terminal to catch up.`
+    : `${lead}Couldn't fetch ${branch} from ${remote}, ${copy}`;
 }
 
 function withoutRemoteWords(project: string, remotes: number): string {
@@ -311,57 +346,69 @@ async function startFromDefault(context: CreationContext, shared: Shared): Promi
       `Satellite couldn't find the default branch of ${remote}. Start from a branch you have instead.`,
     );
   }
-  const fetched = await fetchBranch(root, remote, branch, signal);
+  const [fetched, current] = await Promise.all([
+    fetchBranch(root, remote, branch, signal),
+    found.branch === null ? branch : remoteDefault(root, remote, signal),
+  ]);
   stopIfQuitting(signal);
-  if (fetched?.stderr.includes(goneOnRemote) === true) {
-    const current = await remoteDefault(root, remote, signal);
-    stopIfQuitting(signal);
-    if (current === null || current === branch) {
-      throw new StepFailure(
-        `${remote} no longer has ${branch}. Run git remote set-head ${remote} --auto, then try again, or start from a branch you have.`,
-      );
-    }
+  if (current !== null && current !== branch) {
     const moved = await fetchBranch(root, remote, current, signal);
     stopIfQuitting(signal);
-    shared.oid =
-      moved?.exitCode === 0 ? await refOid(root, `refs/remotes/${remote}/${current}`) : null;
-    if (shared.oid === null) {
-      throw new StepFailure(
-        `${remote}'s default branch is ${current} now, and Satellite couldn't fetch it. Try again, or start from a branch you have.`,
-      );
-    }
-    return `${remote}'s default branch is ${current} now, so it fetched ${current}.`;
+    const lead = `${remote}'s default branch is ${current} now. `;
+    const detail = await startFromFetched(root, shared, remote, current, moved, lead);
+    return `${detail} Run git remote set-head ${remote} --auto so Changes compares with it too.`;
   }
-  stopIfQuitting(signal);
-  shared.oid = await refOid(root, `refs/remotes/${remote}/${branch}`);
-  const signIn = needsSignIn(fetched);
-  if (shared.oid === null) {
+  if (isGoneOnRemote(fetched)) {
     throw new StepFailure(
-      signIn
-        ? `Satellite couldn't sign in to ${remote} and has no copy of ${branch} yet. Set up a credential helper or an ssh agent, or start from a branch you have.`
-        : `Satellite couldn't reach ${remote} and has no copy of ${branch} yet. Connect, or start from a branch you have.`,
+      `${remote} no longer has ${branch}. Run git remote set-head ${remote} --auto, then try again, or start from a branch you have.`,
     );
   }
-  if (fetched?.exitCode === 0) return `Fetched ${branch} from ${remote}.`;
-  return signIn
-    ? `Couldn't sign in to ${remote}, so it starts from ${remote}/${branch} as last fetched. Set up a credential helper or an ssh agent to fetch.`
-    : `Couldn't reach ${remote}, so it starts from ${remote}/${branch} as last fetched.`;
+  return startFromFetched(root, shared, remote, branch, fetched);
+}
+
+async function remoteBranch(root: string, ref: string, signal: AbortSignal) {
+  const [, remote = "", branch = ""] = /^refs\/remotes\/([^/]+)\/(.+)$/.exec(ref) ?? [];
+  if (!remotePattern.test(remote) || !isBranchName(branch)) return null;
+  const run = await git(root, ["remote"], gitReadMs, signal);
+  return run?.exitCode === 0 && run.stdout.split("\n").includes(remote) ? { remote, branch } : null;
+}
+
+async function startFromRef(
+  { root, project, signal }: CreationContext,
+  shared: Shared,
+  ref: string,
+): Promise<string> {
+  const upstream = await remoteBranch(root, ref, signal);
+  stopIfQuitting(signal);
+  if (upstream !== null) {
+    const { remote, branch } = upstream;
+    const fetched = await fetchBranch(root, remote, branch, signal);
+    stopIfQuitting(signal);
+    if (!isGoneOnRemote(fetched)) return startFromFetched(root, shared, remote, branch, fetched);
+  }
+  shared.oid = await refOid(root, ref);
+  if (shared.oid === null) {
+    throw new StepFailure(
+      `${label(ref)} isn't in ${project} anymore. Pick another starting point.`,
+    );
+  }
+  if (upstream !== null) {
+    return `${upstream.remote} has no branch named ${upstream.branch}, so it starts from ${label(ref)} as last fetched.`;
+  }
+  return ref.startsWith("refs/remotes/")
+    ? `Starts from ${label(ref)} as last fetched.`
+    : `Starts from ${label(ref)}.`;
 }
 
 function startStep(context: CreationContext, shared: Shared): CreationStepRun {
   return {
     id: "start",
     async run() {
-      const { start, root, project } = context;
+      const { start } = context;
       shared.included = await selectIncluded(context);
-      if (start.kind === "default") return startFromDefault(context, shared);
-      shared.oid = await refOid(root, start.ref);
-      if (shared.oid === null) {
-        throw new StepFailure(
-          `${label(start.ref)} isn't in ${project} anymore. Pick another starting point.`,
-        );
-      }
-      return `Starts from ${label(start.ref)}.`;
+      return start.kind === "default"
+        ? startFromDefault(context, shared)
+        : startFromRef(context, shared, start.ref);
     },
   };
 }

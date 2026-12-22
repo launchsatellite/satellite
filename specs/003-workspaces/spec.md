@@ -9,7 +9,7 @@ Two agents in one folder overwrite each other. A workspace gives each piece of w
 ## Scope
 
 - New workspace is a page in the centre, never a dialog. Satellite's mark, the question and one request box for the chosen agent ([017](../017-agent-choice/spec.md)) sit in the middle of it, with the project, the starting point and the generated name, which can be changed before creating, in one row along the box's foot, stacked where the box is too narrow for it. Notes and steps show under the box, which holds its place as long as they fit. The branch takes the same name. Create and start, on Cmd+Enter or Ctrl+Enter, makes the workspace and starts the chosen agent in it with the request as its first message, or a blank session when the box is empty. Escape goes back.
-- The branch starts from the latest default branch on the remote, or as a new branch at an existing branch chosen from a list.
+- The branch starts from the latest default branch on the remote, or as a new branch at an existing branch chosen from a list. A remote branch is fetched first, and when that fails the workspace starts from the copy fetched last and says so.
 - The worktree is created under `~/.satellite/worktrees/<project>/<workspace>`, never inside the project.
 - Ignored files matching the project's `.worktreeinclude` are copied into the new worktree.
 - Each step of creation is visible, and a failure says what happened and leaves nothing half made. The repository's own hooks run as they would in a terminal, and Cancel stops a running creation and undoes it.
