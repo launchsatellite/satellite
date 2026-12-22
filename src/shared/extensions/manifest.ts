@@ -2,7 +2,6 @@ import { z } from "zod";
 import { visibleText } from "../visible-text.ts";
 
 export type Manifest = z.output<typeof manifestSchema>;
-export type ManifestView = Manifest["views"][number];
 export type ManifestRead = { ok: true; manifest: Manifest } | { ok: false; problem: string };
 
 export const manifestFileName = "satellite-extension.json";

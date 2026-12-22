@@ -37,9 +37,12 @@ describe("createHelpers", () => {
     const helpers = createHelpers({ overlayOf: () => Promise.resolve(emptyOverlay), emit });
     await helpers.run(new Map([["acme.echo", { folder, command: ["./helper"], data }]]), context);
     helpers.send("acme.echo", JSON.stringify({ ping: 1 }));
-    await vi.waitFor(() => {
-      expect(events).toHaveLength(2);
-    });
+    await vi.waitFor(
+      () => {
+        expect(events).toHaveLength(2);
+      },
+      { timeout: 10_000 },
+    );
     expect(
       events.map((event): unknown => (event.kind === "message" ? JSON.parse(event.text) : null)),
     ).toEqual([

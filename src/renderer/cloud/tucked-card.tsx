@@ -6,7 +6,7 @@ import { rowRing } from "../ui/row-look.ts";
 import { useSharedNow } from "../ui/shared-now.ts";
 import { StatusPixel, type PixelState } from "../ui/status-pixel.tsx";
 import { VisibleName } from "../ui/visible-name.tsx";
-import { copyReadout } from "./cloud-words.ts";
+import { copyReadout, stateNames } from "./cloud-words.ts";
 
 export const thisComputer = navigator.userAgent.includes("Mac") ? "This Mac" : "This computer";
 
@@ -60,7 +60,11 @@ export function TuckedCard({
       type="button"
       data-testid={`tucked-${testId}`}
       data-place={cloudInFront ? "local" : "cloud"}
-      aria-label={[`${name}, ${place}`, count > 0 ? pixelLabel(pixel) : undefined]
+      aria-label={[
+        `${name}, ${place}`,
+        cloudInFront ? undefined : stateNames[copy.state],
+        count > 0 ? pixelLabel(pixel) : undefined,
+      ]
         .filter(Boolean)
         .join(", ")}
       onClick={onSwap}

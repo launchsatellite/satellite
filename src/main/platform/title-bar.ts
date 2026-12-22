@@ -19,11 +19,17 @@ export const overlayColours = {
 export function overlayStyle(
   theme: string,
   dark: boolean,
+  zoom = 1,
   lookOf = curatedLook,
 ): TitleBarOverlayOptions {
   const curated = curatedTheme(theme) !== undefined;
   const colours = lookOf(theme)?.overlay ?? overlayColours[dark || curated ? "dark" : "light"];
-  return { ...colours, height: titleBar.height };
+  return { ...colours, height: Math.round(titleBar.height * zoom) };
+}
+
+export function trafficLights(zoom: number): { x: number; y: number } {
+  const { height, trafficLightSize, trafficLightLeft } = titleBar;
+  return { x: trafficLightLeft, y: Math.round((height * zoom - trafficLightSize) / 2) };
 }
 
 export function titleBarFor(
@@ -34,7 +40,7 @@ export function titleBarFor(
   if (platform === "darwin") {
     return {
       frame: "inset",
-      options: { titleBarStyle: "hidden", trafficLightPosition: titleBar.trafficLights },
+      options: { titleBarStyle: "hidden", trafficLightPosition: trafficLights(1) },
     };
   }
   if (platform === "win32" || platform === "linux") {

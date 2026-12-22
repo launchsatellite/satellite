@@ -28,19 +28,30 @@ export function keyboardPlatform(): KeyboardPlatform {
   return navigator.userAgent.includes("Mac") ? "mac" : "other";
 }
 
+function zoomsIn(press: KeyPress, platform: KeyboardPlatform): boolean {
+  const held =
+    platform === "mac" ? press.metaKey && !press.ctrlKey : press.ctrlKey && !press.metaKey;
+  if (!held || press.altKey) return false;
+  return press.key === "+" || (press.key === "=" && (!press.shiftKey || press.code === "Equal"));
+}
+
 export function matchesShortcut(
   press: KeyPress,
   shortcut: Shortcut,
   platform: KeyboardPlatform,
 ): boolean {
   if (press.isComposing) return false;
+  if (shortcut.key === "+") return zoomsIn(press, platform);
   const key = shortcut.key.toLowerCase();
   const held =
     platform === "mac"
       ? press.metaKey && !press.ctrlKey && !press.shiftKey
       : press.ctrlKey && press.shiftKey !== (shortcut.ctrlAlone === true) && !press.metaKey;
   if (!held || press.altKey) return false;
-  if (digit.test(key)) return press.code === physicalCode(key);
+  if (digit.test(key)) {
+    const onKeypad = shortcut.ctrlAlone === true && press.code === `Numpad${key}`;
+    return press.code === physicalCode(key) || (onKeypad && press.key === key);
+  }
   if (press.key.toLowerCase() === key) return true;
   return (
     otherScript.test(press.key) && !latinKey.test(press.key) && press.code === physicalCode(key)

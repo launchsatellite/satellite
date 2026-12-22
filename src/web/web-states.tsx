@@ -30,16 +30,24 @@ function Centred({
   );
 }
 
-function SignIn({ size }: { size: "small" | "large" }) {
+function Reload({
+  size,
+  testId,
+  children,
+}: {
+  size: "small" | "large";
+  testId: string;
+  children: string;
+}) {
   return (
     <Button
       size={size}
-      testId="web-sign-in"
+      testId={testId}
       onClick={() => {
         location.reload();
       }}
     >
-      Sign in again
+      {children}
     </Button>
   );
 }
@@ -51,7 +59,9 @@ export function LoginEnded() {
       title="Your Vercel login ended"
       text="Sign in again to see your cloud copies."
     >
-      <SignIn size="large" />
+      <Reload size="large" testId="web-sign-in">
+        Sign in again
+      </Reload>
     </Centred>
   );
 }
@@ -86,16 +96,37 @@ export function NoCopies() {
   );
 }
 
-export function LoginBanner() {
+function ActionBanner({ testId, children }: { testId: string; children: ReactNode }) {
   return (
     <div
       role="status"
-      data-testid="web-login-banner"
+      data-testid={testId}
       className="flex flex-none flex-wrap items-center justify-center gap-3 border-b border-line bg-side px-4 py-2 text-[12px] text-fg2"
     >
-      Your Vercel login ended. Open terminals keep working.
-      <SignIn size="small" />
+      {children}
     </div>
+  );
+}
+
+export function LoginBanner() {
+  return (
+    <ActionBanner testId="web-login-banner">
+      Your Vercel login ended. Open terminals keep working.
+      <Reload size="small" testId="web-sign-in">
+        Sign in again
+      </Reload>
+    </ActionBanner>
+  );
+}
+
+export function UpdatedBanner() {
+  return (
+    <ActionBanner testId="web-updated">
+      The web app was updated.
+      <Reload size="small" testId="web-reload">
+        Reload
+      </Reload>
+    </ActionBanner>
   );
 }
 
