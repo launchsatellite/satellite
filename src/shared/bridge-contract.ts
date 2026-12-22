@@ -265,6 +265,7 @@ export const workspaceView = z.strictObject({
   outside: z.boolean(),
   inside: workspaceKey.nullable(),
   folder: z.string().max(4096),
+  unread: z.literal(true).optional(),
 });
 const projectView = z.strictObject({
   id: z.uuid(),
@@ -880,9 +881,10 @@ export const bridgeRequests = {
     response: empty,
   },
   "projects.list": {
-    request: empty,
+    request: z.strictObject({ only: watchedProjects.optional() }),
     response: z.strictObject({
       projects: z.array(projectView).max(200),
+      reading: z.boolean(),
       notice: z.string().max(300).nullable(),
       dropped: z.array(z.string().min(1).max(300)).max(20),
     }),
@@ -1471,6 +1473,7 @@ export const bridgeEvents = {
   "window.settings": empty,
   "updates.changed": updateState,
   "cloud.changed": cloudView,
+  "projects.read": empty,
   "watch.changed": z.strictObject({ changed: watchedProjects, live: watchedProjects }),
   "extensions.changed": extensionList,
   "extensions.store-changed": z.strictObject({ ...storePlace, name: storeName }),

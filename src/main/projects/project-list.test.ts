@@ -48,6 +48,7 @@ const git = vi.hoisted(() => {
   return state;
 });
 const run = promisify(execFile);
+const wholeList = vi.hoisted(() => 1_000_000);
 
 vi.mock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs/promises")>();
@@ -111,6 +112,7 @@ vi.mock("node:timers/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:timers/promises")>();
   return {
     setTimeout: (...args: Parameters<typeof actual.setTimeout>) => {
+      if (args[0] === wholeList) return new Promise(() => undefined);
       if (timers.real) return actual.setTimeout(...args);
       return timers.instant
         ? Promise.resolve()
@@ -196,7 +198,9 @@ async function storedWorkspaceIds(home: string): Promise<string[]> {
 
 function projectsIn(
   home: string,
-  stops: Partial<Pick<Parameters<typeof createProjects>[0], "stopSessions" | "stopProject">> = {},
+  options: Partial<
+    Pick<Parameters<typeof createProjects>[0], "stopSessions" | "stopProject" | "patienceMs">
+  > = {},
 ) {
   return createProjects({
     home,
@@ -209,7 +213,8 @@ function projectsIn(
     settleData: () => Promise.resolve(),
     forgetData: () => Promise.resolve(),
     recorded: () => undefined,
-    ...stops,
+    patienceMs: wholeList,
+    ...options,
   });
 }
 
@@ -327,6 +332,73 @@ describe("createProjects", () => {
     }
   });
 
+  it("answers every other project while one is still read, marks its rows and tells the page once it is read", async () => {
+    const { base, home, repo, workspace } = await repoWithWorkspace();
+    const slow = join(base, "slow");
+    await mkdir(slow);
+    const slowWorkspace = { ...workspace, id: randomUUID(), path: join(base, "slow-tree") };
+    await writeFile(
+      join(home, "projects.json"),
+      JSON.stringify({
+        version: 2,
+        projects: [
+          { id: randomUUID(), path: slow, workspaces: [slowWorkspace] },
+          { id: randomUUID(), path: repo, workspaces: [workspace] },
+        ],
+      }),
+    );
+    hung.paths = new Set([slow]);
+    hung.release = [];
+    const told = Promise.withResolvers<string>();
+    const page: BridgeOwner = { ...owner, emit: told.resolve };
+    const { handlers } = projectsIn(home, { patienceMs: 4000 });
+    const branches = async (request: { only?: string[] }) =>
+      (await handlers["projects.list"](request, page)).projects.map(({ missing, workspaces }) => [
+        missing,
+        ...workspaces.map(({ key, branch, unread }) => [key, branch, unread]),
+      ]);
+    const read = [null, ["main", "main", undefined], [workspace.id, "fix-login", undefined]];
+    try {
+      expect(await branches({})).toEqual([
+        [null, ["main", null, true], [slowWorkspace.id, null, true]],
+        read,
+      ]);
+      expect(await storedWorkspaceIds(home)).toEqual([slowWorkspace.id, workspace.id]);
+      for (const release of hung.release.splice(0)) release();
+      expect(await told.promise).toBe("projects.read");
+      expect(await branches({ only: [] })).toEqual([
+        ["folder", ["main", null, undefined], [slowWorkspace.id, null, undefined]],
+        read,
+      ]);
+    } finally {
+      hung.paths = new Set();
+      for (const release of hung.release.splice(0)) release();
+    }
+  }, 15_000);
+
+  it("reads a project again when it changed during its last read, so no change waits for the next list", async () => {
+    const { home, repo, gitIn, projects } = await repoWithWorkspace();
+    const [project] = await projects.store.list();
+    const told = Promise.withResolvers<string>();
+    const page: BridgeOwner = { ...owner, emit: told.resolve };
+    const status = Promise.withResolvers<undefined>();
+    git.held = status.promise;
+    const { handlers } = projectsIn(home, { patienceMs: 100 });
+    await handlers["projects.list"]({}, owner);
+    await gitIn(repo, ["switch", "-q", "-c", "later"]);
+    const only = [project?.id ?? ""];
+    expect((await handlers["projects.list"]({ only }, page)).reading).toBe(true);
+    status.resolve(undefined);
+    await told.promise;
+    await vi.waitFor(
+      async () => {
+        const answer = await handlers["projects.list"]({ only: [] }, owner);
+        expect(answer.projects[0]?.workspaces[0]?.branch).toBe("later");
+      },
+      { timeout: 8000, interval: 100 },
+    );
+  }, 15_000);
+
   it("settles a change whose save never finishes, and the next change too", async () => {
     const base = await mkdtemp(join(tmpdir(), "satellite-project-save-"));
     const home = await homeWith([join(base, "a"), join(base, "b")]);
@@ -384,6 +456,7 @@ describe("createProjects", () => {
       settleData: () => Promise.resolve(),
       forgetData: () => Promise.resolve(),
       recorded: () => undefined,
+      patienceMs: wholeList,
     });
     for (let refresh = 0; refresh < 3; refresh += 1) {
       const answer = handlers["projects.list"]({}, owner);
