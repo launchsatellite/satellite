@@ -22,7 +22,7 @@ description: "Use when changing how Satellite hosts extensions, their views, the
 | Helpers | `helper-command.ts` resolves the command, `helper-question.ts` asks, `helper-process.ts` runs it on `platform/program-process.ts` |
 | Origin and frames | `src/main/window/extension-protocol.ts` serves `extension://<id>/`, `view-frames.ts` holds the frame, request and clipboard rules `hardening.ts` applies |
 | View runtime | `src/extension-view/view.ts` and `theme.css`, built by `scripts/extension-view-build.ts` to `out/extension-view/` and served at `/_satellite/` |
-| Window | `src/renderer/extensions/`, `use-installed-views.ts` for the views, `extension-frame.tsx` for `ExtensionSlot`, `frame-host.ts` for answering a frame's calls, `view-theme.ts` for the tokens. Rail tabs sit in `src/renderer/rail/rail-tabs.tsx`, centre tabs and the commands in `src/renderer/window/app-window.tsx` |
+| Window | `src/renderer/extensions/`, `use-installed-views.ts` for the views, `extension-frame.tsx` for `ExtensionSlot`, `frame-host.ts` for answering a frame's calls, `view-theme.ts` for the tokens. Rail tabs sit in `src/renderer/rail/rail-tabs.tsx`, centre tabs in `src/renderer/window/use-centre-tabs.ts` and the commands in `src/renderer/window/commands/use-view-commands.ts` |
 | Settings | `src/renderer/settings/extensions-section.tsx` |
 
 ## Rules that hold
