@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   logArguments,
   placeOf,
+  runEventsArguments,
+  runEventsQuery,
   threadsArguments,
   threadsQuery,
   viewArguments,
@@ -54,6 +56,24 @@ describe("the arguments", () => {
       "detail=true",
       "-f",
       `query=${threadsQuery}`,
+    ]);
+  });
+
+  it("the run events arguments carry only a checked host, owner, repository and commit", () => {
+    const oid = "a".repeat(40);
+    expect(runEventsArguments(place, oid)).toEqual([
+      "api",
+      "graphql",
+      "--hostname",
+      "github.com",
+      "-f",
+      "owner=example-org",
+      "-f",
+      "repo=verify-repo",
+      "-f",
+      `oid=${oid}`,
+      "-f",
+      `query=${runEventsQuery}`,
     ]);
   });
 

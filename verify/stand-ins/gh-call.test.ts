@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   logArguments,
+  runEventsArguments,
   threadsArguments,
   threadsQuery,
   viewArguments,
@@ -21,6 +22,7 @@ describe("callOf", () => {
     expect(callOf(viewArguments())).toBe("pull-request");
     expect(callOf(viewArguments(7))).toBe("pull-request");
     expect(callOf(threadsArguments(place, "alpha", false))).toBe("threads");
+    expect(callOf(runEventsArguments(place, "a".repeat(40)))).toBe("run-events");
     expect(callOf(logArguments(place, "2001"))).toBe("failed-log");
 
     const threads = threadsArguments(place, "alpha", true);
@@ -48,6 +50,7 @@ describe("callOf", () => {
       withValue(threads, 15, `query=${threadsQuery}x`),
       withValue(threads, 15, `query=${threadsQuery.replace("isResolved", "isResolveD")}`),
       withValue(threads, 2, "--hostnames"),
+      withValue(runEventsArguments(place, "a".repeat(40)), 9, "oid=main"),
       [...log, "--extra"],
       [...log, "--method", "DELETE"],
       withValue(log, 1, "--hostnames"),

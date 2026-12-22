@@ -10,6 +10,7 @@ import { shownLook } from "../ui/shown-theme.ts";
 const viewTokens = [
   ...appTokens,
   "on-accent",
+  "on-signal",
   "shadow",
   "selection",
   ...pairedGrounds.flatMap((ground) =>

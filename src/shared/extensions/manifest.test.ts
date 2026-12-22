@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPagePath, readManifest, runsOn } from "./manifest.ts";
+import { isNewerVersion, isPagePath, readManifest, runsOn, tagVersion } from "./manifest.ts";
 
 const good = {
   apiVersion: 1,
@@ -95,5 +95,36 @@ describe("runsOn", () => {
     if (!read.ok) throw new Error(read.problem);
     expect(runsOn(read.manifest, "linux")).toBe(true);
     expect(runsOn(read.manifest, "darwin")).toBe(false);
+  });
+});
+
+describe("isNewerVersion", () => {
+  it("orders versions as semver does, prereleases and numbers of any length included", () => {
+    const order = [
+      "1.0.0-alpha",
+      "1.0.0-alpha.1",
+      "1.0.0-alpha.beta",
+      "1.0.0-beta.2",
+      "1.0.0-beta.11",
+      "1.0.0-rc.1",
+      "1.0.0",
+      "1.9.0",
+      "1.10.0",
+      "2.0.0-beta.1",
+      "99999999999999999998.0.0",
+      "99999999999999999999.0.0",
+    ];
+    for (const [at, version] of order.entries()) {
+      for (const [other, than] of order.entries()) {
+        expect(isNewerVersion(version, than), `${version} over ${than}`).toBe(at > other);
+      }
+    }
+    expect(isNewerVersion("1.0.0+2", "1.0.0+1")).toBe(false);
+  });
+
+  it("reads a version from a tag only when the whole tag is one", () => {
+    expect(tagVersion("v1.2.0-beta.1")).toBe("1.2.0-beta.1");
+    expect(tagVersion("1.2.0")).toBe("1.2.0");
+    for (const tag of ["nightly", "v1.2", "notes-v1.2.0"]) expect(tagVersion(tag)).toBeUndefined();
   });
 });

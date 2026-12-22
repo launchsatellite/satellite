@@ -2,6 +2,7 @@ import { chmod, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { BridgeFailure } from "../../shared/bridge-failure.ts";
 import { emptyOverlay } from "../profiles/profile-environment.ts";
 import { createHelpers, type HelperEvent } from "./helper-process.ts";
 
@@ -69,4 +70,44 @@ describe("createHelpers", () => {
       await helpers.stopAll();
     },
   );
+
+  it.skipIf(windows)(
+    "tells the views why a helper stopped on an unknown profile, and starts it once one is picked",
+    async () => {
+      const { folder, data } = await standIn();
+      const { events, emit } = collect();
+      let gone = false;
+      const pick = "Pick one in Project settings.";
+      const helpers = createHelpers({
+        overlayOf: () =>
+          gone ? Promise.reject(new BridgeFailure("refused", pick)) : Promise.resolve(emptyOverlay),
+        emit,
+      });
+      const wanted = new Map([["acme.echo", { folder, command: ["./helper"], data }]]);
+      const project = { project: { id: "one", name: "one", folder: "/one" }, workspace: null };
+      const exit = { id: "acme.echo", kind: "exit" };
+      const send = () => {
+        helpers.send("acme.echo", "1");
+      };
+      await helpers.run(wanted, project);
+      gone = true;
+      await expect(helpers.run(wanted, project)).rejects.toThrow(pick);
+      expect(events.filter(({ kind }) => kind === "exit")).toEqual([exit]);
+      expect(send).toThrow(pick);
+      await expect(helpers.restart("acme.echo")).rejects.toThrow(pick);
+      gone = false;
+      await helpers.run(wanted, project);
+      expect(send).not.toThrow();
+      await helpers.stopAll();
+    },
+  );
+
+  it.skipIf(windows)("says why a restart can't start a program that is gone", async () => {
+    const { folder, data } = await standIn();
+    const { emit } = collect();
+    const helpers = createHelpers({ overlayOf: () => Promise.resolve(emptyOverlay), emit });
+    await helpers.run(new Map([["acme.echo", { folder, command: ["./gone"], data }]]), context);
+    await expect(helpers.restart("acme.echo")).rejects.toThrow("inside its extension's folder");
+    await helpers.stopAll();
+  });
 });

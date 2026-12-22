@@ -33,7 +33,7 @@ interface PageProps {
 const heldElsewhere = "[role='dialog'], [data-popup] [data-open], [data-menu-opening]";
 const stay = () => undefined;
 
-export function usePageEscape(onBack: () => void): void {
+export function usePageEscape(onBack: () => void, root?: RefObject<HTMLElement | null>): void {
   const latest = useRef(onBack);
   useEffect(() => {
     latest.current = onBack;
@@ -43,6 +43,7 @@ export function usePageEscape(onBack: () => void): void {
       if (event.key !== "Escape" || event.isComposing || event.defaultPrevented) return;
       if (document.activeElement?.closest(".xterm") != null) return;
       if (document.querySelector(heldElsewhere) !== null) return;
+      if (root?.current?.closest("[inert]") != null) return;
       event.preventDefault();
       latest.current();
     };
@@ -50,7 +51,7 @@ export function usePageEscape(onBack: () => void): void {
     return () => {
       document.removeEventListener("keydown", press);
     };
-  }, []);
+  }, [root]);
 }
 
 export function useReturnFocus(
