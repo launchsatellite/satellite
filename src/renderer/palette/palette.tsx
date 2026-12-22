@@ -187,17 +187,17 @@ export function Palette({
   const input = useRef<HTMLInputElement>(null);
   const release = useRef<() => void>(null);
   const [query, setQuery] = useState("");
-  const [active, setActive] = useState(0);
+  const [activeKey, setActiveKey] = useState<string>();
   const [shownMode, setShownMode] = useState(mode);
   if (shownMode !== mode) {
     setShownMode(mode);
     setQuery("");
-    setActive(0);
+    setActiveKey(undefined);
   }
   const [shownPaths, setShownPaths] = useState(files.paths);
   if (shownPaths !== files.paths) {
     setShownPaths(files.paths);
-    setActive(0);
+    setActiveKey(undefined);
   }
 
   useEffect(() => {
@@ -215,7 +215,10 @@ export function Palette({
   }, [mode, query, commands, switcher, onOpenWorkspace, files.paths, onOpenFile]);
   const stale = mode === "files" && (files.query !== query || files.state === "searching");
   const optionId = (index: number) => `${listId}-${String(index)}`;
+  const active = options.findIndex((option) => option.key === activeKey);
   const activeOption = options[active];
+  const firstOption = options[0];
+  if (activeOption === undefined && firstOption !== undefined) setActiveKey(firstOption.key);
 
   useEffect(() => {
     document.getElementById(optionId(active))?.scrollIntoView({ block: "nearest" });
@@ -232,7 +235,7 @@ export function Palette({
       event.preventDefault();
       if (options.length === 0) return;
       const step = event.key === "ArrowDown" ? 1 : -1;
-      setActive((active + step + options.length) % options.length);
+      setActiveKey(options[(active + step + options.length) % options.length]?.key);
     } else if (event.key === "Enter") {
       event.preventDefault();
       if (activeOption !== undefined && !stale) runOption(activeOption);
@@ -273,7 +276,7 @@ export function Palette({
             value={query}
             onChange={(event) => {
               setQuery(event.target.value);
-              setActive(0);
+              setActiveKey(undefined);
               if (mode === "files") onQuery(event.target.value);
             }}
             onKeyDown={press}
@@ -305,7 +308,7 @@ export function Palette({
                     aria-label={option.path === undefined ? undefined : visibleText(option.path)}
                     className={`flex h-8 items-center gap-[9px] px-[9px] text-[13px] font-medium text-fg2 ${index === active ? `${rowLook(true)} ${activeRow}` : "rounded-[6px]"}`}
                     onMouseMove={() => {
-                      if (index !== active) setActive(index);
+                      if (index !== active) setActiveKey(option.key);
                     }}
                     onClick={() => {
                       runOption(option);
