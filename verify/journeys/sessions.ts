@@ -701,6 +701,14 @@ async function interrupts(session: AppSession): Promise<void> {
   await page.keyboard.press("Escape");
   await stateIs(session, "session-tab-1", "idle", "after Escape declined");
   await stateIs(session, pixel("alpha"), "idle", "after Escape declined, in the sidebar");
+
+  await promptWith(session, "three", "in the third prompt");
+  await stateIs(session, "session-tab-1", "needs-you", "after the second permission request");
+  await hooksReach(session, "PermissionRequest", 2);
+  await page.keyboard.press("4");
+  await terminalShows(session, "Denied.", "after 4 denied the request");
+  await hooksReach(session, "Interrupt", 1);
+  await stateIs(session, "session-tab-1", "idle", "once Claude Code reported the interrupt");
   const { leftover } = await session.close();
   assert.equal(leftover, undefined, `the temp folder ${String(leftover)} was left behind`);
 }
