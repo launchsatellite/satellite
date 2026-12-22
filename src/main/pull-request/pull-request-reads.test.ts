@@ -277,6 +277,24 @@ describe("pull request reads", { timeout: 30_000 }, () => {
     expect(made[3]?.args).toEqual(threadsArguments(place, "main", true));
   });
 
+  it("keeps the base for its branch while gh fails and forgets it once the pull request is gone", async () => {
+    const { answer, read, reads } = await setup();
+    expect(reads.baseOf(first, "main")).toBeNull();
+    await answer("view", { stdout: viewJson() });
+    await read(first);
+    expect(reads.baseOf(first, "main")).toBe("trunk");
+    expect(reads.baseOf(first, "other")).toBeNull();
+    await answer("view", { exitCode: 4 });
+    expect(await read(first, false, true)).toMatchObject({ reason: "signed-out" });
+    expect(reads.baseOf(first, "main")).toBe("trunk");
+    await answer("view", {
+      exitCode: 1,
+      stderr: 'no pull requests found for branch "main"',
+    });
+    expect(await read(first, false, true)).toMatchObject({ kind: "absent" });
+    expect(reads.baseOf(first, "main")).toBeNull();
+  });
+
   it("shows no pull request whose head branch is not the workspace branch", async () => {
     const { answer, read } = await setup();
     await answer("view", { stdout: viewJson([], "topic") });

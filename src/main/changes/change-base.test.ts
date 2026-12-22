@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, it, vi } from "vitest";
-import { currentBranch, headOid, mergeBase, resolveBase } from "./change-base.ts";
+import { currentBranch, headOid, mergeBase, resolveBase as resolve } from "./change-base.ts";
 
 vi.mock("../platform/user-environment.ts", () => ({
   userEnvironment: () =>
@@ -18,6 +18,11 @@ vi.mock("../platform/user-environment.ts", () => ({
 }));
 
 const run = promisify(execFile);
+
+async function resolveBase(root: string, folder: string, into: string | null = null) {
+  const [head = null, branch = null] = await Promise.all([headOid(folder), currentBranch(folder)]);
+  return resolve(root, folder, { head, branch, into });
+}
 
 async function sandbox() {
   const base = await realpath(await mkdtemp(join(tmpdir(), "satellite-base-")));
@@ -132,6 +137,75 @@ describe("resolveBase", { timeout: 30_000 }, () => {
     expect(await resolveBase(root, root)).toEqual({ kind: "none", why: "main-workspace" });
     await git(root, "remote", "add", "origin", "https://example.invalid/repo.git");
     expect(await resolveBase(root, root)).toEqual({ kind: "none", why: "main-workspace" });
+  });
+});
+
+describe("a workspace cut from another branch", { timeout: 60_000 }, () => {
+  async function team() {
+    const { base, env, git, repository } = await sandbox();
+    const upstream = await repository("upstream");
+    const commit = async (folder: string, name: string) => {
+      await writeFile(join(folder, `${name}.txt`), `${name}\n`);
+      await git(folder, "add", ".");
+      await git(folder, "commit", "-q", "-m", name);
+    };
+    await git(upstream, "switch", "-q", "-c", "dev");
+    await commit(upstream, "dev-work");
+    await git(upstream, "switch", "-q", "main");
+    const root = join(base, "root");
+    await run("git", ["clone", "-q", upstream, root], { env });
+    const cut = async (name: string, from: string) => {
+      const folder = join(base, name);
+      await git(root, "worktree", "add", "-q", "--no-track", "-b", name, folder, from);
+      return folder;
+    };
+    const baseOf = async (folder: string, into?: string) => {
+      const found = await resolveBase(root, folder, into);
+      return found.kind === "base" ? found.base.name : found;
+    };
+    return { git, root, upstream, commit, cut, baseOf };
+  }
+
+  it("compares with the main folder's branch only while that branch is the closer one", async () => {
+    const { git, root, upstream, commit, cut, baseOf } = await team();
+    const work = await cut("work", "origin/dev");
+    expect(await baseOf(work)).toBe("origin/main");
+    await git(root, "switch", "-q", "dev");
+    expect(await baseOf(work)).toBe("origin/dev");
+    await commit(work, "mine");
+    await commit(root, "unpushed");
+    expect(await baseOf(work)).toBe("origin/dev");
+    expect(await baseOf(await cut("other", "origin/main"))).toBe("origin/main");
+    expect(await baseOf(root)).toBe("origin/main");
+    await git(root, "switch", "-q", "--detach");
+    expect(await baseOf(work)).toBe("origin/main");
+    await git(root, "switch", "-q", "dev");
+    await git(upstream, "merge", "-q", "--ff-only", "dev");
+    await git(root, "fetch", "-q");
+    expect(await baseOf(work)).toBe("origin/main");
+  });
+
+  it("takes a branch only this machine has, and never one cut from the workspace itself", async () => {
+    const { git, root, commit, cut, baseOf } = await team();
+    await git(root, "switch", "-q", "-c", "feature");
+    await commit(root, "feature-work");
+    const work = await cut("work", "feature");
+    expect(await baseOf(work)).toBe("feature");
+    await commit(work, "mine");
+    expect(await baseOf(work)).toBe("feature");
+    await git(root, "switch", "-q", "-c", "trying", "work");
+    expect(await baseOf(work)).toBe("origin/main");
+    await commit(work, "more");
+    await commit(root, "on top");
+    expect(await baseOf(work)).toBe("origin/main");
+  });
+
+  it("compares with the pull request's base first, when this clone has it", async () => {
+    const { root, cut, baseOf } = await team();
+    const work = await cut("work", "origin/dev");
+    expect(await baseOf(work, "dev")).toBe("origin/dev");
+    expect(await baseOf(work, "never-fetched")).toBe("origin/main");
+    expect(await baseOf(root, "dev")).toBe("origin/dev");
   });
 });
 

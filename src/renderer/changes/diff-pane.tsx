@@ -190,6 +190,16 @@ export function DiffPane({
           </span>
         </Tooltip>
         {file !== undefined && <ChangedCounts file={file} testId="diff-counts" />}
+        {diff.view === "branch" && listed.list?.base != null && (
+          <Tooltip text={`From ${visibleText(listed.list.base)}`}>
+            <span
+              data-testid="diff-base"
+              className="min-w-0 shrink-[4] truncate text-[12px] text-dim"
+            >
+              From <VisibleName text={listed.list.base} />
+            </span>
+          </Tooltip>
+        )}
         <span className="flex-1" />
         <span data-testid="changes-keys" className="flex flex-none items-center text-dim">
           <span aria-hidden className="flex items-center gap-[6px] text-[12px]">

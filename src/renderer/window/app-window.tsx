@@ -1201,7 +1201,15 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const diffShown = diffFront && sessionsShown && page === null && !tiled;
   const visit = useVisit(diff, diffShown);
   const visitIn = (view: ChangesShown) => (diff?.view === view ? visit : null);
-  const branchChanges = useChanges(gitHere, "branch", true, finishedHere, visitIn("branch"));
+  const pullRequestBase = shownPullRequest?.base ?? null;
+  const branchChanges = useChanges(
+    gitHere,
+    "branch",
+    true,
+    finishedHere,
+    visitIn("branch"),
+    pullRequestBase,
+  );
   const uncommittedRead =
     diff?.view === "uncommitted" ||
     (railReads && (filesShown || changesView === "uncommitted" || branchIsCalm(branchChanges)));
@@ -1211,6 +1219,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     uncommittedRead,
     finishedHere,
     visitIn("uncommitted"),
+    pullRequestBase,
   );
   const changesIn = { branch: branchChanges, uncommitted: uncommittedChanges };
   const changes = changesIn[changesView];
@@ -2842,6 +2851,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
           workspace={selectedWorkspace}
           base={header?.base ?? null}
           lines={barLines}
+          linesBase={barView === "branch" ? (barChanges.list?.base ?? null) : null}
           step={step}
           onShowChanges={() => {
             setChangesView(barView);

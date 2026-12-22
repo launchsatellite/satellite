@@ -460,7 +460,11 @@ function assemble(home: string): Parts {
     confirm: askToConfirm,
   });
   const processes = createProcesses({ roots: () => terminals.roots() });
-  const changes = createChanges({ home, store: projects.store });
+  const changes = createChanges({
+    home,
+    store: projects.store,
+    pullRequestBase: (workspace, branch) => pullRequests.baseOf(workspace, branch),
+  });
   const files = createFiles({ home, store: deckStore(projects.store) });
   const stopReads = (covers: (folder: string) => boolean) =>
     Promise.all([
