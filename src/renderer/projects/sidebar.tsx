@@ -71,6 +71,7 @@ interface SidebarProps {
   cloudInFront: (projectId: string) => boolean;
   onSwap: (projectId: string, toCloud: boolean) => void;
   deck: ReactNode;
+  limits: ReactNode;
   inboxCount: number;
   agentsShown: boolean;
   inboxShown: boolean;
@@ -885,6 +886,7 @@ export function Sidebar({
   cloudInFront,
   onSwap,
   deck,
+  limits,
   inboxCount,
   agentsShown,
   inboxShown,
@@ -1156,24 +1158,27 @@ export function Sidebar({
             );
           })}
       </div>
-      <div className="mx-2 mb-2 flex flex-none items-center gap-[2px] border-t border-line pt-[6px]">
-        <CommandRow
-          command="agents.show"
-          icon="agents"
-          text="Agents"
-          testId="open-agents"
-          hint={false}
-          className={`flex-1 ${rowLook(agentsShown)} ${agentsShown ? "text-fg" : ""}`}
-        />
-        <InboxButton count={inboxCount} shown={inboxShown} />
-        <CommandButton
-          command="settings.show"
-          variant="ghost"
-          icon="settings"
-          label="Open settings"
-          tooltip="Open settings"
-          testId="sidebar-settings"
-        />
+      <div className="mx-2 mb-2 flex-none border-t border-line pt-[6px]">
+        {limits}
+        <div className="flex items-center gap-[2px]">
+          <CommandRow
+            command="agents.show"
+            icon="agents"
+            text="Agents"
+            testId="open-agents"
+            hint={false}
+            className={`flex-1 ${rowLook(agentsShown)} ${agentsShown ? "text-fg" : ""}`}
+          />
+          <InboxButton count={inboxCount} shown={inboxShown} />
+          <CommandButton
+            command="settings.show"
+            variant="ghost"
+            icon="settings"
+            label="Open settings"
+            tooltip="Open settings"
+            testId="sidebar-settings"
+          />
+        </div>
       </div>
     </>
   );
