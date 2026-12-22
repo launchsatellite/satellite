@@ -142,7 +142,7 @@ function paint(canvas: HTMLCanvasElement, scene: Scene, step: number): void {
   }
 }
 
-export function Mosaic() {
+export function Mosaic({ covered }: { covered: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -177,7 +177,7 @@ export function Mosaic() {
     const schedule = () => {
       window.clearInterval(timer);
       timer = undefined;
-      if (still.matches || document.hidden) return;
+      if (covered || still.matches || document.hidden) return;
       timer = window.setInterval(() => {
         step += 1;
         render();
@@ -206,7 +206,7 @@ export function Mosaic() {
       still.removeEventListener("change", schedule);
       document.removeEventListener("visibilitychange", schedule);
     };
-  }, []);
+  }, [covered]);
 
   return (
     <canvas

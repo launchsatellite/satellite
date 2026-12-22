@@ -23,6 +23,10 @@ interface GuideLayerProps {
   onUnplaced: () => void;
 }
 
+interface Shown extends Placement {
+  tailed: boolean;
+}
+
 const fallbackFocus =
   "[aria-label='Sidebar'] nav button, [aria-label='Sidebar'] button[aria-label='Add a project']";
 const tailStyles: Record<GuideSide, (tail: number) => CSSProperties> = {
@@ -30,10 +34,21 @@ const tailStyles: Record<GuideSide, (tail: number) => CSSProperties> = {
   left: (tail) => ({ right: -25, top: tail - 3 }),
 };
 
-function samePlacement(a: Placement | null, b: Placement | null): boolean {
+function tailCrosses({ card, tail }: Placement, width: number, side: GuideSide): boolean {
+  const edge = side === "right" ? card.left - 23 : card.left + width + 7;
+  return [0, 8, 16].some(
+    (along) =>
+      document
+        .elementFromPoint(edge + along, card.top + tail)
+        ?.closest("button, a, input, [role='separator']") != null,
+  );
+}
+
+function samePlacement(a: Shown | null, b: Shown | null): boolean {
   if (a === null || b === null) return a === b;
   return (
     a.tail === b.tail &&
+    a.tailed === b.tailed &&
     a.card.left === b.card.left &&
     a.card.top === b.card.top &&
     a.ring.left === b.ring.left &&
@@ -76,7 +91,7 @@ export function GuideLayer({
 }: GuideLayerProps) {
   const card = useRef<HTMLDivElement>(null);
   const cameFrom = useRef<HTMLElement | null>(null);
-  const held = useRef<Placement | null>(null);
+  const held = useRef<Shown | null>(null);
   const found = useRef<Element | null>(null);
   const watcher = useRef<ResizeObserver | null>(null);
   const placeable = useRef(false);
@@ -85,7 +100,7 @@ export function GuideLayer({
   const asked = useRef(0);
   const wantFocus = useRef(false);
   const inside = useRef(false);
-  const [placement, setPlacement] = useState<Placement | null>(null);
+  const [placement, setPlacement] = useState<Shown | null>(null);
   const [announced, setAnnounced] = useState<GuideStep | null>(null);
   const titleId = useId();
   const textId = useId();
@@ -133,7 +148,10 @@ export function GuideLayer({
       wantFocus.current = false;
       if (!covered) returnFocus();
     }
-    const next = covered ? null : fits;
+    const next =
+      covered || fits === null || step === null || element === null
+        ? null
+        : { ...fits, tailed: !tailCrosses(fits, element.offsetWidth, guideSteps[step].side) };
     if (step === null) setAnnounced(null);
     else if (next !== null) setAnnounced(step);
     if (samePlacement(held.current, next)) return;
@@ -280,7 +298,7 @@ export function GuideLayer({
             className={`fixed flex w-[300px] flex-col gap-2 rounded-[10px] border border-line bg-raised pt-3 pr-3 pb-4 pl-4 text-[13px] leading-5 font-normal text-fg shadow-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${placement === null ? "invisible" : "[app-region:no-drag]"}`}
             style={placement?.card ?? { left: 0, top: 0 }}
           >
-            {placement !== null && (
+            {placement?.tailed === true && (
               <span
                 aria-hidden="true"
                 data-testid="guide-tail"
