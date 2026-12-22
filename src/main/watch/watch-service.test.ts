@@ -1,5 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it, vi } from "vitest";
 import type { BridgeOwner } from "../bridge/registry.ts";
 import type { WatcherNews } from "./watch-plan.ts";
 import { createWatch, type WatcherChild } from "./watch-service.ts";
@@ -106,6 +109,27 @@ describe("createWatch", () => {
     watch.watchProjects(projects.slice(1));
     time.advance(1000);
     expect(emitted.at(-1)).toEqual({ changed: [b], live: [b] });
+  });
+
+  it("never calls a project live when its git folder sits outside the watch", async () => {
+    const base = await mkdtemp(join(tmpdir(), "satellite-watch-"));
+    const [plain, linked] = [join(base, "plain"), join(base, "linked")];
+    await mkdir(join(plain, ".git"), { recursive: true });
+    await mkdir(linked);
+    await writeFile(join(linked, ".git"), "gitdir: ../elsewhere\n");
+    const first = fakeChild();
+    const watch = createWatch({ fork: () => first.child });
+    const { owner } = page();
+    watch.watchProjects([
+      { id: a, path: plain, workspaces: [] },
+      { id: b, path: linked, workspaces: [] },
+    ]);
+    first.tell({ kind: "watching", root: plain });
+    first.tell({ kind: "watching", root: linked });
+    await vi.waitFor(async () => {
+      expect(await watch.handlers["watch.start"]({}, owner)).toEqual({ live: [a] });
+    });
+    watch.stop();
   });
 
   it("starts the watcher again after it dies, telling pages what it lost meanwhile", () => {
