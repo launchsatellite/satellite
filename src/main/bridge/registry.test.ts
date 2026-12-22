@@ -139,6 +139,7 @@ function spies() {
         moreFiles: 0,
         repositories: 0,
         repositoryPaths: [],
+        unfinished: false,
         hidden: 0,
         submodules: "none",
         boundary: { kind: "clear" },

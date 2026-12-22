@@ -185,7 +185,7 @@ function boundarySentence(name: string, boundary: Inspected["boundary"]): string
     case "unchecked":
       switch (boundary.why) {
         case "unreadable":
-          return `Satellite can't read every folder in ${name}, so it can't rule out a folder from another drive there and won't archive it. Make its folders readable, then try again.`;
+          return `Satellite can't read every folder in ${name}, so it can't rule out a folder from another drive there and won't archive it. Make its folders readable, with names in UTF-8, then try again.`;
         case "limits":
           return `${name} holds more than Satellite checks for links and folders from another drive, so it won't archive it. Check that it holds no folder from another drive, then remove it with git worktree remove in a terminal.`;
         case "late":
@@ -210,7 +210,9 @@ export function losesWork(view: Inspected): boolean {
 }
 
 export function blocked(view: Inspected): boolean {
-  return view.locked || view.submodules !== "none" || view.boundary.kind !== "clear";
+  return (
+    view.locked || view.unfinished || view.submodules !== "none" || view.boundary.kind !== "clear"
+  );
 }
 
 export function ArchiveLosses({ view }: { view: Inspected }) {
@@ -250,6 +252,13 @@ export function ArchiveBlockers({ name, view }: { name: string; view: Inspected 
       {view.submodules !== "none" && (
         <Row pixel="needs-you" testId="archive-submodules">
           {visibleText(submodulesSentence(name, view.submodules))}
+        </Row>
+      )}
+      {view.unfinished && (
+        <Row pixel="needs-you" testId="archive-unfinished">
+          {visibleText(
+            `${name} has work that only git's own folder for it keeps, such as changes a paused rebase stashed or commits on no branch, so Satellite won't archive it. Run git status there, finish or abort what is paused or put the commits on a branch, then archive it again.`,
+          )}
         </Row>
       )}
       {view.boundary.kind !== "clear" && (

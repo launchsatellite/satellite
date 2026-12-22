@@ -83,6 +83,20 @@ describe("findLinks", () => {
     });
   });
 
+  it("fails safe on a folder whose name it can't decode, and skips one that vanished", async () => {
+    const gone = (name: string): ReadEntry => {
+      const missing = join(root, name);
+      return (path) =>
+        path === missing
+          ? Promise.reject(Object.assign(new Error("missing"), { code: "ENOENT" }))
+          : lstat(path, { bigint: true });
+    };
+    await mkdir(join(root, "vanished"));
+    expect((await findLinks(root, open(), gone("vanished"))).unchecked).toBeNull();
+    await mkdir(join(root, "bad\ufffd"));
+    expect((await findLinks(root, open(), gone("bad\ufffd"))).unchecked).toBe("unreadable");
+  });
+
   it("says when it stopped at its bounds", async () => {
     await mkdir(join(root, "a", "b", "c"), { recursive: true });
     expect((await findLinks(root, open(2))).unchecked).toBe("limits");

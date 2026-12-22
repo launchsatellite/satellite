@@ -950,6 +950,7 @@ export const bridgeRequests = {
       repositoryPaths: z.array(z.string().min(1).max(4096)).max(5),
       hidden: count.nullable(),
       submodules: z.enum(["none", "checked-out", "unknown"]),
+      unfinished: z.boolean(),
       boundary: z.discriminatedUnion("kind", [
         z.strictObject({ kind: z.literal("clear") }),
         z.strictObject({ kind: z.literal("mount"), at: z.string().min(1).max(300) }),

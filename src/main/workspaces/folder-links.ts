@@ -19,6 +19,7 @@ export type ReadEntry = (path: string) => Promise<BigIntStats>;
 type Kind = "link" | "folder" | "mount" | "other" | "gone" | "unreadable";
 
 export const linkWalkLimits = { entries: 1_000_000, depth: 256, ms: 60_000 };
+const undecodable = "\ufffd";
 const bareRepository = ["HEAD", "objects", "refs"];
 
 function readEntry(path: string): Promise<BigIntStats> {
@@ -33,7 +34,7 @@ async function kindOf(path: string, device: bigint | null, read: ReadEntry): Pro
     if (await isLinkedFolder(path)) return "link";
     return device !== null && entry.dev !== device ? "mount" : "folder";
   } catch (error) {
-    return errorCode(error) === "ENOENT" ? "gone" : "unreadable";
+    return errorCode(error) === "ENOENT" && !path.includes(undecodable) ? "gone" : "unreadable";
   }
 }
 

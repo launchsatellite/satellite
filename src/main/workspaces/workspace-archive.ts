@@ -10,11 +10,11 @@ import type { WorkspaceSessions } from "../terminal/terminal-sessions.ts";
 import { hasRemote, parseCount } from "./branch-tracking.ts";
 import { readStatus, type StatusEntry } from "./changed-files.ts";
 import { gitReadMs, runGit } from "./git-command.ts";
+import { holdsUnfinishedWork } from "./unfinished-work.ts";
 import { isOutsidePath, isWorktreeFolder, projectSegment } from "./worktree-folders.ts";
 import { listWorktrees, sharesRepository, type ListedWorktree } from "./worktree-list.ts";
 import {
   lookInside,
-  refusedAsUnclean,
   removeWalked,
   uncheckedBecause,
   uncheckedFix,
@@ -32,7 +32,7 @@ interface Inspection {
   core: string;
   identity: BornFolder;
   entries: readonly StatusEntry[];
-  cleanLinks: ReadonlySet<string>;
+  cleanLinks: readonly string[];
 }
 interface IndexRead {
   assumed: number;
@@ -243,6 +243,8 @@ async function readInspection(
     index === undefined
       ? null
       : Math.min(index.assumed + (await countPresent(record.path, index.skipped)), countCap);
+  const unfinished = await holdsUnfinishedWork(record.path);
+  if (unfinished === undefined) throw failure;
   const commits = await lossOf(project.path, record.path, listed);
   const branch = listed.detached ? null : listed.branch;
   const view = {
@@ -253,6 +255,7 @@ async function readInspection(
     moreFiles: Math.min(Math.max(0, status.entries.length - shownFiles), countCap),
     hidden,
     submodules,
+    unfinished,
     commits,
     locked: listed.locked,
   };
@@ -265,7 +268,7 @@ async function readInspection(
     view,
   ]);
   const unclean = new Set(status.entries.map(({ path }) => path));
-  const cleanLinks = new Set(index?.links.filter((path) => !unclean.has(path)));
+  const cleanLinks = index?.links.filter((path) => !unclean.has(path)) ?? [];
   return { identity, core, view, entries: status.entries, cleanLinks };
 }
 
@@ -321,15 +324,15 @@ async function removeFromGit(
     cleanLinks,
   });
   if (removal.kind === "kept") throw keptFailure(name, removal.kept, removal.linksRemoved);
-  const { run, forced, linksRemoved } = removal;
-  if (!forced && refusedAsUnclean(run)) {
+  if (removal.kind === "changed") {
     throw new BridgeFailure(
       "refused",
-      linksRemoved > 0
+      removal.linksRemoved > 0
         ? `Something changed in ${name} since you looked, so git removed nothing. Links Satellite removed inside it are gone, and what they pointed to is untouched.`
         : `Something changed in ${name} since you looked. Here is the latest.`,
     );
   }
+  const { run, forced, linksRemoved } = removal;
   if (run === undefined) {
     throw new BridgeFailure(
       "failed",
@@ -410,6 +413,12 @@ export async function archiveWorkspace(
     throw new BridgeFailure(
       "refused",
       `Satellite couldn't check whether ${name} has submodules checked out, so it won't archive it. Try again, or remove it with git worktree remove in a terminal, which refuses while it has any.`,
+    );
+  }
+  if (seen.view.unfinished) {
+    throw new BridgeFailure(
+      "refused",
+      `${name} has work that only git's own folder for it keeps, such as changes a paused rebase stashed or commits on no branch, so Satellite won't archive it. Run git status there, finish or abort what is paused or put the commits on a branch, then archive it again.`,
     );
   }
   const unconfirmed = new BridgeFailure(

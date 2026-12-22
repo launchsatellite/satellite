@@ -726,6 +726,119 @@ describe("archiveWorkspace", { timeout: realGitMs }, () => {
     expect(await exists(record.path)).toBe(false);
   });
 
+  it("refuses while git's own folder for the worktree keeps the only copy of work", async () => {
+    const project = await repository("repo", true);
+    const record = await workspace(project, "paused");
+    const lone = await git(record.path, ["commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "lone"]);
+    const inspected = async () => (await inspectWorkspace(home, project, record, 0)).unfinished;
+    const folder = await git(record.path, ["rev-parse", "--absolute-git-dir"]);
+    expect(await inspected()).toBe(false);
+    for (const file of ["rebase-merge/autostash", "rebase-apply/autostash", "MERGE_AUTOSTASH"]) {
+      const path = join(folder, file);
+      await mkdir(join(path, ".."), { recursive: true });
+      await writeFile(path, `${lone}\n`);
+      expect(await inspected()).toBe(true);
+      await rm(path);
+    }
+    for (const ref of ["refs/bisect/bad", "refs/worktree/kept"]) {
+      await git(record.path, ["update-ref", ref, lone]);
+      expect(await inspected()).toBe(true);
+      await git(record.path, ["update-ref", "-d", ref]);
+    }
+    await writeFile(
+      join(folder, "MERGE_HEAD"),
+      `${await git(project.path, ["rev-parse", "HEAD"])}\n`,
+    );
+    expect(await inspected()).toBe(false);
+    await writeFile(join(folder, "MERGE_HEAD"), `${lone}\n`);
+    const { fingerprint } = await inspectWorkspace(home, project, record, 0);
+    const sessions = sessionsStub();
+    await expect(archiveWorkspace(home, project, record, fingerprint, sessions)).rejects.toThrow(
+      "Run git status there",
+    );
+    expect(sessions.stopped).toEqual([]);
+    expect(removeCalls()).toEqual([]);
+  });
+
+  it("lists a submodule that was never checked out here when its pointer or folder changed", async () => {
+    const library = await repository("library", false);
+    const project = await repository("repo", true);
+    await git(project.path, ["submodule", "add", "-q", library.path, "lib"]);
+    await git(project.path, ["commit", "-q", "-m", "add lib"]);
+    const staged = await workspace(project, "staged");
+    await git(staged.path, ["update-index", "--cacheinfo", `160000,${"1".repeat(40)},lib`]);
+    const removed = await workspace(project, "removed");
+    await rm(join(removed.path, "lib"), { recursive: true });
+    for (const [record, code] of [
+      [staged, "M "],
+      [removed, " D"],
+    ] as const) {
+      const { fingerprint, files } = await inspectWorkspace(home, project, record, 0);
+      expect(files).toEqual([{ code, path: "lib" }]);
+      expect(await archiveWorkspace(home, project, record, fingerprint, sessionsStub())).toEqual({
+        leftover: null,
+      });
+    }
+  });
+
+  it.runIf(process.platform === "darwin")(
+    "archives a tracked link whose name on disk differs from git's without forcing",
+    async () => {
+      const project = await repository("repo", true);
+      await mkdir(join(project.path, "Docs"));
+      await symlink("../README.md", join(project.path, "Docs", "cafe\u0301"));
+      await git(project.path, ["add", "-A"]);
+      await git(project.path, ["commit", "-q", "-m", "link"]);
+      const record = await workspace(project, "renamed");
+      await rm(join(record.path, "Docs"), { recursive: true });
+      await mkdir(join(record.path, "docs"));
+      await symlink("../README.md", join(record.path, "docs", "cafe\u0301"));
+      const { fingerprint, files } = await inspectWorkspace(home, project, record, 0);
+      expect(files).toEqual([]);
+      expect(await archiveWorkspace(home, project, record, fingerprint, sessionsStub())).toEqual({
+        leftover: null,
+      });
+      expect(removeCalls()).toEqual([unforced(record)]);
+    },
+  );
+
+  it("keeps a nested repository's .git link until the removal is sure to go ahead", async () => {
+    const project = await repository("repo", true);
+    const record = await workspace(project, "holder");
+    const nested = join(record.path, "nested");
+    const history = join(base, "history");
+    await run("git", ["init", "-q", nested], { env: gitEnvironment() });
+    await commit(nested, "lib.ts", "its own history\n");
+    await rename(join(nested, ".git"), history);
+    await symlink(history, join(nested, ".git"), "junction");
+    const { fingerprint } = await inspectWorkspace(home, project, record, 0);
+    const actual = await vi.importActual<typeof import("./git-command.ts")>("./git-command.ts");
+    const late = join(record.path, "late.md");
+    let reads = 0;
+    vi.mocked(runGit).mockImplementation(async (folder, args, ms, signal, extra) => {
+      if (args[0] === "status" && ++reads === 3) await writeFile(late, "Never listed.\n");
+      return actual.runGit(folder, args, ms, signal, extra);
+    });
+    try {
+      await expect(
+        archiveWorkspace(home, project, record, fingerprint, sessionsStub()),
+      ).rejects.toMatchObject({
+        code: "refused",
+        message: "Something changed in holder since you looked. Here is the latest.",
+      });
+    } finally {
+      vi.mocked(runGit).mockImplementation(actual.runGit);
+    }
+    expect(await readFile(late, "utf8")).toBe("Never listed.\n");
+    expect(await exists(join(nested, ".git"))).toBe(true);
+    const latest = await inspectWorkspace(home, project, record, 0);
+    expect(latest.repositoryPaths).toEqual(["nested"]);
+    expect(
+      await archiveWorkspace(home, project, record, latest.fingerprint, sessionsStub()),
+    ).toEqual({ leftover: null });
+    expect(await exists(join(history, "HEAD"))).toBe(true);
+  });
+
   it("refuses when a repository appears in an ignored folder after it was inspected", async () => {
     const project = await repository("repo", true);
     const record = await workspace(project, "cloned");
