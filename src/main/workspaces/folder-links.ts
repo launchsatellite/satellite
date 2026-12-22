@@ -11,6 +11,7 @@ export interface LinkBounds {
 type Unchecked = "unreadable" | "limits";
 export interface FoundLinks {
   links: string[];
+  repositories: string[];
   mount: string | null;
   unchecked: Unchecked | null;
 }
@@ -18,6 +19,7 @@ export type ReadEntry = (path: string) => Promise<BigIntStats>;
 type Kind = "link" | "folder" | "mount" | "other" | "gone" | "unreadable";
 
 export const linkWalkLimits = { entries: 1_000_000, depth: 256, ms: 60_000 };
+const bareRepository = ["HEAD", "objects", "refs"];
 
 function readEntry(path: string): Promise<BigIntStats> {
   return lstat(path, { bigint: true });
@@ -41,17 +43,19 @@ export async function findLinks(
   read: ReadEntry = readEntry,
 ): Promise<FoundLinks> {
   const links: string[] = [];
+  const repositories: string[] = [];
   let device: bigint;
   try {
     device = (await read(root)).dev;
   } catch {
-    return { links, mount: null, unchecked: "unreadable" };
+    return { links, repositories, mount: null, unchecked: "unreadable" };
   }
-  const folders = [{ path: root, depth: 0 }];
+  const folders = [{ path: root, depth: 0, inGit: false }];
   let entries = 0;
   let unchecked: Unchecked | null = null;
   let mount: string | null = null;
   walk: for (let folder = folders.pop(); folder !== undefined; folder = folders.pop()) {
+    const bareParts = new Set(folder.inGit || folder.path === root ? [] : bareRepository);
     try {
       for await (const entry of await opendir(folder.path)) {
         entries += 1;
@@ -59,6 +63,9 @@ export async function findLinks(
           unchecked = "limits";
           break walk;
         }
+        const isGit = entry.name.toLowerCase() === ".git";
+        const isBare = bareParts.delete(entry.name) && bareParts.size === 0;
+        if (folder.path !== root && (isGit || isBare)) repositories.push(folder.path);
         if (entry.isFile()) continue;
         const path = join(folder.path, entry.name);
         const kind = entry.isSymbolicLink() ? "link" : await kindOf(path, device, read);
@@ -68,13 +75,15 @@ export async function findLinks(
           break walk;
         } else if (kind === "unreadable") unchecked ??= "unreadable";
         else if (kind === "folder" && folder.depth + 1 > bounds.depth) unchecked = "limits";
-        else if (kind === "folder") folders.push({ path, depth: folder.depth + 1 });
+        else if (kind === "folder") {
+          folders.push({ path, depth: folder.depth + 1, inGit: folder.inGit || isGit });
+        }
       }
     } catch {
       unchecked ??= "unreadable";
     }
   }
-  return { links, mount, unchecked };
+  return { links, repositories, mount, unchecked };
 }
 
 export async function removeLink(path: string): Promise<boolean> {

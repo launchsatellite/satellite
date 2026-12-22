@@ -153,10 +153,27 @@ function repositoriesSentence(count: number): string {
     : `${String(count)} folders here are repositories of their own, and their whole history is deleted with them.`;
 }
 
+function Repositories({ view }: { view: Inspected }) {
+  const more = view.repositories - view.repositoryPaths.length;
+  return (
+    <div data-testid="archive-repositories">
+      <Row pixel="needs-you">{repositoriesSentence(view.repositories)}</Row>
+      <ul className={list}>
+        {view.repositoryPaths.map((path) => (
+          <li key={path} className="break-all whitespace-pre-wrap">
+            <VisibleName text={path} />
+          </li>
+        ))}
+        {more > 0 && <li>And {String(more)} more</li>}
+      </ul>
+    </div>
+  );
+}
+
 function submodulesSentence(name: string, submodules: Inspected["submodules"]): string {
   return submodules === "checked-out"
-    ? `${name} has submodules checked out, and git would delete their own history with it, so Satellite won't archive it.`
-    : `Satellite couldn't check whether ${name} has submodules checked out, so it won't archive it.`;
+    ? `${name} has submodules checked out, and git would delete their own history with it, so Satellite won't archive it. Push or copy what you need from it and its submodules, then remove it with git worktree remove --force in a terminal.`
+    : `Satellite couldn't check whether ${name} has submodules checked out, so it won't archive it. Try again, or remove it with git worktree remove in a terminal, which refuses while it has any.`;
 }
 
 function boundarySentence(name: string, boundary: Inspected["boundary"]): string {
@@ -200,11 +217,7 @@ export function ArchiveLosses({ view }: { view: Inspected }) {
   return (
     <>
       <Files view={view} />
-      {view.repositories > 0 && (
-        <Row pixel="needs-you" testId="archive-repositories">
-          {repositoriesSentence(view.repositories)}
-        </Row>
-      )}
+      {view.repositories > 0 && <Repositories view={view} />}
       {view.hidden !== 0 && (
         <Row pixel="needs-you" testId="archive-hidden">
           {hiddenSentence(view.hidden)}

@@ -23,7 +23,7 @@ import type { WorkspaceSessions } from "../terminal/terminal-sessions.ts";
 import { runGit } from "./git-command.ts";
 import { archiveWorkspace, inspectWorkspace, parseIndex } from "./workspace-archive.ts";
 import { listWorktrees } from "./worktree-list.ts";
-import { boundaryInside, removeWorktree } from "./worktree-removal.ts";
+import { lookInside, removeWorktree } from "./worktree-removal.ts";
 
 vi.mock("../platform/user-environment.ts", () => ({
   userEnvironment: () =>
@@ -176,8 +176,39 @@ function gitCalls(): string[][] {
     .map(([, args]) => [...args]);
 }
 
+function isRemoval(args: readonly string[]): boolean {
+  return args.includes("worktree") && args.includes("remove");
+}
+
 function removeCalls(): string[][] {
-  return gitCalls().filter((args) => args[0] === "worktree" && args[1] === "remove");
+  return gitCalls().filter((args) => isRemoval(args));
+}
+
+function unforced(record: StoredWorkspace): string[] {
+  const config = ["-c", "status.showUntrackedFiles=all"];
+  return [...config, "worktree", "remove", "--end-of-options", record.path];
+}
+
+async function archiveWhileGitRemoves(
+  project: StoredProject,
+  record: StoredWorkspace,
+  meanwhile: () => Promise<void>,
+): Promise<unknown> {
+  const { fingerprint } = await inspectWorkspace(home, project, record, 0);
+  const actual = await vi.importActual<typeof import("./git-command.ts")>("./git-command.ts");
+  let first = true;
+  vi.mocked(runGit).mockImplementation(async (folder, args, ms, signal, extra) => {
+    if (isRemoval(args) && first) {
+      first = false;
+      await meanwhile();
+    }
+    return actual.runGit(folder, args, ms, signal, extra);
+  });
+  try {
+    return await archiveWorkspace(home, project, record, fingerprint, sessionsStub());
+  } finally {
+    vi.mocked(runGit).mockImplementation(actual.runGit);
+  }
 }
 
 async function listed(project: StoredProject): Promise<string> {
@@ -213,13 +244,19 @@ describe("parseIndex", () => {
     const lines = [
       `H 100644 ${oid} 0\tREADME.md`,
       `h 100644 ${oid} 0\tassumed.md`,
-      `S 100644 ${oid} 0\tsparse/a.md`,
+      `S 120000 ${oid} 0\tsparse/a.md`,
+      `H 120000 ${oid} 0\tCLAUDE.md`,
       `s 100644 ${oid} 0\tboth.md`,
       `H 160000 ${oid} 0\tlib`,
       `H 100644 ${oid} 0\tname\nwith newline`,
     ];
-    expect(parseIndex(`${lines.join("\0")}\0`)).toEqual({ hidden: 3, gitlinks: ["lib"] });
-    expect(parseIndex("")).toEqual({ hidden: 0, gitlinks: [] });
+    expect(parseIndex(`${lines.join("\0")}\0`)).toEqual({
+      assumed: 1,
+      skipped: ["sparse/a.md", "both.md"],
+      gitlinks: ["lib"],
+      links: ["CLAUDE.md"],
+    });
+    expect(parseIndex("")).toEqual({ assumed: 0, skipped: [], gitlinks: [], links: [] });
     expect(parseIndex("H README.md\0")).toBeUndefined();
   });
 });
@@ -275,9 +312,38 @@ describe("inspectWorkspace", { timeout: realGitMs }, () => {
     expect(view).toMatchObject({
       files: [{ code: "??", path: "vendor/" }],
       repositories: 1,
+      repositoryPaths: ["vendor"],
       hidden: 1,
       submodules: "none",
     });
+  });
+
+  it("names repositories under ignored folders, linked worktrees and bare ones included", async () => {
+    const project = await repository("repo", true);
+    const other = await repository("other", false);
+    const record = await workspace(project, "nested");
+    const ignored = join(record.path, "node_modules");
+    await run("git", ["init", "-q", join(ignored, "tool")], { env: gitEnvironment() });
+    await run("git", ["init", "-q", "--bare", join(ignored, "mirror")], { env: gitEnvironment() });
+    await git(other.path, ["worktree", "add", "-q", "-b", "side", join(ignored, "side")]);
+    expect(await inspectWorkspace(home, project, record, 0)).toMatchObject({
+      files: [],
+      repositories: 3,
+      repositoryPaths: ["node_modules/mirror", "node_modules/side", "node_modules/tool"],
+    });
+  });
+
+  it("counts a file sparse checkout left out as hidden only while it is on disk", async () => {
+    const project = await repository("repo", true);
+    await commit(project.path, "docs/a.md", "a\n");
+    await commit(project.path, "docs/b.md", "b\n");
+    const record = await workspace(project, "sparse");
+    await git(record.path, ["update-index", "--skip-worktree", "docs/a.md", "docs/b.md"]);
+    await rm(join(record.path, "docs"), { recursive: true });
+    expect((await inspectWorkspace(home, project, record, 0)).hidden).toBe(0);
+    await mkdir(join(record.path, "docs"));
+    await writeFile(join(record.path, "docs", "b.md"), "Changed where status can't see it.\n");
+    expect((await inspectWorkspace(home, project, record, 0)).hidden).toBe(1);
   });
 
   it("answers a fingerprint that changes when a terminal starts there", async () => {
@@ -457,7 +523,7 @@ describe("archiveWorkspace", { timeout: realGitMs }, () => {
     const record = await workspace(project, "tidy");
     const { fingerprint } = await inspectWorkspace(home, project, record, 0);
     await archiveWorkspace(home, project, record, fingerprint, sessionsStub());
-    expect(removeCalls()).toEqual([["worktree", "remove", "--end-of-options", record.path]]);
+    expect(removeCalls()).toEqual([unforced(record)]);
     expect(await exists(record.path)).toBe(false);
   });
 
@@ -479,7 +545,7 @@ describe("archiveWorkspace", { timeout: realGitMs }, () => {
       ).rejects.toMatchObject({
         code: "refused",
         message:
-          "Satellite couldn't check whether unsure has submodules checked out, so it won't archive it.",
+          "Satellite couldn't check whether unsure has submodules checked out, so it won't archive it. Try again, or remove it with git worktree remove in a terminal, which refuses while it has any.",
       });
     } finally {
       vi.mocked(runGit).mockImplementation(actual.runGit);
@@ -518,7 +584,7 @@ describe("archiveWorkspace", { timeout: realGitMs }, () => {
     const actual = await vi.importActual<typeof import("./git-command.ts")>("./git-command.ts");
     vi.mocked(runGit).mockImplementation(async (folder, args, ms, signal, extra) => {
       const answer = await actual.runGit(folder, args, ms, signal, extra);
-      if (args[0] === "worktree" && args[1] === "remove") {
+      if (isRemoval(args)) {
         await mkdir(record.path);
         await writeFile(join(record.path, "new.md"), "Made after git removed it.\n");
       }
@@ -546,7 +612,7 @@ describe("archiveWorkspace", { timeout: realGitMs }, () => {
       const elsewhere = join(base, "elsewhere");
       const actual = await vi.importActual<typeof import("./git-command.ts")>("./git-command.ts");
       vi.mocked(runGit).mockImplementation(async (folder, args, ms, signal, extra) => {
-        if (args[0] === "worktree" && args[1] === "remove") {
+        if (isRemoval(args)) {
           await rm(join(project.path, ".git", "worktrees", "moved"), { recursive: true });
           await writeFile(join(record.path, "kept.md"), "Still mine.\n");
           await rename(parent, elsewhere);
@@ -568,29 +634,113 @@ describe("archiveWorkspace", { timeout: realGitMs }, () => {
 
   it("stops instead of forcing when a file appears in a clean worktree as git removes it", async () => {
     const project = await repository("repo", true);
+    await git(project.path, ["config", "status.showUntrackedFiles", "no"]);
+    const record = await workspace(project, "tidy");
+    const late = join(record.path, "written-late.txt");
+    await expect(
+      archiveWhileGitRemoves(project, record, () => writeFile(late, "Saved as git looked.\n")),
+    ).rejects.toMatchObject({
+      code: "refused",
+      message: "Something changed in tidy since you looked. Here is the latest.",
+    });
+    expect(removeCalls()).toEqual([unforced(record)]);
+    expect(await readFile(late, "utf8")).toBe("Saved as git looked.\n");
+  });
+
+  it("stops instead of forcing when an unlisted file joins the ones the user agreed to lose", async () => {
+    const project = await repository("repo", true);
+    const record = await workspace(project, "drafty");
+    await writeFile(join(record.path, "seen.md"), "Listed.\n");
+    const late = join(record.path, "written-late.txt");
+    await expect(
+      archiveWhileGitRemoves(project, record, () => writeFile(late, "Never listed.\n")),
+    ).rejects.toMatchObject({
+      code: "refused",
+      message: "Something changed in drafty since you looked. Here is the latest.",
+    });
+    expect(removeCalls()).toEqual([unforced(record)]);
+    expect(await readFile(late, "utf8")).toBe("Never listed.\n");
+  });
+
+  it.runIf(onUnix)("archives a clean worktree that tracks a link without forcing", async () => {
+    const project = await repository("repo", true);
+    await symlink("README.md", join(project.path, "CLAUDE.md"));
+    await git(project.path, ["add", "-A"]);
+    await git(project.path, ["commit", "-q", "-m", "link"]);
     const record = await workspace(project, "tidy");
     const { fingerprint } = await inspectWorkspace(home, project, record, 0);
-    const actual = await vi.importActual<typeof import("./git-command.ts")>("./git-command.ts");
-    vi.mocked(runGit).mockImplementation(async (folder, args, ms, signal, extra) => {
-      if (args[0] === "worktree" && args[1] === "remove") {
-        await writeFile(join(record.path, "written-late.txt"), "Saved as git looked.\n");
-      }
-      return actual.runGit(folder, args, ms, signal, extra);
+    expect(await archiveWorkspace(home, project, record, fingerprint, sessionsStub())).toEqual({
+      leftover: null,
     });
-    try {
+    expect(removeCalls()).toEqual([unforced(record)]);
+    expect(await exists(record.path)).toBe(false);
+  });
+
+  it.runIf(onUnix)(
+    "stops when a tracked link is replaced as git removes the worktree",
+    async () => {
+      const project = await repository("repo", true);
+      await symlink("README.md", join(project.path, "CLAUDE.md"));
+      await git(project.path, ["add", "-A"]);
+      await git(project.path, ["commit", "-q", "-m", "link"]);
+      const record = await workspace(project, "tidy");
+      const link = join(record.path, "CLAUDE.md");
       await expect(
-        archiveWorkspace(home, project, record, fingerprint, sessionsStub()),
+        archiveWhileGitRemoves(project, record, async () => {
+          await rm(link);
+          await writeFile(link, "Rules of my own.\n");
+        }),
       ).rejects.toMatchObject({
         code: "refused",
         message: "Something changed in tidy since you looked. Here is the latest.",
       });
-    } finally {
-      vi.mocked(runGit).mockImplementation(actual.runGit);
+      expect(removeCalls()).toEqual([unforced(record)]);
+      expect(await readFile(link, "utf8")).toBe("Rules of my own.\n");
+    },
+  );
+
+  it.runIf(onUnix)("archives links the user changed and agreed to lose", async () => {
+    const project = await repository("repo", true);
+    for (const name of ["moved", "staged", "folder"]) {
+      await symlink("README.md", join(project.path, name));
     }
-    expect(removeCalls()).toEqual([["worktree", "remove", "--end-of-options", record.path]]);
-    expect(await readFile(join(record.path, "written-late.txt"), "utf8")).toBe(
-      "Saved as git looked.\n",
-    );
+    await commit(project.path, "src/a.ts", "a\n");
+    const record = await workspace(project, "relinked");
+    const at = (name: string) => join(record.path, name);
+    await rm(at("moved"));
+    await symlink(".gitignore", at("moved"));
+    await git(record.path, ["rm", "-q", "--cached", "staged"]);
+    await rm(at("src"), { recursive: true });
+    await symlink("..", at("src"));
+    const { fingerprint, files } = await inspectWorkspace(home, project, record, 0);
+    expect(files.map(({ code, path }) => `${code} ${path}`)).toEqual([
+      " M moved",
+      " D src/a.ts",
+      "D  staged",
+      "?? src",
+      "?? staged",
+    ]);
+    expect(await archiveWorkspace(home, project, record, fingerprint, sessionsStub())).toEqual({
+      leftover: null,
+    });
+    expect(await exists(record.path)).toBe(false);
+  });
+
+  it("refuses when a repository appears in an ignored folder after it was inspected", async () => {
+    const project = await repository("repo", true);
+    const record = await workspace(project, "cloned");
+    const { fingerprint } = await inspectWorkspace(home, project, record, 0);
+    const late = join(record.path, "node_modules", "late");
+    await run("git", ["init", "-q", late], { env: gitEnvironment() });
+    const sessions = sessionsStub();
+    await expect(
+      archiveWorkspace(home, project, record, fingerprint, sessions),
+    ).rejects.toMatchObject({
+      code: "refused",
+      message: "Something changed in cloned since you looked. Here is the latest.",
+    });
+    expect(sessions.stopped).toEqual([]);
+    expect(await exists(join(late, ".git"))).toBe(true);
   });
 
   it("refuses a worktree with a submodule checked out, so its history stays", async () => {
@@ -609,7 +759,7 @@ describe("archiveWorkspace", { timeout: realGitMs }, () => {
     ).rejects.toMatchObject({
       code: "refused",
       message:
-        "with-lib has submodules checked out, and git would delete their own history with it, so Satellite won't archive it.",
+        "with-lib has submodules checked out, and git would delete their own history with it, so Satellite won't archive it. Push or copy what you need from it and its submodules, then remove it with git worktree remove --force in a terminal.",
     });
     expect(removeCalls()).toEqual([]);
     expect(await listed(project)).toContain(asGitPrints(record.path));
@@ -737,7 +887,7 @@ describe("archiveWorkspace", { timeout: realGitMs }, () => {
     const actual = await vi.importActual<typeof import("./git-command.ts")>("./git-command.ts");
     const answers: ({ exitCode: number; stdout: string; stderr: string } | undefined)[] = [];
     vi.mocked(runGit).mockImplementation((folder, args, ms, signal, extra) => {
-      if (args[0] === "worktree" && args[1] === "remove") {
+      if (isRemoval(args)) {
         return Promise.resolve(answers.shift());
       }
       return actual.runGit(folder, args, ms, signal, extra);
@@ -846,8 +996,8 @@ describe("removeWorktree", { timeout: realGitMs }, () => {
       if (path === mounted) entry.dev += 1n;
       return entry;
     };
-    expect(await boundaryInside(record.path, read)).toEqual({ kind: "mount", at: "data" });
-    expect(await boundaryInside(record.path)).toEqual({ kind: "clear" });
+    expect((await lookInside(record.path, read)).boundary).toEqual({ kind: "mount", at: "data" });
+    expect((await lookInside(record.path)).boundary).toEqual({ kind: "clear" });
     expect(
       await removeWorktree(project.path, record.path, { force: true, locked: false, read }),
     ).toEqual({ kind: "kept", kept: { kind: "mount", at: "data" }, linksRemoved: 0 });
@@ -869,7 +1019,7 @@ describe("removeWorktree", { timeout: realGitMs }, () => {
       path === closed
         ? Promise.reject(Object.assign(new Error("denied"), { code: "EACCES" }))
         : lstat(path, { bigint: true });
-    expect(await boundaryInside(record.path, read)).toEqual({
+    expect((await lookInside(record.path, read)).boundary).toEqual({
       kind: "unchecked",
       why: "unreadable",
     });

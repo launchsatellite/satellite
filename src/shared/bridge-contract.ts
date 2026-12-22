@@ -947,6 +947,7 @@ export const bridgeRequests = {
         .max(50),
       moreFiles: count,
       repositories: count,
+      repositoryPaths: z.array(z.string().min(1).max(4096)).max(5),
       hidden: count.nullable(),
       submodules: z.enum(["none", "checked-out", "unknown"]),
       boundary: z.discriminatedUnion("kind", [
