@@ -6,6 +6,7 @@ import {
   fitsVariables,
   hasFilesGone,
   isRefusedVariable,
+  setupChars,
   variableName,
   variablesLimit,
   type CopyVariable,
@@ -70,6 +71,12 @@ export function variableProblem(draft: CopyVariable, all: readonly CopyVariable[
   return fitsVariables([...others, draft])
     ? null
     : "Together these variables are too much for a copy. Shorten a value or remove one first.";
+}
+
+export function setupProblem(command: string): string | null {
+  return command.length > setupChars
+    ? `This command has ${String(command.length)} characters and a setup command holds up to ${String(setupChars)}. Shorten it.`
+    : null;
 }
 
 export function hostProblem(host: string, hosts: readonly string[]): string | null {
