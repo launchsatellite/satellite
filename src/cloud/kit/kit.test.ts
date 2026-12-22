@@ -7,15 +7,17 @@ import {
   readFileSync,
   realpathSync,
   renameSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { basename, delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { bridgeLimits } from "../../shared/bridge-contract.ts";
 import { copyReport, kitArguments, type KitVerb } from "../kit-calls.ts";
 import { storyOf } from "./kit-events.ts";
 
@@ -118,6 +120,26 @@ describe.skipIf(process.platform === "win32")("the script in a copy", () => {
     expect(seen.workspaces).toMatchObject([{ key: "main" }, { name: "loose", branch: null }]);
     renameSync(join(folder, ".git"), join(folder, "git"));
     expect(report().unpushed).toBeNull();
+  }, 60_000);
+
+  it("names a worktree past the ones it shows, since nobody read its changed files", () => {
+    const { home, git, call, report } = machine();
+    call("prepare", { ...prepared, setup: "" });
+    call("make", {});
+    const folder = join(home, "projects", "shop");
+    for (let index = 0; index < bridgeLimits.outsideWorktreesPerProject + 2; index += 1) {
+      const name = `task-${String(index)}`;
+      git(folder, "worktree", "add", "-q", "-b", `feat/${name}`, join(home, "trees", name));
+    }
+    const listed = git(folder, "worktree", "list", "--porcelain")
+      .split("\n")
+      .flatMap((line) => (line.startsWith("worktree ") ? [line.slice("worktree ".length)] : []));
+    const last = listed.at(-1) ?? "";
+    rmSync(listed[1] ?? "", { recursive: true });
+    writeFileSync(join(last, "new.ts"), "export {};\n");
+    const seen = report();
+    expect(seen.workspaces).toHaveLength(bridgeLimits.outsideWorktreesPerProject + 1);
+    expect(seen.unpushed).toEqual({ names: [`feat/${basename(last)}`], more: 0 });
   }, 60_000);
 
   it("doesn't wait for what a setup command leaves running, and repeats it when asked", () => {
