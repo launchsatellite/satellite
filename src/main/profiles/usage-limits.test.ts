@@ -1,4 +1,4 @@
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -75,6 +75,8 @@ describe("parseClaudeUsage", () => {
   it("finds a reset across the new year", () => {
     const eve = new Date(2026, 11, 30, 12, 0).getTime();
     const text = `Current week (all models): 4% used · resets Jan 2 at 12am (${zone})`;
+    const dated = text.replace("Jan 2", "Jan 2, 2027");
+    expect(parseClaudeUsage(printed(dated), eve)).toEqual(parseClaudeUsage(printed(text), eve));
     expect(parseClaudeUsage(printed(text), eve)).toEqual({
       hours: null,
       week: { used: 4, resets: new Date(2027, 0, 2, 0, 0).getTime() },
@@ -129,6 +131,9 @@ describe("createLimitsReader", () => {
     time += 60_000;
     await reader.read("claude", emptyOverlay);
     expect(usageAsks()).toBe(3);
+    await reader.forget(emptyOverlay);
+    await reader.read("claude", emptyOverlay);
+    expect(usageAsks()).toBe(4);
   });
 
   it("never asks a Claude Code older than 2.1.354", async () => {
@@ -178,6 +183,34 @@ describe("createLimitsReader", () => {
       status.read(null, emptyOverlay, true),
     ]);
     expect(most).toBe(1);
+  });
+
+  it("ends one app server before the next one starts on the same login", async () => {
+    const folder = await mkdtemp(join(tmpdir(), "satellite-app-server-"));
+    const file = join(folder, "codex.mjs");
+    const log = join(folder, "log");
+    await writeFile(
+      file,
+      `import { appendFileSync } from "node:fs";
+      import { createInterface } from "node:readline";
+      const note = (word) => appendFileSync(${JSON.stringify(log)}, word + " ");
+      note("start");
+      process.on("SIGHUP", () => setTimeout(() => { note("end"); process.exit(); }, 200));
+      createInterface({ input: process.stdin }).on("line", (line) => {
+        const { id } = JSON.parse(line);
+        if (id !== undefined) console.log(JSON.stringify({ id, result: {} }));
+      });
+      setInterval(() => {}, 1000);`,
+    );
+    vi.stubEnv("SATELLITE_CODEX", JSON.stringify([process.execPath, file]));
+    const inTurn = createTurns();
+    const reader = createLimitsReader({ home: tmpdir(), version: "0", inTurn, folders });
+    await reader.read("codex", emptyOverlay);
+    await reader.read("codex", emptyOverlay, true);
+    const starts = "start end start end ";
+    expect(await readFile(log, "utf8")).toBe(
+      process.platform === "win32" ? "start start " : starts,
+    );
   });
 
   it("asks Codex's app server for its limits", async () => {

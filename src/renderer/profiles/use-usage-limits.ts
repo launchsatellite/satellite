@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { UsageLimits } from "../../shared/bridge-contract.ts";
 import { profileTools, type ProfileTool } from "../../shared/profiles.ts";
 import { invoke } from "../bridge/bridge-client.ts";
 import { tabLimit } from "../sessions/use-sessions.ts";
 import type { Profiles } from "./use-profiles.tsx";
+
+const restMs = 60_000;
 
 export interface LimitsAccount {
   id: string | null;
@@ -30,28 +32,54 @@ export function limitsAccount(
 export function useUsageLimits(
   account: LimitsAccount | null,
   finished: string,
+  away: boolean,
 ): UsageLimits | null {
   const id = account?.id ?? null;
   const tool = account?.tool;
   const key = account === null ? null : JSON.stringify([id, tool, account.folder]);
   const [read, setRead] = useState<ReadonlyMap<string, UsageLimits | null>>(new Map());
+  const turnEnded = useRef<(() => void) | undefined>(undefined);
+  const ended = useRef("");
   useEffect(() => {
-    if (key === null || tool === undefined) return;
+    if (key === null || tool === undefined || away) return;
     let current = true;
-    const ask = () => {
-      void invoke("profiles.limits", { id, tool, fresh: false }).then((result) => {
+    let askedAt = 0;
+    let later: number | undefined;
+    const ask = (fresh = false) => {
+      window.clearTimeout(later);
+      later = undefined;
+      askedAt = Date.now();
+      void invoke("profiles.limits", { id, tool, fresh }).then((result) => {
         if (!current) return;
         const limits = result.ok ? result.value.limits : null;
         setRead((before) => new Map(before).set(key, limits));
       });
     };
+    const askOnFocus = () => {
+      ask();
+    };
+    turnEnded.current = () => {
+      later ??= window.setTimeout(
+        () => {
+          ask(true);
+        },
+        Math.max(0, askedAt + restMs - Date.now()),
+      );
+    };
     ask();
-    window.addEventListener("focus", ask);
+    window.addEventListener("focus", askOnFocus);
     return () => {
       current = false;
-      window.removeEventListener("focus", ask);
+      turnEnded.current = undefined;
+      window.clearTimeout(later);
+      window.removeEventListener("focus", askOnFocus);
     };
-  }, [key, id, tool, finished]);
+  }, [key, id, tool, away]);
+  useEffect(() => {
+    const before = new Set(ended.current.split(" "));
+    ended.current = finished;
+    if (finished.split(" ").some((tab) => tab !== "" && !before.has(tab))) turnEnded.current?.();
+  }, [finished]);
   return key === null ? null : (read.get(key) ?? null);
 }
 

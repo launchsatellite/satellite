@@ -240,6 +240,7 @@ async function start({
       ...profileHandlers,
       "profiles.status": async ({ id, fresh }) => {
         const overlay = id === null ? emptyOverlay : profileOverlay(await profiles.profile(id));
+        if (fresh) await limitsReader.forget(overlay);
         return statusReader.read(id, overlay, fresh);
       },
       "profiles.limits": async ({ id, tool, fresh }) => {

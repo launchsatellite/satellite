@@ -437,7 +437,11 @@ export async function askTool(
       clearTimeout(timer);
       child.stdin.end();
       stopChild(child, exited);
-      resolve(answer);
+      if (child.pid === undefined) resolve(answer);
+      else
+        void exited.then(() => {
+          resolve(answer);
+        });
     };
     const timer = setTimeout(() => {
       finish(undefined);

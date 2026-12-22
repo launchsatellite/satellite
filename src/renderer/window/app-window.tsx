@@ -1329,7 +1329,11 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     copyHere === undefined ? selectedId : undefined,
     limitsAgent,
   );
-  const limitsHere = useUsageLimits(accountHere, `${String(page === null)} ${finishedTabs}`);
+  const limitsHere = useUsageLimits(
+    accountHere,
+    finishedTabs,
+    page?.kind === "settings" || page?.kind === "profile" || page?.kind === "repo",
+  );
   useEffect(() => {
     if (finishedTabs !== "") refresh();
   }, [finishedTabs, refresh]);

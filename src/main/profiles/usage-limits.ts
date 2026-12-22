@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { UsageLimit, UsageLimits } from "../../shared/bridge-contract.ts";
-import type { ProfileTool } from "../../shared/profiles.ts";
+import { profileTools, type ProfileTool } from "../../shared/profiles.ts";
 import { runTool } from "../platform/tools.ts";
 import { atLeast, versionNumber } from "../tools/tool-version.ts";
 import { askAppServer, type AskInTurn } from "./account-asks.ts";
@@ -67,7 +67,7 @@ function limitsOf(hours: UsageLimit | null, week: UsageLimit | null): UsageLimit
 
 function resetTime(text: string, now: number): number | null {
   const found =
-    /^(?<month>[A-Z][a-z]{2}) (?<day>\d{1,2}) at (?<hour>\d{1,2})(?::(?<minute>\d{2}))?(?<half>am|pm) \((?<zone>[^)]+)\)$/u.exec(
+    /^(?<month>[A-Z][a-z]{2}) (?<day>\d{1,2})(?:, \d{4})? at (?<hour>\d{1,2})(?::(?<minute>\d{2}))?(?<half>am|pm) \((?<zone>[^)]+)\)$/u.exec(
       text,
     )?.groups;
   if (found === undefined) return null;
@@ -131,6 +131,7 @@ export function createLimitsReader({
   now = Date.now,
 }: LimitsReaderOptions): {
   read(tool: ProfileTool, overlay: Overlay, fresh?: boolean): Promise<UsageLimits | null>;
+  forget(overlay: Overlay): Promise<void>;
 } {
   const kept = new Map<string, Kept>();
   let claudeStopped = false;
@@ -156,9 +157,16 @@ export function createLimitsReader({
       }),
     );
   const asks = { claude, codex };
+  const folderOf = async (tool: ProfileTool, overlay: Overlay) =>
+    overlay.set[folderVariables[tool]] ?? (await folders())[tool];
   return {
+    async forget(overlay) {
+      for (const tool of profileTools) {
+        kept.delete(JSON.stringify([tool, await folderOf(tool, overlay)]));
+      }
+    },
     async read(tool, overlay, fresh = false) {
-      const folder = overlay.set[folderVariables[tool]] ?? (await folders())[tool];
+      const folder = await folderOf(tool, overlay);
       const key = JSON.stringify([tool, folder]);
       const last = kept.get(key);
       if (last?.running) return last.answer;
