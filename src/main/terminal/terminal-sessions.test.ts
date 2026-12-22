@@ -1770,7 +1770,9 @@ describe("createTerminalSessions", () => {
       const { mine, theirs } = owners();
       const starting = sessions.handlers["terminal.start"]({ id: terminalId(1), ...size }, mine);
       expect(sessions.closeState(terminalId(1), mine)).toEqual({ midTask: false, unseen: true });
+      expect(sessions.quitStates()).toEqual({ sessions: 1, midTask: 0, unseen: 1, lost: 0 });
       await starting;
+      expect(sessions.quitStates()).toEqual({ sessions: 1, midTask: 0, unseen: 0, lost: 0 });
       expect(sessions.closeState(terminalId(1), mine)).toEqual({ midTask: false, unseen: false });
       expect(sessions.closeState(terminalId(1), theirs)).toBeUndefined();
     });
@@ -2210,10 +2212,13 @@ describe("createTerminalSessions", () => {
     await handlers["terminal.close"]({ id: terminalId(1) }, mine);
     const starting = handlers["terminal.start"]({ id: terminalId(17), ...size }, mine);
     expect(sessions.closeState(terminalId(17), mine)).toEqual({ midTask: false, unseen: true });
+    const before = sessions.quitStates();
     await handlers["terminal.close"]({ id: terminalId(17) }, mine);
     await starting;
     expect(ptys).toHaveLength(16);
     expect(sessions.closeState(terminalId(17), mine)).toBeUndefined();
+    const { sessions: left, unseen } = sessions.quitStates();
+    expect(before).toMatchObject({ sessions: left + 1, unseen: unseen + 1 });
   });
 
   it("refuses a flood of starts at once instead of letting them all wait", async () => {

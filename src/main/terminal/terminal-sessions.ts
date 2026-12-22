@@ -1384,11 +1384,14 @@ export function createTerminalSessions({
       const counted = [...running].filter(isInWorkspace);
       const live = counted.filter(({ ended }) => !ended);
       const lost = counted.filter((session) => session.lost).length;
+      const starting = [...sessions.values()].filter(
+        (session) => isInWorkspace(session) && !session.ended && session.pty === undefined,
+      ).length;
       return {
-        sessions: live.length + lost,
+        sessions: live.length + lost + starting,
         lost,
         midTask: live.filter(isMidTask).length,
-        unseen: live.filter(isUnseen).length,
+        unseen: live.filter(isUnseen).length + starting,
       };
     },
     async closeAll() {
