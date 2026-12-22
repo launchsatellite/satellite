@@ -18,10 +18,12 @@ import {
   chooseImage,
   chooseProfileFolder,
 } from "./platform/folder-dialog.ts";
+import { createTurns } from "./profiles/account-asks.ts";
 import { emptyOverlay, overlayLines, profileOverlay } from "./profiles/profile-environment.ts";
 import { createProfileHandlers, sessionForgetter } from "./profiles/profile-handlers.ts";
 import { createStatusReader } from "./profiles/profile-status.ts";
 import { createProfileStore, type ProfileStore } from "./profiles/profile-store.ts";
+import { createLimitsReader } from "./profiles/usage-limits.ts";
 import { yourFolders } from "./profiles/your-folders.ts";
 import { isInsidePath, samePath } from "./platform/paths.ts";
 import { prepareSatelliteHome, satelliteHome } from "./platform/satellite-home.ts";
@@ -214,7 +216,9 @@ async function start({
   const profileHandlers = createProfileHandlers(profiles, () => {
     void extensions.profilesChanged();
   });
-  const statusReader = createStatusReader({ version: app.getVersion() });
+  const accountAsks = { version: app.getVersion(), inTurn: createTurns() };
+  const statusReader = createStatusReader(accountAsks);
+  const limitsReader = createLimitsReader(accountAsks);
   registerBridge(
     {
       "tools.check": checkTools,
@@ -235,6 +239,10 @@ async function start({
       "profiles.status": async ({ id, fresh }) => {
         const overlay = id === null ? emptyOverlay : profileOverlay(await profiles.profile(id));
         return statusReader.read(id, overlay, fresh);
+      },
+      "profiles.limits": async ({ id, tool, fresh }) => {
+        const overlay = id === null ? emptyOverlay : profileOverlay(await profiles.profile(id));
+        return { limits: await limitsReader.read(tool, overlay, fresh) };
       },
       "profiles.environment": async ({ id }) =>
         overlayLines(profileOverlay(await profiles.profile(id)), shownFolder),

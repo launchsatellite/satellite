@@ -9,12 +9,14 @@ import {
   AccountValue,
   Line,
   SignInButton,
+  isSignedIn,
   partOf,
   sameAsYours,
   toolNames,
   useStatuses,
 } from "./account-lines.tsx";
 import { SignInTerminal } from "./sign-in-terminal.tsx";
+import { AccountLimits } from "./usage-meters.tsx";
 import { useProfiles } from "./use-profiles.tsx";
 
 interface ProfilesSectionProps {
@@ -123,6 +125,9 @@ export function ProfilesSection({ projectCount, onEdit, onAskLink, notify }: Pro
             }
           >
             <AccountValue status={partOf(yours, tool)} fallback={null} />
+            {isSignedIn(partOf(yours, tool)) && (
+              <AccountLimits id={null} tool={tool} testId={`profiles-yours-${tool}-limits`} />
+            )}
           </Line>
         ))}
       </Card>
@@ -183,10 +188,19 @@ export function ProfilesSection({ projectCount, onEdit, onAskLink, notify }: Pro
                   {folder === null ? (
                     <span className="text-dim">{sameAsYours}</span>
                   ) : (
-                    <AccountValue
-                      status={part}
-                      fallback={{ full: folder, shown: profile.shown[tool] ?? folder }}
-                    />
+                    <>
+                      <AccountValue
+                        status={part}
+                        fallback={{ full: folder, shown: profile.shown[tool] ?? folder }}
+                      />
+                      {isSignedIn(part) && (
+                        <AccountLimits
+                          id={profile.id}
+                          tool={tool}
+                          testId={`${testId}-${tool}-limits`}
+                        />
+                      )}
+                    </>
                   )}
                 </Line>
               );

@@ -4,8 +4,9 @@ import { join } from "node:path";
 import { z } from "zod";
 import type { AccountStatus, BridgeResponse } from "../../shared/bridge-contract.ts";
 import { profileLimits, type ProfileTool } from "../../shared/profiles.ts";
-import { askTool, runTool, type ToolRun } from "../platform/tools.ts";
+import { runTool, type ToolRun } from "../platform/tools.ts";
 import { shownFolder } from "../projects/project-list.ts";
+import { askAppServer, createTurns, type AskInTurn } from "./account-asks.ts";
 import { folderVariables, type Overlay } from "./profile-environment.ts";
 import { yourFolders, type YourFolders } from "./your-folders.ts";
 
@@ -18,6 +19,7 @@ export interface CodexAccount {
 }
 interface StatusReaderOptions {
   version: string;
+  inTurn?: AskInTurn;
   folders?: () => Promise<YourFolders>;
   show?: (folder: string) => string;
 }
@@ -41,15 +43,12 @@ const claudeAnswer = z.looseObject({
   subscriptionType: looseText,
   configDirectory: looseText,
 });
-const appServerAnswer = z.looseObject({
-  id: z.literal(2),
-  result: z.looseObject({
-    account: z.union([
-      z.looseObject({ type: z.literal("chatgpt"), email: looseText, planType: looseText }),
-      z.looseObject({ type: z.literal("apiKey") }),
-      z.null(),
-    ]),
-  }),
+const accountAnswer = z.looseObject({
+  account: z.union([
+    z.looseObject({ type: z.literal("chatgpt"), email: looseText, planType: looseText }),
+    z.looseObject({ type: z.literal("apiKey") }),
+    z.null(),
+  ]),
 });
 
 function shown(text: string | null | undefined): string | null {
@@ -173,33 +172,15 @@ export function parseCodexLogin(run: ToolRun): "signed-in" | "signed-out" | "unk
 
 export async function readCodexAccount(
   overlay: Overlay,
-  { version, timeoutMs }: { version: string; timeoutMs: number },
+  options: { version: string; timeoutMs: number },
 ): Promise<CodexAccount | undefined> {
-  const messages = [
-    { id: 1, method: "initialize", params: { clientInfo: { name: "satellite", version } } },
-    { method: "initialized" },
-    { id: 2, method: "account/read", params: { refreshToken: false } },
-  ];
-  try {
-    const line = await askTool("codex", ["app-server"], {
-      overlay,
-      asSession: true,
-      cwd: tmpdir(),
-      lines: messages.map((message) => JSON.stringify(message)),
-      answers: (text) => z.looseObject({ id: z.literal(2) }).safeParse(parsedJson(text)).success,
-      timeoutMs,
-      outputLimit,
-    });
-    const parsed = appServerAnswer.safeParse(line === undefined ? undefined : parsedJson(line));
-    if (!parsed.success) return undefined;
-    const { account } = parsed.data.result;
-    if (account === null) return undefined;
-    if (account.type === "apiKey") return { account: null, detail: "API key" };
-    return { account: shown(account.email), detail: capitalized(account.planType) };
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : "Codex's app server failed");
-    return undefined;
-  }
+  const parsed = accountAnswer.safeParse(
+    await askAppServer(overlay, "account/read", { refreshToken: false }, options),
+  );
+  if (!parsed.success || parsed.data.account === null) return undefined;
+  const { account } = parsed.data;
+  if (account.type === "apiKey") return { account: null, detail: "API key" };
+  return { account: shown(account.email), detail: capitalized(account.planType) };
 }
 
 function withShown(found: Found, show: (folder: string) => string): AccountStatus {
@@ -212,6 +193,7 @@ function withShown(found: Found, show: (folder: string) => string): AccountStatu
 
 export function createStatusReader({
   version,
+  inTurn = createTurns(),
   folders = yourFolders,
   show = shownFolder,
 }: StatusReaderOptions): {
@@ -255,7 +237,7 @@ export function createStatusReader({
       claude: () => claudeStatus(overlay, folder),
       codex: () => codexStatus(overlay, folder, version),
     };
-    const found = await joined(tool, folder, fresh, asks[tool]);
+    const found = await joined(tool, folder, fresh, () => inTurn(tool, folder, asks[tool]));
     const yourConsole =
       tool === "claude" &&
       own !== undefined &&
