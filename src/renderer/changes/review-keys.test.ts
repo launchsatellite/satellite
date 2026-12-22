@@ -23,13 +23,14 @@ describe("reviewStep", () => {
 
   it("reads the physical key on a layout of another script", () => {
     expect(reviewStep(press("о", "KeyJ"))).toEqual({ unit: "file", direction: 1 });
+    expect(reviewStep(press("с", "KeyC"))).toEqual({ unit: "note" });
   });
 
   it("leaves every held modifier, a composition and other letters alone", () => {
     for (const held of ["metaKey", "ctrlKey", "altKey", "shiftKey", "isComposing"] as const) {
       expect(reviewStep(press("j", "KeyJ", { [held]: true }))).toBeUndefined();
     }
-    expect(reviewStep(press("c", "KeyJ"))).toBeUndefined();
+    expect(reviewStep(press("x", "KeyJ"))).toBeUndefined();
     expect(reviewStep(press("ArrowDown", "ArrowDown"))).toBeUndefined();
   });
 });

@@ -57,15 +57,13 @@ describe("reviewPaste", () => {
     expect(notablePath(hidden.path)).toBe(false);
   });
 
-  it("caps the number of notes and the length of each", () => {
+  it("caps the number of notes", () => {
     const many = Array.from({ length: reviewLimits.notes + 5 }, (_, index) => ({
       ...note,
       id: String(index),
-      text: "x".repeat(reviewLimits.chars + 10),
     }));
     const text = reviewPaste(many, null);
     expect(text).toContain(`${String(reviewLimits.notes)}. src/app.ts`);
     expect(text).not.toContain(`${String(reviewLimits.notes + 1)}. src/app.ts`);
-    expect(text).not.toContain("x".repeat(reviewLimits.chars + 1));
   });
 });

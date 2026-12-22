@@ -34,11 +34,7 @@ export function useReviewNotes(): ReviewNotes {
     (place: string, note: Omit<ReviewNote, "id">) => {
       const kept = notes.get(place) ?? none;
       if (kept.length >= reviewLimits.notes) return false;
-      const made = {
-        ...note,
-        id: crypto.randomUUID(),
-        text: note.text.slice(0, reviewLimits.chars),
-      };
+      const made = { ...note, id: crypto.randomUUID() };
       setNotes((last) => new Map(last).set(place, [...(last.get(place) ?? none), made]));
       return true;
     },

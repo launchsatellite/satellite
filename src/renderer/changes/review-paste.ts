@@ -60,7 +60,7 @@ export function reviewPaste(notes: readonly ReviewNote[], folder: NotesFolder | 
     .filter((note) => notablePath(note.path))
     .map(
       (note, index) =>
-        `${String(index + 1)}. ${note.path}, ${linesWords(note)}, ${sideWords(note)}\n${wordsOf(note.text.slice(0, reviewLimits.chars))}`,
+        `${String(index + 1)}. ${note.path}, ${linesWords(note)}, ${sideWords(note)}\n${wordsOf(note.text)}`,
     );
   return `${heading(folder)}\n\n${listed.join("\n\n")}`;
 }

@@ -1,5 +1,5 @@
 import { Menu } from "@base-ui/react/menu";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { visibleText } from "../../shared/visible-text.ts";
 import { Button } from "../ui/button.tsx";
 import { Icon } from "../ui/icon.tsx";
@@ -30,6 +30,10 @@ interface ReviewTrayProps {
 
 const noTargetSentence =
   "Start Claude Code, Codex or Grok Build here to add the notes to its prompt.";
+
+function longSentence(length: number): string {
+  return `This note has ${String(length)} characters and a note holds up to ${String(reviewLimits.chars)}. Shorten it or split it in two.`;
+}
 
 function countWords(count: number): string {
   return count === 1 ? "1 note" : `${String(count)} notes`;
@@ -64,9 +68,12 @@ function NoteBox({
   useEffect(() => {
     if (asked > 0) box.current?.focus();
   }, [asked]);
+  const problemId = useId();
   const kept = text.trim();
+  const problem = kept.length > reviewLimits.chars ? longSentence(kept.length) : null;
+  const ready = kept !== "" && problem === null;
   const save = () => {
-    if (kept !== "") onSave(kept);
+    if (ready) onSave(kept);
   };
   return (
     <div
@@ -82,7 +89,8 @@ function NoteBox({
         data-testid="note-text"
         aria-label="Your note to the agent"
         rows={3}
-        maxLength={reviewLimits.chars}
+        aria-invalid={problem !== null}
+        aria-describedby={problem === null ? undefined : problemId}
         value={text}
         placeholder="What should the agent look at here?"
         onChange={(event) => {
@@ -102,11 +110,21 @@ function NoteBox({
         }}
         className="min-h-[60px] resize-y rounded-[6px] border border-ctl bg-bg px-2 py-1.5 text-[13px] text-fg outline-none placeholder:text-dim focus-visible:border-accent"
       />
+      {problem !== null && (
+        <p
+          id={problemId}
+          role="alert"
+          data-testid="note-problem"
+          className="flex-none text-[12px] text-danger"
+        >
+          {problem}
+        </p>
+      )}
       <div className="flex justify-end gap-2">
         <Button variant="ghost" size="small" testId="note-cancel" onClick={onCancel}>
           Cancel
         </Button>
-        <Button size="small" testId="note-save" disabled={kept === ""} onClick={save}>
+        <Button size="small" testId="note-save" disabled={!ready} onClick={save}>
           Add note
         </Button>
       </div>
