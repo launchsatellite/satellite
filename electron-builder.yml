@@ -10,8 +10,10 @@ files:
   - "!node_modules/node-pty/prebuilds/!(${platform}-${arch})/**"
   - "!node_modules/node-pty/{deps,src,scripts,third_party}/**"
   - "!node_modules/node-addon-api/**"
+  - "!node_modules/zod/src/**"
   - "!**/*.test.js"
   - "!**/*.map"
+  - "!**/*.d.cts"
   - "!out/renderer/third-party-licenses.md"
 extraResources:
   - from: out/renderer/third-party-licenses.md
