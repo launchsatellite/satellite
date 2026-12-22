@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
 import { basename, join } from "node:path";
 import { z } from "zod";
 import type { StoredProject } from "../../main/projects/projects-file.ts";
@@ -145,11 +146,16 @@ async function findUnpushed(
     }),
   );
   const folders = new Map(foldersOf(project).map(({ key, path }) => [key, path]));
+  const read = new Set(views.map(({ key }) => folders.get(key)));
+  const unread = listed.worktrees
+    .slice(1)
+    .filter(({ path, prunable }) => !read.has(path) && !(prunable && !existsSync(path)))
+    .map(({ path, branch }) => branch ?? basename(path));
   const changed = views.flatMap(({ key, branch, changed: count }) =>
     count === 0 ? [] : [branch ?? basename(folders.get(key) ?? project.path)],
   );
   const stashed = (await lines(project.path, "stash", "list")).length > 0 ? ["git-stash"] : [];
-  const names = [...new Set([...branches, ...detached.flat(), ...changed, ...stashed])]
+  const names = [...new Set([...branches, ...detached.flat(), ...changed, ...unread, ...stashed])]
     .map((name) => visibleText(name).trim().replace(/\s+/g, "-").slice(0, nameChars))
     .map((name) => name || "folder");
   return {

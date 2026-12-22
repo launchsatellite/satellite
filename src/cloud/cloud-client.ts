@@ -31,7 +31,6 @@ export interface CopyMachine {
   readonly region: string;
   readonly limitMs: number;
   readonly network: CloudNetwork;
-  readonly variables?: Readonly<Record<string, string>>;
 }
 export interface CopyTuning {
   readonly quiet?: QuietTime | undefined;
@@ -98,7 +97,7 @@ class Unconfirmed extends Error {
 }
 
 const memoryPerCpu = 2048;
-const stoppedStatus = 410;
+export const stoppedStatus = 410;
 const pageLimit = 50;
 const pagesLimit = 20;
 const goneStatus = 404;
@@ -208,7 +207,7 @@ function shape(ref: CopyRef, choices: CopyChoices, machine: CopyMachine): object
     resources: resources(machine.size),
     region: machine.region,
     networkPolicy: networkPolicy(machine.network),
-    env: machine.variables ?? {},
+    env: {},
     tags: copyTags(ref, choices, machine.network),
     ...retention(choices.keep),
   };

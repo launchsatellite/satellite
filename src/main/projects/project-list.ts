@@ -51,6 +51,7 @@ interface ProjectAnswer {
   halfMade?: HalfMade[];
 }
 interface ProjectRead {
+  project: StoredProject;
   checked: Promise<Missing | null>;
   answer: Promise<ProjectAnswer>;
 }
@@ -279,7 +280,7 @@ export function createProjects({
         halfMade: read.halfMade,
       };
     });
-    const read = { checked, answer };
+    const read = { project, checked, answer };
     pendingReads.set(project.id, read);
     const settle = () => {
       if (pendingReads.get(project.id) === read) pendingReads.delete(project.id);
@@ -294,11 +295,22 @@ export function createProjects({
     else timedOut.delete(project.id);
     return { read, checked };
   };
+  const latestAnswer = async (
+    project: StoredProject,
+    started: ProjectRead,
+  ): Promise<ProjectAnswer> => {
+    let read = started;
+    while (read.project !== project) {
+      await read.answer;
+      read = pendingReads.get(project.id) ?? startRead(project);
+    }
+    return read.answer;
+  };
   const projectAnswer = async (project: StoredProject): Promise<ProjectAnswer> => {
     const { read, checked } = await checkedWithin(project);
     if (checked === "late")
       return { view: unread(project, "folder", home), drops: [], adoptions: [] };
-    const answer = await answerWithin(read.answer, workspaceReadMs);
+    const answer = await answerWithin(latestAnswer(project, read), workspaceReadMs);
     return answer === "late"
       ? { view: unread(project, checked, home), drops: [], adoptions: [] }
       : answer;

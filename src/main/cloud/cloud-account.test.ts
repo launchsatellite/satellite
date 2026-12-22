@@ -33,6 +33,7 @@ async function account({ signedIn = true, at = "" } = {}) {
   const team: Member[] = [me, { uid: "u2", username: "ada" }];
   const vercel = {
     signedIn,
+    offline: false,
     acme: team,
     missing: 0,
     refused: false,
@@ -56,6 +57,7 @@ async function account({ signedIn = true, at = "" } = {}) {
     const args = all.slice(2);
     ran.push(args);
     const [command, path] = args;
+    if (vercel.offline) return { exitCode: 1, stdout: "", stderr: "Error: fetch failed" };
     if (command === "whoami") {
       if (vercel.startsLogin) {
         options?.onOutput?.(visit, "stderr");
@@ -292,6 +294,66 @@ describe("the Vercel account", () => {
       expect(answer).toMatchObject({ reason: { message: "That cloud copy isn't on this team." } });
     }
     expect(ran.filter(([command]) => command === "whoami")).toHaveLength(1);
+  });
+
+  it("asks Vercel again after a read that failed, and only a real sign-out needs Connect", async () => {
+    vi.spyOn(console, "error").mockReturnValue();
+    const { handlers, open, owner, reach, team, vercel } = await account();
+    await open();
+    await team();
+    const wake = () =>
+      handlers["cloud.act"](
+        { copy: crypto.randomUUID(), act: "wake", unpushed: "", size: null, madeAt: 1, since: 1 },
+        owner,
+      );
+    vercel.offline = true;
+    await expect(wake()).rejects.toThrow("couldn't check who is on that team");
+    await reach("unread");
+    await expect(wake()).rejects.toThrow("couldn't check who is on that team");
+    vercel.offline = false;
+    await expect(wake()).rejects.toThrow("That cloud copy isn't on this team.");
+    await reach("connected");
+    vercel.signedIn = false;
+    await expect(wake()).rejects.toThrow("Connect Vercel and pick a team first.");
+    await reach("signed-out");
+    vercel.signedIn = true;
+    await expect(wake()).rejects.toThrow("Connect Vercel and pick a team first.");
+  });
+
+  it("reads the account again by itself once a launch without a network is over", async () => {
+    vi.spyOn(console, "error").mockReturnValue();
+    const first = await account();
+    await first.open();
+    await first.team();
+    await first.stopAll();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const { glance, handlers, owner, ran, stopAll, vercel, views } = await account({
+        at: first.home,
+      });
+      const state = () => views.at(-1)?.account.state;
+      const until = (wanted: string) => vi.waitUntil(() => state() === wanted);
+      vercel.offline = true;
+      await glance();
+      await until("unread");
+      await vi.advanceTimersByTimeAsync(60_000);
+      await vi.waitUntil(() => ran.length === 2);
+      vercel.offline = false;
+      await vi.advanceTimersByTimeAsync(60_000);
+      await until("connected");
+      vercel.offline = true;
+      await glance();
+      await until("unread");
+      vercel.offline = false;
+      await handlers["cloud.sign-out"]({}, owner);
+      expect(state()).toBe("signed-out");
+      const asked = ran.length;
+      await vi.advanceTimersByTimeAsync(180_000);
+      expect([state(), ran.length]).toEqual(["signed-out", asked]);
+      await stopAll();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("stops a call that would start a sign-in of its own", async () => {
