@@ -3,7 +3,11 @@ import { join } from "node:path";
 import { isMissing } from "../../main/platform/file-system.ts";
 import { createSlots } from "../../main/projects/slots.ts";
 import { runGit } from "../../main/workspaces/git-command.ts";
-import { run } from "./kit-run.ts";
+
+interface Checkout {
+  readonly folder: string;
+  readonly embedded: boolean;
+}
 
 const linkMode = "160000 ";
 const inStore = ["--git-dir=.", "--work-tree=."];
@@ -26,12 +30,11 @@ function timeLeft(until: number): number {
   return left;
 }
 
-function lines(folder: string, until: number, ...args: string[]): Promise<string[]> {
+function read(folder: string, until: number, args: string[], extra = {}): Promise<string[]> {
   return inSlot(async () => {
-    const all = ["-C", folder, "--no-optional-locks", ...args];
-    const { exitCode, stdout } = await run("git", all, { timeoutMs: timeLeft(until) });
-    if (exitCode !== 0) throw new Error("Git couldn't read a submodule.");
-    return stdout.split("\n").filter((line) => line !== "");
+    const answer = await runGit(folder, args, timeLeft(until), undefined, extra);
+    if (answer?.exitCode !== 0) throw new Error("Git couldn't read a submodule.");
+    return answer.stdout.split(/[\0\n]/).filter((line) => line !== "");
   });
 }
 
@@ -53,19 +56,25 @@ async function repositoriesIn(modules: string): Promise<string[]> {
   return found.flat();
 }
 
-async function linkedPaths(folder: string, until: number): Promise<string[]> {
-  const index = await inSlot(() => runGit(folder, ["ls-files", "-z", "-s"], timeLeft(until)));
-  if (index?.exitCode !== 0) throw new Error("Git couldn't list the submodules.");
-  return index.stdout
-    .split("\0")
-    .filter((line) => line.startsWith(linkMode))
-    .map((line) => line.slice(line.indexOf("\t") + 1));
+async function checkoutsIn(folder: string, until: number): Promise<Checkout[]> {
+  const index = await read(folder, until, ["ls-files", "-z", "-s"]);
+  const found = await Promise.all(
+    index
+      .filter((line) => line.startsWith(linkMode))
+      .map(async (line): Promise<Checkout[]> => {
+        const inside = join(folder, line.slice(line.indexOf("\t") + 1));
+        const own = await lstat(join(inside, ".git")).catch(unlessMissing(undefined));
+        if (own === undefined) return [];
+        const checkout = { folder: inside, embedded: own.isDirectory() };
+        return [checkout, ...(await checkoutsIn(inside, until))];
+      }),
+  );
+  return found.flat();
 }
 
-async function repositoriesInside(folder: string, path: string): Promise<string[]> {
-  const own = join(folder, path, ".git");
-  const isRepository = await lstat(own).then((entry) => entry.isDirectory(), unlessMissing(false));
-  return isRepository ? [own, ...(await repositoriesIn(join(own, "modules")))] : [];
+function changesIn(folder: string, until: number): Promise<string[]> {
+  const args = ["status", "--porcelain", "-z", "--no-renames", "--ignore-submodules=dirty"];
+  return read(folder, until, args, { filtersOf: folder });
 }
 
 async function onlyCheckedOut(repository: string): Promise<boolean> {
@@ -77,21 +86,28 @@ async function onlyCheckedOut(repository: string): Promise<boolean> {
 }
 
 async function holdsCommits(repository: string, until: number): Promise<boolean> {
-  const read = (...pushed: string[]) =>
-    lines(repository, until, ...inStore, ...newestMade, ...pushed, "--");
-  if ((await read()).length === 0) return false;
-  return !(await onlyCheckedOut(repository)) || (await read("HEAD")).length > 0;
+  const newest = (...pushed: string[]) =>
+    read(repository, until, [...inStore, ...newestMade, ...pushed, "--"]);
+  if ((await newest()).length === 0) return false;
+  return !(await onlyCheckedOut(repository)) || (await newest("HEAD")).length > 0;
 }
 
 export async function submodulesHoldWork(folder: string, until: number): Promise<boolean> {
   const place = ["rev-parse", "--path-format=absolute", "--git-path", "modules"];
-  const [modules = ""] = await lines(folder, until, ...place);
-  const links = await linkedPaths(folder, until);
-  const embedded = await Promise.all(links.map((path) => repositoriesInside(folder, path)));
-  const repositories = [...(await repositoriesIn(modules)), ...embedded.flat()];
+  const [modules = ""] = await read(folder, until, place);
+  const checkouts = await checkoutsIn(folder, until);
+  const embedded = checkouts
+    .filter((each) => each.embedded)
+    .map((each) => join(each.folder, ".git"));
+  const stores = await Promise.all(
+    [modules, ...embedded.map((own) => join(own, "modules"))].map(repositoriesIn),
+  );
+  const repositories = [...embedded, ...stores.flat()];
   if (repositories.length === 0) return false;
-  const status = await lines(folder, until, "status", "--porcelain", "--ignore-submodules=none");
-  if (status.some((line) => !line.startsWith("??"))) return true;
-  const held = await Promise.all(repositories.map((each) => holdsCommits(each, until)));
+  const held = await Promise.all([
+    changesIn(folder, until).then((all) => all.some((line) => !line.startsWith("??"))),
+    ...checkouts.map((each) => changesIn(each.folder, until).then((all) => all.length > 0)),
+    ...repositories.map((each) => holdsCommits(each, until)),
+  ]);
   return held.includes(true);
 }

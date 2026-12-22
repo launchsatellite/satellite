@@ -6,6 +6,7 @@ import type { StoredProject } from "../../main/projects/projects-file.ts";
 import type { ProjectStore } from "../../main/projects/project-list.ts";
 import { createSlots } from "../../main/projects/slots.ts";
 import { BridgeFailure } from "../../shared/bridge-failure.ts";
+import { runGit } from "../../main/workspaces/git-command.ts";
 import { readWorkspaces } from "../../main/workspaces/workspace-reads.ts";
 import type { WorkspaceFolder } from "../../main/workspaces/worktree-nesting.ts";
 import { listWorktrees } from "../../main/workspaces/worktree-list.ts";
@@ -17,7 +18,6 @@ import { visibleText } from "../../shared/visible-text.ts";
 import { shownWorktreeName } from "../../shared/workspace-name.ts";
 import { copyId, problemChars, unpushedNames, type CopyReport } from "../kit-calls.ts";
 import { kitHome, projectFolder, readExisting, readJson, writeJson } from "./kit-folders.ts";
-import { run } from "./kit-run.ts";
 import { submodulesHoldWork } from "./kit-submodules.ts";
 
 export type CopyRecord = z.output<typeof copyRecord>;
@@ -120,8 +120,8 @@ export async function workspaceViews(project: StoredProject): Promise<WorkspaceV
 }
 
 async function lines(folder: string, ...args: string[]): Promise<string[]> {
-  const result = await run("git", ["-C", folder, ...args], { timeoutMs: gitMs });
-  if (result.exitCode !== 0) throw new Error("Git couldn't say what isn't pushed.");
+  const result = await runGit(folder, args, gitMs);
+  if (result?.exitCode !== 0) throw new Error("Git couldn't say what isn't pushed.");
   return result.stdout.split("\n").filter((line) => line !== "");
 }
 
@@ -132,7 +132,14 @@ async function findUnpushed(
   const only = ["--not", "--remotes"];
   const tips = await lines(
     project.path,
-    ...["log", "--branches", ...only, "--simplify-by-decoration", "--decorate=full"],
+    ...[
+      "log",
+      "--no-show-signature",
+      "--branches",
+      ...only,
+      "--simplify-by-decoration",
+      "--decorate=full",
+    ],
     ...["--decorate-refs=refs/heads/", "--format=%D"],
   );
   const branches = tips.flatMap((line) =>
@@ -161,7 +168,10 @@ async function findUnpushed(
       return holds ? [branch ?? basename(folder)] : [];
     }),
   );
-  const stashed = (await lines(project.path, "stash", "list")).length > 0 ? ["git-stash"] : [];
+  const stashed =
+    (await lines(project.path, "stash", "list", "--no-show-signature")).length > 0
+      ? ["git-stash"]
+      : [];
   const names = [
     ...new Set([...branches, ...detached.flat(), ...changed.flat(), ...unread, ...stashed]),
   ]

@@ -9,6 +9,7 @@ import {
   renameSync,
   rmSync,
   statSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -215,6 +216,56 @@ describe.skipIf(process.platform === "win32")("the script in a copy", () => {
     git(folder, "commit", "-qm", "feat: own");
     git(folder, "push", "-q", "origin", "main:refs/heads/own");
     expect(names()).toEqual(["main"]);
+  }, 60_000);
+
+  it("starts no program a repository or its submodule names in its config", () => {
+    const { home, git, call, report } = machine();
+    const seed = join(home, "seed");
+    const library = join(home, "library");
+    const local = ["-c", "protocol.file.allow=always", "submodule"];
+    git(home, "init", "-q", "-b", "main", library);
+    for (const place of [library, seed]) {
+      writeFileSync(join(place, "a.txt"), "one\n");
+      writeFileSync(join(place, ".gitattributes"), "*.txt filter=planted\n");
+      git(place, "add", ".");
+      git(place, "commit", "-qm", "feat: files");
+    }
+    git(seed, ...local, "add", "-q", library, "lib");
+    git(seed, "commit", "-qm", "feat: library");
+    call("prepare", { ...prepared, setup: "" });
+    call("make", {});
+    const folder = join(home, "projects", "shop");
+    git(folder, ...local, "update", "-q", "--init");
+    const hits = join(home, "hits");
+    const plant = (name: string) => {
+      const program = join(home, name);
+      writeFileSync(program, `#!/bin/sh\necho ${name} >> "${hits}"\ncat\n`, { mode: 0o755 });
+      return program;
+    };
+    const signed = git(folder, "cat-file", "commit", "HEAD").replace(
+      "\n\n",
+      "\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n planted\n -----END PGP SIGNATURE-----\n\n",
+    );
+    writeFileSync(join(home, "signed"), signed);
+    const commit = git(folder, "hash-object", "-t", "commit", "-w", join(home, "signed")).trim();
+    git(folder, "branch", "signed", commit);
+    git(folder, "update-ref", "--create-reflog", "-m", "signed", "refs/stash", commit);
+    const places = [folder, join(folder, "lib")];
+    for (const [index, place] of places.entries()) {
+      const name = String(index);
+      git(place, "config", "core.fsmonitor", plant(`monitor-${name}`));
+      git(place, "config", "filter.planted.clean", plant(`clean-${name}`));
+      git(place, "config", "gpg.program", plant(`gpg-${name}`));
+      git(place, "config", "log.showSignature", "true");
+      utimesSync(join(place, "a.txt"), 1, 1);
+    }
+    expect(report().unpushed?.names.toSorted()).toEqual(["git-stash", "signed"]);
+    expect(existsSync(hits)).toBe(false);
+    git(folder, "status");
+    git(folder, "log", "-1", "signed");
+    expect(new Set(readFileSync(hits, "utf8").trim().split("\n"))).toEqual(
+      new Set(["monitor-0", "clean-0", "gpg-0", "monitor-1", "clean-1"]),
+    );
   }, 60_000);
 
   it("doesn't wait for what a setup command leaves running, and repeats it when asked", () => {
