@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
-  type CloudAct,
   type CloudCopyView,
-  type CloudSize,
   interfaceLimits,
   type AgentKey,
   type CustomAgent,
@@ -140,9 +138,10 @@ import { useCloud } from "../cloud/use-cloud.ts";
 import { CloudHeader, CloudWaiting } from "../cloud/cloud-centre.tsx";
 import { CopySettings, CopySettingsPage } from "../cloud/copy-settings.tsx";
 import { CloudPanel, CloudSummary } from "../cloud/cloud-panel.tsx";
-import { isOpen, isPro, type CopyAct } from "../cloud/cloud-words.ts";
+import { isOpen, isPro } from "../cloud/cloud-words.ts";
 import { CloudActDialog } from "../cloud/cloud-act-dialog.tsx";
 import { cloudPlace, stillReads } from "../cloud/cloud-places.ts";
+import { useCloudActs } from "../cloud/use-cloud-acts.ts";
 import { useCloudPlaces } from "../cloud/use-cloud-places.ts";
 import { NewWorkspacePage } from "../workspaces/new-workspace-page.tsx";
 import { forgetDraft } from "../workspaces/request-drafts.ts";
@@ -199,13 +198,6 @@ type Shown =
   | { kind: "copy-settings"; copyId: string };
 
 const onlyCloud: ReadonlySet<PanelId> = new Set(["cloud"]);
-interface AskedAct {
-  id: string;
-  act: CloudAct;
-  madeAt: number | null;
-  since: number;
-  returnFocusTo: string;
-}
 interface AppWindowProps {
   initial: InterfaceState;
   frame: WindowFrame | null;
@@ -377,7 +369,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const cloudNow = useCloud();
   const cloud = cloudNow ?? null;
   const cloudPlaces = useCloudPlaces(cloud, projects);
-  const { copyOf, projectOf, alone, signedOut, learn } = cloudPlaces;
+  const { copyOf, projectOf, alone, signedOut } = cloudPlaces;
   const places = useMemo(
     () => placesOf(projects, deck)?.concat(cloudPlaces.places),
     [projects, deck, cloudPlaces],
@@ -780,51 +772,12 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     const copy = copyOf.get(projectId);
     if (copy !== undefined) select({ projectId: toCloud ? copy.id : projectId, workspace: "main" });
   };
-  const [cloning, setCloning] = useState<{ id: string; name: string } | null>(null);
-  const cloneCopy = (copy: CloudCopyView) => {
-    const { repository } = copy;
-    if (repository === null) return;
-    setCloning({ id: copy.id, name: cloudPlace(copy).name });
-    void clone(repository).then((cloned) => {
-      setCloning(null);
-      if (cloned === undefined) return;
-      const { project, folder } = cloned;
-      learn(project.id, repository);
-      setCloudFront((current) => new Set(current).add(project.id));
-      setLanded((count) => count + 1);
-      notify(`Cloned ${project.name} into ${folder}.`, "info");
-    });
+  const landCloned = (projectId: string) => {
+    setCloudFront((current) => new Set(current).add(projectId));
+    setLanded((count) => count + 1);
   };
-  const cancelClone = () => {
-    void invoke("cloud.clone-cancel", {}).then((answer) => {
-      if (!answer.ok) notify(answer.error.message, "error");
-    });
-  };
-  const [askedAct, setAskedAct] = useState<AskedAct | null>(null);
-  const foundCopy =
-    askedAct === null || signedOut ? undefined : cloudPlaces.copies.get(askedAct.id);
-  const isAsked = foundCopy?.madeAt === askedAct?.madeAt && foundCopy?.since === askedAct?.since;
-  const askedCopy = isAsked ? foundCopy : undefined;
-  if (askedAct !== null && askedCopy === undefined) setAskedAct(null);
-  const actOn = (copy: CloudCopyView, act: CloudAct, size: CloudSize | null = null) => {
-    setAskedAct(null);
-    const { id, unpushed, madeAt, since } = copy;
-    if (madeAt === null) return;
-    void invoke("cloud.act", { copy: id, act, unpushed, size, madeAt, since }).then((answer) => {
-      if (!answer.ok) notify(answer.error.message, "error");
-    });
-  };
-  const keepCopy = ({ id, madeAt, since }: CloudCopyView) => {
-    if (madeAt === null) return;
-    void invoke("cloud.tune", { copy: id, keep: true, run: { madeAt, since } }).then((answer) => {
-      if (!answer.ok) notify(answer.error.message, "error");
-    });
-  };
-  const askAct = (copy: CloudCopyView, { act, asks }: CopyAct, returnFocusTo: string) => {
-    if (asks) {
-      setAskedAct({ id: copy.id, act, madeAt: copy.madeAt, since: copy.since, returnFocusTo });
-    } else actOn(copy, act);
-  };
+  const cloudActs = useCloudActs({ places: cloudPlaces, clone, onCloned: landCloned, notify });
+  const { askAct, keepCopy, askedAct, askedCopy } = cloudActs;
   const showDeck = useCallback(() => {
     setPalette(null);
     void openDeck().then((opened) => {
@@ -3102,9 +3055,9 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                 tabsFor={sessions.agentsOf}
                 copyOf={copyOf}
                 alone={alone}
-                cloning={cloning}
-                onClone={cloneCopy}
-                onCancelClone={cancelClone}
+                cloning={cloudActs.cloning}
+                onClone={cloudActs.cloneCopy}
+                onCancelClone={cloudActs.cancelClone}
                 onConnect={connectCloud}
                 cloudInFront={cloudInFront}
                 onSwap={swapPlace}
@@ -3567,12 +3520,10 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
               copy={askedCopy}
               act={askedAct.act}
               returnFocusTo={askedAct.returnFocusTo}
-              onClose={() => {
-                setAskedAct(null);
-              }}
+              onClose={cloudActs.closeAskedAct}
               pro={isPro(cloud)}
               onConfirm={(size) => {
-                actOn(askedCopy, askedAct.act, size);
+                cloudActs.actOn(askedCopy, askedAct.act, size);
               }}
             />
           )}
