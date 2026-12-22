@@ -27,7 +27,7 @@ function why(failure: UpdateFailure, checks: boolean): string {
     case "checksum":
       return "The download didn't match its checksum, so Satellite left it alone.";
     case "read-only":
-      return "Move Satellite to your Applications folder, then check again.";
+      return "Move Satellite to your Applications folder, then open it from there.";
     case "other":
       return later;
   }
