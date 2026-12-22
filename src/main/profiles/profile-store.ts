@@ -55,6 +55,7 @@ export interface ProfileStore {
 interface ProfileStoreOptions {
   home: string;
   store: Pick<ProjectStore, "list" | "project" | "writable">;
+  knownIds: () => Promise<ReadonlySet<string> | undefined>;
   chooseFolder: (window: BrowserWindow | undefined) => Promise<string | undefined>;
   window: () => BrowserWindow | undefined;
   yourFolders: () => Promise<YourFolders>;
@@ -164,6 +165,7 @@ function lowerName(name: string): string {
 export function createProfileStore({
   home,
   store,
+  knownIds,
   chooseFolder,
   window,
   yourFolders,
@@ -524,13 +526,14 @@ export function createProfileStore({
         await find(profileId);
         if (removing.has(profileId)) throw new BridgeFailure("not-found", noProfile);
       }
-      const listed = new Set((await store.list()).map(({ id }) => id));
-      const known = (await store.writable()) ? listed : undefined;
+      const known = await knownIds();
       const others = used.filter(
         (entry) =>
           entry.projectId !== projectId && (known === undefined || known.has(entry.projectId)),
       );
-      const next = profileId === null ? others : [...others, { projectId, profileId }];
+      const next = (profileId === null ? others : [...others, { projectId, profileId }]).slice(
+        -projectLimit,
+      );
       const unsettled =
         doubted.has(projectId) || [...removing.values()].some((moved) => moved.includes(projectId));
       const same =

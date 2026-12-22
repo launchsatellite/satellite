@@ -83,7 +83,7 @@ async function setUp() {
     { id: betaId, path: join(home, "code", "beta"), workspaces: [] },
   ];
   const picked: { path: string | undefined } = { path: undefined };
-  const listing = { failures: 0, unread: false };
+  const listing = { failures: 0, unread: false, damaged: false };
   const cleaned: { forgot: string[][]; fail: boolean } = { forgot: [], fail: false };
   const create = () =>
     createProfileStore({
@@ -103,6 +103,10 @@ async function setUp() {
             : Promise.resolve(found);
         },
       },
+      knownIds: () =>
+        Promise.resolve(
+          listing.unread || listing.damaged ? undefined : new Set(projects.map(({ id }) => id)),
+        ),
       chooseFolder: () => Promise.resolve(picked.path),
       window: () => undefined,
       yourFolders: () =>
@@ -292,6 +296,19 @@ describe("profile store", () => {
     const { profiles } = await create().list();
     expect(profiles.map(({ name }) => name)).toEqual(["Work"]);
     await saving;
+  });
+
+  it("keeps the other projects' choices when the project list was missing or set aside", async () => {
+    const { projects, listing, create } = await setUp();
+    const store = create();
+    const { profile } = await store.save(draft("Work"));
+    await store.use(alphaId, profile.id);
+    const alpha = projects.splice(0, 1);
+    listing.damaged = true;
+    await create().use(betaId, profile.id);
+    projects.push(...alpha);
+    listing.damaged = false;
+    expect((await create().profileOf(alphaId))?.id).toBe(profile.id);
   });
 
   it("shortens a long skipped name from the front", async () => {
