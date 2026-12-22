@@ -229,6 +229,62 @@ describe("a workspace cut from another branch", { timeout: 60_000 }, () => {
     },
   );
 
+  it.each(["--ff", "--no-ff"])(
+    "never takes a branch that merged the workspace with %s, which would hide its work",
+    async (how) => {
+      const { git, root, commit, cut, baseOf } = await team();
+      const work = await cut("work", "origin/main");
+      await commit(work, "one");
+      await commit(work, "two: fast-forward");
+      await git(root, "switch", "-q", "--no-track", "-c", "trying", "origin/main");
+      expect(await baseOf(work)).toBe("origin/main");
+      await git(root, "merge", "-q", how, "work");
+      expect(await baseOf(work)).toBe("origin/main");
+      await commit(work, "three");
+      await commit(root, "on top");
+      expect(await baseOf(work)).toBe("origin/main");
+      await git(work, "merge", "-q", "trying");
+      expect(await baseOf(work)).toBe("origin/main");
+    },
+  );
+
+  it.each([
+    ["merge", "-q", "helper"],
+    ["pull", "-q", ".", "helper"],
+    ["rebase", "-q", "helper"],
+  ])("counts a helper branch's commits as the workspace's work after %s", async (...take) => {
+    const { git, root, commit, cut, baseOf } = await team();
+    const work = await cut("work", "origin/main");
+    const helper = await cut("helper", "work");
+    await commit(helper, "one");
+    await commit(helper, "two");
+    await git(work, ...take);
+    await git(root, "switch", "-q", "--no-track", "-c", "trying", "origin/main");
+    await git(root, "merge", "-q", "work");
+    expect(await baseOf(work)).toBe("origin/main");
+  });
+
+  it.each([
+    ["merge", "-q", "-m", "note", "feature"],
+    ["pull", "-q", ".", "feature"],
+    ["branch", "-m", "renamed"],
+  ])("keeps the branch it came from when it only takes its commits with %s", async (...take) => {
+    const { git, root, upstream, commit, cut, baseOf } = await team();
+    await git(root, "switch", "-q", "-c", "feature", "origin/dev");
+    const work = await cut("work", "feature");
+    await commit(root, "feature-more");
+    await git(work, ...take);
+    expect(await baseOf(work)).toBe("feature");
+    await commit(work, "undone");
+    await git(work, "reset", "-q", "--soft", "HEAD~1");
+    await commit(work, "mine");
+    await commit(root, "feature-later");
+    await commit(upstream, "main-more");
+    await git(root, "fetch", "-q");
+    await git(root, "merge", "-q", "origin/main");
+    expect(await baseOf(work)).toBe("feature");
+  });
+
   it.skipIf(process.platform === "win32")(
     "never runs a program the repository's config names while it looks for the closer branch",
     async () => {

@@ -1,7 +1,12 @@
 import { createInterface } from "node:readline";
 import { z } from "zod";
 import { loadScenario } from "../scenario.ts";
-import { profileEnvironment, signInStandIn, standInAccount } from "./stand-in-account.ts";
+import {
+  profileEnvironment,
+  signInStandIn,
+  standInAccount,
+  standInCodexLimits,
+} from "./stand-in-account.ts";
 import { appendStandInEvent } from "./stand-in-log.ts";
 
 const ctrlC = "\u0003";
@@ -49,7 +54,10 @@ function answerAppServer(): void {
     if (id === 1) process.stdout.write(`${JSON.stringify({ id, result: {} })}\n`);
     if (id !== 2) return;
     const shown = account === undefined ? null : { type: "chatgpt", ...account };
-    process.stdout.write(`${JSON.stringify({ id, result: { account: shown } })}\n`);
+    const result = line.includes("account/rateLimits/read")
+      ? standInCodexLimits(account)
+      : { account: shown };
+    process.stdout.write(`${JSON.stringify({ id, result })}\n`);
     lines.close();
   });
 }
