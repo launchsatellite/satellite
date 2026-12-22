@@ -307,6 +307,25 @@ async function notesLine(session: AppSession, side: "original" | "modified", tex
     .click();
 }
 
+async function scrollsTo(session: AppSession, text: string): Promise<void> {
+  const { page } = session;
+  const pane = page.getByTestId("diff");
+  const line = pane.locator(".editor.modified .view-line").filter({ hasText: text });
+  await pane.hover();
+  await waitUntil(
+    async () => {
+      const within = await pane.boundingBox();
+      const box = (await line.count()) === 1 ? await line.boundingBox() : null;
+      if (within === null) return false;
+      const isBelow = box === null || box.y + 2 * box.height > within.y + within.height;
+      if (isBelow) await page.mouse.wheel(0, 60);
+      return !isBelow && box.y > within.y + box.height;
+    },
+    waitMs,
+    `scrolling down never brought ${JSON.stringify(text)} into view`,
+  );
+}
+
 async function keepsNote(session: AppSession, words: string, count: string): Promise<void> {
   const { page } = session;
   await page.keyboard.press("c");
@@ -330,7 +349,7 @@ async function notesInlineOutOfView(session: AppSession): Promise<void> {
   if (await page.getByTestId("diff-inline").isVisible()) {
     await page.getByTestId("diff-inline").click();
   }
-  await modifiedShows(session, "step54 = 540;", "before noting past it");
+  await scrollsTo(session, "step54 = 540;");
   await notesLine(session, "modified", "step54 = 540;");
   await page.evaluate(() => {
     const folds = '[data-testid="diff"] .editor.modified .diff-hidden-lines a';
