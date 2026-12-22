@@ -19,7 +19,7 @@ export default defineConfig({
   main: {
     plugins: [extensionView(), cloudParts(version)],
     build: {
-      rollupOptions: {
+      rolldownOptions: {
         input: {
           main: "src/main/main.ts",
           "terminal-process": "src/main/platform/terminal-process.ts",
@@ -31,7 +31,7 @@ export default defineConfig({
   preload: {
     build: {
       externalizeDeps: false,
-      rollupOptions: { output: { format: "cjs", entryFileNames: "[name].cjs" } },
+      rolldownOptions: { output: { format: "cjs", entryFileNames: "[name].cjs" } },
     },
   },
   renderer: {

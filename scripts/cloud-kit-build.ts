@@ -16,7 +16,9 @@ export async function buildCloudKit(outDir: string = cloudKitFolder): Promise<Bu
       emptyOutDir: true,
       minify: true,
       target: "node24",
-      rollupOptions: { output: { format: "es", entryFileNames: "kit.mjs", codeSplitting: false } },
+      rolldownOptions: {
+        output: { format: "es", entryFileNames: "kit.mjs", codeSplitting: false },
+      },
     },
   });
   return readFile(join(outDir, "kit.mjs"));
