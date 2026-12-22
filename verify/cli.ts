@@ -403,8 +403,8 @@ function parseStep(raw: string): Step {
       return step(({ session }) => session.updateLog());
     case "update-answer": {
       const answer = needsValue();
-      if (!["none", "ready", "offline", "checksum"].includes(answer)) {
-        throw new Error("step update-answer needs none, ready, offline or checksum");
+      if (!["none", "ready", "offline", "checksum", "read-only"].includes(answer)) {
+        throw new Error("step update-answer needs none, ready, offline, checksum or read-only");
       }
       return step(({ session }) => session.answerUpdates(answer));
     }

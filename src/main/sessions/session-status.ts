@@ -118,6 +118,7 @@ export function nextState(current: SessionState, event: SessionEvent): SessionSt
     case "Reported":
       return { status: event.status, askers: [] };
     case "AnswerKey":
+    case "Interrupt":
       return current.status === "needs-you" ? { status: "working", askers: [] } : current;
     case "DeclineKey":
       return current.status === "needs-you" ? { status: "idle", askers: [] } : current;

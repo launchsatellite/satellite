@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import type {
   BridgeResponse,
   PullRequestCheck,
@@ -34,6 +34,11 @@ const unreadable: LogAnswer = { kind: "unavailable", reason: "failed" };
 
 function headOf(found: PullRequestFound): string {
   return `${String(found.number)}/${found.headOid ?? ""}`;
+}
+
+function changed({ head, byJob }: Logs, job: string, next: Partial<LogState>): Logs {
+  const now = byJob.get(job) ?? { open: false, answer: null };
+  return { head, byJob: new Map(byJob).set(job, { ...now, ...next }) };
 }
 
 function LogBody({ state, testId }: { state: LogState; testId: string }) {
@@ -155,28 +160,21 @@ export function FailedChecks({
   const head = headOf(found);
   const [logs, setLogs] = useState<Logs>({ head, byJob: new Map() });
   const byJob = logs.head === head ? logs.byJob : new Map<string, LogState>();
-  const latest = useRef(head);
-  useEffect(() => {
-    latest.current = head;
-  });
-  const change = (job: string, next: LogState) => {
-    setLogs((current) => {
-      const base = current.head === head ? current.byJob : new Map<string, LogState>();
-      return { head, byJob: new Map(base).set(job, next) };
-    });
+  const change = (job: string, next: Partial<LogState>) => {
+    setLogs((current) =>
+      changed(current.head === head ? current : { head, byJob: new Map() }, job, next),
+    );
   };
   const toggle = (job: string) => {
     const now = byJob.get(job);
-    if (now?.open === true) {
-      change(job, { open: false, answer: now.answer });
+    if (now !== undefined && (now.open || now.answer?.kind !== "unavailable")) {
+      change(job, { open: !now.open });
       return;
     }
-    const kept = now?.answer?.kind === "unavailable" ? null : (now?.answer ?? null);
-    change(job, { open: true, answer: kept });
-    if (kept !== null) return;
+    change(job, { open: true, answer: null });
     void invoke("pullRequest.log", { workspace, job }).then((result) => {
-      if (latest.current === head)
-        change(job, { open: true, answer: result.ok ? result.value : unreadable });
+      const answer = result.ok ? result.value : unreadable;
+      setLogs((current) => (current.head === head ? changed(current, job, { answer }) : current));
     });
   };
   return (

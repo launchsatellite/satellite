@@ -184,6 +184,7 @@ interface SessionCore {
   pressedAt?: string;
   submittedAt?: number;
   prompted?: boolean;
+  startedAt: number;
   outputAt: number;
   writesFreeAt: number;
   writeWaiting: boolean;
@@ -247,6 +248,7 @@ export const outputGapMs = 1500;
 export const writeCharsPerSecond = 1_048_576;
 const writesTooFast = "Satellite is still typing the last paste. Wait a moment, then paste again.";
 export const exitGraceMs = 1000;
+export const failedResumeMs = 10_000;
 const killBoundMs = ptyConnectBoundMs + treeKillBoundMs + 250;
 const stopBoundMs = killBoundMs + exitGraceMs + 250;
 const holdSaveMs = 1500;
@@ -268,7 +270,9 @@ function endingOf(session: Session, exitCode: number, signal: number | undefined
   const codeFails = exitCode !== 0 && (session.program !== "shell" || !started);
   const failed = codeFails || signal !== undefined;
   if (!failed || session.endedBySatellite) return "ended";
-  return started && session.resumed && session.hooks !== undefined && !session.hooked
+  const soon = performance.now() - session.startedAt <= failedResumeMs;
+  const refused = started && signal === undefined && soon;
+  return refused && session.resumed && session.hooks !== undefined && !session.hooked
     ? "resume-failed"
     : "unexpected";
 }
@@ -481,6 +485,7 @@ export function createTerminalSessions({
           changeWork(session, known, (work) => rested(work, mainThread, Date.now()));
           return;
         case "StopFailure":
+        case "Interrupt":
         case "Interrupted":
         case "Exit":
           changeWork(session, known, (work) => allRested(work, Date.now()));
@@ -738,7 +743,10 @@ export function createTerminalSessions({
     return { kind: "resume", sessionId: recorded };
   };
 
-  const prepareHooks = async (session: WorkspaceSession): Promise<string | undefined> => {
+  const prepareHooks = async (
+    session: WorkspaceSession,
+    version: string | undefined,
+  ): Promise<string | undefined> => {
     const hooks = await listener;
     if (hooks === undefined) return undefined;
     const launchId = randomUUID();
@@ -753,7 +761,7 @@ export function createTerminalSessions({
     session.settingsFile = await writeSettingsFile(
       home,
       launchId,
-      hookSettings(hookUrl(hooks.port, launchId), secret),
+      hookSettings(hookUrl(hooks.port, launchId), secret, version),
     );
     return session.settingsFile;
   };
@@ -853,7 +861,7 @@ export function createTerminalSessions({
     cwd: string,
   ): Promise<Launch | undefined> => {
     if (session.resumed) await refuseOpenResume(session, cwd, agentNames.codex);
-    const command = await resolveTool("codex");
+    const command = await resolveTool("codex", { lookAgain: true });
     if (command === undefined) {
       throw new BridgeFailure(
         "tool-missing",
@@ -884,7 +892,7 @@ export function createTerminalSessions({
         "Grok Build lists its recent sessions when it starts. Start it, then pick one there.",
       );
     }
-    const command = await resolveTool("grok");
+    const command = await resolveTool("grok", { lookAgain: true });
     if (command === undefined) {
       throw new BridgeFailure(
         "tool-missing",
@@ -905,7 +913,7 @@ export function createTerminalSessions({
 
   const claudeLaunch = async (session: WorkspaceSession): Promise<Launch | undefined> => {
     const start = await startOf(session);
-    const command = await resolveTool("claude");
+    const command = await resolveTool("claude", { lookAgain: true });
     if (command === undefined) {
       throw new BridgeFailure(
         "tool-missing",
@@ -920,7 +928,8 @@ export function createTerminalSessions({
       );
     }
     if (isEnded(session)) return undefined;
-    const settingsFile = await prepareHooks(session);
+    const version = installed.state === "ready" ? installed.version : undefined;
+    const settingsFile = await prepareHooks(session, version);
     return {
       command,
       args: claudeArgs(start, settingsFile),
@@ -993,7 +1002,7 @@ export function createTerminalSessions({
         "This profile uses your setup for that tool. Sign in to it as you normally do.",
       );
     }
-    const command = await resolveTool(session.tool);
+    const command = await resolveTool(session.tool, { lookAgain: true });
     if (command === undefined) {
       throw new BridgeFailure(
         "tool-missing",
@@ -1102,6 +1111,7 @@ export function createTerminalSessions({
     }
     session.prompted = prompted;
     session.pty = pty;
+    session.startedAt = performance.now();
     running.add(session);
     const readReports = readsReports(session.program) ? createReportReader() : undefined;
     let answers = answersSupport(session.program);
@@ -1200,6 +1210,7 @@ export function createTerminalSessions({
       hooksOff: false,
       reported: false,
       typed: false,
+      startedAt: 0,
       outputAt: 0,
       writesFreeAt: 0,
       writeWaiting: false,
@@ -1360,6 +1371,7 @@ export function createTerminalSessions({
           .catch(() => undefined);
       }
       move(session, event);
+      if (event.name === "Interrupt" && session.state.status === "working") awaitQuiet(session);
     },
     roots() {
       return [...running].flatMap((session) => {
@@ -1384,11 +1396,14 @@ export function createTerminalSessions({
       const counted = [...running].filter(isInWorkspace);
       const live = counted.filter(({ ended }) => !ended);
       const lost = counted.filter((session) => session.lost).length;
+      const starting = [...sessions.values()].filter(
+        (session) => isInWorkspace(session) && !session.ended && session.pty === undefined,
+      ).length;
       return {
-        sessions: live.length + lost,
+        sessions: live.length + lost + starting,
         lost,
         midTask: live.filter(isMidTask).length,
-        unseen: live.filter(isUnseen).length,
+        unseen: live.filter(isUnseen).length + starting,
       };
     },
     async closeAll() {

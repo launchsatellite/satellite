@@ -7,7 +7,7 @@ import { workspaceVariables } from "../workspaces/workspace-environment.ts";
 import { findExecutable } from "./executable-search.ts";
 import { isFullyQualified, samePath } from "./paths.ts";
 import { endUnixTree, endWindowsChild, forceKillGraceMs, treeKillBoundMs } from "./process-tree.ts";
-import { userEnvironment } from "./user-environment.ts";
+import { freshUserEnvironment, userEnvironment } from "./user-environment.ts";
 
 export type Tool = "git" | "gh" | "claude" | "codex" | "grok" | "vercel";
 export type GitVariable = (typeof gitVariables)[number];
@@ -26,6 +26,7 @@ export interface RunOptions {
   readonly cwd?: string;
   readonly overlay?: Overlay;
   readonly asSession?: boolean;
+  readonly lookAgain?: boolean;
   readonly outputLimit?: number;
   readonly onOutput?: (text: string, stream: "stdout" | "stderr") => void;
 }
@@ -275,7 +276,10 @@ export function parseToolOverride(
   return { file, args };
 }
 
-export async function resolveTool(tool: Tool): Promise<ResolvedCommand | undefined> {
+export async function resolveTool(
+  tool: Tool,
+  { lookAgain = false }: Pick<RunOptions, "lookAgain"> = {},
+): Promise<ResolvedCommand | undefined> {
   const variable = toolOverrideVariables[tool];
   let override: ResolvedCommand | undefined;
   try {
@@ -286,7 +290,9 @@ export async function resolveTool(tool: Tool): Promise<ResolvedCommand | undefin
     return undefined;
   }
   if (override !== undefined) return (await isMissingFile(override.file)) ? undefined : override;
-  const file = await findExecutable(tool, await userEnvironment());
+  const file =
+    (await findExecutable(tool, await userEnvironment())) ??
+    (lookAgain ? await findExecutable(tool, await freshUserEnvironment()) : undefined);
   return file === undefined ? undefined : { file, args: [] };
 }
 
@@ -310,7 +316,7 @@ export async function runTool(
   args: readonly string[],
   options: RunOptions = {},
 ): Promise<ToolRun | undefined> {
-  const command = await resolveTool(tool);
+  const command = await resolveTool(tool, options);
   if (command === undefined) return undefined;
   const env = await launchEnvironment(tool, options);
   return new Promise((resolve, reject) => {

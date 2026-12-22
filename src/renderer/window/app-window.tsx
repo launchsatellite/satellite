@@ -781,6 +781,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   }, [notify, checking]);
   const closeCheck = useCallback(() => {
     setChecking(false);
+    setLanded((count) => count + 1);
   }, []);
   const choose = useCallback(
     (ref: WorkspaceRef) => {
@@ -1869,11 +1870,12 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const closeArchive = useCallback(() => {
     setArchiving(null);
   }, []);
-  const focusIfLost = useCallback(() => {
+  const focusIfLost = useCallback((first?: string) => {
     requestAnimationFrame(() => {
       const active = document.activeElement;
       if (active !== null && active !== document.body && active.isConnected) return;
       firstVisible([
+        ...(first === undefined ? [] : [first]),
         "[data-testid='start-page'] button",
         "[aria-label='Sidebar'] nav [draggable] button",
         "[aria-label='Sidebar'] button[aria-label='Add a project']",
@@ -1888,6 +1890,12 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   useEffect(() => {
     if (landed > 0) focusIfLost();
   }, [landed, focusIfLost]);
+  useEffect(() => {
+    if (!boardShown) return;
+    return () => {
+      focusIfLost("[data-testid='terminal'] textarea");
+    };
+  }, [boardShown, focusIfLost]);
   const removeProject = useCallback(
     async (projectId: string, name: string, worktrees: string | undefined) => {
       const before = state.selected;

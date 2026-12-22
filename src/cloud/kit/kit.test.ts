@@ -340,6 +340,28 @@ ${tmux.slice(tmux.indexOf("\n") + 1)}`;
     expect(after.stamp).toBe(before.stamp);
   }, 60_000);
 
+  it("names the interrupt hook only when the copy's Claude Code is known to have it", () => {
+    const { home, call } = machine();
+    writeFileSync(join(home, "bin", "tmux"), tmux, { mode: 0o755 });
+    writeFileSync(join(home, ".bash_profile"), 'PATH="$HOME/bin:$PATH"\necho "Welcome to 9.9.9"\n');
+    call("prepare", { ...prepared, setup: "" });
+    call("make", {});
+    const hooked = (version: string) => {
+      writeFileSync(join(home, "bin", "claude"), `#!/bin/sh\n${version}\n`, { mode: 0o755 });
+      call("open", {
+        ...{ id: copy, program: "claude", agent: "claude", workspace: "main" },
+        ...{ command: null, firstMessage: null },
+      });
+      return readFileSync(join(home, ".satellite", "sessions", copy, "settings.json"), "utf8");
+    };
+    expect(hooked("echo '2.1.335 (Claude Code)'")).toContain('"Interrupt"');
+    for (const version of ["echo '2.1.334 (Claude Code)'", "exit 1", "echo unknown"]) {
+      const settings = hooked(version);
+      expect(settings).toContain('"Stop"');
+      expect(settings).not.toContain('"Interrupt"');
+    }
+  }, 60_000);
+
   it("attaches again only to a session that is still open", () => {
     const { home, call } = machine();
     call("prepare", { ...prepared, setup: "" });

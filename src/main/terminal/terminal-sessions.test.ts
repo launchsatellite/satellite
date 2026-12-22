@@ -23,6 +23,7 @@ import type { SessionEvent } from "../sessions/session-status.ts";
 import {
   createTerminalSessions,
   exitGraceMs,
+  failedResumeMs,
   hooksOffAfterMs,
   interruptQuietMs,
   outputGapMs,
@@ -327,7 +328,7 @@ describe("createTerminalSessions", () => {
     for (const [index, tool] of (["claude", "codex"] as const).entries()) {
       vi.mocked(resolveTool).mockClear();
       await handlers["terminal.start"]({ id: terminalId(index + 1), ...signIn, tool }, mine);
-      expect(resolveTool).toHaveBeenCalledWith(tool);
+      expect(resolveTool).toHaveBeenCalledWith(tool, { lookAgain: true });
       expect(spawnPty.mock.calls[index]?.[0]).toEqual({
         command: { file: "claude", args: ["--from-override"] },
         args: logins[tool],
@@ -1215,6 +1216,29 @@ describe("createTerminalSessions", () => {
     expect(last.forget).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps the record of a resumed session that was killed, or that crashed after it had resumed", async () => {
+    for (const [ran, exitCode, signal] of [
+      [0, 0, 9],
+      [failedResumeMs + 1, 1, undefined],
+    ] as const) {
+      const last = fakeLast(recorded);
+      const { handlers } = create({ listener: fakeListener(), last });
+      const { mine, sent } = owners();
+      await handlers["terminal.start"]({ id: terminalId(1), ...size, resume: true }, mine);
+      const clock = vi.spyOn(performance, "now").mockReturnValue(performance.now() + ran);
+      ptys.at(-1)?.exit(exitCode, signal);
+      await vi.waitFor(() => {
+        expect(sent).toHaveBeenCalledWith(expect.anything(), "terminal.exit", {
+          id: terminalId(1),
+          exitCode,
+          ending: "unexpected",
+        });
+      });
+      clock.mockRestore();
+      expect(last.forget).not.toHaveBeenCalled();
+    }
+  });
+
   it("keeps the record of a resumed session that fails while no listener runs", async () => {
     const last = fakeLast(recorded);
     const { handlers } = create({ last });
@@ -1705,6 +1729,34 @@ describe("createTerminalSessions", () => {
       });
     });
 
+    it("rests a denied or cancelled question once Claude Code reports the interrupt and stops drawing", async () => {
+      const { latest, write, hook } = await started();
+      for (const keys of [["4"], ["\u0003", "\u0003"]]) {
+        hook({ name: "UserPromptSubmit" });
+        hook({ name: "PermissionRequest", agent: "" });
+        for (const key of keys) await write(key);
+        hook({ name: "Interrupt" });
+        await vi.advanceTimersByTimeAsync(200);
+        expect(latest()).toMatchObject({ status: "working" });
+        await vi.advanceTimersByTimeAsync(interruptQuietMs);
+        expect(latest()).toMatchObject({ status: "idle" });
+      }
+    });
+
+    it("keeps working when a queued message starts a turn right after the interrupt", async () => {
+      const { latest, hook } = await started();
+      hook({ name: "UserPromptSubmit" });
+      hook({ name: "Interrupt" });
+      for (let tick = 0; tick < 40; tick += 1) {
+        ptys[0]?.print("spinning");
+        await vi.advanceTimersByTimeAsync(250);
+      }
+      expect(latest()).toMatchObject({ status: "working" });
+      hook({ name: "Stop" });
+      await vi.advanceTimersByTimeAsync(interruptQuietMs * 2);
+      expect(latest()).toMatchObject({ status: "done" });
+    });
+
     it("keeps working when a hook follows the interrupt", async () => {
       const { id, latest, write, hook } = await started();
       hook({ name: "UserPromptSubmit" });
@@ -1770,7 +1822,9 @@ describe("createTerminalSessions", () => {
       const { mine, theirs } = owners();
       const starting = sessions.handlers["terminal.start"]({ id: terminalId(1), ...size }, mine);
       expect(sessions.closeState(terminalId(1), mine)).toEqual({ midTask: false, unseen: true });
+      expect(sessions.quitStates()).toEqual({ sessions: 1, midTask: 0, unseen: 1, lost: 0 });
       await starting;
+      expect(sessions.quitStates()).toEqual({ sessions: 1, midTask: 0, unseen: 0, lost: 0 });
       expect(sessions.closeState(terminalId(1), mine)).toEqual({ midTask: false, unseen: false });
       expect(sessions.closeState(terminalId(1), theirs)).toBeUndefined();
     });
@@ -2210,10 +2264,13 @@ describe("createTerminalSessions", () => {
     await handlers["terminal.close"]({ id: terminalId(1) }, mine);
     const starting = handlers["terminal.start"]({ id: terminalId(17), ...size }, mine);
     expect(sessions.closeState(terminalId(17), mine)).toEqual({ midTask: false, unseen: true });
+    const before = sessions.quitStates();
     await handlers["terminal.close"]({ id: terminalId(17) }, mine);
     await starting;
     expect(ptys).toHaveLength(16);
     expect(sessions.closeState(terminalId(17), mine)).toBeUndefined();
+    const { sessions: left, unseen } = sessions.quitStates();
+    expect(before).toMatchObject({ sessions: left + 1, unseen: unseen + 1 });
   });
 
   it("refuses a flood of starts at once instead of letting them all wait", async () => {
