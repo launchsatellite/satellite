@@ -7,7 +7,8 @@ import { KeyStrip } from "./key-strip.tsx";
 import type { CopyFollower } from "./copy-follower.ts";
 import { terminalInput, useSoftKeyboard } from "./soft-keyboard.ts";
 import type { WebPlaces } from "./web-places.ts";
-import { LoginEnded, ProblemBanner, WebClosed } from "./web-states.tsx";
+import { LoginEnded, ProblemBanner, UpdatedBanner, WebClosed } from "./web-states.tsx";
+import { useIsOutdated } from "./web-version.ts";
 import { WebWindow } from "./web-window.tsx";
 
 interface Said {
@@ -86,8 +87,10 @@ export function WebPage({ follower, places }: { follower: CopyFollower; places: 
   const notify = useCallback<Notify>((message, tone, action) => {
     setSaid({ message, tone, action });
   }, []);
+  const isOutdated = useIsOutdated();
   const keyboard = useSoftKeyboard();
-  const room = keyboard?.isInTerminal === true ? keyboard.height : null;
+  const hasStrip = keyboard?.isInTerminal === true;
+  const room = hasStrip ? keyboard.height : null;
   useEffect(() => {
     if (room === null) return;
     const frame = requestAnimationFrame(() => {
@@ -111,13 +114,18 @@ export function WebPage({ follower, places }: { follower: CopyFollower; places: 
       }
       className="flex h-dvh flex-col bg-win pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] text-fg"
     >
+      {isOutdated && <UpdatedBanner />}
       <Centre follower={follower} places={places} notify={notify} />
-      {keyboard?.isInTerminal === true && <KeyStrip />}
-      <div role="status" data-stays-live="" className="absolute">
+      <div
+        role="status"
+        data-stays-live=""
+        className={hasStrip ? "relative z-[60] flex-none translate-0" : "absolute"}
+      >
         {said !== null && (
           <Toast message={said.message} tone={said.tone} action={said.action} onDismiss={dismiss} />
         )}
       </div>
+      {hasStrip && <KeyStrip notify={notify} />}
     </div>
   );
 }
