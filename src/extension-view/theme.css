@@ -441,11 +441,20 @@ button.sat-chip {
     forced-color-adjust: none;
   }
 
+  .sat-checkbox::before {
+    background: CanvasText;
+  }
+
   .sat-row.is-selected,
   .sat-chip.is-on,
   .sat-menu-item:hover,
   .sat-menu-item:focus-visible {
     outline: 2px solid Highlight;
     outline-offset: -2px;
+  }
+
+  .sat-row.is-selected:focus-visible,
+  .sat-chip.is-on:focus-visible {
+    outline-width: 4px;
   }
 }
