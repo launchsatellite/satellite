@@ -66,6 +66,7 @@ function vercel({
   fails = "",
   failsAfter = "",
   code = 500,
+  reason = "",
   url = pass.url,
   listed = true,
   login = "https://vercel.com/sso-api?url=x",
@@ -167,7 +168,7 @@ function vercel({
       return Promise.resolve(Response.json({ error: { message: "lost" } }, { status: 500 }));
     }
     if (breaks) {
-      const error = { message: `acme-team ${token}` };
+      const error = { code: reason, message: `acme-team ${token}` };
       const headers = waits === "" ? undefined : { "retry-after": waits };
       return Promise.resolve(Response.json({ error }, { status: code, headers }));
     }
@@ -614,6 +615,18 @@ describe("the web app's function", () => {
         retryAfter,
       ]);
     }
+  });
+
+  it("reads a run that is just stopping as asleep, and no other refusal", async () => {
+    vi.spyOn(console, "error").mockReturnValue();
+    const asked = { call: "report", copy: id, session: "ses_1", since: null };
+    const world = { fails: "POST /sessions/ses_1", code: 422 };
+    for (const reason of ["sandbox_stopping", "sandbox_snapshotting"]) {
+      vercel({ ...world, reason });
+      expect(await call(asked)).toMatchObject({ status: 409, error: { code: "asleep" } });
+    }
+    vercel({ ...world, reason: "unprocessable" });
+    expect(await call(asked)).toMatchObject({ status: 502, error: { code: "failed" } });
   });
 
   it("keeps the token and Vercel's own words out of answers and logs", async () => {

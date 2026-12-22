@@ -206,8 +206,47 @@ describe("creationSteps", { timeout: 30_000 }, () => {
     const latest = await commit(upstream, "b", "second commit\n");
     const { result, path, detail } = await create(root, "renamed");
     expect(result).toEqual({ ok: true });
-    expect(detail("start")).toBe("origin's default branch is main now, so it fetched main.");
+    expect(detail("start")).toBe(
+      "origin's default branch is main now. Fetched main from origin. Run git remote set-head origin --auto so Changes compares with it too.",
+    );
     expect(await git(path, ["rev-parse", "HEAD"])).toBe(latest);
+  });
+
+  it("follows the remote's default branch after it moved and the old one stayed", async () => {
+    const upstream = await repository("upstream");
+    await commit(upstream, "a", "first commit\n");
+    const root = join(base, "repo");
+    await run("git", ["clone", "-q", upstream, root], { env: gitEnvironment() });
+    await git(upstream, ["switch", "-q", "-c", "dev"]);
+    const latest = await commit(upstream, "b", "second commit\n");
+    const { result, path, detail } = await create(root, "moved");
+    expect(result).toEqual({ ok: true });
+    expect(detail("start")).toBe(
+      "origin's default branch is dev now. Fetched dev from origin. Run git remote set-head origin --auto so Changes compares with it too.",
+    );
+    expect(await git(path, ["rev-parse", "HEAD"])).toBe(latest);
+    await git(root, ["remote", "set-head", "origin", "--auto"]);
+    expect((await create(root, "caught-up")).detail("start")).toBe("Fetched dev from origin.");
+  });
+
+  it("fetches a chosen remote branch, and keeps the copy once the remote drops it", async () => {
+    const upstream = await repository("upstream");
+    await commit(upstream, "a", "first commit\n");
+    await git(upstream, ["switch", "-q", "-c", "dev"]);
+    const root = join(base, "repo");
+    await run("git", ["clone", "-q", upstream, root], { env: gitEnvironment() });
+    const latest = await commit(upstream, "b", "second commit\n");
+    const start: StartChoice = { kind: "ref", ref: "refs/remotes/origin/dev" };
+    const fresh = await create(root, "chosen", start);
+    expect(fresh.detail("start")).toBe("Fetched dev from origin.");
+    expect(await git(fresh.path, ["rev-parse", "HEAD"])).toBe(latest);
+    await git(upstream, ["switch", "-q", "main"]);
+    await git(upstream, ["branch", "-q", "-D", "dev"]);
+    const kept = await create(root, "kept", start);
+    expect(kept.detail("start")).toBe(
+      "origin has no branch named dev, so it starts from origin/dev as last fetched.",
+    );
+    expect(await git(kept.path, ["rev-parse", "HEAD"])).toBe(latest);
   });
 
   it("starts from a chosen branch", async () => {
@@ -693,7 +732,7 @@ describe("creationSteps", { timeout: 30_000 }, () => {
     const { result, path, detail } = await create(root, "offline");
     expect(result).toEqual({ ok: true });
     expect(detail("start")).toBe(
-      "Couldn't reach origin, so it starts from origin/main as last fetched.",
+      "Couldn't fetch main from origin, so it starts from origin/main as last fetched.",
     );
     expect(await git(path, ["rev-parse", "HEAD"])).toBe(first);
   });
@@ -710,7 +749,7 @@ describe("creationSteps", { timeout: 30_000 }, () => {
       ok: false,
       step: "start",
       sentence:
-        "Satellite couldn't reach origin and has no copy of main yet. Connect, or start from a branch you have.",
+        "Satellite couldn't fetch main from origin and has no copy of main yet. Check your connection and try again, or start from a branch you have.",
       undone: true,
       left: null,
     });
