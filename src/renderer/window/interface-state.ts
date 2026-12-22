@@ -4,13 +4,14 @@ import { invoke } from "../bridge/bridge-client.ts";
 import type { Notify } from "../ui/toast.tsx";
 
 type Change = InterfaceState | ((current: InterfaceState) => InterfaceState);
+export type UpdateInterface = (change: Change, persist: boolean) => void;
 
 export function useInterfaceState(
   initial: InterfaceState,
   notify: Notify,
 ): {
   state: InterfaceState;
-  update: (change: Change, persist: boolean) => void;
+  update: UpdateInterface;
 } {
   const [state, setState] = useState(initial);
   const latest = useRef(initial);

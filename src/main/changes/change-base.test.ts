@@ -201,6 +201,34 @@ describe("a workspace cut from another branch", { timeout: 60_000 }, () => {
     expect(await baseOf(work)).toBe("origin/main");
   });
 
+  it("still knows a branch cut from the workspace after the workspace's last commit is amended", async () => {
+    const { git, root, commit, cut, baseOf } = await team();
+    const work = await cut("work", "origin/main");
+    await commit(work, "one");
+    await commit(work, "two");
+    await git(root, "switch", "-q", "-c", "trying", "work");
+    await git(work, "commit", "-q", "--amend", "-m", "two again");
+    expect(await baseOf(work)).toBe("origin/main");
+    await commit(work, "three");
+    expect(await baseOf(work)).toBe("origin/main");
+  });
+
+  it.each(["rebase", "merge"])(
+    "keeps the branch it came from after a %s, though this clone checked it out later",
+    async (join) => {
+      const { git, root, upstream, commit, cut, baseOf } = await team();
+      const work = await cut("work", "origin/dev");
+      await commit(work, "mine");
+      await git(upstream, "switch", "-q", "dev");
+      await commit(upstream, "dev-more");
+      await git(root, "fetch", "-q");
+      await git(root, "switch", "-q", "dev");
+      expect(await baseOf(work)).toBe("origin/dev");
+      await git(work, join, "-q", "origin/dev");
+      expect(await baseOf(work)).toBe("origin/dev");
+    },
+  );
+
   it.skipIf(process.platform === "win32")(
     "never runs a program the repository's config names while it looks for the closer branch",
     async () => {

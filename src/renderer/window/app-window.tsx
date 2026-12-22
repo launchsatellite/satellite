@@ -1,16 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { flushSync } from "react-dom";
 import {
-  type CloudAct,
   type CloudCopyView,
-  type CloudSize,
   interfaceLimits,
   type AgentKey,
   type CustomAgent,
   type ChangesView as ChangesShown,
   type InterfaceState,
   type ProjectView,
-  type ThemeChoice,
   type WindowFrame,
   type WorkspaceKey,
   type WorkspaceRef,
@@ -27,12 +23,11 @@ import { sideOnly } from "../changes/file-diff.tsx";
 import { isWhole } from "../changes/change-words.ts";
 import { isUnopened } from "../changes/opened-files.ts";
 import { changesPlace, filesOf, useChanges, workspacePlace } from "../changes/use-changes.ts";
-import { useOpenDiffs } from "../changes/use-open-diffs.ts";
 import { usePaneNotes } from "../changes/use-pane-notes.ts";
 import { useReview, useVisit } from "../changes/use-review.ts";
 import { useReviewNotes } from "../changes/use-review-notes.ts";
 import { FilesView } from "../files/files-view.tsx";
-import { createCommandRegistry, type Command } from "../commands/command-registry.ts";
+import { createCommandRegistry } from "../commands/command-registry.ts";
 import { CommandButton, CommandsProvider } from "../commands/commands-context.tsx";
 import { GuideLayer } from "../guide/guide-layer.tsx";
 import {
@@ -54,14 +49,12 @@ import {
 } from "../inbox/inbox.ts";
 import type { ShownFile } from "../files/files-view.tsx";
 import { useFileSearch } from "../files/use-file-search.ts";
-import { useFileTabs } from "../files/use-file-tabs.ts";
 import { forgetTrees } from "../files/tree-memory.ts";
 import { RunningPanel, RunningSummary } from "../processes/running-panel.tsx";
 import { portLinkSentence } from "../processes/process-words.ts";
 import { useProcesses } from "../processes/use-processes.ts";
 import { Palette, type PaletteMode, type SwitcherItem } from "../palette/palette.tsx";
 import { PasteDialog } from "../terminal/paste-dialog.tsx";
-import { focusColumn } from "./focus-column.ts";
 import { folderDropLabel, useFolderDrop } from "../projects/folder-drop.ts";
 import { Sidebar } from "../projects/sidebar.tsx";
 import { DeckPlate } from "../deck/deck-plate.tsx";
@@ -75,9 +68,7 @@ import {
   usePullRequests,
   type PullRequestEntry,
 } from "../pull-request/use-pull-requests.ts";
-import { profileLimits } from "../../shared/profiles.ts";
 import { repeatedNames, shownParent, shownProject } from "../../shared/project-names.ts";
-import { curatedThemes } from "../../shared/themes/curated-themes.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { useProjects, workspaceLabel } from "../projects/use-projects.ts";
 import { holderOf, workspaceGroups } from "../projects/workspace-groups.ts";
@@ -140,9 +131,10 @@ import { useCloud } from "../cloud/use-cloud.ts";
 import { CloudHeader, CloudWaiting } from "../cloud/cloud-centre.tsx";
 import { CopySettings, CopySettingsPage } from "../cloud/copy-settings.tsx";
 import { CloudPanel, CloudSummary } from "../cloud/cloud-panel.tsx";
-import { isOpen, isPro, type CopyAct } from "../cloud/cloud-words.ts";
+import { isOpen, isPro } from "../cloud/cloud-words.ts";
 import { CloudActDialog } from "../cloud/cloud-act-dialog.tsx";
 import { cloudPlace, stillReads } from "../cloud/cloud-places.ts";
+import { useCloudActs } from "../cloud/use-cloud-acts.ts";
 import { useCloudPlaces } from "../cloud/use-cloud-places.ts";
 import { NewWorkspacePage } from "../workspaces/new-workspace-page.tsx";
 import { forgetDraft } from "../workspaces/request-drafts.ts";
@@ -160,8 +152,6 @@ import {
   placeOrder,
   repoTiles,
   sameRef,
-  tileCommand,
-  tileName,
   type AgentsView,
   type BoardTiles,
   type RepoTile,
@@ -170,34 +160,41 @@ import { AgentsFilter } from "../sessions/agents-filter.tsx";
 import { boardKeys } from "../board/board-layout.ts";
 import { useBoard } from "../board/use-board.ts";
 import { withUniqueTestIds } from "../ui/unique-test-ids.ts";
-import type { CentreFiles } from "../sessions/session-tabs.tsx";
 import { ColumnDivider } from "./column-divider.tsx";
-import { fitColumns, railFoldsBelow, reachableColumns, type RailShape } from "./columns.ts";
+import {
+  fitColumns,
+  railFoldsBelow,
+  reachableColumns,
+  sidebarId,
+  type RailShape,
+} from "./columns.ts";
 import { FolderMissing } from "./empty-states.tsx";
 import { useInterfaceState } from "./interface-state.ts";
+import type { Shown } from "./shown.ts";
 import { StartPage } from "./start-page.tsx";
 import { TopRow, useWindowFrame } from "./top-row.tsx";
+import { guarded } from "./commands/guarded.ts";
+import { useColumnCommands } from "./commands/use-column-commands.ts";
+import { useNavigationCommands } from "./commands/use-navigation-commands.ts";
+import { useProjectCommands } from "./commands/use-project-commands.ts";
+import { useSessionCommands } from "./commands/use-session-commands.ts";
+import { useSettingsCommands } from "./commands/use-settings-commands.ts";
+import { useStartCommands } from "./commands/use-start-commands.ts";
+import { useTileCommands } from "./commands/use-tile-commands.ts";
+import { useViewCommands } from "./commands/use-view-commands.ts";
+import { useWorkCommands } from "./commands/use-work-commands.ts";
+import { useCentreTabs } from "./use-centre-tabs.ts";
+import {
+  archivedMergedSentence,
+  archivedSentence,
+  forgotSentence,
+  needsYouBehind,
+  terminalLinkSentence,
+  viewLinkSentence,
+} from "./window-words.ts";
 import { zoomCommands } from "./zoom-commands.ts";
 
-type CommandSpec = Omit<Command, "run"> & { run: () => void | Promise<void> };
-type Shown =
-  | { kind: "settings"; section?: string }
-  | { kind: "profile"; id: string | null; key: string }
-  | { kind: "agents" }
-  | { kind: "inbox" }
-  | { kind: "repo"; projectId: string; section?: string }
-  | { kind: "new-workspace"; projectId: string }
-  | { kind: "cloud-copy"; projectId: string }
-  | { kind: "copy-settings"; copyId: string };
-
 const onlyCloud: ReadonlySet<PanelId> = new Set(["cloud"]);
-interface AskedAct {
-  id: string;
-  act: CloudAct;
-  madeAt: number | null;
-  since: number;
-  returnFocusTo: string;
-}
 interface AppWindowProps {
   initial: InterfaceState;
   frame: WindowFrame | null;
@@ -205,44 +202,8 @@ interface AppWindowProps {
   notices: readonly string[];
 }
 
-const commandFailure = "Satellite couldn't finish that. Try again.";
-const terminalLinkSentence =
-  "The text in the terminal points to this address. Check it before you open it.";
-const notificationsOff = "Notifications are off. The sidebar still shows what needs you.";
-const notificationsOn = "Notifications are on for every workspace that needs you.";
 const noCopies: readonly CloudCopyView[] = [];
 const release = releasePage(satelliteVersion);
-const answerCardsOff = "Answer cards are off. Inbox still shows what needs you.";
-const answerCardsOn =
-  "Answer cards are on. An agent you can't see shows at the bottom right when it needs you.";
-const sidebarId = "sidebar";
-const keepPage = new Set<string>([
-  "palette.commands",
-  "palette.switcher",
-  "agents.show",
-  "inbox.show",
-  "project.agents",
-  "settings.show",
-  "workspace.new",
-  "project.add",
-  "project.remove",
-  "project.pin",
-  "focus.sidebar",
-  "sidebar.toggle",
-  "rail.toggle",
-  "notifications.on",
-  "notifications.off",
-  "answer-cards.on",
-  "answer-cards.off",
-  "updates.restart",
-  "updates.changes",
-  "theme.system",
-  "theme.light",
-  "theme.dark",
-  ...curatedThemes.map(({ id }) => `theme.${id}`),
-]);
-const needsYouBehind = "A workspace needs you. Inbox lists it once you are back.";
-
 function firstVisible(selectors: readonly string[]): HTMLElement | undefined {
   for (const selector of selectors) {
     const found = [...document.querySelectorAll<HTMLElement>(selector)].find((element) =>
@@ -253,73 +214,8 @@ function firstVisible(selectors: readonly string[]): HTMLElement | undefined {
   return undefined;
 }
 
-function forgotSentence(name: string, workspaces: number, worktrees: string | undefined): string {
-  if (workspaces === 0) return `Satellite removed ${name}. Its folder is untouched.`;
-  const counted = workspaces === 1 ? "1 workspace" : `${String(workspaces)} workspaces`;
-  const kept =
-    worktrees === undefined
-      ? "Every folder stays where it is."
-      : workspaces === 1
-        ? `The workspace's folder stays in ${worktrees} in the Satellite home.`
-        : `The workspaces' folders stay in ${worktrees} in the Satellite home.`;
-  return `Satellite removed ${name} and its ${counted}. ${kept}`;
-}
-
-function archivedSentence(name: string, branch: string | null, leftover: string | null): string {
-  if (leftover !== null) {
-    return `Satellite archived ${name}, but some files couldn't be deleted and stayed in ${leftover} in the Satellite home.`;
-  }
-  return branch === null
-    ? `Satellite archived ${name}.`
-    : `Satellite archived ${name}. The branch ${branch} stays.`;
-}
-
 function mergedOn(entry: PullRequestEntry | undefined, workspace: WorkspaceView): boolean {
   return foundOf(entry)?.state === "merged" && entry?.branch === workspace.branch;
-}
-
-function archivedMergedSentence(archived: readonly ArchivedWorkspace[], failed: number): string {
-  const [only] = archived;
-  if (only !== undefined && archived.length === 1 && failed === 0) {
-    return archivedSentence(String(only.workspace.name), only.workspace.branch, only.leftover);
-  }
-  const leftovers = archived.flatMap(({ leftover }) => (leftover === null ? [] : [leftover]));
-  const counted =
-    failed === 0
-      ? `${String(archived.length)} workspaces`
-      : `${String(archived.length)} of ${String(archived.length + failed)} workspaces`;
-  const rest = failed === 0 ? "" : ", the dialog says why the rest stayed";
-  return leftovers.length > 0
-    ? `Satellite archived ${counted}${rest}, but some files couldn't be deleted and stayed in ${leftovers.join(", ")} in the Satellite home.`
-    : `Satellite archived ${counted}${rest}, and their branches stay.`;
-}
-
-function guarded(
-  specs: readonly CommandSpec[],
-  notify: Notify,
-  modal: boolean,
-  leavePage: () => void,
-): Command[] {
-  const fail = (error: unknown) => {
-    console.error("A command failed", error);
-    notify(commandFailure, "error");
-  };
-  return specs.map((spec) => ({
-    ...spec,
-    available: spec.available && !modal,
-    run: () => {
-      if (!keepPage.has(spec.id)) leavePage();
-      try {
-        void Promise.resolve(spec.run()).catch(fail);
-      } catch (error) {
-        fail(error);
-      }
-    },
-  }));
-}
-
-function viewLinkSentence(title: string): string {
-  return `${visibleText(title)} asks to open this address in your browser.`;
 }
 
 function contextOf(
@@ -413,7 +309,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const cloudNow = useCloud();
   const cloud = cloudNow ?? null;
   const cloudPlaces = useCloudPlaces(cloud, projects);
-  const { copyOf, projectOf, alone, signedOut, learn } = cloudPlaces;
+  const { copyOf, projectOf, alone, signedOut } = cloudPlaces;
   const places = useMemo(
     () => placesOf(projects, deck)?.concat(cloudPlaces.places),
     [projects, deck, cloudPlaces],
@@ -816,51 +712,12 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     const copy = copyOf.get(projectId);
     if (copy !== undefined) select({ projectId: toCloud ? copy.id : projectId, workspace: "main" });
   };
-  const [cloning, setCloning] = useState<{ id: string; name: string } | null>(null);
-  const cloneCopy = (copy: CloudCopyView) => {
-    const { repository } = copy;
-    if (repository === null) return;
-    setCloning({ id: copy.id, name: cloudPlace(copy).name });
-    void clone(repository).then((cloned) => {
-      setCloning(null);
-      if (cloned === undefined) return;
-      const { project, folder } = cloned;
-      learn(project.id, repository);
-      setCloudFront((current) => new Set(current).add(project.id));
-      setLanded((count) => count + 1);
-      notify(`Cloned ${project.name} into ${folder}.`, "info");
-    });
+  const landCloned = (projectId: string) => {
+    setCloudFront((current) => new Set(current).add(projectId));
+    setLanded((count) => count + 1);
   };
-  const cancelClone = () => {
-    void invoke("cloud.clone-cancel", {}).then((answer) => {
-      if (!answer.ok) notify(answer.error.message, "error");
-    });
-  };
-  const [askedAct, setAskedAct] = useState<AskedAct | null>(null);
-  const foundCopy =
-    askedAct === null || signedOut ? undefined : cloudPlaces.copies.get(askedAct.id);
-  const isAsked = foundCopy?.madeAt === askedAct?.madeAt && foundCopy?.since === askedAct?.since;
-  const askedCopy = isAsked ? foundCopy : undefined;
-  if (askedAct !== null && askedCopy === undefined) setAskedAct(null);
-  const actOn = (copy: CloudCopyView, act: CloudAct, size: CloudSize | null = null) => {
-    setAskedAct(null);
-    const { id, unpushed, madeAt, since } = copy;
-    if (madeAt === null) return;
-    void invoke("cloud.act", { copy: id, act, unpushed, size, madeAt, since }).then((answer) => {
-      if (!answer.ok) notify(answer.error.message, "error");
-    });
-  };
-  const keepCopy = ({ id, madeAt, since }: CloudCopyView) => {
-    if (madeAt === null) return;
-    void invoke("cloud.tune", { copy: id, keep: true, run: { madeAt, since } }).then((answer) => {
-      if (!answer.ok) notify(answer.error.message, "error");
-    });
-  };
-  const askAct = (copy: CloudCopyView, { act, asks }: CopyAct, returnFocusTo: string) => {
-    if (asks) {
-      setAskedAct({ id: copy.id, act, madeAt: copy.madeAt, since: copy.since, returnFocusTo });
-    } else actOn(copy, act);
-  };
+  const cloudActs = useCloudActs({ places: cloudPlaces, clone, onCloned: landCloned, notify });
+  const { askAct, keepCopy, askedAct, askedCopy } = cloudActs;
   const showDeck = useCallback(() => {
     setPalette(null);
     void openDeck().then((opened) => {
@@ -1004,15 +861,6 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const agentsOf = page?.kind === "agents" || boardShown ? onlyProject : undefined;
   const aboutRepo =
     openPage?.kind === "copy-settings" ? undefined : (pageRepo ?? agentsOf ?? removable);
-  const aboutPinned = aboutRepo !== undefined && pinned.has(aboutRepo.id);
-  const isPinned = removable !== undefined && pinned.has(removable.id);
-  const removableGroup = projects?.filter(({ id }) => pinned.has(id) === isPinned) ?? [];
-  const removableAt = removableGroup.findIndex(({ id }) => id === removable?.id);
-  const above = removableGroup[removableAt - 1]?.id;
-  const twoBelow =
-    removableAt === -1 || removableGroup[removableAt + 1] === undefined
-      ? undefined
-      : (removableGroup[removableAt + 2]?.id ?? null);
   const workspaceHome = agentsOf ?? selectedProject;
   const homeId = workspaceHome && (projectOf(workspaceHome.id) ?? workspaceHome.id);
   const present = projects?.filter((project) => project.missing === null);
@@ -1048,10 +896,6 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const [diffInline, setDiffInline] = useState(false);
   const [diffNarrow, setDiffNarrow] = useState(true);
   const [fileHost, setFileHost] = useState<HTMLDivElement | null>(null);
-  const [front, setFront] = useState<{ place: string; tab: "file" | "diff" | "view" } | null>(null);
-  const [openViews, setOpenViews] = useState<
-    ReadonlyMap<string, { keys: readonly string[]; active: string }>
-  >(new Map());
   const [fileShown, setFileShown] = useState<ShownFile | null>(null);
   const changesHere =
     folderHere && !checking && (copyHere === undefined || isOpen(copyHere))
@@ -1188,15 +1032,42 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
         : [],
     );
   }, [projects, pullRequests]);
+  const listedWorkspace = useCallback(
+    ({ projectId, workspace }: WorkspaceRef) =>
+      (places ?? []).some(
+        (project) =>
+          project.id === projectId && project.workspaces.some((listed) => listed.key === workspace),
+      ),
+    [places],
+  );
+  const leave = useCallback(() => {
+    setBoardView(null);
+    setPage((shown) => (creating ? shown : null));
+  }, [creating]);
+  const tabs = useCentreTabs({
+    here: changesHere,
+    gitHere,
+    sessionHere,
+    sessions,
+    state,
+    update,
+    isListed,
+    listedWorkspace,
+    views: tabViews,
+    viewsOpenable,
+    leave,
+  });
   const {
     diff,
     opened,
-    open: openDiffTab,
-    close: closeDiff,
-    see: seeDiff,
-  } = useOpenDiffs(gitHere, isListed);
-  const frontHere = hereText !== null && front?.place === hereText ? front.tab : null;
-  const diffFront = frontHere === "diff" && diff !== null;
+    diffFront,
+    fileFront,
+    viewFront,
+    openFile,
+    openDiff,
+    openView,
+    showSessions,
+  } = tabs;
   const diffShown = diffFront && sessionsShown && page === null && !tiled;
   const visit = useVisit(diff, diffShown);
   const visitIn = (view: ChangesShown) => (diff?.view === view ? visit : null);
@@ -1269,55 +1140,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       setNoBase(next);
     }
   }
-  const listedWorkspace = useCallback(
-    ({ projectId, workspace }: WorkspaceRef) =>
-      (places ?? []).some(
-        (project) =>
-          project.id === projectId && project.workspaces.some((listed) => listed.key === workspace),
-      ),
-    [places],
-  );
   const fileSearch = useFileSearch(changesHere, palette === "files");
-  const fileTabs = useFileTabs(state, update, changesHere, listedWorkspace);
-  const openFileTab = fileTabs.open;
-  const activateFileTab = fileTabs.activate;
-  const fileFront = frontHere === "file" && fileTabs.active !== null;
-  const sessionMark = {
-    place: hereText,
-    active: sessionHere === undefined ? undefined : sessions.activeOf(sessionHere),
-    count: sessionHere === undefined ? 0 : sessions.tabsOf(sessionHere).length,
-  };
-  const [seenMark, setSeenMark] = useState(sessionMark);
-  const closedOne = seenMark.place === hereText && sessionMark.count < seenMark.count;
-  if (
-    seenMark.place !== hereText ||
-    seenMark.active !== sessionMark.active ||
-    seenMark.count !== sessionMark.count
-  ) {
-    setSeenMark(sessionMark);
-    if (!closedOne) setFront(null);
-  }
-  const openFile = useCallback(
-    (path: string) => {
-      setBoardView(null);
-      setPage((shown) => (creating ? shown : null));
-      openFileTab(path);
-      setFront(hereText === null ? null : { place: hereText, tab: "file" });
-    },
-    [openFileTab, hereText, creating],
-  );
-  const openDiff = useCallback(
-    (view: ChangesShown, path: string) => {
-      setBoardView(null);
-      setPage((shown) => (creating ? shown : null));
-      openDiffTab(view, path);
-      setFront(hereText === null ? null : { place: hereText, tab: "diff" });
-    },
-    [openDiffTab, hereText, creating],
-  );
-  const showSessions = useCallback(() => {
-    setFront(null);
-  }, []);
   const findWorkspace = useCallback(
     (ref: WorkspaceRef) => {
       const project = projects?.find(({ id }) => id === ref.projectId);
@@ -1359,48 +1182,6 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     onOpen: openDiff,
     notify,
   });
-  const viewsHere = hereText === null ? undefined : openViews.get(hereText);
-  const openHere = (viewsHere?.keys ?? []).flatMap((key) =>
-    tabViews.filter((view) => view.key === key),
-  );
-  const activeView = openHere.find((view) => view.key === viewsHere?.active) ?? openHere.at(-1);
-  const viewFront = frontHere === "view" ? activeView : undefined;
-  const openView = useCallback(
-    (key: string) => {
-      if (hereText === null) return;
-      setBoardView(null);
-      setPage((shown) => (creating ? shown : null));
-      setOpenViews((current) => {
-        const keys = current.get(hereText)?.keys ?? [];
-        return new Map(current).set(hereText, {
-          keys: keys.includes(key) ? keys : [...keys, key],
-          active: key,
-        });
-      });
-      setFront({ place: hereText, tab: "view" });
-    },
-    [hereText, creating],
-  );
-  const closeView = useCallback(
-    (key: string) => {
-      if (hereText === null) return;
-      setOpenViews((current) => {
-        const shown = current.get(hereText);
-        if (shown === undefined) return current;
-        const keys = shown.keys.filter((each) => each !== key);
-        const next = new Map(current);
-        if (keys.length === 0) next.delete(hereText);
-        else
-          next.set(hereText, {
-            keys,
-            active: shown.active === key ? (keys.at(-1) ?? "") : shown.active,
-          });
-        return next;
-      });
-      if (activeView?.key === key && frontHere === "view") setFront(null);
-    },
-    [hereText, activeView, frontHere],
-  );
   const review = useReview({
     diff,
     files: diff === null ? [] : filesOf(changesIn[diff.view].list),
@@ -1408,7 +1189,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     answeredVisit: diff === null ? null : changesIn[diff.view].answeredVisit,
     front: diffShown,
     opened,
-    onSee: seeDiff,
+    onSee: tabs.seeDiff,
     onOpen: openDiff,
   });
   const mainIsBase = mainHere && branchChanges.error === null && branchReason === "main-workspace";
@@ -1456,44 +1237,6 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
         });
   const layoutShown =
     diffShown && !diffNarrow && review.shown !== null && sideOnly(review.shown.letter) === null;
-  const centreFiles: CentreFiles = {
-    paths: fileTabs.paths,
-    active: fileTabs.active,
-    front: fileFront,
-    onActivate: (index) => {
-      activateFileTab(index);
-      setFront(hereText === null ? null : { place: hereText, tab: "file" });
-    },
-    onClose: fileTabs.close,
-    diff:
-      diff === null
-        ? null
-        : {
-            path: diff.path,
-            front: diffFront,
-            onActivate: () => {
-              setFront(hereText === null ? null : { place: hereText, tab: "diff" });
-            },
-            onClose: closeDiff,
-          },
-    views: {
-      open: openHere,
-      offered: viewsOpenable ? tabViews : [],
-      front: viewFront?.key ?? null,
-      onOpen: openView,
-      onActivate: (key) => {
-        if (hereText === null) return;
-        setOpenViews((current) => {
-          const shown = current.get(hereText);
-          return shown === undefined
-            ? current
-            : new Map(current).set(hereText, { ...shown, active: key });
-        });
-        setFront({ place: hereText, tab: "view" });
-      },
-      onClose: closeView,
-    },
-  };
   const openedByName = useRef<string | null>(null);
   const openFound = useCallback(
     (path: string) => {
@@ -1529,11 +1272,6 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     };
   }, [fileShown]);
   const shownPullRequestUrl = shownPullRequest?.url ?? null;
-  const activeAt = tabsHere.findIndex((tab) => tab.key === activeSession);
-  const neighbour = (step: number) =>
-    tabsHere.length < 2 ? undefined : tabsHere.at((activeAt + step) % tabsHere.length)?.key;
-  const nextSession = neighbour(1);
-  const previousSession = neighbour(-1);
   const [sessionMoved, setSessionMoved] = useState({ text: "", count: 0 });
   const moveTab = sessions.move;
   const moveSession = useCallback(
@@ -1553,9 +1291,6 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     },
     [allSessions, moveTab],
   );
-  const leftSession = activeAt > 0 ? tabsHere[activeAt - 1]?.key : undefined;
-  const canMoveRight = activeAt !== -1 && activeAt < tabsHere.length - 1;
-  const pastRightSession = canMoveRight ? (tabsHere[activeAt + 2]?.key ?? null) : undefined;
   const settingsShown = page?.kind === "settings";
   const modal =
     archiving !== null ||
@@ -1974,683 +1709,177 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     ].map((view) => view.extensionId),
     viewContext,
   );
-  const viewCommands = useMemo(
-    (): Command[] => [
-      ...railViews.map((view): Command => ({
-        id: `extension.show-${view.testKey}`,
-        title: `Show ${visibleText(view.title)}`,
-        available: !nothingOpen && copyHere === undefined && !checking,
-        run: () => {
-          setPalette(null);
-          showRail();
-          showRailTab(view.key);
-        },
-      })),
-      ...tabViews.map((view): Command => ({
-        id: `extension.open-${view.testKey}`,
-        title: `Open ${visibleText(view.title)}`,
-        available: viewsOpenable,
-        run: () => {
-          setPalette(null);
-          openView(view.key);
-        },
-      })),
-      {
-        id: "extension.reload",
-        title: "Reload this view",
-        available: shownViews !== "",
-        run: () => {
-          for (const key of shownViews.split("\n")) reloadView(key);
-        },
-      },
-    ],
-    [
-      railViews,
-      tabViews,
-      nothingOpen,
-      copyHere,
-      checking,
-      viewsOpenable,
-      shownViews,
-      showRail,
-      showRailTab,
-      openView,
-      reloadView,
-    ],
-  );
-  const registry = useMemo(() => {
-    const theme = (choice: ThemeChoice) => () => {
-      update((current) => ({ ...current, theme: choice }), true);
-    };
-    const newSession = (agent: AgentKey) => () => {
-      if (sessionHere === undefined) return;
-      if (openSession(sessionHere, agent, false)) setPalette(null);
-      else notify(tabLimitSentence, "error");
-    };
-    const notifications = (on: boolean) => () => {
-      update((current) => ({ ...current, notifications: on }), true);
-      notify(on ? notificationsOn : notificationsOff, "info");
-    };
-    const answerCards = (on: boolean) => () => {
-      update((current) => ({ ...current, answerCards: on }), true);
-      notify(on ? answerCardsOn : answerCardsOff, "info");
-    };
-    return createCommandRegistry(
-      guarded(
-        [
-          {
-            id: "palette.commands",
-            title: "Open the command menu",
-            shortcut: { key: "k" },
-            available: true,
-            run: () => {
-              setPalette((open) => (open === "commands" ? null : "commands"));
-            },
-          },
-          {
-            id: "project.add",
-            title: "Add a project",
-            shortcut: { key: "o" },
-            available: true,
-            run: async () => {
-              dismissToast();
-              showSidebar();
-              open(await add());
-            },
-          },
-          {
-            id: "project.about",
-            title: "Project settings",
-            available: aboutRepo !== undefined,
-            run: () => {
-              if (aboutRepo !== undefined) openAbout(aboutRepo);
-            },
-          },
-          {
-            id: "project.remove",
-            title: "Remove this project",
-            available: aboutRepo !== undefined,
-            run: () => {
-              if (aboutRepo !== undefined) removeFromWindow(aboutRepo);
-            },
-          },
-          {
-            id: "project.pin",
-            title: aboutPinned ? "Unpin this project" : "Pin this project",
-            available: aboutRepo !== undefined,
-            run: () => {
-              if (aboutRepo !== undefined) pin(aboutRepo.id, !aboutPinned);
-            },
-          },
-          {
-            id: "project.up",
-            title: "Move this project up",
-            available: above !== undefined,
-            run: () => {
-              if (removable !== undefined && above !== undefined) {
-                moveProject(removable.id, above, isPinned);
-              }
-            },
-          },
-          {
-            id: "project.down",
-            title: "Move this project down",
-            available: twoBelow !== undefined,
-            run: () => {
-              if (removable !== undefined && twoBelow !== undefined) {
-                moveProject(removable.id, twoBelow, isPinned);
-              }
-            },
-          },
-          {
-            id: "deck.show",
-            title: "Go to the Deck",
-            shortcut: { key: "0" },
-            available: true,
-            run: showDeck,
-          },
-          {
-            id: "workspace.new",
-            title: "New workspace",
-            shortcut: { key: "n" },
-            available: newWorkspaceIn !== undefined,
-            run: () => {
-              if (newWorkspaceIn !== undefined) newWorkspace(newWorkspaceIn);
-            },
-          },
-          {
-            id: "workspace.archive",
-            title: "Archive this workspace",
-            available: archivable !== undefined,
-            run: () => {
-              if (archivable === undefined || archivableWorkspace === undefined) return;
-              setArchiving({ project: archivable, workspace: archivableWorkspace });
-            },
-          },
-          {
-            id: "workspace.archive-merged",
-            title: "Archive merged workspaces",
-            available: merged.length > 0,
-            run: () => {
-              setArchivingMerged(merged);
-            },
-          },
-          {
-            id: "session.new",
-            title: `New ${agentHere.name} session`,
-            shortcut: { key: "t" },
-            available: sessionHere !== undefined && canStartHere,
-            run: newSession(agentHere.agent),
-          },
-          ...choicesHere.map(({ agent, name }) => ({
-            id: `agent.${agent}` as const,
-            title: `Start ${name}`,
-            available: sessionHere !== undefined && canStartHere,
-            run: newSession(agent),
-          })),
-          {
-            id: "terminal.open",
-            title: "Open the terminal",
-            available: sessionHere !== undefined && canStartHere,
-            run: () => {
-              if (sessionHere === undefined) return;
-              if (!openTerminal(sessionHere)) {
-                notify(tabLimitSentence, "error");
-                return;
-              }
-              flushSync(() => {
-                setPalette(null);
-                setFront(null);
-                select(sessionHere);
-              });
-              focusColumn(
-                "column-centre",
-                '[data-testid="restart-terminal"], [data-testid="terminal"]:not(:has([data-testid="restart-terminal"])) textarea',
-              );
-            },
-          },
-          ...viewCommands,
-          {
-            id: "session.close",
-            title: "Close this session",
-            available: activeSession !== undefined,
-            run: () => {
-              if (activeSession !== undefined) askToCloseSession(activeSession);
-            },
-          },
-          {
-            id: "session.next",
-            title: "Go to the next session",
-            available: nextSession !== undefined,
-            run: () => {
-              if (nextSession === undefined) return;
-              if (boardShown) bring(nextSession, focusedKey);
-              activateSession(nextSession);
-            },
-          },
-          {
-            id: "session.previous",
-            title: "Go to the previous session",
-            available: previousSession !== undefined,
-            run: () => {
-              if (previousSession === undefined) return;
-              if (boardShown) bring(previousSession, focusedKey);
-              activateSession(previousSession);
-            },
-          },
-          {
-            id: "session.left",
-            title: "Move this session left",
-            available: leftSession !== undefined,
-            run: () => {
-              if (activeSession !== undefined && leftSession !== undefined) {
-                moveSession(activeSession, leftSession);
-              }
-            },
-          },
-          {
-            id: "session.right",
-            title: "Move this session right",
-            available: pastRightSession !== undefined,
-            run: () => {
-              if (activeSession !== undefined && pastRightSession !== undefined) {
-                moveSession(activeSession, pastRightSession);
-              }
-            },
-          },
-          {
-            id: "inbox.next",
-            title: "Go to what needs you",
-            shortcut: { key: "j" },
-            available: nextNeed !== undefined,
-            run: () => {
-              if (nextNeed === undefined) return;
-              setWentToDone(
-                unopened.includes(nextNeed) ? workspacePlace(nextNeed.workspace) : null,
-              );
-              openFromInbox(nextNeed);
-            },
-          },
-          {
-            id: "agents.show",
-            title: "Show every agent",
-            shortcut: { key: "g" },
-            available: true,
-            run: () => {
-              setPalette(null);
-              if (page?.kind === "agents" || boardShown) {
-                closeAgents();
-                return;
-              }
-              showAgents(agentsView);
-            },
-          },
-          {
-            id: "inbox.show",
-            title: "Show Inbox",
-            available: true,
-            run: () => {
-              setPalette(null);
-              setChecking(false);
-              setBoardView(null);
-              setPage((shown) => (shown?.kind === "inbox" ? null : { kind: "inbox" }));
-            },
-          },
-          {
-            id: "project.agents",
-            title: "Show its agents",
-            available: selectedProject !== undefined && !deckHere,
-            run: () => {
-              if (selectedProject !== undefined) showProjectAgents(selectedProject.id);
-            },
-          },
-          {
-            id: "board.even-out",
-            title: "Even out the board",
-            available: boardShown && board.layout.length > 0 && !boardView.filled,
-            run: board.evenOut,
-          },
-          {
-            id: "palette.switcher",
-            title: "Go to a workspace",
-            shortcut: { key: "p" },
-            available: true,
-            run: () => {
-              setPalette((open) => (open === "switcher" ? null : "switcher"));
-            },
-          },
-          {
-            id: "sidebar.toggle",
-            title: sidebarShown ? "Hide the sidebar" : "Show the sidebar",
-            shortcut: { key: "b" },
-            available: true,
-            run: () => {
-              const inside = document.activeElement?.closest(`#${sidebarId}`) != null;
-              const showing =
-                document.activeElement?.closest("[data-testid='sidebar-show']") != null;
-              update(
-                (current) => ({
-                  ...current,
-                  sidebar: current.sidebar === "shown" ? "hidden" : "shown",
-                }),
-                true,
-              );
-              if (inside || showing)
-                focusAfterToggle({ target: inside ? "sidebar-show" : "sidebar-toggle" });
-            },
-          },
-          {
-            id: "rail.toggle",
-            title: railOpen ? "Hide the rail" : "Show the rail",
-            shortcut: { key: "e" },
-            available: !nothingOpen,
-            run: () => {
-              if (!railOpen) {
-                const opener = "[data-testid='rail-open'], [data-testid='rail-show']";
-                const showing = document.activeElement?.closest(opener) != null;
-                showRail();
-                if (showing) focusAfterToggle({ target: "rail-hide" });
-              } else {
-                const inside =
-                  document.activeElement?.closest("[data-testid='column-rail']") != null;
-                update((current) => ({ ...current, rail: "hidden" }), true);
-                if (inside) {
-                  requestAnimationFrame(() => {
-                    document.querySelector<HTMLElement>("[data-testid='rail-show']")?.focus();
-                  });
-                }
-              }
-            },
-          },
-          {
-            id: "focus.sidebar",
-            title: "Focus the sidebar",
-            available: true,
-            run: () => {
-              if (!sidebarShown) {
-                flushSync(() => {
-                  update((current) => ({ ...current, sidebar: "shown" }), true);
-                });
-              }
-              focusColumn("column-sidebar", '[aria-current="true"]');
-            },
-          },
-          {
-            id: "focus.repository",
-            title: "Focus the repository",
-            available: !nothingOpen,
-            run: () => {
-              if (!railOpen)
-                flushSync(() => {
-                  showRail();
-                });
-              focusColumn("column-rail", '[data-panel] h2 > [aria-expanded="true"]');
-            },
-          },
-          {
-            id: "focus.terminal",
-            title: "Focus the terminal",
-            available: true,
-            run: () => {
-              flushSync(() => {
-                setFront(null);
-              });
-              focusColumn("column-centre", '[data-testid="terminal"] textarea');
-            },
-          },
-          {
-            id: "settings.show",
-            title: "Open settings",
-            shortcut: { key: ",", ctrlAlone: true },
-            available: true,
-            run: () => {
-              setPalette(null);
-              setPage((shown) => (shown?.kind === "settings" ? null : { kind: "settings" }));
-            },
-          },
-          {
-            id: "profiles.new",
-            title: "New profile",
-            available: profileList.loaded && profileList.profiles.length < profileLimits.profiles,
-            run: () => {
-              setPalette(null);
-              openProfile(null);
-            },
-          },
-          {
-            id: "tools.check",
-            title: "Check git, gh and Claude Code",
-            available: true,
-            run: () => {
-              setChecking(true);
-            },
-          },
-          {
-            id: "updates.restart",
-            title: "Restart to update",
-            available: updateReady !== null,
-            run: async () => {
-              const answer = await invoke("updates.restart", {});
-              if (!answer.ok) notify(answer.error.message, "error");
-            },
-          },
-          {
-            id: "updates.changes",
-            title: `See what changed in Satellite ${satelliteVersion}`,
-            available: release !== null,
-            run: () => {
-              setPalette(null);
-              if (release !== null) askAboutLink(release.address, release.description);
-            },
-          },
-          {
-            id: "guide.show",
-            title: "Show the guide",
-            available: guideListed,
-            run: () => {
-              showSidebar();
-              showGuide();
-            },
-          },
-          {
-            id: "theme.system",
-            title: "Follow the system theme",
-            available: true,
-            run: theme("system"),
-          },
-          { id: "theme.light", title: "Use the light theme", available: true, run: theme("light") },
-          { id: "theme.dark", title: "Use the dark theme", available: true, run: theme("dark") },
-          ...curatedThemes.map(({ id, name }) => ({
-            id: `theme.${id}` as const,
-            title: `Use the ${name} theme`,
-            available: true,
-            run: theme(id),
-          })),
-          {
-            id: "notifications.off",
-            title: "Turn notifications off",
-            available: state.notifications,
-            run: notifications(false),
-          },
-          {
-            id: "notifications.on",
-            title: "Turn notifications on",
-            available: !state.notifications,
-            run: notifications(true),
-          },
-          {
-            id: "answer-cards.off",
-            title: "Turn answer cards off",
-            available: state.answerCards,
-            run: answerCards(false),
-          },
-          {
-            id: "answer-cards.on",
-            title: "Turn answer cards on",
-            available: !state.answerCards,
-            run: answerCards(true),
-          },
-          {
-            id: "files.show",
-            title: "Show the files",
-            available: shownHere,
-            run: () => {
-              showPanel("files", changesHere, true);
-            },
-          },
-          {
-            id: "changes.show",
-            title: "Show the changes",
-            available: changesListed,
-            run: () => {
-              showPanel("changes", changesHere, true);
-            },
-          },
-          {
-            id: "pull-request.show",
-            title: "Show what blocks the merge",
-            available: readyListed,
-            run: () => {
-              showPanel("ready", changesHere, true);
-            },
-          },
-          {
-            id: "processes.show",
-            title: "Show running processes",
-            available: runningListed,
-            run: () => {
-              showPanel("running", changesHere, true);
-            },
-          },
-          {
-            id: "pull-request.open",
-            title: "Open the pull request on GitHub",
-            available: shownHere && shownPullRequestUrl !== null,
-            run: () => {
-              if (shownPullRequestUrl !== null) askPullRequestLink(shownPullRequestUrl);
-            },
-          },
-          {
-            id: "files.open",
-            title: "Open a file by name",
-            shortcut: { key: "f" },
-            available: shownHere,
-            run: () => {
-              setPalette((open) => (open === "files" ? null : "files"));
-            },
-          },
-          {
-            id: "changes.branch",
-            title: "Show the branch's changes",
-            available: changesShown && changesView === "uncommitted",
-            run: () => {
-              setChangesView("branch");
-            },
-          },
-          {
-            id: "changes.uncommitted",
-            title: "Show uncommitted changes",
-            available: changesShown && changesView === "branch",
-            run: () => {
-              setChangesView("uncommitted");
-            },
-          },
-          {
-            id: "changes.inline",
-            title: "Show the diff inline",
-            available: layoutShown && !diffInline,
-            run: () => {
-              setDiffInline(true);
-            },
-          },
-          ...tiles.slice(0, 9).flatMap((tile, index) => {
-            const id = tileCommand(index);
-            return id === undefined
-              ? []
-              : [
-                  {
-                    id,
-                    title: `Focus ${tileName(tile, boardShown)}`,
-                    shortcut: { key: String(index + 1) },
-                    available: true,
-                    run: () => {
-                      focusTile(tile);
-                    },
-                  },
-                ];
-          }),
-          {
-            id: "tile.fill",
-            title:
-              boardView?.filled === true ? "Show every tile" : "Fill the centre with this tile",
-            shortcut: { key: "Enter" },
-            available: tileHere !== undefined && tiles.length > 1,
-            run: () => {
-              setBoardView((current) =>
-                current === null ? null : { ...current, filled: !current.filled },
-              );
-            },
-          },
-          {
-            id: "changes.side-by-side",
-            title: "Show the diff side by side",
-            available: layoutShown && diffInline,
-            run: () => {
-              setDiffInline(false);
-            },
-          },
-        ],
-        notify,
-        modal,
-        closePage,
-      ).concat(zoomCommands),
-    );
-  }, [
-    unopened,
-    viewCommands,
-    showDeck,
-    deckHere,
-    closePage,
-    modal,
-    bring,
-    updateReady,
-    askAboutLink,
-    focusedKey,
-    state.notifications,
-    state.answerCards,
-    agentHere,
-    choicesHere,
-    newWorkspaceIn,
-    archivable,
-    archivableWorkspace,
-    merged,
-    update,
+  const projectCommands = useProjectCommands({
+    projects,
+    pinned,
+    aboutRepo,
+    removable,
     add,
     open,
-    aboutRepo,
+    dismissToast,
+    showSidebar,
     openAbout,
     removeFromWindow,
-    removable,
-    above,
-    twoBelow,
-    moveProject,
     pin,
-    isPinned,
-    aboutPinned,
-    notify,
-    dismissToast,
+    moveProject,
+    showDeck,
+    newWorkspaceIn,
+    newWorkspace,
+    archivable,
+    archivableWorkspace,
+    askArchive,
+    merged,
+    setArchivingMerged,
+  });
+  const startCommands = useStartCommands({
     sessionHere,
     canStartHere,
-    activeSession,
-    nextSession,
-    previousSession,
-    leftSession,
-    pastRightSession,
-    moveSession,
+    agentHere,
+    choicesHere,
     openSession,
     openTerminal,
     select,
+    showSessions,
+    setPalette,
+    notify,
+  });
+  const viewCommands = useViewCommands({
+    railViews,
+    tabViews,
+    railViewsOpenable: !nothingOpen && copyHere === undefined && !checking,
+    viewsOpenable,
+    shownViews,
+    showRail,
+    showRailTab,
+    openView,
+    reloadView,
+    setPalette,
+  });
+  const sessionCommands = useSessionCommands({
+    tabsHere,
+    activeSession,
     askToCloseSession,
     activateSession,
+    moveSession,
+    boardShown,
+    bring,
+    focusedKey,
+  });
+  const navigationCommands = useNavigationCommands({
     nextNeed,
+    unopened,
+    setWentToDone,
     openFromInbox,
-    changesShown,
-    shownHere,
+    page,
+    setPage,
+    boardShown,
+    setBoardView,
+    agentsView,
+    showAgents,
+    closeAgents,
+    setChecking,
+    selectedProject,
+    deckHere,
+    showProjectAgents,
+    canEvenOut: boardShown && board.layout.length > 0 && !boardView.filled,
+    evenOut: board.evenOut,
+    setPalette,
+  });
+  const columnCommands = useColumnCommands({
+    sidebarShown,
+    railOpen,
+    nothingOpen,
+    update,
+    showRail,
+    focusAfterToggle,
+    showSessions,
+  });
+  const settingsCommands = useSettingsCommands({
+    notifications: state.notifications,
+    answerCards: state.answerCards,
+    update,
+    setPage,
+    profiles: profileList,
+    openProfile,
+    setChecking,
+    updateReady,
+    release,
+    askAboutLink,
+    guideListed,
+    showSidebar,
+    showGuide,
+    setPalette,
+    notify,
+  });
+  const workCommands = useWorkCommands({
     changesHere,
+    shownHere,
     changesListed,
     readyListed,
     runningListed,
-    railOpen,
-    nothingOpen,
-    showRail,
     showPanel,
+    shownPullRequestUrl,
+    askPullRequestLink,
+    changesShown,
     changesView,
     setChangesView,
     layoutShown,
     diffInline,
-    shownPullRequestUrl,
-    askPullRequestLink,
-    guideListed,
-    showGuide,
-    profileList,
-    openProfile,
-    sidebarShown,
-    showSidebar,
-    newWorkspace,
+    setDiffInline,
+    setPalette,
+  });
+  const tileCommands = useTileCommands({
     tiles,
     tileHere,
-    boardView,
-    focusTile,
-    page,
     boardShown,
-    agentsView,
-    showAgents,
-    closeAgents,
-    selectedProject,
-    showProjectAgents,
-    board.layout,
-    board.evenOut,
-  ]);
+    filled: boardView?.filled === true,
+    focusTile,
+    setBoardView,
+  });
+  const registry = useMemo(
+    () =>
+      createCommandRegistry(
+        guarded(
+          [
+            {
+              id: "palette.commands",
+              title: "Open the command menu",
+              shortcut: { key: "k" },
+              available: true,
+              run: () => {
+                setPalette((open) => (open === "commands" ? null : "commands"));
+              },
+            },
+            ...projectCommands,
+            ...startCommands,
+            ...viewCommands,
+            ...sessionCommands,
+            ...navigationCommands,
+            ...columnCommands,
+            ...settingsCommands,
+            ...workCommands,
+            ...tileCommands,
+          ],
+          notify,
+          modal,
+          closePage,
+        ).concat(zoomCommands),
+      ),
+    [
+      projectCommands,
+      startCommands,
+      viewCommands,
+      sessionCommands,
+      navigationCommands,
+      columnCommands,
+      settingsCommands,
+      workCommands,
+      tileCommands,
+      notify,
+      modal,
+      closePage,
+    ],
+  );
   const latestRegistry = useRef(registry);
   useEffect(() => {
     seeChanges.current = () => {
@@ -3066,7 +2295,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                 key={hereText}
                 workspace={changesHere}
                 treeShown={filesShown}
-                tabs={{ ...fileTabs, open: openFile }}
+                tabs={{ ...tabs.fileTabs, open: openFile }}
                 list={uncommittedChanges.list}
                 finished={finishedHere}
                 paneHost={fileHost}
@@ -3138,9 +2367,9 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                 tabsFor={sessions.agentsOf}
                 copyOf={copyOf}
                 alone={alone}
-                cloning={cloning}
-                onClone={cloneCopy}
-                onCancelClone={cancelClone}
+                cloning={cloudActs.cloning}
+                onClone={cloudActs.cloneCopy}
+                onCancelClone={cloudActs.cancelClone}
                 onConnect={connectCloud}
                 cloudInFront={cloudInFront}
                 onSwap={swapPlace}
@@ -3361,7 +2590,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                     holder={holderInRail}
                     lead={leadHere}
                     tiled={sessionsShown ? boardTiles : null}
-                    files={centreFiles}
+                    files={tabs.strip}
                     fileHost={setFileHost}
                     diffPane={
                       diff !== null && (
@@ -3603,12 +2832,10 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
               copy={askedCopy}
               act={askedAct.act}
               returnFocusTo={askedAct.returnFocusTo}
-              onClose={() => {
-                setAskedAct(null);
-              }}
+              onClose={cloudActs.closeAskedAct}
               pro={isPro(cloud)}
               onConfirm={(size) => {
-                actOn(askedCopy, askedAct.act, size);
+                cloudActs.actOn(askedCopy, askedAct.act, size);
               }}
             />
           )}

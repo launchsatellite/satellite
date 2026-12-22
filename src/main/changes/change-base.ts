@@ -72,16 +72,15 @@ async function heldBase(
   return pushed === null ? baseAt(root, "heads", branch, signal) : pushed;
 }
 
-async function firstCommit(
+async function heldTips(
   root: string,
   branch: string,
   signal?: AbortSignal,
-): Promise<string | null | undefined> {
+): Promise<string[] | undefined> {
   const args = ["rev-list", "--walk-reflogs", `refs/heads/${branch}`, "--"];
   const run = await runGit(root, args, gitReadMs, signal, { gitVariables: storedObjects });
   if (run === undefined) return undefined;
-  const first = run.stdout.trimEnd().split("\n").at(-1) ?? "";
-  return run.exitCode === 0 && first !== "" ? first : null;
+  return run.exitCode === 0 ? run.stdout.split("\n").filter((oid) => oid !== "") : [];
 }
 
 async function isInside(folder: string, oid: string, tip: string, signal?: AbortSignal) {
@@ -100,16 +99,14 @@ async function isCutFrom(
   const known = cuts.get(key);
   if (known !== undefined) return known;
   const [own, other] = await Promise.all([
-    firstCommit(root, branch, signal),
-    firstCommit(root, main.branch, signal),
+    heldTips(root, branch, signal),
+    heldTips(root, main.branch, signal),
   ]);
   if (own === undefined || other === undefined) return undefined;
-  if (own === null || other === null || own === other) return false;
-  const after = await isInside(root, own, other, signal);
-  const within = await isInside(root, other, head, signal);
-  if (after === undefined || within === undefined) return undefined;
-  remember(cuts, key, after && within);
-  return after && within;
+  const began = other.at(-1);
+  const cut = began !== undefined && began !== own.at(-1) && own.includes(began);
+  remember(cuts, key, cut);
+  return cut;
 }
 
 async function nearerMain(
