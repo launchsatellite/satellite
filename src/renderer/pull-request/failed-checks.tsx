@@ -36,6 +36,11 @@ function headOf(found: PullRequestFound): string {
   return `${String(found.number)}/${found.headOid ?? ""}`;
 }
 
+function changed({ head, byJob }: Logs, job: string, next: Partial<LogState>): Logs {
+  const now = byJob.get(job) ?? { open: false, answer: null };
+  return { head, byJob: new Map(byJob).set(job, { ...now, ...next }) };
+}
+
 function LogBody({ state, testId }: { state: LogState; testId: string }) {
   const { answer } = state;
   if (answer === null) {
@@ -155,23 +160,21 @@ export function FailedChecks({
   const head = headOf(found);
   const [logs, setLogs] = useState<Logs>({ head, byJob: new Map() });
   const byJob = logs.head === head ? logs.byJob : new Map<string, LogState>();
-  const change = (job: string, next: LogState) => {
-    setLogs({ head, byJob: new Map(byJob).set(job, next) });
+  const change = (job: string, next: Partial<LogState>) => {
+    setLogs((current) =>
+      changed(current.head === head ? current : { head, byJob: new Map() }, job, next),
+    );
   };
   const toggle = (job: string) => {
     const now = byJob.get(job);
     if (now !== undefined && (now.open || now.answer?.kind !== "unavailable")) {
-      change(job, { ...now, open: !now.open });
+      change(job, { open: !now.open });
       return;
     }
     change(job, { open: true, answer: null });
     void invoke("pullRequest.log", { workspace, job }).then((result) => {
       const answer = result.ok ? result.value : unreadable;
-      setLogs((current) => {
-        const asked = current.head === head ? current.byJob.get(job) : undefined;
-        if (asked === undefined) return current;
-        return { head, byJob: new Map(current.byJob).set(job, { ...asked, answer }) };
-      });
+      setLogs((current) => (current.head === head ? changed(current, job, { answer }) : current));
     });
   };
   return (
