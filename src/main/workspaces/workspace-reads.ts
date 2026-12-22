@@ -351,11 +351,19 @@ export async function readWorkspaces(
   drops: Drop[];
   adoptions: Adoption[];
   halfMade: HalfMade[];
-  listingMs: number;
+  slowestMs: number;
 }> {
-  const began = performance.now();
-  const listed = await whenGitRuns(listWorktrees(project.path));
-  const listingMs = performance.now() - began;
+  let slowestMs = 0;
+  const timed = async <T>(work: () => Promise<T>): Promise<T> => {
+    const began = performance.now();
+    try {
+      return await work();
+    } finally {
+      slowestMs = Math.max(slowestMs, performance.now() - began);
+    }
+  };
+  const inTimedSlot: Slot = (work) => inStatusSlot(() => timed(work));
+  const listed = await timed(() => whenGitRuns(listWorktrees(project.path)));
   const mainBranch =
     listed === undefined
       ? await currentBranch(project.path)
@@ -407,7 +415,7 @@ export async function readWorkspaces(
     (branch) => branch !== null,
   );
   const [tracking, [mainChanged = null, ...changed]] = await Promise.all([
-    inStatusSlot(() => whenGitRuns(readTracking(project.path, branches))),
+    inTimedSlot(() => whenGitRuns(readTracking(project.path, branches))),
     Promise.all(
       [project.path, ...live.map((entry) => entry.record.path)].map((path) =>
         inStatusSlot(() =>
@@ -419,7 +427,7 @@ export async function readWorkspaces(
   const withoutUpstream = branches.filter(
     (branch) => isBranchName(branch) && tracking?.get(branch) === null,
   );
-  const unpushed = await readUnpushed(project.path, withoutUpstream, inStatusSlot);
+  const unpushed = await readUnpushed(project.path, withoutUpstream, inTimedSlot);
   const changedOf = new Map(live.map((entry, index) => [entry.record.id, changed[index] ?? null]));
   const folderOf = (record: StoredWorkspace) => ({
     key: record.id,
@@ -455,6 +463,6 @@ export async function readWorkspaces(
     drops,
     adoptions: adopted.map((workspace) => ({ projectId: project.id, workspace })),
     halfMade,
-    listingMs,
+    slowestMs,
   };
 }
