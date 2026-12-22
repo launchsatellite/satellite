@@ -432,6 +432,22 @@ describe("createProjects", () => {
     expect(await told.promise).toBe("projects.read");
   });
 
+  it("answers an added project before a slow first read ends, so its row never waits to be picked", async () => {
+    timers.real = true;
+    const { repo } = await repoWithWorkspace();
+    const home = await homeWith([]);
+    const tracking = Promise.withResolvers<undefined>();
+    git.heldTracking = tracking.promise;
+    const projects = projectsIn(home, { patienceMs: 100 });
+    const added = await projects.add(repo);
+    expect(added.workspaces.map(({ key, unread }) => [key, unread])).toEqual([["main", true]]);
+    tracking.resolve(undefined);
+    await vi.waitFor(async () => {
+      const { projects: listed } = await projects.handlers["projects.list"]({ only: [] }, owner);
+      expect(listed[0]?.workspaces[0]?.branch).toBe("main");
+    });
+  });
+
   it("settles a change whose save never finishes, and the next change too", async () => {
     const base = await mkdtemp(join(tmpdir(), "satellite-project-save-"));
     const home = await homeWith([join(base, "a"), join(base, "b")]);

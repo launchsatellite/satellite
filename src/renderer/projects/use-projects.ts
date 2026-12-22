@@ -145,6 +145,7 @@ export function useProjects(notify: Notify): {
         ? current.map((listed) => (listed.id === project.id ? project : listed))
         : [...current, project],
     );
+    if (project.workspaces.some(({ unread }) => unread === true)) refresher.current();
     const ref: WorkspaceRef = { projectId: project.id, workspace: "main" };
     return ref;
   }, []);

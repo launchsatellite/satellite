@@ -265,7 +265,7 @@ export function createProjects({
   const held = new Set<string>();
   let changing: Promise<unknown> = Promise.resolve();
   const openReads = new Map<string, OpenRead>();
-  let round: ReadonlySet<OpenRead> = new Set();
+  let round = new Set<OpenRead>();
   const knownReads = new Map<string, KnownRead>();
   const owedReads = new Set<string>();
   const waitingPages = new Set<BridgeOwner>();
@@ -472,7 +472,15 @@ export function createProjects({
     untold.push(...droppedSentences(forgotten), ...halfMade.map(({ sentence }) => sentence));
     const slow = (answer.slowestMs ?? 0) > slowReadMs;
     const restMs = slow ? restFactor * tookMs : leastRestMs;
-    knownReads.set(project.id, { view: answer.view, slow, restsUntil: performance.now() + restMs });
+    const before = knownReads.get(project.id)?.view;
+    const known = before?.missing === null ? before.workspaces : [];
+    const workspaces = answer.view.workspaces.map((workspace) =>
+      workspace.unread === true
+        ? (known.find(({ key }) => key === workspace.key) ?? workspace)
+        : workspace,
+    );
+    const view = { ...answer.view, workspaces };
+    knownReads.set(project.id, { view, slow, restsUntil: performance.now() + restMs });
   };
   const tell = () => {
     telling ??= setTimeout(() => {
@@ -492,6 +500,7 @@ export function createProjects({
         console.error("Satellite could not read a project", error);
       })
       .finally(() => {
+        round.delete(read);
         if (openReads.get(project.id) === read) openReads.delete(project.id);
         if (waitingPages.size > 0) tell();
       });
@@ -603,7 +612,8 @@ export function createProjects({
     }
     const project = { id: randomUUID(), path: checked.root, workspaces: [] };
     await replace((latest) => [...latest, project]);
-    return (await projectAnswer(project)).view;
+    await answerWithin(openRead(project), patienceMs);
+    return shown(project);
   };
   const remove = async ({ id, path }: StoredProject): Promise<number> => {
     const name = projectName(path);
@@ -700,8 +710,8 @@ export function createProjects({
         if (only === undefined) round = new Set(openReads.values());
         await answerWithin(Promise.all(reads), patienceMs);
         const list = await current();
-        const reading = [...openReads.values()].some((read) => round.has(read));
-        if (openReads.size > 0 || owedReads.size > 0) waitingPages.add(owner);
+        const reading = round.size > 0;
+        if (reading || openReads.size > 0 || owedReads.size > 0) waitingPages.add(owner);
         const dropped = untold.slice(0, droppedLimit);
         untold = [];
         const shownNotice = noticeGiven ? null : notice;
