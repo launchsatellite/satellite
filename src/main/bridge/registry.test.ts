@@ -71,7 +71,7 @@ function spies() {
     ),
     "interface.save": vi.fn<BridgeHandler<"interface.save">>(() => Promise.resolve({})),
     "projects.list": vi.fn<BridgeHandler<"projects.list">>(() =>
-      Promise.resolve({ projects: [], notice: null, dropped: [] }),
+      Promise.resolve({ projects: [], reading: false, notice: null, dropped: [] }),
     ),
     "projects.choose": vi.fn<BridgeHandler<"projects.choose">>(() =>
       Promise.resolve({ outcome: "canceled" }),

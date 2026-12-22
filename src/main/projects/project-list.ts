@@ -2,11 +2,12 @@ import { randomUUID } from "node:crypto";
 import { realpathSync } from "node:fs";
 import { lstat, stat } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import type { BrowserWindow } from "electron";
 import type { ProjectView, WorkspaceView } from "../../shared/bridge-contract.ts";
 import { movedBefore } from "../../shared/project-order.ts";
 import { BridgeFailure } from "../../shared/bridge-failure.ts";
-import type { BridgeHandlers } from "../bridge/registry.ts";
+import type { BridgeHandlers, BridgeOwner } from "../bridge/registry.ts";
 import { isDevicePath, isInsidePath, isNetworkPath, samePath } from "../platform/paths.ts";
 import { userHomeFolder } from "../platform/satellite-home.ts";
 import {
@@ -43,12 +44,23 @@ interface ProjectsOptions {
   forgetProfile: (projectId: string) => Promise<void>;
   settleData: () => Promise<void>;
   forgetData: (projectId: string) => Promise<void>;
+  patienceMs?: number;
 }
 interface ProjectAnswer {
   view: ProjectView;
   drops: Drop[];
   adoptions: Adoption[];
   halfMade?: HalfMade[];
+  slowestMs?: number;
+}
+interface OpenRead {
+  project: StoredProject;
+  done: Promise<void>;
+}
+interface KnownRead {
+  view: ProjectView;
+  slow: boolean;
+  restsUntil: number;
 }
 interface ProjectRead {
   project: StoredProject;
@@ -81,7 +93,12 @@ export interface Projects {
 const projectReads = 8;
 const statusSlots = 8;
 const folderReadSlots = 2;
+const statusSlotsEach = 4;
 const workspaceReadMs = 15_000;
+const listPatienceMs = 250;
+const slowReadMs = 1000;
+const restFactor = 4;
+const leastRestMs = 2000;
 const saveBoundMs = 10_000;
 const nameLimit = 255;
 const droppedLimit = 20;
@@ -152,16 +169,12 @@ function withFolders(
   });
 }
 
-function direct<T>(work: () => Promise<T>): Promise<T> {
-  return work();
+function asUnread(workspace: WorkspaceView): WorkspaceView {
+  return { ...workspace, unread: true };
 }
 
-async function inBatches<T, R>(items: readonly T[], size: number, map: (item: T) => Promise<R>) {
-  const results: R[] = [];
-  for (let start = 0; start < items.length; start += size) {
-    results.push(...(await Promise.all(items.slice(start, start + size).map(map))));
-  }
-  return results;
+function direct<T>(work: () => Promise<T>): Promise<T> {
+  return work();
 }
 
 function stillHas(name: string, count: number): string {
@@ -242,6 +255,7 @@ export function createProjects({
   forgetProfile,
   settleData,
   forgetData,
+  patienceMs = listPatienceMs,
 }: ProjectsOptions): Projects {
   const file = createProjectsFile(home);
   let projects: StoredProject[] | undefined;
@@ -250,9 +264,14 @@ export function createProjects({
   let adding = false;
   const held = new Set<string>();
   let changing: Promise<unknown> = Promise.resolve();
-  let listing:
-    | { list: StoredProject[]; answer: Promise<{ projects: ProjectView[]; dropped: string[] }> }
-    | undefined;
+  const openReads = new Map<string, OpenRead>();
+  let round = new Set<OpenRead>();
+  const knownReads = new Map<string, KnownRead>();
+  const owedReads = new Set<string>();
+  const waitingPages = new Set<BridgeOwner>();
+  let telling: NodeJS.Timeout | undefined;
+  let untold: string[] = [];
+  const inReadSlot = createSlots(projectReads);
   const pendingReads = new Map<string, ProjectRead>();
   const inHungSlot = createSlots(folderReadSlots);
   const inStatusSlot = createSlots(statusSlots);
@@ -267,7 +286,9 @@ export function createProjects({
       if (missing !== null)
         return { view: unread(project, missing, home), drops: [], adoptions: [] };
       const name = projectName(project.path);
-      const read = await readWorkspaces(project, name, busy, inStatusSlot, {
+      const inOwnSlot = createSlots(statusSlotsEach);
+      const inSharedSlot: Slot = (work) => inOwnSlot(() => inStatusSlot(work));
+      const read = await readWorkspaces(project, name, busy, inSharedSlot, {
         home,
         blocked: () => creating.has(project.id),
       });
@@ -279,6 +300,7 @@ export function createProjects({
         drops: read.drops,
         adoptions: read.adoptions,
         halfMade: read.halfMade,
+        slowestMs: read.slowestMs,
       };
     });
     const read = { project, checked, answer };
@@ -312,9 +334,14 @@ export function createProjects({
     if (checked === "late")
       return { view: unread(project, "folder", home), drops: [], adoptions: [] };
     const answer = await answerWithin(latestAnswer(project, read), workspaceReadMs);
-    return answer === "late"
-      ? { view: unread(project, checked, home), drops: [], adoptions: [] }
-      : answer;
+    if (answer !== "late") return answer;
+    const view = unread(project, checked, home);
+    return {
+      view: { ...view, workspaces: view.workspaces.map(asUnread) },
+      drops: [],
+      adoptions: [],
+      slowestMs: workspaceReadMs,
+    };
   };
   const current = async () => {
     const loaded = await file.load();
@@ -374,10 +401,12 @@ export function createProjects({
         folders = latest.flatMap((project) =>
           project.workspaces.filter((workspace) => ids.has(workspace.id)).map(({ path }) => path),
         );
-        return latest.map((project) => ({
-          ...project,
-          workspaces: project.workspaces.filter((workspace) => !ids.has(workspace.id)),
-        }));
+        return latest.map((project) => {
+          const kept = project.workspaces.filter((workspace) => !ids.has(workspace.id));
+          return kept.length === project.workspaces.length
+            ? project
+            : { ...project, workspaces: kept };
+        });
       });
     } catch {
       return [];
@@ -430,27 +459,86 @@ export function createProjects({
     }
     return kept;
   };
-  const listAll = async (list: readonly StoredProject[]) => {
-    const answers = await inBatches(list, projectReads, projectAnswer);
-    const forgotten = await forget(answers.flatMap((answer) => answer.drops));
-    const adoptions = answers.flatMap((answer) => answer.adoptions);
-    const adopted = await adopt(adoptions);
-    const ids = new Set([
-      ...forgotten.map((drop) => drop.workspaceId),
-      ...adoptions.map(({ workspace }) => workspace.id).filter((id) => !adopted.has(id)),
-    ]);
-    const halfMade = answers
-      .flatMap((answer) => answer.halfMade ?? [])
-      .filter(({ path }) => !toldHalfMade.has(path));
+  const keep = async (project: StoredProject, read: OpenRead) => {
+    if (openReads.get(project.id) !== read) return;
+    const began = performance.now();
+    const answer = await projectAnswer(project);
+    const tookMs = performance.now() - began;
+    if (openReads.get(project.id) !== read) return;
+    const forgotten = await forget(answer.drops);
+    await adopt(answer.adoptions);
+    const halfMade = (answer.halfMade ?? []).filter(({ path }) => !toldHalfMade.has(path));
     for (const { path } of halfMade) toldHalfMade.add(path);
+    untold.push(...droppedSentences(forgotten), ...halfMade.map(({ sentence }) => sentence));
+    const slow = (answer.slowestMs ?? 0) > slowReadMs;
+    const restMs = slow ? restFactor * tookMs : leastRestMs;
+    const before = knownReads.get(project.id)?.view;
+    const known = before?.missing === null ? before.workspaces : [];
+    const workspaces = answer.view.workspaces.map((workspace) =>
+      workspace.unread === true
+        ? (known.find(({ key }) => key === workspace.key) ?? workspace)
+        : workspace,
+    );
+    const view = { ...answer.view, workspaces };
+    knownReads.set(project.id, { view, slow, restsUntil: performance.now() + restMs });
+  };
+  const tell = () => {
+    telling ??= setTimeout(() => {
+      telling = undefined;
+      const pages = [...waitingPages];
+      waitingPages.clear();
+      for (const page of pages) page.emit("projects.read", {});
+    }, patienceMs);
+  };
+  const openRead = (project: StoredProject): Promise<void> => {
+    const opened = openReads.get(project.id);
+    if (opened?.project === project) return opened.done;
+    const read: OpenRead = { project, done: Promise.resolve() };
+    openReads.set(project.id, read);
+    read.done = inReadSlot(() => keep(project, read))
+      .catch((error: unknown) => {
+        console.error("Satellite could not read a project", error);
+      })
+      .finally(() => {
+        round.delete(read);
+        if (openReads.get(project.id) === read) openReads.delete(project.id);
+        if (waitingPages.size > 0) tell();
+      });
+    return read.done;
+  };
+  const restOf = (id: string) => (knownReads.get(id)?.restsUntil ?? 0) - performance.now();
+  const readOnceRested = async (id: string) => {
+    if (owedReads.has(id)) return;
+    owedReads.add(id);
+    while (openReads.has(id) || restOf(id) > 0) {
+      await openReads.get(id)?.done;
+      await delay(Math.max(0, restOf(id)));
+    }
+    owedReads.delete(id);
+    const project = (await current()).find((candidate) => candidate.id === id);
+    if (project !== undefined) await openRead(project);
+  };
+  const readChanged = (project: StoredProject): Promise<void> => {
+    const { id } = project;
+    const resting = restOf(id) > 0;
+    const owed = openReads.has(id) || resting;
+    const read =
+      resting && knownReads.get(id)?.slow === true ? Promise.resolve() : openRead(project);
+    if (owed) {
+      readOnceRested(id).catch((error: unknown) => {
+        console.error("Satellite could not read a changed project again", error);
+      });
+    }
+    return read;
+  };
+  const shown = (project: StoredProject): ProjectView => {
+    const known = knownReads.get(project.id)?.view;
+    const blank = unread(project, known?.missing ?? null, home);
+    const read = new Map(known?.workspaces.map((workspace) => [workspace.key, workspace]));
     return {
-      projects: answers.map(({ view }) => ({
-        ...view,
-        workspaces: view.workspaces.filter((workspace) => !ids.has(workspace.key)),
-      })),
-      dropped: [...droppedSentences(forgotten), ...halfMade.map(({ sentence }) => sentence)].slice(
-        0,
-        droppedLimit,
+      ...blank,
+      workspaces: blank.workspaces.map(
+        (workspace) => read.get(workspace.key) ?? asUnread(workspace),
       ),
     };
   };
@@ -479,10 +567,14 @@ export function createProjects({
         if (latest.some((project) => samePath(project.path, workspace.path))) {
           throw new BridgeFailure("failed", workspaceSaveFailure);
         }
-        const withoutStale = latest.map((project) => ({
-          ...project,
-          workspaces: project.workspaces.filter((stored) => !samePath(stored.path, workspace.path)),
-        }));
+        const withoutStale = latest.map((project) => {
+          const kept = project.workspaces.filter(
+            (stored) => !samePath(stored.path, workspace.path),
+          );
+          return kept.length === project.workspaces.length
+            ? project
+            : { ...project, workspaces: kept };
+        });
         return withoutStale.map((project) => {
           if (project.id !== projectId) return project;
           if (ownCount(home, project.workspaces) >= workspaceLimit) {
@@ -520,7 +612,8 @@ export function createProjects({
     }
     const project = { id: randomUUID(), path: checked.root, workspaces: [] };
     await replace((latest) => [...latest, project]);
-    return (await projectAnswer(project)).view;
+    await answerWithin(openRead(project), patienceMs);
+    return shown((await current()).find(({ id }) => id === project.id) ?? project);
   };
   const remove = async ({ id, path }: StoredProject): Promise<number> => {
     const name = projectName(path);
@@ -548,6 +641,10 @@ export function createProjects({
       }
       return latest.filter((candidate) => candidate.id !== id);
     }, `Satellite couldn't save the project list, so ${name} stays. Anything running there has stopped.`);
+    const read = openReads.get(id);
+    if (read !== undefined) round.delete(read);
+    openReads.delete(id);
+    knownReads.delete(id);
     await forgetLook(id).catch((error: unknown) => {
       console.error("Satellite could not forget a removed project's look", error);
     });
@@ -605,18 +702,23 @@ export function createProjects({
       };
     },
     handlers: {
-      "projects.list": async () => {
-        const list = await current();
+      "projects.list": async ({ only }, owner) => {
         const { notice } = await file.load();
-        const shown = noticeGiven ? null : notice;
+        const stored = await current();
+        const reads =
+          only === undefined
+            ? stored.map(openRead)
+            : stored.filter(({ id }) => only.includes(id)).map(readChanged);
+        if (only === undefined) round = new Set(openReads.values());
+        await answerWithin(Promise.all(reads), patienceMs);
+        const list = await current();
+        const reading = round.size > 0;
+        if (reading || openReads.size > 0 || owedReads.size > 0) waitingPages.add(owner);
+        const dropped = untold.slice(0, droppedLimit);
+        untold = [];
+        const shownNotice = noticeGiven ? null : notice;
         noticeGiven = true;
-        if (listing?.list !== list) {
-          const answer = listAll(list).finally(() => {
-            if (listing?.answer === answer) listing = undefined;
-          });
-          listing = { list, answer };
-        }
-        return { ...(await listing.answer), notice: shown };
+        return { projects: list.map(shown), reading, dropped, notice: shownNotice };
       },
       "projects.choose": async () => {
         if (choosing) throw new BridgeFailure("refused", "The folder dialog is already open.");

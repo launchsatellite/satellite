@@ -1,8 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isWatched, onWatchedChange } from "../bridge/watch-news.ts";
-import type { ProjectView, WorkspaceRef, WorkspaceView } from "../../shared/bridge-contract.ts";
+import type {
+  BridgeRequest,
+  ProjectView,
+  WorkspaceRef,
+  WorkspaceView,
+} from "../../shared/bridge-contract.ts";
 import { movedBefore } from "../../shared/project-order.ts";
-import { invoke } from "../bridge/bridge-client.ts";
+import { invoke, subscribe } from "../bridge/bridge-client.ts";
 import { createSchedule, type ScheduleAnswer } from "../ui/refresh-schedule.ts";
 import type { Notify } from "../ui/toast.tsx";
 
@@ -13,8 +18,28 @@ function isVisible(): boolean {
 }
 
 export function workspaceLabel(project: ProjectView, workspace: WorkspaceView): string {
-  if (project.missing !== null) return workspace.branch ?? workspace.name ?? "main";
+  if (project.missing !== null || workspace.unread === true)
+    return workspace.branch ?? workspace.name ?? "main";
   return workspace.branch ?? workspace.name ?? "Detached";
+}
+
+function withKept(
+  current: readonly ProjectView[] | undefined,
+  answered: readonly ProjectView[],
+): ProjectView[] {
+  const before = new Map(
+    current
+      ?.filter(({ missing }) => missing === null)
+      .map((project) => [project.id, project.workspaces]),
+  );
+  return answered.map((project) => ({
+    ...project,
+    workspaces: project.workspaces.map((workspace) =>
+      workspace.unread === true
+        ? (before.get(project.id)?.find(({ key }) => key === workspace.key) ?? workspace)
+        : workspace,
+    ),
+  }));
 }
 
 export function useProjects(notify: Notify): {
@@ -40,11 +65,13 @@ export function useProjects(notify: Notify): {
   useEffect(() => {
     let stopped = false;
     let failing = false;
-    const read = async (): Promise<ScheduleAnswer> => {
+    let roundEnded: () => void = () => undefined;
+    const read = async (request: BridgeRequest<"projects.list">): Promise<ScheduleAnswer> => {
       for (;;) {
         const startedAt = changes.current;
-        const result = await invoke("projects.list", {});
+        const result = await invoke("projects.list", request);
         if (stopped) return { files: false, key: "" };
+        if (!result.ok || !result.value.reading) roundEnded();
         if (!result.ok) {
           if (!failing) notify(listFailure, "error");
           failing = true;
@@ -57,14 +84,21 @@ export function useProjects(notify: Notify): {
         if (startedAt === changes.current) {
           watchedIds.current = result.value.projects.map(({ id }) => id);
           const key = JSON.stringify(result.value.projects);
-          setProjects((current) =>
-            current !== undefined && JSON.stringify(current) === key
-              ? current
-              : result.value.projects,
-          );
+          setProjects((current) => {
+            const next = withKept(current, result.value.projects);
+            return JSON.stringify(current) === JSON.stringify(next) ? current : next;
+          });
           return { files: true, key };
         }
       }
+    };
+    const readAll = async (): Promise<ScheduleAnswer> => {
+      const ended = new Promise<void>((resolve) => {
+        roundEnded = resolve;
+      });
+      const answer = await read({});
+      await ended;
+      return answer;
     };
     const schedule = createSchedule({
       visible: isVisible,
@@ -77,7 +111,7 @@ export function useProjects(notify: Notify): {
           clearTimeout(timer);
         };
       },
-      read,
+      read: readAll,
     });
     const onVisibility = () => {
       if (isVisible()) schedule.refresh();
@@ -86,10 +120,17 @@ export function useProjects(notify: Notify): {
     refresher.current = schedule.refresh;
     window.addEventListener("focus", schedule.refresh);
     document.addEventListener("visibilitychange", onVisibility);
+    const unread = subscribe("projects.read", () => {
+      void read({ only: [] });
+    });
     schedule.start();
-    const unwatch = onWatchedChange(schedule.nudge);
+    const unwatch = onWatchedChange((changed) => {
+      schedule.nudge();
+      if (isVisible()) void read({ only: [...changed] });
+    });
     return () => {
       stopped = true;
+      unread();
       unwatch();
       schedule.stop();
       refresher.current = () => undefined;
@@ -99,7 +140,12 @@ export function useProjects(notify: Notify): {
   }, [notify]);
   const added = useCallback((project: ProjectView) => {
     changes.current += 1;
-    setProjects((current) => [...(current ?? []), project]);
+    setProjects((current = []) =>
+      current.some(({ id }) => id === project.id)
+        ? current.map((listed) => (listed.id === project.id ? project : listed))
+        : [...current, project],
+    );
+    if (project.workspaces.some(({ unread }) => unread === true)) refresher.current();
     const ref: WorkspaceRef = { projectId: project.id, workspace: "main" };
     return ref;
   }, []);
