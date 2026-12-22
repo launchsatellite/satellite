@@ -1,8 +1,14 @@
-import { app, type Session } from "electron";
+import { app, webFrameMain, type Session, type WebFrameMain } from "electron";
 import { viewClipboardAllowed } from "../platform/clipboard.ts";
 import { isViewLoad, isViewPage, leavesView, startedByWindow } from "./view-frames.ts";
 
 const unreachableProxy = "http://127.0.0.1:0";
+const loadingViews = new Map<number, string>();
+
+function viewAddress(frame: WebFrameMain | null | undefined): string | undefined {
+  if (frame === null || frame === undefined) return undefined;
+  return frame.url === "" ? loadingViews.get(frame.frameTreeNodeId) : frame.url;
+}
 
 function isEntryReload(target: string, entry: URL): boolean {
   let url: URL;
@@ -49,7 +55,7 @@ export async function hardenSession(
     event.preventDefault();
   });
   session.webRequest.onBeforeRequest(({ url, initiatorOrigin, frame }, callback) => {
-    callback({ cancel: leavesView(url, initiatorOrigin, frame?.url) });
+    callback({ cancel: leavesView(url, initiatorOrigin, viewAddress(frame)) });
   });
 }
 
@@ -66,6 +72,13 @@ export function hardenWebContents(entryUrl: string, isServed: (id: string) => bo
         ? isEntryReload(event.url, entry) && startedByWindow(event.initiator)
         : isViewLoad(event.url, event.initiator?.parent === null, event.frame?.url, isServed);
       if (!allowed) event.preventDefault();
+      else if (!event.isMainFrame && event.frame !== null) {
+        loadingViews.set(event.frame.frameTreeNodeId, event.url);
+      }
+    });
+    contents.on("did-frame-navigate", (_event, _url, _code, _status, isMainFrame, process, id) => {
+      const frame = isMainFrame ? undefined : webFrameMain.fromId(process, id);
+      if (frame !== undefined) loadingViews.delete(frame.frameTreeNodeId);
     });
     contents.on("will-attach-webview", (event) => {
       event.preventDefault();
