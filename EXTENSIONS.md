@@ -72,7 +72,7 @@ Load the runtime and the stylesheet first in every page.
 | Member | What it does |
 | --- | --- |
 | `apiVersion`, `extensionId`, `viewId` | The contract version, `1`, and which view this page is |
-| `context()`, `onContext(listener)` | The selected project's id, name and folder and the workspace's name, folder and branch, either `null` when nothing is selected. In the Deck both are named Deck, with the Deck's folder and a `null` branch |
+| `context()`, `onContext(listener)` | The selected project's id, name and folder and the workspace's name, folder and branch, either `null` when nothing is selected. In the Deck both are named Deck, with the Deck's folder and a `null` branch. The branch is also `null` until Satellite has read it, and `onContext` then tells it |
 | `theme()`, `onTheme(listener)` | `{ type, tokens }`, the theme Satellite shows, with `tokens.ground` the colour of the place the view sits in |
 | `store` | Read, write, list and remove the extension's own files, below |
 | `copy(text)` | Puts text on the clipboard |

@@ -44,6 +44,7 @@ const git = vi.hoisted(() => {
     exits: boolean;
     olderThanNul: boolean;
     held?: Promise<undefined>;
+    heldTracking?: Promise<undefined>;
   } = { runs: 0, abandon: false, exits: false, olderThanNul: false };
   return state;
 });
@@ -81,6 +82,7 @@ vi.mock("../platform/tools.ts", async (importOriginal) => {
     runTool: async (...args: Parameters<typeof actual.runTool>) => {
       const [, toolArgs] = args;
       if (toolArgs.includes("status")) await git.held;
+      if (toolArgs.includes("for-each-ref")) await git.heldTracking;
       if (git.olderThanNul && toolArgs.includes("worktree") && toolArgs.includes("-z")) {
         return Promise.resolve({ exitCode: 129, stdout: "", stderr: "error: unknown switch `z'" });
       }
@@ -129,6 +131,7 @@ afterEach(() => {
   git.abandon = false;
   git.exits = false;
   delete git.held;
+  delete git.heldTracking;
   vi.unstubAllEnvs();
 });
 
@@ -409,6 +412,25 @@ describe("createProjects", () => {
       { timeout: 8000, interval: 100 },
     );
   }, 15_000);
+
+  it("ends a whole list's round while a later change is still read, so a busy project never holds back the schedule", async () => {
+    timers.real = true;
+    const { projects, home } = await repoWithWorkspace();
+    const [project] = await projects.store.list();
+    const { handlers } = projectsIn(home, { patienceMs: 100 });
+    await handlers["projects.list"]({}, owner);
+    await vi.waitFor(async () => {
+      expect((await handlers["projects.list"]({ only: [] }, owner)).reading).toBe(false);
+    });
+    const tracking = Promise.withResolvers<undefined>();
+    git.heldTracking = tracking.promise;
+    const told = Promise.withResolvers<string>();
+    const page: BridgeOwner = { ...owner, emit: told.resolve };
+    const changed = await handlers["projects.list"]({ only: [project?.id ?? ""] }, page);
+    expect(changed.reading).toBe(false);
+    tracking.resolve(undefined);
+    expect(await told.promise).toBe("projects.read");
+  });
 
   it("settles a change whose save never finishes, and the next change too", async () => {
     const base = await mkdtemp(join(tmpdir(), "satellite-project-save-"));

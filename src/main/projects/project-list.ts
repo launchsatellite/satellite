@@ -265,6 +265,7 @@ export function createProjects({
   const held = new Set<string>();
   let changing: Promise<unknown> = Promise.resolve();
   const openReads = new Map<string, OpenRead>();
+  let round: ReadonlySet<OpenRead> = new Set();
   const knownReads = new Map<string, KnownRead>();
   const owedReads = new Set<string>();
   const waitingPages = new Set<BridgeOwner>();
@@ -696,10 +697,11 @@ export function createProjects({
           only === undefined
             ? stored.map(openRead)
             : stored.filter(({ id }) => only.includes(id)).map(readChanged);
+        if (only === undefined) round = new Set(openReads.values());
         await answerWithin(Promise.all(reads), patienceMs);
         const list = await current();
-        const reading = openReads.size > 0;
-        if (reading || owedReads.size > 0) waitingPages.add(owner);
+        const reading = [...openReads.values()].some((read) => round.has(read));
+        if (openReads.size > 0 || owedReads.size > 0) waitingPages.add(owner);
         const dropped = untold.slice(0, droppedLimit);
         untold = [];
         const shownNotice = noticeGiven ? null : notice;

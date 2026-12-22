@@ -27,7 +27,11 @@ function withKept(
   current: readonly ProjectView[] | undefined,
   answered: readonly ProjectView[],
 ): ProjectView[] {
-  const before = new Map(current?.map((project) => [project.id, project.workspaces]));
+  const before = new Map(
+    current
+      ?.filter(({ missing }) => missing === null)
+      .map((project) => [project.id, project.workspaces]),
+  );
   return answered.map((project) => ({
     ...project,
     workspaces: project.workspaces.map((workspace) =>
@@ -136,7 +140,11 @@ export function useProjects(notify: Notify): {
   }, [notify]);
   const added = useCallback((project: ProjectView) => {
     changes.current += 1;
-    setProjects((current) => [...(current ?? []), project]);
+    setProjects((current = []) =>
+      current.some(({ id }) => id === project.id)
+        ? current.map((listed) => (listed.id === project.id ? project : listed))
+        : [...current, project],
+    );
     const ref: WorkspaceRef = { projectId: project.id, workspace: "main" };
     return ref;
   }, []);
