@@ -23,7 +23,7 @@
 
 Say you have three tasks across two repositories. Each one becomes a workspace, made in one step with a git worktree, a branch and your agent already started in it. They build side by side, and you get on with something else.
 
-When an agent asks a question, its workspace's icon turns orange and it shows up in Inbox. When one finishes, you read the diff, write notes on the lines you want changed and add them all to its prompt in one paste. Once it opens a pull request, the same window shows what still blocks the merge.
+When an agent asks a question, its workspace turns up in Inbox with an orange icon. When one finishes, you read the diff, write notes on the lines you want changed and add them all to its prompt in one paste. Once it opens a pull request, the same window shows what still blocks the merge.
 
 ## What you get
 
