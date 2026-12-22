@@ -558,7 +558,7 @@ footer .wrap{display:flex;align-items:center;gap:16px}
 .stk-px span{display:flex;align-items:center;gap:10px}.stk-px i{width:12px;height:12px}
 .stk-word{display:flex;align-items:center;gap:8px;background:var(--white);color:var(--void);padding:14px 22px;font:700 30px/1 var(--display);letter-spacing:-.045em}
 .stk-key{width:110px;height:110px;display:grid;place-items:center;background:var(--paper);color:var(--void);border:5px solid var(--white);box-shadow:inset 0 -8px 0 #DCDCD6;font:600 34px var(--sans)}
-/* interface copy and glossary */
+/* interface copy */
 .vx{border:1px solid var(--g2)}
 .vx>div{display:grid;grid-template-columns:160px 1fr 1fr;border-top:1px solid var(--g2)}
 .vx>div:first-child{border-top:0}
@@ -567,12 +567,8 @@ footer .wrap{display:flex;align-items:center;gap:16px}
 .vx>div>span:nth-child(2){color:var(--paper)}
 .vx>div>span:nth-child(3){color:var(--g4);text-decoration:line-through;text-decoration-color:#FF5A1F;text-decoration-thickness:1.5px}
 .vx .vx-h span{font:600 11px var(--sans)!important;letter-spacing:.14em;text-transform:uppercase;color:var(--g5)!important;text-decoration:none!important;padding:12px 20px!important}
-.gl{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--g2);border:1px solid var(--g2)}
-.gl div{background:var(--void);padding:22px}
-.gl b{font:700 22px/1 var(--display);letter-spacing:-.035em}
-.gl p{color:var(--g5);font-size:14px;margin-top:10px}
 @media (max-width:640px){.fin-locks{grid-template-columns:1fr}}
-@media (max-width:1100px){.sq,.sq-l,.stk,.gl{grid-template-columns:1fr 1fr}.stk>div{aspect-ratio:auto;padding:28px 12px}.vx>div{grid-template-columns:1fr}}
+@media (max-width:1100px){.sq,.sq-l,.stk{grid-template-columns:1fr 1fr}.stk>div{aspect-ratio:auto;padding:28px 12px}.vx>div{grid-template-columns:1fr}}
 .s-head p a{color:var(--paper)}
 .lay-frame{display:block;width:100%;height:2400px;border:0;background:#08080A}
 /* Phones. Grids stack, and wide drawings scroll inside their own frame */
@@ -585,7 +581,7 @@ footer .wrap{display:flex;align-items:center;gap:16px}
   .wrap{padding:0 20px}
   .top{grid-template-columns:auto minmax(0,1fr)}.top nav{overflow-x:auto}
   .s-head h2{font-size:clamp(36px,10vw,48px);overflow-wrap:anywhere}.s-head>div,.kx-h>div{min-width:0}
-  .s-head,.swatch-row,.faces,.kit,.voice,.grid4,.mz-rules,.kx-h,.kx-pair,.kx-tok,.kx-sz,.kx-bc,.kx-r,.mz-anat,.mz-mix,.sf-two,.sf-core,.sf-pairs,.sf-table>div,.web-pair,.ex,.launch,.s-anat,.stk,.kx-2,.gl{grid-template-columns:minmax(0,1fr)}
+  .s-head,.swatch-row,.faces,.kit,.voice,.grid4,.mz-rules,.kx-h,.kx-pair,.kx-tok,.kx-sz,.kx-bc,.kx-r,.mz-anat,.mz-mix,.sf-two,.sf-core,.sf-pairs,.sf-table>div,.web-pair,.ex,.launch,.s-anat,.stk,.kx-2{grid-template-columns:minmax(0,1fr)}
   .sf-radii{grid-template-columns:repeat(3,minmax(0,1fr))}.sf-radii>div{padding:14px}
   .posters{grid-template-columns:repeat(3,415px)}.cards{grid-template-columns:repeat(2,620px)}.sq,.sq-l{grid-template-columns:repeat(3,415px);width:max-content}
   .kx-h,.kx-r{gap:12px}.kx-tok>div{grid-template-columns:80px 40px 40px minmax(0,1fr)}.kx-tok .th:nth-child(2){display:none}
@@ -830,7 +826,7 @@ footer .wrap{display:flex;align-items:center;gap:16px}
       <section class="w-steps">
         <div><div class="px"><i style="background:var(--uv)"></i><i style="background:#DCDCD6"></i><i style="background:var(--uv)"></i><i style="background:#DCDCD6"></i><i style="background:var(--uv)"></i><i style="background:#DCDCD6"></i><i style="background:#DCDCD6"></i><i style="background:var(--uv)"></i><i style="background:#DCDCD6"></i><i style="background:var(--uv)"></i><i style="background:#DCDCD6"></i><i style="background:var(--uv)"></i></div><div class="w-h2">Agents write</div><p>Code, commits, pushes and pull requests are made by your agent. Satellite shows the result and hands your decision back to it.</p></div>
         <div><div class="px"><i style="background:var(--void)"></i><i style="background:var(--g4)"></i><i style="background:var(--void)"></i><i style="background:var(--g4)"></i><i style="background:var(--void)"></i><i style="background:var(--g4)"></i><i style="background:var(--g4)"></i><i style="background:var(--void)"></i><i style="background:var(--g4)"></i><i style="background:var(--void)"></i><i style="background:var(--g4)"></i><i style="background:var(--void)"></i></div><div class="w-h2">Real tools</div><p>Claude Code is your own claude, git is git and GitHub is gh. Every feature they ship works the day it ships.</p></div>
-        <div><div class="px"><i style="background:var(--void)"></i><i style="background:var(--void)"></i><i style="background:#DCDCD6"></i><i style="background:#DCDCD6"></i><i style="background:#DCDCD6"></i><i style="background:#DCDCD6"></i><i style="background:var(--void)"></i><i style="background:var(--void)"></i><i style="background:#DCDCD6"></i><i style="background:#DCDCD6"></i><i style="background:#DCDCD6"></i><i style="background:#DCDCD6"></i></div><div class="w-h2">Stays local</div><p>Everything runs on your machine. Satellite holds no tokens, writes no files into your checkout and sends no telemetry.</p></div>
+        <div><div class="px"><i style="background:var(--void)"></i><i style="background:var(--void)"></i><i style="background:#DCDCD6"></i><i style="background:#DCDCD6"></i><i style="background:#DCDCD6"></i><i style="background:#DCDCD6"></i><i style="background:var(--void)"></i><i style="background:var(--void)"></i><i style="background:#DCDCD6"></i><i style="background:#DCDCD6"></i><i style="background:#DCDCD6"></i><i style="background:#DCDCD6"></i></div><div class="w-h2">Stays local</div><p>Everything runs on your machine until you turn on Satellite Cloud. Satellite holds no tokens, writes no files into your checkout and sends no telemetry.</p></div>
       </section>
       <section class="w-cta"><canvas data-mz="dark" data-cell="16"></canvas>
         <div class="mz-in"><svg height="48" width="59" style="color:var(--paper)"><use href="#mk-twin"/></svg><div class="w-h1" style="color:var(--paper)">Launch your <span style="white-space:nowrap">first agent</span></div><div class="hv-b"><span class="btn pri">Download Satellite</span><span class="btn">View on GitHub</span></div><span class="ro" style="font-size:13px;color:var(--g4)">macOS · Windows · Linux</span></div>
@@ -967,7 +963,7 @@ footer .wrap{display:flex;align-items:center;gap:16px}
       <div class="kx-r"><span class="kx-n">Needs you</span><div class="kx-s"><div class="k-side">
         <div class="s-sec">Needs you<span class="k-ro sig">1</span></div>
         <div class="s-need"><i class="k-pix s-px sig"></i><b>pr-tab <span>satellite</span></b><p>Claude Code needs you.</p></div></div></div></div>
-      <div class="kx-r"><span class="kx-n">Toast</span><div class="kx-s"><div class="k-toast">A workspace needs you. Back to work shows it under Needs you.<span class="k-btn ghost ic sm"><svg class="icon" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></span></div></div></div>
+      <div class="kx-r"><span class="kx-n">Toast</span><div class="kx-s"><div class="k-toast">A workspace needs you. Inbox lists it once you are back.<span class="k-btn ghost ic sm"><svg class="icon" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></span></div></div></div>
       <div class="kx-r"><span class="kx-n">Diff</span><div class="kx-s"><div class="k-diff">
         <div class="h">src/workspaces/delete.ts <span style="margin-left:auto" class="k-ro add">+2</span><span class="k-ro">−1</span></div>
         <div><span>15</span><span></span><span>const state = await git.status(ws.path)</span></div>
@@ -1052,7 +1048,7 @@ footer .wrap{display:flex;align-items:center;gap:16px}
 <section class="s" id="product"><div class="wrap">
   <div class="s-head"><span class="lbl">09 · Product</span><div><h2>Quiet by design<br>loud when it matters</h2><p>Three parts on one window ground. Where your work lives on the left, your own Claude Code on a raised centre, and a slim rail on the right that reads what changed and what still blocks the merge. Ultraviolet marks what is working, orange only what needs you, failed or would lose work. Chapter 12 draws every screen in dark and light.</p></div></div>
   <div class="s-anat">
-    <div><span class="ro">Left · 252</span><h4>Where</h4><p>New workspace, the command menu, Needs you and every repo with its workspaces. Each row tells its state with one icon and one readout.</p><ul><li><i></i>Needs you across every repo</li><li><i></i>Pull request, processes or commits ahead per row</li><li><i></i>Agents and Settings at its foot</li></ul></div>
+    <div><span class="ro">Left · 252</span><h4>Where</h4><p>New workspace, the command menu, the Deck and every project with its workspaces. Each row tells its state with one icon and one readout.</p><ul><li><i></i>Needs you across every repo</li><li><i></i>Pull request, processes or commits ahead per row</li><li><i></i>Agents and Settings at its foot</li></ul></div>
     <div><span class="ro">Centre · flexible</span><h4>Who's working</h4><p>The real Claude Code, running in this worktree with your settings, CLAUDE.md, plugins, hooks and MCP servers. Satellite never redraws it.</p><ul><li><i></i>Sessions and opened files as tabs</li><li><i></i>State read from Claude Code's own hooks</li><li><i></i>A repo's live agents side by side as tiles</li></ul></div>
     <div><span class="ro">Right · 348</span><h4>What happened</h4><p>The workspace on one page of panels that fold. Ready says what still blocks the merge, and Changes, Worktrees, Running, Commits and Files show the work. A diff or a file opens in the centre.</p><ul><li><i></i>Changes that follow the disk</li><li><i></i>A tree with Git letters</li><li><i></i>Checks, reviews, conflicts and threads</li></ul></div>
   </div>
@@ -1104,7 +1100,7 @@ footer .wrap{display:flex;align-items:center;gap:16px}
   <div class="voice">
     <div><span class="lbl">Headline</span><p>Agents do the work<br>You make the calls</p></div>
     <div><span class="lbl">Empty state</span><p>Where to next<br>Start something new, or pick up where you left off.</p></div>
-    <div><span class="lbl">Needs you</span><p>A workspace needs you. Back to work shows it under Needs you.</p></div>
+    <div><span class="lbl">Needs you</span><p>A workspace needs you. Inbox lists it once you are back.</p></div>
   </div>
   <div class="kx-h" style="margin-top:72px"><span class="lbl">Interface copy</span><div><h3>Say what happened, then what to do</h3><p>The app speaks in short sentences that name the thing. Buttons start with a verb, errors say what is safe, and nothing shouts.</p></div></div>
   <div class="vx">
@@ -1116,17 +1112,6 @@ footer .wrap{display:flex;align-items:center;gap:16px}
     <div><span>Empty</span><span>No Claude Code session here yet. Start Claude Code</span><span>No workspaces found</span></div>
     <div><span>Danger</span><span>2 commits aren't on any branch and will be lost. Archive anyway</span><span>Are you sure? This cannot be undone</span></div>
     <div><span>Readout</span><span>↑2 ↓3 · T+04:12 · 2/3</span><span>2 commits ahead of origin, 3 behind</span></div>
-  </div>
-  <div class="kx-h" style="margin-top:56px"><span class="lbl">Glossary</span><div><h3>One word for one thing</h3><p>The same names in the app, the docs, the site and every pull request.</p></div></div>
-  <div class="gl">
-    <div><b>Repo</b><p>A git repository you added. It stays where it is on disk.</p></div>
-    <div><b>Workspace</b><p>One piece of work in a repo, with its own branch and sessions.</p></div>
-    <div><b>Session</b><p>One agent running in a workspace. A workspace can have several.</p></div>
-    <div><b>Rail</b><p>The selected workspace on one page of panels.</p></div>
-    <div><b>Needs you</b><p>Anything you must act on. An agent's question, a failed check, requested changes or a pull request with conflicts.</p></div>
-    <div><b>Ready</b><p>The panel that says what still blocks the merge.</p></div>
-    <div><b>Agents</b><p>Every open agent session in every repo, on one page.</p></div>
-    <div><b>Archive</b><p>Remove the worktree after showing what would be lost. The branch stays.</p></div>
   </div>
 </div></section>
 <section class="s" id="layout"><div class="wrap">
