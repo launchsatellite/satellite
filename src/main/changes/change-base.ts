@@ -76,14 +76,17 @@ async function firstCommit(
   root: string,
   branch: string,
   signal?: AbortSignal,
-): Promise<string | undefined> {
+): Promise<string | null | undefined> {
   const args = ["rev-list", "--walk-reflogs", `refs/heads/${branch}`, "--"];
   const run = await runGit(root, args, gitReadMs, signal, { gitVariables: storedObjects });
-  return run?.exitCode === 0 ? run.stdout.trimEnd().split("\n").at(-1) : undefined;
+  if (run === undefined) return undefined;
+  const first = run.stdout.trimEnd().split("\n").at(-1) ?? "";
+  return run.exitCode === 0 && first !== "" ? first : null;
 }
 
 async function isInside(folder: string, oid: string, tip: string, signal?: AbortSignal) {
-  return (await mergeBase(folder, tip, oid, signal)) === oid;
+  const shared = await mergeBase(folder, tip, oid, signal);
+  return shared === undefined ? undefined : shared === oid;
 }
 
 async function isCutFrom(
@@ -91,7 +94,7 @@ async function isCutFrom(
   { head, branch }: Compared & { head: string },
   main: ChangeBase,
   signal?: AbortSignal,
-): Promise<boolean> {
+): Promise<boolean | undefined> {
   if (branch === null) return false;
   const key = [root, branch, head, main.branch, main.oid].join("\0");
   const known = cuts.get(key);
@@ -100,15 +103,13 @@ async function isCutFrom(
     firstCommit(root, branch, signal),
     firstCommit(root, main.branch, signal),
   ]);
-  signal?.throwIfAborted();
-  const cut =
-    own !== undefined &&
-    other !== undefined &&
-    own !== other &&
-    (await isInside(root, own, other, signal)) &&
-    (await isInside(root, other, head, signal));
-  remember(cuts, key, cut);
-  return cut;
+  if (own === undefined || other === undefined) return undefined;
+  if (own === null || other === null || own === other) return false;
+  const after = await isInside(root, own, other, signal);
+  const within = await isInside(root, other, head, signal);
+  if (after === undefined || within === undefined) return undefined;
+  remember(cuts, key, after && within);
+  return after && within;
 }
 
 async function nearerMain(
@@ -132,8 +133,11 @@ async function nearerMain(
   ]);
   if (fork === undefined || defaultFork === undefined) return undefined;
   if (fork === null || fork === defaultFork) return null;
-  if (defaultFork !== null && !(await isInside(folder, defaultFork, fork, signal))) return null;
-  return (await isCutFrom(root, { ...compared, head }, main, signal)) ? null : main;
+  const closer = defaultFork === null || (await isInside(folder, defaultFork, fork, signal));
+  if (closer !== true) return closer === undefined ? undefined : null;
+  const cut = await isCutFrom(root, { ...compared, head }, main, signal);
+  if (cut === undefined) return undefined;
+  return cut ? null : main;
 }
 
 export async function headOid(
