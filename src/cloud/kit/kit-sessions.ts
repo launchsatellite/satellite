@@ -4,11 +4,12 @@ import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { hostname } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
-import { claudeArgs, hookEvents } from "../../main/sessions/claude-launch.ts";
+import { claudeArgs, hookEventsOf } from "../../main/sessions/claude-launch.ts";
 import { codexArgs } from "../../main/sessions/codex-launch.ts";
 import { grokArgs } from "../../main/sessions/grok-launch.ts";
 import { readHookEvent } from "../../main/sessions/hook-listener.ts";
 import { createReportReader, supportReply } from "../../main/sessions/status-reports.ts";
+import { versionNumber } from "../../main/tools/tool-version.ts";
 import type { WorkspaceFolder } from "../../main/workspaces/worktree-nesting.ts";
 import {
   agentId,
@@ -158,8 +159,11 @@ async function dropEnded(): Promise<void> {
 
 async function claudeSettings(id: string): Promise<string> {
   const file = join(sessionsFolder, id, "settings.json");
+  const { exitCode, stdout } = await run("bash", ["-lc", "exec claude --version"]);
+  const version =
+    exitCode === 0 ? versionNumber(stdout.trim().split("\n").at(-1) ?? "") : undefined;
   const hooks = Object.fromEntries(
-    hookEvents.map((name) => [
+    hookEventsOf(version).map((name) => [
       name,
       [{ hooks: [{ type: "command", command: kitCommand("hook", { id, name }), timeout: 5 }] }],
     ]),
