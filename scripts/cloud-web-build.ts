@@ -108,7 +108,7 @@ async function buildFunction(
       outDir: folder,
       minify: true,
       target: "node24",
-      rollupOptions: {
+      rolldownOptions: {
         output: { format: "es", entryFileNames: handler, codeSplitting: false },
       },
     },

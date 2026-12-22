@@ -105,7 +105,7 @@ export function useRailReads({
     setSeenMark(mark);
     setFront(null);
   }
-  const frontHere = front !== null && front.place === hereText ? front.tab : undefined;
+  const frontHere = front?.place === hereText ? front.tab : undefined;
   const bring = useCallback(
     (tab: "file" | "diff") => {
       onCentre();
@@ -143,11 +143,7 @@ export function useRailReads({
   const why = branchState?.kind === "unavailable" ? branchState.reason : undefined;
   const hasNoBranchView = why === "no-base" || why === "main-workspace";
   const view: ChangesShown =
-    picked !== null && picked.place === hereText
-      ? picked.view
-      : hasNoBranchView
-        ? "uncommitted"
-        : "branch";
+    picked?.place === hereText ? picked.view : hasNoBranchView ? "uncommitted" : "branch";
   const uncommittedRead =
     readsDiff("uncommitted") ||
     (isRailShown && (isRead("files") || view === "uncommitted" || branchIsCalm(branch)));
