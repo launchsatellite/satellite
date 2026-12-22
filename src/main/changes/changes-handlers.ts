@@ -36,6 +36,10 @@ export interface ActiveRead {
   folder: string | undefined;
   done: Promise<unknown>;
 }
+export type PullRequestBase = (
+  workspace: WorkspaceRef,
+  branch: string,
+) => string | null | Promise<string | null>;
 interface ListRead {
   view: ChangesView;
   controller: AbortController;
@@ -200,11 +204,13 @@ export function createChanges({
   store,
   scratch = home,
   waitsForTrial = false,
+  pullRequestBase = () => null,
 }: {
   home: string;
   store: ProjectStore;
   scratch?: string;
   waitsForTrial?: boolean;
+  pullRequestBase?: PullRequestBase;
 }): Changes {
   const inSlot = createReadQueue(changesReadSlots, changesQueued);
   const pages = new WeakMap<BridgeOwner, PageReads>();
@@ -294,10 +300,14 @@ export function createChanges({
     const remotes = runGit(project.path, ["remote"], gitReadMs, undefined, {
       gitVariables: storedObjects,
     });
-    const [branch, lookup] = await Promise.all([
-      currentBranch(folder, signal),
-      resolveBase(project.path, folder, signal, remotes),
-    ]);
+    const branch = await currentBranch(folder, signal);
+    signal.throwIfAborted();
+    const compared = {
+      head: head ?? null,
+      branch: branch ?? null,
+      into: typeof branch === "string" ? await pullRequestBase(ref, branch) : null,
+    };
+    const lookup = await resolveBase(project.path, folder, compared, signal, remotes);
     signal.throwIfAborted();
     const base = lookup.kind === "base" ? lookup.base : null;
     const header: Header = {

@@ -1,3 +1,5 @@
+import { lstat } from "node:fs/promises";
+import { join } from "node:path";
 import type { BridgeHandlers, BridgeOwner } from "../bridge/registry.ts";
 import type { StoredProject } from "../projects/projects-file.ts";
 import {
@@ -42,11 +44,20 @@ function timer(ms: number, run: () => void): () => void {
   };
 }
 
+async function hasGitElsewhere(project: string): Promise<boolean> {
+  return lstat(join(project, ".git")).then(
+    (entry) => !entry.isDirectory(),
+    () => false,
+  );
+}
+
 export function createWatch({ fork, after = timer, now = Date.now }: WatchOptions): Watch {
   const pages = new Set<BridgeOwner>();
   let roots = new Map<string, PlannedRoot>();
   const watching = new Set<string>();
   const pending = new Set<string>();
+  let apart: ReadonlySet<string> = new Set();
+  let projectsNow: readonly StoredProject[] = [];
   let child: WatcherChild | undefined;
   let restarts = 0;
   let stopped = false;
@@ -61,7 +72,7 @@ export function createWatch({ fork, after = timer, now = Date.now }: WatchOption
     for (const [root, { ids }] of roots) {
       if (!watching.has(root)) for (const id of ids) all.delete(id);
     }
-    return [...all].sort();
+    return [...all].filter((id) => !apart.has(id)).sort();
   };
 
   const flush = () => {
@@ -75,6 +86,14 @@ export function createWatch({ fork, after = timer, now = Date.now }: WatchOption
     if (changed.length === 0 && signature === told) return;
     told = signature;
     for (const page of pages) page.emit("watch.changed", { changed, live });
+  };
+
+  const findApart = async (projects: readonly StoredProject[]) => {
+    const found = new Set<string>();
+    for (const { id, path } of projects) if (await hasGitElsewhere(path)) found.add(id);
+    if (projects !== projectsNow) return;
+    apart = found;
+    schedule();
   };
 
   const schedule = () => {
@@ -158,6 +177,8 @@ export function createWatch({ fork, after = timer, now = Date.now }: WatchOption
       },
     },
     watchProjects(projects) {
+      projectsNow = projects;
+      void findApart(projects);
       const before = roots;
       roots = plannedRoots(projects);
       for (const root of [...watching]) {

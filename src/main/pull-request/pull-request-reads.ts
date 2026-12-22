@@ -17,8 +17,10 @@ import { AbandonedRun, runTool, ToolStopped, type ToolRun } from "../platform/to
 import type { ProjectStore } from "../projects/project-list.ts";
 import { sessionFolder } from "../sessions/session-folder.ts";
 import { defaultStart } from "../workspaces/create-steps.ts";
+import type { RunEvents } from "./check-result.ts";
 import {
   logArguments,
+  runEventsArguments,
   threadsArguments,
   viewArguments,
   type PullRequestPlace,
@@ -28,6 +30,7 @@ import { createPace } from "./gh-pace.ts";
 import {
   failedLines,
   parseConversation,
+  parseRunEvents,
   parseView,
   type Conversation,
 } from "./pull-request-parse.ts";
@@ -35,6 +38,7 @@ import { branchFacts, isPushed, type BranchFacts } from "./pushed-branch.ts";
 
 export interface PullRequests {
   handlers: Pick<BridgeHandlers, "pullRequest.read" | "pullRequest.log">;
+  baseOf(workspace: WorkspaceRef, branch: string): string | null;
   dismiss(workspace: WorkspaceRef, owner: BridgeOwner): void;
   stopReads(covers: (folder: string) => boolean): Promise<void>;
   stopAll(): Promise<void>;
@@ -50,12 +54,18 @@ interface Options {
   after?: (ms: number) => Promise<void>;
 }
 
+interface KnownBase {
+  branch: string;
+  base: string;
+}
+
 interface Remembered {
   answer: PullRequestAnswer;
   at: number;
   folder: string;
   workspace: WorkspaceRef;
   kept: PullRequestFound | null;
+  base: KnownBase | null;
   branch: string | null;
   place: PullRequestPlace | null;
   verified: string | null;
@@ -116,6 +126,12 @@ function unavailable(reason: PullRequestTrouble): PullRequestAnswer {
 
 function absent(reason: Absence["reason"]): Absence {
   return { kind: "absent", reason };
+}
+
+export function knownBase(answer: PullRequestAnswer, before: KnownBase | null): KnownBase | null {
+  if (answer.kind === "unavailable") return before;
+  if (answer.kind === "absent" || answer.branch === null || answer.base === null) return null;
+  return { branch: answer.branch, base: answer.base };
 }
 
 async function settledAbsence(
@@ -271,6 +287,7 @@ export function createPullRequests({
       answer,
       at: now(),
       kept,
+      base: knownBase(answer, before?.base ?? null),
       branch: keeps ? before.branch : branch,
       place: answer.kind === "found" ? place : keeps ? before.place : null,
       verified: answer.kind === "found" ? verified : keeps ? before.verified : null,
@@ -324,13 +341,30 @@ export function createPullRequests({
     folder: string,
     signal: AbortSignal,
     asked: boolean,
-  ): Promise<ReturnType<typeof parseView> | { failure: PullRequestTrouble }> => {
+  ): Promise<{ stdout: string } | { failure: PullRequestTrouble }> => {
     const result = await pace.run(() => askGh(viewArguments(number), folder, viewMs, signal), {
       signal,
       asked,
     });
     if ("failure" in result) return { failure: troubleOf(result.failure) };
-    return parseView(result.run.stdout);
+    return { stdout: result.run.stdout };
+  };
+
+  const readRunEvents = async (
+    place: PullRequestPlace,
+    headOid: string | null,
+    folder: string,
+    signal: AbortSignal,
+    asked: boolean,
+  ): Promise<{ events: RunEvents } | { failure: PullRequestTrouble }> => {
+    if (headOid === null) return { events: new Map() };
+    const result = await pace.run(
+      () => askGh(runEventsArguments(place, headOid), folder, viewMs, signal),
+      { signal, asked },
+    );
+    if ("failure" in result) return { failure: troubleOf(result.failure) };
+    const events = parseRunEvents(result.run.stdout);
+    return events === null ? { failure: "failed" } : { events };
   };
 
   const readView = async (
@@ -378,7 +412,8 @@ export function createPullRequests({
       }
       return nothing(unavailable(viewed.failure));
     }
-    let parsed = parseView(viewed.run.stdout);
+    let { stdout } = viewed.run;
+    let parsed = parseView(stdout);
     if (parsed === null) return nothing(unavailable("failed"));
     if (parsed.found.base !== null && parsed.found.base === viewed.branch) {
       return nothing(absent("target"));
@@ -404,9 +439,10 @@ export function createPullRequests({
           trusted.find((candidate) => candidate.open) ??
           trusted[0];
         if (better === undefined) return nothing(absent("none"));
-        const again = await readNumber(better.number, folder, signal, detail);
+        const numbered = await readNumber(better.number, folder, signal, detail);
+        if ("failure" in numbered) return nothing(unavailable(numbered.failure));
+        const again = parseView(numbered.stdout);
         if (again === null) return nothing(unavailable("failed"));
-        if ("failure" in again) return nothing(unavailable(again.failure));
         if (
           again.place.host !== parsed.place.host ||
           !sameRepository(again.place, parsed.place) ||
@@ -415,6 +451,7 @@ export function createPullRequests({
           return nothing(absent("none"));
         }
         parsed = again;
+        stdout = numbered.stdout;
         conversation = null;
         if (detail) {
           const own = await askConversation(again.place, head, true, folder, signal);
@@ -422,6 +459,12 @@ export function createPullRequests({
           conversation = own;
         }
       }
+    }
+    if (parsed.hidesFailure) {
+      const { place, found } = parsed;
+      const read = await readRunEvents(place, found.headOid, folder, signal, detail);
+      if ("failure" in read) return nothing(unavailable(read.failure));
+      parsed = parseView(stdout, read.events) ?? parsed;
     }
     const { found } = parsed;
     const verified = addressKey(parsed.place);
@@ -554,6 +597,10 @@ export function createPullRequests({
 
   return {
     sweepStale,
+    baseOf(workspace, branch) {
+      const known = memory.get(keyOf(workspace))?.base;
+      return known?.branch === branch ? known.base : null;
+    },
     dismiss(workspace, owner) {
       const key = keyOf(workspace);
       const needs = memory.get(key)?.kept?.needs ?? [];

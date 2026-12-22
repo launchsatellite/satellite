@@ -10,7 +10,12 @@ import { BridgeFailure } from "../../shared/bridge-failure.ts";
 import type { BridgeOwner } from "../bridge/registry.ts";
 import type { Needing } from "../inbox/notices.ts";
 import type { ProjectStore } from "../projects/project-list.ts";
-import { logArguments, threadsArguments, viewArguments } from "./gh-arguments.ts";
+import {
+  logArguments,
+  runEventsArguments,
+  threadsArguments,
+  viewArguments,
+} from "./gh-arguments.ts";
 import { createPullRequests } from "./pull-request-reads.ts";
 
 vi.mock("../platform/user-environment.ts", () => ({
@@ -39,7 +44,7 @@ const args = process.argv.slice(3);
 appendFileSync(join(dir, "calls.jsonl"), JSON.stringify({ args, cwd: process.cwd() }) + "\\n");
 while (existsSync(join(dir, "hold"))) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
 const numbered = args[0] === "pr" && /^[0-9]+$/.test(args[2]);
-const name = numbered ? "view-" + args[2] : { pr: "view", api: args[1] === "graphql" ? "threads" : "log" }[args[0]];
+const name = numbered ? "view-" + args[2] : { pr: "view", api: args[1] !== "graphql" ? "log" : args.at(-1).includes("checkSuites") ? "events" : "threads" }[args[0]];
 const file = join(dir, name + ".json");
 const answer = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : { exitCode: 1, stderr: "boom" };
 process.stdout.write(answer.stdout ?? "");
@@ -49,6 +54,7 @@ process.exitCode = answer.exitCode ?? 0;
 
 interface Check {
   conclusion: string;
+  run?: number;
 }
 
 function viewJson(
@@ -74,13 +80,13 @@ function viewJson(
     reviewDecision: "",
     changedFiles: 1,
     reviews: [],
-    checks: checks.map(({ conclusion }) => ({
+    checks: checks.map(({ conclusion, run = 1001 }) => ({
       name: "build",
       workflow: "ci",
       status: "COMPLETED",
       conclusion,
-      url: jobAddress,
-      startedAt: "2026-01-01T00:00:00Z",
+      url: jobAddress.replace("1001", String(run)),
+      startedAt: `2026-01-01T00:00:00.${String(run)}Z`,
     })),
   });
 }
@@ -191,7 +197,7 @@ async function setup(options: { push?: boolean; pushOther?: boolean } = {}) {
     now: () => time,
     after: () => Promise.resolve(),
   });
-  const answer = (name: "view" | `view-${number}` | "threads" | "log", body: object) =>
+  const answer = (name: "view" | `view-${number}` | "threads" | "events" | "log", body: object) =>
     writeFile(join(dir, `${name}.json`), JSON.stringify(body));
   const calls = async () => {
     const text = await readFile(join(dir, "calls.jsonl"), "utf8").catch(() => "");
@@ -263,6 +269,45 @@ describe("pull request reads", { timeout: 30_000 }, () => {
     ]);
   });
 
+  it("asks which event started each run only when a newer run hides a failed one", async () => {
+    const { answer, read, calls, repo } = await setup();
+    const hidden = [
+      { conclusion: "FAILURE", run: 1001 },
+      { conclusion: "SUCCESS", run: 1002 },
+    ];
+    const events = (first: string) => {
+      const nodes = [
+        { workflowRun: null },
+        { workflowRun: { databaseId: 1001, event: first } },
+        { workflowRun: { databaseId: 1002, event: "pull_request" } },
+      ];
+      return {
+        stdout: JSON.stringify({ data: { repository: { object: { checkSuites: { nodes } } } } }),
+      };
+    };
+    await answer("view", { stdout: viewJson(hidden) });
+    await answer("events", events("push"));
+    expect(await read(first)).toMatchObject({
+      counts: { failed: 1, passed: 1, total: 2 },
+      needs: ["checks"],
+    });
+    expect((await calls()).at(-1)).toEqual({
+      args: runEventsArguments(place, headOid),
+      cwd: repo,
+    });
+    await answer("events", events("pull_request"));
+    expect(await read(first, false, true)).toMatchObject({
+      counts: { failed: 0, passed: 1, total: 1 },
+      needs: [],
+    });
+    await answer("events", { stdout: "{}" });
+    expect(await read(first, false, true)).toEqual({ kind: "unavailable", reason: "failed" });
+    const made = (await calls()).length;
+    await answer("view", { stdout: viewJson([{ conclusion: "SUCCESS" }]) });
+    await read(first, false, true);
+    expect((await calls()).slice(made).map(({ args }) => args[0])).toEqual(["pr"]);
+  });
+
   it("asks for threads only with detail and names the host of the pull request", async () => {
     const { answer, read, calls, advance } = await setup();
     await answer("view", { stdout: viewJson() });
@@ -275,6 +320,24 @@ describe("pull request reads", { timeout: 30_000 }, () => {
     const made = await calls();
     expect(made).toHaveLength(4);
     expect(made[3]?.args).toEqual(threadsArguments(place, "main", true));
+  });
+
+  it("keeps the base for its branch while gh fails and forgets it once the pull request is gone", async () => {
+    const { answer, read, reads } = await setup();
+    expect(reads.baseOf(first, "main")).toBeNull();
+    await answer("view", { stdout: viewJson() });
+    await read(first);
+    expect(reads.baseOf(first, "main")).toBe("trunk");
+    expect(reads.baseOf(first, "other")).toBeNull();
+    await answer("view", { exitCode: 4 });
+    expect(await read(first, false, true)).toMatchObject({ reason: "signed-out" });
+    expect(reads.baseOf(first, "main")).toBe("trunk");
+    await answer("view", {
+      exitCode: 1,
+      stderr: 'no pull requests found for branch "main"',
+    });
+    expect(await read(first, false, true)).toMatchObject({ kind: "absent" });
+    expect(reads.baseOf(first, "main")).toBeNull();
   });
 
   it("shows no pull request whose head branch is not the workspace branch", async () => {

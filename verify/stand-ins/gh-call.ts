@@ -2,13 +2,15 @@ import { isBranchName } from "../../src/shared/workspace-name.ts";
 import {
   isCheckedPlace,
   logArguments,
+  runEventsArguments,
   threadsArguments,
   viewArguments,
 } from "../../src/main/pull-request/gh-arguments.ts";
 
-export type GhCall = "pull-request" | "threads" | "failed-log";
+export type GhCall = "pull-request" | "threads" | "run-events" | "failed-log";
 
 const jobPattern = /^[0-9]{1,20}$/;
+const oidPattern = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 
 function sameArguments(left: readonly string[], right: readonly string[]): boolean {
   return left.length === right.length && left.every((arg, index) => arg === right[index]);
@@ -47,6 +49,22 @@ function threadsCall(args: readonly string[]): boolean {
   );
 }
 
+function runEventsCall(args: readonly string[]): boolean {
+  const host = valueAfter(args, 2, "--hostname");
+  const owner = prefixed(valueAfter(args, 4, "-f"), "owner=");
+  const repo = prefixed(valueAfter(args, 6, "-f"), "repo=");
+  const oid = prefixed(valueAfter(args, 8, "-f"), "oid=");
+  if (host === undefined || owner === undefined || repo === undefined || oid === undefined) {
+    return false;
+  }
+  const place = { host, owner, repo, number: 1 };
+  return (
+    oidPattern.test(oid) &&
+    isCheckedPlace(place) &&
+    sameArguments(args, runEventsArguments(place, oid))
+  );
+}
+
 function logCall(args: readonly string[]): boolean {
   const host = valueAfter(args, 1, "--hostname");
   const [, owner = "", repo = "", actions = "", jobs = "", job = "", logs = "", extra] =
@@ -66,6 +84,7 @@ export function callOf(args: readonly string[]): GhCall | null {
     return "pull-request";
   }
   if (args[0] === "api" && threadsCall(args)) return "threads";
+  if (args[0] === "api" && runEventsCall(args)) return "run-events";
   if (args[0] === "api" && logCall(args)) return "failed-log";
   return null;
 }

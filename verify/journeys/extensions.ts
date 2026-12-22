@@ -5,7 +5,7 @@ import type { FrameLocator } from "playwright-core";
 import { z } from "zod";
 import type { AppSession } from "../driver.ts";
 import type { Journey } from "../journeys.ts";
-import { gone, openRail, visible, waitUntil } from "./conditions.ts";
+import { gone, neverLookedUp, openRail, visible, waitUntil } from "./conditions.ts";
 
 const waitMs = 15_000;
 const activationLapseMs = 6000;
@@ -13,6 +13,7 @@ const hostileCopyMs = 9000;
 const watcherQuietMs = 3000;
 const clipboardAsk = "view extension://verify.fixture/notes.html";
 const fixture = "verify_fixture_";
+const lookups = ["head", "prefetch", "frame", "turn", "peer"].map((by) => `view-${by}.invalid`);
 const settingsKeys = process.platform === "darwin" ? "Meta+Comma" : "Control+Comma";
 const notepad = "launchsatellite/satellite-notepad-extension";
 const storedProjects = z.object({ projects: z.array(z.object({ id: z.string() })).min(1) });
@@ -213,6 +214,7 @@ async function checkQuit(session: AppSession): Promise<void> {
     "kept through a quit",
     "Satellite quit before the notes view's hide work landed",
   );
+  await neverLookedUp(session, lookups);
   await session.relaunch();
   await session.page.getByTestId("workspace-repo-main").click();
   await openRail(session);

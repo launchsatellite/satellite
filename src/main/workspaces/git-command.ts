@@ -49,6 +49,8 @@ export const safeConfig = [
   "protocol.ext.allow=never",
   "-c",
   "submodule.recurse=false",
+  "-c",
+  "log.showSignature=false",
 ];
 const foldersWithStuckGit = new Map<string, Promise<void>>();
 

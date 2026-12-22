@@ -16,7 +16,7 @@ import { Palette } from "../renderer/palette/palette.tsx";
 import { uncommittedWords } from "../renderer/projects/worktree-words.ts";
 import { linkSentence } from "../renderer/pull-request/pull-request-words.ts";
 import { ReadySummary, ReadyView } from "../renderer/pull-request/ready-view.tsx";
-import { usePullRequests } from "../renderer/pull-request/use-pull-requests.ts";
+import { foundOf, usePullRequests } from "../renderer/pull-request/use-pull-requests.ts";
 import type { PanelView } from "../renderer/rail/panel.tsx";
 import { openByDefault, type PanelId } from "../renderer/rail/rail-panels.ts";
 import type { RailPanels } from "../renderer/rail/use-rail-panels.ts";
@@ -137,7 +137,15 @@ export function useRailReads({
   const visitIn = (view: ChangesShown) => (diff?.view === view ? visit : null);
   const readsDiff = (view: ChangesShown) => isDiffFront && diff.view === view;
   const readsBranch = isRailShown || readsDiff("branch");
-  const branch = useChanges(git, "branch", readsBranch, finished, visitIn("branch"));
+  const pullRequestBase = foundOf(entry)?.base ?? null;
+  const branch = useChanges(
+    git,
+    "branch",
+    readsBranch,
+    finished,
+    visitIn("branch"),
+    pullRequestBase,
+  );
   const [picked, setPicked] = useState<{ place: string; view: ChangesShown } | null>(null);
   const branchState = branch.list?.changes;
   const why = branchState?.kind === "unavailable" ? branchState.reason : undefined;
@@ -157,6 +165,7 @@ export function useRailReads({
     uncommittedRead,
     finished,
     visitIn("uncommitted"),
+    pullRequestBase,
   );
   const listed = { branch, uncommitted };
   const changes = listed[view];
