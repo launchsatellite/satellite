@@ -49,7 +49,7 @@ A Satellite feature is accepted on macOS, Windows and Linux.
 
 - [x] The shortcuts zoom with the keyboard in a terminal, Shift and Minus change nothing, and Zoom in runs from the command menu. Proof, a driver run on `mixed-changes` on macOS.
 - [x] Each layout's plus, both zeros and both minuses match on every system, the German `=` on Shift+0 stays with the Deck, and Ctrl+Shift+Minus, Ctrl+Insert and any key with Alt match nothing. Proof, `src/renderer/commands/shortcuts.test.ts`.
-- [x] A level outside the limits is brought back inside them, and a step from the end stays there. Proof, `src/main/window/zoom.test.ts`.
+- [x] A level outside the limits is brought back inside them, and a step from the end stays there. Proof, `src/main/window/zoom.test.ts`, and a driver run on macOS that starts with a stored level of 6 and of -6 and reads 144% and 91%.
 - [x] The size comes back after a restart, the button in the top row stays clear of the traffic lights' room at it, and Zoom out brings the actual size back. Proof, journey `frame`.
 - [x] A terminal, a diff, Settings and an extension view draw right at 91%, 100% and 144%, in light and dark, at 960, 1024 and 1440 wide, with nothing past the window's edge. Proof, driver runs on `mixed-changes` and `extensions` on macOS.
 - [x] Pinch and Ctrl with the wheel change nothing. Proof, both sent through the protocol in a driver run on macOS.
