@@ -181,6 +181,8 @@ export function useReview({
   };
 
   const stepChange = (direction: 1 | -1) => {
+    if (!ready && entering.current !== null) return;
+    entering.current = null;
     if (ready && shown.text === null && enter(direction)) return;
     if (!ready || handle === null) {
       land(null);
@@ -217,11 +219,11 @@ export function useReview({
     });
     if (step === undefined || step.unit === "note" || typesText(event.target)) return undefined;
     event.preventDefault();
-    entering.current = null;
     if (step.unit === "change") {
       stepChange(step.direction);
       return undefined;
     }
+    entering.current = null;
     const open = diff?.view === view ? diff : null;
     const target = fileAfter(files, open?.path, focused, step.direction);
     const next = files[target];

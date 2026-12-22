@@ -216,14 +216,14 @@ export function DiffPane({
     >
       <div
         data-testid="diff-header"
-        className="@container flex h-10 flex-none items-center gap-3 border-b border-line pr-2 pl-4"
+        className="@container flex h-10 phone:h-14 flex-none items-center gap-3 border-b border-line pr-2 pl-4"
       >
         {all ? (
           <span
             data-testid="diff-files"
-            className="flex min-w-0 items-center gap-3 text-[12px] text-fg2"
+            className="flex flex-none items-center gap-3 text-[12px] text-fg2"
           >
-            <span className="truncate">{fileCount(listed)}</span>
+            <span>{fileCount(listed)}</span>
             <ChangesSummary listed={listed} />
           </span>
         ) : (
@@ -258,7 +258,7 @@ export function DiffPane({
                 {reached}
               </span>
             )}
-            <span className="hidden items-center gap-[6px] @min-[600px]:flex">
+            <span className="hidden items-center gap-[6px] @min-[760px]:flex">
               <KeyHint keys="j k" /> Files <KeyHint keys="n p" /> Changes
             </span>
           </span>

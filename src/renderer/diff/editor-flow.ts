@@ -34,10 +34,21 @@ export function joinFlow(
     if (!measured()) return;
     onHeight(above() + Math.max(...sides.map((side) => side.getContentHeight())));
   };
+  let isPressed = false;
+  const press = () => {
+    isPressed = true;
+  };
+  const release = () => {
+    isPressed = false;
+  };
+  const passed = () => {
+    if (block === null) return 0;
+    const top = host.getBoundingClientRect().top - block.getBoundingClientRect().top - above();
+    return Math.max(0, Math.round(top));
+  };
   const follow = () => {
-    if (block === null || host.clientHeight === 0) return;
-    const passed = host.getBoundingClientRect().top - block.getBoundingClientRect().top - above();
-    const top = Math.max(0, Math.round(passed));
+    if (host.clientHeight === 0) return;
+    const top = passed();
     if (main.getScrollTop() !== top) main.setScrollTop(top);
   };
   const show = (side: editor.ICodeEditor, first: number, last: number, centred: boolean) => {
@@ -65,6 +76,9 @@ export function joinFlow(
   };
   const early = { capture: true, passive: true };
   outer?.addEventListener("scroll", follow, { passive: true });
+  host.addEventListener("pointerdown", press, early);
+  window.addEventListener("pointerup", release, early);
+  window.addEventListener("pointercancel", release, early);
   host.addEventListener("wheel", wheel, early);
   host.addEventListener("touchstart", touch, early);
   const listening = [
@@ -82,7 +96,9 @@ export function joinFlow(
       follow();
     }),
     main.onDidScrollChange(({ scrollTopChanged }) => {
-      if (scrollTopChanged) follow();
+      if (!scrollTopChanged) return;
+      if (isPressed && outer !== null) outer.scrollTop += main.getScrollTop() - passed();
+      follow();
     }),
   ];
   return {
@@ -92,6 +108,9 @@ export function joinFlow(
     },
     stop: () => {
       outer?.removeEventListener("scroll", follow);
+      host.removeEventListener("pointerdown", press, early);
+      window.removeEventListener("pointerup", release, early);
+      window.removeEventListener("pointercancel", release, early);
       host.removeEventListener("wheel", wheel, early);
       host.removeEventListener("touchstart", touch, early);
       for (const listener of listening) listener.dispose();

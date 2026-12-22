@@ -103,6 +103,7 @@ export function DiffView({
   }, [onMoved]);
   const host = useRef<HTMLDivElement>(null);
   const diffEditor = useRef<editor.IStandaloneDiffEditor>(null);
+  const shownModel = useRef<editor.IDiffEditorViewModel>(null);
   const shownPath = useRef<string>(null);
   const stepped = useRef(false);
   const focusedSide = useRef<DiffSide>("modified");
@@ -339,6 +340,8 @@ export function DiffView({
       joined.current?.stop();
       joined.current = null;
       const model = created.getModel();
+      shownModel.current?.dispose();
+      shownModel.current = null;
       created.dispose();
       model?.original.dispose();
       model?.modified.dispose();
@@ -373,7 +376,13 @@ export function DiffView({
       modified: plainModel(modified, language),
     };
     revealed.current = { original: shown.original.revealed, modified: shown.modified.revealed };
-    created.setModel({ original: shown.original.model, modified: shown.modified.model });
+    const previousModel = shownModel.current;
+    shownModel.current = created.createViewModel({
+      original: shown.original.model,
+      modified: shown.modified.model,
+    });
+    created.setModel(shownModel.current);
+    previousModel?.dispose();
     shownPath.current = path;
     previous?.original.dispose();
     previous?.modified.dispose();

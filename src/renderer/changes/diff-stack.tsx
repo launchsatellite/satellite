@@ -50,14 +50,25 @@ interface BlockProps {
   onHold: (path: string) => void;
 }
 interface Drawn {
+  files: readonly ChangedFile[];
   near: Span;
   shown: Span;
 }
 
 const headerHeight = 36;
 const shownLeast = 10;
-const nowhere: Drawn = { near: { from: 0, to: 0 }, shown: { from: 0, to: 0 } };
+const nowhere: Drawn = { files: [], near: { from: 0, to: 0 }, shown: { from: 0, to: 0 } };
 const nothing = () => undefined;
+
+function stillThere(
+  { from, to }: Span,
+  before: readonly ChangedFile[],
+  files: readonly ChangedFile[],
+): Span {
+  const paths = new Set(before.slice(from, to).map(({ path }) => path));
+  const first = files.findIndex(({ path }) => paths.has(path));
+  return { from: Math.max(first, 0), to: files.findLastIndex(({ path }) => paths.has(path)) + 1 };
+}
 
 function sameSpan(one: Span, other: Span): boolean {
   return one.from === other.from && one.to === other.to;
@@ -193,7 +204,9 @@ export function DiffStack({
       top + tall - headerHeight - shownLeast,
     );
     setDrawn((last) =>
-      sameSpan(last.near, near) && sameSpan(last.shown, shown) ? last : { near, shown },
+      last.files === files && sameSpan(last.near, near) && sameSpan(last.shown, shown)
+        ? last
+        : { files, near, shown },
     );
     const holding = files.findIndex(({ path }) => path === held.current);
     const inView = filesWithin(tops, top + headerHeight, top + tall);
@@ -258,7 +271,13 @@ export function DiffStack({
     },
     [onFollow],
   );
-  const { near, shown } = drawn;
+  const { near, shown } = useMemo(() => {
+    if (drawn.files === files) return drawn;
+    return {
+      near: stillThere(drawn.near, drawn.files, files),
+      shown: stillThere(drawn.shown, drawn.files, files),
+    };
+  }, [drawn, files]);
   const changes = listed.list?.changes;
   const end = tops.at(-1) ?? 0;
   return (

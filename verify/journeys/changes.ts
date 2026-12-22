@@ -239,6 +239,29 @@ async function reviewsByKeyboard(session: AppSession): Promise<void> {
   await page.waitForFunction(() => document.activeElement?.closest("[data-testid='diff']"));
 }
 
+async function stacksAllFiles(session: AppSession): Promise<void> {
+  const { page } = session;
+  const block = (path: string) =>
+    page.locator(`[data-testid="diff-file"][data-path=${JSON.stringify(path)}]`);
+  await select(session, "src/app.ts");
+  await page.getByTestId("diff-all").click();
+  await block("src/app.ts")
+    .locator(".editor.modified .view-line")
+    .filter({ hasText: "export function greet" })
+    .first()
+    .click();
+  await page.keyboard.press("n");
+  await announces(session, "Change 1 of 1", "after n in the stack");
+  await page.keyboard.press("n");
+  await selected(session, "src/steps.ts", "after n past the last change of src/app.ts");
+  await page.getByTestId("changes-reached").filter({ hasText: "1/6" }).waitFor({ timeout: waitMs });
+  await page.keyboard.press("p");
+  await selected(session, "src/app.ts", "after p before the first change of src/steps.ts");
+  await page.getByTestId("changes-reached").filter({ hasText: "1/1" }).waitFor({ timeout: waitMs });
+  await page.getByTestId("diff-one").click();
+  await page.getByTestId("diff-stack").waitFor({ state: "detached", timeout: waitMs });
+}
+
 async function listsUncommitted(session: AppSession): Promise<void> {
   const { page } = session;
   await page.getByTestId("changes-view-uncommitted").click();
@@ -509,6 +532,7 @@ export const changesJourney: Journey = {
     await listsCommits(session);
     await showsDiffReadOnly(session);
     await reviewsByKeyboard(session);
+    await stacksAllFiles(session);
     await listsUncommitted(session);
     await followsTheDisk(session, folder);
     await refreshesWhenATurnEnds(session, folder);
