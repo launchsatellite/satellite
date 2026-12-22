@@ -179,16 +179,50 @@ describe("createCopyFollower", () => {
 });
 
 describe("the copies it shows", () => {
-  it("drops a report once the next one fails and falls back to the list's own note", async () => {
+  it("keeps a run's last report through a failed read, and no report of a copy that moved on", async () => {
+    const lost = no({ kind: "refused", code: "failed", message: "Lost." });
+    const asleep = no({ kind: "refused", code: "asleep", message: "Not on." });
+    const unprepared = no({ kind: "refused", code: "unprepared", message: "Unfinished." });
     let reply: WebReply<CopyReport> = { ok: true, value: reportWith("fix/login") };
-    const { shown } = await managed({ report: () => Promise.resolve(reply) });
+    const { shown, world } = await managed({ report: () => Promise.resolve(reply) });
+    const read = async (next: WebReply<CopyReport>) => {
+      reply = next;
+      await vi.advanceTimersByTimeAsync(120_000);
+      return shown();
+    };
     expect(shown()).toMatchObject({ step: "ready", unpushed: "fix/login", problem: null });
-    reply = no(failed);
+    const kept = { step: "ready", unpushed: "? fix/login" };
+    expect(await read(no(failed))).toMatchObject({ ...kept, problem: "Down." });
+    expect(await read(lost)).toMatchObject({ ...kept, problem: "Lost." });
+    expect(await read(asleep)).toMatchObject({ step: null, problem: null });
+    for (const cleared of [
+      unprepared,
+      no({ kind: "refused", code: "changed", message: movedOn }),
+    ]) {
+      expect(await read({ ok: true, value: reportWith() })).toMatchObject({ step: "ready" });
+      expect((await read(cleared))?.step).not.toBe("ready");
+    }
+    await read({ ok: true, value: reportWith() });
+    world.copies = [{ ...copy, session: "ses_2", changedAt: 2 }];
+    expect(await read(no(failed))).toMatchObject({ step: null, unpushed: "? old/branch" });
+  });
+
+  it("asks again at once when the network is back, though never inside Vercel's pause", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(1);
+    const { world, list, follower } = followed(no(failed));
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(shown()).toMatchObject({ step: null, unpushed: "? old/branch", problem: "Down." });
-    reply = no({ kind: "refused", code: "asleep", message: "Not on." });
+    list.mockClear();
+    world.reply = none;
+    follower.online();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(list).toHaveBeenCalledOnce();
+    expect(follower.read().problem).toBeNull();
+    world.reply = no({ kind: "limit", waitMs: 150_000 });
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(shown()).toMatchObject({ step: null, problem: null });
+    list.mockClear();
+    follower.online();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(list).not.toHaveBeenCalled();
   });
 
   it("lets a newer list win over a report of the run before it", async () => {

@@ -138,6 +138,10 @@ function callOf(
   }
 }
 
+function isMissed(problem: WebProblem): boolean {
+  return problem.kind === "failed" || (problem.kind === "refused" && problem.code === "failed");
+}
+
 function unreadSentence(problem: WebProblem): string | null {
   if (problem.kind === "failed") return problem.message;
   return problem.kind === "refused" && problem.code !== "asleep" ? problem.message : null;
@@ -222,10 +226,11 @@ export function createCopyFollower(api: WebApi) {
 
   const read = async (
     place: string,
-    { copy: { id, session }, report, readAt }: Known,
+    { copy: { id, session }, report, problem: lastProblem, readAt }: Known,
     signal: AbortSignal,
   ) => {
-    const since = place === front && readAt > 0 ? (report?.stamp ?? null) : null;
+    const waits = place === front && readAt > 0 && lastProblem === null;
+    const since = waits ? (report?.stamp ?? null) : null;
     const reply = await api.report(id, session, since, signal);
     const one = known?.get(place);
     if (signal.aborted || heedAll(reply)) return;
@@ -235,7 +240,7 @@ export function createCopyFollower(api: WebApi) {
     if (isAsleep) askIn(frontAgainMs);
     const now = Date.now();
     if (!reply.ok && reply.problem.kind === "refused" && reply.problem.code === "changed") {
-      known = new Map(known).set(place, { ...one, readAt: now });
+      known = new Map(known).set(place, { ...one, report: null, quietAt: null, readAt: now });
       void askAnew();
       return;
     }
@@ -246,10 +251,12 @@ export function createCopyFollower(api: WebApi) {
           hasOpened: one.hasOpened || reply.value.step === "ready",
           quietAt: quietAt(quiet, changedAt, reply.value, now),
         }
-      : {
-          ...{ report: null, problem: unreadSentence(reply.problem), quietAt: null },
-          isUnprepared: reply.problem.kind === "refused" && reply.problem.code === "unprepared",
-        };
+      : isMissed(reply.problem)
+        ? { problem: unreadSentence(reply.problem) }
+        : {
+            ...{ report: null, problem: unreadSentence(reply.problem), quietAt: null },
+            isUnprepared: reply.problem.kind === "refused" && reply.problem.code === "unprepared",
+          };
     known = new Map(known).set(place, { ...one, ...heard, readAt: now });
     show();
   };
@@ -265,7 +272,8 @@ export function createCopyFollower(api: WebApi) {
       if (reading.get(place)?.stop !== stop) return;
       reading.delete(place);
       if (place !== front) return;
-      const isRead = known?.get(place)?.report !== null;
+      const now = known?.get(place);
+      const isRead = now?.report !== null && now?.problem === null;
       frontFailures = isRead ? 0 : frontFailures + 1;
       const pauseMs = Date.now() - begun < quickMs ? frontQuickMs : frontPauseMs;
       const againMs = Math.min(frontAgainMs * 2 ** (frontFailures - 1), frontLongestMs);
@@ -535,6 +543,14 @@ export function createCopyFollower(api: WebApi) {
       if (problem === null || isPause) heedAll(reply);
     },
     lookAgain: () => void askAnew(),
+    online: () => {
+      if (problem?.kind === "failed") {
+        failures = 0;
+        heldUntil = 0;
+      }
+      if (front !== null) stopReading(front);
+      void askAnew();
+    },
     follow: (place: string | null) => {
       if (place === front) return;
       if (front !== null) stopReading(front);

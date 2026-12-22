@@ -22,6 +22,7 @@ import { createHeldKeyGate } from "./held-keys.ts";
 import { linkFollow } from "./link-follow.ts";
 import { newTerminal } from "./new-terminal.ts";
 import { checkedPasteChars, endedPaste, longPaste, pastedText, shellPaste } from "./pasted-text.ts";
+import { followLine, reconnecting } from "./terminal-line.ts";
 import { imagePasteSequence, isShiftEnter, newlineSequence, opensLink } from "./terminal-keys.ts";
 import { terminalTheme } from "./terminal-theme.ts";
 import { TerminalWaiting } from "./terminal-waiting.tsx";
@@ -145,12 +146,14 @@ export function TerminalView({
   });
   const [notice, setNotice] = useState<string>();
   const [isCut, setIsCut] = useState(false);
+  const [isDown, setIsDown] = useState(false);
   const [waiting, setWaiting] = useState(true);
   const noticed = notice !== undefined;
   const shell = program === "shell";
   const plain = shell || program === "custom";
   const name = shell ? "The terminal" : agentName;
   const endingOf = endingsOf(name);
+  const said = notice ?? (isDown ? reconnecting : note);
 
   useEffect(() => {
     const element = holder;
@@ -205,8 +208,9 @@ export function TerminalView({
       setIsCut(true);
       end(endingsOf(name)[ending]);
     });
-    const stopLine = subscribe("terminal.line", ({ id, open }) => {
-      if (id === terminalId) terminal.options.disableStdin = !open;
+    const stopLine = followLine(terminalId, ({ open, dropped }) => {
+      terminal.options.disableStdin = !open;
+      setIsDown(dropped);
     });
     let current = true;
     let queue: Promise<unknown> = invoke("terminal.start", {
@@ -480,14 +484,14 @@ export function TerminalView({
           )
         ))}
       {shown && (
-        <div className={`flex flex-col gap-2 px-1 ${noticed || note !== undefined ? "pt-2" : ""}`}>
+        <div className={`flex flex-col gap-2 px-1 ${said === undefined ? "" : "pt-2"}`}>
           <div className="flex flex-wrap items-center gap-3">
             <p
               role="status"
               data-testid={focused ? "terminal-notice" : undefined}
               className="text-[13px] text-fg2"
             >
-              {isCut && onReconnect !== undefined ? disconnected : (notice ?? note)}
+              {isCut && onReconnect !== undefined ? disconnected : said}
             </p>
             {noticed && focused && (
               <Button

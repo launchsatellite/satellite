@@ -230,7 +230,7 @@ export function createWebTerminals(
   };
 
   const dialAgain = async (one: Terminal) => {
-    if (!isShown || one.isDialing || one.socket !== null) return;
+    if (!isShown || !navigator.onLine || one.isDialing || one.socket !== null) return;
     const outcome = await dial(one);
     if (!isLive(one) || outcome === "open") return;
     if (outcome === "busy") one.waits = setTimeout(() => void dialAgain(one), busyMs);
@@ -240,7 +240,7 @@ export function createWebTerminals(
 
   const redial = (one: Terminal) => {
     clearTimeout(one.waits);
-    if (!isShown) return;
+    if (!isShown || !navigator.onLine) return;
     const wait = redialMs[one.tries];
     if (wait === undefined) {
       end(one, 1, "unexpected");

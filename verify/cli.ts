@@ -263,6 +263,11 @@ function parseStep(raw: string): Step {
       }
       return step(({ session }) => session.page.emulateMedia({ colorScheme }));
     }
+    case "network": {
+      const network = needsValue();
+      if (network !== "on" && network !== "off") throw new Error("step network needs on or off");
+      return step(({ session }) => session.page.context().setOffline(network === "off"));
+    }
     case "touch": {
       const touch = needsValue();
       if (touch !== "on" && touch !== "off") throw new Error("step touch needs on or off");
