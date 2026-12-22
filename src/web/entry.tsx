@@ -37,6 +37,10 @@ const places = createWebPlaces(window, matchMedia(phone).matches ? null : copy);
 followTerminalTouches(document);
 openLinksOnPlainClick(() => matchMedia("(pointer: coarse)").matches);
 document.addEventListener("visibilitychange", follow);
+window.addEventListener("online", () => {
+  follower.online();
+  if (!document.hidden) seen(true);
+});
 follow();
 
 createRoot(rootElement).render(
