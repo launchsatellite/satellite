@@ -67,7 +67,6 @@ export type ProjectLook = z.output<typeof projectLook>;
 export type StoredProfileView = z.output<typeof storedProfileView>;
 export type ProfileView = z.output<typeof profileView>;
 export type AccountStatus = z.output<typeof accountStatus>;
-export type PartChoice = z.output<typeof partChoice>;
 export type ExtensionView = z.output<typeof extensionView>;
 export type BridgeResult<T> =
   { ok: true; value: T } | { ok: false; error: { code: BridgeErrorCode; message: string } };
