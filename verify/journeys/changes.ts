@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { appendFile, writeFile } from "node:fs/promises";
+import { appendFile, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import type { Page } from "playwright-core";
@@ -332,6 +332,10 @@ async function notesInlineOutOfView(session: AppSession): Promise<void> {
   }
   await modifiedShows(session, "step54 = 540;", "before noting past it");
   await notesLine(session, "modified", "step54 = 540;");
+  await page.evaluate(() => {
+    const folds = '[data-testid="diff"] .editor.modified .diff-hidden-lines a';
+    for (const fold of document.querySelectorAll<HTMLElement>(folds)) fold.click();
+  });
   for (let press = 0; press < 8; press += 1) await page.keyboard.press("ArrowDown");
   await keepsNote(session, "Is this one used?", "3 notes");
   await page.keyboard.press("n");
@@ -344,6 +348,15 @@ async function notesInlineOutOfView(session: AppSession): Promise<void> {
   await keepsNote(session, "Keep this value.", "4 notes");
   await picksNoteInView(session, 2, "step62 = 62;");
   await picksNoteInView(session, 3, "step88 = 880;");
+  const steps = join(worktree(session), "src", "steps.ts");
+  const written = await readFile(steps, "utf8");
+  await writeFile(steps, written.replace("step95 = 95;", "step95 = 950;"));
+  await nudge(page);
+  await waitUntil(
+    async () => (await page.getByTestId("note-changed").count()) === 2,
+    waitMs,
+    "the notes on the changed file never said so, or one on its base did",
+  );
 }
 
 async function addsNotesToThePrompt(session: AppSession): Promise<void> {
@@ -388,7 +401,7 @@ async function addsNotesToThePrompt(session: AppSession): Promise<void> {
   );
   for (const line of [
     "Review notes on the changes in this folder.",
-    "1. src/steps.ts, line 3, after the change",
+    "1. src/steps.ts, line 3, after the change. The file changed since this note.",
     "   Why 30 here?",
     "2. src/steps.ts, line 3, before the change, as on origin/main",
     "   Was 3 wrong?",
@@ -410,8 +423,11 @@ async function addsNotesToThePrompt(session: AppSession): Promise<void> {
     !/[\r\n]$/u.test(typed.slice(0, -"\u001b[201~".length)),
     `the paste ended with a line break: ${JSON.stringify(typed)}`,
   );
-  await page.getByTestId("review-tray").waitFor({ state: "detached", timeout: waitMs });
+  await page.getByTestId("notes-list").waitFor({ state: "detached", timeout: waitMs });
   await page.getByTestId("terminal").waitFor({ timeout: waitMs });
+  await page.getByTestId("diff-tab").click();
+  await page.getByTestId("notes-bring-back").click();
+  await page.getByTestId("notes-count").filter({ hasText: "4 notes" }).waitFor({ timeout: waitMs });
 }
 
 async function revealsHiddenText(session: AppSession, folder: string): Promise<void> {

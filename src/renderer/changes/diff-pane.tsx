@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { stampedSides } from "../../shared/change-stamp.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import type { NoteLines } from "../diff/read-only-editor.tsx";
 import { Button } from "../ui/button.tsx";
@@ -27,6 +28,9 @@ export interface PaneNotes {
   chosen: NotesTarget | undefined;
   onChoose: (target: NotesTarget) => void;
   onAdd: () => void;
+  handed: boolean;
+  onBringBack: () => void;
+  onDismiss: () => void;
   onRemove: (id: string) => void;
   onKeep: (note: Omit<ReviewNote, "id">) => boolean;
   onOpen: (note: ReviewNote) => void;
@@ -112,6 +116,7 @@ export function DiffPane({
       notes.say(hiddenNameSentence);
       return;
     }
+    const version = stampedSides(shown.stamp)[lines.side];
     setAsked((count) => count + 1);
     notes.onDraft({
       ...lines,
@@ -119,6 +124,9 @@ export function DiffPane({
       view: diff.view,
       base: listed.list?.base ?? null,
       file: diff.path,
+      seen: { version, text: shown.text[lines.side] },
+      checked: version,
+      changed: false,
     });
   };
   const keepNote = (text: string) => {
@@ -269,6 +277,9 @@ export function DiffPane({
             notes.onDraft(null);
             pane.current?.focus();
           }}
+          handed={notes.handed}
+          onBringBack={notes.onBringBack}
+          onDismiss={notes.onDismiss}
           onRemove={notes.onRemove}
           onPick={(note) => {
             if (note.view === diff.view && note.file === diff.path && shownHere) {

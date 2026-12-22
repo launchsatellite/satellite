@@ -1,4 +1,4 @@
-import { editor } from "monaco-editor/editor/editor.api";
+import { editor, type Selection } from "monaco-editor/editor/editor.api";
 import "monaco-editor/features/codicon/register";
 import "monaco-editor/features/diffEditor/register";
 import "monaco-editor/languages/definitions/register.all";
@@ -22,6 +22,13 @@ import {
   type NoteLines,
 } from "./read-only-editor.tsx";
 import { drawnColumns, readOnlyOptions } from "./read-only-options.ts";
+
+interface Pressed {
+  side: DiffSide;
+  anchor: number;
+  line: number;
+  selection: Selection | null;
+}
 
 interface DiffViewProps {
   original: string;
@@ -95,6 +102,7 @@ export function DiffView({
   const stepped = useRef(false);
   const focusedSide = useRef<DiffSide>("modified");
   const pointed = useRef(false);
+  const pressed = useRef<Pressed>(null);
   const removedFrom = useRef<number>(null);
   const shownInline = useRef(inline);
   const pendingReveal = useRef<NoteLines>(null);
@@ -109,6 +117,7 @@ export function DiffView({
         .getModifiedEditor()
         .setPosition({ lineNumber: modifiedLineOf(created, lines.start), column: 1 });
     }
+    pressed.current = null;
     focusedSide.current = lines.side;
     pointed.current = true;
     revealNoted(
@@ -141,6 +150,7 @@ export function DiffView({
           stepped.current = true;
           pointed.current = true;
           focusedSide.current = side;
+          pressed.current = null;
         }
         return step;
       },
@@ -150,7 +160,11 @@ export function DiffView({
         const side = focusedSide.current;
         const sideEditor =
           side === "original" ? created.getOriginalEditor() : created.getModifiedEditor();
-        return chosenLines(sideEditor, side, pointed.current);
+        const chosen = chosenLines(sideEditor, side, pointed.current);
+        const press = pressed.current;
+        if (chosen === null || press?.side !== side || press.selection === null) return chosen;
+        if (sideEditor.getSelection()?.equalsSelection(press.selection) !== true) return chosen;
+        return { ...chosen, end: Math.min(chosen.end, Math.max(press.anchor, press.line)) };
       },
       reveal: (lines) => {
         const created = diffEditor.current;
@@ -199,6 +213,13 @@ export function DiffView({
           stepped.current = true;
           pointed.current = true;
           focusedSide.current = side;
+          const line = event.target.position?.lineNumber;
+          const kept = pressed.current?.side === side ? pressed.current.anchor : undefined;
+          const anchor = event.event.shiftKey ? kept : line;
+          pressed.current =
+            line === undefined || anchor === undefined
+              ? null
+              : { side, anchor, line, selection: null };
           return;
         }
         if (!isZone(event.target.type)) return;
@@ -209,8 +230,14 @@ export function DiffView({
         removedFrom.current =
           line !== null && extending && kept !== null ? kept.startLineNumber : line;
         pointed.current = false;
+        pressed.current = null;
       });
       sideEditor.onMouseUp((event) => {
+        const released = event.target.position?.lineNumber;
+        if (pressed.current !== null && released !== undefined) {
+          const selection = sideEditor.getSelection();
+          pressed.current = { ...pressed.current, line: released, selection };
+        }
         const from = removedFrom.current;
         removedFrom.current = null;
         const line = from === null ? null : removedLineAt(created, event);
@@ -227,6 +254,7 @@ export function DiffView({
       });
       sideEditor.onDidChangeCursorSelection((event) => {
         if (event.source !== "keyboard") return;
+        pressed.current = null;
         pointed.current = true;
         focusedSide.current = side;
       });
@@ -256,9 +284,13 @@ export function DiffView({
         marks[side].set(lineMarks(model, lines, revealed.current[side]));
       }
       setCutShort(long);
-      const pending = pendingReveal.current;
-      pendingReveal.current = null;
-      if (pending !== null) choose(created, pending);
+      setTimeout(() => {
+        const pending = pendingReveal.current;
+        if (pending === null || diffEditor.current !== created) return;
+        if (created.getLineChanges() === null) return;
+        pendingReveal.current = null;
+        choose(created, pending);
+      });
     });
 
     const stopTheme = onThemeChange(applyMonacoTheme);

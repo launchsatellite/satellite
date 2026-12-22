@@ -5,7 +5,7 @@ import { Button } from "../ui/button.tsx";
 import { Icon } from "../ui/icon.tsx";
 import { MenuItem, menuLook } from "../ui/menu.tsx";
 import { VisibleName } from "../ui/visible-name.tsx";
-import { linesWords, reviewLimits, type ReviewNote } from "./review-paste.ts";
+import { changedSentence, linesWords, reviewLimits, type ReviewNote } from "./review-paste.ts";
 
 export type NoteDraft = Omit<ReviewNote, "id" | "text">;
 export interface NotesTarget {
@@ -22,6 +22,9 @@ interface ReviewTrayProps {
   chosen: NotesTarget | undefined;
   onSave: (text: string) => void;
   onCancel: () => void;
+  handed: boolean;
+  onBringBack: () => void;
+  onDismiss: () => void;
   onRemove: (id: string) => void;
   onPick: (note: ReviewNote) => void;
   onChoose: (target: NotesTarget) => void;
@@ -200,12 +203,15 @@ export function ReviewTray({
   chosen,
   onSave,
   onCancel,
+  handed,
+  onBringBack,
+  onDismiss,
   onRemove,
   onPick,
   onChoose,
   onAdd,
 }: ReviewTrayProps) {
-  if (draft === null && notes.length === 0) return null;
+  if (draft === null && notes.length === 0 && !handed) return null;
   return (
     <section
       data-testid="review-tray"
@@ -241,6 +247,11 @@ export function ReviewTray({
                   <span className="max-w-full text-[13px] whitespace-pre-wrap text-fg [overflow-wrap:anywhere]">
                     {note.text}
                   </span>
+                  {note.changed && (
+                    <span data-testid="note-changed" className="text-[12px] text-dim">
+                      {changedSentence}
+                    </span>
+                  )}
                 </button>
                 <Button
                   variant="ghost"
@@ -283,6 +294,25 @@ export function ReviewTray({
             )}
           </div>
         </>
+      )}
+      {notes.length === 0 && handed && (
+        <div
+          data-testid="notes-handed"
+          className="flex h-11 flex-none items-center gap-2 px-4 text-[13px] font-semibold text-fg"
+        >
+          <span className="flex-1">Notes added</span>
+          <Button variant="ghost" size="small" testId="notes-bring-back" onClick={onBringBack}>
+            Bring back
+          </Button>
+          <Button
+            variant="ghost"
+            size="small"
+            icon="close"
+            label="Dismiss"
+            testId="notes-dismiss"
+            onClick={onDismiss}
+          />
+        </div>
       )}
     </section>
   );

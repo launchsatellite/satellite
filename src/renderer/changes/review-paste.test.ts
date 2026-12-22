@@ -11,12 +11,21 @@ const note: ReviewNote = {
   start: 2,
   end: 4,
   text: "Why read the token twice?",
+  seen: { version: "1", text: "" },
+  checked: "1",
+  changed: false,
 };
 
 describe("reviewPaste", () => {
   it("names the path, the lines and the side of a range with the words indented under it", () => {
     expect(reviewPaste([note], null)).toBe(
       "Review notes on the changes in this folder.\n\n1. src/app.ts, lines 2 to 4, after the change\n   Why read the token twice?",
+    );
+  });
+
+  it("says so beside a note whose file changed since", () => {
+    expect(reviewPaste([{ ...note, changed: true }], null)).toContain(
+      "after the change. The file changed since this note.\n   Why",
     );
   });
 

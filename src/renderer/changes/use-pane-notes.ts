@@ -1,10 +1,12 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { ChangesView, WorkspaceRef } from "../../shared/bridge-contract.ts";
+import { invoke } from "../bridge/bridge-client.ts";
 import { promptSession } from "../sessions/focus-session.ts";
 import type { SessionTab, Sessions } from "../sessions/use-sessions.ts";
 import type { Notify } from "../ui/toast.tsx";
 import type { PaneNotes } from "./diff-pane.tsx";
-import { reviewPaste, type NotesFolder } from "./review-paste.ts";
+import { noteChanged, noteVersion, type NoteLists } from "./note-changes.ts";
+import { reviewPaste, type NotesFolder, type ReviewNote } from "./review-paste.ts";
 import type { NotesTarget } from "./review-tray.tsx";
 import { workspacePlace } from "./use-changes.ts";
 import { fullSentence, type ReviewNotes } from "./use-review-notes.ts";
@@ -13,6 +15,8 @@ interface PaneNotesInput {
   notes: ReviewNotes;
   here: WorkspaceRef | null;
   sessions: Sessions;
+  lists: NoteLists;
+  front: boolean;
   folderOf: (ref: WorkspaceRef) => NotesFolder | null;
   labelOf: (ref: WorkspaceRef) => string | null;
   onShow: (tab: SessionTab) => void;
@@ -20,6 +24,7 @@ interface PaneNotesInput {
   notify: Notify;
 }
 
+const noNotes: readonly ReviewNote[] = [];
 const takesNotes = new Set(["claude", "codex", "grok"]);
 const notOpenSentence =
   "That session isn't open right now, so nothing was added. Your notes are still here.";
@@ -40,6 +45,8 @@ export function usePaneNotes({
   notes,
   here,
   sessions,
+  lists,
+  front,
   folderOf,
   labelOf,
   onShow,
@@ -48,7 +55,36 @@ export function usePaneNotes({
 }: PaneNotesInput): PaneNotes {
   const [picked, setPicked] = useState<ReadonlyMap<string, string>>(new Map());
   const place = here === null ? null : workspacePlace(here);
-  const list = place === null ? [] : notes.of(place);
+  const list = place === null ? noNotes : notes.of(place);
+  const projectId = here?.projectId;
+  const workspace = here?.workspace;
+  const { branch, uncommitted } = lists;
+  const { check } = notes;
+  useEffect(() => {
+    if (!front || place === null || projectId === undefined || workspace === undefined) return;
+    let stopped = false;
+    const read = async (path: string) => {
+      const answer = await invoke("files.read", {
+        workspace: { projectId, workspace },
+        path,
+        known: null,
+      });
+      return answer.ok ? answer.value : undefined;
+    };
+    const checkNotes = async () => {
+      for (const note of list) {
+        const version = noteVersion(note, { branch, uncommitted });
+        if (version === undefined || version === note.checked) continue;
+        const changed = await noteChanged(note, version, read);
+        if (stopped) return;
+        if (changed !== undefined) check(place, note.id, version, changed);
+      }
+    };
+    void checkNotes();
+    return () => {
+      stopped = true;
+    };
+  }, [front, place, projectId, workspace, list, branch, uncommitted, check]);
   const tabs = useMemo(() => {
     if (here === null) return [];
     const own = sessions.agentsOf(here).filter(eligible);
@@ -106,13 +142,17 @@ export function usePaneNotes({
         return;
       }
       onShow(tab);
-      notes.remove(
-        place,
-        list.map((note) => note.id),
-      );
+      notes.hand(place);
+    },
+    handed: place !== null && notes.handedOf(place),
+    onBringBack: () => {
+      if (place !== null) notes.bringBack(place);
+    },
+    onDismiss: () => {
+      if (place !== null) notes.dismiss(place);
     },
     onRemove: (id) => {
-      if (place !== null) notes.remove(place, [id]);
+      if (place !== null) notes.remove(place, id);
     },
     onKeep: (note) => {
       if (place === null) return false;

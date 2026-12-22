@@ -1,5 +1,6 @@
 import { changeLetter, changesLimits, type ChangeLetter } from "../../shared/bridge-contract.ts";
 import { byFolder } from "../../shared/folder-order.ts";
+import { changeStamp } from "../../shared/change-stamp.ts";
 import { lineCount } from "../../shared/line-count.ts";
 import { gitReadMs, storedObjects, readGit, type GitStop } from "../workspaces/git-command.ts";
 import type { ToolRun } from "../platform/tools.ts";
@@ -363,7 +364,7 @@ async function stamped(
     return [
       {
         ...shown,
-        stamp: `${letter}:${sourceOid ?? "new"}:${stamp}`,
+        stamp: changeStamp(letter, sourceOid, stamp),
         stamped: whole && read !== undefined && read !== refusedStamp,
       },
     ];

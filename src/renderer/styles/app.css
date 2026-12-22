@@ -268,7 +268,8 @@ body,
   margin-left: 2px;
 }
 
-.monaco-editor .line-numbers.review-noted-number {
+.monaco-editor .line-numbers.review-noted-number,
+.monaco-editor .line-numbers.active-line-number.review-noted-number {
   color: var(--lilac-edge);
   font-weight: 700;
 }
