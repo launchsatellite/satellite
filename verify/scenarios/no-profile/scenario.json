@@ -17,7 +17,11 @@
     { "path": ".zshrc", "content": "\n" },
     {
       "path": ".claude/.stand-in-account.json",
-      "content": "{\"email\":\"you@example.com\",\"subscriptionType\":\"max\"}"
+      "content": "{\"email\":\"you@example.com\",\"subscriptionType\":\"max\",\"hours\":\"16\",\"week\":\"53\"}"
+    },
+    {
+      "path": ".codex/.stand-in-account.json",
+      "content": "{\"email\":\"you@example.com\",\"planType\":\"plus\",\"hours\":\"8\",\"week\":\"34\"}"
     }
   ],
   "environment": { "ANTHROPIC_API_KEY": "stand-in-key", "ANTHROPIC_PROFILE": "stand-in" },
@@ -30,7 +34,7 @@
   ],
   "codex": { "version": "codex-cli 0.172.0" },
   "claude": {
-    "version": "2.1.78 (Claude Code stand-in)",
+    "version": "2.1.354 (Claude Code stand-in)",
     "script": [{ "print": "Claude Code stand-in\r\n" }, { "print": "> " }]
   }
 }

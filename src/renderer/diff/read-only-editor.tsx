@@ -13,12 +13,21 @@ export interface NoteLines {
   end: number;
 }
 
+export type StepEdge = "stay" | "leave" | "enter";
+
+export type RevealLines = (side: editor.ICodeEditor, first: number, last: number) => void;
+
 export interface DiffHandle {
-  step(direction: 1 | -1): ChangeStep | null;
+  ready(run: () => void): void;
+  focus(): void;
+  step(direction: 1 | -1, edge: StepEdge): ChangeStep | null;
   lines(): NoteLines | null;
   reveal(lines: NoteLines): void;
 }
 
+export const revealInEditor: RevealLines = (side, first, last) => {
+  side.revealLinesInCenterIfOutsideViewport(first, last);
+};
 const noBracketColours = { enabled: false, independentColorPoolPerBracketType: false };
 const longLineSentence =
   "A changed line here runs past 10,000 characters, so the diff shows only its start.";
@@ -84,19 +93,24 @@ export function stepTo(
   changes: readonly SideChange[],
   moved: boolean,
   direction: 1 | -1,
+  edge: StepEdge,
+  reveal: RevealLines,
 ): ChangeStep | null {
   const model = sideEditor.getModel();
   if (model === null) return null;
   const lastLine = model.getLineCount();
-  const line = moved ? (sideEditor.getPosition()?.lineNumber ?? 0) : 0;
+  const caret = moved ? (sideEditor.getPosition()?.lineNumber ?? 0) : 0;
+  const line = edge === "enter" ? (direction === 1 ? 0 : lastLine + 1) : caret;
   const step = stepChange(changeAnchors(changes, lastLine), line, direction);
   if (step === null) return null;
+  const isPast = direction === 1 ? Math.min(step.line, lastLine) <= line : step.line >= line;
+  if (edge === "leave" && isPast) return null;
   const change = changes[step.index];
   const removal = change?.end === 0;
   const first = removal ? Math.max(1, change.start) : step.line;
   const last = removal ? step.line : Math.max(step.line, Math.min(change?.end ?? 0, lastLine));
   sideEditor.setPosition({ lineNumber: step.line, column: 1 });
-  sideEditor.revealLinesInCenterIfOutsideViewport(first, last);
+  reveal(sideEditor, first, last);
   return step;
 }
 
@@ -140,7 +154,11 @@ export function chosenLines(
   };
 }
 
-export function revealNoted(sideEditor: editor.ICodeEditor, lines: NoteLines): void {
+export function revealNoted(
+  sideEditor: editor.ICodeEditor,
+  lines: NoteLines,
+  reveal: RevealLines,
+): void {
   const model = sideEditor.getModel();
   if (model === null) return;
   const last = model.getLineCount();
@@ -152,7 +170,7 @@ export function revealNoted(sideEditor: editor.ICodeEditor, lines: NoteLines): v
     endLineNumber: end,
     endColumn: model.getLineMaxColumn(end),
   });
-  sideEditor.revealLinesInCenterIfOutsideViewport(start, end);
+  reveal(sideEditor, start, end);
 }
 
 export function notedMarks(noted: readonly NoteLines[], side: DiffSide) {

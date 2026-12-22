@@ -131,7 +131,14 @@ export function useRailReads({
   });
   const entry = git === null ? undefined : pullRequests.of(git);
 
-  const { diff, opened, open: openTab, close: closeDiff, see } = useOpenDiffs(git, isListed);
+  const {
+    diff,
+    opened,
+    open: openTab,
+    close: closeDiff,
+    see,
+    follow,
+  } = useOpenDiffs(git, isListed);
   const isDiffFront = frontHere === "diff" && diff !== null;
   const visit = useVisit(diff, isDiffFront);
   const visitIn = (view: ChangesShown) => (diff?.view === view ? visit : null);
@@ -179,6 +186,7 @@ export function useRailReads({
     answeredVisit: diff === null ? null : listed[diff.view].answeredVisit,
     onSee: see,
     onOpen: openDiff,
+    onFollow: follow,
   });
   const [isInline, setInline] = useState(false);
 

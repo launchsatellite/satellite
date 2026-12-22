@@ -1,4 +1,4 @@
-import { lstat } from "node:fs/promises";
+import { lstat, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import {
@@ -150,6 +150,21 @@ export function installedFolder(home: string, entry: ExtensionEntry): string {
   return entry.source.kind === "folder"
     ? entry.source.path
     : join(extensionsFolder(home), entry.id, entry.version);
+}
+
+export async function discardFolder(folder: string): Promise<void> {
+  await rm(folder, { recursive: true, force: true }).catch((error: unknown) => {
+    console.error("Satellite could not delete an extension's leftover files", error);
+  });
+}
+
+export async function discardOtherVersions(home: string, id: string, kept: string): Promise<void> {
+  const folder = join(extensionsFolder(home), id);
+  const names = await readdir(folder).catch(() => []);
+  for (const name of names) {
+    if (name === kept || !extensionVersion.safeParse(name).success) continue;
+    await discardFolder(join(folder, name));
+  }
 }
 
 export async function trashInstalled(

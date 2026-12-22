@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { lstat, mkdir, mkdtemp, rm } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp } from "node:fs/promises";
 import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { z } from "zod";
@@ -8,7 +8,7 @@ import { releaseTag } from "../../shared/extensions/official.ts";
 import { BridgeFailure } from "../../shared/bridge-failure.ts";
 import type { runTool } from "../platform/tools.ts";
 import { archiveLimits, unpackArchive } from "./archive.ts";
-import { extensionsFolder } from "./extension-list.ts";
+import { discardFolder, extensionsFolder } from "./extension-list.ts";
 
 export type RunGh = (args: readonly string[], timeoutMs: number) => ReturnType<typeof runTool>;
 export interface FetchedRelease {
@@ -58,7 +58,7 @@ export async function fetchRelease(
   const chosen = tag ?? (await latestTag(repository, run));
   await mkdir(extensionsFolder(home), { recursive: true, mode: 0o700 });
   const temp = await mkdtemp(join(extensionsFolder(home), ".incoming-"));
-  const done = () => rm(temp, { recursive: true, force: true });
+  const done = () => discardFolder(temp);
   try {
     const download = join(temp, "download");
     const archive = join(download, archiveName);

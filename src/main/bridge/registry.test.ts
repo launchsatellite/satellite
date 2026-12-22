@@ -59,6 +59,9 @@ function spies() {
     "profiles.status": vi.fn<BridgeHandler<"profiles.status">>(() =>
       Promise.resolve({ claude: { state: "same" }, codex: { state: "missing" } }),
     ),
+    "profiles.limits": vi.fn<BridgeHandler<"profiles.limits">>(() =>
+      Promise.resolve({ limits: null }),
+    ),
     "profiles.environment": vi.fn<BridgeHandler<"profiles.environment">>(() =>
       Promise.resolve({ set: [], removed: [] }),
     ),

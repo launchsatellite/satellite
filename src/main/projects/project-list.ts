@@ -84,6 +84,7 @@ export interface Projects {
     "projects.list" | "projects.choose" | "projects.drop" | "projects.remove" | "projects.move"
   >;
   store: ProjectStore;
+  knownIds(): Promise<ReadonlySet<string> | undefined>;
   add: (folder: string) => Promise<ProjectView>;
   hold: (folder: string) => Promise<() => void>;
   flush(): Promise<void>;
@@ -653,6 +654,10 @@ export function createProjects({
   return {
     flush: () => file.flush(),
     store,
+    async knownIds() {
+      if (!(await file.load()).read) return undefined;
+      return new Set((await current()).map(({ id }) => id));
+    },
     add: addOne,
     hold: async (folder) => {
       if ([...held].some((path) => samePath(path, folder))) {

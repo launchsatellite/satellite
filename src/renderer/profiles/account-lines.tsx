@@ -160,6 +160,10 @@ export function partOf(answer: Asked, tool: ProfileTool): PartAsked {
   return answer === undefined || answer === "failed" ? answer : answer[tool];
 }
 
+export function isSignedIn(part: PartAsked): boolean {
+  return part !== undefined && part !== "failed" && part.state === "signed-in";
+}
+
 export function SignInButton({
   tool,
   onSignIn,

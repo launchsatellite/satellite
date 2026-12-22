@@ -27,6 +27,7 @@ interface CentreTabsInput {
 }
 interface CentreTabs extends Pick<ReturnType<typeof useOpenDiffs>, "diff" | "opened"> {
   seeDiff: ReturnType<typeof useOpenDiffs>["see"];
+  followDiff: ReturnType<typeof useOpenDiffs>["follow"];
   diffFront: boolean;
   fileTabs: ReturnType<typeof useFileTabs>;
   fileFront: boolean;
@@ -62,6 +63,7 @@ export function useCentreTabs({
     open: openDiffTab,
     close: closeDiff,
     see: seeDiff,
+    follow: followDiff,
   } = useOpenDiffs(gitHere, isListed);
   const fileTabs = useFileTabs(state, update, here, listedWorkspace);
   const openFileTab = fileTabs.open;
@@ -186,6 +188,7 @@ export function useCentreTabs({
     diff,
     opened,
     seeDiff,
+    followDiff,
     diffFront,
     fileTabs,
     fileFront,

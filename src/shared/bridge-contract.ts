@@ -68,6 +68,8 @@ export type ProjectLook = z.output<typeof projectLook>;
 export type StoredProfileView = z.output<typeof storedProfileView>;
 export type ProfileView = z.output<typeof profileView>;
 export type AccountStatus = z.output<typeof accountStatus>;
+export type UsageLimit = z.output<typeof usageLimit>;
+export type UsageLimits = z.output<typeof usageLimits>;
 export type ExtensionView = z.output<typeof extensionView>;
 export type BridgeResult<T> =
   { ok: true; value: T } | { ok: false; error: { code: BridgeErrorCode; message: string } };
@@ -787,6 +789,14 @@ const accountStatus = z.discriminatedUnion("state", [
     shown: profileFolder.nullable(),
   }),
 ]);
+const usageLimit = z.strictObject({
+  used: z.int().min(0).max(100),
+  resets: z.number().positive().nullable(),
+});
+const usageLimits = z.strictObject({
+  hours: usageLimit.nullable(),
+  week: usageLimit.nullable(),
+});
 const environmentEntries = 40;
 const movedProjects = z.array(z.uuid()).max(projectsLimit);
 
@@ -852,6 +862,14 @@ export const bridgeRequests = {
   "profiles.status": {
     request: z.strictObject({ id: z.uuid().nullable(), fresh: z.boolean() }),
     response: z.strictObject({ claude: accountStatus, codex: accountStatus }),
+  },
+  "profiles.limits": {
+    request: z.strictObject({
+      id: z.uuid().nullable(),
+      tool: z.enum(profileTools),
+      fresh: z.boolean(),
+    }),
+    response: z.strictObject({ limits: usageLimits.nullable() }),
   },
   "profiles.environment": {
     request: z.strictObject({ id: z.uuid() }),

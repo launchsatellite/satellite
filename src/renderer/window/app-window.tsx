@@ -19,7 +19,6 @@ import { ChangesSummary, changeCount } from "../changes/changes-summary.tsx";
 import { ChangesView } from "../changes/changes-view.tsx";
 import { CommitsPanel, CommitsSummary, commitCount } from "../changes/commits-panel.tsx";
 import { DiffPane } from "../changes/diff-pane.tsx";
-import { sideOnly } from "../changes/file-diff.tsx";
 import { isWhole } from "../changes/change-words.ts";
 import { isUnopened } from "../changes/opened-files.ts";
 import { changesPlace, filesOf, useChanges, workspacePlace } from "../changes/use-changes.ts";
@@ -78,7 +77,9 @@ import { nextStep, pullRequestFacts, type NextStepKind } from "../projects/next-
 import { LooksProvider } from "../looks/project-looks.tsx";
 import { ProfilePage } from "../profiles/profile-page.tsx";
 import { ProjectProfile } from "../profiles/project-profile.tsx";
+import { UsageMeters } from "../profiles/usage-meters.tsx";
 import { ProfilesProvider, useProfileList } from "../profiles/use-profiles.tsx";
+import { limitsAccount, useLastAgent, useUsageLimits } from "../profiles/use-usage-limits.ts";
 import { ProjectSettings } from "../projects/project-settings.tsx";
 import { RemoveProjectDialog } from "../projects/remove-project-dialog.tsx";
 import { runningHere } from "../projects/running-here.ts";
@@ -1191,6 +1192,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     opened,
     onSee: tabs.seeDiff,
     onOpen: openDiff,
+    onFollow: tabs.followDiff,
   });
   const mainIsBase = mainHere && branchChanges.error === null && branchReason === "main-workspace";
   const barView: ChangesShown = mainIsBase ? "uncommitted" : "branch";
@@ -1235,8 +1237,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
           whole: listHere !== undefined && isWhole(listHere),
           settledHead: listHere?.settledHead ?? null,
         });
-  const layoutShown =
-    diffShown && !diffNarrow && review.shown !== null && sideOnly(review.shown.letter) === null;
+  const layoutShown = diffShown && !diffNarrow && review.isTwoSided;
   const openedByName = useRef<string | null>(null);
   const openFound = useCallback(
     (path: string) => {
@@ -1321,6 +1322,17 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     ...{ finished: finishedTabs, notify },
   });
   const processes = copyHere === undefined ? localProcesses : copyProcesses;
+  const limitsAgent = useLastAgent(agentsHere, activeSession)?.agent ?? agentHere.agent;
+  const accountHere = limitsAccount(
+    profileList,
+    copyHere === undefined ? selectedId : undefined,
+    limitsAgent,
+  );
+  const limitsHere = useUsageLimits(
+    accountHere,
+    finishedTabs,
+    page?.kind === "settings" || page?.kind === "profile" || page?.kind === "repo",
+  );
   useEffect(() => {
     if (finishedTabs !== "") refresh();
   }, [finishedTabs, refresh]);
@@ -2411,6 +2423,16 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                       )
                     }
                   />
+                }
+                limits={
+                  accountHere !== null && (
+                    <UsageMeters
+                      tool={accountHere.tool}
+                      profile={accountHere.profile}
+                      limits={limitsHere}
+                      onOpen={showProfiles}
+                    />
+                  )
                 }
                 inboxCount={places === undefined ? 0 : inboxCount(inbox, places)}
                 agentsShown={page?.kind === "agents" || (boardShown && page === null && !checking)}

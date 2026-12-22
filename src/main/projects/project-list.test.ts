@@ -218,6 +218,17 @@ function projectsIn(
   });
 }
 
+describe("the ids Satellite knows", () => {
+  it("are unknown when the list was missing or set aside, so nothing kept for a project is pruned", async () => {
+    const home = await mkdtemp(join(tmpdir(), "satellite-known-ids-"));
+    expect(await projectsIn(home).knownIds()).toBeUndefined();
+    await writeFile(join(home, "projects.json"), "{ cut off");
+    expect(await projectsIn(home).knownIds()).toBeUndefined();
+    await writeFile(join(home, "projects.json"), JSON.stringify({ version: 2, projects: [] }));
+    expect(await projectsIn(home).knownIds()).toEqual(new Set());
+  });
+});
+
 describe("the Deck and the project store", () => {
   it("is no project, so every Git feature that reads the store refuses it", async () => {
     const home = await realpath(await mkdtemp(join(tmpdir(), "satellite-deck-store-")));
