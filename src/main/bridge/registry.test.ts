@@ -205,16 +205,16 @@ function spies() {
       Promise.resolve({ extensions: [], notice: null }),
     ),
     "extensions.add-folder": vi.fn<BridgeHandler<"extensions.add-folder">>(() =>
-      Promise.resolve({ extensions: [], added: false }),
+      Promise.resolve({ extensions: [], added: false, asks: null }),
     ),
     "extensions.add-github": vi.fn<BridgeHandler<"extensions.add-github">>(() =>
-      Promise.resolve({ extensions: [] }),
+      Promise.resolve({ extensions: [], asks: null }),
     ),
     "extensions.check-updates": vi.fn<BridgeHandler<"extensions.check-updates">>(() =>
       Promise.resolve({ updates: [] }),
     ),
     "extensions.update": vi.fn<BridgeHandler<"extensions.update">>(() =>
-      Promise.resolve({ extensions: [] }),
+      Promise.resolve({ extensions: [], asks: null }),
     ),
     "extensions.project-data": vi.fn<BridgeHandler<"extensions.project-data">>(() =>
       Promise.resolve({ held: false }),

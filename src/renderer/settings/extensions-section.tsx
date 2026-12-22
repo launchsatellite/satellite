@@ -19,6 +19,7 @@ import { Segmented } from "../ui/segmented.tsx";
 import { VisibleName } from "../ui/visible-name.tsx";
 
 type Run = (call: () => Promise<BridgeResult<unknown>>) => Promise<boolean>;
+type Place = (call: () => Promise<BridgeResult<{ asks: string | null }>>) => Promise<boolean>;
 
 const note = "text-[12px] text-dim";
 const onOff = (testId: string) =>
@@ -52,7 +53,13 @@ function details(extension: ExtensionView): string {
     .join(" · ");
 }
 
-function GithubForm({ onDone, run }: { onDone: () => void; run: Run }) {
+async function foundUpdates(): Promise<ReadonlyMap<string, string> | undefined> {
+  const result = await invoke("extensions.check-updates", { id: null });
+  if (!result.ok) return undefined;
+  return new Map(result.value.updates.map(({ id, tag }) => [id, tag]));
+}
+
+function GithubForm({ onDone, place }: { onDone: () => void; place: Place }) {
   const [repository, setRepository] = useState("");
   const [tag, setTag] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
@@ -67,7 +74,7 @@ function GithubForm({ onDone, run }: { onDone: () => void; run: Run }) {
       setProblem("That tag isn't one GitHub allows.");
       return;
     }
-    if (await run(() => invoke("extensions.add-github", { repository: asked, tag: pinned }))) {
+    if (await place(() => invoke("extensions.add-github", { repository: asked, tag: pinned }))) {
       onDone();
     }
   };
@@ -215,20 +222,34 @@ export function ExtensionsSection() {
         setSaid(result.value.notice);
       }
     });
-    void invoke("extensions.check-updates", { id: null }).then((result) => {
-      if (result.ok) setUpdates(new Map(result.value.updates.map(({ id, tag }) => [id, tag])));
+    void foundUpdates().then((found) => {
+      if (found !== undefined) setUpdates(found);
     });
     return stop;
   }, []);
 
-  const run: Run = async (call) => {
-    if (busy) return false;
+  const readUpdates = async () => {
+    const found = await foundUpdates();
+    if (found !== undefined) setUpdates(found);
+  };
+
+  const attempt = async <T,>(call: () => Promise<BridgeResult<T>>) => {
+    if (busy) return undefined;
     setBusy(true);
     setSaid(null);
     const result = await call();
     setBusy(false);
     if (!result.ok) setSaid(result.error.message);
-    return result.ok;
+    return result;
+  };
+  const run: Run = async (call) => (await attempt(call))?.ok === true;
+
+  const place: Place = async (call) => {
+    const placed = await attempt(call);
+    if (placed?.ok !== true) return false;
+    const { asks } = placed.value;
+    if (asks !== null) await run(() => invoke("extensions.set-on", { id: asks, on: true }));
+    return true;
   };
 
   const check = async (id: string) => {
@@ -246,10 +267,6 @@ export function ExtensionsSection() {
       return next;
     });
     if (found === undefined) setSaid("That extension is up to date.");
-  };
-
-  const forgetUpdate = (id: string) => {
-    setUpdates((current) => new Map([...current].filter(([each]) => each !== id)));
   };
 
   const installedIds = new Set(extensions.map(({ id }) => id));
@@ -277,7 +294,7 @@ export function ExtensionsSection() {
             variant="secondary"
             size="small"
             disabled={busy}
-            onClick={() => void run(() => invoke("extensions.add-folder", {}))}
+            onClick={() => void place(() => invoke("extensions.add-folder", {}))}
             testId="extensions-add-folder"
           >
             Add from a folder
@@ -286,7 +303,7 @@ export function ExtensionsSection() {
       </div>
       {adding && (
         <GithubForm
-          run={run}
+          place={place}
           onDone={() => {
             setAdding(false);
           }}
@@ -324,7 +341,7 @@ export function ExtensionsSection() {
                 options={onOff(`extensions-official-${testKey(official.id)}`)}
                 onChange={(value) => {
                   if (value === "on" && !busy) {
-                    void run(() =>
+                    void place(() =>
                       invoke("extensions.add-github", {
                         repository: official.repository,
                         tag: null,
@@ -377,10 +394,8 @@ export function ExtensionsSection() {
                   size="small"
                   disabled={busy}
                   onClick={() => {
-                    void run(() => invoke("extensions.update", { id: extension.id })).then(
-                      (done) => {
-                        if (done) forgetUpdate(extension.id);
-                      },
+                    void place(() => invoke("extensions.update", { id: extension.id })).then(
+                      readUpdates,
                     );
                   }}
                   testId={`${testId}-update`}

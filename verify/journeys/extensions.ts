@@ -5,7 +5,7 @@ import type { FrameLocator } from "playwright-core";
 import { z } from "zod";
 import type { AppSession } from "../driver.ts";
 import type { Journey } from "../journeys.ts";
-import { gone, openRail, visible, waitUntil } from "./conditions.ts";
+import { bridgeAnswer, gone, openRail, visible, waitUntil } from "./conditions.ts";
 
 const waitMs = 15_000;
 const activationLapseMs = 6000;
@@ -219,6 +219,23 @@ async function checkQuit(session: AppSession): Promise<void> {
   await session.page.getByTestId("rail-tab-workspace").click();
 }
 
+async function checkOff(session: AppSession): Promise<void> {
+  await showRailView(session, "notes");
+  const notes = frameOf(session, "rail-view");
+  await lineReads(notes, "ready", "done", "the notes view before turning it off");
+  await notes.locator("#note").fill("kept through off");
+  await bridgeAnswer(session.page, "extensions.set-on", { id: "verify.fixture", on: false });
+  assert.equal(
+    await storedText(session, "hidden.md"),
+    "kept through off",
+    "the extension was off before the notes view's hide work landed",
+  );
+  await gone(session, "rail-view", "once its extension is off");
+  await bridgeAnswer(session.page, "extensions.set-on", { id: "verify.fixture", on: true });
+  await visible(session, "rail-tabs", "once the extension is on again");
+  await session.page.getByTestId("rail-tab-workspace").click();
+}
+
 async function runCommand(session: AppSession, words: string, id: string): Promise<void> {
   await session.page.getByTestId("open-command-menu").click();
   await session.page.getByTestId("palette-input").fill(words);
@@ -323,6 +340,7 @@ export const extensionsJourney: Journey = {
     await checkNotes(session);
     await checkHostile(session);
     if (process.platform !== "win32") await checkQuit(session);
+    await checkOff(session);
     await checkCentre(session);
     await session.screenshot("extensions");
     await checkInstall(session);
