@@ -33,6 +33,7 @@ import { shownFolder } from "../projects/project-list.ts";
 import type { Watch } from "../watch/watch-service.ts";
 import {
   createExtensionList,
+  discardOtherVersions,
   extensionsFolder,
   installedFolder,
   moved,
@@ -92,7 +93,7 @@ export interface Extensions {
 }
 interface ExtensionsOptions {
   home: string;
-  store: ProjectStore;
+  store: Pick<ProjectStore, "list">;
   watch: Pick<Watch, "watchFiles">;
   chooseFolder: (window: BrowserWindow | undefined) => Promise<string | undefined>;
   trash: (path: string) => Promise<void>;
@@ -493,8 +494,7 @@ export function createExtensions({
         throw error;
       });
       notNewer.delete(id);
-      if (held !== undefined)
-        await rm(installedFolder(home, held), { recursive: true, force: true });
+      if (held !== undefined) await discardOtherVersions(home, id, version);
       return { ...answer, asks: ready && helper ? id : null };
     });
   };
