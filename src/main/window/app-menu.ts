@@ -1,6 +1,17 @@
 import { app, Menu, type MenuItemConstructorOptions } from "electron";
-import { bringToFront } from "./main-window.ts";
+import type { ZoomStep } from "../../shared/bridge-contract.ts";
+import { bringToFront, zoomWindow } from "./main-window.ts";
 import { askForSettings } from "./window-frame.ts";
+
+function zoomItem(label: string, step: ZoomStep, accelerator?: string): MenuItemConstructorOptions {
+  return {
+    label,
+    accelerator,
+    click: () => {
+      zoomWindow(step);
+    },
+  };
+}
 
 function menuTemplate(): MenuItemConstructorOptions[] {
   const appMenu: MenuItemConstructorOptions[] =
@@ -27,9 +38,18 @@ function menuTemplate(): MenuItemConstructorOptions[] {
           },
         ]
       : [];
-  const viewMenu: MenuItemConstructorOptions[] = app.isPackaged
-    ? []
-    : [{ label: "View", submenu: [{ role: "reload" }, { role: "toggleDevTools" }] }];
+  const viewItems: MenuItemConstructorOptions[] = [
+    ...(process.platform === "darwin"
+      ? [
+          zoomItem("Actual Size", "actual"),
+          zoomItem("Zoom In", "in", "Command+Plus"),
+          zoomItem("Zoom Out", "out", "Command+-"),
+        ]
+      : []),
+    ...(app.isPackaged ? [] : [{ role: "reload" } as const, { role: "toggleDevTools" } as const]),
+  ];
+  const viewMenu: MenuItemConstructorOptions[] =
+    viewItems.length === 0 ? [] : [{ label: "View", submenu: viewItems }];
   return [
     ...appMenu,
     {

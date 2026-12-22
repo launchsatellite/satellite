@@ -1,8 +1,8 @@
 import { join } from "node:path";
 import { app, BrowserWindow, dialog, nativeTheme, type MessageBoxOptions } from "electron";
-import type { ThemeChoice } from "../../shared/bridge-contract.ts";
+import type { ThemeChoice, ZoomStep } from "../../shared/bridge-contract.ts";
 import { curatedLook, curatedTheme, themeSource } from "../../shared/themes/curated-themes.ts";
-import { overlayStyle, titleBarSetup } from "../platform/title-bar.ts";
+import { overlayStyle, titleBarSetup, trafficLights } from "../platform/title-bar.ts";
 import { saveButton } from "../agents/agent-question.ts";
 import {
   asksToQuit,
@@ -15,10 +15,12 @@ import { noticesRecorded, recordQuestion } from "../platform/system-notices.ts";
 import { runsQuietly, startedByDriver } from "./verification.ts";
 import { secureWebPreferences } from "./web-preferences.ts";
 import { setWindowFrame } from "./window-frame.ts";
+import { keptZoomLevel, zoomFactor, zoomLevelAfter } from "./zoom.ts";
 
 let created: BrowserWindow | undefined;
 let theme: ThemeChoice = "system";
 let recolour: (() => void) | undefined;
+let zoomTo: ((level: number) => void) | undefined;
 
 function windowBackground(): string {
   const dark = nativeTheme.shouldUseDarkColors || curatedTheme(theme) !== undefined;
@@ -34,6 +36,11 @@ export function showTheme(choice: ThemeChoice): void {
   theme = choice;
   nativeTheme.themeSource = themeSource(choice);
   recolour?.();
+}
+
+export function zoomWindow(step: ZoomStep): void {
+  const window = mainWindow();
+  if (window !== undefined) zoomTo?.(zoomLevelAfter(window.webContents.getZoomLevel(), step));
 }
 
 export function bringToFront(): void {
@@ -94,8 +101,9 @@ export async function createMainWindow(
   });
   created = window;
   window.setMenuBarVisibility(false);
+  let zoom = 1;
   const frame = (fullScreen: boolean) => {
-    setWindowFrame({ frame: titleBar.frame, fullScreen });
+    setWindowFrame({ frame: titleBar.frame, fullScreen, zoom });
   };
   frame(window.isFullScreen());
   window.on("enter-full-screen", () => {
@@ -108,14 +116,27 @@ export async function createMainWindow(
     if (window.isDestroyed()) return;
     window.setBackgroundColor(windowBackground());
     if (titleBar.frame === "overlay") {
-      window.setTitleBarOverlay(overlayStyle(theme, nativeTheme.shouldUseDarkColors));
+      window.setTitleBarOverlay(overlayStyle(theme, nativeTheme.shouldUseDarkColors, zoom));
     }
   };
   recolour = paint;
+  const applyZoom = (asked: number) => {
+    const level = keptZoomLevel(asked);
+    window.webContents.setZoomLevel(level);
+    zoom = zoomFactor(level);
+    if (titleBar.frame === "inset") window.setWindowButtonPosition(trafficLights(zoom));
+    paint();
+    frame(window.isFullScreen());
+  };
+  zoomTo = applyZoom;
+  window.webContents.on("did-navigate", () => {
+    applyZoom(window.webContents.getZoomLevel());
+  });
   nativeTheme.on("updated", paint);
   window.once("closed", () => {
     nativeTheme.off("updated", paint);
     if (recolour === paint) recolour = undefined;
+    if (zoomTo === applyZoom) zoomTo = undefined;
   });
   window.on("close", (event) => {
     if (leaving()) return;

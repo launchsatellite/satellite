@@ -399,6 +399,14 @@ function parseStep(raw: string): Step {
       return step(({ session }) => session.openedLinks());
     case "copies":
       return step(({ session }) => session.copiedNames());
+    case "clipboard":
+      return step(async ({ session }) => {
+        await session.page.evaluate((text) => {
+          if (!Reflect.has(window, "satelliteCopied"))
+            throw new Error("that step needs a web scenario");
+          Reflect.set(window, "satelliteClipboard", text);
+        }, value);
+      });
     case "updates":
       return step(({ session }) => session.updateLog());
     case "update-answer": {

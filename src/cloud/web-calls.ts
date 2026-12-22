@@ -24,6 +24,7 @@ export type WebAnswer<T> =
   | { readonly ok: false; readonly error: { readonly code: WebCode; readonly message: string } };
 
 export const webHeader = "x-satellite";
+export const webVersionHeader = "x-satellite-version";
 const copy = z.union([z.uuid(), z.literal(deckId)]);
 const copyState = z.enum(["on", "waking", "stopping", "asleep", "failed"]);
 const madeAt = z.int().nonnegative();

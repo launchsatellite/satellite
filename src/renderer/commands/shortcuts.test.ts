@@ -151,6 +151,67 @@ describe("a Ctrl alone shortcut", () => {
   });
 });
 
+describe("the zoom shortcuts", () => {
+  const zoomIn = { key: "+", ctrlAlone: true };
+  const zoomOut = { key: "-", ctrlAlone: true };
+  const actual = { key: "0", ctrlAlone: true };
+  const held = { mac: { metaKey: true }, other: { ctrlKey: true } } as const;
+
+  it("zooms in on the key each layout has for it", () => {
+    for (const platform of ["mac", "other"] as const) {
+      for (const keys of [
+        { key: "=", code: "Equal" },
+        { key: "+", code: "Equal", shiftKey: true },
+        { key: "=", code: "Equal", shiftKey: true },
+        { key: "+", code: "BracketRight" },
+        { key: "+", code: "Digit1", shiftKey: true },
+        { key: "+", code: "NumpadAdd" },
+      ]) {
+        expect(matchesShortcut(press({ ...held[platform], ...keys }), zoomIn, platform)).toBe(true);
+      }
+    }
+  });
+
+  it("leaves the German = on Shift+0 to the Deck", () => {
+    const keys = { key: "=", code: "Digit0", ctrlKey: true, shiftKey: true };
+    expect(matchesShortcut(press(keys), zoomIn, "other")).toBe(false);
+    expect(matchesShortcut(press(keys), { key: "0" }, "other")).toBe(true);
+  });
+
+  it("leaves Ctrl+Shift+-, which a shell reads as undo, to the terminal", () => {
+    expect(
+      matchesShortcut(
+        press({ key: "_", code: "Minus", ctrlKey: true, shiftKey: true }),
+        zoomOut,
+        "other",
+      ),
+    ).toBe(false);
+    for (const code of ["Minus", "Slash", "NumpadSubtract"]) {
+      expect(matchesShortcut(press({ key: "-", code, ctrlKey: true }), zoomOut, "other")).toBe(
+        true,
+      );
+    }
+  });
+
+  it("takes both zeros for the actual size and leaves Ctrl+Insert alone", () => {
+    for (const code of ["Digit0", "Numpad0"]) {
+      expect(matchesShortcut(press({ key: "0", code, ctrlKey: true }), actual, "other")).toBe(true);
+    }
+    expect(
+      matchesShortcut(press({ key: "Insert", code: "Numpad0", ctrlKey: true }), actual, "other"),
+    ).toBe(false);
+  });
+
+  it("takes nothing with Alt or without its modifier", () => {
+    const plus = { key: "+", code: "NumpadAdd" };
+    expect(matchesShortcut(press(plus), zoomIn, "other")).toBe(false);
+    expect(matchesShortcut(press({ ...plus, ctrlKey: true }), zoomIn, "mac")).toBe(false);
+    expect(matchesShortcut(press({ ...plus, ctrlKey: true, altKey: true }), zoomIn, "other")).toBe(
+      false,
+    );
+  });
+});
+
 describe("shortcutLabel", () => {
   it("labels shortcuts for each platform", () => {
     expect(shortcutLabel(modK, "mac")).toBe("⌘K");

@@ -237,6 +237,7 @@ async function call(body: unknown, changed: Record<string, string | null> = {}, 
     }),
   );
   expect(answer.headers.get("cache-control")).toBe("no-store");
+  expect(answer.headers.get("x-satellite-version")).toBe("9.9.9");
   const whole = await answer.text();
   expect(whole).not.toMatch(/acme-team|c2lnbmF0dXJl/);
   const retryAfter = answer.headers.get("retry-after");
@@ -245,6 +246,7 @@ async function call(body: unknown, changed: Record<string, string | null> = {}, 
 
 beforeEach(() => {
   vi.stubGlobal("satelliteKit", kit);
+  vi.stubGlobal("satelliteVersion", "9.9.9");
 });
 
 afterEach(() => {

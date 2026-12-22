@@ -6,12 +6,14 @@ import {
   webBase,
   webCopy,
   webHeader,
+  webVersionHeader,
   type WebAnswer,
   type WebBase,
   type WebCall,
   type WebCode,
   type WebCopy,
 } from "../cloud/web-calls.ts";
+import { hearVersion } from "./web-version.ts";
 
 export type WebProblem =
   | { readonly kind: "login" }
@@ -103,7 +105,7 @@ export function replyOf<T>(
   }
   if (status === 401 || status === 403) return { ok: false, problem: { kind: "login" } };
   if (status === 413 || status >= 500) return failed("Vercel couldn't answer that just now.");
-  return failed("Satellite couldn't read that answer. Reload the page.");
+  return failed("Satellite couldn't read that answer.");
 }
 
 function within(signal: AbortSignal, ms: number): AbortSignal {
@@ -125,6 +127,7 @@ async function callWeb<T>(
       signal,
     });
     const { type, status, headers } = answer;
+    hearVersion(headers.get(webVersionHeader));
     const retryAfter = headers.get("retry-after");
     return replyOf({ type, status, retryAfter, text: await answer.text() }, value);
   } catch {
