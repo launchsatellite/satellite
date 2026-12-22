@@ -240,6 +240,15 @@ describe("the copies it shows", () => {
     expect(follower.read().copies).toEqual([]);
   });
 
+  it("says an act whose answer was lost may still happen, and not one that was refused", async () => {
+    const lost = await managed({ act: () => Promise.resolve(no(failed)) });
+    const said = await lost.act("stop");
+    expect(said.ok ? "" : said.error.message).toContain("may still happen");
+    const refusal = { kind: "refused", code: "refused", message: "No." } as const;
+    const kept = await managed({ act: () => Promise.resolve(no(refusal)) });
+    expect(await kept.act("stop")).toMatchObject({ error: { message: "No." } });
+  });
+
   it("runs one act per copy and shows it until a list that began after it", async () => {
     const ends: ((reply: WebReply<null>) => void)[] = [];
     const sent: WebActCall[] = [];

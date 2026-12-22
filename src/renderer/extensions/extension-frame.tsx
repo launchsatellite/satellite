@@ -44,7 +44,7 @@ export interface FrameHost {
     listener: (change: ViewStoreChange) => void,
   ) => () => void;
   onHelper: (extensionId: string, listener: (text: string | null) => void) => () => void;
-  onHideAll: (hide: () => Promise<void>) => () => void;
+  onHideAsked: (extensionId: string, hide: () => Promise<void>) => () => void;
 }
 
 interface FrameShared {
@@ -208,7 +208,8 @@ function ExtensionFrame({
       if (text === null) event("helper-exit", null);
       else event("helper", text);
     });
-    const stopHide = latest.current.host.onHideAll(
+    const stopHide = latest.current.host.onHideAsked(
+      view.extensionId,
       () =>
         new Promise<void>((settle) => {
           if (!ready.current) {

@@ -109,12 +109,15 @@ export function useFrameHost({ onOpen }: FrameHostOptions): FrameHost {
     latest.current = { onOpen };
   });
   const watchers = useRef(new Set<Watcher>());
-  const hiders = useRef(new Set<() => Promise<void>>());
+  const hiders = useRef(new Map<() => Promise<void>, string>());
   useEffect(
     () =>
-      subscribe("extensions.hide-views", () => {
-        void Promise.allSettled([...hiders.current].map((hide) => hide())).then(() =>
-          invoke("extensions.views-hidden", {}),
+      subscribe("extensions.hide-views", ({ ask, id }) => {
+        const asked = [...hiders.current].filter(
+          ([, extensionId]) => id === null || extensionId === id,
+        );
+        void Promise.allSettled(asked.map(([hide]) => hide())).then(() =>
+          invoke("extensions.views-hidden", { ask }),
         );
       }),
     [],
@@ -163,8 +166,8 @@ export function useFrameHost({ onOpen }: FrameHostOptions): FrameHost {
         subscribe("extensions.helper-message", (event) => {
           if (event.id === extensionId) listener(event.kind === "message" ? event.text : null);
         }),
-      onHideAll: (hide) => {
-        hiders.current.add(hide);
+      onHideAsked: (extensionId, hide) => {
+        hiders.current.set(hide, extensionId);
         return () => {
           hiders.current.delete(hide);
         };

@@ -53,7 +53,7 @@ export function CloudWebApp({
   if (web.state === "closed" || (web.state === "none" && base.state !== "ready")) {
     return (
       <>
-        <Row name="Opens once the base sandbox is set up. It keeps working copies on and lets quiet ones sleep while this computer is off" />
+        <Row name="Opens once the base sandbox is set up. It keeps working copies on and lets quiet ones sleep while this computer is off." />
         {failed}
       </>
     );
