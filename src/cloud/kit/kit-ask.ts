@@ -60,7 +60,7 @@ async function answer({ channel, request }: KitCall<"ask">, scratch: string): Pr
     ...pullRequests,
     "pullRequest.read": async (asked, page) => {
       const answer = await pullRequests["pullRequest.read"](asked, page);
-      await keepBase(asked.workspace.workspace, answer);
+      await keepBase(asked.workspace.workspace, answer).catch(() => undefined);
       return answer;
     },
     ...createProcesses({
