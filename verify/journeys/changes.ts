@@ -329,16 +329,19 @@ async function addsNotesToThePrompt(session: AppSession): Promise<void> {
     .first()
     .waitFor({ state: "attached", timeout: waitMs });
   await page.getByTestId("sidebar-toggle").click();
+  await page.getByTestId("rail-hide").click();
   await waitUntil(
     async () =>
       ((await page.locator('[data-testid="diff"] .editor.original').boundingBox())?.width ?? 0) >
       100,
     waitMs,
-    "the diff never showed both sides once the sidebar was hidden",
+    "the diff never showed both sides once the sidebar and the rail were hidden",
   );
   await notesLine(session, "original", "step3 = 3;");
   await keepsNote(session, "Was 3 wrong?\nCheck the callers.", "2 notes");
   await page.getByTestId("sidebar-show").click();
+  await page.getByTestId("rail-show").click();
+  await openRail(session);
   await select(session, "src/app.ts");
   await page.getByTestId("note-row").first().click();
   await selected(session, "src/steps.ts", "after picking a note on it");
