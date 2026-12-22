@@ -177,6 +177,14 @@ import { FolderMissing } from "./empty-states.tsx";
 import { useInterfaceState } from "./interface-state.ts";
 import { StartPage } from "./start-page.tsx";
 import { TopRow, useWindowFrame } from "./top-row.tsx";
+import {
+  archivedMergedSentence,
+  archivedSentence,
+  forgotSentence,
+  needsYouBehind,
+  terminalLinkSentence,
+  viewLinkSentence,
+} from "./window-words.ts";
 import { zoomCommands } from "./zoom-commands.ts";
 
 type CommandSpec = Omit<Command, "run"> & { run: () => void | Promise<void> };
@@ -206,8 +214,6 @@ interface AppWindowProps {
 }
 
 const commandFailure = "Satellite couldn't finish that. Try again.";
-const terminalLinkSentence =
-  "The text in the terminal points to this address. Check it before you open it.";
 const notificationsOff = "Notifications are off. The sidebar still shows what needs you.";
 const notificationsOn = "Notifications are on for every workspace that needs you.";
 const noCopies: readonly CloudCopyView[] = [];
@@ -241,7 +247,6 @@ const keepPage = new Set<string>([
   "theme.dark",
   ...curatedThemes.map(({ id }) => `theme.${id}`),
 ]);
-const needsYouBehind = "A workspace needs you. Inbox lists it once you are back.";
 
 function firstVisible(selectors: readonly string[]): HTMLElement | undefined {
   for (const selector of selectors) {
@@ -253,45 +258,8 @@ function firstVisible(selectors: readonly string[]): HTMLElement | undefined {
   return undefined;
 }
 
-function forgotSentence(name: string, workspaces: number, worktrees: string | undefined): string {
-  if (workspaces === 0) return `Satellite removed ${name}. Its folder is untouched.`;
-  const counted = workspaces === 1 ? "1 workspace" : `${String(workspaces)} workspaces`;
-  const kept =
-    worktrees === undefined
-      ? "Every folder stays where it is."
-      : workspaces === 1
-        ? `The workspace's folder stays in ${worktrees} in the Satellite home.`
-        : `The workspaces' folders stay in ${worktrees} in the Satellite home.`;
-  return `Satellite removed ${name} and its ${counted}. ${kept}`;
-}
-
-function archivedSentence(name: string, branch: string | null, leftover: string | null): string {
-  if (leftover !== null) {
-    return `Satellite archived ${name}, but some files couldn't be deleted and stayed in ${leftover} in the Satellite home.`;
-  }
-  return branch === null
-    ? `Satellite archived ${name}.`
-    : `Satellite archived ${name}. The branch ${branch} stays.`;
-}
-
 function mergedOn(entry: PullRequestEntry | undefined, workspace: WorkspaceView): boolean {
   return foundOf(entry)?.state === "merged" && entry?.branch === workspace.branch;
-}
-
-function archivedMergedSentence(archived: readonly ArchivedWorkspace[], failed: number): string {
-  const [only] = archived;
-  if (only !== undefined && archived.length === 1 && failed === 0) {
-    return archivedSentence(String(only.workspace.name), only.workspace.branch, only.leftover);
-  }
-  const leftovers = archived.flatMap(({ leftover }) => (leftover === null ? [] : [leftover]));
-  const counted =
-    failed === 0
-      ? `${String(archived.length)} workspaces`
-      : `${String(archived.length)} of ${String(archived.length + failed)} workspaces`;
-  const rest = failed === 0 ? "" : ", the dialog says why the rest stayed";
-  return leftovers.length > 0
-    ? `Satellite archived ${counted}${rest}, but some files couldn't be deleted and stayed in ${leftovers.join(", ")} in the Satellite home.`
-    : `Satellite archived ${counted}${rest}, and their branches stay.`;
 }
 
 function guarded(
@@ -316,10 +284,6 @@ function guarded(
       }
     },
   }));
-}
-
-function viewLinkSentence(title: string): string {
-  return `${visibleText(title)} asks to open this address in your browser.`;
 }
 
 function contextOf(
