@@ -36,7 +36,7 @@ For a spec, write `plan.md` next to it right before building, with tasks, exact 
 
 ## 6. Docs stay true
 
-Each fact lives in one file at the root, never in a `docs/` folder. `SATELLITE.md` owns what the product is and the decisions that shaped it, a spec owns its feature, `README.md` owns install and run, `ARCHITECTURE.md` owns parts and boundaries, `DESIGN.md` owns the design system, `AGENTS.md` owns the rules. A change fixes every doc, spec and skill it made wrong in the same pull request. A finished spec gets status Done, `SATELLITE.md` updated and `plan.md` deleted. A file is created only when it has real content.
+Each fact lives in one file at the root, never in a `docs/` folder. `SATELLITE.md` owns what the product is and the decisions that shaped it, a spec owns its feature, `README.md` owns the first look, the downloads and running from source, `INSTALL.md` owns installing, updating and uninstalling in detail, `ARCHITECTURE.md` owns parts and boundaries, `DESIGN.md` owns the design system, `AGENTS.md` owns the rules. A change fixes every doc, spec and skill it made wrong in the same pull request. A finished spec gets status Done, `SATELLITE.md` updated and `plan.md` deleted. A file is created only when it has real content.
 
 A decision records what was chosen, what was rejected and why, never when or by whom. A reversed decision is rewritten with the old choice under Rejected.
 
