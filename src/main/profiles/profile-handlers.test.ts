@@ -42,6 +42,7 @@ describe("profiles.use", () => {
     const profiles = createProfileStore({
       home,
       store,
+      knownIds: () => Promise.resolve(undefined),
       forgetSessions: sessionForgetter(last),
       chooseFolder: () => Promise.resolve(undefined),
       window: () => undefined,
@@ -101,6 +102,7 @@ describe("profiles.use", () => {
     const profiles = createProfileStore({
       home,
       store,
+      knownIds: () => Promise.resolve(undefined),
       forgetSessions: sessionForgetter(last),
       chooseFolder: () => Promise.resolve(undefined),
       window: () => undefined,
