@@ -23,7 +23,8 @@ type BaseLookup =
 const cachedAnswers = 256;
 const forks = new Map<string, string>();
 const holds = new Map<string, boolean>();
-const taken = /^(?:branch|clone|fetch|reset)\b|^(?:merge|pull)\b.*: fast-forward/i;
+const moved =
+  /^(?:(?:merge|pull|fetch) (.*): fast-forward|(?:branch|reset): (?:reset|moving) to (.*))/i;
 const failed: BaseLookup = { kind: "failed" };
 
 function remember<T>(answers: Map<string, T>, key: string, answer: T): void {
@@ -73,20 +74,31 @@ async function heldBase(
   return pushed === null ? baseAt(root, "heads", branch, signal) : pushed;
 }
 
+function tookFrom({ name, branch }: ChangeBase, how: string): boolean {
+  const [, joined, reset] = moved.exec(how) ?? [];
+  const from = (joined ?? reset ?? "").split(" ");
+  return from.includes(name) || from.includes(branch);
+}
+
 async function madeCommits(
   root: string,
   branch: string,
+  main: ChangeBase,
   signal?: AbortSignal,
 ): Promise<Set<string> | null | undefined> {
-  const args = ["log", "--walk-reflogs", "--format=%H %gs", `refs/heads/${branch}`, "--"];
+  const format = ["--encoding=UTF-8", "--format=%H %gs"];
+  const args = ["log", "--walk-reflogs", ...format, `refs/heads/${branch}`, "--"];
   const run = await runGit(root, args, gitReadMs, signal, { gitVariables: storedObjects });
   if (run?.exitCode !== 0) return undefined;
   if (run.stdout === "") return null;
   const made = new Set<string>();
-  for (const line of run.stdout.split("\n")) {
+  const taken = new Set<string>();
+  for (const line of run.stdout.trimEnd().split("\n").reverse()) {
     const [oid = "", ...words] = line.split(" ");
+    if (made.has(oid) || taken.has(oid)) continue;
     const how = words.join(" ");
-    if (oid !== "" && !taken.test(how) && !how.endsWith(` onto ${oid}`)) made.add(oid);
+    const began = made.size + taken.size === 0 && !how.startsWith("commit");
+    (began || tookFrom(main, how) ? taken : made).add(oid);
   }
   return made;
 }
@@ -104,17 +116,18 @@ async function holdsWork(
   signal?: AbortSignal,
 ): Promise<boolean | undefined> {
   if (branch === null) return false;
-  const key = [root, branch, head, main.oid, byDefault.oid].join("\0");
+  const key = [root, branch, head, main.ref, main.oid, byDefault.oid].join("\0");
   const known = holds.get(key);
   if (known !== undefined) return known;
-  const made = await madeCommits(root, branch, signal);
+  const made = await madeCommits(root, branch, main, signal);
   if (made === undefined) return undefined;
-  if (made === null) return true;
-  if (made.size === 0) return false;
-  const args = ["rev-list", main.oid, `^${byDefault.oid}`, "--"];
-  const run = await runGit(root, args, gitReadMs, signal, { gitVariables: storedObjects });
-  if (run?.exitCode !== 0) return undefined;
-  const held = run.stdout.split("\n").some((oid) => made.has(oid));
+  let held = made === null;
+  if (made !== null && made.size > 0) {
+    const args = ["rev-list", main.oid, `^${byDefault.oid}`, "--"];
+    const run = await runGit(root, args, gitReadMs, signal, { gitVariables: storedObjects });
+    if (run?.exitCode !== 0) return undefined;
+    held = run.stdout.split("\n").some((oid) => made.has(oid));
+  }
   remember(holds, key, held);
   return held;
 }
