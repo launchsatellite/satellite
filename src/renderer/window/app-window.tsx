@@ -1346,6 +1346,8 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     notes: reviewNotes,
     here: changesHere,
     sessions,
+    lists: { branch: branchChanges.list, uncommitted: uncommittedChanges.list },
+    front: diffShown,
     folderOf: notesFolder,
     labelOf: notesLabel,
     onShow: (tab) => {

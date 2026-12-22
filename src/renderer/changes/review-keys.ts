@@ -2,16 +2,14 @@ import type { ChangedFile } from "../../shared/bridge-contract.ts";
 import { byFolder } from "../../shared/folder-order.ts";
 import type { KeyPress } from "../commands/shortcuts.ts";
 
-export interface ReviewStep {
-  unit: "file" | "change";
-  direction: 1 | -1;
-}
+export type ReviewStep = { unit: "file" | "change"; direction: 1 | -1 } | { unit: "note" };
 
 const steps: Record<string, ReviewStep> = {
   KeyJ: { unit: "file", direction: 1 },
   KeyK: { unit: "file", direction: -1 },
   KeyN: { unit: "change", direction: 1 },
   KeyP: { unit: "change", direction: -1 },
+  KeyC: { unit: "note" },
 };
 const latinLetter = /^[a-z]$/i;
 

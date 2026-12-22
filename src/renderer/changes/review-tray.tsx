@@ -1,11 +1,11 @@
 import { Menu } from "@base-ui/react/menu";
-import { useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { visibleText } from "../../shared/visible-text.ts";
 import { Button } from "../ui/button.tsx";
 import { Icon } from "../ui/icon.tsx";
 import { MenuItem, menuLook } from "../ui/menu.tsx";
 import { VisibleName } from "../ui/visible-name.tsx";
-import { noteLabel, reviewLimits, type ReviewNote } from "./review-paste.ts";
+import { changedSentence, linesWords, reviewLimits, type ReviewNote } from "./review-paste.ts";
 
 export type NoteDraft = Omit<ReviewNote, "id" | "text">;
 export interface NotesTarget {
@@ -15,10 +15,16 @@ export interface NotesTarget {
 interface ReviewTrayProps {
   notes: readonly ReviewNote[];
   draft: NoteDraft | null;
+  asked: number;
+  words: () => string;
+  onWords: (words: string) => void;
   targets: readonly NotesTarget[];
   chosen: NotesTarget | undefined;
   onSave: (text: string) => void;
   onCancel: () => void;
+  handed: boolean;
+  onBringBack: () => void;
+  onDismiss: () => void;
   onRemove: (id: string) => void;
   onPick: (note: ReviewNote) => void;
   onChoose: (target: NotesTarget) => void;
@@ -28,44 +34,74 @@ interface ReviewTrayProps {
 const noTargetSentence =
   "Start Claude Code, Codex or Grok Build here to add the notes to its prompt.";
 
+function longSentence(length: number): string {
+  return `This note has ${String(length)} characters and a note holds up to ${String(reviewLimits.chars)}. Shorten it or split it in two.`;
+}
+
 function countWords(count: number): string {
   return count === 1 ? "1 note" : `${String(count)} notes`;
 }
 
+function NotePlace({ note }: { note: NoteDraft }) {
+  return (
+    <span dir="ltr" className="flex max-w-full min-w-0 font-mono text-fg2 [unicode-bidi:isolate]">
+      <span className="min-w-0 truncate">
+        <VisibleName text={note.path} />
+      </span>
+      <span data-testid="note-lines" className="flex-none">
+        , {linesWords(note)}
+        {note.side === "original" && ", before"}
+      </span>
+    </span>
+  );
+}
+
 function NoteBox({
   draft,
+  asked,
+  words,
+  onWords,
   onSave,
   onCancel,
-}: {
+}: Pick<ReviewTrayProps, "asked" | "words" | "onWords" | "onSave" | "onCancel"> & {
   draft: NoteDraft;
-  onSave: (text: string) => void;
-  onCancel: () => void;
 }) {
-  const [text, setText] = useState("");
+  const box = useRef<HTMLTextAreaElement>(null);
+  const [text, setText] = useState(words);
+  useEffect(() => {
+    if (asked > 0) box.current?.focus();
+  }, [asked]);
+  const problemId = useId();
   const kept = text.trim();
+  const problem = kept.length > reviewLimits.chars ? longSentence(kept.length) : null;
+  const ready = kept !== "" && problem === null;
   const save = () => {
-    if (kept !== "") onSave(kept);
+    if (ready) onSave(kept);
   };
   return (
-    <div data-testid="note-box" className="flex flex-col gap-2 border-b border-line px-4 py-3">
+    <div
+      data-testid="note-box"
+      className="flex min-h-0 flex-col gap-2 border-b border-line px-4 py-3"
+    >
       <p className="flex min-w-0 text-[12px] text-dim">
         <span className="flex-none">Note on&nbsp;</span>
-        <span dir="ltr" className="min-w-0 truncate font-mono text-fg2 [unicode-bidi:isolate]">
-          <VisibleName text={noteLabel(draft)} />
-        </span>
+        <NotePlace note={draft} />
       </p>
       <textarea
+        ref={box}
         data-testid="note-text"
         aria-label="Your note to the agent"
-        autoFocus
         rows={3}
-        maxLength={reviewLimits.chars}
+        aria-invalid={problem !== null}
+        aria-describedby={problem === null ? undefined : problemId}
         value={text}
         placeholder="What should the agent look at here?"
         onChange={(event) => {
           setText(event.target.value);
+          onWords(event.target.value);
         }}
         onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return;
           if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
             event.preventDefault();
             save();
@@ -75,13 +111,23 @@ function NoteBox({
             onCancel();
           }
         }}
-        className="min-h-[60px] resize-y rounded-[6px] border border-ctl bg-bg px-2 py-1.5 text-[13px] text-fg outline-none placeholder:text-dim focus-visible:border-accent"
+        className="min-h-[60px] resize-y rounded-[6px] border border-ctl bg-bg px-2 py-1.5 text-[13px] text-fg outline-none placeholder:text-fg/60 focus-visible:border-accent"
       />
+      {problem !== null && (
+        <p
+          id={problemId}
+          role="alert"
+          data-testid="note-problem"
+          className="flex-none text-[12px] text-danger"
+        >
+          {problem}
+        </p>
+      )}
       <div className="flex justify-end gap-2">
         <Button variant="ghost" size="small" testId="note-cancel" onClick={onCancel}>
           Cancel
         </Button>
-        <Button size="small" testId="note-save" disabled={kept === ""} onClick={save}>
+        <Button size="small" testId="note-save" disabled={!ready} onClick={save}>
           Add note
         </Button>
       </div>
@@ -150,16 +196,22 @@ function TargetMenu({
 export function ReviewTray({
   notes,
   draft,
+  asked,
+  words,
+  onWords,
   targets,
   chosen,
   onSave,
   onCancel,
+  handed,
+  onBringBack,
+  onDismiss,
   onRemove,
   onPick,
   onChoose,
   onAdd,
 }: ReviewTrayProps) {
-  if (draft === null && notes.length === 0) return null;
+  if (draft === null && notes.length === 0 && !handed) return null;
   return (
     <section
       data-testid="review-tray"
@@ -168,8 +220,10 @@ export function ReviewTray({
     >
       {draft !== null && (
         <NoteBox
-          key={`${draft.path}\u0000${draft.side}\u0000${String(draft.start)}`}
           draft={draft}
+          asked={asked}
+          words={words}
+          onWords={onWords}
           onSave={onSave}
           onCancel={onCancel}
         />
@@ -187,15 +241,17 @@ export function ReviewTray({
                     onPick(note);
                   }}
                 >
-                  <span
-                    dir="ltr"
-                    className="max-w-full truncate font-mono text-[12px] text-fg2 [unicode-bidi:isolate]"
-                  >
-                    <VisibleName text={noteLabel(note)} />
+                  <span className="flex max-w-full text-[12px]">
+                    <NotePlace note={note} />
                   </span>
                   <span className="max-w-full text-[13px] whitespace-pre-wrap text-fg [overflow-wrap:anywhere]">
                     {note.text}
                   </span>
+                  {note.changed && (
+                    <span data-testid="note-changed" className="text-[12px] text-dim">
+                      {changedSentence}
+                    </span>
+                  )}
                 </button>
                 <Button
                   variant="ghost"
@@ -238,6 +294,25 @@ export function ReviewTray({
             )}
           </div>
         </>
+      )}
+      {notes.length === 0 && handed && (
+        <div
+          data-testid="notes-handed"
+          className="flex h-11 flex-none items-center gap-2 px-4 text-[13px] font-semibold text-fg"
+        >
+          <span className="flex-1">Notes added</span>
+          <Button variant="ghost" size="small" testId="notes-bring-back" onClick={onBringBack}>
+            Bring back
+          </Button>
+          <Button
+            variant="ghost"
+            size="small"
+            icon="close"
+            label="Dismiss"
+            testId="notes-dismiss"
+            onClick={onDismiss}
+          />
+        </div>
       )}
     </section>
   );

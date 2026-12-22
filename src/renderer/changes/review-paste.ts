@@ -14,6 +14,9 @@ export interface ReviewNote {
   start: number;
   end: number;
   text: string;
+  seen: { version: string; text: string };
+  checked: string;
+  changed: boolean;
 }
 
 export interface NotesFolder {
@@ -23,10 +26,12 @@ export interface NotesFolder {
 
 export const reviewLimits = { notes: 50, chars: 4000 } as const;
 
+export const changedSentence = "The file changed since this note";
+
 export const hiddenNameSentence =
   "Satellite can't note a file whose name holds a hidden character. Ask your agent about it in your own words.";
 
-function linesWords({ start, end }: Pick<ReviewNote, "start" | "end">): string {
+export function linesWords({ start, end }: Pick<ReviewNote, "start" | "end">): string {
   return start === end ? `line ${String(start)}` : `lines ${String(start)} to ${String(end)}`;
 }
 
@@ -54,17 +59,13 @@ export function notablePath(path: string): boolean {
   return path !== "" && !holdsHiddenText(path);
 }
 
-export function noteLabel(note: Pick<ReviewNote, "path" | "start" | "end">): string {
-  return `${note.path}, ${linesWords(note)}`;
-}
-
 export function reviewPaste(notes: readonly ReviewNote[], folder: NotesFolder | null): string {
   const listed = notes
     .slice(0, reviewLimits.notes)
     .filter((note) => notablePath(note.path))
     .map(
       (note, index) =>
-        `${String(index + 1)}. ${noteLabel(note)}, ${sideWords(note)}\n${wordsOf(note.text.slice(0, reviewLimits.chars))}`,
+        `${String(index + 1)}. ${note.path}, ${linesWords(note)}, ${sideWords(note)}${note.changed ? `. ${changedSentence}.` : ""}\n${wordsOf(note.text)}`,
     );
   return `${heading(folder)}\n\n${listed.join("\n\n")}`;
 }
