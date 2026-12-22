@@ -19,7 +19,7 @@ import {
   type WorkspaceView,
 } from "../../shared/bridge-contract.ts";
 import { visibleText } from "../../shared/visible-text.ts";
-import { workspaceNameLimit, workspaceNameProblem } from "../../shared/workspace-name.ts";
+import { workspaceNameProblem } from "../../shared/workspace-name.ts";
 import { choiceOf, requestProblem } from "../agents/agent-choices.ts";
 import { useAgentChoices } from "../agents/agents-context.tsx";
 import { invoke, subscribe } from "../bridge/bridge-client.ts";
@@ -32,6 +32,14 @@ import { StatusPixel, type PixelState } from "../ui/status-pixel.tsx";
 import { visibleLabel } from "../ui/visible-name.tsx";
 import { Page } from "../window/page.tsx";
 import type { Frame } from "../window/top-row.tsx";
+import {
+  defaultStart,
+  forgetDraft,
+  keepDraft,
+  moveDraft,
+  recallDraft,
+  type RequestDraft,
+} from "./request-drafts.ts";
 
 type Prepared = BridgeResponse<"workspaces.prepare">;
 type StepState = "pending" | "running" | "done" | "failed" | "undone";
@@ -63,7 +71,6 @@ interface NewWorkspacePageProps {
 }
 
 const stepOrder: readonly CreationStep[] = ["start", "branch", "worktree", "files", "save"];
-const defaultStart = "default";
 const createKeys = { key: "Enter", ctrlAlone: true };
 const undoneSteps: readonly CreationStep[] = ["branch", "worktree", "files"];
 const readout = "ml-auto font-pixel text-[12px] text-dim uppercase";
@@ -190,25 +197,26 @@ export function NewWorkspacePage({
   const nameId = useId();
   const problemId = useId();
   const requestProblemId = useId();
+  const box = useRef<HTMLTextAreaElement>(null);
   const failure = useRef<HTMLDivElement>(null);
   const submitting = useRef(false);
   const stopping = useRef(false);
   const unsubscribe = useRef<(() => void) | undefined>(undefined);
-  const [agent, setAgent] = useState(lastAgent);
   const [projectId, setProjectId] = useState(first);
   const [phase, setPhase] = useState<Phase>({ kind: "reading" });
-  const [request, setRequest] = useState("");
-  const [name, setName] = useState("");
-  const [start, setStart] = useState(defaultStart);
+  const [draft, setDraft] = useState(() => recallDraft(first));
   const [refusal, setRefusal] = useState<string | null>(null);
   const [steps, setSteps] = useState<Steps>(pendingSteps);
   const [reads, setReads] = useState(0);
   const [wasAvailable, setWasAvailable] = useState(true);
   const projects = known.filter(({ id, missing }) => missing === null || id === projectId);
   const project = projects.find((listed) => listed.id === projectId);
+  const change = (changed: Partial<RequestDraft>) => {
+    setDraft((current) => ({ ...current, ...changed }));
+  };
   const chooseProject = (chosen: string) => {
     setRefusal(null);
-    setStart(defaultStart);
+    setDraft(moveDraft(draft, recallDraft(chosen)).moved);
     setPhase({ kind: "reading" });
     setProjectId(chosen);
   };
@@ -227,9 +235,18 @@ export function NewWorkspacePage({
   const projectName = visibleText(project?.name ?? "");
   const platform = keyboardPlatform();
   const choices = useAgentChoices();
+  const agent = choices.find((listed) => listed.agent === draft.agent)?.agent ?? lastAgent;
   const choice = choiceOf(choices, agent);
   const agentName = choice.name;
 
+  useLayoutEffect(() => {
+    if (box.current === null) return;
+    box.current.setSelectionRange(box.current.value.length, box.current.value.length);
+    box.current.scrollTop = box.current.scrollHeight;
+  }, []);
+  useEffect(() => {
+    keepDraft(projectId, draft);
+  }, [projectId, draft]);
   useEffect(() => {
     let current = true;
     void invoke("workspaces.prepare", { projectId }).then((result) => {
@@ -238,7 +255,6 @@ export function NewWorkspacePage({
         setPhase({ kind: "unavailable", message: result.error.message });
         return;
       }
-      setName(result.value.name);
       setPhase({ kind: "form", prepared: result.value });
     });
     return () => {
@@ -261,7 +277,15 @@ export function NewWorkspacePage({
     if (phase.kind === "failed") failure.current?.scrollIntoView({ block: "end" });
   }, [phase.kind, failedDetail]);
 
+  const prepared = phase.kind === "reading" || phase.kind === "unavailable" ? null : phase.prepared;
+  const startView = prepared?.start;
+  const starts =
+    prepared === null || startView === undefined ? [] : otherStarts(prepared.branches, startView);
+  const start = starts.some(({ ref }) => ref === draft.start) ? draft.start : defaultStart;
+  const name = draft.name ?? prepared?.name ?? "";
+  const { request } = draft;
   const trimmed = request.trim();
+  const tooLong = trimmed.length > bridgeLimits.firstMessageChars;
   const wordy = trimmed === "" || firstMessage.safeParse(trimmed).success;
   const unsendable = wordy ? requestProblem(choice, trimmed) : null;
   const problem = workspaceNameProblem(name);
@@ -276,7 +300,7 @@ export function NewWorkspacePage({
 
   const create = (chosenAgent: AgentKey) => {
     if (!ready || submitting.current) return;
-    setAgent(chosenAgent);
+    if (chosenAgent !== agent) change({ agent: chosenAgent });
     if (requestProblem(choiceOf(choices, chosenAgent), trimmed) !== null) return;
     submitting.current = true;
     stopping.current = false;
@@ -316,6 +340,7 @@ export function NewWorkspacePage({
       unsubscribe.current = undefined;
       onBusy(false);
       if (result.ok) {
+        forgetDraft(chosen.id);
         onCreated(
           chosen,
           result.value.workspace,
@@ -369,11 +394,11 @@ export function NewWorkspacePage({
     refusal ?? (phase.kind === "reading" || phase.kind === "unavailable" ? null : problem);
   const shownRequestProblem = wordy
     ? unsendable
-    : `Write a few words for ${agentName}, or leave the box empty to start a blank session.`;
+    : tooLong
+      ? `This request has ${String(trimmed.length)} characters and a request holds up to ${String(bridgeLimits.firstMessageChars)}. Shorten it, or give ${agentName} the rest once it runs.`
+      : `Write a few words for ${agentName}, or leave the box empty to start a blank session.`;
   const blocked = shownProblem ?? full;
   const nameNoted = blocked !== null || shownRequestProblem === null;
-  const prepared = phase.kind === "reading" || phase.kind === "unavailable" ? null : phase.prepared;
-  const startView = prepared?.start;
   const action =
     phase.kind === "running" ? (
       <Button
@@ -422,7 +447,10 @@ export function NewWorkspacePage({
         testId="workspace-repo"
         value={projectId}
         disabled={phase.kind === "running"}
-        onChange={chooseProject}
+        onChange={(chosen) => {
+          keepDraft(projectId, moveDraft(draft, recallDraft(chosen)).left);
+          chooseProject(chosen);
+        }}
         options={projects.map((listed) => ({
           value: listed.id,
           label: visibleLabel(listed.name),
@@ -435,14 +463,16 @@ export function NewWorkspacePage({
           testId="workspace-start"
           value={start}
           disabled={locked}
-          onChange={setStart}
+          onChange={(chosen) => {
+            change({ start: chosen });
+          }}
           className="h-7 w-full min-w-0 bg-bg"
           options={[
             {
               value: defaultStart,
               label: visibleLabel(defaultLabel(startView, project?.name ?? "")),
             },
-            ...otherStarts(prepared.branches, startView).map((branch) => ({
+            ...starts.map((branch) => ({
               value: branch.ref,
               label: visibleLabel(branch.label),
             })),
@@ -456,7 +486,6 @@ export function NewWorkspacePage({
           testId="workspace-name"
           className="h-7 w-full min-w-0 bg-bg font-mono"
           value={name}
-          maxLength={workspaceNameLimit}
           spellCheck={false}
           autoComplete="off"
           autoCapitalize="off"
@@ -464,7 +493,7 @@ export function NewWorkspacePage({
           aria-invalid={shownProblem !== null}
           aria-describedby={nameNoted ? problemId : undefined}
           onChange={(event) => {
-            setName(event.target.value);
+            change({ name: event.target.value });
             setRefusal(null);
           }}
           onKeyDown={(event) => {
@@ -484,6 +513,7 @@ export function NewWorkspacePage({
         <p
           id={requestProblemId}
           data-testid="workspace-request-problem"
+          role={tooLong ? "alert" : undefined}
           className="text-center text-[12px] text-danger"
         >
           {visibleText(shownRequestProblem)}
@@ -587,17 +617,17 @@ export function NewWorkspacePage({
           Request for {agentName}
         </label>
         <textarea
+          ref={box}
           id={requestId}
           data-testid="workspace-request"
           value={request}
-          maxLength={bridgeLimits.firstMessageChars}
           disabled={phase.kind === "running"}
           rows={4}
           placeholder="Describe the change, or leave it empty to start a blank session"
           aria-invalid={shownRequestProblem !== null}
           aria-describedby={shownRequestProblem === null ? undefined : requestProblemId}
           onChange={(event) => {
-            setRequest(event.target.value);
+            change({ request: event.target.value });
           }}
           className={`${fieldLook} field-sizing-content h-auto max-h-[240px] min-h-[108px] resize-none rounded-none border-0 bg-transparent px-4 py-3 text-[14px] leading-[21px]`}
         />
