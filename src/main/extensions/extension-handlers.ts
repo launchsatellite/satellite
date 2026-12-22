@@ -33,6 +33,7 @@ import { shownFolder } from "../projects/project-list.ts";
 import type { Watch } from "../watch/watch-service.ts";
 import {
   createExtensionList,
+  discardOtherVersions,
   extensionsFolder,
   installedFolder,
   moved,
@@ -92,7 +93,7 @@ export interface Extensions {
 }
 interface ExtensionsOptions {
   home: string;
-  store: ProjectStore;
+  store: Pick<ProjectStore, "list">;
   watch: Pick<Watch, "watchFiles">;
   chooseFolder: (window: BrowserWindow | undefined) => Promise<string | undefined>;
   trash: (path: string) => Promise<void>;
@@ -481,7 +482,13 @@ export function createExtensions({
       const held = await fits();
       const target = join(extensionsFolder(home), id, version);
       await mkdir(join(extensionsFolder(home), id), { recursive: true, mode: 0o700 });
-      await rm(target, { recursive: true, force: true });
+      await rm(target, { recursive: true, force: true }).catch((error: unknown) => {
+        console.error("Satellite could not clear an extension's folder", error);
+        throw new BridgeFailure(
+          "failed",
+          `Satellite couldn't clear the files an earlier ${read.manifest.name} ${version} left, so it installed nothing. Try again in a moment.`,
+        );
+      });
       await rename(folder, target);
       const ready = (held?.on ?? true) && offProblem(read) === undefined;
       const helper = declaredHelper(read.manifest) !== undefined;
@@ -493,8 +500,7 @@ export function createExtensions({
         throw error;
       });
       notNewer.delete(id);
-      if (held !== undefined)
-        await rm(installedFolder(home, held), { recursive: true, force: true });
+      if (held !== undefined) await discardOtherVersions(home, id, version);
       return { ...answer, asks: ready && helper ? id : null };
     });
   };

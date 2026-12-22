@@ -16,11 +16,11 @@
   "userHome": [
     {
       "path": ".claude/.stand-in-account.json",
-      "content": "{\"email\":\"you@example.com\",\"subscriptionType\":\"max\"}"
+      "content": "{\"email\":\"you@example.com\",\"subscriptionType\":\"max\",\"hours\":\"16\",\"week\":\"53\"}"
     },
     {
       "path": ".codex/.stand-in-account.json",
-      "content": "{\"email\":\"you@example.com\",\"planType\":\"plus\"}"
+      "content": "{\"email\":\"you@example.com\",\"planType\":\"plus\",\"hours\":\"100\",\"week\":\"34\"}"
     }
   ],
   "profiles": [
@@ -28,7 +28,14 @@
       "name": "Work",
       "hue": "sky",
       "onProject": true,
-      "claude": { "account": { "email": "work@example.com", "orgName": "Example Inc" } },
+      "claude": {
+        "account": {
+          "email": "work@example.com",
+          "orgName": "Example Inc",
+          "hours": "92",
+          "week": "61"
+        }
+      },
       "codex": null
     },
     {
@@ -48,7 +55,7 @@
   ],
   "codex": { "version": "codex-cli 0.172.0" },
   "claude": {
-    "version": "2.1.78 (Claude Code stand-in)",
+    "version": "2.1.354 (Claude Code stand-in)",
     "script": [{ "print": "Claude Code stand-in\r\n" }, { "print": "> " }]
   }
 }

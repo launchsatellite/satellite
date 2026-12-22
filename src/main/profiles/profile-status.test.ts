@@ -117,7 +117,7 @@ describe("createStatusReader", () => {
       }
       return ran(1, "");
     });
-    const reader = createStatusReader({ folders, version: "0" });
+    const reader = createStatusReader({ folders, home: tmpdir(), version: "0" });
     const both = Promise.all([reader.read(null, emptyOverlay), reader.read(null, emptyOverlay)]);
     release(undefined);
     const [first, second] = await both;
@@ -147,7 +147,12 @@ describe("createStatusReader", () => {
       return ran(1, "");
     });
     const [first, second] = holds;
-    const reader = createStatusReader({ folders, version: "0", show: (path) => path });
+    const reader = createStatusReader({
+      folders,
+      home: tmpdir(),
+      version: "0",
+      show: (path) => path,
+    });
     const claudeRuns = () => vi.mocked(runTool).mock.calls.filter(([tool]) => tool === "claude");
     const before = reader.read(null, emptyOverlay);
     await vi.waitFor(() => {
@@ -176,7 +181,7 @@ describe("createStatusReader", () => {
       Promise.resolve(tool === "claude" ? ran(1, JSON.stringify({ loggedIn: false })) : ran(1, "")),
     );
     const show = (path: string) => path.replace("/home/<name>", "~");
-    const answer = await createStatusReader({ folders, version: "0", show }).read(
+    const answer = await createStatusReader({ folders, home: tmpdir(), version: "0", show }).read(
       null,
       emptyOverlay,
     );
@@ -188,6 +193,7 @@ describe("createStatusReader", () => {
     vi.mocked(runTool).mockResolvedValue(ran(1, JSON.stringify({ loggedIn: false })));
     const reader = createStatusReader({
       folders: () => folders(mine),
+      home: tmpdir(),
       version: "0",
       show: (path) => path,
     });
@@ -213,7 +219,7 @@ describe("createStatusReader", () => {
 
   it("a same part answers same without running anything", async () => {
     vi.mocked(runTool).mockResolvedValue(ran(1, ""));
-    const reader = createStatusReader({ folders, version: "0" });
+    const reader = createStatusReader({ folders, home: tmpdir(), version: "0" });
     const answer = await reader.read("6f1c2a7e-3b4d-4c5e-9f60-000000000001", emptyOverlay);
     expect(answer).toEqual({ claude: { state: "same" }, codex: { state: "same" } });
     expect(runTool).not.toHaveBeenCalled();
@@ -244,7 +250,9 @@ describe("readCodexAccount", () => {
       lines.on("close", () => process.exit(0));
       setInterval(() => undefined, 1000);
     `);
-    expect(await readCodexAccount(emptyOverlay, { version: "0", timeoutMs: 5000 })).toEqual({
+    expect(
+      await readCodexAccount(emptyOverlay, { home: tmpdir(), version: "0", timeoutMs: 5000 }),
+    ).toEqual({
       account: "someone@example.com",
       detail: "Plus",
     });
@@ -255,6 +263,8 @@ describe("readCodexAccount", () => {
       process.stdin.on("end", () => process.exit(0)).resume();
       setInterval(() => undefined, 1000);
     `);
-    expect(await readCodexAccount(emptyOverlay, { version: "0", timeoutMs: 300 })).toBe(undefined);
+    expect(
+      await readCodexAccount(emptyOverlay, { home: tmpdir(), version: "0", timeoutMs: 300 }),
+    ).toBe(undefined);
   });
 });

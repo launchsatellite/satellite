@@ -135,6 +135,15 @@ async function putOnWork(session: AppSession): Promise<void> {
   await session.page.getByTestId("project-settings-back").click();
 }
 
+async function limitsRead(session: AppSession, share: string, when: string): Promise<void> {
+  const meters = session.page.getByTestId("usage-limits");
+  await waitUntil(
+    async () => (await meters.count()) === 1 && (await meters.innerText()).includes(share),
+    promptTimeoutMs,
+    `the usage limits never read ${share} ${when}`,
+  );
+}
+
 async function startEverything(session: AppSession, claudeFolder: string): Promise<void> {
   const { page } = session;
   await page.getByTestId("workspace-repo-alpha").click();
@@ -145,10 +154,13 @@ async function startEverything(session: AppSession, claudeFolder: string): Promi
   };
   await page.getByTestId("start-session").click();
   const claude = await startOf(session, ({ tool }) => tool === "claude", from, "Claude Code");
+  await limitsRead(session, "41%", "for Claude Code on Work");
   await menu("new-codex");
   const codex = await startOf(session, ({ tool }) => tool === "codex", from, "Codex");
+  await limitsRead(session, "34%", "for Codex on your setup");
   await menu("new-custom-1");
   const agent = await startOf(session, ({ tool }) => tool === "agent", from, "the custom agent");
+  await gone(session, "usage-limits", "with a custom agent in front");
   for (const start of [claude, codex, agent]) assertOnWork(start, claudeFolder);
 
   await menu("open-terminal");
@@ -163,6 +175,14 @@ async function startEverything(session: AppSession, claudeFolder: string): Promi
     promptTimeoutMs,
     "the shell never printed Work's folder with no ANTHROPIC_API_KEY",
   );
+}
+
+async function limitsInProfiles({ page }: AppSession): Promise<void> {
+  await page.getByTestId("session-tab-1").click();
+  await page.getByTestId("usage-limits").click();
+  await page.getByTestId("profiles-1-claude-limits").waitFor();
+  await page.getByTestId("profiles-yours-codex-limits").waitFor();
+  await page.getByTestId("settings-back").click();
 }
 
 async function switchBack(session: AppSession): Promise<void> {
@@ -188,6 +208,7 @@ export const profilesJourney: Journey = {
     const claudeFolder = await addAgentAndWork(session);
     await putOnWork(session);
     await startEverything(session, claudeFolder);
+    await limitsInProfiles(session);
     await switchBack(session);
     assert.deepEqual(session.consoleErrors, [], "the window logged errors");
   },
