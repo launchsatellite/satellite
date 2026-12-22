@@ -10,6 +10,7 @@ import type {
 import { invoke } from "../bridge/bridge-client.ts";
 import { Button } from "../ui/button.tsx";
 import { StatusPixel } from "../ui/status-pixel.tsx";
+import { useReturnFocus } from "../window/page.tsx";
 
 type CheckedTool = keyof ToolCheck;
 type Row =
@@ -219,19 +220,16 @@ export function ToolChecks({
 }
 
 export function ToolCheckCard({ onClose }: { onClose: () => void }) {
-  const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    heading.current?.focus();
-  }, []);
+  const card = useRef<HTMLDivElement>(null);
+  useReturnFocus(card, "h2", "add-first-project");
   return (
-    <div className="h-full overflow-y-auto p-6">
+    <div ref={card} className="h-full overflow-y-auto p-6">
       <div className="@container flex min-h-full items-center justify-center">
         <div
           data-testid="tool-check"
           className="flex w-[min(500px,100%)] flex-col gap-[18px] rounded-[12px] border border-line bg-bg px-5 pt-6 pb-5 @min-[440px]:px-[34px] @min-[440px]:pt-[34px] @min-[440px]:pb-[30px]"
         >
           <h2
-            ref={heading}
             tabIndex={-1}
             className="font-display text-[40px] leading-[0.95] font-bold tracking-[-0.045em] outline-none"
           >
