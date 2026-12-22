@@ -15,6 +15,7 @@ export interface QuitParts {
   interfaceFile: { flush(): Promise<void> };
   looks: { flush(): Promise<void> };
   workspaces: { stopAll(): Promise<void> };
+  profiles: { flush(): Promise<void> };
   projects: { flush(): Promise<void> };
   recorder: { flush(): Promise<void> };
 }
@@ -36,6 +37,7 @@ export async function settleForQuit(parts: QuitParts | undefined, boundMs: numbe
         parts.extensions.hideViews(viewsHideMs).then(() => parts.extensions.flush()),
         parts.interfaceFile.flush(),
         parts.looks.flush(),
+        parts.profiles.flush(),
       ]),
     ),
     Promise.all([parts.workspaces.stopAll(), bounded(parts.clone.stop())]).then(() =>
