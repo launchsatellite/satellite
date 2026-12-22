@@ -15,6 +15,9 @@ const statusArgs = [
   "--ignore-submodules=all",
   "--no-renames",
 ];
+const lossArgs = statusArgs.map((arg) =>
+  arg === "--ignore-submodules=all" ? "--ignore-submodules=dirty" : arg,
+);
 
 export function parseStatus(stdout: string): StatusEntry[] {
   const entries: StatusEntry[] = [];
@@ -32,7 +35,7 @@ export function parseStatus(stdout: string): StatusEntry[] {
 export async function readStatus(
   folder: string,
 ): Promise<{ entries: StatusEntry[]; raw: string } | undefined> {
-  const run = await runGit(folder, statusArgs, gitReadMs, undefined, { filtersOf: folder });
+  const run = await runGit(folder, lossArgs, gitReadMs, undefined, { filtersOf: folder });
   if (run?.exitCode !== 0) return undefined;
   return { entries: parseStatus(run.stdout), raw: run.stdout };
 }
