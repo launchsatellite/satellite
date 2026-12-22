@@ -446,7 +446,7 @@ export function InboxButton({ count, shown }: { count: number; shown: boolean })
         <span
           data-testid="inbox-count"
           aria-hidden="true"
-          className="pointer-events-none absolute -top-px -right-[3px] h-[15px] min-w-[15px] rounded-full bg-signal px-1 text-center font-pixel text-[10px] leading-[15px] text-pri-fg ring-2 ring-side"
+          className="pointer-events-none absolute -top-px -right-[3px] h-[15px] min-w-[15px] rounded-full bg-signal px-1 text-center font-pixel text-[10px] leading-[15px] text-on-signal ring-2 ring-side"
         >
           {count > 99 ? "99+" : count}
         </span>

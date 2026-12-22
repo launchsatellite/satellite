@@ -30,7 +30,7 @@ export function HueSwatches({ value, onChange, testPrefix }: HueSwatchesProps) {
           onClick={() => {
             onChange(hue);
           }}
-          className={`size-6 rounded-[6px] bg-(--tile-hue) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${value === hue ? "shadow-[0_0_0_2px_var(--raised),0_0_0_4px_var(--tile-hue)]" : ""}`}
+          className={`size-6 forced-color-adjust-none rounded-[6px] bg-(--tile-hue) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${value === hue ? "shadow-[0_0_0_2px_var(--raised),0_0_0_4px_var(--tile-hue)]" : ""}`}
         />
       ))}
     </div>

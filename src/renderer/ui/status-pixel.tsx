@@ -24,7 +24,7 @@ export function StatusPixel({ state, size = 8, testId, label }: StatusPixelProps
       role={label === undefined ? undefined : "img"}
       aria-label={label}
       aria-hidden={label === undefined ? true : undefined}
-      className={`flex-none rounded-[2px] ${size === 6 ? "size-[6px]" : "size-2"} ${looks[state]}`}
+      className={`flex-none forced-color-adjust-none rounded-[2px] ${size === 6 ? "size-[6px]" : "size-2"} ${looks[state]}`}
     />
   );
 }
