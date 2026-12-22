@@ -11,8 +11,8 @@ import {
   checkTools,
   claudeAnswerMs,
   launchableClaude,
-  versionNumber,
 } from "./tool-check.ts";
+import { versionNumber } from "./tool-version.ts";
 
 vi.mock("../platform/tools.ts", () => ({ runTool: vi.fn() }));
 

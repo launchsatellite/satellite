@@ -150,7 +150,7 @@ export const scenarioSchema = z.strictObject({
   gitStandIn: z.literal(true).optional(),
   updates: z
     .strictObject({
-      answer: z.enum(["none", "ready", "offline", "checksum"]),
+      answer: z.enum(["none", "ready", "offline", "checksum", "read-only"]),
       version: z.string().max(32),
     })
     .optional(),

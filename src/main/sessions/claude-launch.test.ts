@@ -70,7 +70,7 @@ describe("hookSettings", () => {
   it("posts every hook to its own path with the secret as a literal", () => {
     const baseUrl = "http://127.0.0.1:43210/hook/9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d";
     const secret = "ab".repeat(32);
-    const settings = hookSettings(baseUrl, secret);
+    const settings = hookSettings(baseUrl, secret, "2.1.335");
     expect(Object.keys(settings.hooks)).toEqual([
       "UserPromptSubmit",
       "PermissionRequest",
@@ -81,6 +81,7 @@ describe("hookSettings", () => {
       "StopFailure",
       "SubagentStart",
       "SubagentStop",
+      "Interrupt",
     ]);
     for (const event of hookEvents) {
       expect(settings.hooks[event]).toEqual([
@@ -100,5 +101,15 @@ describe("hookSettings", () => {
     expect(text).not.toContain("$");
     expect(text).not.toContain("allowedEnvVars");
     expect(text).not.toContain("matcher");
+  });
+
+  it("names the interrupt hook only to a Claude Code known to have it", () => {
+    const names = (version?: string) => Object.keys(hookSettings("", "", version).hooks);
+    for (const version of ["2.1.335", "2.1.336", "2.2.0", "3.0.0"]) {
+      expect(names(version)).toContain("Interrupt");
+    }
+    for (const version of [undefined, "", "2.1.334", "2.1.78", "2.0.400", "1.9.999"]) {
+      expect(names(version)).toEqual(hookEvents.filter((event) => event !== "Interrupt"));
+    }
   });
 });
