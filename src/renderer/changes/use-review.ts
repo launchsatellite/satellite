@@ -198,14 +198,15 @@ export function useReview({
   useEffect(() => {
     const waiting = entering.current;
     if (waiting === null) return;
-    if (waiting.path !== openPath) entering.current = null;
+    const hasNoText = ready && shown.text === null;
+    if (waiting.path !== openPath || hasNoText) entering.current = null;
     if (waiting.path !== openPath || !ready || handle === null) return;
     entering.current = null;
     whenReady((shownDiff) => {
       const step = shownDiff.step(waiting.direction, "enter");
       if (step !== null) land(step, `${waiting.name}. `);
     });
-  }, [openPath, ready, handle, whenReady, land]);
+  }, [openPath, ready, shown, handle, whenReady, land]);
 
   const press = ({ event, view, files, focused }: ReviewPress): string | undefined => {
     const step = reviewStep({
@@ -228,7 +229,7 @@ export function useReview({
     const target = fileAfter(files, open?.path, focused, step.direction);
     const next = files[target];
     if (next === undefined) return undefined;
-    if (!front || next.path !== open?.path) onOpen(view, next.path);
+    if (all || !front || next.path !== open?.path) onOpen(view, next.path);
     if (focused === undefined || focused === next.path) {
       say(fileName(files, target));
     }

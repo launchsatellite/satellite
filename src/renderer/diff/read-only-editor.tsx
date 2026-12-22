@@ -103,7 +103,7 @@ export function stepTo(
   const line = edge === "enter" ? (direction === 1 ? 0 : lastLine + 1) : caret;
   const step = stepChange(changeAnchors(changes, lastLine), line, direction);
   if (step === null) return null;
-  const isPast = direction === 1 ? step.line <= line : step.line >= line;
+  const isPast = direction === 1 ? Math.min(step.line, lastLine) <= line : step.line >= line;
   if (edge === "leave" && isPast) return null;
   const change = changes[step.index];
   const removal = change?.end === 0;

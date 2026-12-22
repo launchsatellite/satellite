@@ -101,8 +101,11 @@ const Block = memo(function Block({
       onHeight: (next) => {
         onHeight(path, next);
       },
+      onBring: () => {
+        onHold(path);
+      },
     }),
-    [scroller, path, onHeight],
+    [scroller, path, onHeight, onHold],
   );
   return (
     <section
@@ -111,6 +114,9 @@ const Block = memo(function Block({
       data-path={path}
       data-current={current === null ? undefined : "true"}
       onFocus={() => {
+        onHold(path);
+      }}
+      onPointerDownCapture={() => {
         onHold(path);
       }}
     >
@@ -175,6 +181,7 @@ export function DiffStack({
       placesOf(files.map((file) => headerHeight + (heights.get(file.path) ?? guessedHeight(file)))),
     [files, heights],
   );
+  const laid = useRef({ files, heights, tops });
   const current = useMemo(() => ({ onHandle, onMoved, onShown }), [onHandle, onMoved, onShown]);
 
   const onHeight = useCallback((path: string, height: number) => {
@@ -216,9 +223,28 @@ export function DiffStack({
     if (next !== undefined) onFollow(next.path);
   }, [tops, files, onFollow]);
 
+  const keepPlace = useCallback((element: HTMLElement) => {
+    const { scrollTop: top, clientHeight: tall } = element;
+    const { files: before, heights: known, tops: starts } = laid.current;
+    placed.current = top;
+    const { from, to } = filesWithin(starts, top, top + tall);
+    const measured = before.findIndex(
+      ({ path }, index) => index >= from && index < to && known.has(path),
+    );
+    const index = measured === -1 ? from : measured;
+    const file = before[index];
+    if (file !== undefined) {
+      anchor.current = { path: file.path, offset: top - (starts[index] ?? 0) };
+    }
+  }, []);
+
   const place = useCallback(() => {
     const element = scroller.current;
     if (element === null || element.clientHeight === 0) return;
+    const { scrollTop: top, scrollHeight: full, clientHeight: tall } = element;
+    const isCutOff = top < placed.current && top >= full - tall - 1;
+    if (Math.abs(top - placed.current) >= 1 && !isCutOff) keepPlace(element);
+    laid.current = { files, heights, tops };
     const { path, offset } = anchor.current;
     const at = files.findIndex((file) => file.path === path);
     const after = files.findIndex((file) => byFolder(file.path, path) > 0);
@@ -227,29 +253,20 @@ export function DiffStack({
     placed.current = element.scrollTop;
     element.dispatchEvent(new Event("scroll"));
     look();
-  }, [tops, files, look]);
+  }, [tops, files, heights, look, keepPlace]);
 
   const onScroll = () => {
     const element = scroller.current;
     if (element === null || element.clientHeight === 0) return;
-    const { scrollTop: top, clientHeight: tall } = element;
-    if (Math.abs(top - placed.current) < 1) return;
-    placed.current = top;
-    const { from, to } = filesWithin(tops, top, top + tall);
-    const known = files.findIndex(
-      ({ path }, index) => index >= from && index < to && heights.has(path),
-    );
-    const index = known === -1 ? from : known;
-    const file = files[index];
-    if (file !== undefined) {
-      anchor.current = { path: file.path, offset: top - (tops[index] ?? 0) };
-    }
+    if (Math.abs(element.scrollTop - placed.current) < 1) return;
+    keepPlace(element);
     look();
   };
 
   useLayoutEffect(() => {
     if (diff.followed) return;
     held.current = diff.path;
+    placed.current = scroller.current?.scrollTop ?? 0;
     anchor.current = { path: diff.path, offset: 0 };
   }, [diff]);
   useLayoutEffect(place, [place, diff]);

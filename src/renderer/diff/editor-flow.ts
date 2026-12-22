@@ -8,6 +8,7 @@ export interface EditorFlow {
   body: RefObject<HTMLElement | null>;
   header: number;
   onHeight: (height: number) => void;
+  onBring: () => void;
 }
 
 export interface JoinedFlow {
@@ -21,7 +22,7 @@ export const flowOptions = {
 } satisfies editor.IEditorOptions;
 
 export function joinFlow(
-  { scroller, body, header, onHeight }: EditorFlow,
+  { scroller, body, header, onHeight, onBring }: EditorFlow,
   host: HTMLElement,
   sides: readonly editor.ICodeEditor[],
   main: editor.ICodeEditor,
@@ -52,6 +53,7 @@ export function joinFlow(
     if (main.getScrollTop() !== top) main.setScrollTop(top);
   };
   const show = (side: editor.ICodeEditor, first: number, last: number, centred: boolean) => {
+    onBring();
     queueMicrotask(() => {
       if (outer === null || block === null || side.getModel() === null) return;
       const view = outer.getBoundingClientRect();
@@ -64,6 +66,7 @@ export function joinFlow(
       const spare = view.bottom - from - (bottom - top);
       if (centred) outer.scrollTop += top - from - Math.max(0, spare / 2);
       else outer.scrollTop += top < from ? top - from : bottom - view.bottom;
+      outer.dispatchEvent(new Event("scroll"));
     });
   };
   const wheel = (event: WheelEvent) => {
