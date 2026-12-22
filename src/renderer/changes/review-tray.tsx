@@ -111,7 +111,7 @@ function NoteBox({
             onCancel();
           }
         }}
-        className="min-h-[60px] resize-y rounded-[6px] border border-ctl bg-bg px-2 py-1.5 text-[13px] text-fg outline-none placeholder:text-dim focus-visible:border-accent"
+        className="min-h-[60px] resize-y rounded-[6px] border border-ctl bg-bg px-2 py-1.5 text-[13px] text-fg outline-none placeholder:text-fg/60 focus-visible:border-accent"
       />
       {problem !== null && (
         <p
