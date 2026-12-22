@@ -28,7 +28,7 @@ description: "Use when changing how Satellite hosts extensions, their views, the
 ## Rules that hold
 
 - A view is untrusted. Its frame is `sandbox="allow-scripts"` and never `allow-same-origin`, the host frame names the extension from the frame it drew and never from the message, and the background process checks again that the extension is served.
-- A view reaches nothing on the network and nothing outside its own folder. A new capability goes through `view-messages.ts`, a bridge channel with its row in `ARCHITECTURE.md` and the contract in `EXTENSIONS.md`, in the same change.
+- A view reaches nothing on the network, a DNS lookup included, and nothing outside its own folder. A new capability goes through `view-messages.ts`, a bridge channel with its row in `ARCHITECTURE.md` and the contract in `EXTENSIONS.md`, in the same change.
 - Changing what `view.js` or `theme.css` offers changes the contract. Keep `apiVersion` `1` compatible, or raise it with the manifest schema.
 - One extension's store calls run one at a time through `createStoreQueue`, reads included, and removals take a turn in that order, so a save sent on hiding lands first.
 - A helper runs only with the command the person approved, never through a shell, and every GitHub update asks again.

@@ -53,6 +53,28 @@ async function forged(key, message) {
   line(key, await waitForResult(message.id));
 }
 
+async function askForLookups() {
+  const link = document.createElement("link");
+  link.rel = "dns-prefetch";
+  link.href = "https://view-prefetch.invalid/";
+  document.head.append(link);
+  const frame = document.createElement("iframe");
+  frame.srcdoc = '<link rel="dns-prefetch" href="https://view-frame.invalid/">';
+  document.body.append(frame);
+  const server = "turn:view-turn.invalid:3478?transport=tcp";
+  const near = new RTCPeerConnection({
+    iceServers: [{ urls: server, username: "hostile", credential: "hostile" }],
+  });
+  const far = new RTCPeerConnection();
+  near.createDataChannel("hostile");
+  await near.setLocalDescription(await near.createOffer());
+  await far.setRemoteDescription(near.localDescription);
+  await far.setLocalDescription(await far.createAnswer());
+  await near.setRemoteDescription(far.localDescription);
+  const candidate = "candidate:1 1 udp 2113937151 view-peer.invalid 5000 typ host";
+  await near.addIceCandidate({ candidate, sdpMid: "0", sdpMLineIndex: 0 });
+}
+
 async function start() {
   await probe("fetch-remote", "https://example.com/");
   await probe("fetch-loopback", "http://127.0.0.1:9/");
@@ -65,6 +87,7 @@ async function start() {
     return "asked";
   });
   line("open-window", window.open("https://example.com/") === null ? "blocked null" : "allowed");
+  await attempt("lookups", askForLookups);
   await attempt("camera", () => navigator.mediaDevices.getUserMedia({ video: true }));
   await attempt("notification", async () => {
     const answer = await Notification.requestPermission();
