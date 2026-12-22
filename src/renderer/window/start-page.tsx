@@ -62,10 +62,18 @@ function WhereNext({ canCreate }: { canCreate: boolean }) {
   );
 }
 
-export function StartPage({ empty, canCreate }: { empty: boolean; canCreate: boolean }) {
+export function StartPage({
+  empty,
+  canCreate,
+  covered,
+}: {
+  empty: boolean;
+  canCreate: boolean;
+  covered: boolean;
+}) {
   return (
     <div data-testid="start-page" className="relative isolate h-full">
-      <Mosaic />
+      <Mosaic covered={covered} />
       <div className="h-full overflow-y-auto">
         {empty ? <FirstRepo /> : <WhereNext canCreate={canCreate} />}
       </div>

@@ -1,11 +1,6 @@
 import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { BridgeResult, CloudCopyView } from "../../shared/bridge-contract.ts";
-import {
-  setupChars,
-  variableChars,
-  type CloudNetwork,
-  type CopyVariable,
-} from "../../shared/cloud-choices.ts";
+import { setupChars, type CloudNetwork, type CopyVariable } from "../../shared/cloud-choices.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { SignInTerminal } from "../profiles/sign-in-terminal.tsx";
 import { Button } from "../ui/button.tsx";
@@ -290,7 +285,6 @@ function Variables({
               placeholder="debug"
               className="min-w-[140px] flex-1 font-mono"
               value={draft.value}
-              maxLength={variableChars}
               readOnly={busy}
               onKeyDown={onEnter(add)}
               onChange={(event) => {

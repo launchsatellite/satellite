@@ -6,6 +6,7 @@ import {
   fitsVariables,
   hasFilesGone,
   isRefusedVariable,
+  variableChars,
   variableName,
   variablesLimit,
   type CopyVariable,
@@ -58,11 +59,14 @@ export function isPro(cloud: CloudView | null | undefined): boolean {
 }
 
 export function variableProblem(draft: CopyVariable, all: readonly CopyVariable[]): string | null {
-  const { name } = draft;
+  const { name, value } = draft;
   if (!variableName.safeParse(name).success) {
     return "A name starts with a letter or _ and holds only letters, digits and _.";
   }
   if (isRefusedVariable(name)) return `The copy needs its own ${name}, so it can't be set here.`;
+  if (value.length > variableChars) {
+    return `This value has ${String(value.length)} characters and a value holds up to ${String(variableChars)}. Shorten it.`;
+  }
   const others = all.filter((one) => one.name !== name);
   if (others.length >= variablesLimit) {
     return `A copy holds at most ${String(variablesLimit)} variables. Remove one first.`;

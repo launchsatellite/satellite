@@ -102,9 +102,17 @@ export function SessionTabs({
         : fileValue;
   const activeAt = tabs.findIndex((tab) => tab.key === active);
   useEffect(() => {
-    document
-      .querySelector("[data-testid='session-tabs'] [role='tab'][aria-selected='true']")
-      ?.parentElement?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const strip = document.querySelector("[data-testid='session-tabs']");
+    if (strip === null) return;
+    const resize = new ResizeObserver(() => {
+      strip
+        .querySelector("[role='tab'][aria-selected='true']")
+        ?.parentElement?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    });
+    resize.observe(strip);
+    return () => {
+      resize.disconnect();
+    };
   }, [value, activeAt]);
   return (
     <div className="flex h-9 flex-none items-center gap-1 border-b border-line px-2 touch:min-h-12 phone:h-13 phone:gap-0">

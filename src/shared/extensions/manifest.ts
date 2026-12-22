@@ -28,6 +28,7 @@ const idPattern = new RegExp(`^${label}(?:\\.${label})+$`);
 export const viewIdPattern = /^[a-z](?:[a-z0-9-]{0,30}[a-z0-9])?$/;
 const semverPattern =
   /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*)?(?:\+[0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*)?$/;
+const versionParts = /^(\d+)\.(\d+)\.(\d+)(?:-([^+]+))?/;
 const pageSegment = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/;
 const controlCharacter = /\p{Cc}/u;
 const fieldPart = /^[A-Za-z0-9_-]{1,32}$/;
@@ -101,6 +102,36 @@ export const manifestSchema = z.strictObject({
     ])
     .optional(),
 });
+
+function comparePart(a: string, b: string): number {
+  const [aCounts, bCounts] = [/^\d+$/.test(a), /^\d+$/.test(b)];
+  if (aCounts !== bCounts) return aCounts ? -1 : 1;
+  if (aCounts && a.length !== b.length) return a.length - b.length;
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+}
+
+export function isNewerVersion(version: string, than: string): boolean {
+  const [, ...ours] = versionParts.exec(version) ?? [];
+  const [, ...theirs] = versionParts.exec(than) ?? [];
+  const [before, beforeTheirs] = [ours.pop(), theirs.pop()];
+  const core = ours.map((part, at) => comparePart(part, theirs[at] ?? "")).find((by) => by !== 0);
+  if (core !== undefined) return core > 0;
+  if (before === undefined || beforeTheirs === undefined) {
+    return before === undefined && beforeTheirs !== undefined;
+  }
+  const [parts, partsTheirs] = [before.split("."), beforeTheirs.split(".")];
+  for (const [at, part] of parts.entries()) {
+    const other = partsTheirs[at];
+    const by = other === undefined ? 1 : comparePart(part, other);
+    if (by !== 0) return by > 0;
+  }
+  return false;
+}
+
+export function tagVersion(tag: string): string | undefined {
+  return extensionVersion.safeParse(tag.replace(/^v/i, "")).data;
+}
 
 export function readManifest(json: unknown): ManifestRead {
   const declared: unknown =

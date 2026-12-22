@@ -50,10 +50,12 @@
   --hue-steel: #9aa6ba;
   --hue-steel-ink: #4b5466;
   --hue-tint: 16%;
-  --on-accent-level: clamp(0, (0.179 - (0.2126 * r + 0.7152 * g + 0.0722 * b)) * 100000, 1);
+  --on-fill-level: clamp(0, (0.179 - (0.2126 * r + 0.7152 * g + 0.0722 * b)) * 100000, 1);
   --on-accent: color(
-    from var(--accent) srgb-linear var(--on-accent-level) var(--on-accent-level)
-      var(--on-accent-level)
+    from var(--accent) srgb-linear var(--on-fill-level) var(--on-fill-level) var(--on-fill-level)
+  );
+  --on-signal: color(
+    from var(--signal) srgb-linear var(--on-fill-level) var(--on-fill-level) var(--on-fill-level)
   );
 }
 
@@ -120,6 +122,7 @@
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);
   --color-signal: var(--signal);
+  --color-on-signal: var(--on-signal);
   --color-pri-bg: var(--pri-bg);
   --color-pri-fg: var(--pri-fg);
   --color-volt: var(--volt);
@@ -304,6 +307,21 @@ body,
 
   ::-webkit-scrollbar-thumb:active {
     background-color: color-mix(in srgb, var(--fg) 50%, transparent);
+  }
+}
+
+@media (forced-colors: active) {
+  .bg-sel,
+  [role="radio"][aria-checked="true"],
+  [aria-pressed="true"],
+  [role="group"][aria-current="true"],
+  [data-highlighted] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+
+    &:is([role="radio"], [aria-pressed]):focus-visible {
+      outline-width: 4px;
+    }
   }
 }
 

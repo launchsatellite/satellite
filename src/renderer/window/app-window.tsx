@@ -145,6 +145,7 @@ import { CloudActDialog } from "../cloud/cloud-act-dialog.tsx";
 import { cloudPlace, stillReads } from "../cloud/cloud-places.ts";
 import { useCloudPlaces } from "../cloud/use-cloud-places.ts";
 import { NewWorkspacePage } from "../workspaces/new-workspace-page.tsx";
+import { forgetDraft } from "../workspaces/request-drafts.ts";
 import type { PanelView } from "../rail/panel.tsx";
 import { Rail } from "../rail/rail.tsx";
 import { workspaceTab } from "../rail/rail-tabs.tsx";
@@ -1012,13 +1013,9 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       ? undefined
       : (removableGroup[removableAt + 2]?.id ?? null);
   const workspaceHome = agentsOf ?? selectedProject;
-  const newWorkspaceIn = (
-    workspaceHome?.missing === null &&
-    !isDeck(workspaceHome.id) &&
-    !cloudPlaces.copies.has(workspaceHome.id)
-      ? workspaceHome
-      : projects?.find((project) => project.missing === null)
-  )?.id;
+  const homeId = workspaceHome && (projectOf(workspaceHome.id) ?? workspaceHome.id);
+  const present = projects?.filter((project) => project.missing === null);
+  const newWorkspaceIn = (present?.find(({ id }) => id === homeId) ?? present?.[0])?.id;
   const archivable =
     selectedProject?.missing === null &&
     selectedWorkspace !== undefined &&
@@ -1905,6 +1902,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       if (forgot === undefined) return;
       forgetProject(projectId);
       reviewNotes.forget((place) => place.startsWith(`${projectId}/`));
+      forgetDraft(projectId);
       if (filterNow.current.includes(projectId)) {
         changeFilter((current) => current.filter((id) => id !== projectId));
       }
@@ -2746,7 +2744,13 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   const centreAlone = () => {
     if (checking) return <ToolCheckCard onClose={closeCheck} />;
     if (projects === undefined) return null;
-    return <StartPage empty={projects.length === 0} canCreate={newWorkspaceIn !== undefined} />;
+    return (
+      <StartPage
+        empty={projects.length === 0}
+        canCreate={newWorkspaceIn !== undefined}
+        covered={settingsShown}
+      />
+    );
   };
   const centre = () => {
     if (!checking && boardShown) {
@@ -3094,7 +3098,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
             }}
           >
             <GuideLayer
-              step={guide.step}
+              step={guide.step === 1 && page?.kind === "new-workspace" ? null : guide.step}
               covered={frameLook.covered}
               focusAsk={guide.focusAsk}
               onNext={guide.next}
@@ -3179,6 +3183,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                   />
                 }
                 inboxCount={places === undefined ? 0 : inboxCount(inbox, places)}
+                agentsShown={page?.kind === "agents" || (boardShown && page === null && !checking)}
                 inboxShown={page?.kind === "inbox"}
               />
               <ColumnDivider
