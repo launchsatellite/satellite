@@ -37,7 +37,16 @@ const hung = vi.hoisted(() => {
   };
 });
 const timers = vi.hoisted(() => ({ instant: true, real: false }));
-const git = vi.hoisted(() => ({ runs: 0, abandon: false, exits: false, olderThanNul: false }));
+const git = vi.hoisted(() => {
+  const state: {
+    runs: number;
+    abandon: boolean;
+    exits: boolean;
+    olderThanNul: boolean;
+    held?: Promise<undefined>;
+  } = { runs: 0, abandon: false, exits: false, olderThanNul: false };
+  return state;
+});
 const run = promisify(execFile);
 
 vi.mock("node:fs/promises", async (importOriginal) => {
@@ -68,8 +77,9 @@ vi.mock("../platform/tools.ts", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../platform/tools.ts")>();
   return {
     ...actual,
-    runTool: (...args: Parameters<typeof actual.runTool>) => {
+    runTool: async (...args: Parameters<typeof actual.runTool>) => {
       const [, toolArgs] = args;
+      if (toolArgs.includes("status")) await git.held;
       if (git.olderThanNul && toolArgs.includes("worktree") && toolArgs.includes("-z")) {
         return Promise.resolve({ exitCode: 129, stdout: "", stderr: "error: unknown switch `z'" });
       }
@@ -116,6 +126,7 @@ afterEach(() => {
   timers.real = false;
   git.abandon = false;
   git.exits = false;
+  delete git.held;
   vi.unstubAllEnvs();
 });
 
@@ -472,6 +483,39 @@ describe("createProjects", () => {
         folder: shownFolder(workspace.path),
       },
     ]);
+  });
+
+  it("lists a workspace made while an older read of its project still runs", async () => {
+    const { home, projects } = await repoWithWorkspace();
+    const [project] = await projects.store.list();
+    if (project === undefined) throw new Error("no project");
+    const sessions = {
+      countInside: () => 0,
+      lostInside: () => Promise.resolve(false),
+      stopInside: () => Promise.resolve(true),
+    };
+    const { handlers } = workspaceHandlers({
+      home,
+      store: projects.store,
+      sessions,
+      inFront: () => true,
+    });
+    const status = Promise.withResolvers<undefined>();
+    git.held = status.promise;
+    const { workspace } = await handlers["workspaces.create"](
+      {
+        operationId: randomUUID(),
+        projectId: project.id,
+        name: "add-search",
+        start: { kind: "default" },
+      },
+      owner,
+    );
+    const listed = projects.handlers["projects.list"]({}, owner);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    status.resolve(undefined);
+    const keys = (await listed).projects[0]?.workspaces.map(({ key }) => key);
+    expect(keys).toContain(workspace.key);
   });
 
   it("drops a workspace whose folder was deleted and says why", async () => {
