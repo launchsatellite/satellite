@@ -562,7 +562,7 @@ export function createProfileStore({
       throw new BridgeFailure("refused", "Satellite couldn't open that folder. Choose another.");
     }
     const yours = await yourFolders();
-    const ownFolders = [yours.claude, yours.codex];
+    const ownFolders = [yours.claude, yours.codex, yours.console];
     if (ownFolders.some((own) => samePath(own, real))) {
       throw new BridgeFailure(
         "refused",

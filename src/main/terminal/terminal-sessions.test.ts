@@ -76,6 +76,7 @@ const work: StoredProfile = {
   hue: "sky",
   parts: { claude: "/profiles/work/claude", codex: "/profiles/work/codex" },
 };
+const workConsole = join("/profiles/work/claude", "anthropic");
 const signIn = {
   program: "sign-in",
   profile: recorded,
@@ -271,7 +272,11 @@ describe("createTerminalSessions", () => {
     await handlers["terminal.start"]({ id: terminalId(3), ...shell }, mine);
     expect(profileOf.mock.calls).toEqual([[projectId], [projectId], [projectId]]);
     for (const [options] of spawnPty.mock.calls) {
-      expect(options.env).toEqual({ PATH: "/usr/bin", CLAUDE_CONFIG_DIR: "/profiles/work/claude" });
+      expect(options.env).toEqual({
+        PATH: "/usr/bin",
+        CLAUDE_CONFIG_DIR: "/profiles/work/claude",
+        ANTHROPIC_CONFIG_DIR: workConsole,
+      });
     }
     expect(spawnPty).toHaveBeenCalledTimes(3);
   });
@@ -290,11 +295,13 @@ describe("createTerminalSessions", () => {
       {
         SATELLITE_PORT: "20010",
         CLAUDE_CONFIG_DIR: "/workspace",
+        ANTHROPIC_CONFIG_DIR: workConsole,
         CODEX_HOME: "/profiles/work/codex",
       },
       {
         PATH: "/usr/bin",
         CLAUDE_CONFIG_DIR: "/profiles/work/claude",
+        ANTHROPIC_CONFIG_DIR: workConsole,
         CODEX_HOME: "/profiles/work/codex",
       },
     ]);
@@ -336,6 +343,7 @@ describe("createTerminalSessions", () => {
         env: {
           PATH: "/usr/bin",
           CLAUDE_CONFIG_DIR: "/profiles/work/claude",
+          ANTHROPIC_CONFIG_DIR: workConsole,
           CODEX_HOME: "/profiles/work/codex",
         },
         cols: 80,

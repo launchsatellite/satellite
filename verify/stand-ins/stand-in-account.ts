@@ -2,12 +2,12 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
-import { profileTools, signInVariables } from "../../src/shared/profiles.ts";
+import { consoleVariable, profileTools, signInVariables } from "../../src/shared/profiles.ts";
 
 export const standInAccountFile = ".stand-in-account.json";
 export const standInAccountSchema = z.record(z.string(), z.string());
 
-const folderVariables = ["CLAUDE_CONFIG_DIR", "CODEX_HOME"];
+const folderVariables = ["CLAUDE_CONFIG_DIR", consoleVariable, "CODEX_HOME"];
 const placeVariables = ["SATELLITE_PROJECT", "SATELLITE_WORKSPACE", "SATELLITE_PORT"];
 
 function standInFolder(variable: string, fallback: string[]): string {
