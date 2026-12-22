@@ -351,8 +351,11 @@ export async function readWorkspaces(
   drops: Drop[];
   adoptions: Adoption[];
   halfMade: HalfMade[];
+  listingMs: number;
 }> {
+  const began = performance.now();
   const listed = await whenGitRuns(listWorktrees(project.path));
+  const listingMs = performance.now() - began;
   const mainBranch =
     listed === undefined
       ? await currentBranch(project.path)
@@ -452,5 +455,6 @@ export async function readWorkspaces(
     drops,
     adoptions: adopted.map((workspace) => ({ projectId: project.id, workspace })),
     halfMade,
+    listingMs,
   };
 }

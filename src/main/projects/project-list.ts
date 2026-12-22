@@ -51,6 +51,7 @@ interface ProjectAnswer {
   drops: Drop[];
   adoptions: Adoption[];
   halfMade?: HalfMade[];
+  listingMs?: number;
 }
 interface OpenRead {
   project: StoredProject;
@@ -94,7 +95,7 @@ const folderReadSlots = 2;
 const statusSlotsEach = 4;
 const workspaceReadMs = 15_000;
 const listPatienceMs = 250;
-const slowReadMs = 1000;
+const slowListingMs = 1000;
 const restFactor = 4;
 const leastRestMs = 2000;
 const saveBoundMs = 10_000;
@@ -297,6 +298,7 @@ export function createProjects({
         drops: read.drops,
         adoptions: read.adoptions,
         halfMade: read.halfMade,
+        listingMs: read.listingMs,
       };
     });
     const read = { project, checked, answer };
@@ -465,11 +467,9 @@ export function createProjects({
     const halfMade = (answer.halfMade ?? []).filter(({ path }) => !toldHalfMade.has(path));
     for (const { path } of halfMade) toldHalfMade.add(path);
     untold.push(...droppedSentences(forgotten), ...halfMade.map(({ sentence }) => sentence));
-    knownReads.set(project.id, {
-      view: answer.view,
-      slow: tookMs > slowReadMs,
-      restsUntil: performance.now() + Math.max(leastRestMs, restFactor * tookMs),
-    });
+    const slow = (answer.listingMs ?? 0) > slowListingMs;
+    const restMs = slow ? restFactor * tookMs : leastRestMs;
+    knownReads.set(project.id, { view: answer.view, slow, restsUntil: performance.now() + restMs });
   };
   const tell = () => {
     telling ??= setTimeout(() => {
