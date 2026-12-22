@@ -853,7 +853,7 @@ export function createTerminalSessions({
     cwd: string,
   ): Promise<Launch | undefined> => {
     if (session.resumed) await refuseOpenResume(session, cwd, agentNames.codex);
-    const command = await resolveTool("codex");
+    const command = await resolveTool("codex", { lookAgain: true });
     if (command === undefined) {
       throw new BridgeFailure(
         "tool-missing",
@@ -884,7 +884,7 @@ export function createTerminalSessions({
         "Grok Build lists its recent sessions when it starts. Start it, then pick one there.",
       );
     }
-    const command = await resolveTool("grok");
+    const command = await resolveTool("grok", { lookAgain: true });
     if (command === undefined) {
       throw new BridgeFailure(
         "tool-missing",
@@ -905,7 +905,7 @@ export function createTerminalSessions({
 
   const claudeLaunch = async (session: WorkspaceSession): Promise<Launch | undefined> => {
     const start = await startOf(session);
-    const command = await resolveTool("claude");
+    const command = await resolveTool("claude", { lookAgain: true });
     if (command === undefined) {
       throw new BridgeFailure(
         "tool-missing",
@@ -993,7 +993,7 @@ export function createTerminalSessions({
         "This profile uses your setup for that tool. Sign in to it as you normally do.",
       );
     }
-    const command = await resolveTool(session.tool);
+    const command = await resolveTool(session.tool, { lookAgain: true });
     if (command === undefined) {
       throw new BridgeFailure(
         "tool-missing",

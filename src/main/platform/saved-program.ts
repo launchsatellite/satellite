@@ -2,7 +2,7 @@ import { realpath } from "node:fs/promises";
 import { findExecutable, isRunnableFile } from "./executable-search.ts";
 import { isSafeFileName } from "./file-system.ts";
 import { isFullyQualified, isNetworkPath, pathsOf } from "./paths.ts";
-import { userEnvironment } from "./user-environment.ts";
+import { freshUserEnvironment, userEnvironment } from "./user-environment.ts";
 
 const shells =
   "sh ash bash dash rbash zsh ksh mksh csh tcsh fish nu elvish xonsh yash cmd command powershell pwsh wsl";
@@ -45,7 +45,10 @@ export async function findProgram(program: string): Promise<string | undefined> 
   if (!isProgramName(program, process.platform)) {
     return (await isRunnableFile(program)) ? program : undefined;
   }
-  return findExecutable(program, await userEnvironment());
+  return (
+    (await findExecutable(program, await userEnvironment())) ??
+    findExecutable(program, await freshUserEnvironment())
+  );
 }
 
 export function nameInCopy(program: string, platform: NodeJS.Platform = process.platform): string {
