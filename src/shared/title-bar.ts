@@ -1,5 +1,6 @@
 export const titleBar = {
   height: 44,
-  trafficLights: { x: 16, y: 15 },
+  trafficLightLeft: 16,
+  trafficLightSize: 14,
   trafficLightRoom: 76,
 };

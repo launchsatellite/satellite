@@ -77,6 +77,7 @@ import {
   createMainWindow,
   mainWindow,
   showTheme,
+  zoomWindow,
   windowInFront,
 } from "./window/main-window.ts";
 import { windowFrameHandlers } from "./window/window-frame.ts";
@@ -265,6 +266,10 @@ async function start({
           return {};
         }),
       ...windowFrameHandlers,
+      "window.zoom": ({ step }) => {
+        zoomWindow(step);
+        return Promise.resolve({});
+      },
       ...shownUpdates.handlers,
       ...watch.handlers,
       ...deck,

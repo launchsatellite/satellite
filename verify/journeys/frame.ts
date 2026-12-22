@@ -19,6 +19,7 @@ import {
 
 const waitMs = 15_000;
 const commandModifier = process.platform === "darwin" ? "Meta" : "Control+Shift";
+const zoomModifier = process.platform === "darwin" ? "Meta" : "Control";
 const execute = promisify(execFile);
 const hostileProject = "beta‮lonrev";
 const shownHostileProject = "beta[U+202E]lonrev";
@@ -174,6 +175,10 @@ async function sidebarShown(session: AppSession): Promise<boolean> {
   return session.page.getByTestId("column-sidebar").isVisible();
 }
 
+async function pixelRatio(session: AppSession): Promise<number> {
+  return session.page.evaluate(() => devicePixelRatio);
+}
+
 async function checkSidebar(session: AppSession): Promise<void> {
   await session.page.getByTestId("sidebar-toggle").click();
   await waitUntil(async () => !(await sidebarShown(session)), waitMs, "the sidebar stayed");
@@ -189,16 +194,25 @@ async function checkSidebar(session: AppSession): Promise<void> {
     waitMs,
     "interface.json never recorded the hidden sidebar",
   );
+  const actual = await pixelRatio(session);
+  await session.page.keyboard.press(`${zoomModifier}+Equal`);
+  await waitUntil(async () => (await pixelRatio(session)) > actual, waitMs, "zoom in did nothing");
+  const zoomed = await pixelRatio(session);
   await session.relaunch();
   await visible(session, "sidebar-show", "after the restart");
+  assert.equal(await pixelRatio(session), zoomed, "the size was forgotten after a restart");
   assert.ok(!(await sidebarShown(session)), "the sidebar came back after a restart");
   if (process.platform === "darwin") {
     const box = await session.page.getByTestId("sidebar-show").boundingBox();
-    assert.ok(
-      box !== null && box.x >= 76,
-      `the toggle sat at ${String(box?.x)}, under the traffic lights`,
-    );
+    const left = Math.round((box?.x ?? 0) * (zoomed / actual));
+    assert.ok(left >= 76, `the toggle sat at ${String(left)}, under the traffic lights`);
   }
+  await session.page.keyboard.press(`${zoomModifier}+Minus`);
+  await waitUntil(
+    async () => (await pixelRatio(session)) === actual,
+    waitMs,
+    "zoom out did not bring the size back",
+  );
   await session.page.getByTestId("sidebar-show").click();
   await waitUntil(() => sidebarShown(session), waitMs, "the button left it hidden");
 }

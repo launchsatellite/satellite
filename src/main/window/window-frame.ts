@@ -2,10 +2,16 @@ import type { WindowFrame } from "../../shared/bridge-contract.ts";
 import type { BridgeHandlers, BridgeOwner } from "../bridge/registry.ts";
 
 const watching = new Set<BridgeOwner>();
-let current: WindowFrame = { frame: "native", fullScreen: false };
+let current: WindowFrame = { frame: "native", fullScreen: false, zoom: 1 };
 
 export function setWindowFrame(next: WindowFrame): void {
-  if (next.frame === current.frame && next.fullScreen === current.fullScreen) return;
+  if (
+    next.frame === current.frame &&
+    next.fullScreen === current.fullScreen &&
+    next.zoom === current.zoom
+  ) {
+    return;
+  }
   current = next;
   for (const owner of watching) owner.emit("window.frame", next);
 }
