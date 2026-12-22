@@ -1,6 +1,6 @@
 # 006 Changes
 
-Status **In progress** · Depends on **003**
+Status **Done** · Depends on **003**
 
 ## Why
 
