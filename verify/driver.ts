@@ -89,6 +89,7 @@ interface AppPaths {
   userHome: string;
   gitConfig: string;
   log: string;
+  networkLog: string;
   dialog: string;
   imageDialog: string;
   links: string;
@@ -215,18 +216,18 @@ async function holdCheckoutLock(): Promise<void> {
   process.once("exit", releaseLock);
 }
 
-function command(target: AppTarget, repo: string): AppCommand {
-  const debugging = "--remote-debugging-port=0";
+function command(target: AppTarget, repo: string, networkLog: string): AppCommand {
+  const switches = ["--remote-debugging-port=0", `--log-net-log=${networkLog}`];
   const origin = "app://satellite";
   if (target.kind === "built") {
-    return { file: electronBinary(), args: [repoRoot, debugging], cwd: repo, origin };
+    return { file: electronBinary(), args: [repoRoot, ...switches], cwd: repo, origin };
   }
   if (target.kind === "packaged") {
-    return { file: target.executable, args: [debugging], cwd: repo, origin };
+    return { file: target.executable, args: switches, cwd: repo, origin };
   }
   return {
     file: process.execPath,
-    args: [electronVite, "dev", "--entry", devElectron, "--", repo, debugging],
+    args: [electronVite, "dev", "--entry", devElectron, "--", repo, ...switches],
     cwd: repoRoot,
     origin: "http://localhost:",
   };
@@ -588,7 +589,7 @@ async function startApp(
   running: RunningApp,
   consoleErrors: string[],
 ): Promise<Page> {
-  const started = command(options.target, paths.repo);
+  const started = command(options.target, paths.repo, paths.networkLog);
   const page = await startWindow(started, appEnvironment(options, paths), running, consoleErrors);
   await page.getByTestId("app-window").waitFor({ timeout: startTimeoutMs });
   return page;
@@ -728,6 +729,7 @@ export async function launchApp(options: LaunchOptions): Promise<AppSession> {
   const repo = join(temp, "repo");
   const userHome = join(temp, "user-home");
   const log = join(temp, "stand-ins.jsonl");
+  const networkLog = join(temp, "network-log.json");
   const dialog = join(temp, "folder-dialog.txt");
   const imageDialog = join(temp, "image-dialog.txt");
   const links = join(temp, "links.txt");
@@ -750,6 +752,7 @@ export async function launchApp(options: LaunchOptions): Promise<AppSession> {
     userHome,
     gitConfig,
     log,
+    networkLog,
     dialog,
     imageDialog,
     links,

@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import type { Page } from "playwright-core";
 import { z } from "zod";
@@ -29,6 +31,13 @@ export async function waitUntil(
     }
     await delay(pollMs);
   }
+}
+
+export async function neverLookedUp(session: AppSession, names: string[]): Promise<void> {
+  const log = await readFile(join(session.home, "..", "network-log.json"), "utf8");
+  if (!log.includes("HOST_RESOLVER_MANAGER_REQUEST")) throw new Error("the network log is empty");
+  const seen = names.filter((name) => log.includes(name));
+  if (seen.length > 0) throw new Error(`the network was asked for ${seen.join(" and ")}`);
 }
 
 export async function claudePids(session: AppSession): Promise<number[]> {

@@ -57,6 +57,7 @@ export function viewPolicy(developmentOrigin: string | undefined): string {
 function headers(developmentOrigin: string | undefined, type?: string): Headers {
   const result = new Headers({
     "Content-Security-Policy": viewPolicy(developmentOrigin),
+    "Connection-Allowlist": "(response-origin)",
     "X-Content-Type-Options": "nosniff",
     "Access-Control-Allow-Origin": "null",
   });
