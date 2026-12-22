@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode, type UIEvent } from "react";
 import type { CustomAgent, ThemeChoice, UpdateState } from "../../shared/bridge-contract.ts";
 import { curatedTheme } from "../../shared/themes/curated-themes.ts";
 import { CustomAgents } from "../agents/custom-agents.tsx";
@@ -61,6 +61,7 @@ const cardSwitches = [
   { value: "off", label: "Off", testId: "settings-answer-cards-off" },
 ] as const;
 const note = "text-[12px] text-dim";
+const readingLine = 48;
 const sections: readonly [
   { testId: string; name: string; icon?: IconName },
   ...{ testId: string; name: string; icon?: IconName }[],
@@ -195,8 +196,15 @@ export function SettingsPage({
   const [current, setCurrent] = useState<string>(section ?? sections[0].testId);
   const [opening] = useState(section);
   const reached = useRef(false);
+  const scroller = useRef<HTMLDivElement>(null);
+  const jumped = useRef(false);
   const back = useRef<HTMLDivElement>(null);
   const hasCloud = cloud !== null;
+  const jumpTo = (target: HTMLElement) => {
+    const before = scroller.current?.scrollTop;
+    target.scrollIntoView({ block: "start" });
+    jumped.current = scroller.current?.scrollTop !== before;
+  };
   usePageEscape(onClose);
   useReturnFocus(back, "button", fallback);
   useLayoutEffect(() => {
@@ -204,8 +212,21 @@ export function SettingsPage({
     const target = document.getElementById(opening);
     if (target === null) return;
     reached.current = true;
-    target.scrollIntoView({ block: "start" });
+    jumpTo(target);
   }, [opening, hasCloud]);
+  const follow = ({ currentTarget: page }: UIEvent<HTMLDivElement>) => {
+    if (jumped.current) {
+      jumped.current = false;
+      return;
+    }
+    const line = page.getBoundingClientRect().top + readingLine;
+    const atEnd = page.scrollTop + page.clientHeight >= page.scrollHeight - 1;
+    const reading = shownSections.findLast(({ testId }) => {
+      const top = document.getElementById(testId)?.getBoundingClientRect().top;
+      return atEnd || (top !== undefined && top <= line);
+    });
+    setCurrent((reading ?? sections[0]).testId);
+  };
   return (
     <div
       data-testid="settings-page"
@@ -238,7 +259,7 @@ export function SettingsPage({
             onClick={() => {
               setCurrent(section.testId);
               const shown = document.getElementById(section.testId);
-              shown?.scrollIntoView({ block: "start" });
+              if (shown !== null) jumpTo(shown);
               document.getElementById(`${section.testId}-title`)?.focus();
             }}
             className={`flex h-8 items-center gap-2 px-2 text-left text-[13px] font-medium text-fg ${rowLook(current === section.testId)} ${rowRing}`}
@@ -262,7 +283,7 @@ export function SettingsPage({
         className="my-2 mr-2 flex min-h-0 flex-col overflow-hidden rounded-[10px] border border-line bg-bg"
       >
         <TopRow frame={frame} left={sidebar} right={0} className="h-12" />
-        <div className="relative min-h-0 flex-1 overflow-y-auto">
+        <div ref={scroller} onScroll={follow} className="relative min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto flex w-full max-w-[640px] flex-col gap-8 px-8 pb-12">
             <div className="flex flex-col gap-1">
               <h2 className="font-display text-[22px] leading-7 font-bold tracking-[-0.02em]">
