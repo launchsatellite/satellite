@@ -328,7 +328,7 @@ describe("createTerminalSessions", () => {
     for (const [index, tool] of (["claude", "codex"] as const).entries()) {
       vi.mocked(resolveTool).mockClear();
       await handlers["terminal.start"]({ id: terminalId(index + 1), ...signIn, tool }, mine);
-      expect(resolveTool).toHaveBeenCalledWith(tool);
+      expect(resolveTool).toHaveBeenCalledWith(tool, { lookAgain: true });
       expect(spawnPty.mock.calls[index]?.[0]).toEqual({
         command: { file: "claude", args: ["--from-override"] },
         args: logins[tool],

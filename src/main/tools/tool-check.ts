@@ -24,7 +24,10 @@ function logFailure(error: unknown, fallback: string): void {
 
 async function versionOf(tool: Tool): Promise<ToolState> {
   try {
-    const run = await runTool(tool, ["--version"], { timeoutMs: versionTimeoutMs });
+    const run = await runTool(tool, ["--version"], {
+      timeoutMs: versionTimeoutMs,
+      lookAgain: true,
+    });
     if (run === undefined) return { state: "missing", fix: installCommand(tool) };
     const version = run.exitCode === 0 ? versionNumber(run.stdout.split(/\r?\n/, 1)[0] ?? "") : "";
     return version === "" ? { state: "broken" } : { state: "ready", version };
