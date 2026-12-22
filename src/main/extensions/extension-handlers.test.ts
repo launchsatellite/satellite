@@ -78,6 +78,10 @@ describe("updating an extension", () => {
       const updated = await handlers["extensions.update"]({ id }, page);
       expect(updated).toMatchObject({ asks: id, extensions: [{ id, version: "2.0.0" }] });
 
+      await expect(
+        handlers["extensions.add-github"]({ repository, tag: "v1.0.0" }, page),
+      ).rejects.toThrow("so it installed nothing");
+
       await chmod(old, 0o700);
       await handlers["extensions.add-github"]({ repository, tag: "v3.0.0" }, page);
       expect((await readdir(join(home, "extensions", id))).sort()).toEqual(["3.0.0", "data"]);

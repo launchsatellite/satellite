@@ -153,11 +153,9 @@ export function installedFolder(home: string, entry: ExtensionEntry): string {
 }
 
 export async function discardFolder(folder: string): Promise<void> {
-  await rm(folder, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 }).catch(
-    (error: unknown) => {
-      console.error("Satellite could not delete an extension's leftover files", error);
-    },
-  );
+  await rm(folder, { recursive: true, force: true }).catch((error: unknown) => {
+    console.error("Satellite could not delete an extension's leftover files", error);
+  });
 }
 
 export async function discardOtherVersions(home: string, id: string, kept: string): Promise<void> {

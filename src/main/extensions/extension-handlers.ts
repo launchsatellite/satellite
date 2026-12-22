@@ -482,7 +482,13 @@ export function createExtensions({
       const held = await fits();
       const target = join(extensionsFolder(home), id, version);
       await mkdir(join(extensionsFolder(home), id), { recursive: true, mode: 0o700 });
-      await rm(target, { recursive: true, force: true });
+      await rm(target, { recursive: true, force: true }).catch((error: unknown) => {
+        console.error("Satellite could not clear an extension's folder", error);
+        throw new BridgeFailure(
+          "failed",
+          `Satellite couldn't clear the files an earlier ${read.manifest.name} ${version} left, so it installed nothing. Try again in a moment.`,
+        );
+      });
       await rename(folder, target);
       const ready = (held?.on ?? true) && offProblem(read) === undefined;
       const helper = declaredHelper(read.manifest) !== undefined;
