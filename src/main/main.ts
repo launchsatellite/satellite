@@ -116,6 +116,7 @@ interface Parts {
   deck: Pick<BridgeHandlers, "deck.prepare" | "deck.reveal">;
   extensions: Extensions;
   files: Files;
+  home: string;
   interfaceFile: InterfaceFile;
   last: LastSessions;
   listening: Promise<HookListener | undefined>;
@@ -173,6 +174,7 @@ async function start({
   deck,
   extensions,
   files,
+  home,
   interfaceFile,
   listening,
   looks,
@@ -216,7 +218,7 @@ async function start({
   const profileHandlers = createProfileHandlers(profiles, () => {
     void extensions.profilesChanged();
   });
-  const accountAsks = { version: app.getVersion(), inTurn: createTurns() };
+  const accountAsks = { home, version: app.getVersion(), inTurn: createTurns() };
   const statusReader = createStatusReader(accountAsks);
   const limitsReader = createLimitsReader(accountAsks);
   registerBridge(
@@ -508,6 +510,7 @@ function assemble(home: string): Parts {
     }),
     extensions,
     files,
+    home,
     interfaceFile: createInterfaceFile(home),
     last,
     listening,

@@ -115,6 +115,7 @@ describe("createLimitsReader", () => {
     answering("2.1.354", printed(usage));
     let time = now;
     const reader = createLimitsReader({
+      home: tmpdir(),
       version: "0",
       inTurn: createTurns(),
       folders,
@@ -132,7 +133,12 @@ describe("createLimitsReader", () => {
 
   it("never asks a Claude Code older than 2.1.354", async () => {
     answering("2.1.353", printed(usage));
-    const reader = createLimitsReader({ version: "0", inTurn: createTurns(), folders });
+    const reader = createLimitsReader({
+      home: tmpdir(),
+      version: "0",
+      inTurn: createTurns(),
+      folders,
+    });
     expect(await reader.read("claude", emptyOverlay)).toBeNull();
     expect(usageAsks()).toBe(0);
   });
@@ -140,7 +146,12 @@ describe("createLimitsReader", () => {
   it("stops asking once an answer reached the model", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     answering("2.1.354", printed("Here is your usage", { num_turns: 1 }));
-    const reader = createLimitsReader({ version: "0", inTurn: createTurns(), folders });
+    const reader = createLimitsReader({
+      home: tmpdir(),
+      version: "0",
+      inTurn: createTurns(),
+      folders,
+    });
     expect(await reader.read("claude", emptyOverlay, true)).toBeNull();
     expect(await reader.read("claude", emptyOverlay, true)).toBeNull();
     expect(usageAsks()).toBe(1);
@@ -159,8 +170,8 @@ describe("createLimitsReader", () => {
       return ran(args[0] === "auth" ? JSON.stringify({ loggedIn: true }) : printed(usage));
     });
     const inTurn = createTurns();
-    const status = createStatusReader({ version: "0", inTurn, folders });
-    const limits = createLimitsReader({ version: "0", inTurn, folders });
+    const status = createStatusReader({ home: tmpdir(), version: "0", inTurn, folders });
+    const limits = createLimitsReader({ home: tmpdir(), version: "0", inTurn, folders });
     await Promise.all([
       status.read(null, emptyOverlay),
       limits.read("claude", emptyOverlay, true),
@@ -182,7 +193,12 @@ describe("createLimitsReader", () => {
       });`,
     );
     vi.stubEnv("SATELLITE_CODEX", JSON.stringify([process.execPath, file]));
-    const reader = createLimitsReader({ version: "0", inTurn: createTurns(), folders });
+    const reader = createLimitsReader({
+      home: tmpdir(),
+      version: "0",
+      inTurn: createTurns(),
+      folders,
+    });
     expect(await reader.read("codex", emptyOverlay)).toEqual({
       hours: { used: 100, resets: 2_000_000_000_000 },
       week: null,

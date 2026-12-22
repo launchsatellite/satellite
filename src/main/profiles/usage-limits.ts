@@ -1,4 +1,3 @@
-import { tmpdir } from "node:os";
 import { z } from "zod";
 import type { UsageLimit, UsageLimits } from "../../shared/bridge-contract.ts";
 import type { ProfileTool } from "../../shared/profiles.ts";
@@ -9,6 +8,7 @@ import { folderVariables, type Overlay } from "./profile-environment.ts";
 import { yourFolders, type YourFolders } from "./your-folders.ts";
 
 interface LimitsReaderOptions {
+  home: string;
   version: string;
   inTurn: AskInTurn;
   folders?: () => Promise<Pick<YourFolders, ProfileTool>>;
@@ -33,6 +33,8 @@ const usageArgs = [
   "-p",
   "/usage",
   "--safe-mode",
+  "--setting-sources",
+  "user",
   "--no-session-persistence",
   "--output-format",
   "json",
@@ -122,6 +124,7 @@ export function parseCodexLimits(result: unknown): UsageLimits | null {
 }
 
 export function createLimitsReader({
+  home,
   version,
   inTurn,
   folders = yourFolders,
@@ -133,7 +136,7 @@ export function createLimitsReader({
   let claudeStopped = false;
   const claude = async (overlay: Overlay): Promise<UsageLimits | null> => {
     if (claudeStopped) return null;
-    const options = { overlay, cwd: tmpdir(), asSession: true, outputLimit };
+    const options = { overlay, cwd: home, asSession: true, outputLimit };
     const installed = await runTool("claude", ["--version"], options);
     if (installed?.exitCode !== 0) return null;
     if (!atLeast(versionNumber(installed.stdout), claudeMinimum)) return null;
@@ -147,6 +150,7 @@ export function createLimitsReader({
   const codex = async (overlay: Overlay): Promise<UsageLimits | null> =>
     parseCodexLimits(
       await askAppServer(overlay, "account/rateLimits/read", undefined, {
+        home,
         version,
         timeoutMs: appServerTimeoutMs,
       }),

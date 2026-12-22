@@ -1,4 +1,3 @@
-import { tmpdir } from "node:os";
 import { z } from "zod";
 import type { ProfileTool } from "../../shared/profiles.ts";
 import { askTool } from "../platform/tools.ts";
@@ -36,7 +35,7 @@ export async function askAppServer(
   overlay: Overlay,
   method: string,
   params: unknown,
-  { version, timeoutMs }: { version: string; timeoutMs: number },
+  { home, version, timeoutMs }: { home: string; version: string; timeoutMs: number },
 ): Promise<unknown> {
   const messages = [
     { id: 1, method: "initialize", params: { clientInfo: { name: "satellite", version } } },
@@ -47,7 +46,7 @@ export async function askAppServer(
     const line = await askTool("codex", ["app-server"], {
       overlay,
       asSession: true,
-      cwd: tmpdir(),
+      cwd: home,
       lines: messages.map((message) => JSON.stringify(message)),
       answers: (text) => z.looseObject({ id: z.literal(2) }).safeParse(parsedJson(text)).success,
       timeoutMs,
