@@ -23,7 +23,7 @@
 
 Say you have three tasks across two repositories. Each one becomes a workspace, made in one step with a git worktree, a branch and your agent already started in it. They build side by side, and you get on with something else.
 
-When an agent asks a question, its workspace turns up in Inbox with an orange icon. When one finishes, you read the diff, write notes on the lines you want changed and add them all to its prompt in one paste. Once it opens a pull request, the same window shows what still blocks the merge.
+Claude Code has a question in the first, so that workspace turns up in Inbox with an orange icon. Codex finishes the second, so you read the diff, write notes on the lines you want changed and add them all to its prompt in one paste. Once it opens a pull request, the same window shows what still blocks the merge.
 
 ## What you get
 
@@ -45,7 +45,7 @@ If you use one agent in one repository, its own command line may be all you need
 | Windows | [Installer, x64](https://www.launchsatellite.com/download/windows-x64) |
 | Linux | [deb, x64](https://www.launchsatellite.com/download/linux-deb) for Ubuntu and Debian, [AppImage, x64](https://www.launchsatellite.com/download/linux-appimage) for the rest |
 
-You also need Git, [GitHub's `gh`](https://cli.github.com) signed in with `gh auth login`, and the agents you want to run. Claude Code has to be 2.1.78 or newer. On first run Satellite checks `git`, `gh` and `claude` and names the step that fixes whatever is missing, then a short guide walks you through your first workspace.
+You also need Git, [GitHub's `gh`](https://cli.github.com) signed in with `gh auth login`, and the agents you want to run. Claude Code has to be 2.1.78 or newer, Codex 0.172.0 and Grok Build 2.0.13. On first run Satellite checks `git`, `gh` and `claude` and names the step that fixes whatever is missing, then a short guide walks you through your first workspace.
 
 macOS builds are signed and notarized. The Windows installer isn't signed, so Windows warns before it opens. [INSTALL.md](INSTALL.md) covers that, checksums, Linux details, updates and uninstalling.
 

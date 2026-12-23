@@ -4,7 +4,7 @@ The [README](README.md#install) has a download for each system. This page holds 
 
 ## Packages
 
-Every release on [GitHub](https://github.com/launchsatellite/satellite/releases) holds a dmg and a zip for macOS (arm64 and x64), an installer for Windows (x64) and an AppImage and a deb for Linux (x64), with a `SHA256SUMS.txt` and `third-party-licenses.md` beside them. macOS builds are signed with a Developer ID and notarized by Apple. Windows and Linux builds carry no signature, so Windows warns before the first open.
+The latest release on [GitHub](https://github.com/launchsatellite/satellite/releases/latest) holds a dmg and a zip for macOS (arm64 and x64), an installer for Windows (x64) and an AppImage and a deb for Linux (x64), with a `SHA256SUMS.txt` and `third-party-licenses.md` beside them. macOS builds are signed with a Developer ID and notarized by Apple. Windows and Linux builds carry no signature, so Windows warns before the first open.
 
 ## Check the download
 
