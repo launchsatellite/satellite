@@ -30,11 +30,11 @@ Nothing is ever tilted, rotated or scattered. Every piece sits straight on cells
 | Ultraviolet | `#6A4BFF` | Working, focus, the one primary action |
 | Ultraviolet deep | `#4A2EE0` | Ultraviolet text on light |
 | Lilac | `#C7B9FF` | Merged, approved, secondary state |
-| Signal | `#FF5A1F` | Needs you, errors and destructive actions, nothing else |
+| Signal | `#FF5A1F` | Needs you, a plan limit from 90%, errors and destructive actions, nothing else |
 | Volt | `#DCFF3D` | Ready, passing checks |
 | Greys | `#0E0E10` `#161618` `#1F1F22` `#2E2E33` `#5C5C63` `#8E8E95` `#C9C9CC` | Lines, surfaces and secondary text |
 
-State colours mean the same thing everywhere. Ultraviolet is working, signal is needs you, volt is ready, lilac is done, grey is idle, and a grey outline is a custom agent that runs and reports no status, since nothing more is known. Signal orange stays rare, so it always reads as "you are the blocker" or "this can break something".
+State colours mean the same thing everywhere. Ultraviolet is working, signal is needs you, volt is ready, lilac is done, grey is idle, and a grey outline is a custom agent that runs and reports no status, since nothing more is known. Signal orange stays rare, so it always reads as "you are the blocker", "your plan is about to run out" or "this can break something".
 
 ### App tokens
 
