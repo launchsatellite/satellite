@@ -353,9 +353,10 @@ function assemble(home: string): Parts {
       ]);
       return ended;
     },
-    recorded: (list) => {
+    recorded: (list, wasRead) => {
       stored = list;
       watchAll();
+      if (!wasRead) return;
       const refs = [...list, deckProject(home)].flatMap((project) => [
         { projectId: project.id, workspace: "main" },
         ...project.workspaces.map(({ id }) => ({ projectId: project.id, workspace: id })),
