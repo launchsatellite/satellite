@@ -14,6 +14,8 @@ export interface EditorFlow {
 export interface JoinedFlow {
   measure: () => void;
   bring: RevealLines;
+  focus: (side: editor.ICodeEditor) => void;
+  keepLine: (change: () => void) => void;
   stop: () => void;
 }
 
@@ -69,6 +71,39 @@ export function joinFlow(
       outer.dispatchEvent(new Event("scroll"));
     });
   };
+  const focus = (side: editor.ICodeEditor) => {
+    const top = outer?.scrollTop ?? 0;
+    side.focus();
+    if (outer !== null) outer.scrollTop = top;
+  };
+  const keepLine = (change: () => void) => {
+    if (outer === null || block === null) {
+      change();
+      return;
+    }
+    const blockTop = () => block.getBoundingClientRect().top - outer.getBoundingClientRect().top;
+    const lineTop = (line: number) => blockTop() + above() + main.getTopForLineNumber(line);
+    const end = () => blockTop() + above() + main.getContentHeight();
+    const isUnderHeader = blockTop() < header && end() > header;
+    const height = main.getOption(editor.EditorOption.lineHeight);
+    const line = main
+      .getVisibleRanges()
+      .flatMap(({ startLineNumber: first, endLineNumber: last }) =>
+        Array.from({ length: last - first + 1 }, (_, index) => first + index),
+      )
+      .find((visible) => lineTop(visible) + height > header);
+    const place = () => (line === undefined ? end() : lineTop(line));
+    const before = place();
+    change();
+    if (!isUnderHeader) return;
+    const settle = () => {
+      if (main.getModel() === null) return;
+      outer.scrollTop += place() - before;
+      outer.dispatchEvent(new Event("scroll"));
+    };
+    if (place() < before) settle();
+    queueMicrotask(settle);
+  };
   const wheel = (event: WheelEvent) => {
     if (!event.shiftKey && Math.abs(event.deltaY) >= Math.abs(event.deltaX)) {
       event.stopPropagation();
@@ -109,6 +144,8 @@ export function joinFlow(
     bring: (side, first, last) => {
       show(side, first, last, true);
     },
+    focus,
+    keepLine,
     stop: () => {
       outer?.removeEventListener("scroll", follow);
       host.removeEventListener("pointerdown", press, early);
