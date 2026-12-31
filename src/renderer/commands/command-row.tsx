@@ -1,3 +1,4 @@
+import { Button } from "@base-ui/react/button";
 import { cn } from "cn";
 import { Icon, type IconName } from "../ui/icon.tsx";
 import { KeyHint } from "../ui/key-hint.tsx";
@@ -25,12 +26,14 @@ export function CommandRow({
   const found = useCommands().get(command);
   const shortcut = found === undefined || !hint ? undefined : commandShortcut(found);
   return (
-    <button
+    <Button
       type="button"
+      disabled={found?.available === false}
+      focusableWhenDisabled
       data-testid={testId}
       onClick={found?.run}
       className={cn(
-        "flex h-7 min-w-0 items-center gap-2 rounded-[6px] px-2 text-[12.5px] whitespace-nowrap text-fg2",
+        "flex h-7 min-w-0 items-center gap-2 rounded-[6px] px-2 text-[12.5px] whitespace-nowrap text-fg2 data-disabled:opacity-[0.38]",
         rowRing,
         className,
       )}
@@ -44,6 +47,6 @@ export function CommandRow({
           <KeyHint keys={shortcut} />
         </span>
       )}
-    </button>
+    </Button>
   );
 }

@@ -40,12 +40,14 @@ export function CloudPanel({
   copy,
   onAct,
   onKeep,
+  held,
   onSettings,
   settings,
 }: {
   copy: CloudCopyView;
   onAct: (act: CopyAct) => void;
   onKeep: (() => void) | undefined;
+  held: boolean;
   onSettings: (() => void) | undefined;
   settings: ReactNode;
 }) {
@@ -118,6 +120,7 @@ export function CloudPanel({
               variant="secondary"
               size="small"
               testId="cloud-panel-settings"
+              disabled={held}
               onClick={onSettings}
             >
               Settings
