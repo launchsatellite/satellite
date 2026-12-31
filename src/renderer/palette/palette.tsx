@@ -221,8 +221,11 @@ export function Palette({
   if (activeOption === undefined && firstOption !== undefined) setActiveKey(firstOption.key);
 
   useEffect(() => {
-    document.getElementById(optionId(active))?.scrollIntoView({ block: "nearest" });
-  });
+    document
+      .getElementById(listId)
+      ?.querySelector("[aria-selected='true']")
+      ?.scrollIntoView({ block: "nearest" });
+  }, [listId, activeKey, mode, query, files.paths]);
 
   const runOption = (option: PaletteOption) => {
     release.current?.();
