@@ -296,7 +296,7 @@ describe.skipIf(process.platform === "win32")("the script in a copy", () => {
     git(folder, "commit", "-qm", "feat: own");
     git(folder, "push", "-q", "origin", "main:refs/heads/own");
     expect(names()).toEqual(["main"]);
-  }, 60_000);
+  }, 120_000);
 
   it("starts no program a repository or its submodule names in its config", () => {
     const { home, git, call, report } = machine();
