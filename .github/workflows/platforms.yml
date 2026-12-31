@@ -163,6 +163,16 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           command -v xvfb-run || { sudo apt-get update && sudo apt-get install -y xvfb; }
       - if: runner.os == 'Linux'
+        name: Check that the app refuses to start without its sandbox
+        run: |
+          code=0
+          said=$(timeout 60 xvfb-run -a "$APP" --no-sandbox 2>&1) || code=$?
+          echo "$said"
+          [ "$code" = 1 ] && grep -Fq "started without its sandbox" <<<"$said" || { echo "::error::Exit code $code"; exit 1; }
+        env:
+          SATELLITE_HOME: ${{ runner.temp }}/refused-home
+          SATELLITE_VERIFY_FOLDER_DIALOG: ""
+      - if: runner.os == 'Linux'
         run: xvfb-run -a npm run journeys -- --app "$APP" $JOURNEYS
       - if: runner.os != 'Linux'
         run: npm run journeys -- --app "$APP" $JOURNEYS

@@ -40,7 +40,7 @@ chmod +x <package>.AppImage
 ./<package>.AppImage
 ```
 
-Ubuntu 24.04 and newer limit unprivileged user namespaces, which Chromium's sandbox relies on, so the AppImage stops at start there and the deb is the way in. Never run Satellite with `--no-sandbox`. Linux builds are made and tested on Ubuntu 24.04 and need glibc 2.28 or newer.
+Ubuntu 24.04 and newer limit unprivileged user namespaces, which Chromium's sandbox relies on, so the AppImage says so and quits there, and the deb is the way in. It does the same on any system that blocks them or lacks the `unshare` command, and whenever Satellite is started with `--no-sandbox`. Your projects and workspaces stay in `~/.satellite` and open in the deb. Linux builds are made and tested on Ubuntu 24.04 and need glibc 2.28 or newer.
 
 ## Update
 
