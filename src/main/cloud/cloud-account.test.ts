@@ -204,7 +204,7 @@ describe("the Vercel account", () => {
   });
 
   it("asks again about a shared team once the people on it change", async () => {
-    const { handlers, open, owner, team, vercel, views } = await account();
+    const { handlers, open, owner, team, vercel } = await account();
     await open();
     await team();
     await handlers["cloud.team"]({ team: "team_acme", people: null }, owner);
@@ -213,9 +213,10 @@ describe("the Vercel account", () => {
     await handlers["cloud.team"]({ team: "team_acme", people: shared?.people ?? null }, owner);
     expect(await team()).toMatchObject({ trusted: true });
     vercel.acme = [me, { uid: "u3", username: "grace" }];
-    views.length = 0;
     await open();
-    expect(await team()).toMatchObject({ others: ["grace"], trusted: false });
+    await vi.waitFor(async () => {
+      expect(await team()).toMatchObject({ others: ["grace"], trusted: false });
+    });
   });
 
   it("reads every page of a team, and trusts nobody it couldn't read", async () => {

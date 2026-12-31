@@ -12,6 +12,7 @@ import {
   resolveTool,
   runTool,
   toolEnvironment,
+  withoutAppImage,
 } from "./tools.ts";
 
 vi.mock("./user-environment.ts", () => ({
@@ -38,6 +39,21 @@ const keep = "process.on('SIGHUP', () => {}); setTimeout(() => {}, 60_000);";
 const orphan = \`const o = require("node:child_process").spawn(process.execPath, ["-e", \${JSON.stringify(keep)}], { detached: true, stdio: ["ignore", "inherit", "inherit"] }); require("node:fs").writeFileSync(process.argv[1], String(o.pid)); process.exit(0);\`;
 spawn(process.execPath, ["-e", orphan, process.argv[1]], { stdio: "inherit" });
 setTimeout(() => {}, 60_000);
+`;
+
+const keepsPrinting = `
+const { appendFileSync } = require("node:fs");
+setInterval(() => process.stdout.write("later\\n", (error) => { if (!error) appendFileSync(process.argv[1], "x"); }), 50);
+setTimeout(() => process.exit(0), 30_000);
+`;
+
+const leavesAPrinter = `
+const { spawn } = require("node:child_process");
+const { writeFileSync } = require("node:fs");
+writeFileSync(1, "a".repeat(4_000_000) + "end\\n");
+const left = spawn(process.execPath, ["-e", ${JSON.stringify(keepsPrinting)}, process.argv[2]], { detached: true, stdio: ["ignore", "inherit", "inherit"], windowsHide: true });
+writeFileSync(process.argv[1], String(left.pid));
+process.exit(3);
 `;
 
 function isAlive(pid: number): boolean {
@@ -186,6 +202,46 @@ describe("toolEnvironment", () => {
     expect(env["GIT_CONFIG_COUNT"]).toBe("1");
     expect(env["GH_TOKEN"]).toBe("token-value");
     expect(env["GH_CONFIG_DIR"]).toBe("/tmp/gh");
+  });
+});
+
+describe("withoutAppImage", () => {
+  const mount = "/tmp/.mount_SatellAbC123";
+  const started = {
+    APPIMAGE: "/home/<name>/Satellite.AppImage",
+    APPDIR: mount,
+    PATH: `${mount}:${mount}/usr/sbin:/usr/bin:${mount}4/bin:/bin`,
+    XDG_DATA_DIRS: `${mount}/usr/share/:/usr/share/gnome:/usr/local/share/:/usr/share/`,
+    LD_LIBRARY_PATH: `${mount}/usr/lib:/opt/cuda/lib`,
+    GSETTINGS_SCHEMA_DIR: `${mount}/usr/share/glib-2.0/schemas`,
+    HOME: "/home/<name>",
+  };
+
+  it("leaves out only what lies inside the mounted AppImage, in the same order", () => {
+    expect(withoutAppImage(started, started, "linux")).toEqual({
+      APPIMAGE: started.APPIMAGE,
+      APPDIR: mount,
+      PATH: `/usr/bin:${mount}4/bin:/bin`,
+      XDG_DATA_DIRS: "/usr/share/gnome:/usr/local/share/:/usr/share/",
+      LD_LIBRARY_PATH: "/opt/cuda/lib",
+      HOME: "/home/<name>",
+    });
+  });
+
+  it("changes nothing outside an AppImage or on another system", () => {
+    const own = { APPDIR: "/home/<name>/apps", PATH: "/home/<name>/apps/bin:/usr/bin" };
+    expect(withoutAppImage(own, own, "linux")).toEqual(own);
+    expect(withoutAppImage(started, started, "darwin")).toEqual(started);
+    expect(withoutAppImage(started, started, "win32")).toEqual(started);
+  });
+
+  it("keeps the folders of a person whose own shell sets APPDIR", () => {
+    const own = {
+      ...started,
+      APPDIR: "/home/<name>/apps",
+      PATH: `/home/<name>/apps/bin:${mount}/usr/bin`,
+    };
+    expect(withoutAppImage(own, started, "linux")["PATH"]).toBe("/home/<name>/apps/bin");
   });
 });
 
@@ -365,6 +421,32 @@ describe("runTool", () => {
     },
     20_000,
   );
+});
+
+describe("runTool that answers on exit", () => {
+  it("answers with the whole output and exit code while a program left behind runs on", async () => {
+    const folder = await mkdtemp(join(tmpdir(), "satellite-tools-"));
+    const pidFile = join(folder, "left.pid");
+    const printed = join(folder, "printed");
+    vi.stubEnv("SATELLITE_GH", JSON.stringify([process.execPath, "-e", leavesAPrinter]));
+    const count = async () => (await readFile(printed, "utf8").catch(() => "")).length;
+    let left = 0;
+    try {
+      const run = await runTool("gh", [pidFile, printed], {
+        timeoutMs: 15_000,
+        answersOnExit: true,
+      });
+      left = Number(await readFile(pidFile, "utf8"));
+      expect(run?.exitCode).toBe(3);
+      expect(run?.stdout.replaceAll("later\n", "")).toBe(`${"a".repeat(4_000_000)}end\n`);
+      const before = await count();
+      await vi.waitFor(async () => {
+        expect(await count()).toBeGreaterThan(before + 3);
+      }, 10_000);
+    } finally {
+      if (left > 0 && isAlive(left)) process.kill(left, "SIGKILL");
+    }
+  }, 30_000);
 });
 
 describe("runTool in a folder", () => {

@@ -5,7 +5,7 @@ import { z } from "zod";
 import { applyOverlay, type Overlay } from "../profiles/profile-environment.ts";
 import { workspaceVariables } from "../workspaces/workspace-environment.ts";
 import { findExecutable } from "./executable-search.ts";
-import { isFullyQualified, samePath } from "./paths.ts";
+import { isFullyQualified, isInsidePath, samePath } from "./paths.ts";
 import { endUnixTree, endWindowsChild, forceKillGraceMs, treeKillBoundMs } from "./process-tree.ts";
 import { freshUserEnvironment, userEnvironment } from "./user-environment.ts";
 
@@ -28,6 +28,7 @@ export interface RunOptions {
   readonly asSession?: boolean;
   readonly lookAgain?: boolean;
   readonly outputLimit?: number;
+  readonly answersOnExit?: boolean;
   readonly onOutput?: (text: string, stream: "stdout" | "stderr") => void;
 }
 export interface ToolRun {
@@ -69,6 +70,7 @@ const appLaunchKeys = new Set([
   "CHROME_DESKTOP",
   "ORIGINAL_XDG_CURRENT_DESKTOP",
 ]);
+const appImageLists = new Set(["PATH", "LD_LIBRARY_PATH", "GSETTINGS_SCHEMA_DIR", "XDG_DATA_DIRS"]);
 const workspaceKeys = new Set<string>(Object.values(workspaceVariables));
 const gitDroppedKeys = new Set([
   "LANGUAGE",
@@ -171,6 +173,7 @@ const claudeHostKeys = new Set([
 const editorPrefix = "VSCODE_";
 const loopback = "127.0.0.1";
 const outputLimit = 16 * 1024 * 1024;
+const lateOutputMs = 500;
 const settleGraceMs = treeKillBoundMs + 1000;
 const overrideSchema = z.tuple([z.string().min(1)], z.string().min(1));
 
@@ -230,6 +233,26 @@ async function launchEnvironment(tool: Tool, options: RunOptions): Promise<Recor
     base[`GIT_CONFIG_VALUE_${String(index)}`] = value;
   });
   return options.overlay === undefined ? base : applyOverlay(base, options.overlay);
+}
+
+export function withoutAppImage(
+  env: Record<string, string>,
+  launched: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform,
+): Record<string, string> {
+  const mount = launched["APPDIR"] ?? "";
+  if (platform !== "linux" || launched["APPIMAGE"] === undefined || !posix.isAbsolute(mount))
+    return env;
+  return Object.fromEntries(
+    Object.entries(env).flatMap(([key, value]) => {
+      if (!appImageLists.has(key)) return [[key, value]];
+      const kept = value
+        .split(":")
+        .filter((entry) => !posix.isAbsolute(entry) || !isInsidePath(mount, entry, platform))
+        .join(":");
+      return kept === "" ? [] : [[key, kept]];
+    }),
+  );
 }
 
 export function toolEnvironment(tool: Tool, env: Record<string, string>): Record<string, string> {
@@ -299,7 +322,7 @@ export async function resolveTool(
 export async function childEnvironment(): Promise<Record<string, string>> {
   const environment = await userEnvironment();
   const kept = Object.fromEntries(
-    Object.entries(environment).filter(
+    Object.entries(withoutAppImage(environment)).filter(
       ([key]) =>
         !key.startsWith("ELECTRON_") &&
         !appLaunchKeys.has(key) &&
@@ -346,9 +369,10 @@ export async function runTool(
     );
     const output = { stdout: "", stderr: "", size: 0 };
     let failure: ToolStopped | undefined;
+    let isOver = false;
     let abandon: NodeJS.Timeout | undefined;
     const stop = (reason: ToolStopped) => {
-      if (failure !== undefined) return;
+      if (failure !== undefined || isOver) return;
       failure = reason;
       stopChild(child, exited);
       abandon = setTimeout(() => {
@@ -390,13 +414,25 @@ export async function runTool(
       if (error.code === "ENOENT") resolve(undefined);
       else reject(new Error(`${tool} did not start (${String(error.code)})`));
     });
-    child.once("close", (code, signal) => {
+    const answer = (code: number | null, signal: NodeJS.Signals | null) => {
       settle();
       clearTimeout(abandon);
       if (failure !== undefined) reject(failure);
       else if (code !== null)
         resolve({ exitCode: code, stdout: output.stdout, stderr: output.stderr });
       else reject(new Error(`${tool} did not finish (${String(signal)})`));
+    };
+    child.once("close", answer);
+    child.once("exit", (code, signal) => {
+      if (options.answersOnExit !== true || failure !== undefined) return;
+      isOver = true;
+      setTimeout(() => {
+        setImmediate(() => {
+          child.stdout.removeAllListeners("data");
+          child.stderr.removeAllListeners("data");
+          answer(code, signal);
+        });
+      }, lateOutputMs);
     });
   });
 }
