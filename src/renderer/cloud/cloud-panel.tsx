@@ -40,14 +40,14 @@ export function CloudPanel({
   copy,
   onAct,
   onKeep,
-  held,
+  held = false,
   onSettings,
   settings,
 }: {
   copy: CloudCopyView;
   onAct: (act: CopyAct) => void;
   onKeep: (() => void) | undefined;
-  held: boolean;
+  held?: boolean;
   onSettings: (() => void) | undefined;
   settings: ReactNode;
 }) {
