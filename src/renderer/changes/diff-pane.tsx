@@ -92,6 +92,7 @@ export function DiffPane({
   const pane = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const inside = useRef(false);
+  const inDiff = useRef(false);
   const [narrow, setNarrow] = useState(true);
   const { all, file, reached, shown, handle } = review;
   const files = filesOf(listed.list);
@@ -182,7 +183,9 @@ export function DiffPane({
     };
   }, []);
   const keepFocus = () => {
-    if (front && inside.current && isLost()) (handle ?? pane.current)?.focus();
+    if (!front || !inside.current || !isLost()) return;
+    if (inDiff.current || handle === null) pane.current?.focus();
+    else handle.focus();
   };
   useEffect(keepFocus);
   useEffect(() => {
@@ -206,8 +209,9 @@ export function DiffPane({
         }
         review.press({ event, view: diff.view, files, focused: undefined });
       }}
-      onFocus={() => {
+      onFocus={(event) => {
         inside.current = true;
+        inDiff.current = body.current?.contains(event.target) === true;
       }}
       onBlur={(event) => {
         const next = event.relatedTarget;

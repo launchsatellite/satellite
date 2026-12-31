@@ -158,9 +158,12 @@ export function DiffView({
       },
       focus: () => {
         const created = diffEditor.current;
+        if (created === null) return;
         const side = focusedSide.current;
-        if (side === "original" && !inline) created?.getOriginalEditor().focus();
-        else created?.getModifiedEditor().focus();
+        const isOriginal = side === "original" && !inline;
+        const target = isOriginal ? created.getOriginalEditor() : created.getModifiedEditor();
+        if (joined.current === null) target.focus();
+        else joined.current.focus(target);
         focusedSide.current = side;
       },
       step: (direction, edge) => {

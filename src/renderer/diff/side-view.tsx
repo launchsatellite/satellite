@@ -90,7 +90,9 @@ export function SideView({
         run();
       },
       focus: () => {
-        created.current?.focus();
+        if (created.current === null) return;
+        if (joined.current === null) created.current.focus();
+        else joined.current.focus(created.current);
       },
       step: (direction, edge) => {
         const made = created.current;
