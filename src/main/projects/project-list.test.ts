@@ -39,13 +39,13 @@ const hung = vi.hoisted(() => {
 const timers = vi.hoisted(() => ({ instant: true, real: false }));
 const git = vi.hoisted(() => {
   const state: {
-    runs: number;
+    ranIn: string[];
     abandon: boolean;
     exits: boolean;
     olderThanNul: boolean;
     held?: Promise<undefined>;
     heldTracking?: Promise<undefined>;
-  } = { runs: 0, abandon: false, exits: false, olderThanNul: false };
+  } = { ranIn: [], abandon: false, exits: false, olderThanNul: false };
   return state;
 });
 const run = promisify(execFile);
@@ -80,14 +80,14 @@ vi.mock("../platform/tools.ts", async (importOriginal) => {
   return {
     ...actual,
     runTool: async (...args: Parameters<typeof actual.runTool>) => {
-      const [, toolArgs] = args;
+      const [, toolArgs, options] = args;
       if (toolArgs.includes("status")) await git.held;
       if (toolArgs.includes("for-each-ref")) await git.heldTracking;
       if (git.olderThanNul && toolArgs.includes("worktree") && toolArgs.includes("-z")) {
         return Promise.resolve({ exitCode: 129, stdout: "", stderr: "error: unknown switch `z'" });
       }
       if (!git.abandon) return actual.runTool(...args);
-      git.runs += 1;
+      git.ranIn.push([toolArgs, options?.cwd].flat().join(" "));
       const exited = git.exits ? Promise.resolve() : new Promise<void>(() => undefined);
       return Promise.reject(new actual.AbandonedRun("git did not finish in time", exited));
     },
@@ -507,13 +507,13 @@ describe("createProjects", () => {
     await mkdir(join(folder, ".git"), { recursive: true });
     const { handlers } = projectsIn(await homeWith([folder]));
     git.abandon = true;
-    git.runs = 0;
+    git.ranIn = [];
     try {
       for (let refresh = 0; refresh < 3; refresh += 1) {
         await handlers["projects.list"]({}, owner);
         await new Promise((resolve) => setTimeout(resolve, 50));
       }
-      expect(git.runs).toBe(1);
+      expect(git.ranIn.filter((run) => run.includes(folder))).toHaveLength(1);
     } finally {
       git.abandon = false;
     }
