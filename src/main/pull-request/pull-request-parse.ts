@@ -32,6 +32,8 @@ const viewShape = z.object({
   baseRefName: looseText,
   headRefName: looseText,
   headRefOid: looseText,
+  headOwner: looseText,
+  headRepo: looseText,
   isCrossRepository: looseFlag,
   mergeable: looseText,
   mergeStateStatus: looseText,
@@ -167,6 +169,7 @@ export function parseView(
 ): {
   place: PullRequestPlace;
   found: Found;
+  from: { owner: string; repo: string };
   hidesFailure: boolean;
 } | null {
   const parsed = viewShape.safeParse(parseJson(stdout));
@@ -207,6 +210,7 @@ export function parseView(
   return {
     place,
     found,
+    from: { owner: view.headOwner ?? "", repo: view.headRepo ?? "" },
     hidesFailure: events === undefined && hidesFailedRun(view.checks, place),
   };
 }

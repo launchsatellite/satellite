@@ -191,18 +191,19 @@ function sameRepository(
 }
 
 function belongsTo(
-  found: { head: string | null; base: string | null; crossRepository: boolean },
-  place: PullRequestPlace,
+  { found, from, place }: NonNullable<ReturnType<typeof parseView>>,
   branch: string | null,
   facts: BranchFacts,
 ): boolean {
   if (facts.isDefault || found.head === null) return false;
   if (found.base !== null && found.base === branch) return false;
   if (!found.crossRepository) return found.head === branch || found.head === facts.upstream;
+  const upstream = facts.upstreamRepository;
+  if (found.head !== facts.upstream || upstream === null) return false;
+  if (sameRepository(upstream, place)) return false;
   return (
-    found.head === facts.upstream &&
-    facts.upstreamRepository !== null &&
-    !sameRepository(facts.upstreamRepository, place)
+    upstream.writtenHost === null ||
+    (upstream.writtenHost === place.host && sameRepository(upstream, from))
   );
 }
 
@@ -418,10 +419,7 @@ export function createPullRequests({
     if (parsed.found.base !== null && parsed.found.base === viewed.branch) {
       return nothing(absent("target"));
     }
-    if (
-      !belongsTo(parsed.found, parsed.place, viewed.branch, viewed.facts) ||
-      parsed.found.head === null
-    ) {
+    if (!belongsTo(parsed, viewed.branch, viewed.facts) || parsed.found.head === null) {
       return nothing(absent("none"));
     }
     const head = parsed.found.head;
@@ -433,9 +431,10 @@ export function createPullRequests({
       const number = parsed.found.number;
       if (!asked.candidates.some((candidate) => candidate.number === number && candidate.trusted)) {
         const trusted = asked.candidates.filter((candidate) => candidate.trusted);
+        const here = !parsed.found.crossRepository;
         const better =
-          trusted.find((candidate) => candidate.here && candidate.open) ??
-          trusted.find((candidate) => candidate.here) ??
+          trusted.find((candidate) => candidate.here === here && candidate.open) ??
+          trusted.find((candidate) => candidate.here === here) ??
           trusted.find((candidate) => candidate.open) ??
           trusted[0];
         if (better === undefined) return nothing(absent("none"));
@@ -446,7 +445,8 @@ export function createPullRequests({
         if (
           again.place.host !== parsed.place.host ||
           !sameRepository(again.place, parsed.place) ||
-          !belongsTo(again.found, again.place, viewed.branch, viewed.facts)
+          !sameRepository(again.from, parsed.from) ||
+          !belongsTo(again, viewed.branch, viewed.facts)
         ) {
           return nothing(absent("none"));
         }

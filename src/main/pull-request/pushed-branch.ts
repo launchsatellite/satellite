@@ -21,18 +21,24 @@ export async function isPushed(
   return tracked || refs.stdout.split("\n").some((line) => remoteRef.exec(line)?.[1] === branch);
 }
 
+interface UpstreamRepository {
+  owner: string;
+  repo: string;
+  writtenHost: string | null;
+}
+
 export interface BranchFacts {
   tracked: boolean;
   upstream: string | null;
-  upstreamRepository: { owner: string; repo: string } | null;
+  upstreamRepository: UpstreamRepository | null;
   isDefault: boolean;
 }
 
 const upstreamRef = /^refs\/heads\/(.+)$/;
 const defaultRef = /^refs\/remotes\/[^/]+\/(.+)$/;
-const remoteName = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
+const remoteKey = /^remote\.(.*)\.url$/;
 const remoteAddress =
-  /^(?:https:\/\/[^/@\s]+\/|ssh:\/\/(?:[^/@\s]+@)?[^/\s]+\/|[^/@\s]+@[^/:\s]+:)([A-Za-z0-9][A-Za-z0-9_-]{0,38})\/([A-Za-z0-9._-]{1,100}?)(?:\.git)?\/?$/;
+  /^(?:https:\/\/([^/@\s]+)\/|ssh:\/\/(?:[^/@\s]+@)?([^/\s]+)\/|[^/@\s]+@([^/:\s]+):)([A-Za-z0-9][A-Za-z0-9_-]{0,38})\/([A-Za-z0-9._-]{1,100}?)(?:\.git)?\/?$/;
 
 async function configValue(
   folder: string,
@@ -42,6 +48,33 @@ async function configValue(
   const run = await runGit(folder, ["config", "--get", key], gitReadMs, signal);
   if (run === undefined || run.exitCode > 1) return undefined;
   return run.exitCode === 0 ? run.stdout.trim() : null;
+}
+
+async function remoteAddresses(
+  folder: string,
+  signal: AbortSignal,
+): Promise<Map<string, string> | undefined> {
+  const run = await runGit(
+    folder,
+    ["config", "-z", "--get-regexp", "^remote\\..*\\.url$"],
+    gitReadMs,
+    signal,
+  );
+  if (run === undefined || run.exitCode > 1) return undefined;
+  return new Map(
+    run.stdout.split("\0").flatMap((entry): [string, string][] => {
+      const [key = "", value = ""] = entry.split("\n", 2);
+      const name = remoteKey.exec(key)?.[1];
+      return name === undefined ? [] : [[name, value.trim()]];
+    }),
+  );
+}
+
+function repositoryOf(address: string, isWritten: boolean): UpstreamRepository | null {
+  const [, https, ssh, scp, owner, repo] = remoteAddress.exec(address) ?? [];
+  const host = https ?? ssh ?? scp;
+  if (host === undefined || owner === undefined || repo === undefined) return null;
+  return { owner, repo, writtenHost: isWritten ? host.toLowerCase() : null };
 }
 
 export async function branchFacts(
@@ -60,13 +93,11 @@ export async function branchFacts(
   const upstream = named !== undefined && isBranchName(named) ? named : null;
   const remote = await configValue(folder, `branch.${branch}.remote`, signal);
   if (remote === undefined) return undefined;
-  const address =
-    remote !== null && remoteName.test(remote)
-      ? await configValue(folder, `remote.${remote}.url`, signal)
-      : null;
-  if (address === undefined) return undefined;
-  const [, owner, repo] = (address === null ? null : remoteAddress.exec(address)) ?? [];
-  const upstreamRepository = owner === undefined || repo === undefined ? null : { owner, repo };
+  const addresses =
+    remote === null ? new Map<string, string>() : await remoteAddresses(folder, signal);
+  if (addresses === undefined) return undefined;
+  const upstreamRepository =
+    remote === null ? null : repositoryOf(addresses.get(remote) ?? remote, remote.includes(":"));
   const heads = await runGit(
     folder,
     ["for-each-ref", "--format=%(symref)", "refs/remotes/*/HEAD"],
