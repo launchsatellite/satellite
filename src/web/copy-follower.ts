@@ -207,6 +207,7 @@ export function createCopyFollower(api: WebApi) {
   };
 
   const heed = (said: WebProblem) => {
+    if (problem?.kind === "closed" && said.kind !== "closed" && said.kind !== "login") return;
     failures += 1;
     const isLonger = said.kind === "limit" && problem?.kind === "limit";
     problem = said;
