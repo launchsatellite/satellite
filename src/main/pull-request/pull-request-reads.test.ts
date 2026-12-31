@@ -63,6 +63,7 @@ function viewJson(
   crossRepository = false,
   base = "trunk",
   number = 12,
+  from = crossRepository ? "fork-owner/verify-repo" : "example-org/verify-repo",
 ) {
   return JSON.stringify({
     number,
@@ -73,6 +74,8 @@ function viewJson(
     baseRefName: base,
     headRefName: head,
     headRefOid: headOid,
+    headOwner: from.split("/")[0],
+    headRepo: from.split("/")[1],
     isCrossRepository: crossRepository,
     body: "Body",
     mergeable: "MERGEABLE",
@@ -402,6 +405,62 @@ describe("pull request reads", { timeout: 30_000 }, () => {
     await inRepo(repo, "config", "branch.fix.merge", "refs/heads/topic");
     await answer("view", { stdout: viewJson([], "topic", true) });
     expect(await read(first)).toMatchObject({ kind: "absent", reason: "none" });
+  });
+
+  it("shows a fork's pull request on a branch that tracks the fork's address, and only that fork's", async () => {
+    const { answer, read, repo } = await setup();
+    await inRepo(repo, "checkout", "-q", "-b", "fix");
+    await inRepo(repo, "config", "branch.fix.merge", "refs/heads/topic");
+    const answered = async (remote: string, from = "ada/tool") => {
+      await inRepo(repo, "config", "branch.fix.remote", remote);
+      await answer("view", { stdout: viewJson([], "topic", true, "trunk", 12, from) });
+      return (await read(first, false, true)).kind;
+    };
+    for (const remote of [
+      "https://github.com/ada/tool.git",
+      "ssh://git@github.com/ada/tool.git",
+      "git@github.com:Ada/Tool.git",
+    ]) {
+      expect(await answered(remote), remote).toBe("found");
+      expect(await answered(remote, "bob/tool"), remote).toBe("absent");
+      expect(await answered(remote, "ada/other"), remote).toBe("absent");
+    }
+    for (const remote of [
+      "https://example.com/ada/tool.git",
+      "git@example.com:ada/tool.git",
+      "https://user:secret@github.com/ada/tool.git",
+      "https://github.com/ada/tool/extra",
+      "https://github.com/example-org/verify-repo.git",
+    ]) {
+      expect(await answered(remote), remote).toBe("absent");
+    }
+    const lookalike = "https://github.com/ada/tool.git";
+    await inRepo(repo, "config", `remote.${lookalike}.url`, "git@github.com:bob/tool.git");
+    expect(await answered(lookalike)).toBe("absent");
+    expect(await answered(lookalike, "bob/tool")).toBe("found");
+    await inRepo(repo, "config", "remote.fork.url", `${lookalike}\nmore`);
+    expect(await answered("fork")).toBe("absent");
+  });
+
+  it("never shows another repository's same-named branch in place of a stranger's pull request", async () => {
+    const { answer, read, repo } = await setup();
+    await inRepo(repo, "checkout", "-q", "-b", "fix");
+    await inRepo(repo, "config", "remote.fork.url", "git@github.com:ada/tool.git");
+    await inRepo(repo, "config", "branch.fix.remote", "fork");
+    await inRepo(repo, "config", "branch.fix.merge", "refs/heads/topic");
+    await answer("view", { stdout: viewJson([], "topic", true, "trunk", 41, "ada/tool") });
+    await answer("threads", {
+      stdout: threadsJson([
+        { number: 41, state: "OPEN", authorAssociation: "NONE", isCrossRepository: true },
+        { number: 13, state: "OPEN", authorAssociation: "MEMBER", isCrossRepository: false },
+        { number: 12, state: "OPEN", authorAssociation: "MEMBER", isCrossRepository: true },
+      ]),
+    });
+    await answer("view-13", { stdout: viewJson([], "topic", false, "trunk", 13) });
+    await answer("view-12", { stdout: viewJson([], "topic", true, "trunk", 12, "bob/tool") });
+    expect(await read(first)).toMatchObject({ kind: "absent", reason: "none" });
+    await answer("view-12", { stdout: viewJson([], "topic", true, "trunk", 12, "ada/tool") });
+    expect(await read(first, false, true)).toMatchObject({ kind: "found", number: 12 });
   });
 
   it("shows no fork pull request on a branch that tracks the base repository's same-named branch", async () => {

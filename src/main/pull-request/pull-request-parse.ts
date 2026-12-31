@@ -32,6 +32,8 @@ const viewShape = z.object({
   baseRefName: looseText,
   headRefName: looseText,
   headRefOid: looseText,
+  headOwner: looseText,
+  headRepo: looseText,
   isCrossRepository: looseFlag,
   mergeable: looseText,
   mergeStateStatus: looseText,
@@ -95,8 +97,8 @@ const decisionOf = z
   .catch("none");
 const escape = String.fromCharCode(0x1b);
 const bell = String.fromCharCode(0x07);
-const terminalEscape = new RegExp(
-  `${escape}\\[[0-9;?]*[ -/]*[@-~]|${escape}\\][^${bell}${escape}]*(?:${bell}|${escape}\\\\)`,
+const notDrawn = new RegExp(
+  `${escape}\\[[0-9;?]*[ -/]*[@-~]|${escape}\\][^${bell}${escape}\\n]*(?:${bell}|${escape}\\\\)|\\r(?=\\n)`,
   "g",
 );
 const timestamp = /^\uFEFF?\d{4}-\d\d-\d\dT[\d:.]+Z ?/;
@@ -104,6 +106,8 @@ const errorMarker = "##[error]";
 const groupMarker = "##[group]";
 const groupEnd = "##[endgroup]";
 const exitLine = /^Process completed with exit code -?\d+\.$/;
+const blankLine = /^ *$/;
+const blankCharacters = "\n\t ";
 
 function parseJson(text: string): unknown {
   try {
@@ -165,6 +169,7 @@ export function parseView(
 ): {
   place: PullRequestPlace;
   found: Found;
+  from: { owner: string; repo: string };
   hidesFailure: boolean;
 } | null {
   const parsed = viewShape.safeParse(parseJson(stdout));
@@ -205,6 +210,7 @@ export function parseView(
   return {
     place,
     found,
+    from: { owner: view.headOwner ?? "", repo: view.headRepo ?? "" },
     hidesFailure: events === undefined && hidesFailedRun(view.checks, place),
   };
 }
@@ -275,32 +281,66 @@ export function parseConversation(stdout: string, detail: boolean): Conversation
   };
 }
 
-function lineOf(raw: string): string {
-  const text = raw.replace(terminalEscape, "").replace(timestamp, "").replaceAll("\t", " ");
-  return visibleText(text.startsWith(groupMarker) ? text.slice(groupMarker.length) : text);
+function withoutOuterSpaces(text: string): string {
+  let start = 0;
+  let end = text.length;
+  while (start < end && text[start] === " ") start += 1;
+  while (end > start && text[end - 1] === " ") end -= 1;
+  return text.slice(start, end);
+}
+
+function lineAt(log: string, at: number): { start: number; end: number; line: string } {
+  const start = at === 0 ? 0 : log.lastIndexOf("\n", at - 1) + 1;
+  const newline = log.indexOf("\n", at);
+  const end = newline === -1 ? log.length : newline;
+  const text = log.slice(start, end).replace(timestamp, "").split("\t").join(" ");
+  const line = text.startsWith(groupMarker) ? text.slice(groupMarker.length) : text;
+  return { start, end, line };
+}
+
+function unmarked(line: string): string {
+  return line.includes(errorMarker) ? withoutOuterSpaces(line.replace(errorMarker, "")) : line;
+}
+
+function errorsOf(log: string): { told: string[]; exitEnd: number | null } {
+  const told: string[] = [];
+  let exitEnd: number | null = null;
+  let at = log.indexOf(errorMarker);
+  while (at !== -1 && told.length <= pullRequestLimits.logLines) {
+    const { end, line } = lineAt(log, at);
+    const text = unmarked(line);
+    if (exitLine.test(text)) exitEnd ??= end;
+    else told.push(text);
+    at = log.indexOf(errorMarker, end);
+  }
+  return { told, exitEnd };
+}
+
+function linesUpTo(log: string, last: number): string[] {
+  const lines: string[] = [];
+  let left = last;
+  while (lines.length <= pullRequestLimits.logLines) {
+    while (left > 0 && blankCharacters.includes(log.charAt(left - 1))) left -= 1;
+    if (left === 0) break;
+    const { start, line } = lineAt(log, left);
+    if (!blankLine.test(line) && line !== groupEnd) lines.push(unmarked(line));
+    left = start;
+  }
+  return lines.reverse();
+}
+
+function shownLine(line: string): { text: string; cut: boolean } {
+  const { logLineChars } = pullRequestLimits;
+  return cutText(visibleText(cutText(line, 2 * logLineChars).text), logLineChars);
 }
 
 export function failedLines(stdout: string): { lines: string[]; more: boolean } {
-  const lines = stdout
-    .split(/\r?\n/)
-    .map(lineOf)
-    .filter((line) => line.trim() !== "" && line !== groupEnd);
-  const marked = lines.map((line) =>
-    line.includes(errorMarker) ? line.replace(errorMarker, "").trim() : null,
-  );
-  const told = marked.filter((text): text is string => text !== null && !exitLine.test(text));
-  const exit = marked.findIndex((text) => text !== null && exitLine.test(text));
-  const chosen =
-    told.length > 0
-      ? told
-      : lines
-          .slice(0, exit === -1 ? lines.length : exit + 1)
-          .map((line, index) => marked[index] ?? line);
-  const picked =
-    told.length > 0
-      ? chosen.slice(0, pullRequestLimits.logLines)
-      : chosen.slice(-pullRequestLimits.logLines);
-  const cuts = picked.map((line) => cutText(line, pullRequestLimits.logLineChars));
+  const { logLines } = pullRequestLimits;
+  const log = stdout.replace(notDrawn, "");
+  const { told, exitEnd } = errorsOf(log);
+  const chosen = told.length > 0 ? told : linesUpTo(log, exitEnd ?? log.length);
+  const picked = told.length > 0 ? chosen.slice(0, logLines) : chosen.slice(-logLines);
+  const cuts = picked.map(shownLine);
   return {
     lines: cuts.map(({ text }) => text),
     more: picked.length < chosen.length || cuts.some(({ cut }) => cut),
