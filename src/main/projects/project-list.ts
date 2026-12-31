@@ -645,6 +645,7 @@ export function createProjects({
     const read = openReads.get(id);
     if (read !== undefined) round.delete(read);
     openReads.delete(id);
+    if (waitingPages.size > 0) tell();
     knownReads.delete(id);
     await forgetLook(id).catch((error: unknown) => {
       console.error("Satellite could not forget a removed project's look", error);

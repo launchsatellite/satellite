@@ -311,6 +311,85 @@ describe("profile store", () => {
     expect((await create().profileOf(alphaId))?.id).toBe(profile.id);
   });
 
+  it.each(["missing", "set aside"])(
+    "never runs a project as your setup once a damaged project list is back, with its choice %s",
+    async (choice) => {
+      const { home, projects, listing, create } = await setUp();
+      const first = create();
+      const { profile } = await first.save(draft("Work"));
+      await first.use(alphaId, profile.id);
+      await first.flush();
+      const usedFile = join(home, "project-profiles.json");
+      if (choice === "missing") await unlink(usedFile);
+      else await writeFile(usedFile, "{ not json");
+      const kept = projects.splice(0);
+      projects.push({ id: gammaId, path: join(home, "code", "gamma"), workspaces: [] });
+      listing.damaged = true;
+      const damagedRun = create();
+      await damagedRun.list();
+      await damagedRun.use(gammaId, profile.id);
+      await damagedRun.flush();
+      await create().list();
+      projects.push(...kept);
+      listing.damaged = false;
+      const store = create();
+      expect(await refusal(store.profileOf(alphaId))).toBe(doubt);
+      expect(await store.profileOf(gammaId)).toEqual(profile);
+      await store.use(alphaId, null);
+      await store.use(betaId, null);
+      await store.flush();
+      const settled = create();
+      expect(await settled.profileOf(alphaId)).toBeUndefined();
+      expect((await settled.list()).unsure).toEqual([]);
+    },
+  );
+
+  it("keeps saved doubts while the project list is damaged", async () => {
+    const { home, projects, listing, create } = await setUp();
+    const first = create();
+    await first.save(draft("Work"));
+    await first.flush();
+    await unlink(join(home, "project-profiles.json"));
+    await create().list();
+    await writeFile(join(home, "profiles.unreadable-1.json"), "{ not json");
+    const kept = projects.splice(0);
+    listing.damaged = true;
+    const damagedRun = create();
+    await damagedRun.save(draft("Home"));
+    await damagedRun.forgetProject(gammaId);
+    await damagedRun.flush();
+    projects.push(...kept);
+    listing.damaged = false;
+    expect(await refusal(create().profileOf(alphaId))).toBe(doubt);
+  });
+
+  it("doubts nobody on a first run, where no project list was ever saved", async () => {
+    const { listing, create } = await setUp();
+    listing.damaged = true;
+    const store = create();
+    const { profile } = await store.save(draft("Work"));
+    await store.use(alphaId, profile.id);
+    await store.flush();
+    listing.damaged = false;
+    const next = create();
+    expect(await next.profileOf(alphaId)).toEqual(profile);
+    expect(await next.profileOf(betaId)).toBeUndefined();
+    expect(await next.list()).toMatchObject({ unsure: [], notice: null });
+  });
+
+  it("removing a profile while the project list is damaged forgets the sessions of every project on it", async () => {
+    const { projects, listing, cleaned, create } = await setUp();
+    const first = create();
+    const { profile } = await first.save(draft("Work"));
+    await first.use(alphaId, profile.id);
+    await first.flush();
+    projects.splice(0);
+    listing.damaged = true;
+    cleaned.forgot = [];
+    expect(await create().remove(profile.id)).toEqual([alphaId]);
+    expect(cleaned.forgot.flat()).toContain(alphaId);
+  });
+
   it("shortens a long skipped name from the front", async () => {
     const { setup, create } = await setUp();
     const deep = join(setup, "claude", "plugins", "p".repeat(60), "q".repeat(60));

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buffer } from "node:stream/consumers";
@@ -75,6 +75,23 @@ describe("fetchRelease", () => {
     await expect(fetchRelease(home, repository, "v1.0.0", run)).rejects.toThrow("isn't attested");
     expect(calls.map((call) => call[1])).toEqual(["download", "verify"]);
     expect(await readdir(join(home, "extensions"))).toEqual([]);
+  });
+
+  it("clears the download a crash left, and nothing else", async () => {
+    const home = await mkdtemp(join(tmpdir(), "github-install-"));
+    const outside = await mkdtemp(join(tmpdir(), "github-install-outside-"));
+    const extensions = join(home, "extensions");
+    await mkdir(join(extensions, ".incoming-old1", "files"), { recursive: true });
+    await writeFile(join(extensions, ".incoming-old1", "files", "main.js"), "left");
+    await mkdir(join(extensions, "acme.notes", ".incoming-kept"), { recursive: true });
+    await writeFile(join(outside, "mine"), "mine");
+    await symlink(outside, join(extensions, ".incoming-link"), "junction");
+    const { run } = stubbedGh(await releaseZip(), true);
+    const fetched = await fetchRelease(home, repository, null, run);
+    await fetched.done();
+    expect((await readdir(extensions)).sort()).toEqual([".incoming-link", "acme.notes"]);
+    expect(await readdir(join(extensions, "acme.notes"))).toEqual([".incoming-kept"]);
+    expect(await readFile(join(outside, "mine"), "utf8")).toBe("mine");
   });
 
   it("says gh is missing when it can't run", async () => {
