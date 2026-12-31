@@ -5,6 +5,11 @@ function matcher(text: string): ReturnType<typeof createIncludeMatcher> {
   return createIncludeMatcher(parseWorktreeInclude(text));
 }
 
+function spentMs(since: NodeJS.CpuUsage): number {
+  const { user, system } = process.threadCpuUsage(since);
+  return (user + system) / 1000;
+}
+
 describe("parseWorktreeInclude", () => {
   it("reads comments, escapes and trailing spaces", () => {
     expect(parseWorktreeInclude("# note\n\\#hash\r\n\\!bang\ntrail   \nkeep\\ \n   \n!\n")).toEqual(
@@ -106,10 +111,10 @@ describe("createIncludeMatcher", () => {
 
   it("stays fast on patterns built to backtrack", () => {
     const stars = matcher(`${"*a".repeat(40)}b\n${"**/".repeat(200)}z\n`);
-    const started = performance.now();
+    const started = process.threadCpuUsage();
     expect(stars.matches("a".repeat(200), false)).toBe(false);
     expect(stars.matches(Array.from({ length: 60 }, () => "q").join("/"), false)).toBe(false);
-    expect(performance.now() - started).toBeLessThan(500);
+    expect(spentMs(started)).toBeLessThan(500);
   });
 
   it("matches a deep path against a full hostile file in one pass", () => {
@@ -121,11 +126,11 @@ describe("createIncludeMatcher", () => {
     expect(hostile.length).toBeLessThan(65536);
     const include = matcher(hostile);
     const deep = `n/${Array.from({ length: 60 }, () => "a").join("/")}`;
-    const started = performance.now();
+    const started = process.threadCpuUsage();
     for (let entry = 0; entry < 10; entry += 1) {
       expect(include.matches(`${deep}/f${String(entry)}`, false)).toBe(false);
     }
-    expect(performance.now() - started).toBeLessThan(1500);
+    expect(spentMs(started)).toBeLessThan(1500);
   });
 
   it("reaches into an ignored folder only as the docs say", () => {
