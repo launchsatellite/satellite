@@ -438,6 +438,8 @@ describe("pull request reads", { timeout: 30_000 }, () => {
     await inRepo(repo, "config", `remote.${lookalike}.url`, "git@github.com:bob/tool.git");
     expect(await answered(lookalike)).toBe("absent");
     expect(await answered(lookalike, "bob/tool")).toBe("found");
+    await inRepo(repo, "config", "remote.fork.url", `${lookalike}\nmore`);
+    expect(await answered("fork")).toBe("absent");
   });
 
   it("never shows another repository's same-named branch in place of a stranger's pull request", async () => {

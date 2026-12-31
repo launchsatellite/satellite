@@ -63,9 +63,9 @@ async function remoteAddresses(
   if (run === undefined || run.exitCode > 1) return undefined;
   return new Map(
     run.stdout.split("\0").flatMap((entry): [string, string][] => {
-      const [key = "", value = ""] = entry.split("\n", 2);
+      const [key = "", ...value] = entry.split("\n");
       const name = remoteKey.exec(key)?.[1];
-      return name === undefined ? [] : [[name, value.trim()]];
+      return name === undefined ? [] : [[name, value.join("\n").trim()]];
     }),
   );
 }

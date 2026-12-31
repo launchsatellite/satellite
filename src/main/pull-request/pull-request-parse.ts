@@ -293,7 +293,7 @@ function lineAt(log: string, at: number): { start: number; end: number; line: st
   const start = at === 0 ? 0 : log.lastIndexOf("\n", at - 1) + 1;
   const newline = log.indexOf("\n", at);
   const end = newline === -1 ? log.length : newline;
-  const text = log.slice(start, end).replace(timestamp, "").replaceAll("\t", " ");
+  const text = log.slice(start, end).replace(timestamp, "").split("\t").join(" ");
   const line = text.startsWith(groupMarker) ? text.slice(groupMarker.length) : text;
   return { start, end, line };
 }

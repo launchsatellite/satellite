@@ -436,12 +436,13 @@ describe("failedLines", () => {
 
   it("reads a large log of hidden characters without stalling the app", () => {
     const log = "\u200b\n".repeat(4_000_000);
-    const started = performance.now();
+    const started = process.threadCpuUsage();
     expect(failedLines(log)).toEqual({
       lines: Array.from({ length: 40 }, () => "[U+200B]"),
       more: true,
     });
-    expect(performance.now() - started).toBeLessThan(1000);
+    const { user, system } = process.threadCpuUsage(started);
+    expect((user + system) / 1000).toBeLessThan(1000);
   });
 
   it("hides characters that draw as nothing", () => {
