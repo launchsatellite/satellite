@@ -126,7 +126,7 @@ export function AnswerCard({
     if (openTab !== undefined) return;
     const enter = ({ target, relatedTarget }: FocusEvent) => {
       const holds = (held: EventTarget | null) =>
-        held instanceof Element && card.current?.contains(held) === true;
+        held instanceof Element && held.closest("[data-answer-card]") !== null;
       if (holds(target)) return;
       before.current = target instanceof Element && holds(relatedTarget) ? target : null;
     };
