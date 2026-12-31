@@ -273,6 +273,9 @@ export function NewWorkspacePage({
   useLayoutEffect(() => {
     if (phase.kind === "failed") failure.current?.scrollIntoView({ block: "end" });
   }, [phase.kind, failedDetail]);
+  useLayoutEffect(() => {
+    if (document.activeElement === document.body) box.current?.focus({ preventScroll: true });
+  }, [phase.kind]);
 
   const prepared = phase.kind === "reading" || phase.kind === "unavailable" ? null : phase.prepared;
   const startView = prepared?.start;
