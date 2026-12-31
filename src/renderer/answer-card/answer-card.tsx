@@ -124,19 +124,15 @@ export function AnswerCard({
 
   useEffect(() => {
     if (openTab !== undefined) return;
-    const track = (event: FocusEvent) => {
-      const target = event.target;
-      if (!(target instanceof Element) || card.current?.contains(target) === true) return;
-      if (event.type === "focusin") before.current = target;
-      else if (event.relatedTarget === null && document.activeElement !== target) {
-        before.current = null;
-      }
+    const enter = ({ target, relatedTarget }: FocusEvent) => {
+      const holds = (held: EventTarget | null) =>
+        held instanceof Element && card.current?.contains(held) === true;
+      if (holds(target)) return;
+      before.current = target instanceof Element && holds(relatedTarget) ? target : null;
     };
-    document.addEventListener("focusin", track);
-    document.addEventListener("focusout", track);
+    document.addEventListener("focusout", enter);
     return () => {
-      document.removeEventListener("focusin", track);
-      document.removeEventListener("focusout", track);
+      document.removeEventListener("focusout", enter);
     };
   }, [openTab]);
 
