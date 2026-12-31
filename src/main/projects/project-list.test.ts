@@ -432,6 +432,33 @@ describe("createProjects", () => {
     expect(await told.promise).toBe("projects.read");
   });
 
+  it("ends a whole list's round when its hung project is removed, so the schedule goes on", async () => {
+    const { base, home } = await repoWithWorkspace();
+    const slow = join(base, "slow");
+    await mkdir(slow);
+    const id = randomUUID();
+    await writeFile(
+      join(home, "projects.json"),
+      JSON.stringify({ version: 2, projects: [{ id, path: slow, workspaces: [] }] }),
+    );
+    hung.paths = new Set([slow]);
+    hung.release = [];
+    const told = vi.fn();
+    const page: BridgeOwner = { ...owner, emit: told };
+    const { handlers } = projectsIn(home, { patienceMs: 100 });
+    try {
+      expect((await handlers["projects.list"]({}, page)).reading).toBe(true);
+      await handlers["projects.remove"]({ projectId: id }, owner);
+      await vi.waitFor(() => {
+        expect(told).toHaveBeenCalledWith("projects.read", {});
+      });
+      expect((await handlers["projects.list"]({ only: [] }, page)).reading).toBe(false);
+    } finally {
+      hung.paths = new Set();
+      for (const release of hung.release.splice(0)) release();
+    }
+  });
+
   it("answers an added project before a slow first read ends, so its row never waits to be picked", async () => {
     timers.real = true;
     const { repo } = await repoWithWorkspace();
