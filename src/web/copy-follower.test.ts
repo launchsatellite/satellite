@@ -123,6 +123,28 @@ describe("createCopyFollower", () => {
     expect(list).toHaveBeenCalledTimes(2);
   });
 
+  it("stays closed through a failed press and opens again once a list succeeds", async () => {
+    const { world, list, follower } = followed({ ok: true, value: [copy] });
+    await vi.advanceTimersByTimeAsync(0);
+    const closed = { kind: "closed", message: "Off." } as const;
+    world.reply = no(closed);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(follower.read().problem).toEqual(closed);
+    const refused = { kind: "refused", code: "failed", message: "Unsure." } as const;
+    for (const problem of [failed, refused, { kind: "limit", waitMs: 1000 } as const]) {
+      world.reply = no(problem);
+      const asked = list.mock.calls.length;
+      follower.again();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(follower.read()).toMatchObject({ problem: closed, canAsk: true });
+      expect(list).toHaveBeenCalledTimes(asked + 1);
+    }
+    world.reply = { ok: true, value: [copy] };
+    follower.again();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(follower.read()).toMatchObject({ problem: null, copies: [{ id }] });
+  });
+
   it("asks a closed web app only on a press, at most once a minute", async () => {
     const { world, list, follower } = followed(no({ kind: "closed", message: "Off." }));
     await vi.advanceTimersByTimeAsync(60 * 60_000);
