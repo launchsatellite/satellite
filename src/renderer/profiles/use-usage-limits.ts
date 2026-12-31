@@ -46,10 +46,10 @@ export function useUsageLimits(
     if (key === null || tool === undefined || away) return;
     let current = true;
     let later: number | undefined;
+    const restLeft = () => Math.max(0, (askedAt.current.get(key) ?? 0) + restMs - Date.now());
     const ask = () => {
-      const last = askedAt.current.get(key) ?? 0;
-      const owed = turnEndedAt.current > last;
-      const rest = Math.max(0, last + restMs - Date.now());
+      const owed = turnEndedAt.current > (askedAt.current.get(key) ?? 0);
+      const rest = restLeft();
       window.clearTimeout(later);
       if (rest === 0) askedAt.current.set(key, Date.now());
       else if (owed) later = window.setTimeout(ask, rest);
@@ -59,7 +59,10 @@ export function useUsageLimits(
         setRead((before) => new Map(before).set(key, limits));
       });
     };
-    refresh.current = ask;
+    refresh.current = () => {
+      window.clearTimeout(later);
+      later = window.setTimeout(ask, restLeft());
+    };
     ask();
     window.addEventListener("focus", ask);
     return () => {
