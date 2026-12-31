@@ -80,6 +80,9 @@ export function AnswerCard({
   const opened = open !== null && open === tab ? shown : undefined;
 
   const giveBack = () => {
+    const held = document.activeElement;
+    const free = held === null || held === document.body || card.current?.contains(held) === true;
+    if (!free) return;
     const kept = before.current;
     before.current = null;
     if (kept instanceof HTMLElement && kept.isConnected) kept.focus({ preventScroll: true });
@@ -91,8 +94,11 @@ export function AnswerCard({
     if (was === undefined || was.reason.tab === tab) return;
     setOpen(null);
     if (!waiting.has(was.reason.tab)) setDone(was);
-    if (card.current?.contains(document.activeElement) !== false) giveBack();
+    giveBack();
   }, [opened, tab, waiting]);
+  useLayoutEffect(() => {
+    if (tab === undefined) giveBack();
+  }, [tab]);
 
   useEffect(() => {
     if (done === null) return;
@@ -115,6 +121,24 @@ export function AnswerCard({
   useLayoutEffect(() => {
     onSlot(openTab !== undefined && slot !== null ? { tab: openTab, slot } : null);
   }, [openTab, slot, onSlot]);
+
+  useEffect(() => {
+    if (openTab !== undefined) return;
+    const track = (event: FocusEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element) || card.current?.contains(target) === true) return;
+      if (event.type === "focusin") before.current = target;
+      else if (event.relatedTarget === null && document.activeElement !== target) {
+        before.current = null;
+      }
+    };
+    document.addEventListener("focusin", track);
+    document.addEventListener("focusout", track);
+    return () => {
+      document.removeEventListener("focusin", track);
+      document.removeEventListener("focusout", track);
+    };
+  }, [openTab]);
 
   useEffect(() => {
     if (openTab === undefined) return;
@@ -191,7 +215,6 @@ export function AnswerCard({
             <span className="ml-auto flex-none">
               <Button
                 onClick={() => {
-                  before.current = null;
                   setOpen(null);
                   refocus.current = true;
                 }}
@@ -236,7 +259,6 @@ export function AnswerCard({
               onOpenWorkspace(shown.reason);
               return;
             }
-            before.current = document.activeElement;
             setOpen(shown.reason.tab);
           }}
           className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-l-[10px] pl-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
@@ -248,8 +270,9 @@ export function AnswerCard({
           <span className="min-w-0 truncate text-fg2">{sentence}</span>
         </button>
         <Button
-          onClick={() => {
+          onClick={(event) => {
             onDismiss([shown.reason]);
+            if (event.detail > 0) giveBack();
           }}
           variant="ghost"
           size="small"
