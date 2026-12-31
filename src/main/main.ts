@@ -12,6 +12,7 @@ import { noticeSubject } from "./inbox/notice-subject.ts";
 import { createNotices, type Needing, type Notices } from "./inbox/notices.ts";
 import { cutWithElectron } from "./looks/icon-image.ts";
 import { createLooks, type Looks } from "./looks/project-looks.ts";
+import { startedWithoutSandbox } from "./platform/browser-sandbox.ts";
 import {
   chooseCloneFolder,
   chooseFolder,
@@ -293,6 +294,17 @@ function failStart(error: unknown): void {
   app.exit(1);
 }
 
+async function refuseWithoutSandbox(): Promise<void> {
+  if (!underVerification()) {
+    await app.whenReady();
+    dialog.showErrorBox(
+      "Satellite needs its sandbox to start",
+      "Satellite was started without the sandbox that keeps what it shows away from your files, so it is quitting. Your projects and workspaces stay as they are.\n\nIf your menu entry or command adds --no-sandbox, or ELECTRON_DISABLE_SANDBOX is set, remove that and start Satellite again.\n\nOtherwise your system blocks the sandbox for an AppImage. On Ubuntu or Debian, install the deb from launchsatellite.com. On another system, allow unprivileged user namespaces.",
+    );
+  }
+  failStart(new Error("It was started without its sandbox."));
+}
+
 function prepareHome(): string | undefined {
   let folder = process.env["SATELLITE_HOME"] ?? "";
   try {
@@ -530,7 +542,8 @@ function assemble(home: string): Parts {
 
 prepareVerification();
 const home = prepareHome();
-const locked = home !== undefined && app.requestSingleInstanceLock();
+const isRefused = startedWithoutSandbox();
+const locked = home !== undefined && !isRefused && app.requestSingleInstanceLock();
 const parts = home === undefined || !locked ? undefined : assemble(home);
 if (parts !== undefined) {
   registerAppScheme();
@@ -538,6 +551,8 @@ if (parts !== undefined) {
     if (!argv.some((arg) => arg.includes(ptyKillAgent))) bringToFront();
   });
   start(parts).catch(failStart);
+} else if (home !== undefined && isRefused) {
+  refuseWithoutSandbox().catch(failStart);
 } else if (home !== undefined) {
   app.exit(0);
 }
