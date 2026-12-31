@@ -20,6 +20,7 @@ import {
   type StartView,
   type WorkspaceView,
 } from "../../shared/bridge-contract.ts";
+import { projectLabel, repeatedNames } from "../../shared/project-names.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { workspaceNameProblem } from "../../shared/workspace-name.ts";
 import { choiceOf, requestProblem } from "../agents/agent-choices.ts";
@@ -220,6 +221,7 @@ export function NewWorkspacePage({
   const [asked, setAsked] = useState<Asked | null>(null);
   const [wasAvailable, setWasAvailable] = useState(true);
   const projects = known.filter(({ id, missing }) => missing === null || id === projectId);
+  const repeated = repeatedNames(known);
   const project = projects.find((listed) => listed.id === projectId);
   const change = (changed: Partial<RequestDraft>) => {
     setDraft((current) => ({ ...current, ...changed }));
@@ -273,6 +275,9 @@ export function NewWorkspacePage({
   useLayoutEffect(() => {
     if (phase.kind === "failed") failure.current?.scrollIntoView({ block: "end" });
   }, [phase.kind, failedDetail]);
+  useLayoutEffect(() => {
+    if (document.activeElement === document.body) box.current?.focus({ preventScroll: true });
+  }, [phase.kind]);
 
   const prepared = phase.kind === "reading" || phase.kind === "unavailable" ? null : phase.prepared;
   const startView = prepared?.start;
@@ -478,7 +483,7 @@ export function NewWorkspacePage({
         }}
         options={projects.map((listed) => ({
           value: listed.id,
-          label: visibleLabel(listed.name),
+          label: visibleLabel(projectLabel(listed, repeated)),
         }))}
         className="h-7 w-full min-w-0 bg-bg"
       />

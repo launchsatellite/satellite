@@ -97,6 +97,10 @@ export function afterRead(
   return { value: { path, read }, problem: null };
 }
 
+function isGone(path: string, listing: FolderListing): boolean {
+  return path !== "" && listing.state === "missing";
+}
+
 export function afterList(
   current: Listings,
   folders: readonly string[],
@@ -109,6 +113,12 @@ export function afterList(
   let problem = result.ok ? null : result.error.message;
   for (const [path, listing] of answers) {
     const before = current.get(path);
+    if (isGone(path, listing)) {
+      if (before === undefined) continue;
+      next ??= new Map(current);
+      next.delete(path);
+      continue;
+    }
     const stale = listing.state === "hung" || listing.state === "failed";
     if (stale && before?.state === "listed") {
       problem ??= folderSentence(listing.state);
@@ -143,6 +153,7 @@ export function useFiles(
   folders: readonly string[],
   active: string | undefined,
   finished: string,
+  onGone: (folders: readonly string[]) => void,
 ): {
   listings: Listings;
   file: FileShown | undefined;
@@ -209,6 +220,10 @@ export function useFiles(
             latest.current.listings = after.value;
             setListings(after.value);
             setListProblem(after.problem);
+            const gone = list.ok
+              ? list.value.folders.filter(({ path, listing }) => isGone(path, listing))
+              : [];
+            if (gone.length > 0) onGone(gone.map((folder) => folder.path));
           }
           if (path !== undefined && read !== null && path === latest.current.active) {
             const outcome = afterRead(latest.current.shown, readKey(here, path), path, read);
@@ -244,7 +259,7 @@ export function useFiles(
       window.removeEventListener("focus", schedule.refresh);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [projectId, key]);
+  }, [projectId, key, onGone]);
 
   useEffect(() => {
     const before = seen.current;

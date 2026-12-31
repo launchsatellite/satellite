@@ -70,6 +70,19 @@ describe("afterList", () => {
     expect(outcome.problem).toBeNull();
   });
 
+  it("forgets a folder that is gone, so it opens again once it is back", () => {
+    const before = new Map([
+      ["", listing("a.ts")],
+      ["dist", listing("b.js")],
+    ]);
+    const outcome = afterList(
+      before,
+      ["", "dist"],
+      folders(["", listing("a.ts")], ["dist", { state: "missing" }]),
+    );
+    expect([...outcome.value.keys()]).toEqual([""]);
+  });
+
   it("keeps the old listings when the whole request fails and marks only unknown folders", () => {
     const before = new Map([["", listing("a.ts")]]);
     const outcome = afterList(before, ["", "src"], failure);

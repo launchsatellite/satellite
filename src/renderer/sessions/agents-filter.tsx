@@ -1,6 +1,7 @@
 import { inDeck } from "../../shared/deck.ts";
 import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
 import type { ProjectView } from "../../shared/bridge-contract.ts";
+import { projectLabel, repeatedNames, shownParent } from "../../shared/project-names.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { keyboardPlatform } from "../commands/shortcuts.ts";
 import { useLooks } from "../looks/project-looks.tsx";
@@ -82,6 +83,7 @@ function Chip({
 export function AgentsFilter({ projects, agents, chosen, onChange }: AgentsFilterProps) {
   const { faceOf } = useLooks();
   const { profileOf } = useProfiles();
+  const repeated = repeatedNames(projects);
   const chips = withUniqueTestIds(
     projects.flatMap((project) => {
       const here = agents.filter((agent) => agent.ref.projectId === project.id);
@@ -118,12 +120,13 @@ export function AgentsFilter({ projects, agents, chosen, onChange }: AgentsFilte
       {chips.map(({ project, count, pixel, testId }) => {
         const state = pixel === "idle" ? undefined : pixelLabel(pixel);
         const profile = profileOf(project.id);
+        const parent = shownParent(project, repeated);
         return (
           <Chip
             key={project.id}
             on={chosen.includes(project.id)}
             label={[
-              inDeck(project.id) ? "The Deck" : visibleText(project.name),
+              inDeck(project.id) ? "The Deck" : visibleText(projectLabel(project, repeated)),
               profile === undefined ? undefined : visibleText(profile.name),
               sessionsWord(count),
               state,
@@ -140,6 +143,14 @@ export function AgentsFilter({ projects, agents, chosen, onChange }: AgentsFilte
             <span dir="ltr" className="max-w-[160px] truncate [unicode-bidi:isolate]">
               <VisibleName text={project.name} />
             </span>
+            {parent !== undefined && (
+              <span
+                dir="ltr"
+                className="-ml-[3px] max-w-[120px] truncate font-medium text-dim [unicode-bidi:isolate]"
+              >
+                in <VisibleName text={parent} />
+              </span>
+            )}
             {profile !== undefined && (
               <ProfileMark name={profile.name} hue={profile.hue} testId={`${testId}-mark`} />
             )}

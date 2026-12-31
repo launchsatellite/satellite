@@ -46,11 +46,8 @@ export function FilesView({
     treeShown ? open : noFolders,
     activePath,
     finished,
+    closeAll,
   );
-  useEffect(() => {
-    const gone = open.filter((path) => path !== "" && listings.get(path)?.state === "missing");
-    if (gone.length > 0) closeAll(gone);
-  }, [open, listings, closeAll]);
   const shownPath = file?.path;
   const shownKind = file?.read.kind;
   useEffect(() => {
