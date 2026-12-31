@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { lstat, mkdir, mkdtemp } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { z } from "zod";
@@ -19,6 +19,7 @@ export interface FetchedRelease {
 }
 
 const archiveName = "extension.zip";
+const incoming = ".incoming-";
 const viewMs = 30_000;
 const downloadMs = 180_000;
 const released = z.object({ tagName: releaseTag });
@@ -49,6 +50,14 @@ export async function latestTag(repository: string, run: RunGh): Promise<string>
   }
 }
 
+async function discardLeftovers(folder: string): Promise<void> {
+  const entries = await readdir(folder, { withFileTypes: true }).catch(() => []);
+  for (const entry of entries) {
+    if (!entry.isDirectory() || !entry.name.startsWith(incoming)) continue;
+    await discardFolder(join(folder, entry.name));
+  }
+}
+
 export async function fetchRelease(
   home: string,
   repository: string,
@@ -56,8 +65,10 @@ export async function fetchRelease(
   run: RunGh,
 ): Promise<FetchedRelease> {
   const chosen = tag ?? (await latestTag(repository, run));
-  await mkdir(extensionsFolder(home), { recursive: true, mode: 0o700 });
-  const temp = await mkdtemp(join(extensionsFolder(home), ".incoming-"));
+  const parent = extensionsFolder(home);
+  await mkdir(parent, { recursive: true, mode: 0o700 });
+  await discardLeftovers(parent);
+  const temp = await mkdtemp(join(parent, incoming));
   const done = () => discardFolder(temp);
   try {
     const download = join(temp, "download");

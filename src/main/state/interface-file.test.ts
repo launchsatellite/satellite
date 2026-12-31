@@ -8,6 +8,7 @@ import {
   createInterfaceFile,
   interfaceHandlers,
   keptTabs,
+  recordedWorkspaces,
   unrecordedVersion,
 } from "./interface-file.ts";
 
@@ -418,7 +419,7 @@ describe("keptTabs", () => {
 });
 
 describe("saved tabs hold only what could be loaded again", () => {
-  const known = new Set([`${projectId}/main`]);
+  const known = { read: true, workspaces: new Set([`${projectId}/main`]) };
   const hostile = {
     ...saved,
     files: [
@@ -551,6 +552,66 @@ describe("saved tabs hold only what could be loaded again", () => {
     expect(state.files.map((entry) => entry.paths)).toEqual([["ok.ts"], ["a.ts"]]);
     await file.flush();
     expect(await readFile(join(home, "interface.json"), "utf8")).toBe(text);
+  });
+
+  it("keeps the saved tabs of projects a damaged projects.json no longer lists", async () => {
+    const home = await mkdtemp(join(tmpdir(), "satellite-interface-file-"));
+    const files = [{ projectId, workspace: "main" as const, paths: ["ok.ts"], active: 0 }];
+    const project = { id: projectId, path: home, workspaces: [] };
+    const tabsWith = async (
+      list: (typeof project)[],
+      knownIds: ReadonlySet<string> | undefined,
+    ) => {
+      const file = createInterfaceFile(home);
+      const handlers = interfaceHandlers(
+        file,
+        () => undefined,
+        () =>
+          recordedWorkspaces({
+            knownIds: () => Promise.resolve(knownIds),
+            store: { list: () => Promise.resolve(list) },
+          }),
+      );
+      await handlers["interface.save"]({ state: { ...saved, files } }, owner);
+      await file.flush();
+      const reread = createInterfaceFile(home);
+      return (await reread.load()).state.files;
+    };
+    expect(await tabsWith([], undefined)).toEqual(files);
+    expect(await tabsWith([project], new Set([projectId]))).toEqual(files);
+    expect(await tabsWith([], new Set())).toEqual([]);
+  });
+
+  it("keeps unlisted tabs when a tab changes in a run that didn't read the project list", async () => {
+    const home = await mkdtemp(join(tmpdir(), "satellite-interface-file-"));
+    const tabs = (id: string, path: string) => ({
+      projectId: id,
+      workspace: "main" as const,
+      paths: [path],
+      active: 0,
+    });
+    const unlisted = Array.from({ length: filesLimits.tabbedWorkspaces - 1 }, () =>
+      tabs(randomUUID(), "kept.ts"),
+    );
+    const before = [tabs(projectId, "old.ts"), ...unlisted];
+    await writeFile(
+      join(home, "interface.json"),
+      JSON.stringify({ version: 14, ...saved, files: before }),
+    );
+    const file = createInterfaceFile(home);
+    const handlers = interfaceHandlers(
+      file,
+      () => undefined,
+      () => Promise.resolve({ ...known, read: false }),
+    );
+    const savedAfter = async (files: typeof before) => {
+      await handlers["interface.save"]({ state: { ...saved, files } }, owner);
+      await file.flush();
+      return (await createInterfaceFile(home).load()).state.files;
+    };
+    const changed = [tabs(projectId, "new.ts"), tabs(randomUUID(), "added.ts")];
+    expect(await savedAfter(changed)).toEqual([...changed, ...unlisted.slice(0, -1)]);
+    expect(await savedAfter([])).toEqual([changed[1], ...unlisted.slice(0, -1)]);
   });
 
   it("keeps every workspace when the list is unknown", () => {

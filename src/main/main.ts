@@ -52,6 +52,7 @@ import { sessionFolder, sessionPlace } from "./sessions/session-folder.ts";
 import {
   createInterfaceFile,
   interfaceHandlers,
+  recordedWorkspaces,
   type InterfaceFile,
 } from "./state/interface-file.ts";
 import { closeFactsHandlers } from "./terminal/close-facts.ts";
@@ -84,7 +85,6 @@ import {
 } from "./window/main-window.ts";
 import { windowFrameHandlers } from "./window/window-frame.ts";
 import { createWatch, type Watch } from "./watch/watch-service.ts";
-import { deckId } from "../shared/deck.ts";
 import { deckFolder, deckHandlers, deckProject, onYourSetup, withDeck } from "./deck/deck.ts";
 import type { StoredProject } from "./projects/projects-file.ts";
 import type { BridgeHandlers } from "./bridge/registry.ts";
@@ -226,16 +226,7 @@ async function start({
       "tools.check": checkTools,
       "tools.check-codex": checkCodexAlone,
       "tools.check-grok": checkGrokAlone,
-      ...interfaceHandlers(interfaceFile, applyInterface, async () => {
-        const recorded = await projects.store.list();
-        return new Set([
-          `${deckId}/main`,
-          ...recorded.flatMap(({ id, workspaces }) => [
-            `${id}/main`,
-            ...workspaces.map((workspace) => `${id}/${workspace.id}`),
-          ]),
-        ]);
-      }),
+      ...interfaceHandlers(interfaceFile, applyInterface, () => recordedWorkspaces(projects)),
       ...agents.handlers,
       ...profileHandlers,
       "profiles.status": async ({ id, fresh }) => {
@@ -353,9 +344,10 @@ function assemble(home: string): Parts {
       ]);
       return ended;
     },
-    recorded: (list) => {
+    recorded: (list, wasRead) => {
       stored = list;
       watchAll();
+      if (!wasRead) return;
       const refs = [...list, deckProject(home)].flatMap((project) => [
         { projectId: project.id, workspace: "main" },
         ...project.workspaces.map(({ id }) => ({ projectId: project.id, workspace: id })),

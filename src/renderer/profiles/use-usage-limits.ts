@@ -38,47 +38,46 @@ export function useUsageLimits(
   const tool = account?.tool;
   const key = account === null ? null : JSON.stringify([id, tool, account.folder]);
   const [read, setRead] = useState<ReadonlyMap<string, UsageLimits | null>>(new Map());
-  const turnEnded = useRef<(() => void) | undefined>(undefined);
+  const askedAt = useRef(new Map<string, number>());
+  const turnEndedAt = useRef(0);
+  const refresh = useRef<(() => void) | undefined>(undefined);
   const ended = useRef("");
   useEffect(() => {
     if (key === null || tool === undefined || away) return;
     let current = true;
-    let askedAt = 0;
     let later: number | undefined;
-    const ask = (fresh = false) => {
+    const restLeft = () => Math.max(0, (askedAt.current.get(key) ?? 0) + restMs - Date.now());
+    const ask = () => {
+      const owed = turnEndedAt.current > (askedAt.current.get(key) ?? 0);
+      const rest = restLeft();
       window.clearTimeout(later);
-      later = undefined;
-      askedAt = Date.now();
-      void invoke("profiles.limits", { id, tool, fresh }).then((result) => {
+      if (rest === 0) askedAt.current.set(key, Date.now());
+      else if (owed) later = window.setTimeout(ask, rest);
+      void invoke("profiles.limits", { id, tool, fresh: owed && rest === 0 }).then((result) => {
         if (!current) return;
         const limits = result.ok ? result.value.limits : null;
         setRead((before) => new Map(before).set(key, limits));
       });
     };
-    const askOnFocus = () => {
-      ask();
-    };
-    turnEnded.current = () => {
-      later ??= window.setTimeout(
-        () => {
-          ask(true);
-        },
-        Math.max(0, askedAt + restMs - Date.now()),
-      );
+    refresh.current = () => {
+      window.clearTimeout(later);
+      later = window.setTimeout(ask, restLeft());
     };
     ask();
-    window.addEventListener("focus", askOnFocus);
+    window.addEventListener("focus", ask);
     return () => {
       current = false;
-      turnEnded.current = undefined;
+      refresh.current = undefined;
       window.clearTimeout(later);
-      window.removeEventListener("focus", askOnFocus);
+      window.removeEventListener("focus", ask);
     };
   }, [key, id, tool, away]);
   useEffect(() => {
     const before = new Set(ended.current.split(" "));
     ended.current = finished;
-    if (finished.split(" ").some((tab) => tab !== "" && !before.has(tab))) turnEnded.current?.();
+    if (!finished.split(" ").some((tab) => tab !== "" && !before.has(tab))) return;
+    turnEndedAt.current = Date.now();
+    refresh.current?.();
   }, [finished]);
   return key === null ? null : (read.get(key) ?? null);
 }
