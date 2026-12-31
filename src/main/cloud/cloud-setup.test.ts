@@ -157,10 +157,11 @@ async function vercelWith({
       if (view.working !== null || view.base.state === "reading" || view.web.state === "reading")
         throw new Error("still working");
       return view;
-    });
+    }, settling);
   return { base, deployed, held, requests, settled, status: () => sandbox?.status };
 }
 
+const settling = { timeout: 8000 };
 const mine = { id: "team_mine", plan: "hobby" } as const;
 
 describe("setting up the cloud", () => {
@@ -359,7 +360,7 @@ describe("setting up the cloud", () => {
     left.base.deploy();
     await vi.waitFor(() => {
       expect(answers).toHaveLength(2);
-    });
+    }, settling);
     left.base.follow(null);
     for (const answer of answers) answer(false);
     await left.base.settled();

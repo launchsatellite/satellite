@@ -227,7 +227,7 @@ export function DiffStack({
     const { scrollTop: top, clientHeight: tall } = element;
     const { files: before, heights: known, tops: starts } = laid.current;
     placed.current = top;
-    const { from, to } = filesWithin(starts, top, top + tall);
+    const { from, to } = filesWithin(starts, top + headerHeight, top + tall);
     const measured = before.findIndex(
       ({ path }, index) => index >= from && index < to && known.has(path),
     );

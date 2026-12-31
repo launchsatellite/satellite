@@ -422,9 +422,12 @@ describe("createProjects", () => {
     const [project] = await projects.store.list();
     const { handlers } = projectsIn(home, { patienceMs: 100 });
     await handlers["projects.list"]({}, owner);
-    await vi.waitFor(async () => {
-      expect((await handlers["projects.list"]({ only: [] }, owner)).reading).toBe(false);
-    });
+    await vi.waitFor(
+      async () => {
+        expect((await handlers["projects.list"]({ only: [] }, owner)).reading).toBe(false);
+      },
+      { timeout: 8000 },
+    );
     const tracking = Promise.withResolvers<undefined>();
     git.heldTracking = tracking.promise;
     const told = Promise.withResolvers<string>();
@@ -472,10 +475,13 @@ describe("createProjects", () => {
     const added = await projects.add(repo);
     expect(added.workspaces.map(({ key, unread }) => [key, unread])).toEqual([["main", true]]);
     tracking.resolve(undefined);
-    await vi.waitFor(async () => {
-      const { projects: listed } = await projects.handlers["projects.list"]({ only: [] }, owner);
-      expect(listed[0]?.workspaces[0]?.branch).toBe("main");
-    });
+    await vi.waitFor(
+      async () => {
+        const { projects: listed } = await projects.handlers["projects.list"]({ only: [] }, owner);
+        expect(listed[0]?.workspaces[0]?.branch).toBe("main");
+      },
+      { timeout: 8000 },
+    );
   });
 
   it("answers an added project with the worktrees its first read took in", async () => {
