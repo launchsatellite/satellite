@@ -202,7 +202,10 @@ async function storedWorkspaceIds(home: string): Promise<string[]> {
 function projectsIn(
   home: string,
   options: Partial<
-    Pick<Parameters<typeof createProjects>[0], "stopSessions" | "stopProject" | "patienceMs">
+    Pick<
+      Parameters<typeof createProjects>[0],
+      "recorded" | "stopSessions" | "stopProject" | "patienceMs"
+    >
   > = {},
 ) {
   return createProjects({
@@ -1104,30 +1107,31 @@ describe("createProjects", () => {
     expect(await storedWorkspaceIds(home)).toEqual([workspace.id]);
   });
 
-  it("reports the recorded list only when projects.json was really read", async () => {
+  it("reports every project list, and says when projects.json was not read, so a first run is watched and nothing is pruned", async () => {
+    timers.real = true;
+    for (const release of hung.release.splice(0)) release();
     const readHome = await homeWith([]);
     const setAsideHome = await mkdtemp(join(tmpdir(), "satellite-project-list-"));
     await writeFile(join(setAsideHome, "projects.json"), "{ not json");
     const missingHome = await mkdtemp(join(tmpdir(), "satellite-project-list-"));
+    const folder = await realpath(await mkdtemp(join(tmpdir(), "satellite-project-recorded-")));
+    await run("git", ["init", "-q", folder], { env: gitEnvironment(join(folder, "none")) });
     const reported = async (home: string) => {
-      const recorded = vi.fn<(projects: readonly StoredProject[]) => void>();
-      const projects = createProjects({
-        home,
-        chooseFolder: () => Promise.resolve(undefined),
-        window: () => undefined,
-        stopSessions: () => Promise.resolve(true),
-        stopProject: () => Promise.resolve(true),
-        forgetLook: () => Promise.resolve(),
-        forgetProfile: () => Promise.resolve(),
-        settleData: () => Promise.resolve(),
-        forgetData: () => Promise.resolve(),
-        recorded,
-      });
+      const recorded = vi.fn<(projects: readonly StoredProject[], wasRead: boolean) => void>();
+      const projects = projectsIn(home, { recorded });
       await projects.handlers["projects.list"]({}, owner);
-      return recorded.mock.calls.length;
+      await projects.add(folder);
+      return recorded.mock.calls.map(([list, wasRead]) => [list.map(({ path }) => path), wasRead]);
     };
-    expect(await reported(readHome)).toBe(1);
-    expect(await reported(setAsideHome)).toBe(0);
-    expect(await reported(missingHome)).toBe(0);
+    expect(await reported(readHome)).toEqual([
+      [[], true],
+      [[folder], true],
+    ]);
+    for (const home of [setAsideHome, missingHome]) {
+      expect(await reported(home)).toEqual([
+        [[], false],
+        [[folder], false],
+      ]);
+    }
   });
 });
