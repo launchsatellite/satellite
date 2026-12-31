@@ -434,6 +434,16 @@ describe("failedLines", () => {
     expect(failedLines(log).lines).toEqual(["red text", "no prefix kept", "a b c d"]);
   });
 
+  it("reads a large log of hidden characters without stalling the app", () => {
+    const log = "\u200b\n".repeat(4_000_000);
+    const started = performance.now();
+    expect(failedLines(log)).toEqual({
+      lines: Array.from({ length: 40 }, () => "[U+200B]"),
+      more: true,
+    });
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
   it("hides characters that draw as nothing", () => {
     expect(failedLines("a\u202Eb").lines[0]).toContain("[U+202E]");
   });
