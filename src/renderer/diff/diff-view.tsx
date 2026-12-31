@@ -85,6 +85,14 @@ function removedLineAt(
   return line ?? null;
 }
 
+function keepTopLine(main: editor.ICodeEditor, change: () => void): void {
+  const top = main.getScrollTop();
+  const line = top > 0 ? main.getVisibleRanges()[0]?.startLineNumber : undefined;
+  const before = line === undefined ? 0 : main.getTopForLineNumber(line);
+  change();
+  if (line !== undefined) main.setScrollTop(top + main.getTopForLineNumber(line) - before);
+}
+
 export function DiffView({
   original,
   modified,
@@ -150,8 +158,10 @@ export function DiffView({
       },
       focus: () => {
         const created = diffEditor.current;
-        if (focusedSide.current === "original") created?.getOriginalEditor().focus();
+        const side = focusedSide.current;
+        if (side === "original" && !inline) created?.getOriginalEditor().focus();
         else created?.getModifiedEditor().focus();
+        focusedSide.current = side;
       },
       step: (direction, edge) => {
         const created = diffEditor.current;
@@ -355,7 +365,11 @@ export function DiffView({
     const created = diffEditor.current;
     if (created === null) return;
     shownInline.current = inline;
-    created.updateOptions({ renderSideBySide: !inline });
+    const lay = () => {
+      created.updateOptions({ renderSideBySide: !inline });
+    };
+    if (joined.current === null) keepTopLine(created.getModifiedEditor(), lay);
+    else joined.current.keepLine(lay);
     created.getOriginalEditor().updateOptions({ ariaLabel: labels.original });
     created.getModifiedEditor().updateOptions({ ariaLabel: labels.modified });
   }, [inline, labels.original, labels.modified]);

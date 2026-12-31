@@ -182,7 +182,7 @@ export function DiffPane({
     };
   }, []);
   const keepFocus = () => {
-    if (front && inside.current && isLost()) pane.current?.focus();
+    if (front && inside.current && isLost()) (handle ?? pane.current)?.focus();
   };
   useEffect(keepFocus);
   useEffect(() => {
@@ -345,7 +345,6 @@ export function DiffPane({
           onSave={keepNote}
           onCancel={() => {
             notes.onDraft(null);
-            pane.current?.focus();
           }}
           handed={notes.handed}
           onBringBack={notes.onBringBack}

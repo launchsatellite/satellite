@@ -14,6 +14,7 @@ export interface EditorFlow {
 export interface JoinedFlow {
   measure: () => void;
   bring: RevealLines;
+  keepLine: (change: () => void) => void;
   stop: () => void;
 }
 
@@ -69,6 +70,25 @@ export function joinFlow(
       outer.dispatchEvent(new Event("scroll"));
     });
   };
+  const keepLine = (change: () => void) => {
+    const line = main.getVisibleRanges()[0]?.startLineNumber;
+    if (outer === null || block === null || line === undefined || passed() === 0) {
+      change();
+      return;
+    }
+    const fromTop = (edge: number) => edge - outer.getBoundingClientRect().top;
+    const isPast = fromTop(block.getBoundingClientRect().bottom) <= header;
+    const lineTop = () =>
+      fromTop(block.getBoundingClientRect().top) + above() + main.getTopForLineNumber(line);
+    const before = lineTop();
+    change();
+    if (isPast) return;
+    queueMicrotask(() => {
+      if (main.getModel() === null) return;
+      outer.scrollTop += lineTop() - before;
+      outer.dispatchEvent(new Event("scroll"));
+    });
+  };
   const wheel = (event: WheelEvent) => {
     if (!event.shiftKey && Math.abs(event.deltaY) >= Math.abs(event.deltaX)) {
       event.stopPropagation();
@@ -109,6 +129,7 @@ export function joinFlow(
     bring: (side, first, last) => {
       show(side, first, last, true);
     },
+    keepLine,
     stop: () => {
       outer?.removeEventListener("scroll", follow);
       host.removeEventListener("pointerdown", press, early);
