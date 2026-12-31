@@ -237,10 +237,12 @@ async function launchEnvironment(tool: Tool, options: RunOptions): Promise<Recor
 
 export function withoutAppImage(
   env: Record<string, string>,
+  launched: NodeJS.ProcessEnv = process.env,
   platform: NodeJS.Platform = process.platform,
 ): Record<string, string> {
-  const mount = env["APPDIR"] ?? "";
-  if (platform !== "linux" || env["APPIMAGE"] === undefined || !posix.isAbsolute(mount)) return env;
+  const mount = launched["APPDIR"] ?? "";
+  if (platform !== "linux" || launched["APPIMAGE"] === undefined || !posix.isAbsolute(mount))
+    return env;
   return Object.fromEntries(
     Object.entries(env).flatMap(([key, value]) => {
       if (!appImageLists.has(key)) return [[key, value]];

@@ -218,7 +218,7 @@ describe("withoutAppImage", () => {
   };
 
   it("leaves out only what lies inside the mounted AppImage, in the same order", () => {
-    expect(withoutAppImage(started, "linux")).toEqual({
+    expect(withoutAppImage(started, started, "linux")).toEqual({
       APPIMAGE: started.APPIMAGE,
       APPDIR: mount,
       PATH: `/usr/bin:${mount}4/bin:/bin`,
@@ -230,9 +230,18 @@ describe("withoutAppImage", () => {
 
   it("changes nothing outside an AppImage or on another system", () => {
     const own = { APPDIR: "/home/<name>/apps", PATH: "/home/<name>/apps/bin:/usr/bin" };
-    expect(withoutAppImage(own, "linux")).toEqual(own);
-    expect(withoutAppImage(started, "darwin")).toEqual(started);
-    expect(withoutAppImage(started, "win32")).toEqual(started);
+    expect(withoutAppImage(own, own, "linux")).toEqual(own);
+    expect(withoutAppImage(started, started, "darwin")).toEqual(started);
+    expect(withoutAppImage(started, started, "win32")).toEqual(started);
+  });
+
+  it("keeps the folders of a person whose own shell sets APPDIR", () => {
+    const own = {
+      ...started,
+      APPDIR: "/home/<name>/apps",
+      PATH: `/home/<name>/apps/bin:${mount}/usr/bin`,
+    };
+    expect(withoutAppImage(own, started, "linux")["PATH"]).toBe("/home/<name>/apps/bin");
   });
 });
 
