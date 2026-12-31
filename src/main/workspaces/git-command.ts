@@ -20,6 +20,7 @@ interface GitExtra {
   lazyFetch?: boolean;
   bytes?: boolean;
   input?: string;
+  answersOnExit?: boolean;
 }
 
 export const gitReadMs = gitReadTimeoutMs;

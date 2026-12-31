@@ -86,7 +86,7 @@ export function createProjectClone({ home, choose, add, hold, run }: CloneOption
       const ended = await run(
         "git",
         [...safeConfig, "clone", "--quiet", "--no-recurse-submodules", "--", address, path],
-        { timeoutMs: cloneLimitMs, signal },
+        { timeoutMs: cloneLimitMs, signal, answersOnExit: true },
       );
       if (ended === undefined) return "missing";
       if (ended.exitCode === 0) return "cloned";
