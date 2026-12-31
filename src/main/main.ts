@@ -299,7 +299,7 @@ async function refuseWithoutSandbox(): Promise<void> {
     await app.whenReady();
     dialog.showErrorBox(
       "Satellite needs its sandbox to start",
-      "This system didn't give Satellite the sandbox that keeps what it shows away from your files, so it is quitting. On Ubuntu or Debian, install the deb from launchsatellite.com. On another system, allow unprivileged user namespaces and start Satellite again. Your projects and workspaces stay as they are.",
+      "Satellite was started without the sandbox that keeps what it shows away from your files, so it is quitting. Your projects and workspaces stay as they are.\n\nIf your menu entry or command adds --no-sandbox, or ELECTRON_DISABLE_SANDBOX is set, remove that and start Satellite again.\n\nOtherwise your system blocks the sandbox for an AppImage. On Ubuntu or Debian, install the deb from launchsatellite.com. On another system, allow unprivileged user namespaces.",
     );
   }
   failStart(new Error("It was started without its sandbox."));
