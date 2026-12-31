@@ -229,6 +229,41 @@ describe("createWebTerminals", () => {
     expect(exits(heard)).toBe(true);
   });
 
+  it("asks for no pass during a pause Vercel asked for, and gives up when it never ends", async () => {
+    const { sockets, heard, asked, terminals } = await opened();
+    const problem = { kind: "limit", waitMs: 120_000 } as const;
+    asked.mockResolvedValue({ ok: false, problem });
+    drop(sockets[0]);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(asked).toHaveBeenCalledTimes(2);
+    terminals.seen(false);
+    terminals.seen(true);
+    await vi.advanceTimersByTimeAsync(119_999);
+    expect(asked).toHaveBeenCalledTimes(2);
+    for (const passes of [3, 4, 5]) {
+      expect(exits(heard)).toBe(false);
+      await vi.advanceTimersByTimeAsync(passes === 3 ? 1 : 120_000);
+      expect(asked).toHaveBeenCalledTimes(passes);
+    }
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(exits(heard)).toBe(true);
+    expect(asked).toHaveBeenCalledTimes(6);
+  });
+
+  it("dials once after a pause, and not at all for a tab closed or a copy moved on meanwhile", async () => {
+    for (const change of ["none", "closed", "moved"]) {
+      const { state, sockets, asked, terminals } = await opened();
+      const problem = { kind: "limit", waitMs: 120_000 } as const;
+      asked.mockResolvedValueOnce({ ok: false, problem });
+      drop(sockets[0]);
+      await vi.advanceTimersByTimeAsync(1000);
+      if (change === "closed") terminals.close({ id });
+      if (change === "moved") state.copy = { ...copy, session: "ses_2" };
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect([change, asked.mock.calls.length]).toEqual([change, change === "none" ? 3 : 2]);
+    }
+  });
+
   it("spends no try without a network and dials once it is back", async () => {
     const { sockets, heard, asked, terminals } = await opened();
     drop(sockets[0]);

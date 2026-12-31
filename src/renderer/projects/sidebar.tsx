@@ -67,6 +67,7 @@ interface SidebarProps {
   cloning: { id: string; name: string } | null;
   onClone: (copy: CloudCopyView) => void;
   onCancelClone: () => void;
+  held: boolean;
   onConnect: (() => void) | undefined;
   cloudInFront: (projectId: string) => boolean;
   onSwap: (projectId: string, toCloud: boolean) => void;
@@ -882,6 +883,7 @@ export function Sidebar({
   cloning,
   onClone,
   onCancelClone,
+  held,
   onConnect,
   cloudInFront,
   onSwap,
@@ -993,7 +995,7 @@ export function Sidebar({
           icon="search"
           text="Search or run a command"
           testId="open-command-menu"
-          className="mb-[14px] w-full bg-hover text-dim hover:text-fg2"
+          className="mb-[14px] w-full bg-hover text-dim hover:not-data-disabled:text-fg2"
         />
       </div>
       <div
@@ -1101,6 +1103,7 @@ export function Sidebar({
                                 label={`New workspace in ${name}`}
                                 tooltip={`New workspace in ${name}`}
                                 testId={row.newWorkspaceTestId}
+                                disabled={held}
                                 onClick={() => {
                                   onNewWorkspace(id);
                                 }}
@@ -1111,6 +1114,7 @@ export function Sidebar({
                               testId={row.testId}
                               missing={missing}
                               pinned={group.pinned}
+                              held={held}
                               onPin={() => {
                                 onPin(id, !group.pinned);
                               }}

@@ -129,6 +129,7 @@ export function createWebTerminals(
 ) {
   const open = new Map<string, Terminal>();
   let isShown = true;
+  let pausedUntil = 0;
   let hiding: ReturnType<typeof setTimeout> | undefined;
 
   const isLive = (one: Terminal): boolean => open.get(one.id) === one;
@@ -223,17 +224,30 @@ export function createWebTerminals(
     one.session = copy.session;
     one.isDialing = true;
     const reply = await api.pass(copy.id, copy.session, one.closed.signal);
+    if (!reply.ok && reply.problem.kind === "limit") {
+      pausedUntil = Math.max(pausedUntil, Date.now() + reply.problem.waitMs);
+    }
     const outcome = !isLive(one) || !reply.ok ? refusalOf(reply) : await connect(one, reply.value);
     one.isDialing = false;
     if ((outcome === "asleep" || outcome === "changed") && isLive(one)) copies.lookAgain();
     return outcome;
   };
 
+  const dialIn = (one: Terminal, ms: number) => {
+    clearTimeout(one.waits);
+    one.waits = setTimeout(() => void dialAgain(one), ms);
+  };
+
   const dialAgain = async (one: Terminal) => {
     if (!isShown || !navigator.onLine || one.isDialing || one.socket !== null) return;
+    const pauseMs = pausedUntil - Date.now();
+    if (pauseMs > 0) {
+      dialIn(one, pauseMs);
+      return;
+    }
     const outcome = await dial(one);
     if (!isLive(one) || outcome === "open") return;
-    if (outcome === "busy") one.waits = setTimeout(() => void dialAgain(one), busyMs);
+    if (outcome === "busy") dialIn(one, busyMs);
     else if (outcome === "failed") redial(one);
     else end(one, 1, "unexpected");
   };
@@ -247,7 +261,7 @@ export function createWebTerminals(
       return;
     }
     one.tries += 1;
-    one.waits = setTimeout(() => void dialAgain(one), wait);
+    dialIn(one, wait);
   };
 
   const tellKey = (one: Terminal, data: string) => {
