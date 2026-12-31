@@ -489,6 +489,7 @@ function worktreeStep(context: CreationContext, shared: Shared): CreationStepRun
           signal,
           {
             lazyFetch: true,
+            answersOnExit: true,
           },
         ),
       );
