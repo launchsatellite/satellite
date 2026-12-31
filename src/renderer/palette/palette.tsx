@@ -225,7 +225,7 @@ export function Palette({
       .getElementById(listId)
       ?.querySelector("[aria-selected='true']")
       ?.scrollIntoView({ block: "nearest" });
-  }, [listId, activeKey, mode, query, files.paths]);
+  }, [listId, activeKey, active, mode, query, files.paths]);
 
   const runOption = (option: PaletteOption) => {
     release.current?.();
