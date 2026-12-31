@@ -1,3 +1,4 @@
+import { Button } from "@base-ui/react/button";
 import { useEffect, useState } from "react";
 import type { UsageLimit, UsageLimits } from "../../shared/bridge-contract.ts";
 import type { ProfileTool } from "../../shared/profiles.ts";
@@ -13,6 +14,7 @@ interface UsageMetersProps {
   tool: ProfileTool;
   profile: string | null;
   limits: UsageLimits | null;
+  held: boolean;
   onOpen: () => void;
 }
 
@@ -79,7 +81,7 @@ function MeterRow({
   );
 }
 
-export function UsageMeters({ tool, profile, limits: read, onOpen }: UsageMetersProps) {
+export function UsageMeters({ tool, profile, limits: read, held, onOpen }: UsageMetersProps) {
   const now = useSharedNow();
   const limits = currentLimits(read, now);
   if (limits === null) return null;
@@ -88,17 +90,19 @@ export function UsageMeters({ tool, profile, limits: read, onOpen }: UsageMeters
   const words = `${account}. ${limitsSentence(limits, now)}`;
   return (
     <Tooltip text={words}>
-      <button
+      <Button
         type="button"
+        disabled={held}
+        focusableWhenDisabled
         aria-label={`Usage limits. ${words}`}
         data-testid="usage-limits"
         data-tool={tool}
         onClick={onOpen}
-        className={`mb-[2px] flex w-full flex-col justify-center px-2 py-[5px] text-left leading-none ${rowLook(false)} ${rowRing}`}
+        className={`mb-[2px] flex w-full flex-col justify-center px-2 py-[5px] text-left leading-none data-disabled:opacity-[0.38] ${rowLook(false)} ${rowRing}`}
       >
         <MeterRow label="5H" limit={limits.hours} name={name} now={now} />
         <MeterRow label="WEEK" limit={limits.week} name={name} now={now} />
-      </button>
+      </Button>
     </Tooltip>
   );
 }

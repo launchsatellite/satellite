@@ -300,7 +300,8 @@ export function createCloudCopies(
     const { saved } = copy;
     if (saved === null) return undefined;
     const known = ends.get(saved);
-    if (known !== undefined) return known;
+    const hasPassed = typeof known === "number" && known !== filesGoneAt && known <= Date.now();
+    if (known !== undefined && !hasPassed) return known;
     const end = await savedEnd(client, copy);
     if (end !== undefined) ends.set(saved, end);
     return end;

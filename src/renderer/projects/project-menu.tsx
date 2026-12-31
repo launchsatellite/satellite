@@ -17,6 +17,7 @@ interface ProjectMenuProps {
   testId: string;
   missing: boolean;
   pinned: boolean;
+  held: boolean;
   onPin: () => void;
   onNewWorkspace: () => void;
   onAddCloudCopy: (() => void) | undefined;
@@ -43,12 +44,14 @@ function CloudItems({
   copy,
   testId,
   removeLabel,
+  held,
   onConnect,
   onChoose,
 }: {
   copy: CloudCopyView;
   testId: string;
   removeLabel: string;
+  held: boolean;
   onConnect: (() => void) | undefined;
   onChoose: (act: CopyAct) => () => void;
 }) {
@@ -64,6 +67,7 @@ function CloudItems({
         <MenuItem
           label="Connect Vercel"
           testId={`menu-${testId}-cloud-connect`}
+          disabled={held}
           onClick={onConnect}
         />
       )}
@@ -156,6 +160,7 @@ export function ProjectMenu({
   testId,
   missing,
   pinned,
+  held,
   onPin,
   onNewWorkspace,
   onAddCloudCopy,
@@ -174,13 +179,13 @@ export function ProjectMenu({
     key: "agents",
     icon: "agents",
     label: "Show its agents",
-    run: onShowAgents,
+    run: held ? undefined : onShowAgents,
   };
   const settings: Item = {
     key: "settings",
     icon: "settings",
     label: "Project settings",
-    run: onSettings,
+    run: held ? undefined : onSettings,
   };
   const cloneItem: Item | undefined =
     clone &&
@@ -202,7 +207,7 @@ export function ProjectMenu({
       key: "new-workspace",
       icon: "plus",
       label: "New workspace",
-      run: missing ? undefined : onNewWorkspace,
+      run: missing || held ? undefined : onNewWorkspace,
     },
     ...(onAddCloudCopy === undefined || !opensPage
       ? []
@@ -211,7 +216,7 @@ export function ProjectMenu({
             key: "cloud",
             icon: "cloud",
             label: copy === undefined ? "Add a cloud copy" : "Show its cloud steps",
-            run: missing ? undefined : onAddCloudCopy,
+            run: missing || held ? undefined : onAddCloudCopy,
           } as const,
         ]),
     showAgents,
@@ -257,6 +262,7 @@ export function ProjectMenu({
                 copy={copy}
                 testId={testId}
                 removeLabel={removeLabel}
+                held={held}
                 onConnect={onConnect === undefined ? undefined : choose(onConnect)}
                 onChoose={(act) =>
                   choose(
@@ -276,6 +282,7 @@ export function ProjectMenu({
               <MenuItem
                 label="Remove this project…"
                 testId={`menu-${testId}-remove`}
+                disabled={held}
                 danger
                 onClick={choose(onRemove)}
               />
@@ -305,6 +312,7 @@ export function CopyMenu({
           copy={copy}
           testId={testId}
           removeLabel="Remove from the cloud…"
+          held={false}
           onConnect={undefined}
           onChoose={(act) =>
             choose(

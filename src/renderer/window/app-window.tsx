@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type SetStateAction,
+} from "react";
 import {
   type CloudCopyView,
   interfaceLimits,
@@ -337,7 +345,20 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   } = sessions;
   const closing = useCloseSession(sessions);
   const askToCloseSession = closing.ask;
-  const [openPage, setPage] = useState<Shown | null>(null);
+  const [{ openPage, creating }, setShownPage] = useState<{
+    openPage: Shown | null;
+    creating: boolean;
+  }>({ openPage: null, creating: false });
+  const setPage = useCallback((next: SetStateAction<Shown | null>) => {
+    setShownPage((current) =>
+      current.creating
+        ? current
+        : { ...current, openPage: typeof next === "function" ? next(current.openPage) : next },
+    );
+  }, []);
+  const setCreating = useCallback((busy: boolean) => {
+    setShownPage((current) => ({ ...current, creating: busy }));
+  }, []);
   const [landed, setLanded] = useState(0);
   const pageRepo =
     openPage?.kind === "repo" ? projects?.find(({ id }) => id === openPage.projectId) : undefined;
@@ -353,7 +374,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     (openPage?.kind === "repo" && pageRepo === undefined) ||
     (openPage?.kind === "cloud-copy" && (cloudProject === undefined || cloud === null));
   const page = gone ? null : openPage;
-  if (openPage?.kind === "new-workspace" && projects?.length === 0) setPage(null);
+  if (openPage?.kind === "new-workspace" && !creating && projects?.length === 0) setPage(null);
   if (openPage?.kind === "copy-settings" && pageAlone === undefined) {
     const paired = signedOut ? undefined : projectOf(openPage.copyId);
     if (paired === undefined) {
@@ -363,15 +384,17 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       setPage({ kind: "repo", projectId: paired, section: "project-cloud" });
     }
   }
-  const addCloudCopy = useCallback((projectId: string) => {
-    setPage({ kind: "cloud-copy", projectId });
-  }, []);
+  const addCloudCopy = useCallback(
+    (projectId: string) => {
+      setPage({ kind: "cloud-copy", projectId });
+    },
+    [setPage],
+  );
   const connectCloud = signedOut
     ? () => {
         setPage({ kind: "settings", section: "settings-cloud" });
       }
     : undefined;
-  const [creating, setCreating] = useState(false);
   const [archiving, setArchiving] = useState<{
     project: ProjectView;
     workspace: WorkspaceView;
@@ -408,13 +431,16 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   }, []);
   const closePage = useCallback(() => {
     setPage(null);
-  }, []);
+  }, [setPage]);
   const showProfiles = useCallback(() => {
     setPage({ kind: "settings", section: "settings-profiles" });
-  }, []);
-  const openProfile = useCallback((id: string | null) => {
-    setPage({ kind: "profile", id, key: crypto.randomUUID() });
-  }, []);
+  }, [setPage]);
+  const openProfile = useCallback(
+    (id: string | null) => {
+      setPage({ kind: "profile", id, key: crypto.randomUUID() });
+    },
+    [setPage],
+  );
   const askAboutLink = useCallback((address: string, description: string) => {
     setAsking({ address, description });
   }, []);
@@ -697,10 +723,10 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
         return next;
       });
       setChecking(false);
-      setPage((shown) => (creating ? shown : null));
+      setPage(null);
       update((current) => ({ ...current, selected: ref }), true);
     },
-    [update, creating, projectOf],
+    [update, setPage, projectOf],
   );
   const select = useCallback(
     (ref: WorkspaceRef) => {
@@ -803,33 +829,35 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     [dismissToast, showSidebar, drop, open],
   );
   const folderOver = useFolderDrop({ zoneOf: folderZone, onFolder: dropFolder, notify });
-  const showAgents = useCallback((view: AgentsView) => {
-    setAgentsView(view);
-    setChecking(false);
-    if (view === "list") {
-      setBoardView(null);
-      setPage({ kind: "agents" });
-      return;
-    }
-    setPage(null);
-    setRailUnfolded(false);
-    setBoardView((shown) => shown ?? { filled: false });
-  }, []);
+  const showAgents = useCallback(
+    (view: AgentsView) => {
+      setAgentsView(view);
+      setChecking(false);
+      if (view === "list") {
+        setBoardView(null);
+        setPage({ kind: "agents" });
+        return;
+      }
+      setPage(null);
+      setRailUnfolded(false);
+      setBoardView((shown) => shown ?? { filled: false });
+    },
+    [setPage],
+  );
   const closeAgents = useCallback(() => {
     setPage((shown) => (shown?.kind === "agents" ? null : shown));
     setBoardView(null);
-  }, []);
+  }, [setPage]);
   const [boardAsked, askBoardFocus] = useState(0);
   const boardFocused = useRef<number | null>(null);
   const showProjectAgents = useCallback(
     (projectId: string) => {
-      if (creating) return;
       setPalette(null);
       changeFilter([projectId]);
       askBoardFocus((count) => count + 1);
       showAgents(agentsView);
     },
-    [creating, agentsView, showAgents, changeFilter],
+    [agentsView, showAgents, changeFilter],
   );
   useEffect(() => {
     if (!boardShown) {
@@ -1048,8 +1076,8 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   );
   const leave = useCallback(() => {
     setBoardView(null);
-    setPage((shown) => (creating ? shown : null));
-  }, [creating]);
+    setPage(null);
+  }, [setPage]);
   const tabs = useCentreTabs({
     here: changesHere,
     gitHere,
@@ -1298,15 +1326,15 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
     [allSessions, moveTab],
   );
   const settingsShown = page?.kind === "settings";
-  const modal =
+  const asks =
     archiving !== null ||
     archivingMerged !== null ||
     removing !== null ||
     closing.question !== null ||
     asking !== null ||
     pasting !== null ||
-    askedAct !== null ||
-    creating;
+    askedAct !== null;
+  const modal = asks || creating;
   const liveTerminals = liveIn(
     allSessions.filter((tab) => !cloudPlaces.copies.has(tab.workspace.projectId)),
   );
@@ -1376,22 +1404,20 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   );
   const removeFromWindow = useCallback(
     (project: ProjectView) => {
-      if (creating) return;
       if (pageRepo?.id !== project.id) closePage();
       askRemove(project);
     },
-    [creating, pageRepo, closePage, askRemove],
+    [pageRepo, closePage, askRemove],
   );
   const openAbout = useCallback(
     (project: ProjectView) => {
-      if (creating) return;
       setPage(
         alone.has(project.id)
           ? { kind: "copy-settings", copyId: project.id }
           : { kind: "repo", projectId: project.id },
       );
     },
-    [creating, alone],
+    [setPage, alone],
   );
   const askArchive = useCallback((project: ProjectView, workspace: WorkspaceView) => {
     setArchiving({ project, workspace });
@@ -1543,7 +1569,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   );
   const openFromInbox = useCallback(
     (target: InboxTarget) => {
-      if (modal) return;
+      if (asks) return;
       setPalette(null);
       if (tiles.some((tile) => sameRef(target.workspace, tile.ref))) choose(target.workspace);
       else select(target.workspace);
@@ -1565,7 +1591,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       focusSession(target.terminalId);
     },
     [
-      modal,
+      asks,
       tiles,
       choose,
       select,
@@ -1593,11 +1619,10 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
   );
   const newWorkspace = useCallback(
     (projectId: string) => {
-      if (creating) return;
       setPalette(null);
       setPage({ kind: "new-workspace", projectId });
     },
-    [creating],
+    [setPage],
   );
   const created = (
     project: ProjectView,
@@ -1675,7 +1700,17 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
       refresh();
       notify(forgotSentence(name, forgot, worktrees), "notice");
     },
-    [state.selected, remove, forgetProject, reviewNotes, changeFilter, update, refresh, notify],
+    [
+      state.selected,
+      remove,
+      forgetProject,
+      reviewNotes,
+      changeFilter,
+      setPage,
+      update,
+      refresh,
+      notify,
+    ],
   );
   const closeRemoving = useCallback(() => {
     setRemoving(null);
@@ -1916,7 +1951,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
           setPage({ kind: "settings" });
         }
       }),
-    [],
+    [setPage],
   );
   const takeStep = (taken: NextStepKind) => {
     if (taken === "archive") registry.get("workspace.archive")?.run();
@@ -2198,6 +2233,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
           onKeep={() => {
             keepCopy(copyHere);
           }}
+          held={creating}
           onSettings={
             copyHere.repository === null
               ? undefined
@@ -2386,6 +2422,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                 cloning={cloudActs.cloning}
                 onClone={cloudActs.cloneCopy}
                 onCancelClone={cloudActs.cancelClone}
+                held={creating}
                 onConnect={connectCloud}
                 cloudInFront={cloudInFront}
                 onSwap={swapPlace}
@@ -2434,6 +2471,7 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
                       tool={accountHere.tool}
                       profile={accountHere.profile}
                       limits={limitsHere}
+                      held={creating}
                       onOpen={showProfiles}
                     />
                   )
