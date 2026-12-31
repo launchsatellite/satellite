@@ -47,6 +47,10 @@ async function standInFetch(input: string | URL | Request, init?: RequestInit): 
     args: ["fetch", method, `${address.host}${address.pathname}`],
   });
   if (address.hostname === "127.0.0.1") {
+    if (isMarked("login-unsure")) {
+      rmSync(join(home, "login-unsure"));
+      return new Response("down", { status: 502 });
+    }
     return guarded === "true"
       ? new Response(null, { status: 302, headers: { location: login } })
       : new Response("open");

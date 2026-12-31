@@ -58,7 +58,15 @@ export async function behindLogin({ headers }: Request, isFresh = false): Promis
   const host = headers.get("host") ?? "";
   if (!isFresh && Date.now() < (proven.get(host) ?? 0)) return;
   proven.clear();
-  if (!(await asksForLogin(host, loginMs).catch(() => false))) {
+  const asks = await asksForLogin(host, loginMs).catch(() => undefined);
+  if (asks === undefined) {
+    throw new WebRefusal(
+      502,
+      "failed",
+      "Satellite couldn't check your Vercel login in front of this page just now, so it did nothing.",
+    );
+  }
+  if (!asks) {
     throw new WebRefusal(
       503,
       "refused",

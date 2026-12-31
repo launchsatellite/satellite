@@ -152,6 +152,8 @@ function vercel({
     if (address.host !== "api.vercel.com") {
       const headers = { location: login };
       if (login === "down") return Promise.reject(new Error("no answer"));
+      const answered = Number(login);
+      if (answered > 0) return Promise.resolve(new Response(null, { status: answered }));
       return Promise.resolve(new Response(null, login === "" ? {} : { status: 302, headers }));
     }
     const path = address.pathname.replace("/v2/sandboxes", "") || "/";
@@ -266,12 +268,30 @@ describe("the web app's function", () => {
       );
       expect(sent).toEqual([]);
     }
-    for (const [n, login] of ["", "https://evil.example/sso-api", "down"].entries()) {
+    for (const [n, login] of ["", "https://evil.example/sso-api", "404"].entries()) {
       const { sent } = vercel({ login });
       const open = `open-${String(n)}.vercel.app`;
       const answer = await call({ call: "list" }, { host: open, origin: `https://${open}` });
       expect([answer.status, answer.error?.code]).toEqual([503, "refused"]);
       expect(sent).toEqual([]);
+    }
+  });
+
+  it("refuses a request whose login check failed, says it can be asked again and trusts nothing from it", async () => {
+    vi.spyOn(console, "error").mockReturnValue();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(2_000_000);
+    for (const login of ["down", "429", "502"]) {
+      vercel();
+      expect((await call({ call: "list" })).status).toBe(200);
+      clock.mockReturnValue(Date.now() + 10_001);
+      const { sent } = vercel({ login });
+      for (const asked of [{ call: "list" }, { call: "stop", ...on }]) {
+        const { status, error } = await call(asked);
+        expect([login, status, error?.code]).toEqual([login, 502, "failed"]);
+      }
+      expect(sent).toEqual([]);
+      vercel({ login: "" });
+      expect((await call({ call: "list" })).status).toBe(503);
     }
   });
 
