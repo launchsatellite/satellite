@@ -2,6 +2,7 @@ import { inDeck } from "../../shared/deck.ts";
 import { placesWords } from "../deck/deck-view.ts";
 import { useEffect, useState, type ReactNode } from "react";
 import type { ProjectView } from "../../shared/bridge-contract.ts";
+import { projectLabel, repeatedNames } from "../../shared/project-names.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { ageReadout, ageWords } from "../processes/process-words.ts";
 import { chipLook } from "../ui/chip.ts";
@@ -136,7 +137,9 @@ function sections(
       };
     });
   }
+  const repeated = repeatedNames(projects);
   return shown.map((project) => {
+    const name = projectLabel(project, repeated);
     const listed = rows
       .filter((row) => row.agent.ref.projectId === project.id)
       .sort(
@@ -145,12 +148,12 @@ function sections(
       );
     return {
       key: project.id,
-      title: visibleText(project.name),
+      title: visibleText(name),
       head: (
         <>
           <ProjectTile projectId={project.id} size={14} />
           <span dir="ltr" className="min-w-0 truncate [unicode-bidi:isolate]">
-            <VisibleName text={project.name} />
+            <VisibleName text={name} />
           </span>
           <span className="font-pixel uppercase">{listed.length}</span>
         </>

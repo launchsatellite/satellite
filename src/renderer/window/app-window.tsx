@@ -67,7 +67,12 @@ import {
   usePullRequests,
   type PullRequestEntry,
 } from "../pull-request/use-pull-requests.ts";
-import { repeatedNames, shownParent, shownProject } from "../../shared/project-names.ts";
+import {
+  projectLabel,
+  repeatedNames,
+  shownParent,
+  shownProject,
+} from "../../shared/project-names.ts";
 import { visibleText } from "../../shared/visible-text.ts";
 import { useProjects, workspaceLabel } from "../projects/use-projects.ts";
 import { holderOf, workspaceGroups } from "../projects/workspace-groups.ts";
@@ -1360,10 +1365,9 @@ export function AppWindow({ initial, frame, agents: saved, notices }: AppWindowP
 
   const askRemove = useCallback(
     (project: ProjectView) => {
-      const parent = shownParent(project, repeatedNames(projects ?? []));
       setRemoving({
         projectId: project.id,
-        name: parent === undefined ? project.name : `${project.name} in ${parent}`,
+        name: projectLabel(project, repeatedNames(projects ?? [])),
         worktrees: project.worktrees,
         ...runningHere(project, allSessions, (ref) => localProcesses.rowsOf(ref).length),
       });

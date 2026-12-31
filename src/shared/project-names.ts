@@ -30,6 +30,11 @@ export function shownParent(
   return repeated.has(readAs(project.name)) && project.parent !== "" ? project.parent : undefined;
 }
 
+export function projectLabel(project: NamedProject, repeated: ReadonlySet<string>): string {
+  const parent = shownParent(project, repeated);
+  return parent === undefined ? project.name : `${project.name} in ${parent}`;
+}
+
 export function shownProject(project: NamedProject, repeated: ReadonlySet<string>): string {
   const name = noticeName(project.name.normalize("NFC"), "Unnamed");
   const parent = shownParent(project, repeated);
