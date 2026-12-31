@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { basename, join } from "node:path";
+import { readdir, readFile, realpath } from "node:fs/promises";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { z } from "zod";
 import type { StoredProject } from "../../main/projects/projects-file.ts";
 import type { ProjectStore } from "../../main/projects/project-list.ts";
@@ -61,26 +62,51 @@ export function folderKey(path: string): string {
   ].join("-");
 }
 
+async function linkedFolder(record: string): Promise<string[]> {
+  const read = (name: string) =>
+    readFile(join(record, name), "utf8").then(
+      (text) => text.trimEnd(),
+      () => "",
+    );
+  const [link, locked] = await Promise.all([read("gitdir"), read("locked")]);
+  const isMade = basename(link) === ".git" && locked !== "initializing";
+  if (!isMade || !existsSync(resolve(record, link))) return [];
+  const folder = dirname(link);
+  return [isAbsolute(link) ? folder : await realpath(resolve(record, folder))];
+}
+
+async function linkedFolders(path: string): Promise<string[]> {
+  const records = join(path, ".git", "worktrees");
+  const names = await readdir(records).catch(() => []);
+  const found = await Promise.all(
+    names.map((name) => linkedFolder(join(records, name)).catch(() => [])),
+  );
+  return found.flat().toSorted();
+}
+
+async function worktreesOf(path: string): Promise<{ path: string; branch: string }[]> {
+  const listed = await listWorktrees(path);
+  if (listed === undefined) {
+    return (await linkedFolders(path)).map((folder) => ({ path: folder, branch: detachedName }));
+  }
+  return listed.worktrees
+    .slice(1)
+    .filter(({ prunable, initializing }) => !prunable && !initializing)
+    .map(({ path: folder, branch }) => ({ path: folder, branch: branch ?? detachedName }));
+}
+
 export async function storedProject(record: CopyRecord): Promise<StoredProject> {
   const path = projectFolder(record.repository);
   const id = record.repository === null ? deckId : record.copy;
   if (record.repository === null) return { id, path, workspaces: [] };
-  const listed = await listWorktrees(path);
-  const limit = bridgeLimits.outsideWorktreesPerProject;
-  const workspaces = (listed?.worktrees.slice(1) ?? [])
-    .flatMap(({ path: folder, branch, prunable, initializing }) =>
-      prunable || initializing
-        ? []
-        : [
-            {
-              id: folderKey(folder),
-              name: shownWorktreeName(basename(folder)),
-              path: folder,
-              branch: branch ?? detachedName,
-            },
-          ],
-    )
-    .slice(0, limit);
+  const workspaces = (await worktreesOf(path))
+    .slice(0, bridgeLimits.outsideWorktreesPerProject)
+    .map(({ path: folder, branch }) => ({
+      id: folderKey(folder),
+      name: shownWorktreeName(basename(folder)),
+      path: folder,
+      branch,
+    }));
   return { id, path, workspaces };
 }
 

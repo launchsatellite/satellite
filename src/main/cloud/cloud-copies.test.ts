@@ -272,6 +272,9 @@ function cloudWith({
   const keepFiles = () => {
     losesFiles = false;
   };
+  const loseFiles = () => {
+    losesFiles = true;
+  };
   const hold = (path: string) => {
     let release: () => void = () => undefined;
     const late = new Promise<void>((resolve) => {
@@ -296,6 +299,7 @@ function cloudWith({
   return {
     setWork,
     keepFiles,
+    loseFiles,
     hold,
     pause,
     replace,
@@ -966,6 +970,18 @@ describe("cloud copies", () => {
     await late.copies.act(id, "wake", seen(""));
     expect(late.requests.some(resumes)).toBe(true);
     await late.copies.stop();
+  });
+
+  it("asks Vercel again once a sleeping copy's date passed, so gone files read as gone", async () => {
+    const { copies, loseFiles, shown } = await kept({ savedUntil: 9 });
+    await copies.act(id, "stop", seen(""));
+    expect(shown()?.deletedAt).toBe(9);
+    loseFiles();
+    clock.minute();
+    await vi.waitFor(() => {
+      expect(shown()?.deletedAt).toBe(0);
+    });
+    await copies.stop();
   });
 
   it("removes a copy shown as deleted only while Vercel still says its files are gone", async () => {
