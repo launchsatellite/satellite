@@ -103,6 +103,31 @@ describe.skipIf(process.platform === "win32")("the script in a copy", () => {
     });
   }, 60_000);
 
+  it("keeps a copy's worktrees when git can't list them, and never answers without them", () => {
+    const { home, git, call, report } = machine();
+    call("prepare", { ...prepared, setup: "" });
+    call("make", {});
+    const folder = join(home, "projects", "shop");
+    git(folder, "worktree", "add", "-q", "-b", "fix/cart", ".claude/worktrees/cart");
+    const real = execFileSync("/bin/sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+    const busy = `#!/bin/sh\ncase "$*" in *"worktree list"*) exit 1 ;; esac\nexec '${real}' "$@"\n`;
+    writeFileSync(join(home, "bin", "git"), busy, { mode: 0o755 });
+    const first = call("report", { since: null, waitMs: 0 });
+    expect([first.status, first.stdout]).toEqual([1, ""]);
+    rmSync(join(home, "bin", "git"));
+    const key = report().workspaces[1]?.key;
+    writeFileSync(join(home, "bin", "git"), busy, { mode: 0o755 });
+    const seen = report();
+    expect(seen.workspaces).toMatchObject([
+      { key: "main", branch: "main" },
+      { key, name: "cart", branch: null },
+    ]);
+    expect(seen.unpushed).toBeNull();
+    const request = { workspace: { projectId: copy, workspace: key }, folders: [""] };
+    const files = call("ask", { channel: "files.list", request });
+    expect(JSON.parse(files.stdout)).toMatchObject({ ok: true });
+  }, 60_000);
+
   it("compares with the pull request's base in the asks that follow its read", () => {
     const { home, git, call } = machine();
     git(join(home, "seed"), "branch", "dev");

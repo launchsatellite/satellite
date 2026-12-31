@@ -32,6 +32,8 @@ const copyRecord = z.object({
 });
 export const recordFile = join(kitHome, "copy.json");
 export const variablesFile = join(kitHome, "variables.json");
+const worktreesFile = join(kitHome, "worktrees.json");
+const keptWorktrees = z.array(z.strictObject({ path: z.string(), branch: z.string() }));
 const nameChars = 255;
 const gitMs = 30_000;
 const submodulesMs = 10_000;
@@ -61,26 +63,36 @@ export function folderKey(path: string): string {
   ].join("-");
 }
 
+async function worktreesOf(path: string): Promise<z.output<typeof keptWorktrees>> {
+  const [listed, before] = await Promise.all([
+    listWorktrees(path),
+    readJson(worktreesFile, keptWorktrees),
+  ]);
+  if (listed === undefined) {
+    if (before === undefined) throw new Error("Git couldn't list the worktrees.");
+    return before;
+  }
+  const worktrees = listed.worktrees
+    .slice(1)
+    .filter(({ prunable, initializing }) => !prunable && !initializing)
+    .map(({ path: folder, branch }) => ({ path: folder, branch: branch ?? detachedName }))
+    .slice(0, bridgeLimits.outsideWorktreesPerProject);
+  if (JSON.stringify(worktrees) !== JSON.stringify(before)) {
+    await writeJson(worktreesFile, worktrees).catch(() => undefined);
+  }
+  return worktrees;
+}
+
 export async function storedProject(record: CopyRecord): Promise<StoredProject> {
   const path = projectFolder(record.repository);
   const id = record.repository === null ? deckId : record.copy;
   if (record.repository === null) return { id, path, workspaces: [] };
-  const listed = await listWorktrees(path);
-  const limit = bridgeLimits.outsideWorktreesPerProject;
-  const workspaces = (listed?.worktrees.slice(1) ?? [])
-    .flatMap(({ path: folder, branch, prunable, initializing }) =>
-      prunable || initializing
-        ? []
-        : [
-            {
-              id: folderKey(folder),
-              name: shownWorktreeName(basename(folder)),
-              path: folder,
-              branch: branch ?? detachedName,
-            },
-          ],
-    )
-    .slice(0, limit);
+  const workspaces = (await worktreesOf(path)).map(({ path: folder, branch }) => ({
+    id: folderKey(folder),
+    name: shownWorktreeName(basename(folder)),
+    path: folder,
+    branch,
+  }));
   return { id, path, workspaces };
 }
 
