@@ -72,6 +72,7 @@ interface Kept<T> {
 
 const fileVersion = 1;
 const handledLimit = 20;
+const lostUnlisted = "project-profiles.json lost, projects unlisted";
 const removingLimit = 20;
 const folderTries = 100;
 const folder = z.string().min(1).max(profileLimits.folderChars);
@@ -233,7 +234,7 @@ export function createProfileStore({
   ) => ({
     version: fileVersion,
     used: next,
-    ...(nextDoubted.size > 0 ? { doubted: [...nextDoubted] } : {}),
+    ...(nextDoubted.size > 0 ? { doubted: [...nextDoubted].slice(0, projectLimit) } : {}),
     ...(handled.length > 0 ? { handled } : {}),
     ...(nextRemoving.size > 0
       ? {
@@ -250,10 +251,13 @@ export function createProfileStore({
     const kind = await loadUsed();
     const copies = [...(await setAsideCopies(profilesFile)), ...(await setAsideCopies(usedFile))];
     const lost = kind === "missing" && profiles.length > 0;
-    if (!lost && copies.every((copy) => handled.includes(copy))) return;
-    let known: readonly { id: string }[];
+    const owed = lost || handled.includes(lostUnlisted);
+    if (!owed && copies.every((copy) => handled.includes(copy))) return;
+    let listed: readonly { id: string }[];
+    let known: ReadonlySet<string> | undefined;
     try {
-      known = await store.list();
+      listed = await store.list();
+      known = await knownIds();
       if (!(await store.writable())) throw new Error("projects.json could not be read");
     } catch (error) {
       console.error("Satellite could not list the projects to doubt", error);
@@ -263,10 +267,13 @@ export function createProfileStore({
     }
     doubtAll = false;
     const moving = new Set([...removing.values()].flat());
-    const listed = new Set(known.map(({ id }) => id));
-    doubted = new Set([...doubted].filter((id) => listed.has(id)));
-    for (const { id } of known) {
+    doubted = new Set([...doubted].filter((id) => known === undefined || known.has(id)));
+    for (const { id } of listed) {
       if (!moving.has(id) && !used.some(({ projectId }) => projectId === id)) doubted.add(id);
+    }
+    if (known === undefined) {
+      if (lost) handled = [lostUnlisted];
+      return;
     }
     handled = copies.slice(0, handledLimit);
     if (unwritable.has(kind)) return;
@@ -492,13 +499,12 @@ export function createProfileStore({
       if (!removing.has(id) && removing.size >= removingLimit) {
         throw new BridgeFailure("refused", notSaved);
       }
-      const known = await store.list().then(
-        (projects) => new Set(projects.map((project) => project.id)),
-        () => {
-          throw new BridgeFailure("refused", projectsUnread);
-        },
+      const known = await knownIds().catch(() => {
+        throw new BridgeFailure("refused", projectsUnread);
+      });
+      const moved = affectedBy(id).filter(
+        (projectId) => known === undefined || known.has(projectId),
       );
-      const moved = affectedBy(id).filter((projectId) => known.has(projectId));
       await changingAccounts(moved, () =>
         writeUsed(
           used.filter(({ profileId }) => profileId !== id),

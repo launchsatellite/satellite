@@ -39,7 +39,7 @@ interface ProjectsOptions {
   window: () => BrowserWindow | undefined;
   stopSessions: (folder: string) => Promise<boolean>;
   stopProject: (projectId: string, folders: readonly string[]) => Promise<boolean>;
-  recorded: (projects: readonly StoredProject[]) => void;
+  recorded: (projects: readonly StoredProject[], wasRead: boolean) => void;
   forgetLook: (projectId: string) => Promise<void>;
   forgetProfile: (projectId: string) => Promise<void>;
   settleData: () => Promise<void>;
@@ -347,7 +347,7 @@ export function createProjects({
     const loaded = await file.load();
     if (projects === undefined) {
       projects = [...loaded.projects];
-      if (loaded.read) recorded(projects);
+      recorded(projects, loaded.read);
     }
     return projects;
   };
@@ -357,7 +357,8 @@ export function createProjects({
   ) => {
     const run = changing.then(async () => {
       const list = await current();
-      if ((await file.load()).newer) throw new BridgeFailure("refused", newerFile);
+      const { newer, read } = await file.load();
+      if (newer) throw new BridgeFailure("refused", newerFile);
       const next = change(list);
       try {
         if ((await answerWithin(file.save(next), saveBoundMs)) === "late") {
@@ -369,7 +370,7 @@ export function createProjects({
         throw new BridgeFailure("failed", failure);
       }
       projects = next;
-      if ((await file.load()).read) recorded(projects);
+      recorded(projects, read);
     });
     changing = run.catch(() => undefined);
     return run;
@@ -644,6 +645,7 @@ export function createProjects({
     const read = openReads.get(id);
     if (read !== undefined) round.delete(read);
     openReads.delete(id);
+    if (waitingPages.size > 0) tell();
     knownReads.delete(id);
     await forgetLook(id).catch((error: unknown) => {
       console.error("Satellite could not forget a removed project's look", error);

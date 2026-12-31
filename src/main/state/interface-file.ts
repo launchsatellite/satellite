@@ -11,15 +11,21 @@ import {
   type FileTabs,
   type InterfaceState,
 } from "../../shared/bridge-contract.ts";
+import { deckId } from "../../shared/deck.ts";
 import { isChangePath } from "../changes/file-sides.ts";
 import { BridgeFailure } from "../../shared/bridge-failure.ts";
 import type { BridgeHandlers } from "../bridge/registry.ts";
+import type { Projects } from "../projects/project-list.ts";
 import { createJsonWriter, readJsonFile, type JsonReadOutcome } from "./json-file.ts";
 
 export interface InterfaceFile {
   load(): Promise<{ state: InterfaceState; notice: string | null }>;
   save(state: InterfaceState | (() => Promise<InterfaceState>)): Promise<void>;
   flush(): Promise<void>;
+}
+interface RecordedWorkspaces {
+  read: boolean;
+  workspaces: ReadonlySet<string>;
 }
 interface LoadedInterface {
   state: InterfaceState;
@@ -243,12 +249,16 @@ function keptPath(path: string): boolean {
   );
 }
 
+function workspaceKey({ projectId, workspace }: FileTabs): string {
+  return `${projectId}/${workspace}`;
+}
+
 export function keptTabs(
   tabs: readonly FileTabs[],
   workspaces: ReadonlySet<string> | null,
 ): FileTabs[] {
   return tabs.flatMap((entry) => {
-    if (workspaces?.has(`${entry.projectId}/${entry.workspace}`) === false) return [];
+    if (workspaces?.has(workspaceKey(entry)) === false) return [];
     const paths = entry.paths.filter(keptPath);
     const shown = entry.paths[entry.active];
     const at = shown === undefined ? -1 : paths.indexOf(shown);
@@ -256,16 +266,47 @@ export function keptTabs(
   });
 }
 
+export async function recordedWorkspaces({
+  knownIds,
+  store,
+}: Pick<Projects, "knownIds"> & {
+  store: Pick<Projects["store"], "list">;
+}): Promise<RecordedWorkspaces> {
+  const read = (await knownIds()) !== undefined;
+  const projects = await store.list();
+  const workspaces = new Set([
+    `${deckId}/main`,
+    ...projects.flatMap(({ id, workspaces: own }) => [
+      `${id}/main`,
+      ...own.map((workspace) => `${id}/${workspace.id}`),
+    ]),
+  ]);
+  return { read, workspaces };
+}
+
+function withUnlisted(
+  tabs: readonly FileTabs[],
+  saved: readonly FileTabs[],
+  listed: ReadonlySet<string>,
+): FileTabs[] {
+  const asked = new Set(tabs.map(workspaceKey));
+  const unlisted = saved.filter((entry) => {
+    const key = workspaceKey(entry);
+    return !listed.has(key) && !asked.has(key);
+  });
+  return keptTabs([...tabs, ...unlisted], null).slice(0, filesLimits.tabbedWorkspaces);
+}
+
 function recordedOrUnknown(
-  recorded: () => Promise<ReadonlySet<string>>,
-): Promise<ReadonlySet<string> | null> {
+  recorded: () => Promise<RecordedWorkspaces>,
+): Promise<RecordedWorkspaces | null> {
   return recorded().catch(() => null);
 }
 
 export function interfaceHandlers(
   file: InterfaceFile,
   apply: (state: InterfaceState) => void,
-  recorded: () => Promise<ReadonlySet<string>>,
+  recorded: () => Promise<RecordedWorkspaces>,
 ): Pick<BridgeHandlers, "interface.load" | "interface.save"> {
   let noticeGiven = false;
   let lastTabs: { asked: string; kept: FileTabs[] } | undefined;
@@ -273,7 +314,10 @@ export function interfaceHandlers(
     const asked = JSON.stringify(tabs);
     if (lastTabs?.asked === asked) return lastTabs.kept;
     const known = await recordedOrUnknown(recorded);
-    const kept = keptTabs(tabs, known);
+    if (known?.read === false) {
+      return withUnlisted(tabs, (await file.load()).state.files, known.workspaces);
+    }
+    const kept = keptTabs(tabs, known?.workspaces ?? null);
     if (known !== null) lastTabs = { asked, kept };
     return kept;
   };
@@ -294,8 +338,10 @@ export function interfaceHandlers(
   return {
     "interface.load": async () => {
       const { state, notice } = await file.load();
+      const known = await recordedOrUnknown(recorded);
+      const listed = known?.read === true ? known.workspaces : null;
       const answer = {
-        state: { ...state, files: keptTabs(state.files, await recordedOrUnknown(recorded)) },
+        state: { ...state, files: keptTabs(state.files, listed) },
         notice: noticeGiven ? null : notice,
       };
       noticeGiven = true;
