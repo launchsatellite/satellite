@@ -11,9 +11,11 @@ import {
   type FileTabs,
   type InterfaceState,
 } from "../../shared/bridge-contract.ts";
+import { deckId } from "../../shared/deck.ts";
 import { isChangePath } from "../changes/file-sides.ts";
 import { BridgeFailure } from "../../shared/bridge-failure.ts";
 import type { BridgeHandlers } from "../bridge/registry.ts";
+import type { Projects } from "../projects/project-list.ts";
 import { createJsonWriter, readJsonFile, type JsonReadOutcome } from "./json-file.ts";
 
 export interface InterfaceFile {
@@ -256,8 +258,25 @@ export function keptTabs(
   });
 }
 
+export async function recordedWorkspaces({
+  knownIds,
+  store,
+}: Pick<Projects, "knownIds"> & {
+  store: Pick<Projects["store"], "list">;
+}): Promise<ReadonlySet<string> | null> {
+  if ((await knownIds()) === undefined) return null;
+  const projects = await store.list();
+  return new Set([
+    `${deckId}/main`,
+    ...projects.flatMap(({ id, workspaces }) => [
+      `${id}/main`,
+      ...workspaces.map((workspace) => `${id}/${workspace.id}`),
+    ]),
+  ]);
+}
+
 function recordedOrUnknown(
-  recorded: () => Promise<ReadonlySet<string>>,
+  recorded: () => Promise<ReadonlySet<string> | null>,
 ): Promise<ReadonlySet<string> | null> {
   return recorded().catch(() => null);
 }
@@ -265,7 +284,7 @@ function recordedOrUnknown(
 export function interfaceHandlers(
   file: InterfaceFile,
   apply: (state: InterfaceState) => void,
-  recorded: () => Promise<ReadonlySet<string>>,
+  recorded: () => Promise<ReadonlySet<string> | null>,
 ): Pick<BridgeHandlers, "interface.load" | "interface.save"> {
   let noticeGiven = false;
   let lastTabs: { asked: string; kept: FileTabs[] } | undefined;
